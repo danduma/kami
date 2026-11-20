@@ -11,6 +11,8 @@
 | [Architecture](architecture.md) | Controller, Redis, Host, and data layout |
 | [Schedule and workspaces](schedule-parity-plan.zh-CN.md) | Upstream behavior, delivery receipts, chat archiving, and mobile task management |
 | [Extending capabilities](providers.md) · [Contributing](../CONTRIBUTING.md) | Provider contracts and development workflow |
+| [X / Google account setup](plugin-account-setup.md) | Obtain your application credentials and connect native accounts |
+| [Business plugin SDK](../extensions/sdk/README.md) · [Examples](../examples/plugins/README.md) | Native Cordis plugins, async Host APIs, credentials and MCP |
 | [Frontend development](../frontend/README.md) | Develop the UI with Vite against Controller |
 | [Upstream compatibility](compatibility.md) · [Validation](validation.md) | Upstream fixtures and historical verification results |
 | [License](../LICENSE) · [Third-party notices](../THIRD_PARTY_NOTICES.md) | License terms and upstream attribution |
