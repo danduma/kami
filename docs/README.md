@@ -14,6 +14,8 @@
 | [Extending capabilities](providers.md) | Model, runtime, search and tool adapters |
 | [Team CLI collaboration](../internal/team/cli/skills/team-collaboration/SKILL.md) | Built-in agent guide: role recipes, messaging, questions, public replies and error handling; also available through `kami team skills get team-collaboration` |
 | [Plugin accounts](plugin-account-setup.md) · [Google application setup](google-workspace-app-setup.md) | Configure plugin services and OAuth applications |
+| [Channels](channels.md) | Kami in Telegram, Slack and Discord: setup, groups, access and limits |
+| [Connections](connections.md) | Mail, calendars, files, tasks and code: services, access, search and reused skills |
 | [Upstream compatibility](compatibility.md) | Session format, behavior references and fixture verification |
 | [Contributing](../CONTRIBUTING.md) | Source development and verification |
 | [Frontend development](../frontend/README.md) · [Mobile development](../mobile/README.md) | Develop and customize the supplied clients |
