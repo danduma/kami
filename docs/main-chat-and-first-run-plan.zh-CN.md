@@ -34,7 +34,7 @@
 - 主会话 ID 不随容器、HostID、登录、重启、模型切换发生变化。
 - fork 子 Agent 的原有关系与前端筛选规则保持不变。
 - 主会话固定保留，前端不提供归档/删除入口，服务端也拒绝归档。普通会话继续使用现有归档逻辑。
-- 主会话标题显示为 `Go Bot`，旁边显示「主会话 / Main chat」标记；不由第一条用户消息自动覆盖标题。
+- 主会话标题显示为 `Kami`，旁边显示「主会话 / Main chat」标记；不由第一条用户消息自动覆盖标题。
 
 ### 3.2 默认打开规则
 
@@ -143,11 +143,11 @@ Host 的主会话身份是 Controller 每次启动同步下来的账号信息，
 
 首次创建的语言由客户端本地语言作为本次请求参数提供，仅接受 `zh-CN` / `en`。服务端未收到时使用英文。它不是账号语言字段。已有欢迎消息与普通历史一样不会因切换界面语言而重写。
 
-这是产品初始化消息，不是模型 step 产物：仅构造前缀允许 `go-bot/initial-system`（seq 0）和 `go-bot/welcome`（seq 1）来源，文本-only、无 turn/step、无工具调用、空 stream、无 usage。普通模型消息仍必须处于真实 turn/step；不扩展上游 v4 Header，不保留专用 welcome 事件或前端特殊消息类型。欢迎内容进入普通助手上下文，也可被普通 compaction 压缩。
+这是产品初始化消息，不是模型 step 产物：仅构造前缀允许 `kami/initial-system`（seq 0）和 `kami/welcome`（seq 1）来源，文本-only、无 turn/step、无工具调用、空 stream、无 usage。普通模型消息仍必须处于真实 turn/step；不扩展上游 v4 Header，不保留专用 welcome 事件或前端特殊消息类型。欢迎内容进入普通助手上下文，也可被普通 compaction 压缩。
 
 ### 6.2 中文文案建议
 
-> 你好，我是 Go Bot，你的个人 AI 助手。
+> 你好，我是 Kami，你的个人 AI 助手。
 >
 > 日常事务或工作上的事情，都可以交给我一起处理：查找资料、操作浏览器，或者制作和编辑 Word、PPT、Excel 文件。你可以直接说想完成什么，我们再一起把细节理清楚。
 >
@@ -157,7 +157,7 @@ Host 的主会话身份是 Controller 每次启动同步下来的账号信息，
 
 ### 6.3 English draft
 
-> Hi, I'm Go Bot, your personal AI assistant.
+> Hi, I'm Kami, your personal AI assistant.
 >
 > I can help with everyday tasks and work—researching a topic, using the browser, or creating and editing Word documents, presentations, and spreadsheets. Tell me what you'd like to get done, and we can work through the details together.
 >
@@ -179,8 +179,8 @@ Host 的主会话身份是 Controller 每次启动同步下来的账号信息，
 
 在现有项目维护的 `extensions/catalog/plugins.json` 条目上增加可选 `defaultEnabled: true`，初始仅：
 
-- `officecli` → `@go-bot/plugin-officecli`
-- `agent-browser` → `@go-bot/plugin-agent-browser`
+- `officecli` → `@kami/plugin-officecli`
+- `agent-browser` → `@kami/plugin-agent-browser`
 
 这属于项目分发策略，应放在受审核目录中，不让第三方插件通过自己的 `plugin.json` 声明“必须为所有人自动安装”。插件展示信息仍由自己的 `plugin.json` 提供。
 
@@ -189,12 +189,12 @@ Controller 创建新账号时，把该名单转换成现有 `plugins.packages` �
 ```json
 {
   "packages": {
-    "@go-bot/plugin-officecli": {
+    "@kami/plugin-officecli": {
       "catalogId": "officecli",
       "version": "0.1.0",
       "enabled": true
     },
-    "@go-bot/plugin-agent-browser": {
+    "@kami/plugin-agent-browser": {
       "catalogId": "agent-browser",
       "version": "0.1.0",
       "enabled": true
@@ -316,7 +316,7 @@ go test -race ./harness/agent ./harness/session \
 npm --prefix frontend test                                   PASS（25 项）
 npm --prefix frontend run build                              PASS
 npm --prefix mobile run typecheck                            PASS
-scripts/smoke-image.sh go-bot/host:main-chat-qa                 PASS
+scripts/smoke-image.sh kami/host:main-chat-qa                 PASS
 TestDockerWebChatPreview                                     PASS
 TestDockerModelSettingsSwitchBetweenTurns                    PASS
 TestDockerHostConversationRecoveryAndFiles                   PASS
