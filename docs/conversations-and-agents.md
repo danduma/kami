@@ -138,7 +138,7 @@ You  ->  Kami, in a chat  ->  Task  ->  Orchestrator, a CLI
 
 **What they can touch.** An agent reads what it needs and writes only in its task's
 folder, its temporary folder, and the shared folder of installed tools. Helpers get the
-task's folder, or their own Git worktree in it. Work outside that folder is given to
+task's folder, or their own Git worktree. Work outside that folder is given to
 the task when Kami starts it.
 
 **What you see:**
