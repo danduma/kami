@@ -32,8 +32,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zlib
-from datetime import datetime, timezone
+from dataclasses import asdict, dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from .checks import arrived, check, parts
 from .host import REPOSITORY, Call, Host, Inbox, ScriptedModel, build, plain_answer
@@ -221,6 +223,17 @@ def _invitations(out, parts, own: Path, google: Google):
                     time.sleep(max(0.0, 0.3 - (time.monotonic() - began)))  # The quota is per minute.
             body = base64.urlsafe_b64decode((data or "") + "==").decode(errors="replace")
         out.execute("INSERT OR REPLACE INTO invitations VALUES(?,?,?)", (mail, part, body))
+
+
+def opened(archive: Path) -> sqlite3.Connection:
+    return sqlite3.connect(f"file:{urllib.parse.quote(str(archive))}?mode=ro&immutable=1", uri=True)
+
+
+def zone_of(archive: Path) -> str:
+    """The time zone of the owner's own calendar."""
+    with contextlib.closing(opened(archive)) as db:
+        found = [json.loads(body) for body, in db.execute("SELECT body FROM calendars")]
+    return next((c["timeZone"] for c in found if c.get("primary") and c.get("timeZone")), "UTC")
 
 
 # ---- a run
