@@ -252,7 +252,8 @@ func TestOpeningTheAccountKeepsTheBrowserSignedIn(t *testing.T) {
 	}
 	w, _ := authCall{method: "POST", path: "/v1/host/start", header: map[string]string{"Cookie": sessionCookie + "=" + signIn.Token}}.do(t, m.Handler())
 	cookies := w.Result().Cookies()
-	if len(cookies) != 1 || cookies[0].Value != signIn.Token || cookies[0].MaxAge != int(cookieLifetime.Seconds()) || !cookies[0].HttpOnly {
+	// The cookie gets the name of its account, and the one without a name goes.
+	if len(cookies) != 2 || cookies[0].Name != accountCookie("alice") || cookies[1].Name != sessionCookie || cookies[1].MaxAge >= 0 || cookies[0].Value != signIn.Token || cookies[0].MaxAge != int(cookieLifetime.Seconds()) || !cookies[0].HttpOnly {
 		t.Fatal(w.Code, cookies)
 	}
 }

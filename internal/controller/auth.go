@@ -10,16 +10,20 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
+	"kami/extensions/catalog"
 )
 
 const (
 	sessionCookie = "kami_session"
+	// accountQuery names the account in the address of a video or picture.
+	accountQuery = "account"
 	// SessionTokenHeader asks for the token in the reply. Native clients keep it
 	// in the system's secure storage. Browsers only ever get the HttpOnly cookie.
 	SessionTokenHeader = "X-Kami-Session"
@@ -165,42 +169,93 @@ func (m *Manager) signIn(ctx context.Context, user, password string) (SignIn, er
 	return OpenSession(ctx, m.Store, user)
 }
 
-func requestToken(r *http.Request) string {
-	if token, found := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); found {
-		return token
+// accountCookie names the cookie of one account, so that a browser can be signed
+// in to several at once.
+func accountCookie(user string) string { return sessionCookie + "_" + user }
+
+// namedAccount is the account that a client says it shows. Media elements cannot
+// send a header, so what they read may name it in the address.
+func namedAccount(r *http.Request) string {
+	if user := r.Header.Get(UserHeader); user != "" {
+		return user
 	}
-	if cookie, err := r.Cookie(sessionCookie); err == nil {
-		return cookie.Value
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return r.URL.Query().Get(accountQuery)
 	}
 	return ""
 }
 
+// cookieTokens are the sessions that a browser may mean, the likeliest first.
+func cookieTokens(r *http.Request) []string {
+	named, own, earlier := namedAccount(r), []string{}, []string{}
+	for _, cookie := range r.Cookies() {
+		user, account := strings.CutPrefix(cookie.Name, sessionCookie+"_")
+		switch {
+		case cookie.Name == sessionCookie:
+			earlier = append(earlier, cookie.Value) // From before cookies named their account.
+		case account && (named == "" || user == named):
+			own = append(own, cookie.Value)
+		}
+	}
+	return append(own, earlier...)
+}
+
+// openedSession checks a token against the account it was opened for.
+func (m *Manager) openedSession(ctx context.Context, session Session, err error) (Session, error) {
+	if err != nil {
+		return Session{}, err
+	}
+	account, err := m.Store.Get(ctx, session.User)
+	if errors.Is(err, ErrAccountNotFound) || err == nil && session.Credential != hashToken(account.PasswordHash) {
+		return Session{}, ErrSessionNotFound
+	}
+	return session, err
+}
+
+// requestSession returns the session that a request came with, and its token.
+// Clients name the account they show, and must not get the data of another one.
+func (m *Manager) requestSession(r *http.Request) (Session, string, error) {
+	tokens, named := cookieTokens(r), namedAccount(r)
+	if token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); bearer {
+		tokens = []string{token}
+	}
+	var found Session
+	var used string
+	for _, token := range tokens {
+		session, err := m.Store.Session(r.Context(), hashToken(token))
+		session, err = m.openedSession(r.Context(), session, err)
+		switch {
+		case errors.Is(err, ErrSessionNotFound) || err == nil && named != "" && session.User != named:
+			continue
+		case err != nil:
+			return Session{}, "", err
+		case used == "":
+			found, used = session, token
+		case session.User != found.User && !strings.HasPrefix(r.URL.Path, catalog.AssetPrefix):
+			// Plugin pictures are the same for everyone. For the rest, nobody can tell whose is meant.
+			return Session{}, "", ErrSessionNotFound
+		}
+	}
+	if used == "" {
+		return Session{}, "", ErrSessionNotFound
+	}
+	return found, used, nil
+}
+
 // signedInUser returns the account whose session or app key came with a request.
 func (m *Manager) signedInUser(r *http.Request) (string, error) {
-	var session Session
-	var err error
-	if key := appFileAccess(r); key != "" {
-		session, err = m.Store.AppSession(r.Context(), hashToken(key))
-		if err == nil && session.AppAccess != hashToken(key) {
-			err = ErrSessionNotFound
-		}
-	} else if token := requestToken(r); token != "" {
-		session, err = m.Store.Session(r.Context(), hashToken(token))
-	} else {
+	key := appFileAccess(r)
+	if key == "" {
+		session, _, err := m.requestSession(r)
+		return session.User, err
+	}
+	session, err := m.Store.AppSession(r.Context(), hashToken(key))
+	if err == nil && session.AppAccess != hashToken(key) {
 		err = ErrSessionNotFound
 	}
-	if err != nil {
+	if session, err = m.openedSession(r.Context(), session, err); err != nil {
 		return "", err
 	}
-	account, err := m.Store.Get(r.Context(), session.User)
-	if errors.Is(err, ErrAccountNotFound) || err == nil && session.Credential != hashToken(account.PasswordHash) {
-		return "", ErrSessionNotFound
-	}
-	if err != nil {
-		return "", err
-	}
-	// Clients name the account they show. Another tab may have signed in to a
-	// different one since, and must not fill this page with its data.
 	if shown := r.Header.Get(UserHeader); shown != "" && shown != session.User {
 		return "", ErrSessionNotFound
 	}
@@ -221,27 +276,66 @@ func (m *Manager) requireUser(w http.ResponseWriter, r *http.Request) (string, b
 	return "", false
 }
 
-func setSessionCookie(w http.ResponseWriter, r *http.Request, token string, age int) {
+func setCookie(w http.ResponseWriter, r *http.Request, name, token string, age int) {
 	forwarded, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Proto"), ",")
 	http.SetCookie(w, &http.Cookie{
-		Name: sessionCookie, Value: token, Path: "/", MaxAge: age, HttpOnly: true, SameSite: http.SameSiteStrictMode,
+		Name: name, Value: token, Path: "/", MaxAge: age, HttpOnly: true, SameSite: http.SameSiteStrictMode,
 		Secure: r.TLS != nil || strings.TrimSpace(forwarded) == "https",
 	})
 }
 
+// setSessionCookie keeps a session in the cookie of its account.
+func setSessionCookie(w http.ResponseWriter, r *http.Request, user, token string) {
+	setCookie(w, r, accountCookie(user), token, int(cookieLifetime.Seconds()))
+}
+
 // renewSessionCookie restarts the browser's limit on how long it keeps a cookie.
-func renewSessionCookie(w http.ResponseWriter, r *http.Request) {
-	if cookie, err := r.Cookie(sessionCookie); err == nil && r.Header.Get("Authorization") == "" {
-		setSessionCookie(w, r, cookie.Value, int(cookieLifetime.Seconds()))
+// A cookie from before they named their account gets its name here.
+func (m *Manager) renewSessionCookie(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("Authorization") != "" {
+		return
+	}
+	session, token, err := m.requestSession(r)
+	if err != nil {
+		return
+	}
+	setSessionCookie(w, r, session.User, token)
+	if cookie, err := r.Cookie(sessionCookie); err == nil && cookie.Value == token {
+		setCookie(w, r, sessionCookie, "", -1)
 	}
 }
 
 func writeSignIn(w http.ResponseWriter, r *http.Request, status int, signIn SignIn) {
 	if r.Header.Get(SessionTokenHeader) != "token" {
-		setSessionCookie(w, r, signIn.Token, int(cookieLifetime.Seconds()))
+		setSessionCookie(w, r, signIn.UserID, signIn.Token)
 		signIn.Token = ""
 	}
 	writeJSON(w, status, signIn)
+}
+
+// signOut ends the sessions of the account that a client names, or of the only one
+// it has. The other accounts of a browser stay signed in.
+func (m *Manager) signOut(w http.ResponseWriter, r *http.Request) error {
+	user, closed := namedAccount(r), []string{}
+	for {
+		session, token, err := m.requestSession(r)
+		if errors.Is(err, ErrSessionNotFound) {
+			break
+		}
+		if err == nil {
+			err = CloseSession(r.Context(), m.Store, token)
+		}
+		if err != nil {
+			return err
+		}
+		user, closed = session.User, append(closed, token)
+	}
+	for _, cookie := range r.Cookies() {
+		if cookie.Name == accountCookie(user) || cookie.Name == sessionCookie && slices.Contains(closed, cookie.Value) {
+			setCookie(w, r, cookie.Name, "", -1)
+		}
+	}
+	return nil
 }
 
 func (m *Manager) sessionHTTP(w http.ResponseWriter, r *http.Request) {
@@ -270,13 +364,10 @@ func (m *Manager) sessionHTTP(w http.ResponseWriter, r *http.Request) {
 			httpError(w, http.StatusServiceUnavailable, "account store unavailable")
 		}
 	case http.MethodDelete:
-		if token := requestToken(r); token != "" {
-			if err := CloseSession(r.Context(), m.Store, token); err != nil {
-				httpError(w, http.StatusServiceUnavailable, "account store unavailable")
-				return
-			}
+		if err := m.signOut(w, r); err != nil {
+			httpError(w, http.StatusServiceUnavailable, "account store unavailable")
+			return
 		}
-		setSessionCookie(w, r, "", -1)
 		w.WriteHeader(http.StatusNoContent)
 	default:
 		w.Header().Set("Allow", "POST, DELETE")

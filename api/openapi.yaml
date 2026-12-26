@@ -2551,7 +2551,7 @@ paths:
   /v1/accounts:
     post:
       summary: Create an account and sign in
-      description: For the server's own web page, which receives a cookie. The desktop and mobile apps connect to existing accounts. A request with X-Kami-Session "token" returns 403.
+      description: The server's web page receives a cookie. A request with X-Kami-Session "token" needs the session of an existing account, to add another one, and otherwise returns 403.
       operationId: post__v1_accounts
       security: []
       requestBody:
@@ -2580,7 +2580,7 @@ paths:
         '400':
           description: Invalid account name or password length
         '403':
-          description: create_account_on_web. The client asked for a session token
+          description: create_account_on_web. The client asked for a session token without being signed in
         '409':
           description: Account already exists
         '503':
@@ -2588,7 +2588,7 @@ paths:
   /v1/session:
     post:
       summary: Sign in
-      description: Sets the HttpOnly kami_session cookie, or returns the token when asked to. Sessions do not expire.
+      description: Sets the HttpOnly cookie kami_session_ACCOUNT, or returns the token when asked to. Sessions do not expire.
       operationId: post__v1_session
       security: []
       parameters:
@@ -2615,8 +2615,10 @@ paths:
         '429': {description: too_many_sign_ins; ten failed attempts within 15 minutes}
         '503': {description: Account store unavailable}
     delete:
-      summary: Sign this client out
+      summary: Sign this client out of one account
       operationId: delete__v1_session
+      parameters:
+      - $ref: '#/components/parameters/AccountName'
       responses:
         '204': {description: Signed out}
   /v1/pairings:
@@ -5047,7 +5049,7 @@ paths:
 
 components:
   securitySchemes:
-    sessionCookie: {type: apiKey, in: cookie, name: kami_session}
+    sessionCookie: {type: apiKey, in: cookie, name: kami_session_ACCOUNT, description: 'One cookie for each signed-in account, named after it.'}
     sessionToken: {type: http, scheme: bearer}
   parameters:
     SessionToken:
@@ -5065,7 +5067,7 @@ components:
       in: header
       name: X-User-ID
       required: false
-      description: Account the client shows. The session decides the account; a mismatch returns 401 sign_in_required.
+      description: Account the client shows. With several signed-in accounts it picks the session, and a mismatch returns 401 sign_in_required. GET and HEAD requests of media elements may use the query parameter account instead.
       schema:
         type: string
         pattern: '^[a-z0-9][a-z0-9_-]{0,63}$'

@@ -105,8 +105,7 @@ func (m *Manager) pairingsHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The issuing session names the account and password, even if either changes now.
-	issuer := hashToken(requestToken(r))
-	session, err := m.Store.Session(r.Context(), issuer)
+	session, token, err := m.requestSession(r)
 	if errors.Is(err, ErrSessionNotFound) {
 		httpError(w, http.StatusUnauthorized, "sign_in_required")
 		return
@@ -114,7 +113,7 @@ func (m *Manager) pairingsHTTP(w http.ResponseWriter, r *http.Request) {
 	code := rand.Text()
 	expires := time.Now().Add(pairingLifetime)
 	if err == nil {
-		err = m.Store.SavePairing(r.Context(), hashToken(code), Pairing{User: session.User, Credential: session.Credential, Session: issuer}, pairingLifetime)
+		err = m.Store.SavePairing(r.Context(), hashToken(code), Pairing{User: session.User, Credential: session.Credential, Session: hashToken(token)}, pairingLifetime)
 	}
 	if err != nil {
 		httpError(w, http.StatusServiceUnavailable, "account store unavailable")

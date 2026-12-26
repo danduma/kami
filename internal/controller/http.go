@@ -133,11 +133,17 @@ func (m *Manager) HandlerWithWeb(web WebOptions) http.Handler {
 }
 
 // createAccountHTTP serves the server's own web page, which signs in with a
-// cookie. The apps ask for a token and connect to existing accounts only.
+// cookie. The apps ask for a token, and can only add an account to one that is
+// signed in.
 func (m *Manager) createAccountHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get(SessionTokenHeader) == "token" {
-		httpError(w, http.StatusForbidden, "create_account_on_web")
-		return
+		if _, _, err := m.requestSession(r); errors.Is(err, ErrSessionNotFound) {
+			httpError(w, http.StatusForbidden, "create_account_on_web")
+			return
+		} else if err != nil {
+			httpError(w, http.StatusServiceUnavailable, "account store unavailable")
+			return
+		}
 	}
 	var input struct {
 		UserID   string `json:"userId"`
@@ -207,7 +213,7 @@ func (m *Manager) hostHTTP(w http.ResponseWriter, r *http.Request, id string) {
 		m.preparePluginsHTTP(w, r, id)
 		return
 	case r.URL.Path == "/v1/host/start" && r.Method == http.MethodPost:
-		renewSessionCookie(w, r) // Every client opens the account this way.
+		m.renewSessionCookie(w, r) // Every client opens the account this way.
 		var input struct {
 			WelcomeLocale string `json:"welcomeLocale"`
 		}
@@ -320,8 +326,9 @@ func (m *Manager) forward(w http.ResponseWriter, r *http.Request, id string) {
 			req.Out.Header.Del("Cookie")
 			req.Out.Header.Del(SessionTokenHeader)
 			query := req.Out.URL.Query()
-			if query.Has(appAccessQuery) {
+			if query.Has(appAccessQuery) || query.Has(accountQuery) {
 				query.Del(appAccessQuery)
+				query.Del(accountQuery)
 				req.Out.URL.RawQuery = query.Encode()
 			}
 			req.Out.Header.Del(mcpconfig.ControllerOriginHeader)

@@ -9,13 +9,14 @@ and desktop clients can use the same HTTP endpoints and SSE streams.
 ## Signing in
 
 `POST /v1/accounts` creates an account and `POST /v1/session` signs in. Both take
-`{"userId":"alice","password":"…"}`. Browsers receive an HttpOnly `kami_session`
-cookie. Native clients send `X-Kami-Session: token`, keep the returned `token` in
+`{"userId":"alice","password":"…"}`. Browsers receive an HttpOnly cookie
+named `kami_session_<account>`, so one browser can be signed in to several accounts at
+once. Native clients send `X-Kami-Session: token`, keep the returned `token` in
 secure storage and send it as `Authorization: Bearer <token>`.
 
-Accounts are created only on the server's web page, hosted or self-hosted. The
-desktop and mobile apps connect to existing accounts. `POST /v1/accounts` with
-`X-Kami-Session: token` returns `403 create_account_on_web`.
+The first account is created on the server's web page, hosted or self-hosted. An app that
+is signed in can add another: `POST /v1/accounts` with `X-Kami-Session: token` needs the
+session of an existing account, and returns `403 create_account_on_web` without one.
 
 Sessions do not expire. They end with `DELETE /v1/session` or when the account
 gets a new password. Stopping the Host or restarting the server keeps them. The
@@ -37,7 +38,12 @@ can reach. [Test vectors](../api/pairing-vectors.json) are shared by the clients
 has the text can sign in, so do not log it or put it in a URL.
 
 Requests without a valid session return `401 sign_in_required`. Clients may name
-the account they show in `X-User-ID`; a mismatch returns the same error.
+the account they show in `X-User-ID`; a mismatch returns the same error. A browser with
+several accounts must name one, which also picks its cookie. Media elements cannot send
+the header, so `GET` and `HEAD` requests may use `?account=<name>` instead. The header
+wins if both are there. `DELETE /v1/session` signs out only the named account.
+A `kami_session` cookie from an earlier version keeps working and gets its account's
+name when the account is opened.
 
 App frames cannot send the session. The `appAccess` key from the sign-in reply
 opens published App files, in the path or as `access` in the query, and nothing else.
