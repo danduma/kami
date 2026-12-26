@@ -3,6 +3,7 @@
     "name": "Kami",
     "slug": "kami-mobile",
     "version": "0.0.13",
+    "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "experiments": {
       "tsconfigPaths": false
