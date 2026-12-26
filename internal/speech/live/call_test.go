@@ -98,7 +98,7 @@ func TestCallPassesOnRequestsAndReadsAnswers(t *testing.T) {
 	if found, err := all.Speak(t.Context(), id, "It is on the list."); !found || err != nil {
 		t.Errorf("speak: %v %v", found, err)
 	}
-	if params, _ := c.did("thread/realtime/appendSpeech"); !strings.Contains(params, "It is on the list.") {
+	if params, _ := c.did("thread/realtime/appendSpeech"); !strings.Contains(params, `exactly as written, every sentence:\nIt is on the list.`) {
 		t.Error(params)
 	}
 	all.HangUp(id)
