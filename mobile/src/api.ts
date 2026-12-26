@@ -89,6 +89,8 @@ export class Controller {
   mainSessionId = ''
   /** The server no longer accepts this session. Being offline does not end it. */
   onSignedOut?: () => void
+  /** Starts the Host. Set until a workspace that opened from a saved sign-in has reached it. */
+  private waking?: () => Promise<void>
   constructor(readonly profile: Profile, readonly session: Session) {}
 
   static async signIn(profile: Profile, password: string): Promise<Session> {
@@ -121,7 +123,20 @@ export class Controller {
     } as Record<string, string>
   }
 
+  /** Opens without waiting for the server. The first request starts the Host, the others
+   * wait for that, and after a failure the next one tries again. */
+  resume(welcomeLocale: string, mainSessionId: string, done: (error?: unknown) => void) {
+    this.mainSessionId = mainSessionId
+    let start: Promise<void> | undefined
+    this.waking = () => start ??= this.connect(welcomeLocale).then(() => { this.waking = undefined; done() },
+      error => { start = undefined; done(error); throw error })
+  }
+
   async response(path: string, init?: RequestInit, timeout?: number) {
+    await this.waking?.()
+    return this.reach(path, init, timeout)
+  }
+  private async reach(path: string, init?: RequestInit, timeout?: number) {
     const headers = new Headers(init?.headers)
     for (const [name, value] of Object.entries(this.headers)) headers.set(name, value)
     const deadline = timeout && !init?.signal ? new AbortController() : undefined
@@ -143,10 +158,10 @@ export class Controller {
   }
 
   async connect(welcomeLocale: string = 'en') {
-    await this.response('/readyz', undefined, 8000)
-    const host = await this.request<{ status: string }>('/v1/host')
+    await this.reach('/readyz', undefined, 8000)
+    const host = await (await this.reach('/v1/host', undefined, requestDeadline())).json()
     if (typeof host?.status !== 'string') throw new Error('这个地址未返回 Kami 账号数据。')
-    const started = await this.response('/v1/host/start', json('POST', { welcomeLocale }), 320000)
+    const started = await this.reach('/v1/host/start', json('POST', { welcomeLocale }), 320000)
     this.mainSessionId = (await started.json()).mainSessionId
     if (!this.mainSessionId) throw new Error('主会话未能准备完成。')
   }

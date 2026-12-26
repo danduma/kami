@@ -60,7 +60,7 @@ function inputs(address = 'http://192.0.2.1:8080') {
       Field, Panel: Plain, View: Plain, Text: Plain, Pressable, Button: Plain, Hint: Plain,
       Server: Plain, Eye: Plain, EyeOff: Plain, LogIn: Plain, styles: {}, s: {}, muted: '',
       t: (key: string) => key, fields: { server: address, account: 'synthetic' }, password: '', error: '',
-      known: undefined, connecting: false, restoring: false, busy: false, passwordShown: false, ready: false,
+      known: undefined, busy: false, passwordShown: false, ready: false,
       serverView: state.serverView, setServerView: (view: string) => { state.serverView = view }, completeServer,
       edit: (next: Props) => edits.push(next), setPassword() {}, setPasswordShown() {}, setError() {}, connect() {},
     }) as ReactTypes.ReactElement<{ children: ReactTypes.ReactNode[] }>
