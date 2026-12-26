@@ -44,7 +44,7 @@ export function ConnectCard({ callId, card }: { callId: string; card: Card }) {
 
   const title = view ? pt(view.changes ? 'Allow changes in {name}' : 'Connect {name}', { name: t(view.title) }) : card.text
   const promise = !view ? ct('New connections can only read. You can allow changes in Settings.') : flow?.access === 'write' ? pt('Kami may make changes here without asking, as you chose in Settings.')
-    : pt(view.changes ? 'Kami can then organize things here, such as archive or label. It never sends or permanently deletes anything without your approval.' : 'Kami can read what you tick. It never sends or permanently deletes anything without your approval.')
+    : pt(view.changes ? 'Kami can then organize things here, such as archive or label. It never sends or deletes anything without your approval.' : 'Kami can read what you tick. It never sends or deletes anything without your approval.')
   const setup = flow?.status === 'setup' && flow.step
   const label = view ? pt('Continue with {service}', { service: view.account }) : t(signing ? 'Sign in' : 'Connect')
   return <CardFrame icon={<Icon size={17} />} title={title} note={<>{promise}{view && <> <button type="button" className="text-button connect-more" onClick={() => setExplaining(true)}>{pt('Find out more')}</button></>}</>}>
