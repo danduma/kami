@@ -49,12 +49,16 @@ type LookProcess struct {
 }
 
 // ErrNotChecked means that nobody could look at the build, so nothing is known about it.
-var ErrNotChecked = errors.New("the build was not published, because Kami could not open it to check it. What was live before is still live, and nothing is known to be wrong with the build. Publish it again; if this stays, Kami's browser needs attention")
+var ErrNotChecked = errors.New("the build was not published, because Kami could not open it to check it. What was live before is still live, and nothing is known to be wrong with the build. Try again; if this stays, Kami's browser needs attention")
+
+// notCheckedWarning goes with an App that went live although nobody could look at it.
+const notCheckedWarning = "The build is live, but Kami could not open it to check it, so it may be broken. Nothing is known to be wrong with it. Tell the owner that it was published without the check and that Kami's browser needs attention."
 
 // RefusedBuild says what is wrong with a build that opened badly.
 type RefusedBuild struct {
 	Problems []string
 	Pictures []string // What the page showed: files in the App's project.
+	slow     bool     // It only took too long, which can be the fault of a busy computer.
 }
 
 func (e *RefusedBuild) Error() string {
@@ -71,6 +75,8 @@ type openBuild func(name string) (*os.File, File, error)
 // checkStaged looks at a build that is stored but not published. It needs publishMu, which
 // keeps the stored files, and filesMu for reading. It gives filesMu back while the browser
 // runs, so it returns the App as it is afterwards, or ErrNotFound if that was deleted.
+// A browser that does not work keeps no build of the owner's from going live: the App then
+// has a Warning.
 func (s *Store) checkStaged(ctx context.Context, v App, build string) (App, error) {
 	if s.Look == nil {
 		return v, nil
@@ -109,11 +115,16 @@ func (s *Store) checkStaged(ctx context.Context, v App, build string) (App, erro
 		if refused.Pictures, kept = s.keepPictures(v.ID, pictures); kept != nil {
 			slog.Warn("keep the pictures of a refused build", "app", v.ID, "error", kept)
 		}
+	} else if errors.Is(err, ErrNotChecked) {
+		slog.Warn("publish a build without the check", "app", v.ID, "error", err)
+		now.Warning = notCheckedWarning
+		return now, nil
 	}
 	return now, err
 }
 
-// checkFolder looks at a build that Kami itself has unpacked and that nobody changes.
+// checkFolder looks at a build that Kami itself has unpacked and that nobody changes. It
+// replaces an App that works, so without a check it does not go live.
 func (s *Store) checkFolder(ctx context.Context, v App, folder string) error {
 	if s.Look == nil {
 		return nil
@@ -150,12 +161,30 @@ func (s *Store) currentRecords(ctx context.Context, id string) (recordSnapshot, 
 type lookResult struct {
 	Theme    string   `json:"theme"`
 	Loaded   bool     `json:"loaded"` // Without it there is no second look.
+	Slow     bool     `json:"slow"`   // The only problem is that it took too long.
 	Problems []string `json:"problems"`
 	Outside  []string `json:"outside"` // Addresses that an App cannot load from.
 	Picture  []byte   `json:"picture"`
 }
 
+// check looks a second time before it blames a build that was only slow, and when the
+// browser failed.
 func (s *Store) check(ctx context.Context, v App, data recordSnapshot, open openBuild) ([]lookResult, error) {
+	looks, err := s.checkOnce(ctx, v, data, open)
+	var refused *RefusedBuild
+	slow := errors.As(err, &refused) && refused.slow
+	if !slow && !errors.Is(err, ErrNotChecked) {
+		return looks, err
+	}
+	slog.Info("check a build again", "app", v.ID, "error", err)
+	again, second := s.checkOnce(ctx, v, data, open)
+	if slow && errors.Is(second, ErrNotChecked) {
+		return looks, err // The page may be what stopped the browser.
+	}
+	return again, second
+}
+
+func (s *Store) checkOnce(ctx context.Context, v App, data recordSnapshot, open openBuild) ([]lookResult, error) {
 	temporary, err := os.MkdirTemp("", "kami-check-")
 	if err != nil {
 		return nil, err
@@ -193,8 +222,10 @@ func (s *Store) check(ctx context.Context, v App, data recordSnapshot, open open
 	if err != nil {
 		return nil, errors.Join(ErrNotChecked, err)
 	}
-	if problems := append(themeProblems(looks), page.problems(looks)...); len(problems) > 0 {
-		return looks, &RefusedBuild{Problems: problems}
+	files := page.problems(looks)
+	if problems := append(themeProblems(looks), files...); len(problems) > 0 {
+		slow := len(files) == 0 && !slices.ContainsFunc(looks, func(look lookResult) bool { return len(look.Problems) > 0 && !look.Slow })
+		return looks, &RefusedBuild{Problems: problems, slow: slow}
 	}
 	return looks, nil
 }

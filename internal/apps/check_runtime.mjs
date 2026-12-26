@@ -60,7 +60,7 @@ const tidy = text => String(text).replace(/data:text\/javascript\S*?(?=:\d+:\d+)
 /** Opens the build once, and returns what went wrong and a picture. */
 async function look(html, theme) {
   const thrown = new Map(), frames = new Map(), problems = []
-  let crashed = false
+  let crashed = false, slow = false
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
   const { sessionId: page } = await send('Target.attachToTarget', { targetId, flatten: true })
   const sessions = new Set([page])
@@ -114,14 +114,14 @@ async function look(html, theme) {
   const loaded = await within(loadPatience, run(`show(${JSON.stringify(document)})`))
   let picture
   if (crashed) problems.push('the page crashed')
-  else if (!loaded) problems.push(`the page did not finish loading in ${loadPatience / 1000} seconds`)
+  else if (!loaded) { slow = true; problems.push(`the page did not finish loading in ${loadPatience / 1000} seconds`) }
   else {
     await pause(settling)
     let blank = true
     for (const start = Date.now(); blank && !thrown.size && !crashed; await pause(500)) {
       picture = await photograph()
       const single = picture && await within(loadPatience, run(`oneColour(${JSON.stringify(picture)})`))
-      if (single === undefined) { problems.push('the page stopped answering'); break }
+      if (single === undefined) { slow = true; problems.push('the page stopped answering'); break }
       blank = single
       if (!blank) break
       // An empty canvas is something to draw on, and a page may wait for an answer that
@@ -145,7 +145,9 @@ async function look(html, theme) {
   const outside = new Set(stopped.filter(({ address, kind }) => address.startsWith(origin) || /^(script|style|worker)/.test(kind) && /^https?:/.test(address)).map(({ address }) => address))
   listeners.delete(listener)
   await within(5_000, send('Target.closeTarget', { targetId }))
-  return { theme, loaded: Boolean(loaded), problems: [...new Set(problems)], outside: [...outside].map(url => url.replace(origin, '')), picture }
+  // A busy computer can do this to a good page, unless something else is wrong too.
+  slow &&= problems.length === 1
+  return { theme, loaded: Boolean(loaded), slow, problems: [...new Set(problems)], outside: [...outside].map(url => url.replace(origin, '')), picture }
 }
 
 try {

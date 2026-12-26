@@ -118,10 +118,10 @@ func TestAMissingBrowserIsNotTheAppsFault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := publishWithTool(t, tool, app, "<h1>Trips</h1>"); !errors.Is(err, apps.ErrNotChecked) || !strings.Contains(err.Error(), "/nowhere/chromium") {
-		t.Fatal(err)
+	if said, err := publishWithTool(t, tool, app, "<h1>Trips</h1>"); err != nil || !strings.Contains(said, "Tell the owner") {
+		t.Fatal(said, err)
 	}
-	if now, err := store.Get(t.Context(), app.ID); err != nil || now.Published {
+	if now, err := store.Get(t.Context(), app.ID); err != nil || !now.Published || now.Warning != "" {
 		t.Fatal(now, err)
 	}
 }

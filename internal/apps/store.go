@@ -47,6 +47,8 @@ type App struct {
 	Market bool `json:"market,omitempty"`
 	// Presentation is filled in for the list of Apps.
 	Presentation *Presentation `json:"presentation,omitempty"`
+	// Warning is filled in for whoever has just published a build.
+	Warning string `json:"warning,omitempty"`
 }
 type recordSnapshot struct {
 	Revision  int64

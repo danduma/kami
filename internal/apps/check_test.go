@@ -270,7 +270,53 @@ same((await kami.assets.get(` + string(photoID) + `)).id,` + string(photoID) + `
 	}
 }
 
-func TestWithoutABrowserTheLiveAppStays(t *testing.T) {
+func TestAFailedCheckIsRepeatedAndDoesNotBlockTheOwner(t *testing.T) {
+	const fine, slow, wrong, dead = `[{"loaded":true},{"loaded":true}]`, `[{"loaded":true,"slow":true,"problems":["the page stopped answering"]},{"loaded":true}]`,
+		`[{"loaded":true,"slow":true,"problems":["the page stopped answering"]},{"loaded":true,"problems":["it throws"]}]`, ""
+	for _, c := range []struct {
+		name            string
+		looks           []string
+		refused, warned bool
+	}{
+		{"fine", []string{fine}, false, false},
+		{"slow once", []string{slow, fine}, false, false},
+		{"slow twice", []string{slow, slow}, true, false},
+		{"wrong", []string{wrong}, true, false},
+		{"slow, then wrong", []string{slow, wrong}, true, false},
+		{"the browser fails once", []string{dead, fine}, false, false},
+		{"the browser fails twice", []string{dead, dead}, false, true},
+		{"slow, then the browser fails", []string{slow, dead}, true, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, _ := testStore(t)
+			app, err := s.Create(t.Context(), "Trips", "travel")
+			if err != nil {
+				t.Fatal(err)
+			}
+			looked := 0
+			s.Look = func(context.Context, LookProcess) ([]byte, error) {
+				if looked++; looked > len(c.looks) {
+					return nil, errors.New("one look too many")
+				}
+				if c.looks[looked-1] == dead {
+					return nil, errors.New("Chromium is missing")
+				}
+				return []byte(c.looks[looked-1]), nil
+			}
+			writeBuild(t, app, map[string]string{"index.html": "<h1>Trips</h1>"})
+			got, err := s.PublishFiles(t.Context(), app.ID, app.ProjectPath, "dist")
+			var refused *RefusedBuild
+			if errors.As(err, &refused) != c.refused || !c.refused && err != nil || (got.Warning != "") != c.warned || looked != len(c.looks) {
+				t.Fatalf("warning %q after %d looks: %v", got.Warning, looked, err)
+			}
+			if now, err := s.Get(t.Context(), app.ID); err != nil || now.Published == c.refused || now.Warning != "" {
+				t.Fatal(now, err)
+			}
+		})
+	}
+}
+
+func TestWithoutABrowserAnUpdateLeavesTheInstalledApp(t *testing.T) {
 	s, _ := testStore(t)
 	app, err := s.Create(t.Context(), "Trips", "travel")
 	if err != nil {
@@ -281,20 +327,16 @@ func TestWithoutABrowserTheLiveAppStays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, look := range map[string]func(context.Context, LookProcess) ([]byte, error){
-		"it does not start": func(context.Context, LookProcess) ([]byte, error) { return nil, errors.New("Chromium is missing") },
-		"it says nothing":   func(context.Context, LookProcess) ([]byte, error) { return nil, nil },
-	} {
-		s.Look = look
-		writeBuild(t, app, map[string]string{"index.html": "<h1>Second</h1>"})
-		_, err = s.PublishFiles(t.Context(), app.ID, app.ProjectPath, "dist")
-		var refused *RefusedBuild
-		if !errors.Is(err, ErrNotChecked) || errors.As(err, &refused) {
-			t.Fatal(name, err)
-		}
-		if now, err := s.Get(t.Context(), app.ID); err != nil || now.Build != live.Build {
-			t.Fatal(name, now, err)
-		}
+	s.Look = func(context.Context, LookProcess) ([]byte, error) { return nil, nil }
+	project := t.TempDir()
+	if err := os.WriteFile(filepath.Join(project, "index.html"), []byte("<h1>Second</h1>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Replace(t.Context(), app.ID, project, project, nil); !errors.Is(err, ErrNotChecked) {
+		t.Fatal(err)
+	}
+	if now, err := s.Get(t.Context(), app.ID); err != nil || now.Build != live.Build {
+		t.Fatal(now, err)
 	}
 }
 
