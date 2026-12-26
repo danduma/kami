@@ -133,6 +133,19 @@ func (s *Store) CalledName() string {
 	return cmp.Or(s.state.Name, defaultName)
 }
 
+// Voice is how the assistant is called and how it speaks. Another count of Forgets means
+// that an earlier Voice may hold what the owner has had forgotten since.
+type Voice struct {
+	Name, Personality string
+	Forgets           int
+}
+
+func (s *Store) Voice() Voice {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return Voice{Name: cmp.Or(s.state.Name, defaultName), Personality: s.state.Personality, Forgets: s.forgets}
+}
+
 // personaName keeps a name on one line, since it is shown in titles and told
 // to the model. The default name is stored as none.
 func personaName(value string) string {
@@ -153,6 +166,8 @@ type Store struct {
 	mu    sync.Mutex
 	state State
 	now   func() time.Time
+	// forgets counts what the owner has had forgotten since the start.
+	forgets int
 	// CheckTopic says why a goal cannot be put in a topic. Set it before the first change.
 	CheckTopic func(slug string) error
 }

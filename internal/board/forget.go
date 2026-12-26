@@ -24,6 +24,7 @@ func (s *Store) ForgetApproved(phrases memory.Phrases, cuts []memory.NoteCut) (g
 		return nil, nil // Nothing to write.
 	}
 	err = s.change(func(state *State) error {
+		s.forgets++
 		if gone = state.forget(phrases); !memory.Approved(gone, cuts) {
 			return memory.ErrChanged
 		}

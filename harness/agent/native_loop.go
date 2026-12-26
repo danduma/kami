@@ -52,6 +52,8 @@ type NativeLoop struct {
 	reasoningEffort           string
 	configuredReasoningEffort string
 	systemPrompt              string
+	identityForTurn           func() string
+	promptIdentity            string // of the present turn
 	baseTools                 []Tool
 	toolSource                ToolSource
 	toolInvocationSource      ToolInvocationSource
@@ -519,6 +521,10 @@ func (a *NativeLoop) RunNext(ctx context.Context) (ran bool, answer string, err 
 		a.mu.Unlock()
 		return false, "", err
 	}
+	if err := a.restartForIdentity(ctx); err != nil {
+		a.mu.Unlock()
+		return false, "", err
+	}
 	inbox := a.session.Inbox()
 	for len(inbox.NextTurn) > 0 && nativeMessageSourceKind(inbox.NextTurn[0]) == "goal" {
 		valid := false
@@ -956,7 +962,11 @@ func (a *NativeLoop) ensureSystem(ctx context.Context, turn uint64, step int) er
 	if err != nil {
 		return err
 	}
-	message := nativeTextMessage(uuid.NewString(), "system", map[string]any{"kind": "system-prompt"}, prompt)
+	source := map[string]any{"kind": "system-prompt"}
+	if a.promptIdentity != "" {
+		source["identity"] = a.promptIdentity
+	}
+	message := nativeTextMessage(uuid.NewString(), "system", source, prompt)
 	data := map[string]any{"turn": turn, "step": step, "message": message}
 	operation := json.RawMessage(`"append"`)
 	var sources []uint64
