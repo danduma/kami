@@ -7,12 +7,13 @@ type Capture = {
   addListener(name: 'problem', listener: (event: { message: string }) => void): { remove(): void }
 }
 const native = requireOptionalNativeModule<Capture>('KamiVoiceCapture')
-export async function captureVoice(emit: (chunk: ArrayBuffer) => void, problem: () => void, seconds: number) {
+export async function captureVoice(emit: (chunk: ArrayBuffer) => void, problem: () => void, seconds: number, heard: (samples: Float32Array, rate: number) => void) {
   if (!native) throw new Error('audio-capture')
   let chunks: PCMChunks | undefined
   const samples = native.addListener('samples', event => {
     chunks ??= new PCMChunks(event.sampleRate, emit, seconds)
-    chunks.push(new Float32Array(event.samples))
+    const samples = new Float32Array(event.samples)
+    chunks.push(samples); heard(samples, event.sampleRate)
   })
   const errors = native.addListener('problem', problem)
   let ended = false
