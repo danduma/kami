@@ -1,7 +1,7 @@
-import userPicture from '../assets/companions/headphone-fluff/original.webp'
 import { useEffect, useRef, useState } from 'react'
 import { FolderOpen, Goal, Layers2, LogOut, MessageCircle, Newspaper, Power, Settings2 } from 'lucide-react'
 import { HarnessAvatar } from '../HarnessAvatar'
+import { initial } from './initial'
 import { useLocale } from '../locale'
 
 export type RailPage = 'chats' | 'today' | 'plans' | 'apps'
@@ -37,7 +37,7 @@ export function NavigationRail(props: Props) {
     </button>)}</div>
     <div className="rail-bottom">
       <div className="rail-account" ref={dock} onKeyDown={event => { if (event.key === 'Escape') { setAccount(false); dock.current?.querySelector<HTMLButtonElement>('button')?.focus() } }}>
-        <button id="account-menu-toggle" className="rail-avatar" type="button" aria-label={t('Account actions')} title={props.userId} aria-expanded={account} aria-current={props.settingsOpen ? 'page' : undefined} onClick={() => setAccount(value => !value)}><img src={userPicture} alt="" className="rail-account-avatar" /></button>
+        <button id="account-menu-toggle" className="rail-avatar" type="button" aria-label={t('Account actions')} title={props.userId} aria-expanded={account} aria-current={props.settingsOpen ? 'page' : undefined} onClick={() => setAccount(value => !value)}><span aria-hidden="true">{initial(props.userId)}</span></button>
         {account && <div className="account-popover" role="group" aria-label={t('Account actions')}>
           <div className="rail-account-heading"><strong>{props.userId}</strong><span>{t(props.ready ? 'Personal workspace' : 'Host unavailable')}</span></div>
           <button type="button" onClick={() => { setAccount(false); props.onSettings() }}><Settings2 size={17} />{t('Settings')}</button>

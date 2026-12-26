@@ -1,6 +1,5 @@
 .bit-icon { display: block; flex: none; overflow: visible; }
 :root[data-theme='dark'] .bit-icon { --bit: color-mix(in srgb, var(--body) 40%, #fff); }
-.rail-account-avatar { width: 28px; height: 28px; object-fit: contain; }
 .look-picker { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .look-picker h3 { margin: 12px 0 0; font-size: 13px; font-weight: 550; color: var(--ink); }
 .look-actions { display: flex; flex-wrap: wrap; gap: 8px; }

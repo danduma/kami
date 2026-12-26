@@ -24,9 +24,8 @@ the top center of the **mobile main chat** changes state: before the first reply
 content it thinks, after the first content it works until the turn ends, then it
 daydreams. Other chats and Web/desktop avatars stay original. Settings can preview
 all four states. Selection is local to each client, with no backend writes.
-The user profile uses the headphone-fluff original as its fixed default; an
-existing custom user photo takes precedence. Changing the Assistant companion
-does not change this default profile image. Floating activity labels end with
+No client uses these pictures for the user: an account without a photo shows its
+initial. Floating activity labels end with
 an ellipsis and size naturally to their translated text.
 
 The implementation and acceptance plan is in
