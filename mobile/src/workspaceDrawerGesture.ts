@@ -1,14 +1,21 @@
 export const drawerEdgeWidth = 24
 
 type Direction = 'open' | 'close'
+/** Where a swipe that opens the drawer may start. */
+export type DrawerReach = 'anywhere' | 'edge' | 'nowhere'
 export type DrawerGesture = { direction: Direction | null; blocked: boolean }
 
 // Choose the owner at touch-down, before a carousel or WebView starts scrolling.
-export function beginDrawerGesture(x: number, offset: number, enabled: boolean, touches: number, allowSwipeOpen = true): DrawerGesture {
+export function beginDrawerGesture(x: number, offset: number, enabled: boolean, touches: number, reach: DrawerReach): DrawerGesture {
   const direction = !enabled || touches !== 1 ? null
     : offset > 0 ? x >= offset ? 'close' : null
-    : allowSwipeOpen && x >= 0 && x <= drawerEdgeWidth ? 'open' : null
+    : x >= 0 && (reach === 'anywhere' || reach === 'edge' && x <= drawerEdgeWidth) ? 'open' : null
   return { direction, blocked: direction === null }
+}
+
+/** Leaves a swipe to the content under it, except from the edge of the screen. */
+export function keepContentGesture(intent: DrawerGesture, x: number) {
+  if (intent.direction === 'open' && x > drawerEdgeWidth) intent.blocked = true
 }
 
 export function captureDrawerGesture(intent: DrawerGesture, gesture: { dx: number; dy: number; numberActiveTouches: number }) {

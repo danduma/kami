@@ -7,6 +7,7 @@ import { ChiefBit, useChief } from './Bit'
 import type { Controller } from './api'
 import { useLocale } from './locale'
 import { ink, muted, s } from './ui'
+import { useBlockWorkspaceGestures } from './WorkspaceGestures'
 import { MicrophoneDenied, usePeer } from './VoicePeer'
 import { liveLabel, livePose, useLiveCall } from '../../frontend/src/chat/useLiveCall'
 import { callsLive, speechPath, type SpeechSettings } from '../../frontend/src/chat/voiceStream'
@@ -24,6 +25,7 @@ type Call = {
 export function VoiceCall(props: Call) {
   const { t } = useLocale()
   const inset = useSafeAreaInsets()
+  useBlockWorkspaceGestures()
   const [way, setWay] = useState<'live' | 'turns'>(), [notice, setNotice] = useState('')
   useEffect(() => {
     const life = new AbortController()

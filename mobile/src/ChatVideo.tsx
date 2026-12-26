@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState, type ComponentRef } from 'react'
 import { ActivityIndicator, AppState, Modal, PanResponder, Pressable, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { useEvent } from 'expo'
 import { useVideoPlayer, VideoView } from 'expo-video'
@@ -9,12 +9,14 @@ import { Controller } from './api'
 import { saveRemote, shareLibraryItem } from './library'
 import { muted, Hint } from './messageTheme'
 import { useReducedMotion } from './ui'
+import { KeepSwipeContext, useBlockWorkspaceGestures } from './WorkspaceGestures'
 import { useVideoVisibility, notifyVideoViewport } from './VideoViewport'
 import { claimVideoPlayback, releaseVideoPlayback, videoTime } from '../../frontend/src/chat/video'
 
 export function ChatVideo({ api, sessionId, path, name, description, fileBase }: { api: Controller; sessionId: string; path: string; name?: string; description?: string; fileBase?:string }) {
   const { t } = useLocale(), frame = useRef<ComponentRef<typeof View>>(null), { near, visible } = useVideoVisibility(frame)
   const [fullscreen, setFullscreen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(false)
+  useBlockWorkspaceGestures(fullscreen)
   const progress = useRef(0), filename = name || path.split('/').at(-1) || 'video.mp4'
   const uri = api.fileURL(sessionId, { source: 'presented', path }, filename,fileBase) + '&inline=1'
   return <View ref={frame} style={styles.delivery} onLayout={notifyVideoViewport}>
@@ -100,7 +102,7 @@ function Player({ uri, headers, visible, progress, fullscreen, setFullscreen }: 
   </>
 }
 function SeekBar({ value, duration, seek, touch }: { value: number; duration: number; seek: (value: number) => void; touch: (dragging: boolean) => void }) {
-  const { t } = useLocale(), width = useRef(1), latest = useRef({ duration, seek, touch })
+  const { t } = useLocale(), keepSwipe = useContext(KeepSwipeContext), width = useRef(1), latest = useRef({ duration, seek, touch })
   latest.current = { duration, seek, touch }
   const move = (x: number) => latest.current.seek(Math.max(0, Math.min(1, x / width.current)) * (latest.current.duration || 0))
   const pan = useRef(PanResponder.create({
@@ -112,7 +114,7 @@ function SeekBar({ value, duration, seek, touch }: { value: number; duration: nu
   const fraction = duration > 0 ? Math.min(1, value / duration) : 0
   return <View accessibilityRole="adjustable" accessibilityLabel={t('Video progress')} accessibilityValue={{ min: 0, max: duration || 0, now: value || 0 }}
     accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={event => seek(Math.max(0, Math.min(duration, value + (event.nativeEvent.actionName === 'increment' ? 5 : -5))))}
-    style={styles.seek} onLayout={event => { width.current = event.nativeEvent.layout.width }} {...pan.panHandlers}>
+    style={styles.seek} onLayout={event => { width.current = event.nativeEvent.layout.width }} {...pan.panHandlers} onTouchStart={keepSwipe}>
     <View pointerEvents="none" style={styles.track}><View style={[styles.fill, { width: `${fraction * 100}%` }]} /></View>
     <View pointerEvents="none" style={[styles.knob, { left: `${fraction * 100}%` }]} />
   </View>

@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react'
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { AppRow } from '../../frontend/src/apps/bridge'
 import { placeText } from '../../frontend/src/apps/placeText'
 import { AppIcon } from './appIcons'
 import { useLocale } from './locale'
 import { edge, ink, muted, useReducedMotion } from './ui'
+import { SideScroll } from './WorkspaceGestures'
 
 export const pinnedHeight = 64
 
@@ -19,7 +20,7 @@ export function PinnedApps({ apps, top, folded, onOpen }: { apps: AppRow[]; top:
   }, [folded, reduced, shown])
   return <Animated.View testID="pinned-apps" pointerEvents={folded ? 'none' : 'box-none'} accessibilityElementsHidden={folded} importantForAccessibility={folded ? 'no-hide-descendants' : 'auto'}
     style={[styles.row, { top, opacity: shown, transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [-pinnedHeight, 0] }) }] }]}>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" accessibilityLabel={placeText(language, 'pinned')} contentContainerStyle={styles.apps}>
+    <SideScroll showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" accessibilityLabel={placeText(language, 'pinned')} contentContainerStyle={styles.apps}>
       {apps.map(app => <Pressable key={app.id} accessibilityRole="button" accessibilityLabel={app.title + (app.tile ? ', ' + app.tile : '')} onPress={() => onOpen(app.id)} style={({ pressed }) => [styles.app, pressed && styles.pressed]}>
         <AppIcon app={app} box={34} size={18} />
         <View style={styles.text}>
@@ -27,7 +28,7 @@ export function PinnedApps({ apps, top, folded, onOpen }: { apps: AppRow[]; top:
           {!!app.tile && <Text numberOfLines={1} style={styles.tile}>{app.tile}</Text>}
         </View>
       </Pressable>)}
-    </ScrollView>
+    </SideScroll>
   </Animated.View>
 }
 

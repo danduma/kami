@@ -3,6 +3,7 @@ import { Keyboard, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimens
 import { Cpu, Ellipsis, Folder, Shield } from 'lucide-react-native'
 import { useLocale } from './locale'
 import { edge, IconButton, ink, s } from './ui'
+import { useBlockWorkspaceGestures } from './WorkspaceGestures'
 
 /** The settings of the open chat, with what is chosen now. */
 export type ChatChoices = { model: string; permission: string; permissionDisabled: boolean }
@@ -10,6 +11,7 @@ export type ChatChoices = { model: string; permission: string; permissionDisable
 export function ChatMenu({ onFiles, onModel, onPermission, choices }: { onFiles: () => void; onModel: () => void; onPermission: () => void; choices?: () => ChatChoices }) {
  const { t } = useLocale(), screen = useWindowDimensions(), anchor = useRef<ComponentRef<typeof View>>(null)
  const [position, setPosition] = useState<{ x: number; y: number }>()
+ useBlockWorkspaceGestures(!!position)
  const chosen = position && choices?.()
  const pending = useRef<(() => void) | undefined>(undefined)
  const finish = () => { const action = pending.current; pending.current = undefined; action?.() }

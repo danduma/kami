@@ -1,5 +1,5 @@
 import { Children, cloneElement, isValidElement, memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Linking, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
 import Markdown, { MarkdownIt, parser as parse, type ASTNode, type RenderRules } from 'react-native-markdown-display'
 import * as Clipboard from 'expo-clipboard'
 import { Check, Copy } from 'lucide-react-native'
@@ -8,6 +8,7 @@ import { keepSource, placeKeys } from './markdownSource'
 import type { Mention } from '../../frontend/src/chat/mentions'
 import { tagNodes } from './topics/mentionNodes'
 import { accent, ink, muted } from './messageTheme'
+import { SideScroll } from './WorkspaceGestures'
 
 const mono = Platform.OS === 'ios' ? 'Menlo' : 'monospace'
 const border = '#e1e3e8', paper = '#f6f7f9'
@@ -34,9 +35,9 @@ function CodePanel({ node, style }: { node: SourceNode; style?: StyleProp<ViewSt
   const { t } = useLocale()
   return <View style={[styles.panel, style]}>
     <View style={styles.toolbar}><Text style={styles.caption}>{node.sourceInfo?.trim().split(/\s/)[0] || t('代码')}</Text><CopyButton raw={node.sourceMeta?.markdownSource ?? node.content} kind="code" /></View>
-    <ScrollView horizontal nestedScrollEnabled directionalLockEnabled showsHorizontalScrollIndicator accessibilityLabel={t('代码，可左右滚动')} contentContainerStyle={styles.codeContent}>
+    <SideScroll nestedScrollEnabled directionalLockEnabled showsHorizontalScrollIndicator accessibilityLabel={t('代码，可左右滚动')} contentContainerStyle={styles.codeContent}>
       <Text selectable style={styles.code}>{node.content.replace(/\n$/, '')}</Text>
-    </ScrollView>
+    </SideScroll>
   </View>
 }
 
@@ -76,9 +77,9 @@ export const MarkdownText = memo(function MarkdownText({ text, mentions }: { tex
     code_block: node => <CodePanel key={node.key} node={node} />,
     table: (node: SourceNode, children) => <View key={node.key} style={[styles.panel, { backgroundColor: '#ffffff80' }]}>
       <View style={styles.toolbar}><Text style={styles.caption}>{t('表格')}</Text><CopyButton raw={node.sourceMeta?.markdownSource || ''} kind="table" /></View>
-      <ScrollView horizontal nestedScrollEnabled directionalLockEnabled showsHorizontalScrollIndicator accessibilityLabel={t('表格，可左右滚动')}>
+      <SideScroll nestedScrollEnabled directionalLockEnabled showsHorizontalScrollIndicator accessibilityLabel={t('表格，可左右滚动')}>
         <View style={{ width: columnWidths(node).reduce((a, b) => a + b, 0) }}>{children}</View>
-      </ScrollView>
+      </SideScroll>
     </View>,
     th: (node, children, parents) => {
       const table = parents.find(parent => parent.type === 'table')

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Animated, Easing, Keyboard, PanResponder } from 'react-native'
-import { beginDrawerGesture, captureDrawerGesture } from './workspaceDrawerGesture'
+import { Animated, Easing, Keyboard, PanResponder, TextInput, type GestureResponderEvent } from 'react-native'
+import { beginDrawerGesture, captureDrawerGesture, keepContentGesture, type DrawerReach } from './workspaceDrawerGesture'
 
-export function useWorkspaceDrawer(width: number, enabled: boolean, reduced: boolean, allowSwipeOpen = true) {
+export function useWorkspaceDrawer(width: number, enabled: boolean, reduced: boolean, reach: DrawerReach) {
   const [visible, setVisible] = useState(false), [isOpen, setOpen] = useState(false)
   const motion = useRef(new Animated.Value(0)).current
-  const config = useRef({ width, enabled, reduced, allowSwipeOpen })
-  config.current = { width, enabled, reduced, allowSwipeOpen }
+  const config = useRef({ width, enabled, reduced, reach })
+  config.current = { width, enabled, reduced, reach }
   const position = useRef(0), target = useRef(false)
   const drag = useRef({ start: 0, dx: 0, wasOpen: false, active: false })
-  const intent = useRef(beginDrawerGesture(0, 0, false, 0))
+  const intent = useRef(beginDrawerGesture(0, 0, false, 0, 'nowhere'))
   useEffect(() => {
     const listener = motion.addListener(({ value }) => { position.current = value })
     return () => { motion.removeListener(listener); motion.stopAnimation() }
@@ -32,10 +32,16 @@ export function useWorkspaceDrawer(width: number, enabled: boolean, reduced: boo
     settle(false)
   }, [settle])
 
+  /** For content with sideways gestures of its own, as its onTouchStart: that comes after the capture below. */
+  const keepSwipe = useCallback((event: GestureResponderEvent) => keepContentGesture(intent.current, event.nativeEvent.pageX), [])
+
   const pan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponderCapture: event => {
       intent.current = beginDrawerGesture(event.nativeEvent.pageX, position.current * config.current.width,
-        config.current.enabled, event.nativeEvent.touches.length, config.current.allowSwipeOpen)
+        config.current.enabled, event.nativeEvent.touches.length, config.current.reach)
+      // A drag in the field being written in moves the cursor or selects text.
+      const field = TextInput.State.currentlyFocusedInput()
+      if (field && (event.target as unknown) === field) keepContentGesture(intent.current, event.nativeEvent.pageX)
       return false
     },
     onMoveShouldSetPanResponderCapture: (_event, gesture) => {
@@ -69,5 +75,5 @@ export function useWorkspaceDrawer(width: number, enabled: boolean, reduced: boo
     onPanResponderTerminationRequest: () => false,
   }), [motion, settle])
 
-  return { visible, isOpen, motion, open, close, panHandlers: pan.panHandlers }
+  return { visible, isOpen, motion, open, close, keepSwipe, panHandlers: pan.panHandlers }
 }
