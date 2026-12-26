@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 
 	"kami/harness/agent"
@@ -145,6 +146,9 @@ func filterPresetContexts(binding *agentpreset.Binding, rows []agent.RuntimeCont
 func (f NativeFactory) renderPresetPrompt(identity NativeRuntimeIdentity, toolset []agent.Tool, cwd string, planActive bool) (string, error) {
 	d := f.Preset.Definition()
 	variables := map[string]string{"account.id": identity.UserID, "session.id": identity.SessionID, "cwd": cwd, "workspace": identity.Workspace}
+	if f.PromptVariables != nil {
+		maps.Copy(variables, f.PromptVariables())
+	}
 	core := d.Persona.Prefix
 	if core == "" {
 		core = f.SystemPrompt

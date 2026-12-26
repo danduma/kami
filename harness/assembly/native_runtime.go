@@ -84,12 +84,15 @@ type NativeFactory struct {
 	// BeforePublish composes the real, unpublished Go Agent. It runs before
 	// extension binding and before any driver starts; a failure closes the
 	// prepared resources while retaining already committed Session facts.
-	SessionReady       func(*sessionformat.LiveSession)
-	BeforePublish      func(context.Context, *NativeLive) error
-	Provider           string
-	ModelID            string
-	ReasoningEffort    string
-	SystemPrompt       string
+	SessionReady    func(*sessionformat.LiveSession)
+	BeforePublish   func(context.Context, *NativeLive) error
+	Provider        string
+	ModelID         string
+	ReasoningEffort string
+	SystemPrompt    string
+	// PromptVariables are what a prompt can name in {{ }} besides the facts of its Session.
+	// They are read for every step.
+	PromptVariables    func() map[string]string
 	Limits             agent.Limits
 	Workflows          tools.WorkflowCoordinator // runs the steps of the workflow tool; without it there is no such tool
 	Schedule           *schedule.Service

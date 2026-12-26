@@ -171,6 +171,9 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	if err := seedAppBuilder(dshHome, where.agentsHome); err != nil {
 		return err
 	}
+	if err := seedKamiDeveloper(dshHome, where.agentsHome); err != nil {
+		return fmt.Errorf("initialize kami-developer: %w", err)
+	}
 	images := attachments.Store{API: attachments.LocalObjectAPI{Root: dshHome}}
 	files := attachments.FileStore{Root: dshHome}
 	requestImages := &attachments.RequestImages{Store: images, MaxWidth: 2048, MaxHeight: 2048, MaxBytes: 4 << 20}
@@ -547,6 +550,10 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 			}
 			return scope
 		}
+		prompt := assembly.DefaultCoreSystemPrompt // In channels, which other people read.
+		if personal {
+			prompt = kamiPrompt
+		}
 		runtime = &hostruntime.NativeRuntime{
 			Factory: assembly.NativeFactory{
 				Presets:            presets,
@@ -583,9 +590,10 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 					var sections []agent.RuntimeContextSection
 					if personal {
 						for _, section := range pages.Sections() {
-							if section.Name != "goals" {
-								sections = append(sections, section)
+							if section.Name == "goals" || usesKamiPrompt(ctx) && (section.Name == "name" || section.Name == "personality") {
+								continue
 							}
+							sections = append(sections, section)
 						}
 					}
 					if text != "" {
@@ -598,7 +606,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 					}
 					return sim.sections(id, append(sections, homes.sections(ownSession(id))...)), nil
 				},
-				Provider: "unconfigured", ModelID: "unconfigured", SystemPrompt: assembly.DefaultCoreSystemPrompt,
+				Provider: "unconfigured", ModelID: "unconfigured", SystemPrompt: prompt, PromptVariables: func() map[string]string { return promptVariables(pages) },
 				Limits: agent.Limits{MaxSteps: 256, MaxToolCalls: 512, MaxModelCalls: 320, MaxParallelToolCalls: 4,
 					ContextWindowTokens: config.ModelContextWindow, ReservedOutputTokens: 16 * 1024, ContextHeadroomTokens: 8 * 1024},
 				Schedule: native.Schedule, FileAttachments: files, Memory: accountMemory, MemoryCalendar: connectorService.Calendar(connectors.Scope{All: personal}), SessionSearch: history, Forgotten: forgotten,
