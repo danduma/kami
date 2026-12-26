@@ -17,10 +17,11 @@ func TestChoiceIsExplicitAndSurvivesRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Settings().Source != "device" {
-		t.Fatal("new installations must use device recognition")
+	if s.Settings().Source != Auto {
+		t.Fatal("new installations must choose by themselves")
 	}
-	// Even an installed provider must not receive audio before selection.
+	// Without a ChatGPT sign-in or a model, there is only the device. A key for an outside
+	// service does not make it part of the automatic choice.
 	if err := s.Transcribe(context.Background(), Audio{}, func(Update) error { t.Fatal("unexpected result"); return nil }); err != ErrDevice {
 		t.Fatalf("unselected: %v", err)
 	}
@@ -55,7 +56,7 @@ func TestLocalCannotBeAnOutsideService(t *testing.T) {
 	if err := s.Save(Settings{Source: "local", LocalURL: "https://example.com/inference"}); err == nil {
 		t.Fatal("outside URL labeled local")
 	}
-	if s.Settings().Source != "device" {
+	if s.Settings().Source != Auto {
 		t.Fatal("failed save changed selection")
 	}
 }
@@ -111,5 +112,29 @@ func TestLocalReachesTheComputerRunningTheHost(t *testing.T) {
 		if err := s.Save(Settings{Source: "local", LocalURL: outside}); err == nil {
 			t.Errorf("accepted %s as local", outside)
 		}
+	}
+}
+
+func TestAutomaticChoiceAndExplicitOnes(t *testing.T) {
+	s, _ := Open(filepath.Join(t.TempDir(), "speech.json"))
+	signedIn := false
+	s.SignedIn = func() bool { return signedIn }
+	if got := s.source(ChatGPT); got != Device {
+		t.Errorf("without a sign-in: %s", got)
+	}
+	signedIn = true
+	for asked, want := range map[string]string{"": ChatGPT, ChatGPT: ChatGPT, Outside: ChatGPT, "parakeet-v3": ChatGPT} {
+		if got := s.source(asked); got != want {
+			t.Errorf("asked for %q: %s", asked, got)
+		}
+	}
+	if err := s.Save(Settings{Source: Local}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.source(ChatGPT); got != Local {
+		t.Errorf("a device overruled the owner: %s", got)
+	}
+	if err := s.Save(Settings{Source: "no-such-model"}); err == nil {
+		t.Error("saved an unknown model")
 	}
 }

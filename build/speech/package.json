@@ -1,0 +1,8 @@
+{
+  "name": "kami-speech",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "sherpa-onnx-node": "2.0.4"
+  }
+}

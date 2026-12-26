@@ -1,41 +1,68 @@
-# Dictation
+# Speech
 
-Clients record continuously until the owner taps stop. They send ordered,
-independent four-second mono PCM WAV chunks (16 kHz) through the authenticated
-Controller to the Host. The last short chunk is drained on stop. Cancellation
-closes the microphone, aborts requests and ignores late text. Audio is kept in
-memory, not saved.
+Two things: dictation, which turns a recording into text for the message box, and calls, which are
+spoken conversations in a chat.
 
-`GET/PUT /v1/speech/settings` selects the service. The default is the device
-recogniser. Web and phone keep that option, including restarting recognition
-when the device ends at a pause. Electron needs a Host service because it has
-no device recognition backend.
+## Dictation
 
-- **Local:** a whisper.cpp server on the computer running the Host, using its
-  `/inference` multipart endpoint. Set its full URL in Speech settings. The
-  default is `http://host.docker.internal:8178/inference`, because each Host is
-  a container and its loopback is not the computer's. On Linux, start the server
-  on an address containers can reach, such as the Docker bridge address, because
-  one listening on `127.0.0.1` is not reachable from a container. Loopback URLs
-  also work when the server runs beside the Host process. The server owns its
-  model installation.
-- **Outside:** OpenAI's transcription endpoint with `gpt-4o-mini-transcribe`.
-  The owner must select it and supply a key in Speech settings. The key is
-  stored only in the Host's `speech.json`, never returned to clients. Text
-  deltas are flushed as newline-delimited JSON through the Host.
+Clients record until the owner taps stop, and send mono 16 kHz PCM WAV through the authenticated
+Controller to the Host. Cancellation closes the microphone, aborts requests and ignores late text.
+Kami keeps audio in memory and does not save it.
 
-Both use `speech.Provider`, with language and hint-word inputs. Clients retain
-the device recogniser as a selectable fallback if a Host service is unavailable.
-Selecting local never routes to an outside service. No service or model has
-been chosen by an accuracy benchmark: the planned 30–50 recordings and service
-keys are not available. These adapters enable that later comparison; their
-presence is not a claim that one needs fewer corrections.
+`GET/PUT /v1/speech/settings` selects the service:
+
+- **Automatic** (`auto`, the default): the device's own recogniser where it is good. Where it is poor
+  (Android) or missing (Electron, Firefox), ChatGPT if the owner is signed in, or else a downloaded model.
+  The client knows its device, chooses in `sourceFor` (`frontend/src/chat/voiceStream.ts`) and names
+  the source with each recording. The Host accepts only what Automatic stands for: a device cannot
+  overrule an explicit choice, and an API key or whisper.cpp URL is never used without one.
+- **ChatGPT**: the service behind the microphone button of the Codex app, with the login of the first
+  signed-in Codex account in Agents. Codex gives its current token; Kami never reads the login file.
+  This is not a documented API. Its answers say that recordings are kept for 30 days, and the settings
+  tell the owner so.
+- **Parakeet v3, SenseVoice, Whisper large v3 turbo**: run in the Host with sherpa-onnx, in a process
+  of their own that ends after five idle minutes. The owner downloads them in the settings
+  (`POST/DELETE /v1/speech/models/{id}`) to `.dsh/speech-models`; revisions and checksums are pinned in
+  `models/catalog.go`. The runtime is in the image, from `build/speech`.
+- **Device**, **whisper.cpp** and **OpenAI with a key**, as follows.
+
+ChatGPT and the models hear a recording as a whole, up to ten minutes at a time, because cuts in the
+middle of words cost accuracy; text appears after the owner stops. `POST /v1/speech/prepare` loads
+the model or gets the token meanwhile. The other two services get independent four-second chunks and
+show text during the recording.
+
+- **whisper.cpp:** a server on the computer running the Host, using its `/inference` multipart
+  endpoint. The default is `http://host.docker.internal:8178/inference`, because each Host is a
+  container and its loopback is not the computer's. On Linux, start the server on an address
+  containers can reach, such as the Docker bridge address, because one listening on `127.0.0.1` is
+  not reachable from a container. Loopback URLs also work when the server runs beside the Host process.
+- **OpenAI:** the transcription endpoint with `gpt-4o-mini-transcribe`. The key is stored only in the
+  Host's `speech.json`, never returned to clients. Text deltas are flushed as newline-delimited JSON.
+
+No service has been chosen by an accuracy benchmark.
+
+## Calls
+
+With Automatic or ChatGPT selected and a ChatGPT login, the phone button opens a live call. Sound goes
+over WebRTC straight between the device and ChatGPT. The Host (`live`) sets the call up through a
+`codex app-server` of its own, whose thread has no tools and an empty folder, and only passes on:
+
+1. `POST /v1/speech/calls` takes the device's offer and returns ChatGPT's answer.
+2. The device follows `GET /v1/speech/calls/{id}?after=` for captions and requests. It puts each
+   request into the open chat like a typed message, so all rules of the chat hold.
+3. When the chat has an answer, the device sends it to `/speech` of the call, to be read aloud.
+
+A call ends with `DELETE`, with a new call, or a minute after the device stops asking. Otherwise, or if
+a live call cannot be set up, calls work in turns: record, send, read the answer with the device's voice.
+
+The phone runs WebRTC in a WebView (`mobile/src/VoicePeer.tsx`), so it needs no native module. Codex marks
+its realtime methods as experimental; `live/call_test.go` has what 0.180.0 sends.
 
 Targeted checks:
 
 ```
 GOTOOLCHAIN=go1.26.12 GOFLAGS=-p=4 go test -race ./internal/speech/...
-node --experimental-strip-types --test frontend/tests/voiceStream.test.ts
+node --experimental-strip-types --test frontend/tests/voiceStream.test.ts frontend/tests/liveCall.test.ts
 node frontend/tests/voiceJourney.cjs
 node --test desktop/tests/voice-permission.test.cjs
 ```
