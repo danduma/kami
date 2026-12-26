@@ -9,13 +9,30 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
+
+	"kami/internal/speech/live"
+	"kami/internal/speech/models"
+)
+
+// Where speech becomes text, besides the ids of the models on the Host.
+const (
+	// Auto is the device's own recogniser where it is good. Where it is not, or there is none,
+	// it is ChatGPT if the owner is signed in, or else a model that was downloaded. The device
+	// knows which it is and names the source with each recording.
+	Auto    = "auto"
+	Device  = "device"
+	ChatGPT = "chatgpt"
+	Local   = "local"
+	Outside = "outside"
 )
 
 var ErrDevice = errors.New("device_recognition")
 
 type Audio struct {
 	WAV      []byte
+	Source   string // that the device chose, for Auto
 	Language string
 	Hints    []string
 }
@@ -37,7 +54,19 @@ type Settings struct {
 	APIKey    string `json:"apiKey,omitempty"`
 	HasAPIKey bool   `json:"hasApiKey"`
 }
+
+// View is what clients see of the settings.
+type View struct {
+	Settings
+	ChatGPT bool          `json:"chatgpt"` // whether the owner is signed in, so calls work too
+	Models  []models.Info `json:"models"`
+}
 type Service struct {
+	SignedIn func() bool    // to ChatGPT
+	Prepare  func(string)   // gets a source ready while the person still speaks
+	Models   *models.Engine // nil where the Host has none
+	Calls    *live.Calls    // nil where the Host has none
+
 	mu       sync.RWMutex
 	path     string
 	settings Settings
@@ -45,7 +74,7 @@ type Service struct {
 }
 
 func Open(path string, providers ...Factory) (*Service, error) {
-	s := &Service{path: path, settings: Settings{Source: "device", LocalURL: "http://host.docker.internal:8178/inference"}}
+	s := &Service{path: path, settings: Settings{Source: Auto, LocalURL: "http://host.docker.internal:8178/inference"}}
 	if len(providers) > 0 {
 		s.provider = providers[0]
 	}
@@ -70,6 +99,53 @@ func (s *Service) Settings() Settings {
 	return c
 }
 
+func (s *Service) View() View {
+	v := View{Settings: s.Settings(), ChatGPT: s.SignedIn != nil && s.SignedIn(), Models: []models.Info{}}
+	if s.Models != nil {
+		v.Models = s.Models.List()
+	}
+	return v
+}
+
+// Busy says that a download or a call is under way, which must not end with an idle Host.
+func (s *Service) Busy() bool {
+	return s.Models != nil && s.Models.Busy() || s.Calls != nil && s.Calls.Busy()
+}
+
+func (s *Service) Close() {
+	if s.Calls != nil {
+		s.Calls.Close()
+	}
+	if s.Models != nil {
+		s.Models.Close()
+	}
+}
+
+// source is where a recording goes. The device can only choose with the setting Auto, and
+// only what Auto stands for.
+func (s *Service) source(asked string) string {
+	v := s.View()
+	if v.Source != Auto {
+		return v.Source
+	}
+	able := []string{}
+	if v.ChatGPT {
+		able = append(able, ChatGPT)
+	}
+	for _, model := range v.Models {
+		if model.Installed {
+			able = append(able, model.ID)
+		}
+	}
+	switch {
+	case slices.Contains(able, asked):
+		return asked
+	case len(able) > 0:
+		return able[0]
+	}
+	return Device
+}
+
 // LocalURL admits only a service on the computer running the Host. Each Host is a container, so
 // that computer is host.docker.internal and loopback is the container itself. Neither can opt into
 // outside audio.
@@ -84,19 +160,19 @@ func LocalURL(raw string) bool {
 func (s *Service) Save(c Settings) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if c.Source != "device" && c.Source != "local" && c.Source != "outside" {
+	if !slices.Contains([]string{Auto, Device, ChatGPT, Local, Outside}, c.Source) && (s.Models == nil || !s.Models.Known(c.Source)) {
 		return errors.New("invalid_speech_source")
 	}
 	if c.LocalURL == "" {
 		c.LocalURL = s.settings.LocalURL
 	}
-	if c.Source == "local" && !LocalURL(c.LocalURL) {
+	if c.Source == Local && !LocalURL(c.LocalURL) {
 		return errors.New("invalid_local_speech_url")
 	}
 	if c.APIKey == "" {
 		c.APIKey = s.settings.APIKey
 	}
-	if c.Source == "outside" && c.APIKey == "" {
+	if c.Source == Outside && c.APIKey == "" {
 		return errors.New("speech_key_required")
 	}
 	c.HasAPIKey = false
@@ -129,7 +205,8 @@ func (s *Service) Transcribe(ctx context.Context, a Audio, emit func(Update) err
 	s.mu.RLock()
 	c, factory := s.settings, s.provider
 	s.mu.RUnlock()
-	if c.Source == "device" {
+	c.Source = s.source(a.Source)
+	if c.Source == Device {
 		return ErrDevice
 	}
 	if factory == nil {

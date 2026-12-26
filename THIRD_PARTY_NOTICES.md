@@ -238,3 +238,12 @@ The native mobile OAuth receiver uses AndroidX Browser 1.10.0 for system Custom
 Tabs, under Apache-2.0. Its upstream license is retained in the dependency AAR and is packaged in the
 Android app at `assets/licenses/androidx-browser.txt`.
 Project: https://developer.android.com/jetpack/androidx/releases/browser
+
+## Speech recognition
+
+The Host image includes sherpa-onnx 2.0.4 (Apache-2.0, https://github.com/k2-fsa/sherpa-onnx) with
+ONNX Runtime (MIT, https://github.com/microsoft/onnxruntime), installed from npm by `build/speech`.
+
+Speech models are not included. The Host downloads one from Hugging Face only when its owner asks for
+it, in the conversions of the sherpa-onnx project: NVIDIA Parakeet TDT 0.6B v3 (CC-BY-4.0),
+SenseVoice Small by FunAudioLLM (FunASR Model License), and OpenAI Whisper large v3 turbo (MIT).

@@ -8,6 +8,8 @@ docker run --rm --entrypoint /bin/sh "$image" -ec '
   npm --version
   npx --version
   node -e "require(\"pdf-lib\")"
+  # Speech models are downloaded later, but their runtime must load and answer.
+  echo "{\"pieces\":[]}" | node /usr/share/kami/speech/recognize.mjs | grep -q "{\"texts\":\[\]}"
   chromium --version
   soffice --version
   python -c "import pypdf,pdfplumber,reportlab,pymupdf,pypdfium2,pptx"

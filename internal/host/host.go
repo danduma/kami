@@ -906,8 +906,16 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 			slog.Error("close CLI agents", "error", err)
 		}
 	}()
+	var agentAccounts *cliagents.Accounts
+	if openedAgents != nil {
+		agentAccounts = openedAgents.Manager.Accounts
+	}
+	speechService, speechErr := openSpeech(root, agentAccounts)
+	if speechErr == nil {
+		defer speechService.Close() // Before the accounts that it borrows.
+	}
 	base := httpapi.NewNativeHostHTTP(native, httpapi.NativeWorkerHTTPOptions{
-		ExtraActivity:    cliAgents.Load().Activity(channelAgents.Activity),
+		ExtraActivity:    withSpeech(speechService, cliAgents.Load().Activity(channelAgents.Activity)),
 		HostFilesRoot:    root,
 		Topics:           topicService,
 		Duties:           duties,
@@ -1011,13 +1019,10 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	defer func() { cancel(); <-signInsWatched }()
 	deskHTTP := desk.handler()
 	agentsHTTP := agentRoutes(root, cliAgents.Load(), shells, native, func() string { return mainOrigin().Chat })
-	speechHTTP, err := speechHandler(root)
-	if err != nil {
-		return err
-	}
+	speechRoutes := speechHTTP(speechService, speechErr)
 	mux := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, speech.Path+"/") {
-			speechHTTP.ServeHTTP(w, r)
+			speechRoutes.ServeHTTP(w, r)
 			return
 		}
 		switch r.URL.Path {

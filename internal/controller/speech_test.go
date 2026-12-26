@@ -26,7 +26,7 @@ func TestSpeechRoutesUseAuthenticatedHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := controllerCall(manager, "GET", speech.Path+"/settings", "speaker", "")
-	if out.Code != 200 || !strings.Contains(out.Body.String(), `"source":"device"`) {
+	if out.Code != 200 || !strings.Contains(out.Body.String(), `"source":"auto"`) {
 		t.Fatalf("%d %s", out.Code, out.Body)
 	}
 	out = controllerCall(manager, "GET", speech.Path+"/settings", "missing", "")
