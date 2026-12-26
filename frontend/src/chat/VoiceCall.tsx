@@ -8,6 +8,7 @@ import { openPeer } from './peer'
 import { liveLabel, livePose, useLiveCall } from './useLiveCall'
 import { hush, say, spokenText, useListening, voiceDenied } from './voice'
 import { callsLive, speechPath, type SpeechSettings } from './voiceStream'
+import { Waveform } from './Waveform'
 
 type Phase = 'idle' | 'listening' | 'thinking' | 'speaking'
 const labels = { idle: 'Tap to talk', listening: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking…' } as const
@@ -94,6 +95,7 @@ function Turns({ userId, reply, busy, send, close, notice }: Call & { userId?: s
   return <>
     <HarnessAvatar className="voice-avatar" size={200} state={listen.working ? 'thinking' : poses[phase]} />
     <p className="voice-status" role="status">{t(label)}</p>
+    {listen.levels && <Waveform levels={listen.levels} still={listen.working} />}
     <p className="voice-caption">{caption}</p>
     <div className="voice-buttons">
       <button type="button" className={phase === 'listening' ? 'live' : ''} disabled={phase === 'thinking' || listen.working} aria-label={t(phase === 'listening' ? 'Listening…' : 'Tap to talk')} onClick={() => phase === 'listening' ? listen.stop() : talk()}><Mic size={26} /></button>

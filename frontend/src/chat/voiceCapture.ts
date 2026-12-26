@@ -11,7 +11,7 @@ function openAudio(media: MediaStream) {
 }
 
 /** No speech endpointer: the owner decides when the microphone stops. */
-export async function captureVoice(emit: (chunk: ArrayBuffer) => void, seconds: number) {
+export async function captureVoice(emit: (chunk: ArrayBuffer) => void, seconds: number, heard: (samples: Float32Array, rate: number) => void) {
   const media = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 }, video: false })
   let context: AudioContext | undefined
   try {
@@ -20,9 +20,12 @@ export async function captureVoice(emit: (chunk: ArrayBuffer) => void, seconds: 
     await context.resume()
     // ScriptProcessor also works in the desktop's custom secure origin. Processing is
     // bounded to copying PCM; provider requests run outside the audio callback.
-    const processor = context.createScriptProcessor(4096, 1, 1)
+    const processor = context.createScriptProcessor(2048, 1, 1)
     const chunks = new PCMChunks(context.sampleRate, emit, seconds)
-    processor.onaudioprocess = event => chunks.push(event.inputBuffer.getChannelData(0))
+    processor.onaudioprocess = event => {
+      const samples = event.inputBuffer.getChannelData(0)
+      chunks.push(samples); heard(samples, context!.sampleRate)
+    }
     source.connect(processor); processor.connect(context.destination)
     let ended = false
     const stop = (flush: boolean) => {

@@ -2,6 +2,7 @@ import { platform } from '../platform'
 import { request } from '../api/controller'
 import { useEffect, useRef, useState } from 'react'
 import { captureVoice } from './voiceCapture'
+import { VoiceLevels } from './voiceLevels'
 import { DictationStream, joinSpeech, pieceSeconds, readSpeech, sourceFor, speechPath, speechProblem, voiceProblem, voiceSetup, type Recogniser, type SpeechSettings } from './voiceStream'
 export { spokenText } from './plainText'
 
@@ -22,17 +23,19 @@ export function useListening(language: string, listener: Listener, options?: { u
   const [listening, setListening] = useState(false)
   // The recording is over, or shows no text before it is.
   const [working, setWorking] = useState(false), [silent, setSilent] = useState(false)
+  // Of the recording that goes to the Host. The recogniser of the device keeps its sound to itself.
+  const [levels, setLevels] = useState<VoiceLevels>()
   const active = useRef<{ stop(): void; cancel(): void } | undefined>(undefined)
   const current = useRef(listener), attempt = useRef(0)
   current.current = listener
-  function cancel() { attempt.current++; const old = active.current; active.current = undefined; old?.cancel(); setListening(false); setWorking(false); setSilent(false) }
+  function cancel() { attempt.current++; const old = active.current; active.current = undefined; old?.cancel(); setListening(false); setWorking(false); setSilent(false); setLevels(undefined) }
   async function start() {
     if (active.current) return
     const own = ++attempt.current, life = new AbortController()
     const alive = () => attempt.current === own
     active.current = { stop: () => { cancel(); current.current.onEnd() }, cancel: () => life.abort() }
     const problem = (message = voiceProblem) => { if (alive()) { cancel(); current.current.onProblem(message) } }
-    const end = () => { if (alive()) { active.current = undefined; setListening(false); setWorking(false); setSilent(false); current.current.onEnd() } }
+    const end = () => { if (alive()) { active.current = undefined; setListening(false); setWorking(false); setSilent(false); setLevels(undefined); current.current.onEnd() } }
     try {
       const settings = await request<SpeechSettings>(speechPath + '/settings', { signal: life.signal }, options?.userId)
       if (!alive()) return
@@ -69,11 +72,12 @@ export function useListening(language: string, listener: Listener, options?: { u
         })
         await readSpeech(response, emit)
       }, text => { if (alive()) current.current.onText(text) })
+      const sound = new VoiceLevels()
       const capture = await captureVoice(chunk => {
         stream.push(chunk)
         // Observe provider failures while the microphone is still open.
         void stream.check().catch(error => problem(speechProblem(error)))
-      }, pieceSeconds(source))
+      }, pieceSeconds(source), (samples, rate) => sound.push(samples, rate))
       if (!alive()) { capture.cancel(); stream.cancel(); return }
       let stopping = false
       active.current = {
@@ -84,12 +88,12 @@ export function useListening(language: string, listener: Listener, options?: { u
           void stream.stop().then(end, error => problem(speechProblem(error)))
         },
       }
-      setListening(true); setSilent(pieceSeconds(source) > 4)
+      setListening(true); setLevels(sound); setSilent(pieceSeconds(source) > 4)
       void request(speechPath + '/prepare?source=' + source, { method: 'POST' }, options?.userId).catch(() => {})
     } catch (error) { if (alive()) problem(error instanceof DOMException && error.name === 'NotAllowedError' ? voiceDenied : voiceProblem) }
   }
   useEffect(() => cancel, [])
-  return { listening, working, silent, start, stop: () => active.current?.stop(), cancel }
+  return { listening, working, silent, levels, start, stop: () => active.current?.stop(), cancel }
 }
 
 export function say(text: string, language: string, done: () => void) {
