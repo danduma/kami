@@ -1,6 +1,8 @@
 import { BrowserEvents } from '../frontend/src/browser/store'
 import { MobileAppMedia, AppMediaViewer } from './src/appMedia'
 import { Introduction } from './src/Introduction'
+import { goals } from '../frontend/src/onboarding/steps'
+import { placeText } from '../frontend/src/apps/placeText'
 import { ChiefProvider, ChiefBit, onAppShown, useChief } from './src/Bit'
 import { useChiefAccount } from '../frontend/src/bots/chief'
 import { COLOURS } from '../frontend/src/bots/bits'
@@ -12,7 +14,7 @@ import { PlacesContext } from '../frontend/src/apps/placesContext'
 import { MessageIds } from '../frontend/src/chat/drafts'
 import { languages, LocaleProvider, useLocale } from './src/locale'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { AppState, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, BackHandler } from 'react-native'
+import { Alert, AppState, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, BackHandler } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { File, Paths } from 'expo-file-system'
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -479,10 +481,22 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     if (leaveGuard.current) leaveGuard.current(() => { setSection(null); setTab('chat'); change() })
     else { setSection(null); setTab('chat'); change() }
   }
-  function ask(text: string, send = false, chat = api.mainSessionId) {
+  function ask(text: string, send = false, chat = api.mainSessionId, others?: string[]) {
     setSession(chat)
-    setOutgoing({ session: chat, text, send })
+    setOutgoing({ session: chat, text, send, others })
     showPane()
+  }
+  const openingDevelopment = useRef(false)
+  /** Drafts a request for an app in the Development topic. The main chat does not take its place. */
+  async function askForApp(text: string) {
+    if (openingDevelopment.current) return
+    openingDevelopment.current = true
+    try {
+      const chat = (await topics.development()).sessionId
+      ask(text, false, chat, [placeText(language, 'draft').trim(), t(goals[0].prompt)])
+    } catch {
+      Alert.alert(t('Could not open the Development topic. Try again.'), undefined, [{ text: t('取消'), style: 'cancel' }, { text: t('Retry'), onPress: () => void askForApp(text) }])
+    } finally { openingDevelopment.current = false }
   }
   function requestAppChange(id: string, text: string) {
     return appCache.requestChange(id, text, async (content, chat) => {
@@ -500,7 +514,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   function openPlugins() { activate('me'); setSection(null); setMePage('plugins'); setReturnToChat(true) }
   const bottomInset = keyboard ? Platform.OS === 'ios' ? Math.max(inset.bottom, 8) : 8 : Math.max(inset.bottom, 12) + 76
 
-  return <WorkspaceGestureBlockContext.Provider value={blockWorkspaceGestures}><KeepSwipeContext.Provider value={keepSwipe}><AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><BellContext.Provider value={{ api, list: waiting, onOpen: openWaiting, onTask: showRequest, onChat: showChat }}>{meeting && <Introduction close={prompt => { setMeeting(false); if (prompt) { activate('chat'); ask(prompt) } }} />}{memoryOpen && <MemorySheet manager={memory} close={() => setMemoryOpen(false)} />}<KeyboardAvoidingView {...panHandlers} style={[styles.app, { overflow: 'hidden', backgroundColor: '#fafafa' }]} behavior="padding">
+  return <WorkspaceGestureBlockContext.Provider value={blockWorkspaceGestures}><KeepSwipeContext.Provider value={keepSwipe}><AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><BellContext.Provider value={{ api, list: waiting, onOpen: openWaiting, onTask: showRequest, onChat: showChat }}>{meeting && <Introduction close={(prompt, app) => { setMeeting(false); if (prompt) { activate('chat'); if (app) void askForApp(prompt); else ask(prompt) } }} />}{memoryOpen && <MemorySheet manager={memory} close={() => setMemoryOpen(false)} />}<KeyboardAvoidingView {...panHandlers} style={[styles.app, { overflow: 'hidden', backgroundColor: '#fafafa' }]} behavior="padding">
     <Animated.View collapsable={false} pointerEvents={navigationOpen ? 'auto' : 'none'} accessibilityElementsHidden={!navigationVisible} importantForAccessibility={navigationVisible ? 'auto' : 'no-hide-descendants'} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: sidebarWidth, opacity: navigationMotion, transform: [{ translateX: navigationMotion.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }) }] }}>
       <WorkspaceSidebar waiting={waiting} api={api} cache={transcriptCache} active={navigationOpen} selectedChat={session} topInset={inset.top} bottomInset={inset.bottom}
         close={closeNavigation} onSettings={() => { setMePage('settings'); setReturnToChat(true); activate('me') }}
@@ -522,7 +536,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
           chatTitle={id => id === api.mainSessionId ? chief.called : topics.titleOf(id)} />}
         {appMarketOpen && <AppMarket active={tab === 'chat' && !navigationVisible} bottomInset={bottomInset} onExit={() => setAppMarketOpen(false)} />}
         {appsOpen && !appId && !appMarketOpen && <Apps active={tab === 'chat' && !navigationVisible} bottomInset={bottomInset}
-          onExit={closeApps} onOpen={openApp} onMarket={() => setAppMarketOpen(true)} onAsk={(text, topic) => ask(text, false, topicChat(topic))} />}
+          onExit={closeApps} onOpen={openApp} onMarket={() => setAppMarketOpen(true)} onAsk={text => void askForApp(text)} />}
         <OpenApps active={tab === 'chat' && !navigationVisible} selectedId={appId} bottomInset={Math.max(inset.bottom, 8)} onExit={closeApp} onChange={requestAppChange} />
       </View>
       <View style={{ width, flexShrink: 0 }} pointerEvents={tab === 'me' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'me'} importantForAccessibility={tab === 'me' ? 'auto' : 'no-hide-descendants'}><Me agentsFocus={agentsFocus} meetKami={() => setMeeting(true)} showMemory={() => showMemory()} api={api} cache={transcriptCache} active={tab === 'me'} page={mePage} onPageChange={setMePage}

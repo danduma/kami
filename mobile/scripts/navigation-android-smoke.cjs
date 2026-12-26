@@ -119,6 +119,10 @@ async function run() {
     await tap('Apps'); await find('Family Dashboard'); shot('apps'); await tap(/^Family Dashboard/); await find('Change this app')
     await back(); await find('Search apps'); await back(); checks.push('An app opens from Apps, and Back returns to the grid')
 
+    await tap('Apps'); await tap(/^Ask .* for an app$/); await find(/^Make me an app that/i, n => n.class === 'android.widget.EditText'); await find(/^#? ?Development$/); shot('ask-for-app')
+    if (/mInputShown=true/.test(adb('shell', 'dumpsys', 'input_method'))) await back()
+    checks.push('A request for an app begins in the Development topic')
+
     await tap('workspace-menu-button'); await tap('Settings'); await find('Assistant'); await wait(400); shot('settings')
     for (const group of ['Accounts', 'AI', 'General']) await scrollTo(group)
     shot('settings-end'); await press(await scrollTo('Devices')); await find('Back'); await find('This device').catch(() => {}); shot('devices')

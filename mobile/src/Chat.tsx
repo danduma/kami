@@ -73,7 +73,7 @@ import { phoneTimings } from './timing'
 /** A request, task or message to bring into view, from the bell, a link or a notification. With `seq` it is a message that can be on an older page. */
 export type Reveal = { chat: string; id: string; seq?: number }
 /** Text another page hands to a chat, as a draft or as a message. */
-export type Outgoing = { session: string; text: string; send: boolean }
+export type Outgoing = { session: string; text: string; send: boolean; /** Suggestions that this text takes the place of, if untouched. */ others?: string[] }
 
 type Props = {
   reveal?: Reveal; revealTaken: () => void
@@ -259,7 +259,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
     if (!outgoing || outgoing.session !== id) return
     outgoingTaken()
     if (outgoing.send) void deliver(outgoing.text).then(sent => { if (!sent && scopedId.current === id) setDraft(current => current || outgoing.text) })
-    else setDraft(current => joinText(current, outgoing.text))
+    else setDraft(current => outgoing.others?.includes(current.trim()) ? outgoing.text : joinText(current, outgoing.text))
   }, [outgoing, id])
 
   const preparationNotice = preparation === 'failed' ? <View style={styles.preparation}>

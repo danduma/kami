@@ -19,8 +19,8 @@ import { UnreadMark } from './topics/ChatRow'
 type Props = {
   active: boolean; bottomInset: number
   onExit: () => void; onOpen: (id: string) => void; onMarket: () => void
-  /** Begins a request for a new app in a topic's chat, or in the main chat. */
-  onAsk: (text: string, topic?: string) => void
+  /** Begins a request for a new app in the Development topic. */
+  onAsk: (text: string) => void
 }
 
 /** The Apps tab: every app of the account. An opened one is in OpenApps. */
@@ -57,7 +57,7 @@ export function Apps({ active, bottomInset, onExit, onOpen, onMarket, onAsk }: P
         <TextInput value={query} onChangeText={setQuery} placeholder={t('Search apps')} accessibilityLabel={t('Search apps')} placeholderTextColor={muted} autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" style={styles.query} />
       </View>
       {topics.length > 0 && <TopicChips label={placeText(language, 'filter')} items={[{ slug: '', title: placeText(language, 'all') }, ...topics]} chosen={topic} onChoose={setTopic} />}
-      <Button primary label={placeText(language, 'ask', called)} onPress={() => onAsk(placeText(language, 'draft'), topic || undefined)} />
+      <Button primary label={placeText(language, 'ask', called)} onPress={() => onAsk(placeText(language, 'draft'))} />
       <Hint error>{t(error)}</Hint>
       {!visible && !error && <Hint>{t('Loading…')}</Hint>}
       {!!visible?.length && <View style={styles.grid}>{visible.map(row => <Pressable key={row.id} accessibilityRole="button" accessibilityLabel={[row.title, row.tile, row.chat && chats.unread(row.chat) > 0 && t('Unread messages: {count}', { count: chats.unread(row.chat) })].filter(Boolean).join(', ')} onLongPress={() => setMenu(row)} onPress={() => onOpen(row.id)}

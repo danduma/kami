@@ -96,6 +96,27 @@ test('a tapped notification closes the notes above the page it opens', () => {
   assert.equal(open(null).memoryOpen, true, 'coming back without a notification leaves the notes open')
 })
 
+test('a request for an app is drafted in the Development topic, never in the main chat', async () => {
+  const found: string[] = []
+  const visit = (node: ts.Node) => { if (ts.isFunctionDeclaration(node) && ['ask', 'askForApp'].includes(node.name?.text ?? '')) found.push(node.getText()); ts.forEachChild(node, visit) }
+  visit(parse(path.join(root, 'App.tsx')))
+  const request = (development: () => Promise<{ sessionId: string }>) => new Function('topics', ts.transpile(`
+    let session = 'other', outgoing, alert
+    const setSession = next => { session = next }, setOutgoing = next => { outgoing = next }, showPane = () => {}, api = { mainSessionId: 'main' }
+    const openingDevelopment = { current: false }, language = 'en', t = text => text, placeText = () => 'Make me an app that ', goals = [{ prompt: 'Help me' }]
+    const Alert = { alert: (title, _text, buttons) => { alert = { title, buttons: buttons.map(button => button.text) } } }
+    ${found.join('\n')}
+    return askForApp('Make me an app that ').then(() => ({ session, outgoing, alert }))`, { target: ts.ScriptTarget.ES2022 }))({ development })
+  assert.deepEqual(await request(async () => ({ sessionId: 'development' })), { session: 'development', alert: undefined,
+    outgoing: { session: 'development', text: 'Make me an app that ', send: false, others: ['Make me an app that', 'Help me'] } })
+  const failed = await request(async () => { throw Error('offline') })
+  assert.deepEqual([failed.session, failed.outgoing, failed.alert.buttons[1]], ['other', undefined, 'Retry'])
+  // Both places that offer an app.
+  const app = fs.readFileSync(path.join(root, 'App.tsx'), 'utf8')
+  assert.match(app, /onAsk=\{text => void askForApp\(text\)\}/)
+  assert.match(app, /if \(app\) void askForApp\(prompt\); else ask\(prompt\)/)
+})
+
 test('a run in progress blocks only another run of the task', () => {
   for (const [file, component, run, changes] of [
     ['src/Tasks.tsx', 'Button', '立即运行', ['暂停任务', '编辑任务', '删除任务']],

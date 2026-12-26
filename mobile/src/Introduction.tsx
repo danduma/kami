@@ -4,7 +4,7 @@ import { X } from 'lucide-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CAST, COLOURS } from '../../frontend/src/bots/bits'
 import { calledName, surprise, tidyName } from '../../frontend/src/bots/looks'
-import { PAINT, crew, goals, mannerOf, manners, mannerText, starterShapes, steps } from '../../frontend/src/onboarding/steps'
+import { PAINT, asksForApp, crew, goals, mannerOf, manners, mannerText, starterShapes, steps } from '../../frontend/src/onboarding/steps'
 import { Bit, Shapes, Swatches, useChief } from './Bit'
 import { useLocale } from './locale'
 import { IconButton, ink, muted, useReducedMotion } from './ui'
@@ -20,8 +20,8 @@ function Pop({ delay = 0, style, children }: { delay?: number; style?: StyleProp
   return <Animated.View style={[style, { opacity: motion, transform: [{ translateY: motion.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }, { scale: motion.interpolate({ inputRange: [0, 1], outputRange: [.86, 1] }) }] }]}>{children}</Animated.View>
 }
 
-/** The first meeting with Kami. `close` gets the first request, if the user picked one. */
-export function Introduction({ close }: { close: (prompt?: string) => void }) {
+/** The first meeting with Kami. `close` gets the first request, if the user picked one, and whether it is for an app. */
+export function Introduction({ close }: { close: (prompt?: string, app?: boolean) => void }) {
   const { t } = useLocale()
   const { look, shifts, name, personality, save } = useChief()
   const inset = useSafeAreaInsets(), reduced = useReducedMotion(), { height } = useWindowDimensions()
@@ -45,7 +45,7 @@ export function Introduction({ close }: { close: (prompt?: string) => void }) {
     if (index) AccessibilityInfo.announceForAccessibility(t(step.title, { name: called }) + ' ' + t(step.text))
   }, [index, reduced])
   function go(to: number) { save({ name: draft }); setIndex(to) }
-  function finish(prompt?: string) { save({ name: draft, introduced: true }); close(prompt) }
+  function finish(prompt?: string) { save({ name: draft, introduced: true }); close(prompt, asksForApp(goal?.id)) }
   const body = (item: typeof goals[number]) => item.id === 'chat' ? look.body : item.body
   const shown = last && goal ? { ...look, body: body(goal) } : { ...look, ...step.as }
   const blocked = last && !goal
