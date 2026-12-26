@@ -48,7 +48,7 @@ export function connectView(card: Card, flow: ConnectFlow | undefined, touched: 
 export const explanation: readonly (readonly [PermissionText, PermissionText])[] = [
   ['Read', 'Kami reads only what you tick. It keeps a private copy on your server so that it can search it.'],
   ['Organize', 'The first time Kami needs to change something, {service} asks you to allow it. After that, Kami makes changes you can undo, such as archiving, without asking.'],
-  ['Only with your approval', 'Sending, permanently deleting and anything else that cannot be undone. You see what will happen and tap a button. The AI cannot tap it for you.'],
+  ['Only with your approval', 'Sending, deleting and anything else that cannot be undone. You see what will happen and tap a button. The AI cannot tap it for you.'],
   ['Your password', 'You enter it on the page of {service}. Kami never sees it.'],
   ['Where your data goes', 'Kami runs on your own server. What it reads for you is sent to the AI model you chose.'],
   ['Change your mind', 'Add or remove permissions under Settings → Accounts → Connections at any time. What you remove is also deleted from the copy on your server.'],

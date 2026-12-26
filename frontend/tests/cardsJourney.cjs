@@ -175,7 +175,7 @@ createRoot(document.getElementById('root')).render(<Journey/>);`)
 
     // In-chat setup checks each step on the Host, with no Settings detour.
     const connect = card('Connect Gmail'), connected = card('Google')
-    await connect.getByText('Kami can read what you tick. It never sends or permanently deletes anything without your approval.').waitFor()
+    await connect.getByText('Kami can read what you tick. It never sends or deletes anything without your approval.').waitFor()
     assert.deepEqual(await connect.getByRole('checkbox').evaluateAll(boxes => boxes.map(box => box.checked)), [true, false, false])
     await button(connect, 'Continue with Google').click()
     await connect.getByText('Google project', { exact: true }).waitFor()
