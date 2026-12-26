@@ -3447,6 +3447,35 @@ paths:
                     type: array
                     items: {$ref: '#/components/schemas/MemoryNoteRow'}
         '503': {description: memory_unavailable}
+  /v1/memory/feedback:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    get:
+      summary: List what the user said about messages, the oldest first
+      operationId: listFeedback
+      responses:
+        '200':
+          description: The latest 50. The text of a message is read from its chat, and is missing if it is gone or was forgotten.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [feedback]
+                properties:
+                  feedback:
+                    type: array
+                    items:
+                      type: object
+                      required: [sessionId, messageId, verdict, at]
+                      properties:
+                        sessionId: {type: string}
+                        messageId: {type: string}
+                        verdict: {type: string, enum: [good, poor, stop]}
+                        note: {type: string}
+                        at: {type: string, format: date-time}
+                        text: {type: string}
+                        unasked: {type: boolean, description: Kami started the message}
+        '503': {description: feedback_unavailable}
   /v1/memory/search:
     parameters:
     - $ref: '#/components/parameters/AccountName'
@@ -4057,6 +4086,35 @@ paths:
         '400': {description: No valid seq (invalid_read_position)}
         '404': {description: Session not found}
         '503': {description: The position could not be saved}
+  /v1/sessions/{id}/messages/{messageId}/feedback:
+    parameters:
+    - $ref: "#/components/parameters/AccountName"
+    - name: id
+      in: path
+      required: true
+      schema: {type: string}
+    - name: messageId
+      in: path
+      required: true
+      schema: {type: string}
+    put:
+      summary: Say what the user thinks of a message
+      description: Replaces what was said about the same message. The Host keeps it, and the background Agent makes preference notes of it. Does not start the chat, and Kami does not answer it there.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [verdict]
+              properties:
+                verdict: {type: string, enum: [good, poor, stop, ""], description: "stop: no messages of this kind. poor: this one was not useful. good: more like it. Empty takes it back."}
+                note: {type: string, maxLength: 1000, description: The reason in the user's words}
+      responses:
+        '204': {description: Saved}
+        '400': {description: No valid verdict or note (invalid_feedback)}
+        '404': {description: Session or message not found}
+        '503': {description: The feedback could not be saved}
   /v1/sessions/{id}/messages/{messageId}/outcome:
     parameters:
     - $ref: "#/components/parameters/AccountName"

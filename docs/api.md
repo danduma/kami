@@ -729,6 +729,13 @@ mean that the user has seen it. A client says that with `PUT
 screen, or `dismissed`, when its notification was swiped away. Kami learns from this which
 messages are welcome. Fields and responses are in [OpenAPI](../api/openapi.yaml).
 
+`PUT /v1/sessions/{id}/messages/{messageId}/feedback` saves what the user says about a
+message: `verdict` is `stop` (no messages of this kind), `poor` (not useful) or `good` (more
+like it), with an optional `note`. An empty verdict takes it back. It stays on the Host, in
+`.dsh/storages/feedback.json`, and the background Agent makes preference notes of it at its
+next run. `GET /v1/memory/feedback` lists it. Nothing of it is shared; how that could work is
+in [Learning from many users](shared-learning.md).
+
 `GET /v1/board/reminder` returns `{"due": true}` while an account that got the
 [first reminder](configuration.md) is still unused. The web then shows the reminder in place
 of the greeting in the main chat.

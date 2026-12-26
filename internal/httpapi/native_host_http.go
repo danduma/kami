@@ -344,6 +344,10 @@ func NewNativeHostHTTP(host *hostruntime.NativeHost, options NativeWorkerHTTPOpt
 			serveMessageOutcome(w, r, options, id, messageID)
 			return
 		}
+		if messageID, ok := feedbackMessage(suffix); ok && r.Method == http.MethodPut {
+			serveMessageFeedback(w, r, options, id, messageID)
+			return
+		}
 		if r.Method == http.MethodPut && suffix == "read" && uuid.Validate(id) == nil {
 			serveMarkRead(w, r, host, options, id)
 			return

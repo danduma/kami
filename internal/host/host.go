@@ -785,7 +785,12 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		return append(connections, homes.sections(true)...), nil
 	}
 	unsubscribeCredentials := credentialStore.Subscribe(func(credentials.Update) { noteBackgroundChange() })
-	unsubscribeAuthorization := commonAuthorization.Subscribe(func(string, string) { noteBackgroundChange() })
+	unsubscribeAuthorization := commonAuthorization.Subscribe(func(key, status string) {
+		if entry := commonAuthorization.Describe(key); status == "authorized" && entry != nil {
+			background.signedIn.add(entry.Label)
+		}
+		noteBackgroundChange()
+	})
 	defer unsubscribeCredentials()
 	defer unsubscribeAuthorization()
 	native.MainReady = background.mainReady
@@ -921,7 +926,13 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		plugins: extensions.Tools, mcp: mcpManager, search: builder.WebSearcher, fetch: builder.WebFetcher,
 		background: background.owns, mainOrigin: mainOrigin, approvals: taskApproval, presented: presented}
 	defer toolSource.Close()
-	openedAgents, openErr := sim.openAgents(runCtx, root, builder, homes.environment, account, desk.agentEvent, taskChat(native, inputattachments.Store{Files: files, Images: images}), taskHooks{
+	agentEvent := func(name string, data any) {
+		if done, ok := data.(cliagents.SignInAttempt); ok && name == "agent.signin.completed" {
+			background.signedIn.add(string(done.CLI) + " (coding agent)")
+		}
+		desk.agentEvent(name, data)
+	}
+	openedAgents, openErr := sim.openAgents(runCtx, root, builder, homes.environment, account, agentEvent, taskChat(native, inputattachments.Store{Files: files, Images: images}), taskHooks{
 		Deliver: appChats.news(deliverTaskNews(native, backgroundRef.Load), backgroundRef.Load), Context: appChats.notes(topicNotes(accountMemory)),
 		Withdraw: func(task, why string) error { return desk.Withdraw(approvals.Origin{Task: task}, why) },
 		Opened:   taskApproval.tasks.Store,
@@ -961,7 +972,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		},
 		ReadSchedules: scheduleStore.Load,
 		Images:        images, Files: files, ImageInputEnabled: true,
-		OwnerTyped: desk.ownerTyped, OwnerOutcome: background.recordOwnerOutcome,
+		OwnerTyped: desk.ownerTyped, OwnerOutcome: background.recordOwnerOutcome, OwnerFeedback: background.recordFeedback,
 	})
 	var draining atomic.Bool
 	ready := Ready{RunID: c.Host.RunID, APIVersion: "v1"}
@@ -1033,7 +1044,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		document.ChatTitle = native.ReadTitle(document.Chat)
 		document.Topic, _ = topicService.ChatTopic(document.Chat)
 	}}
-	memoryHTTP := memoryRoutes(accountMemory)
+	memoryHTTP := background.withFeedback(memoryRoutes(accountMemory))
 	pluginHTTP := extensions.Handler()
 	mcpHTTP := mcpManager.Handler()
 	channelHTTP, connectorHTTP := channelService.Handler(), connectorService.Handler()

@@ -57,6 +57,7 @@ and the older plans still use that name.
 | [App chat cards](space-chat-cards.zh-CN.md) | ID-only show_app, shared client cache and read-only chat previews |
 | [App execution](space-execution-plan.zh-CN.md) | Independent app projects, normal application tooling and no chat binding |
 | [App runtime compatibility](space-runtime-compatibility.zh-CN.md) | Local buffers, JS/WASM execution, document isolation and browser verification |
+| [Learning from many users](shared-learning.md) | Proposal: shared counts of which messages are welcome, without sharing texts |
 | [Proactive assistance](proactive-discovery-plan.zh-CN.md) | Background context, wake decisions and main-chat delivery |
 | [Proactive experience evaluation](proactive-service-real-world-test-plan.zh-CN.md) | Planned week-long multi-session history and real-model observation from the user's perspective |
 | [Permissions and approvals](permission-parity-plan.zh-CN.md) | Per-session execution permissions and human approval |

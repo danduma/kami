@@ -84,6 +84,8 @@ type NativeWorkerHTTPOptions struct {
 	// reaction, or has opened or dismissed it. The Host keeps it for messages
 	// that Kami has started.
 	OwnerOutcome func(ctx context.Context, sessionID, messageID, outcome string) error
+	// OwnerFeedback saves what the owner said about a message with a button.
+	OwnerFeedback func(ctx context.Context, sessionID, messageID, verdict, note string) error
 	// SessionVisible limits the personal-chat API, not engine execution.
 	SessionVisible func(string) bool
 }

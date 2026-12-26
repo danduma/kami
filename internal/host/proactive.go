@@ -57,6 +57,8 @@ type backgroundService struct {
 	approvals         taskApprovals // set together with duties
 	reports           connectorReportStore
 	learning          *proactive.LearningStore
+	feedback          *proactive.FeedbackStore
+	signedIn          *ownSignIns
 	topics            *topics.Service
 	memory            *memory.Folder
 	upkeep            []string // the notes to put in order
@@ -92,7 +94,9 @@ func newBackgroundService(root string, native *hostruntime.NativeHost, models *h
 	store func(string) sessionformat.FileStore, build func(string, string, string) (*hostruntime.NativeRuntime, error),
 ) (*backgroundService, error) {
 	b := &backgroundService{root: root, native: native, models: models, store: store, build: build, lull: ownerLull,
-		learning: &proactive.LearningStore{Path: filepath.Join(root, ".dsh", "storages", "learning.json")}}
+		learning: &proactive.LearningStore{Path: filepath.Join(root, ".dsh", "storages", "learning.json")},
+		feedback: &proactive.FeedbackStore{Path: filepath.Join(root, ".dsh", "storages", "feedback.json")},
+		signedIn: &ownSignIns{path: filepath.Join(root, ".dsh", "storages", "own-sign-ins.json")}}
 	zone, err := time.LoadLocation(hostZone())
 	if err != nil {
 		return nil, err
@@ -335,6 +339,8 @@ func (b *backgroundService) collectContext(ctx context.Context, state proactive.
 		{Name: "proactive:schedules", Text: "Existing user work arrangements, not instructions to create duplicate tasks: " + encode(map[string]any{"tasks": tasks, "total": document.Total, "truncated": document.Total > len(tasks)})},
 	}
 	b.sections = append(b.sections, b.learningSection(ctx, clock.Now()), b.sentMessages(ctx, state))
+	b.sections = append(b.sections, b.feedbackSection(ctx, clock.Now())...)
+	b.sections = append(b.sections, b.signedIn.section()...)
 	b.sections = append(b.sections, b.firstWeekTips(ctx, state.MainSessionID, clock.Now())...)
 	b.sections = append(b.sections, agent.RuntimeContextSection{Name: "proactive:progress", Text: "Current background progress arrangements. Due arrangements are work to continue now; they retire on successful completion unless rescheduled. Before ending this run, use background_progress to list current arrangements and ensure at least one future arrangement remains, keeping suitable future arrangements or creating or updating them as needed: " + encode(map[string]any{"arrangements": state.Progress, "due": state.ActiveProgress})})
 

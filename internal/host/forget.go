@@ -265,6 +265,11 @@ func (f *forgetting) previewPages(words []string) (pages, plans []memory.NoteCut
 	}
 	if background := f.background(); background != nil {
 		plans = background.service.PreviewForget(phrases)
+		said, err := background.feedback.PreviewForget(phrases)
+		if err != nil {
+			slog.Error("look for something to forget in the feedback", "error", err)
+		}
+		plans = append(plans, said...)
 	}
 	return f.pages.PreviewForget(phrases), plans
 }
@@ -291,7 +296,11 @@ func (f *forgetting) applyPages(scope forgetScope) (removed int, err error) {
 	if planErr != nil {
 		err = errors.Join(err, fmt.Errorf("the background plans: %w", planErr))
 	}
-	return len(pages) + len(plans), err
+	said, saidErr := background.feedback.ForgetApproved(phrases, scope.Plans)
+	if saidErr != nil {
+		err = errors.Join(err, fmt.Errorf("the feedback: %w", saidErr))
+	}
+	return len(pages) + len(plans) + len(said), err
 }
 
 // apply carries out an approved request. Notes, pages and plans come first, because only
