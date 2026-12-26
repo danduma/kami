@@ -10,6 +10,7 @@ import (
 	"kami/harness/agentpreset"
 	"kami/harness/memory"
 	"kami/harness/schedule"
+	sessionformat "kami/harness/session"
 	"kami/harness/sessionsearch"
 	"kami/harness/tools"
 	"kami/internal/approvals"
@@ -42,8 +43,10 @@ type cliToolSource struct {
 	background func(string) bool
 	mainOrigin func() approvals.Origin
 	approvals  taskApprovals
-	mu         sync.Mutex
-	scopes     map[string]*mcpclient.Scope
+	// presented hears of the files that an agent handed over for a chat of the owner.
+	presented func(chat, folder string, files []sessionformat.PresentedFile)
+	mu        sync.Mutex
+	scopes    map[string]*mcpclient.Scope
 }
 
 func (s *cliToolSource) scope(ctx context.Context, task cliagent.ToolSession) (connectors.Scope, agentpreset.Selection, error) {
@@ -107,7 +110,12 @@ func (s *cliToolSource) tools(ctx context.Context, task cliagent.ToolSession) ([
 	if s.fetch != nil {
 		available = append(available, tools.WebFetch{Fetcher: s.fetch, SpillWorkdir: task.FilesDir})
 	}
-	available = append(available, tools.Present{Workspace: workspace, CWD: func() string { return workspace }})
+	present := tools.Present{Workspace: workspace, CWD: func() string { return workspace }}
+	// A job of an app works in its temporary folder, which goes when the job ends.
+	if s.presented != nil && task.Options.Channel == "" && workspace != task.FilesDir {
+		present.Presented = func(files []sessionformat.PresentedFile) { s.presented(task.Options.Parent, workspace, files) }
+	}
+	available = append(available, present)
 	if s.connectors != nil {
 		for _, tool := range s.connectors.Tools(scope) {
 			if task.Options.Channel != "" {

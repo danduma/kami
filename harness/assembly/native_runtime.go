@@ -70,17 +70,19 @@ type NativeFactory struct {
 	// WithoutInstructionFiles keeps AGENTS.md files, which are the owner's
 	// private notes, out of sessions that other people take part in.
 	WithoutInstructionFiles bool
-	Storage                 NativeStorage
-	Builder                 NativeBuilder
-	Model                   agent.Model
-	ResolveTurnModel        func(context.Context) (agent.TurnModel, error)
-	ResolveSelectedModel    agent.ModelSelectionResolver
-	ToolSource              agent.ToolSource
-	ToolInvocationSource    agent.ToolInvocationSource
-	ContextSource           func(context.Context, string) ([]agent.RuntimeContextSection, error)
-	SystemContextSource     func(context.Context, string) ([]agent.RuntimeContextSection, error)
-	ExtensionScope          func() NativeExtensionScope
-	PromptSource            agent.PromptAssemblySource
+	// Presented hears of the files that the session handed over to its user.
+	Presented            func([]sessionformat.PresentedFile)
+	Storage              NativeStorage
+	Builder              NativeBuilder
+	Model                agent.Model
+	ResolveTurnModel     func(context.Context) (agent.TurnModel, error)
+	ResolveSelectedModel agent.ModelSelectionResolver
+	ToolSource           agent.ToolSource
+	ToolInvocationSource agent.ToolInvocationSource
+	ContextSource        func(context.Context, string) ([]agent.RuntimeContextSection, error)
+	SystemContextSource  func(context.Context, string) ([]agent.RuntimeContextSection, error)
+	ExtensionScope       func() NativeExtensionScope
+	PromptSource         agent.PromptAssemblySource
 	// BeforePublish composes the real, unpublished Go Agent. It runs before
 	// extension binding and before any driver starts; a failure closes the
 	// prepared resources while retaining already committed Session facts.
@@ -250,6 +252,7 @@ func (f NativeFactory) publish(ctx context.Context, identity NativeRuntimeIdenti
 	toolset = append(toolset, skillTool, tools.Present{
 		Workspace: identity.Workspace,
 		CWD:       func() string { return skillLookup().CWD },
+		Presented: f.Presented,
 	})
 	goals, err := goal.NewNative(s)
 	if err != nil {

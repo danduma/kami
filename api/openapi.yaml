@@ -190,6 +190,54 @@ paths:
       responses:
         '200': {description: The picture}
         '404': {description: Not found}
+  /v1/documents:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    get:
+      summary: List the files Kami made for the user, the newest first
+      description: Files handed over in the user's chats, by Kami itself or by a command-line agent. Files that no longer exist are left out.
+      parameters:
+      - name: offset
+        in: query
+        schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200':
+          description: Up to 100 documents, and the next offset when there are more
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [documents]
+                properties:
+                  nextOffset: {type: integer}
+                  documents:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, path, size, updatedAt]
+                      properties:
+                        id: {type: string}
+                        name: {type: string}
+                        path: {type: string, description: Full path on the Host}
+                        description: {type: string}
+                        size: {type: integer}
+                        updatedAt: {type: integer, description: Unix milliseconds of the last delivery or change}
+                        chat: {type: string, description: Chat it was made in. Absent if that chat cannot be opened}
+                        chatTitle: {type: string}
+                        topic: {type: string, description: Topic of the chat}
+        '400': {description: Invalid offset}
+  /v1/documents/{id}/content:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - name: id
+      in: path
+      required: true
+      schema: {type: string}
+    get:
+      summary: Download a document as it is now
+      responses:
+        '200': {description: The file, always as an attachment}
+        '404': {description: Not found}
   /v1/apps/market:
     parameters:
     - $ref: '#/components/parameters/AccountName'

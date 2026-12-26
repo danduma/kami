@@ -1,0 +1,176 @@
+// Package documents lists the files that Kami made for its owner, from every chat and
+// every agent. The files stay where they were made; this only remembers where that is.
+package documents
+
+import (
+	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+
+	"kami/harness/clock"
+	sessionformat "kami/harness/session"
+	"kami/internal/agentfs"
+	"kami/internal/durablefs"
+	"kami/internal/localstate"
+)
+
+// maxDocuments bounds the list. The oldest leave it first; their files stay.
+const maxDocuments = 5000
+
+var ErrNotFound = errors.New("not_found")
+
+type record struct {
+	ID          string `json:"id"`
+	Folder      string `json:"folder"` // The working folder it was made in, and must still be inside of.
+	Path        string `json:"path"`   // Within the folder.
+	Description string `json:"description,omitempty"`
+	Chat        string `json:"chat,omitempty"`
+	At          int64  `json:"at"` // When it was last handed over.
+}
+
+type state struct {
+	Documents []record `json:"documents"`
+	// Collected is set once the files from before this list existed are in it.
+	Collected bool `json:"collected"`
+}
+
+type Document struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Path        string `json:"path"` // On the Host.
+	Description string `json:"description,omitempty"`
+	Size        int64  `json:"size"`
+	// UpdatedAt is when the file was handed over, or changed since.
+	UpdatedAt int64  `json:"updatedAt"`
+	Chat      string `json:"chat,omitempty"` // Empty if the owner cannot open that chat.
+	ChatTitle string `json:"chatTitle,omitempty"`
+	Topic     string `json:"topic,omitempty"`
+}
+
+type Store struct {
+	mu    sync.Mutex
+	path  string
+	state state
+}
+
+func Open(path string) (*Store, error) {
+	s := &Store{path: path}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return s, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(data, &s.state); err != nil {
+		return nil, fmt.Errorf("read the documents: %w", err)
+	}
+	return s, nil
+}
+
+// Delivery is one time that files were handed over.
+type Delivery struct {
+	Chat   string
+	Folder string
+	At     int64 // Unix milliseconds. Now, if zero.
+	Files  []sessionformat.PresentedFile
+}
+
+// Add remembers delivered files. A file that is delivered again moves to the top.
+func (s *Store) Add(deliveries ...Delivery) error { return s.add(false, deliveries) }
+
+// Collect adds what was delivered before this list existed. It happens once.
+func (s *Store) Collect(deliveries []Delivery) error { return s.add(true, deliveries) }
+
+func (s *Store) Collected() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.state.Collected
+}
+
+func (s *Store) add(collected bool, deliveries []Delivery) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := state{Documents: slices.Clone(s.state.Documents), Collected: s.state.Collected || collected}
+	at := make(map[string]int, len(next.Documents))
+	for i, row := range next.Documents {
+		at[row.ID] = i
+	}
+	for _, delivery := range deliveries {
+		folder := filepath.Clean(delivery.Folder)
+		for _, file := range delivery.Files {
+			path, relative, err := agentfs.PresentedPath(folder, folder, file.Path)
+			if err != nil {
+				continue
+			}
+			digest := sha256.Sum256([]byte(path))
+			row := record{ID: hex.EncodeToString(digest[:16]), Folder: folder, Path: relative, Chat: delivery.Chat,
+				Description: strings.TrimSpace(file.Description), At: cmp.Or(delivery.At, clock.Now().UnixMilli())}
+			if i, known := at[row.ID]; !known {
+				at[row.ID] = len(next.Documents)
+				next.Documents = append(next.Documents, row)
+			} else if row.At >= next.Documents[i].At {
+				next.Documents[i] = row
+			}
+		}
+	}
+	slices.SortStableFunc(next.Documents, func(a, b record) int { return cmp.Compare(b.At, a.At) })
+	next.Documents = next.Documents[:min(len(next.Documents), maxDocuments)]
+	data, err := json.Marshal(next)
+	if err != nil {
+		return err
+	}
+	if err := durablefs.EnsureDirectory(filepath.Dir(s.path)); err != nil {
+		return err
+	}
+	if err := localstate.WritePrivate(s.path, data); err != nil {
+		return err
+	}
+	s.state = next
+	return nil
+}
+
+// Recent gives the documents whose files are still there, the newest first.
+func (s *Store) Recent() []Document {
+	s.mu.Lock()
+	rows := slices.Clone(s.state.Documents)
+	s.mu.Unlock()
+	recent := []Document{}
+	for _, row := range rows {
+		file, info, err := agentfs.OpenPresented(row.Folder, row.Path)
+		if err != nil {
+			if !errors.Is(err, os.ErrNotExist) {
+				slog.Warn("a document cannot be read", "error", err)
+			}
+			continue
+		}
+		_ = file.Close()
+		recent = append(recent, Document{ID: row.ID, Name: filepath.Base(row.Path), Path: filepath.Join(row.Folder, row.Path),
+			Description: row.Description, Size: info.Size(), UpdatedAt: max(row.At, info.ModTime().UnixMilli()), Chat: row.Chat})
+	}
+	slices.SortStableFunc(recent, func(a, b Document) int { return cmp.Compare(b.UpdatedAt, a.UpdatedAt) })
+	return recent
+}
+
+func (s *Store) open(id string) (*os.File, os.FileInfo, error) {
+	s.mu.Lock()
+	at := slices.IndexFunc(s.state.Documents, func(row record) bool { return row.ID == id })
+	var row record
+	if at >= 0 {
+		row = s.state.Documents[at]
+	}
+	s.mu.Unlock()
+	if at < 0 {
+		return nil, nil, ErrNotFound
+	}
+	return agentfs.OpenPresented(row.Folder, row.Path)
+}

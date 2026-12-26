@@ -674,6 +674,17 @@ The mark (`ChatMark`) of that line has a `link` with the topic, its chat and the
 message there, set by the Host. A message that is still on its way when the Host stops
 arrives after the next start, once. While background work is off, it waits.
 
+## Documents
+
+`GET /v1/documents?offset=` lists the files that Kami made for the user, the newest
+first, 100 at a time. A file gets into the list when Kami or a command-line agent hands it
+over with the `present` tool in one of the user's own chats; files for channels and
+temporary files of app jobs do not. Each row has `name`, `path`, `size`, `updatedAt` and,
+if the chat can still be opened, `chat`, `chatTitle` and `topic`. Deleting a chat keeps
+its documents. A file that was moved or deleted is left out. `GET
+/v1/documents/{id}/content` downloads the file. On its first start with this list, a Host
+collects the files that earlier chats handed over.
+
 ## Feed, ideas, goals, library and memory
 
 `/v1/board` holds the pages that the assistant keeps for the account. `GET

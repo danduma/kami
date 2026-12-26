@@ -1,0 +1,80 @@
+package documents
+
+import (
+	"encoding/json"
+	"mime"
+	"net/http"
+	"strconv"
+	"strings"
+)
+
+const Path = "/v1/documents"
+
+const pageSize = 100
+
+// Handler serves the list and the files. Place fills in the chat of a document, and clears
+// it if the owner cannot open that chat.
+type Handler struct {
+	Store *Store
+	Place func(*Document)
+}
+
+func reply(w http.ResponseWriter, code int, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(value)
+}
+
+func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		reply(w, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
+		return
+	}
+	if r.URL.Path == Path {
+		h.list(w, r)
+		return
+	}
+	id, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, Path+"/"), "/")
+	if rest != "content" {
+		http.NotFound(w, r)
+		return
+	}
+	file, info, err := h.Store.open(id)
+	if err != nil {
+		reply(w, http.StatusNotFound, map[string]string{"error": ErrNotFound.Error()})
+		return
+	}
+	defer file.Close()
+	// Always a download: a page that Kami wrote must not run with the owner's sign-in.
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": info.Name()}))
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+}
+
+func (h Handler) list(w http.ResponseWriter, r *http.Request) {
+	offset := 0
+	if raw := r.URL.Query().Get("offset"); raw != "" {
+		var err error
+		if offset, err = strconv.Atoi(raw); err != nil || offset < 0 {
+			reply(w, http.StatusBadRequest, map[string]string{"error": "invalid_offset"})
+			return
+		}
+	}
+	all := h.Store.Recent()
+	start := min(offset, len(all))
+	end := min(start+pageSize, len(all))
+	page := struct {
+		Documents  []Document `json:"documents"`
+		NextOffset int        `json:"nextOffset,omitempty"`
+	}{Documents: all[start:end]}
+	if end < len(all) {
+		page.NextOffset = end
+	}
+	if h.Place != nil {
+		for i := range page.Documents {
+			h.Place(&page.Documents[i])
+		}
+	}
+	reply(w, http.StatusOK, page)
+}
