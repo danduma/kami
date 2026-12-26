@@ -1782,5 +1782,9 @@
   "{done} of {total} MB": "{done} / {total} MB",
   "Delete download": "ダウンロードを削除",
   "Download ({size} MB)": "ダウンロード ({size} MB)",
-  "With Automatic or ChatGPT, calls use ChatGPT’s live voice when you are signed in.": "「自動」または「ChatGPT」では、サインイン中の通話に ChatGPT のライブ音声を使います。"
+  "With Automatic or ChatGPT, calls use ChatGPT’s live voice when you are signed in.": "「自動」または「ChatGPT」では、サインイン中の通話に ChatGPT のライブ音声を使います。",
+  "Documents": "ドキュメント",
+  "Could not load documents. Try again.": "ドキュメントを読み込めませんでした。もう一度お試しください。",
+  "No documents in this topic yet.": "このトピックにはまだドキュメントがありません。",
+  "Nothing here yet. Files that Kami makes for you appear here.": "まだ何もありません。Kami が作成したファイルはここに表示されます。"
 }

@@ -1,3 +1,4 @@
+import { documentContent } from '../documents/documents.ts'
 import type { Schedule, SchedulePatch } from '../tasks/schedules.ts'
 import { dutyURL, topicsPath, type Duty, type Topic } from '../tasks/duties.ts'
 import { platform } from '../platform.ts'
@@ -324,6 +325,10 @@ export async function fetchChatFile(userId: string, id: string, file: FileRef, n
     headers: { 'X-User-ID': userId }, signal,
   }))
   return response.blob()
+}
+
+export async function fetchDocument(userId: string, id: string, signal?: AbortSignal) {
+  return (await requireSuccess(await fetch(documentContent(id), { headers: { 'X-User-ID': userId }, signal }))).blob()
 }
 
 export async function readHostStream(

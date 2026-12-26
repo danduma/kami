@@ -62,6 +62,7 @@ const Agents = separate(() => import('./settings/Agents').then(module => module.
 const Channels = separate(() => import('./settings/Channels').then(module => module.Channels))
 const Plugins = separate(() => import('./extensions/Plugins').then(module => module.Plugins))
 const MemoryPage = separate(() => import('./memory/MemoryPage').then(module => module.MemoryPage))
+const DocumentsView = separate(() => import('./documents/DocumentsView').then(module => module.DocumentsView))
 const Tasks = separate(() => import('./tasks/Tasks').then(module => module.Tasks))
 
 function currentRoute(): AppRoute {
@@ -357,6 +358,14 @@ function AccountChat({ userId, appAccess, onStopped, onSignOut }: { userId: stri
     }
     if (section !== 'tasks' && settingsNavigationAllowed(complete)) complete()
   }
+  function showDocuments() {
+    const complete = () => {
+      const next: AppRoute = { section: 'documents' }
+      if (section !== 'documents') window.history.pushState({ returnTo: address() }, '', routePath(next))
+      setRoute(next); setDrawerOpen(false)
+    }
+    if (settingsNavigationAllowed(complete)) complete()
+  }
   function showMemory(note?: string) {
     const complete = () => {
       const next: AppRoute = { section: 'memory', ...(note && { note }) }
@@ -530,8 +539,8 @@ function AccountChat({ userId, appAccess, onStopped, onSignOut }: { userId: stri
   const topicChat = (slug?: string) => topics.active().find(topic => topic.slug === slug)?.sessionId
 
   const headerActions = <><WorkingMenu chatTitle={chatTitle} onOpen={showRequest} /><WaitingMenu list={waiting} chatTitle={chatTitle} onOpen={openWaiting} /><button type="button" className="icon-button header-files" aria-label={t('File system')} title={t('File system')} disabled={!hostReady} aria-expanded={filesOpen} onClick={toggleFiles}><FolderOpen size={18} /></button></>
-  const railPage: RailPage | undefined = section === 'chats' || section === 'apps' ? section : boardPage === 'goals' || section === 'tasks' ? 'plans' : boardPage === 'feed' ? 'today' : undefined
-  const openPage = (page: RailPage) => page === 'chats' ? toggleChats() : page === 'apps' ? showApps() : showBoard(page === 'today' ? 'feed' : 'goals')
+  const railPage: RailPage | undefined = section === 'chats' || section === 'apps' || section === 'documents' ? section : boardPage === 'goals' || section === 'tasks' ? 'plans' : boardPage === 'feed' ? 'today' : undefined
+  const openPage = (page: RailPage) => page === 'chats' ? toggleChats() : page === 'apps' ? showApps() : page === 'documents' ? showDocuments() : showBoard(page === 'today' ? 'feed' : 'goals')
   const plansTabs = (value: 'goals' | 'tasks', topic?: string) => <PlansTabs value={value} onChange={next => { if (next !== value) next === 'goals' ? showBoard('goals', topic) : showTasks(topic) }} />
   return (
     <AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}>
@@ -548,10 +557,11 @@ function AccountChat({ userId, appAccess, onStopped, onSignOut }: { userId: stri
         }} onArchive={archive} onClose={closeDrawer}
         onRetry={() => { setError(''); if (!hostReady) setHostAttempt(attempt => attempt + 1) }} />
       </div>
-      {workspaceOpen && <main className={'model-settings' + (section === 'tasks' ? ' tasks-workspace' : boardPage ? ' board-pane' : '')} inert={(drawerOpen || talking !== undefined) && small || filesOverlay}>
-        {section !== 'apps' && <WorkspaceHeader title={boardPage ? boardTitles[boardPage] : section === 'tasks' ? 'Plans' : 'Settings'} actions={headerActions} />}
+      {workspaceOpen && <main className={'model-settings' + (section === 'tasks' ? ' tasks-workspace' : boardPage || section === 'documents' ? ' board-pane' : '')} inert={(drawerOpen || talking !== undefined) && small || filesOverlay}>
+        {section !== 'apps' && <WorkspaceHeader title={boardPage ? boardTitles[boardPage] : section === 'tasks' ? 'Plans' : section === 'documents' ? 'Documents' : 'Settings'} actions={headerActions} />}
         {!settings ? <Page name={section + '/' + (boardPage ?? '')}>{boardPage ? hostReady && <BoardView key={boardPage} client={board} page={boardPage} tabs={boardPage === 'goals' && plansTabs('goals', route.section === 'board' ? route.topic : undefined)} topic={route.section === 'board' ? route.topic : undefined} onTopic={filter} ask={(text, send, topic) => ask(text, send, topicChat(topic))} />
           : section === 'apps' ? <Apps waiting={waiting} onRequest={showRequest} onTalk={talkInApp} userId={userId} language={language} headerActions={headerActions} onAsk={text => void askForApp(text)} selectedId={appId} onSelect={showApps} request={appRequest} t={t} />
+          : section === 'documents' ? hostReady && <DocumentsView userId={userId} chatTitle={chatTitle} onChat={id => choose(id)} ask={text => ask(text)} />
           : section === 'tasks' ? <Tasks userId={userId} cache={transcriptCache} tabs={plansTabs('tasks', route.section === 'tasks' ? route.topic : undefined)} topic={route.section === 'tasks' ? route.topic : undefined} onTopic={filter} onChat={id => choose(id)} /> : null}</Page>
         : <div key="settings" className={'model-settings-panel page-enter' + (section === 'memory' ? ' memory-settings-panel' : '')}>
           <header className="settings-header">

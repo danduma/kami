@@ -1782,5 +1782,9 @@
   "{done} of {total} MB": "{done} / {total} MB",
   "Delete download": "刪除下載內容",
   "Download ({size} MB)": "下載（{size} MB）",
-  "With Automatic or ChatGPT, calls use ChatGPT’s live voice when you are signed in.": "選擇「自動」或「ChatGPT」時，登入後通話會使用 ChatGPT 的即時語音。"
+  "With Automatic or ChatGPT, calls use ChatGPT’s live voice when you are signed in.": "選擇「自動」或「ChatGPT」時，登入後通話會使用 ChatGPT 的即時語音。",
+  "Documents": "文件",
+  "Could not load documents. Try again.": "無法載入文件，請再試一次。",
+  "No documents in this topic yet.": "這個主題還沒有文件。",
+  "Nothing here yet. Files that Kami makes for you appear here.": "這裡還沒有內容。Kami 為你製作的檔案會顯示在這裡。"
 }

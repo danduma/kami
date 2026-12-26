@@ -1,0 +1,16 @@
+.board .document-row { align-items: center; gap: 4px; padding: 6px 0; }
+.document-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 8px; border-radius: 10px; text-align: left; }
+.document-open:hover { background: var(--surface-2); }
+.document-open > span:last-child { min-width: 0; display: grid; gap: 2px; }
+.document-open strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.document-open small { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.document-open .document-when { font-size: 13px; }
+.board .document-chat { display: block; flex: none; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.document-preview { width: min(860px, calc(100vw - 32px)); }
+.document-preview h2 { min-width: 0; overflow-wrap: anywhere; }
+.document-preview header > span { flex: none; display: flex; }
+.document-preview img { max-width: 100%; max-height: 75dvh; justify-self: center; border-radius: 8px; }
+.document-preview .markdown { min-width: 0; overflow-wrap: anywhere; }
+.document-preview pre { margin: 0; min-width: 0; overflow-x: auto; font-size: 13px; line-height: 1.55; }
+/* A phone is too narrow for it beside the name. */
+@media (max-width: 560px) { .board .document-row { flex-wrap: wrap; } .board .document-chat { order: 1; max-width: 100%; margin: -6px 0 4px 50px; } .document-open { flex-basis: 0; } }

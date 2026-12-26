@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { FolderOpen, Goal, Layers2, LogOut, MessageCircle, Newspaper, Power, Settings2 } from 'lucide-react'
+import { FileText, FolderOpen, Goal, Layers2, LogOut, MessageCircle, Newspaper, Power, Settings2 } from 'lucide-react'
 import { HarnessAvatar } from '../HarnessAvatar'
 import { initial } from './initial'
 import { useLocale } from '../locale'
 
-export type RailPage = 'chats' | 'today' | 'plans' | 'apps'
+export type RailPage = 'chats' | 'today' | 'plans' | 'documents' | 'apps'
 type Props = {
   userId: string; page?: RailPage; settingsOpen: boolean; chatsOpen: boolean
   ready: boolean; stopping: boolean; error: string; /** The pages where something is unread. */ unread: Partial<Record<RailPage, boolean>>
@@ -14,6 +14,7 @@ const items = [
   { id: 'chats', label: 'Chats', Icon: MessageCircle },
   { id: 'today', label: 'Today', Icon: Newspaper },
   { id: 'plans', label: 'Plans', Icon: Goal },
+  { id: 'documents', label: 'Documents', Icon: FileText },
   { id: 'apps', label: 'Apps', Icon: Layers2 },
 ] as const
 

@@ -1782,5 +1782,9 @@
   "{done} of {total} MB": "{done} / {total} MB",
   "Delete download": "다운로드 삭제",
   "Download ({size} MB)": "다운로드({size} MB)",
-  "With Automatic or ChatGPT, calls use ChatGPT’s live voice when you are signed in.": "자동 또는 ChatGPT를 선택하면 로그인되어 있을 때 통화에 ChatGPT의 실시간 음성을 사용합니다."
+  "With Automatic or ChatGPT, calls use ChatGPT’s live voice when you are signed in.": "자동 또는 ChatGPT를 선택하면 로그인되어 있을 때 통화에 ChatGPT의 실시간 음성을 사용합니다.",
+  "Documents": "문서",
+  "Could not load documents. Try again.": "문서를 불러올 수 없습니다. 다시 시도하세요.",
+  "No documents in this topic yet.": "이 주제에는 아직 문서가 없습니다.",
+  "Nothing here yet. Files that Kami makes for you appear here.": "아직 아무것도 없습니다. Kami가 만든 파일이 여기에 표시됩니다."
 }

@@ -1782,5 +1782,9 @@
   "{done} of {total} MB": "{done} of {total} MB",
   "Delete download": "Delete download",
   "Download ({size} MB)": "Download ({size} MB)",
-  "With Automatic or ChatGPT, calls use ChatGPT’s live voice when you are signed in.": "With Automatic or ChatGPT, calls use ChatGPT’s live voice when you are signed in."
+  "With Automatic or ChatGPT, calls use ChatGPT’s live voice when you are signed in.": "With Automatic or ChatGPT, calls use ChatGPT’s live voice when you are signed in.",
+  "Documents": "Documents",
+  "Could not load documents. Try again.": "Could not load documents. Try again.",
+  "No documents in this topic yet.": "No documents in this topic yet.",
+  "Nothing here yet. Files that Kami makes for you appear here.": "Nothing here yet. Files that Kami makes for you appear here."
 }
