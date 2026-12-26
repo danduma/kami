@@ -29,6 +29,8 @@ const (
 	maxSpoken  = 1500
 	maxContext = 3000
 	maxEvents  = 2000
+	// Without this ChatGPT sums answers up and drops facts, whatever its instructions say.
+	exactly = "Read this to the person exactly as written, every sentence:\n"
 )
 
 // Codex is the part of its app-server that a call needs.
@@ -180,7 +182,7 @@ func instructions(s Start) string {
 		"Speak the person's language; their app is set to " + s.Language + ". Keep everything you say short and natural.",
 		"You know nothing about the person and cannot do anything yourself. Hand every request, question, decision or piece of news to the backend, in the person's own words and with all their details. Never guess an answer.",
 		"After handing something over, say in a few words that you are on it, then wait quietly. It can take minutes.",
-		"The answer arrives as speech for you to read out, as your own words. After reading it, stop and wait for the person. Never hand the same request over again, even when it did not get through, and never ask for more on your own.",
+		"The answer arrives as speech for you. Read all of it aloud, word for word: never shorten, reword, sum up or leave out any part, even if you have just said something like it. Then stop and wait for the person. Never hand the same request over again, even when it did not get through, and never ask for more on your own.",
 		"Only greetings and thanks you answer yourself.",
 	}, "\n")
 }
@@ -362,7 +364,7 @@ func (c *Calls) Speak(ctx context.Context, id, text string) (found bool, err err
 	}
 	ctx, cancel := context.WithTimeout(ctx, answerTime)
 	defer cancel()
-	return true, codex.Call(ctx, "thread/realtime/appendSpeech", map[string]string{"threadId": thread, "text": shortened(text)}, nil)
+	return true, codex.Call(ctx, "thread/realtime/appendSpeech", map[string]string{"threadId": thread, "text": exactly + shortened(text)}, nil)
 }
 
 // shortened ends a long text after a sentence.
