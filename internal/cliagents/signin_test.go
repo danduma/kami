@@ -36,6 +36,7 @@ case "$line" in
   echo '{"method":"account/login/completed","params":{"loginId":"L","success":true,"error":null}}';;
 *account/read*) if [ -n "$who" ]; then say "{\"account\":{\"type\":\"chatgpt\",\"email\":\"$who\",\"planType\":\"plus\"},\"userId\":\"user $who\"}"; else say '{"account":null}'; fi;;
 *account/logout*) rm auth.json; say '{}';;
+*getAuthStatus*) echo '{"id":99,"method":"item/tool/call","params":{}}'; if [ -n "$who" ]; then say "{\"authMethod\":\"chatgpt\",\"authToken\":\"token of $who\"}"; else say '{"authMethod":null}'; fi;;
 *account/rateLimits/read*) echo x >> asked; sleep 0.1; if [ -z "$who" ]; then no; else say "{\"rateLimits\":{\"limitId\":\"codex\",\"planType\":\"plus\",\"primary\":{\"usedPercent\":$(cat used 2>/dev/null || echo 10),\"windowDurationMins\":300,\"resetsAt\":$(cat resets 2>/dev/null || echo 4102444800)}}}"; fi;;
 *model/list*) if [ -z "$who" ]; then no; else say '{"data":[{"id":"first","displayName":"First"}]}'; fi;;
 *thread/start*) echo T > thread; say '{"thread":{"id":"T"}}';;
