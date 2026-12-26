@@ -3,6 +3,7 @@ import { Clock3, RefreshCw, Sparkles } from 'lucide-react'
 import { APIError, getProactiveSettings, saveProactiveSettings, settingsApplyFailed } from '../api/controller'
 import { ModelRequiredDialog } from '../chat/ModelRequiredDialog'
 import { useLocale } from '../locale'
+import { FeedbackList } from './FeedbackList'
 import { proactiveEnableProblem, proactivePhase, proactiveProblem, type ProactiveStatus } from './proactiveState'
 
 export function Proactive({ userId, onModels }: { userId: string; onModels: () => void }) {
@@ -71,6 +72,7 @@ export function Proactive({ userId, onModels }: { userId: string; onModels: () =
         {!!status.error?.startsWith('model_') && status.enabled && <button type="button" className="text-button" onClick={onModels}>{t('Open model settings')}</button>}
       </div>
     </>}
+    <FeedbackList userId={userId} />
     <div className="proactive-footer"><p className="model-muted">{t('Uses the main chat’s model and connected services while your Host is running. Model and service usage may incur charges.')}</p><button type="button" className="text-button" disabled={busy} onClick={() => { setError(''); void (retry && status ? save(status.enabled) : refresh()) }}><RefreshCw size={14} />{t(retry ? 'Retry applying' : 'Refresh status')}</button></div>
     {modelIssue && <ModelRequiredDialog message={modelIssue} keepDraft={false} onClose={() => setModelIssue('')} onSettings={() => { setModelIssue(''); onModels() }} />}
   </section>

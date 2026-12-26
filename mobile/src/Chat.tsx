@@ -43,6 +43,7 @@ import { accent, Button, edge, glass, Hint, IconButton, ink, muted, s, Sheet, Sh
 import { ApprovalSheet, PermissionSheet, permissionNames } from './PermissionSheets'
 import type { PermissionMode } from '../../frontend/src/chat/permissions'
 import { useTranscript } from './useTranscript'
+import { FeedbackSheet } from './Feedback'
 import { MessageActionsSheet, Quote, useScreenReader, type MessageUpdate } from './MessageParts'
 import { messagePlaces, offeredReplies, quoteOf, toggleReaction, type MessageLink, type MessageQuote } from '../../frontend/src/chat/marks'
 import { VoiceCall } from './VoiceCall'
@@ -467,6 +468,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const offers = offeredReplies(replies, places, state.marks, idle && !generating && !awaiting && !question)
   const screenReader = useScreenReader()
   const [acting, setActing] = useState<{ message: Message; place: string }>()
+  const [rating, setRating] = useState<string>()
   const [why, setWhy] = useState<{ turn: number; quote: MessageQuote }>()
   const act = useStable((message: Message, place: string) => { Keyboard.dismiss(); setActing({ message, place }) })
   const react = useStable((place: string, emoji: string) => {
@@ -572,7 +574,9 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
       : <QuestionSheet key={question.callId} pending={question} close={() => hideQuestion(question.callId)}
         submit={answers => api.answer(id, question.callId, answers)} cancel={() => api.cancelQuestion(id, question.callId)} />)}
     {acting && <MessageActionsSheet message={acting.message} mark={state.marks?.[acting.place]} react={emoji => react(acting.place, emoji)}
-      reply={() => quote(quoteOf(acting.message, acting.place))} why={acting.message.role === 'assistant' && acting.message.turn !== undefined ? () => setWhy({ turn: acting.message.turn!, quote: quoteOf(acting.message, acting.place) }) : undefined} close={() => setActing(undefined)} />}
+      reply={() => quote(quoteOf(acting.message, acting.place))} why={acting.message.role === 'assistant' && acting.message.turn !== undefined ? () => setWhy({ turn: acting.message.turn!, quote: quoteOf(acting.message, acting.place) }) : undefined}
+      rate={acting.message.role === 'assistant' ? () => setRating(acting.place) : undefined} close={() => setActing(undefined)} />}
+    {rating && <FeedbackSheet api={api} chat={id} message={rating} close={() => setRating(undefined)} />}
     {why && <WhyThis api={api} chat={id} turn={why.turn} close={() => setWhy(undefined)} onNote={onNote} tell={(text, tapped) => say(text, tapped, true, why.quote)} />}
     {preview && <ImageViewer preview={preview} close={() => setPreview(undefined)} />}
     {calling && active && !question && <VoiceCall api={api} main={id === api.mainSessionId} reply={spoken && { id: spoken.id, text: messageText(spoken) }} busy={awaiting || turn !== null || state.queue.length > 0} send={text => say(text)} close={endCall} />}

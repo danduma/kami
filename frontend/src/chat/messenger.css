@@ -18,6 +18,13 @@
 .message-actions button:hover, .reaction-picker button[aria-pressed='true'] { background: var(--surface-2); }
 .reaction-picker { display: flex; padding: 0 4px; border: 1px solid var(--line); border-radius: 15px; background: var(--canvas); }
 .reaction-picker button { font-size: 16px; }
+.feedback-dialog :is(.feedback-choices, .feedback-note) { display: grid; gap: 8px; }
+.feedback-choices button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); text-align: left; }
+.feedback-choices button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
+.feedback-note { color: var(--muted); font-size: 13px; }
+.feedback-note textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--canvas); color: var(--ink); font: inherit; font-size: 16px; resize: vertical; }
+.feedback-buttons { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+.feedback-about { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--muted); }
 .quick-replies { margin-top: 12px; }
 .quick-replies button { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .quick-replies button[aria-pressed='true'] { border: 1px solid var(--accent); background: var(--accent-soft); opacity: 1; }

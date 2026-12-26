@@ -31,6 +31,7 @@ import { messagePlaces, offeredReplies, quoteOf, toggleReaction, type MessageQuo
 import type { MessageCalls } from './MessageParts'
 import { TypingBubble } from './TypingBubble'
 import { WhyThis } from '../memory/WhyThis'
+import { FeedbackDialog } from './FeedbackDialog'
 import { currentSign } from './sign'
 import { useAwaited } from './useAwaited'
 import { useFirstReminder } from './useFirstReminder'
@@ -129,6 +130,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   const [pending, setPending] = useState<Message[]>([])
   const [failure, setFailure] = useTransientFeedback(id)
   const [why, setWhy] = useState<{ turn: number; quote: MessageQuote }>()
+  const [rating, setRating] = useState<string>()
   const [modelRequired, setModelRequired] = useState<'setup' | 'selection'>()
   const [historyError, setHistoryError] = useState('')
   const [connecting, setConnecting] = useState(false)
@@ -395,6 +397,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
     // Kami wrote these words, so they are sent like those of a card.
     choose: (text, tapped) => { void sendReply(text, tapped) },
     why: (message, messageId) => setWhy({ turn: message.turn!, quote: quoteOf(message, messageId) }),
+    rate: setRating,
     open: link => showChat(link.sessionId, link.messageId, link.seq),
     update: ({ messageId, seq }) => { if (id) showChat(id, messageId, seq) },
   }), [cache, id, userId, sendReply, showChat])
@@ -464,6 +467,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
         onSettings={() => { setModelRequired(undefined); onSettings() }} onChoose={() => {
           setModelRequired(undefined); setOptionsOpen(true); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.model-picker-trigger')?.click())
         }} />}
+      {rating && id && <FeedbackDialog userId={userId} chat={id} message={rating} close={() => setRating(undefined)} />}
       {why && id && <WhyThis userId={userId} chat={id} turn={why.turn} close={() => setWhy(undefined)} onNote={onNote} tell={(text, tapped) => deliver(text, [], tapped, true, why.quote)} />}
       {calling && <VoiceCall userId={userId} reply={spoken && { id: spoken.id, text: messageText(spoken) }} busy={Boolean(awaitingMessage) || activeTurn !== null || transcript.queue.length > 0} send={text => deliver(text, [])} close={() => setCalling(false)} />}
       {!id ? (

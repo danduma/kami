@@ -16,7 +16,7 @@ const offer = 'You won, **congratulations**! How do we celebrate?\n```replies\nD
 async function main() {
   const work = await fs.mkdtemp(path.join(os.homedir(), '.kami-messenger-journey-')), shots = process.argv[2]
   const calls = [], problems = [], events = [], streams = new Set()
-  let seq = 0, browser, server, refuse = false
+  let seq = 0, browser, server, refuse = false, feedback = []
   const marks = { ask: { kami: '🎉' } }
   const tell = (type, data) => streams.forEach(stream => stream.write('event: host\ndata: ' + JSON.stringify({ sessionId: chat, type, data }) + '\n\n'))
   const add = (type, data) => { const event = { seq: ++seq, time: Date.now(), type, data }; events.push(event); tell('session', event) }
@@ -33,6 +33,11 @@ async function main() {
     if (at.endsWith('/reaction')) {
       if (refuse) return [503, { error: 'reaction_failed' }]
       seq++; mark(at.split('/').at(-2), { user: body.emoji || undefined }); return {}
+    }
+    if (at === '/v1/memory/feedback') return { feedback }
+    if (at.endsWith('/feedback')) {
+      if (refuse) return [503, { error: 'feedback_failed' }]
+      feedback = body.verdict ? [{ sessionId: chat, messageId: at.split('/').at(-2), at: new Date().toISOString(), ...body }] : []; return {}
     }
     if (at.endsWith('/messages')) {
       const id = url.searchParams.get('id'), replyTo = url.searchParams.get('replyTo')
@@ -106,6 +111,21 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><div classNam
     refuse = false
     await reply.hover(); await button('React', reply).click(); await button('❤️', reply).click(); await own.waitFor()
     assert.deepEqual(calls.map(call => [call.path.split('/').at(-2), call.body.emoji]), [['first', '❤️'], ['first', ''], ['first', '😂'], ['first', '❤️']])
+
+    // Feedback is kept after a failure, is there when it is opened again, and can be taken back.
+    const form = page.getByRole('dialog', { name: 'Give feedback' })
+    const rate = async () => { await reply.hover(); await button('Give feedback', reply).click(); await form.waitFor() }
+    await rate()
+    assert.ok(await button('Save', form).isDisabled())
+    await button('Stop messages like this', form).click(); await form.getByLabel('Why? (optional)').fill('That was me.')
+    if (shots) await page.screenshot({ path: path.join(shots, 'feedback.png') })
+    refuse = true
+    await button('Save', form).click(); await form.getByRole('alert').getByText('Could not save your feedback. Try again.').waitFor()
+    refuse = false
+    await button('Save', form).click(); await form.waitFor({ state: 'detached' })
+    assert.deepEqual([calls.at(-1).path.split('/').at(-2), calls.at(-1).body], ['first', { verdict: 'stop', note: 'That was me.' }])
+    await rate(); await button('Take back', form).click(); await form.waitFor({ state: 'detached' })
+    assert.deepEqual(calls.at(-1).body, { verdict: '' })
 
     // One tap chooses. It is sent as words that Kami wrote, and the others are closed.
     await button('A trip').click()

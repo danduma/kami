@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
-import { ArrowRight, Copy, Info, PencilLine, Reply, X } from 'lucide-react-native'
+import { ArrowRight, Copy, Info, MessageSquareHeart, PencilLine, Reply, X } from 'lucide-react-native'
 import { copiedText, quickReactions, type ChatMark, type MessageLink as Link, type MessageQuote } from '../../frontend/src/chat/marks'
 import { plainText } from '../../frontend/src/chat/plainText'
 import { changeText } from '../../frontend/src/apps/changeText'
@@ -50,7 +50,7 @@ export function Reaction({ emoji, remove }: { emoji: string; remove?: () => void
 }
 
 /** What a long press on a message offers. */
-export function MessageActionsSheet({ message, mark, react, reply, why, close }: { message: Message; mark?: ChatMark; react: (emoji: string) => void; reply: () => void; /** Shows the notes that entered this reply. */ why?: () => void; close: () => void }) {
+export function MessageActionsSheet({ message, mark, react, reply, why, rate, close }: { message: Message; mark?: ChatMark; react: (emoji: string) => void; reply: () => void; /** Shows the notes that entered this reply. */ why?: () => void; /** Asks what the owner thinks of the message. */ rate?: () => void; close: () => void }) {
   const { t } = useLocale()
   const [failed, setFailed] = useState(false)
   const text = copiedText(message)
@@ -62,6 +62,7 @@ export function MessageActionsSheet({ message, mark, react, reply, why, close }:
     {!!text && <Pressable accessibilityRole="button" style={({ pressed }) => [s.row, styles.action, pressed && s.pressed]}
       onPress={() => { Clipboard.setStringAsync(text).then(() => afterClose(() => {}), () => setFailed(true)) }}><Copy size={20} color={ink} /><Text style={s.body}>{t('Copy')}</Text></Pressable>}
     {why && <Pressable accessibilityRole="button" onPress={() => afterClose(why)} style={({ pressed }) => [s.row, styles.action, pressed && s.pressed]}><Info size={20} color={ink} /><Text style={s.body}>{t('Why this?')}</Text></Pressable>}
+    {rate && <Pressable accessibilityRole="button" onPress={() => afterClose(rate)} style={({ pressed }) => [s.row, styles.action, pressed && s.pressed]}><MessageSquareHeart size={20} color={ink} /><Text style={s.body}>{t('Give feedback')}</Text></Pressable>}
     {failed && <Hint error>{t('Copy failed. Try again.')}</Hint>}
   </SheetScroll>}</Sheet>
 }

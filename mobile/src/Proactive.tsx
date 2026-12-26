@@ -3,6 +3,7 @@ import { Alert, AppState, Switch, Text, View } from 'react-native'
 import { Clock3, RefreshCw, Sparkles } from 'lucide-react-native'
 import { proactiveEnableProblem, proactivePhase, proactiveProblem, type ProactiveStatus } from '../../frontend/src/settings/proactiveState'
 import { ApiError, Controller } from './api'
+import { FeedbackList } from './Feedback'
 import { useLocale } from './locale'
 import { accent, Button, Hint, muted, Panel, s, SheetScroll } from './ui'
 
@@ -76,6 +77,7 @@ export function Proactive({ api, onModels }: { api: Controller; onModels: () => 
       {!!issue && <Hint>{t(issue)}</Hint>}
       {!!status.error?.startsWith('model_') && status.enabled && <Button label={t('Open model settings')} onPress={onModels} />}
     </>}
+    <FeedbackList api={api} />
     <Hint>{t('Uses the main chat’s model and connected services while your Host is running. Model and service usage may incur charges.')}</Hint>
     {(__DEV__ || retry) && <Button label={t(retry ? 'Retry applying' : 'Refresh status')} disabled={busy} onPress={() => { setError(''); void (retry && status ? save(status.enabled) : refresh()) }}><RefreshCw size={16} color={accent} /></Button>}
   </SheetScroll>
