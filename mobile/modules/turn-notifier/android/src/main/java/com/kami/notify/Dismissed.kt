@@ -25,11 +25,10 @@ class DismissReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     val session = intent.getStringExtra(SESSION) ?: return
     val ids = intent.getStringArrayListExtra(IDS).orEmpty()
-    val saved = NoticeWorker.preferences(context)
-    // After a sign-out or a change of account the message is not this account's.
-    if (ids.isEmpty() || saved.getString("server", null) != intent.getStringExtra(SERVER) || saved.getString("account", null) != intent.getStringExtra(ACCOUNT)) return
-    val data = Data.Builder().putString(SESSION, session).putStringArray(IDS, ids.toTypedArray())
-      .putString(SERVER, intent.getStringExtra(SERVER)).putString(ACCOUNT, intent.getStringExtra(ACCOUNT)).build()
+    // After a sign-out there is nobody to tell.
+    val account = Accounts.find(context, intent.getStringExtra(ACCOUNT)) ?: return
+    if (ids.isEmpty()) return
+    val data = Data.Builder().putString(SESSION, session).putStringArray(IDS, ids.toTypedArray()).putString(ACCOUNT, account.id).build()
     val work = OneTimeWorkRequestBuilder<DismissWorker>().setInputData(data)
       .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
     WorkManager.getInstance(context).enqueue(work)
@@ -38,13 +37,10 @@ class DismissReceiver : BroadcastReceiver() {
   companion object {
     const val SESSION = "session"
     const val IDS = "ids"
-    const val SERVER = "server"
     const val ACCOUNT = "account"
 
-    fun intent(context: Context, session: String, ids: ArrayList<String>): PendingIntent {
-      val saved = NoticeWorker.preferences(context)
-      val intent = Intent(context, DismissReceiver::class.java).putExtra(SESSION, session).putStringArrayListExtra(IDS, ids)
-        .putExtra(SERVER, saved.getString("server", null)).putExtra(ACCOUNT, saved.getString("account", null))
+    fun intent(context: Context, account: String, session: String, ids: ArrayList<String>): PendingIntent {
+      val intent = Intent(context, DismissReceiver::class.java).putExtra(SESSION, session).putStringArrayListExtra(IDS, ids).putExtra(ACCOUNT, account)
       return PendingIntent.getBroadcast(context, session.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
   }
@@ -53,21 +49,18 @@ class DismissReceiver : BroadcastReceiver() {
 // Tells the Host which messages were dismissed, also when the phone was offline.
 class DismissWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
   override fun doWork(): Result {
-    val saved = NoticeWorker.preferences(applicationContext)
-    val server = inputData.getString(DismissReceiver.SERVER) ?: return Result.success()
+    val account = Accounts.find(applicationContext, inputData.getString(DismissReceiver.ACCOUNT)) ?: return Result.success()
     val session = inputData.getString(DismissReceiver.SESSION) ?: return Result.success()
-    val token = saved.getString("token", null) ?: return Result.success()
-    if (saved.getString("server", null) != server || saved.getString("account", null) != inputData.getString(DismissReceiver.ACCOUNT)) return Result.success()
     return try {
       for (id in inputData.getStringArray(DismissReceiver.IDS).orEmpty()) {
-        val connection = URL(server + "/v1/sessions/" + Uri.encode(session) + "/messages/" + Uri.encode(id) + "/outcome").openConnection() as HttpURLConnection
+        val connection = URL(account.server + "/v1/sessions/" + Uri.encode(session) + "/messages/" + Uri.encode(id) + "/outcome").openConnection() as HttpURLConnection
         try {
           connection.requestMethod = "PUT"
           connection.connectTimeout = 10_000
           connection.readTimeout = 10_000
           connection.instanceFollowRedirects = false
           connection.doOutput = true
-          connection.setRequestProperty("Authorization", "Bearer $token")
+          connection.setRequestProperty("Authorization", "Bearer ${account.token}")
           connection.setRequestProperty("Content-Type", "application/json")
           connection.outputStream.use { it.write("{\"outcome\":\"dismissed\"}".toByteArray()) }
           val code = connection.responseCode

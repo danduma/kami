@@ -3,7 +3,7 @@ import { MobileAppMedia, AppMediaViewer } from './src/appMedia'
 import { Introduction } from './src/Introduction'
 import { goals } from '../frontend/src/onboarding/steps'
 import { placeText } from '../frontend/src/apps/placeText'
-import { ChiefProvider, ChiefBit, onAppShown, useChief } from './src/Bit'
+import { ChiefProvider, ChiefBit, forgetChief, onAppShown, useChief } from './src/Bit'
 import { useChiefAccount } from '../frontend/src/bots/chief'
 import { COLOURS } from '../frontend/src/bots/bits'
 import { mobileAppCache } from './src/apps/mobile'
@@ -13,14 +13,16 @@ import { TopicsContext } from '../frontend/src/topics/useTopics'
 import { PlacesContext } from '../frontend/src/apps/placesContext'
 import { MessageIds } from '../frontend/src/chat/drafts'
 import { languages, LocaleProvider, useLocale } from './src/locale'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Alert, AppState, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, BackHandler } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { File, Paths } from 'expo-file-system'
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Goal as GoalIcon, Languages, LayoutGrid, Eye, EyeOff, FileText, LogIn, MessageCircle, Newspaper, Server } from 'lucide-react-native'
 import { Controller, ApiError, askServer, problem, normalizeProfile, normalizeServer, type Profile } from './src/api'
-import { clearSession, loadSession, saveSession, type Session } from './src/session'
+import { accountId, loadAccounts, profileAccount, profileOf, saveAccounts, withAccount, type Account, type Session } from './src/session'
+import { AccountsContext } from './src/Accounts'
+import { OtherAccounts } from '../frontend/src/accounts/others'
 import { signInError } from '../frontend/src/signInError'
 import { reachServer } from './src/signIn/address'
 import type { Pairing } from './src/signIn/pairing'
@@ -65,20 +67,21 @@ import { accent, Ambient, Button, edge, Field, Hint, ink, muted, Panel, s, useRe
 
 const profileFile = new File(Paths.document, 'controller-profile.json')
 
-function saveProfile(profile: Profile, autoConnect: boolean, mainSessionId?: string) {
+function saveProfile(profile: Profile, autoConnect: boolean) {
   try {
     if (!profileFile.exists) profileFile.create()
-    profileFile.write(JSON.stringify({ ...profile, autoConnect, mainSessionId }))
+    profileFile.write(JSON.stringify({ ...profile, autoConnect }))
   } catch {}
 }
-/** Who used the app last, and whether it opens for them again. */
+/** Who is signed in, who used the app last, and whether it opens for them again. */
 function savedSignIn() {
-  const session = loadSession()
-  try {
-    const saved = JSON.parse(profileFile.textSync()), profile = normalizeProfile(saved)
-    return { session, profile, opens: saved.autoConnect !== false && session?.userId === profile.account,
-      mainSessionId: typeof saved.mainSessionId === 'string' ? saved.mainSessionId : '' }
-  } catch { return { session } }
+  let saved: Record<string, any> = {}, profile: Profile | undefined
+  try { saved = JSON.parse(profileFile.textSync()); profile = normalizeProfile(saved as Profile) } catch { /* A new phone. */ }
+  const accounts = loadAccounts(profile && { ...profile, mainSessionId: saved.mainSessionId })
+  // A tapped notification opens the account that it came from.
+  const tapped = accounts.find(account => accountId(account) === turnNotifier?.openedAccount?.())
+  const last = accounts.find(account => profile && accountId(account) === accountId(profileAccount(profile)))
+  return { accounts, last, profile: tapped ? profileOf(tapped) : profile, opens: tapped ?? (saved.autoConnect !== false ? last : undefined) }
 }
 
 function connectionError(error: unknown) {
@@ -114,9 +117,14 @@ function Main() {
   const [fields, setFields] = useState<Profile>(() => saved.profile ?? { server: '', account: '' })
   const [password, setPassword] = useState('')
   const [passwordShown, setPasswordShown] = useState(false)
-  const [session, setSession] = useState(saved.session)
+  const [accounts, setAccounts] = useState(saved.accounts), kept = useRef(accounts)
+  /** The account that was left for this form. Only its server may change without signing in again. */
+  const [left, setLeft] = useState(() => saved.last && accountId(saved.last))
+  /** The account to go back to while another one is added. */
+  const [adding, setAdding] = useState<string>()
+  const [create, setCreate] = useState(false)
   // Someone who is signed in goes straight to the chat, which connects by itself.
-  const [api, setApi] = useState(() => saved.opens ? resumed(saved.profile, saved.session!, saved.mainSessionId) : undefined)
+  const [api, setApi] = useState(() => saved.opens && resumed(saved.opens))
   const [, setMain] = useState(api?.mainSessionId)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -128,53 +136,116 @@ function Main() {
   // A phone that was signed in before goes on with its account.
   const [method, setMethod] = useState<SignInMethod>(() => profileFile.exists ? 'manual' : 'scan')
   const { look } = useChief()
+  const currentId = api && accountId(profileAccount(api.profile))
 
-  function resumed(profile: Profile, session: Session, mainSessionId: string) {
-    const controller = new Controller(profile, session)
-    controller.onSignedOut = signedOut
+  function update(change: (accounts: Account[]) => Account[]) {
+    kept.current = change(kept.current)
+    setAccounts(kept.current)
+    saveAccounts(kept.current)
+  }
+  function forget(profile: Profile) {
+    const id = accountId(profileAccount(profile))
+    turnNotifier?.stopWatching?.(profile.server, profile.account)
+    forgetChief(id)
+    update(accounts => accounts.filter(account => accountId(account) !== id))
+  }
+  function resumed(account: Account) {
+    const profile = profileOf(account), mainSessionId = account.mainSessionId ?? '', controller = new Controller(profile, account)
+    controller.onSignedOut = () => signedOut(controller)
     controller.resume(language, mainSessionId, error => {
       if (!controller.onSignedOut) return // The user has left it meanwhile.
       if (!error) {
         // Kept for the next time. An account whose main chat was not known yet shows it now.
-        if (controller.mainSessionId !== mainSessionId) saveProfile(profile, true, controller.mainSessionId)
+        if (controller.mainSessionId !== mainSessionId) update(accounts => withAccount(accounts, profile, account, controller.mainSessionId))
         setMain(controller.mainSessionId)
       } else if (error instanceof ApiError && error.code === 'legacy_account_settings') { setApi(undefined); failed(error) }
     })
     return controller
   }
-  function signedOut() {
-    turnNotifier?.stopWatching?.()
-    void clearSession().catch(() => {})
-    setSession(undefined)
+  function signedOut(controller: Controller) {
+    controller.onSignedOut = undefined
+    forget(controller.profile)
+    showForm(controller.profile)
     setError('You were signed out. Sign in again.')
+  }
+  /** Leaves the open account, if any, for the sign-in form. */
+  function showForm(profile: Profile) {
+    setFields(profile); setServerView('shown'); setMethod('manual'); setPassword(''); setCreate(false); setError('')
+    setAdding(undefined); setLeft(accountId(profileAccount(profile)))
     setApi(undefined)
   }
+  function switchTo(account: Account) {
+    if (api) api.onSignedOut = undefined
+    showForm(profileOf(account))
+    saveProfile(profileOf(account), true)
+    setApi(resumed(account))
+  }
+  function add(controller: Controller) {
+    controller.onSignedOut = undefined
+    showForm({ server: controller.profile.server, account: '' })
+    setAdding(accountId(profileAccount(controller.profile))); setLeft(undefined)
+  }
+  const back = accounts.find(account => accountId(account) === adding)
+  useEffect(() => {
+    if (!back || api) return
+    const press = BackHandler.addEventListener('hardwareBackPress', () => { switchTo(back); return true })
+    return () => press.remove()
+  })
+  const followNotification = useStable(() => {
+    const id = turnNotifier?.openedAccount?.(), account = kept.current.find(account => accountId(account) === id)
+    if (account && id !== currentId && !busy) switchTo(account)
+  })
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') followNotification() })
+    return () => listener.remove()
+  }, [followNotification])
+
+  // The other accounts are only read, so a stopped Host stays stopped.
+  const [elsewhere] = useState(() => {
+    const read = <T,>(id: string, path: string) => {
+      const account = kept.current.find(account => accountId(account) === id)
+      return account ? new Controller(profileOf(account), account).request<T>(path) : Promise.reject(new Error('signed out'))
+    }
+    return new OtherAccounts({ waiting: id => read(id, '/v1/waiting'), chats: id => read(id, '/v1/sessions?limit=100'), topics: id => read(id, '/v1/topics') })
+  })
+  const marks = useSyncExternalStore(elsewhere.subscribe, elsewhere.snapshot)
+  const others = accounts.filter(account => accountId(account) !== currentId), followed = api ? others.map(accountId).join(' ') : ''
+  useEffect(() => {
+    const stop = elsewhere.follow(followed ? followed.split(' ') : [])
+    const shown = AppState.addEventListener('change', state => { if (state === 'active') void elsewhere.look() })
+    return () => { shown.remove(); stop() }
+  }, [elsewhere, followed])
+
   function failed(error: unknown) {
-    if (error instanceof ApiError && error.code === 'sign_in_required') setSession(undefined)
+    if (error instanceof ApiError && error.code === 'sign_in_required' && known) forget(profileOf(known))
     setError(connectionError(error))
   }
   async function open(profile: Profile, session: Session) {
     const controller = new Controller(profile, session)
     await controller.connect(language)
-    controller.onSignedOut = signedOut
-    saveProfile(profile, true, controller.mainSessionId)
-    setFields(profile)
-    setServerView('shown')
+    controller.onSignedOut = () => signedOut(controller)
+    // The address of its server has changed.
+    if (known && session === known && known.server !== profile.server) forget(profileOf(known))
+    update(accounts => withAccount(accounts, profile, session, controller.mainSessionId))
+    saveProfile(profile, true)
+    showForm(profile)
     setLanguageOpen(false)
-    setPassword('')
     setApi(controller)
   }
   // The password is only needed once. The server's address may change, for
   // example away from home, without signing in again.
-  const known = session?.userId === fields.account.trim() ? session : undefined
+  const typed = completeServer(fields.server), named = accounts.filter(account => account.userId === fields.account.trim())
+  const known = create ? undefined : named.find(account => account.server === typed) ?? named.find(account => accountId(account) === left)
+  /** An account on this server, which may create another one. */
+  const creator = accounts.find(account => account.server === typed)
   async function connect() {
     setError('')
     setBusy(true)
     try {
       const profile = normalizeProfile({ ...fields, server: await reachServer(fields.server, askServer) })
-      let current = known
+      let current: Session | undefined = known
       if (!current) {
-        current = await Controller.signIn(profile, password)
+        current = create && creator ? await Controller.createAccount(profile, password, creator) : await Controller.signIn(profile, password)
         await keep(profile, current)
       }
       await open(profile, current)
@@ -201,23 +272,26 @@ function Main() {
   }
   /** Keeps a new session, even if the Host then fails to start. */
   async function keep(profile: Profile, current: Session) {
-    await saveSession(current).catch(() => {})
+    update(accounts => withAccount(accounts, profile, current))
     saveProfile(profile, true)
-    setSession(current)
+    setCreate(false)
   }
+  /** Its Host was stopped, so it does not open by itself again. */
   function leave(controller: Controller) {
     controller.onSignedOut = undefined
     saveProfile(controller.profile, false)
-    turnNotifier?.stopWatching?.()
-    setApi(undefined)
+    turnNotifier?.stopWatching?.(controller.profile.server, controller.profile.account)
+    showForm(controller.profile)
   }
   function signOut(controller: Controller) {
-    leave(controller)
-    setSession(undefined)
-    void clearSession().catch(() => {})
+    controller.onSignedOut = undefined
+    forget(controller.profile)
     void controller.signOut().catch(() => {})
+    const next = kept.current[0]
+    if (next) switchTo(next)
+    else { saveProfile(controller.profile, false); showForm(controller.profile) }
   }
-  const ready = !!fields.server.trim() && !!fields.account.trim() && (!!known || !!password)
+  const ready = !!fields.server.trim() && !!fields.account.trim() && (!!known || (create ? password.length >= 8 : !!password))
 
   // Kami waves hello, follows along while you type, and droops when it goes wrong.
   const mood = busy ? 'working' : error ? 'blocked' : password || fields.account && !known ? 'thinking' : 'waiting'
@@ -225,7 +299,7 @@ function Main() {
 
   return <View style={styles.app}>
     <Ambient />
-    {api ? <Workspace key={api.profile.server + '/' + api.profile.account + '/' + api.mainSessionId} api={api} signOut={() => signOut(api)} onStopped={() => leave(api)} /> : <KeyboardAvoidingView style={styles.app} behavior="padding">
+    {api ? <AccountsContext.Provider value={{ current: api.profile.account, others, marks, switchTo, add: () => add(api) }}><Workspace key={api.profile.server + '/' + api.profile.account + '/' + api.mainSessionId} api={api} signOut={() => signOut(api)} onStopped={() => leave(api)} /></AccountsContext.Provider> : <KeyboardAvoidingView style={styles.app} behavior="padding">
       <ScrollView keyboardShouldPersistTaps="handled" style={{ backgroundColor: COLOURS[look.colour][0] + '24' }} contentContainerStyle={[styles.connect, { paddingTop: inset.top + 6, paddingBottom: Math.max(inset.bottom, 20) }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('语言')} accessibilityState={{ expanded: languageOpen }}
           style={({ pressed }) => [styles.languageButton, pressed && s.pressed]} onPress={() => { Keyboard.dismiss(); setLanguageOpen(true) }}>
@@ -235,8 +309,8 @@ function Main() {
         <View style={{ flex: 1 }} />
         <ChiefBit state={mood} size={170} style={styles.greeter} />
         <Panel style={styles.connectCard}>
-          <Text accessibilityRole="header" style={styles.connectHeading}>{t('Sign in to Kami')}</Text>
-          <SignInTabs value={method} disabled={busy} onChange={next => { Keyboard.dismiss(); setMethod(next); setError('') }} />
+          <Text accessibilityRole="header" style={styles.connectHeading}>{t(create ? 'Create an account' : 'Sign in to Kami')}</Text>
+          <SignInTabs value={method} disabled={busy} onChange={next => { Keyboard.dismiss(); setMethod(next); setCreate(false); setError('') }} />
           {method === 'scan' ? <ScanForm busy={busy} onPairing={pairing => void pair(pairing)} onEdit={() => setError('')} />
             : method === 'string' ? <StringForm busy={busy} onPairing={pairing => void pair(pairing)} onEdit={() => setError('')} />
             : <View style={styles.manualForm}>
@@ -256,17 +330,20 @@ function Main() {
               <Field label={t('账号')} autoComplete="username" textContentType="username" importantForAutofill="yes" autoCorrect={false} editable={!busy} value={fields.account} onFocus={() => setServerView('shown')}
                 onChangeText={account => edit({ account })} />
               {!known && <View>
-                <Field label={t('Password')} secureTextEntry={!passwordShown} autoComplete="current-password" textContentType="password"
+                <Field label={t('Password')} secureTextEntry={!passwordShown} autoComplete={create ? 'new-password' : 'current-password'} textContentType={create ? 'newPassword' : 'password'}
                   importantForAutofill="yes" autoCorrect={false} maxLength={256} editable={!busy} value={password} onFocus={() => setServerView('shown')} style={{ paddingRight: 52 }}
                   returnKeyType="go" onSubmitEditing={() => { if (ready && !busy) void connect() }} onChangeText={value => { setPassword(value); setError('') }} />
                 <Pressable accessibilityRole="button" accessibilityLabel={t(passwordShown ? 'Hide password' : 'Show password')} onPress={() => setPasswordShown(!passwordShown)} style={styles.reveal}>
                   {passwordShown ? <EyeOff size={19} color={muted} /> : <Eye size={19} color={muted} />}
                 </Pressable>
               </View>}
-              <Button label={busy ? t('正在连接…') : known ? t('Continue as {name}', { name: known.userId }) : t('Sign in')} primary onPress={() => connect()}
+              <Button label={busy ? t('正在连接…') : known ? t('Continue as {name}', { name: known.userId }) : t(create ? 'Create account' : 'Sign in')} primary onPress={() => connect()}
                 busy={busy} disabled={!ready}><LogIn color="white" size={18} /></Button>
             </View>}
           <Hint error>{isSignInText(error) ? signInText(language, error) : t(error, { name: fields.account.trim() })}</Hint>
+          {method === 'manual' && creator && !known && <Button label={t(create ? 'I already have an account' : 'Create an account')} disabled={busy} onPress={() => { setCreate(!create); setError('') }} />}
+          {back ? <Button label={t('Back')} disabled={busy} onPress={() => switchTo(back)} />
+            : accounts.filter(account => account !== known).map(account => <Button key={accountId(account)} label={t('Continue as {name}', { name: account.userId })} disabled={busy} onPress={() => switchTo(account)} />)}
         </Panel>
         <View style={{ flex: 1.4 }} />
       </ScrollView>
@@ -303,6 +380,8 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   const [meeting, setMeeting] = useState(false)
   const chief = useChief(), called = useRef(chief.called)
   called.current = chief.called
+  const { others: otherAccounts, marks: otherMarks } = useContext(AccountsContext), several = useRef(false)
+  several.current = otherAccounts.length > 0
   const boardCalls = useMemo(() => boardApi((path, options) => api.request(path, options)), [api])
   useChiefAccount(api.profile.server + '/' + api.profile.account, boardCalls, true, onAppShown)
   const [newcomer, setNewcomer] = useState(false)
@@ -412,7 +491,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     const work: BackgroundWork = new BackgroundWork({
       notifier: turnNotifier, chats: transcriptCache, connection, waiting,
       text: { working: t('Generating…'), ready: t('Reply ready'), waiting: t('助手需要你的确认'), signIn: t('Sign-in needed') },
-      name: () => called.current,
+      name: () => several.current ? called.current + ' · ' + api.profile.account : called.current,
       chatReply: id => {
         const last = transcriptCache.get(id)?.transcript.messages.findLast(message => message.role === 'assistant')
         return last ? splitReplies(messageText(last)).text.trim().slice(0, 500) : ''
@@ -420,7 +499,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     })
     trackBackgroundWork(work)
     // Only messages that arrive after this point need an Android notification.
-    const caughtUp = () => { void boardCalls.latestNotice().then(({ latest }) => turnNotifier?.noticed?.(latest)).catch(() => {}) }
+    const caughtUp = () => { void boardCalls.latestNotice().then(({ latest }) => turnNotifier?.noticed?.(api.profile.server, api.profile.account, latest)).catch(() => {}) }
     turnNotifier?.watch?.(api.profile.server, api.profile.account, api.session.token)
     caughtUp()
     const openFromNotification = () => openNotice(turnNotifier?.takeOpened())
@@ -557,7 +636,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
       <Pressable accessibilityRole="button" accessibilityLabel={t('收起会话列表')} onPress={() => closeNavigation()} style={StyleSheet.absoluteFill} />
     </View>}
     {tab === 'chat' && !appId && <View style={{ position: 'absolute', left: 16, top: inset.top + 10 }}>
-      <WorkspaceMenuButton unread={anyUnread} expanded={navigationOpen} onPress={() => navigationOpen ? closeNavigation() : openNavigation()} />
+      <WorkspaceMenuButton unread={anyUnread || Object.values(otherMarks).some(Boolean)} expanded={navigationOpen} onPress={() => navigationOpen ? closeNavigation() : openNavigation()} />
     </View>}
     </View>
     </Animated.View>

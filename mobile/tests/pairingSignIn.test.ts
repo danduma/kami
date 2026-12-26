@@ -10,6 +10,7 @@ import languages from '../../frontend/src/i18n/languages.cjs'
 import { signInError } from '../../frontend/src/signInError.ts'
 import { certificateProblem, reachServer } from '../src/signIn/address.ts'
 import { readPairing } from '../src/signIn/pairing.ts'
+import { sessions } from './sessions.ts'
 import * as strings from '../src/signIn/strings.ts'
 
 const frontendRequire = createRequire(new URL('../../frontend/package.json', import.meta.url))
@@ -58,12 +59,12 @@ const session = { userId: 'synthetic', token: 'synthetic-token', appAccess: 'syn
 
 /** App.tsx's own pairing flow, with React's state in a plain object. */
 function app(open = async () => {}) {
-  const state: Values = { method: 'scan' }, saved: Values[] = [], opened: Values[] = []
+  const state: Values = { method: 'scan', accounts: [] }, saved: Values[] = [], opened: Values[] = []
   const set = (name: string) => (value: unknown) => { state[name] = value }
   const pair = evaluate(declared('App.tsx', 'connectionError', 'failed', 'keep', 'pair'), 'pair', {
     ...api, reachServer, signInError, SignInProblem: strings.SignInProblem, problem: String,
-    setError: set('error'), setBusy: set('busy'), setSession: set('session'), setFields: set('fields'), setServerView: set('serverView'), setMethod: set('method'),
-    saveSession: async (value: Values) => { saved.push(value) }, saveProfile: (profile: Values) => { saved.push(profile) },
+    setError: set('error'), setBusy: set('busy'), setCreate() {}, known: undefined, withAccount: sessions().withAccount, setFields: set('fields'), setServerView: set('serverView'), setMethod: set('method'),
+    update: (change: (accounts: Values[]) => Values[]) => { state.accounts = change(state.accounts) }, saveProfile: (profile: Values) => { saved.push(profile) },
     open: async (profile: Values, current: Values) => { opened.push({ profile, current }); await open() },
   }) as (pairing: { server: string; code: string }) => Promise<void>
   return { state, saved, opened, pair }
@@ -74,7 +75,8 @@ test('a code signs in, and its session is saved and opened like any other', asyn
   const page = app()
   await page.pair({ server: 'http://' + address, code: 'synthetic-code' })
   const profile = { server: 'http://' + address, account: 'synthetic' }
-  assert.deepEqual(page.saved, [session, profile])
+  assert.deepEqual(page.state.accounts, [{ server: profile.server, ...session }])
+  assert.deepEqual(page.saved, [profile])
   assert.deepEqual(page.opened, [{ profile, current: session }])
   assert.deepEqual([page.state.error, page.state.busy], ['', false])
   const redeemed = requests.filter(request => request.path === '/v1/pairings/redeem')
@@ -92,8 +94,8 @@ test('the manual form signs in to an existing account, and a bare public address
   })
   const connect = evaluate(declared('App.tsx', 'connectionError', 'failed', 'keep', 'connect'), 'connect', {
     ...rest, Controller, reachServer, signInError, SignInProblem: strings.SignInProblem, problem: String,
-    fields: { server: 'kami.example.ts.net:42624', account: 'synthetic' }, password: 'pw', known: undefined,
-    setError: (value: string) => { state.error = value }, setBusy() {}, setSession() {}, saveSession: async () => {}, saveProfile() {},
+    fields: { server: 'kami.example.ts.net:42624', account: 'synthetic' }, password: 'pw', known: undefined, create: false, creator: undefined,
+    setError: (value: string) => { state.error = value }, setBusy() {}, setCreate() {}, update() {}, withAccount() {}, saveProfile() {},
     open: async (profile: Values) => { opened.push(profile) },
   }) as () => Promise<void>
   await connect()
@@ -121,14 +123,14 @@ for (const [status, reason] of [[400, 'codeExpired'], [410, 'codeExpired'], [404
     const page = app()
     await page.pair({ server: 'http://' + address, code: 'used' })
     assert.deepEqual([page.state.error, page.state.busy, page.state.method], [reason, false, 'scan'])
-    assert.deepEqual([page.saved, page.opened], [[], []])
+    assert.deepEqual([page.state.accounts, page.saved, page.opened], [[], [], []])
   })
 }
 test('when the Host does not start, the used code still leaves the account signed in', async context => {
   const { address } = await server(context, { status: 200, body: session })
   const page = app(async () => { throw new Error('offline') })
   await page.pair({ server: 'http://' + address, code: 'synthetic-code' })
-  assert.deepEqual(page.state.session, session)
+  assert.deepEqual(page.state.accounts, [{ server: 'http://' + address, ...session }])
   assert.equal(page.state.method, 'manual')
   assert.equal(page.state.fields.account, 'synthetic')
   assert.ok(page.state.error)
@@ -272,15 +274,19 @@ test('a saved sign-in opens at once, and its requests wait for one start of the 
   assert.deepEqual([(done[0] as { status: number }).status, done[1], done.length], [503, undefined, 2])
 })
 test('the app knows before it draws whether someone is signed in', () => {
-  const read = (file: string | undefined, saved?: Values) => evaluate(declared('App.tsx', 'savedSignIn'), 'savedSignIn', {
-    ...api, loadSession: () => saved, profileFile: { textSync() { if (file === undefined) throw Error('missing'); return file } },
+  const read = (file: string | undefined, saved: Values[] = [], tapped?: string) => evaluate(declared('App.tsx', 'savedSignIn'), 'savedSignIn', {
+    ...api, ...sessions(new Map([['kami.sessions', JSON.stringify(saved)]])), turnNotifier: tapped && { openedAccount: () => tapped },
+    profileFile: { textSync() { if (file === undefined) throw Error('missing'); return file } },
   })()
   const profile = { server: 'http://192.0.2.1:8080', account: 'synthetic' }
+  const mine = { server: profile.server, ...session, mainSessionId: 'main' }, other = { ...mine, userId: 'other', token: 'other-token' }
   const file = (more: Values) => JSON.stringify({ ...profile, ...more })
-  assert.deepEqual(read(file({ autoConnect: true, mainSessionId: 'main' }), session), { session, profile, opens: true, mainSessionId: 'main' })
-  assert.deepEqual(read(file({ autoConnect: true }), session), { session, profile, opens: true, mainSessionId: '' })
-  assert.equal(read(file({ autoConnect: false }), session).opens, false, 'after leaving, the user chooses')
-  assert.equal(read(file({ autoConnect: true })).opens, false, 'signed out')
-  assert.equal(read(file({ autoConnect: true }), { ...session, userId: 'other' }).opens, false)
-  assert.deepEqual(read(undefined), { session: undefined })
+  assert.deepEqual(read(file({ autoConnect: true }), [other, mine]), { accounts: [other, mine], last: mine, profile, opens: mine })
+  assert.equal(read(file({ autoConnect: false }), [mine]).opens, undefined, 'after leaving, the user chooses')
+  assert.equal(read(file({ autoConnect: true })).opens, undefined, 'signed out')
+  assert.equal(read(file({ autoConnect: true }), [other]).opens, undefined)
+  assert.deepEqual(read(undefined), { accounts: [], last: undefined, profile: undefined, opens: undefined })
+  // A tapped notification opens the account it came from.
+  const tapped = read(file({ autoConnect: true }), [mine, other], profile.server + '/other')
+  assert.deepEqual([tapped.opens, tapped.profile.account], [other, 'other'])
 })

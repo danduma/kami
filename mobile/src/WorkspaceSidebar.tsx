@@ -1,3 +1,4 @@
+import { AccountButton } from './Accounts'
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react'
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native'
 import { LayoutGrid, MessageCircle, Plus, Settings2 } from 'lucide-react-native'
@@ -101,7 +102,7 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
   return <>
     <View testID="workspace-sidebar-sections" style={[styles.content, { paddingTop: topInset + 14, paddingBottom: bottomInset + 18 }]}>
       <View style={styles.accountRow}>
-        <Text accessibilityRole="header" numberOfLines={1} style={styles.account}>{api.profile.account}</Text>
+        <View style={{ flex: 1, minWidth: 0 }}><AccountButton style={styles.account} close={close} /></View>
         <Pressable accessibilityRole="button" accessibilityLabel={t('设置')} onPress={() => close(onSettings)} style={({ pressed }) => [styles.corner, pressed && styles.pressed]}><Settings2 size={22} color="#343434" strokeWidth={1.7} /></Pressable>
       </View>
       <Hint error>{t(error || (topics.failed ? 'Could not load chats.' : ''))}</Hint>

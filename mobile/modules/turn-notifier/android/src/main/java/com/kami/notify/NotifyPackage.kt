@@ -11,12 +11,14 @@ import expo.modules.core.interfaces.ReactActivityLifecycleListener
 // the tap arrives before JavaScript and its modules exist.
 internal object Opened {
   private var key: String? = null
+  private var account: String? = null
 
   @Synchronized fun remember(intent: Intent?) {
     if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-    intent.getStringExtra(Notifications.EXTRA)?.let { key = it }
+    intent.getStringExtra(Notifications.EXTRA)?.let { key = it; account = intent.getStringExtra(Notifications.ACCOUNT) }
   }
-  @Synchronized fun take() = key.also { key = null }
+  @Synchronized fun account() = account.takeIf { key != null }
+  @Synchronized fun take(current: String?) = if (account != null && account != current) null else key.also { key = null }
 }
 
 class NotifyPackage : Package {

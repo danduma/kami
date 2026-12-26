@@ -8,9 +8,12 @@ export type TurnNotifier = {
   show(key: string, title: string, text: string): void
   clear(): void
   takeOpened(): string | null
+  /** The account of the tapped notification, as `accountId` gives it. */
+  openedAccount?(): string | null
+  /** Looks up the messages of this account too while the app is closed. It is the one on the screen now. */
   watch?(server: string, account: string, token: string): void
-  noticed?(seq: number): void
-  stopWatching?(): void
+  noticed?(server: string, account: string, seq: number): void
+  stopWatching?(server: string, account: string): void
 }
 type Chats = {
   running(): string[]

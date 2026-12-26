@@ -8,23 +8,24 @@ const { chromium, _electron } = require('playwright')
 const { startFixture } = require('./controller-fixture.cjs')
 const { signIn } = require('./sign-in.cjs')
 
-/** A Controller with a Host for each account, and a cookie for each session. */
-async function startAccounts(names, webRoot) {
-  const hosts = Object.fromEntries(await Promise.all(names.map(async name => [name, await startFixture({ webRoot, videos: true })])))
+/** A Controller with a Host for each account, and a cookie or token for each session. */
+async function startAccounts(names, webRoot, videos = true) {
+  const hosts = Object.fromEntries(await Promise.all(names.map(async name => [name, await startFixture({ webRoot, videos })])))
   const refused = []
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost'), chunks = []
     for await (const chunk of req) chunks.push(chunk)
     const body = Buffer.concat(chunks), deny = () => { refused.push(req.method + ' ' + req.url); res.writeHead(401, { 'Content-Type': 'application/json' }); res.end('{"error":"sign_in_required"}') }
+    const signedIn = account => req.headers.cookie?.split('; ').includes(`kami_session_${account}=fixture`) || req.headers.authorization === 'Bearer fixture-' + account
     const opening = req.method === 'POST' && ['/v1/session', '/v1/accounts'].includes(url.pathname)
     if (opening) {
       const { userId } = JSON.parse(body)
       if (!hosts[userId]) return deny()
       res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': `kami_session_${userId}=fixture; Max-Age=34560000; Path=/; HttpOnly; SameSite=Strict` })
-      return res.end(JSON.stringify({ userId, appAccess: 'access-' + userId }))
+      return res.end(JSON.stringify({ userId, appAccess: 'access-' + userId, ...(req.headers['x-kami-session'] === 'token' && { token: 'fixture-' + userId }) }))
     }
-    const page = !url.pathname.startsWith('/v1/'), account = page ? names[0] : req.headers['x-user-id'] ?? url.searchParams.get('account')
-    if (!page && (!hosts[account] || !req.headers.cookie?.split('; ').includes(`kami_session_${account}=fixture`))) return deny()
+    const page = !url.pathname.startsWith('/v1/'), account = page ? names[0] : req.headers['x-user-id'] ?? url.searchParams.get('account') ?? /^Bearer fixture-(.+)$/.exec(req.headers.authorization)?.[1]
+    if (!page && (!hosts[account] || !signedIn(account))) return deny()
     if (url.pathname === '/v1/session' && req.method === 'DELETE') { res.writeHead(204, { 'Set-Cookie': `kami_session_${account}=; Max-Age=0; Path=/; HttpOnly` }); return res.end() }
     if (hosts[account].answer?.(url, res)) return
     const upstream = http.request(hosts[account].origin + req.url, { method: req.method, headers: { ...req.headers, cookie: 'kami_session=fixture' } }, reply => { res.writeHead(reply.statusCode, reply.headers); reply.pipe(res) })
@@ -129,4 +130,5 @@ async function run() {
     throw error
   } finally { await app?.close(); await browser?.close(); await kami.close(); await fs.rm(profile, { recursive: true, force: true }) }
 }
-run().catch(error => { console.error(error); process.exitCode = 1 })
+module.exports = { startAccounts }
+if (require.main === module) run().catch(error => { console.error(error); process.exitCode = 1 })

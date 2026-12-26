@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AppState, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { File, Paths } from 'expo-file-system'
+import { sha256 } from 'js-sha256'
 import { Actor, COLOURS, FRAME, STATES, VIEW, encode, tipColour, type BotState, type Character } from '../../frontend/src/bots/bits'
 import { CHIEF, bodyIds, bodyNames, colourIds, colourNames, stateNames, surprise, tipIds, tipNames, verbIds, verbNames } from '../../frontend/src/bots/looks'
 import { ChiefStoreContext, useChief } from '../../frontend/src/bots/chief'
@@ -10,16 +11,21 @@ import { useLocale } from './locale'
 import { dark } from './theme'
 import { ink, line, muted, useReducedMotion } from './ui'
 
-const preference = new File(Paths.document, 'chief.txt')
-function keep(text: string) {
+// The bot that was shown last, and a copy for each account.
+const preference = new File(Paths.document, 'chief.txt'), copyFile = (account: string) => new File(Paths.document, 'chief-' + sha256(account) + '.txt')
+export function chiefCopy(account: string) { try { return copyFile(account).textSync() } catch { return null } }
+export function forgetChief(account: string) { try { copyFile(account).delete() } catch { /* Nothing was kept. */ } }
+function keep(text: string, account: string) {
   try {
-    if (!preference.exists) preference.create()
-    preference.write(text)
+    for (const file of account ? [preference, copyFile(account)] : [preference]) {
+      if (!file.exists) file.create()
+      file.write(text)
+    }
   } catch { /* Keep the choice in memory if local storage is unavailable. */ }
 }
 export function ChiefProvider({ children }: { children: ReactNode }) {
   const [store, setStore] = useState<ChiefStore>()
-  useEffect(() => { preference.text().then(text => text, () => null).then(saved => setStore(new ChiefStore(saved, keep))) }, [])
+  useEffect(() => { preference.text().then(text => text, () => null).then(saved => setStore(new ChiefStore(saved, keep, chiefCopy))) }, [])
   return store && <ChiefStoreContext.Provider value={store}>{children}</ChiefStoreContext.Provider>
 }
 /** Reports each time the app comes back to the front. */

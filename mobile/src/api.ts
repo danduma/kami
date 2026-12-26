@@ -101,6 +101,13 @@ export class Controller {
     if (!session.token) throw new Error('这个地址未返回 Kami 账号数据。')
     return session
   }
+  /** Creates an account on the server of one that is signed in, which vouches for it. */
+  static async createAccount(profile: Profile, password: string, by: Session): Promise<Session> {
+    const known = new Controller({ server: profile.server, account: by.userId }, by), init = json('POST', { userId: profile.account, password })
+    const session = await known.request<Session>('/v1/accounts', { ...init, headers: { ...init.headers, 'X-Kami-Session': 'token' } })
+    if (!session.token) throw new Error('这个地址未返回 Kami 账号数据。')
+    return session
+  }
   /** Signs in with the code of a QR code or connection string, which works once. */
   static async redeem(server: string, code: string): Promise<Session> {
     const signedOut = new Controller({ server, account: '' }, { userId: '', token: '', appAccess: '' })

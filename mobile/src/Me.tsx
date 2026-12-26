@@ -16,6 +16,7 @@ import { Channels } from './connections/Channels'
 import { Connections } from './connections/Connections'
 import { Agents, type AgentsFocus } from './agents/Agents'
 import { Bell } from './agents/Bell'
+import { AccountButton } from './Accounts'
 import { Plugins } from './extensions/Plugins'
 import { SpeechSettings } from './SpeechSettings'
 import { Proactive } from './Proactive'
@@ -72,7 +73,7 @@ export function Me({ agentsFocus, api, cache, active, page, onPageChange, sectio
       {avatar ? <Image source={{ uri: avatar }} style={me.avatarImage} /> : <Text maxFontSizeMultiplier={1.2} style={me.initial}>{initial(account)}</Text>}
       <View style={me.edit}><Pencil size={16} color={ink} strokeWidth={1.6} /></View>
     </Pressable>
-    <Text accessibilityRole="header" numberOfLines={2} style={me.account}>{account}</Text>
+    <AccountButton style={me.account} />
     {!!avatarError && <Hint error>{t(avatarError)}</Hint>}
   </View>
   const chrome = { header, bottomInset }

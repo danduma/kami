@@ -1,3 +1,4 @@
+import { AccountsContext } from './Accounts'
 import { ChatComposer, DraftAttachments, AttachmentToolbarSheet, composerStyles } from './ChatComposer'
 import { MentionList, useMentions } from './MentionList'
 import { ChatEnd, nearEnd } from './topics/chatEnd'
@@ -19,7 +20,7 @@ import { stateNames } from '../../frontend/src/bots/looks'
 import { useChiefState } from '../../frontend/src/bots/useChiefState'
 import { VideoViewport, notifyVideoViewport } from './VideoViewport'
 import { useLocale } from './locale'
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import { useContext, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { ActivityIndicator, Animated, AppState, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { ArrowUp, ChevronDown, Hash, MessageCircleQuestion, Mic, Phone, Plus, ShieldAlert, Square, X } from 'lucide-react-native'
 import type { AppRow } from '../../frontend/src/apps/bridge'
@@ -350,6 +351,8 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
 function FloatingLogo({ active, state, main, topic, onTopic }: { active: boolean; state: BotState; main: boolean; topic?: string; onTopic: () => void }) {
   const { t } = useLocale(), { width } = useWindowDimensions()
   const { called } = useChief()
+  // With several accounts the chat says whose it is.
+  const { current, others } = useContext(AccountsContext), account = others.length ? current : undefined
   const reduced = useReducedMotion()
   const offset = useRef(new Animated.Value(0)).current
   const pulse = useRef(new Animated.Value(1)).current
@@ -376,14 +379,15 @@ function FloatingLogo({ active, state, main, topic, onTopic }: { active: boolean
   const label = state === 'idle' || state === 'done' ? topic ?? called : t(stateNames[state]) + '…'
   const plate = <View style={styles.brandStatus}>
     {busy ? <Animated.View style={[styles.workingDot, { opacity: pulse }]} /> : !!topic && <Hash size={13} color={ink} />}
-    <Text numberOfLines={1} style={styles.brandName}>{label}</Text>
+    <Text numberOfLines={1} style={[styles.brandName, { flexShrink: 1 }]}>{label}</Text>
+    {account && <Text numberOfLines={1} style={[styles.brandName, { flexShrink: 1, color: muted }]}>{'· ' + account}</Text>}
   </View>
-  return <Animated.View accessible={!topic} pointerEvents={topic ? 'box-none' : 'none'} accessibilityLabel={label === called ? label : called + ' · ' + label} accessibilityLiveRegion="polite" testID={'floating-bit-' + state}
+  return <Animated.View accessible={!topic} pointerEvents={topic ? 'box-none' : 'none'} accessibilityLabel={[called, label !== called && label, account].filter(Boolean).join(' · ')} accessibilityLiveRegion="polite" testID={'floating-bit-' + state}
     style={[styles.brandBadge, { transform: [{ translateY: offset }] }]}>
     <View pointerEvents="none" style={styles.brandAvatar}><ChiefBit state={state} shifts={main} still={!active} size={48} /></View>
     {topic ? <Pressable testID="topic-button" accessibilityRole="button" accessibilityLabel={[t('Topic: {name}', { name: topic }), label !== topic && label].filter(Boolean).join(', ')} hitSlop={8} onPress={onTopic}
       // The buttons of the header stand on both sides.
-      style={({ pressed }) => [styles.brandNamePlate, { maxWidth: Math.max(96, width - 228) }, pressed && s.pressed]}>{plate}</Pressable> : <View style={styles.brandNamePlate}>{plate}</View>}
+      style={({ pressed }) => [styles.brandNamePlate, { maxWidth: Math.max(96, width - 228) }, pressed && s.pressed]}>{plate}</Pressable> : <View style={[styles.brandNamePlate, { maxWidth: Math.max(96, width - 228) }]}>{plate}</View>}
   </Animated.View>
 }
 
