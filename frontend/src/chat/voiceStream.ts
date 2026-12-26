@@ -1,14 +1,54 @@
-export const speechSources = { device: 'Device recognition', local: 'Local whisper.cpp', outside: 'OpenAI transcription' } as const
-export const speechDestinations = {
+export const speechSources = {
+  auto: 'Automatic', chatgpt: 'ChatGPT', 'parakeet-v3': 'Parakeet v3', 'sense-voice': 'SenseVoice', 'whisper-turbo': 'Whisper large v3 turbo',
+  device: 'Device recognition', local: 'Local whisper.cpp', outside: 'OpenAI transcription',
+} as const
+export type SpeechSource = keyof typeof speechSources
+export const speechDestinations: Record<SpeechSource, string> = {
+  auto: 'Uses your device’s own recogniser where it works well. Where it does not, as on Android, audio goes to ChatGPT if you are signed in, or else to a speech model you have downloaded.',
+  chatgpt: 'Audio goes through the Host to ChatGPT, with the plan you are signed in to. ChatGPT can keep recordings for 30 days.',
+  'parakeet-v3': 'For English and 24 other European languages. Audio stays on the computer that runs your Host.',
+  'sense-voice': 'For Chinese, Cantonese, Japanese, Korean and English. Audio stays on the computer that runs your Host.',
+  'whisper-turbo': 'For about 100 languages, but slower. Audio stays on the computer that runs your Host.',
   device: 'Audio goes to your device recogniser. Its privacy settings apply.',
   local: 'Audio goes to whisper.cpp on the computer that runs your Host. It is not sent to an outside service.',
   outside: 'Audio goes through the Host to OpenAI. Your key stays on the Host.',
-} as const
+}
 
-export type SpeechSettings = { source: 'device' | 'local' | 'outside'; localUrl: string; hasApiKey: boolean; apiKey?: string }
+export type SpeechModel = { id: SpeechSource; bytes: number; installed: boolean; downloaded?: number; failure?: string }
+export type SpeechSettings = { source: SpeechSource; localUrl: string; hasApiKey: boolean; apiKey?: string; chatgpt?: boolean; models?: SpeechModel[] }
+/** How well the device itself turns speech into text. */
+export type Recogniser = 'good' | 'poor' | 'none'
+
+/** Where this device sends its speech, or undefined if nothing can take it. */
+export function sourceFor(settings: SpeechSettings, device: Recogniser): SpeechSource | undefined {
+  if (settings.source !== 'auto') return settings.source === 'device' && device === 'none' ? undefined : settings.source
+  if (device === 'good') return 'device'
+  if (settings.chatgpt) return 'chatgpt'
+  return settings.models?.find(model => model.installed)?.id ?? (device === 'poor' ? 'device' : undefined)
+}
+/** ChatGPT's live voice is for whoever did not choose another place for their speech. */
+export const callsLive = (settings: SpeechSettings) => Boolean(settings.chatgpt) && (settings.source === 'auto' || settings.source === 'chatgpt')
+/** These hear a recording as a whole, which keeps words from being cut. The others get it in short pieces. */
+const heardWhole = (source: SpeechSource) => source === 'chatgpt' || source === 'parakeet-v3' || source === 'sense-voice' || source === 'whisper-turbo'
+export const pieceSeconds = (source: SpeechSource) => heardWhole(source) ? 600 : 4
+
 export type SpeechUpdate = { text: string; final: boolean; error?: string }
 export const speechPath = '/v1/speech'
 export const voiceProblem = 'Voice is not available on this device.'
+export const voiceSetup = 'To talk to Kami on this device, sign in to ChatGPT or download a speech model in Settings, under Speech.'
+const problems: Record<string, string> = {
+  signed_out: 'ChatGPT needs you to sign in again. Open Settings, then Agents.',
+  limit: 'Your ChatGPT plan has reached its limit for voice. Try again later.',
+  network: 'Your Host could not reach the speech service. Check its connection and try again.',
+  not_installed: 'The speech model is not downloaded. Open Settings, then Speech.',
+  disk_full: 'The computer that runs your Host does not have enough free space.',
+  corrupt: 'The download was damaged. Try again.',
+}
+/** The Host answers with a code, on its own or as an error's message. */
+export function speechProblem(error: unknown, other = voiceProblem) {
+  const code = typeof error === 'string' ? error : error instanceof Error ? (error as Error & { code?: string }).code || error.message : ''
+  return problems[code.trim()] ?? other
+}
 
 export function wav(samples: Float32Array, rate: number): ArrayBuffer {
   const data = new ArrayBuffer(44 + samples.length * 2), view = new DataView(data)
@@ -26,14 +66,15 @@ export class PCMChunks {
   private parts: Float32Array[] = []
   private count = 0
   private rate: number
+  private limit: number
   private emit: (chunk: ArrayBuffer) => void
-  constructor(rate: number, emit: (chunk: ArrayBuffer) => void) { this.rate = rate; this.emit = emit }
+  constructor(rate: number, emit: (chunk: ArrayBuffer) => void, seconds = 4) { this.rate = rate; this.emit = emit; this.limit = rate * seconds }
   push(samples: Float32Array) {
     let at = 0
     while (at < samples.length) {
-      const take = Math.min(samples.length - at, this.rate * 4 - this.count)
+      const take = Math.min(samples.length - at, this.limit - this.count)
       this.parts.push(samples.slice(at, at + take)); this.count += take; at += take
-      if (this.count === this.rate * 4) this.flush()
+      if (this.count === this.limit) this.flush()
     }
   }
   flush() {

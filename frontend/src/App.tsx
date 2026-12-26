@@ -567,7 +567,7 @@ function AccountChat({ userId, appAccess, onStopped, onSignOut }: { userId: stri
               : settingsTab === 'personality' ? hostReady && <Personality calls={board.calls} />
               : settingsTab === 'companion' ? <DesignKami t={t} onIntroduction={() => setMeeting('again')} />
               : settingsTab === 'language' || settingsTab === 'phone' ? <General userId={userId} phone={settingsTab === 'phone'} account={{ ready: hostReady, stopping: stoppingHost, error: stopHostError, onSignOut, onStop: () => void exitHost() }} />
-              : settingsTab === 'speech' ? <Speech userId={userId} />
+              : settingsTab === 'speech' ? <Speech userId={userId} onSignIn={() => selectSettings('agents')} />
               : settingsTab === 'proactive' ? <Proactive userId={userId} onModels={() => selectSettings('models')} />
               : settingsTab === 'connections' ? hostReady && <Connections userId={userId} cache={transcriptCache} mail={mailOnly} onAll={() => selectSettings('connections')} />
               : settingsTab === 'agents' ? hostReady && <Agents focus={agentAccount} />
