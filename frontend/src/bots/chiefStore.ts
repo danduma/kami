@@ -15,7 +15,8 @@ const plain = (choice: Choice): Required<AssistantSettings> => ({ ...choice, loo
 
 export class ChiefStore {
   private view: ChiefView
-  private readonly write: (text: string) => void
+  private readonly write: (text: string, account: string) => void
+  private readonly copy: (account: string) => string | null
   private readonly listeners = new Set<() => void>()
   /** Whose choice the copy holds. Copies from before accounts kept it have no owner. */
   private owner = ''
@@ -25,8 +26,10 @@ export class ChiefStore {
   private sending?: ChiefCalls
   private reads = 0
 
-  constructor(saved: string | null | undefined, write: (text: string) => void) {
+  /** `copy` gives what the device keeps for another account, so that switching shows it at once. */
+  constructor(saved: string | null | undefined, write: (text: string, account: string) => void, copy: (account: string) => string | null = () => null) {
     this.write = write
+    this.copy = copy
     this.view = { ...blank(), ...readChief(saved), account: 'away' }
     try {
       const copy = JSON.parse(saved ?? '') as Record<string, unknown> | null
@@ -48,7 +51,7 @@ export class ChiefStore {
   private keep() {
     const { look, shifts, name, introduced, personality } = this.view
     this.write(JSON.stringify({ look: encode(look), shifts, name, introduced, ...(this.owner && { account: this.owner }),
-      ...(this.unsent.size && { unsent: [...this.unsent] }), ...(this.unsent.has('personality') && { personality }) }))
+      ...(this.unsent.size && { unsent: [...this.unsent] }), ...(this.unsent.has('personality') && { personality }) }), this.owner)
   }
 
   /** Shows a choice at once and saves it to the account, now or when it can be reached. */
@@ -63,7 +66,13 @@ export class ChiefStore {
 
   /** Follows one account until the returned function is called. */
   connect(account: string, calls: ChiefCalls) {
-    if (this.owner && this.owner !== account) { this.unsent.clear(); this.owner = ''; this.show(blank()); this.owner = account; this.keep() }
+    if (this.owner && this.owner !== account) {
+      const kept = new ChiefStore(this.copy(account), () => {}), known = kept.owner === account
+      this.unsent = known ? kept.unsent : new Set()
+      this.owner = account
+      this.show(known ? kept.view : blank())
+      this.keep()
+    }
     this.calls = calls
     this.show({ account: 'loading' })
     void this.load(account)

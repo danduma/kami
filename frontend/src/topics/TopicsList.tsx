@@ -3,11 +3,12 @@ import { ChevronRight, Hash, Plus } from 'lucide-react'
 import type { SessionRow } from '../api/controller'
 import { useLocale } from '../locale'
 import { platform } from '../platform'
+import { savedAccount } from '../savedAccount'
 import type { Topic } from '../tasks/duties'
 import { ChatRow, type Asks, type OpenMenu } from './ChatRow'
 import { useTopics } from './useTopics'
 
-const key = () => platform.storage + '-sidebar-topics'
+const key = () => platform.storage + '-sidebar-topics/' + (savedAccount()?.userId ?? '')
 function savedOpen(): string[] { try { const saved = JSON.parse(localStorage.getItem(key()) ?? '[]'); return Array.isArray(saved) ? saved : [] } catch { return [] } }
 
 /** The topics, each with the chats about one thing within it. */

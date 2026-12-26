@@ -3,10 +3,11 @@ import { FileText, FolderOpen, Goal, Layers2, LogOut, MessageCircle, Newspaper, 
 import { HarnessAvatar } from '../HarnessAvatar'
 import { initial } from './initial'
 import { useLocale } from '../locale'
+import { AccountList, type AccountSwitch } from '../accounts/AccountList'
 
 export type RailPage = 'chats' | 'today' | 'plans' | 'documents' | 'apps'
 type Props = {
-  userId: string; page?: RailPage; settingsOpen: boolean; chatsOpen: boolean
+  userId: string; accounts: AccountSwitch; page?: RailPage; settingsOpen: boolean; chatsOpen: boolean
   ready: boolean; stopping: boolean; error: string; /** The pages where something is unread. */ unread: Partial<Record<RailPage, boolean>>
   onOpen: (page: RailPage) => void; onFiles: () => void; onSettings: () => void; onStop: () => void; onSignOut: () => void
 }
@@ -22,6 +23,7 @@ export function NavigationRail(props: Props) {
   const { t } = useLocale()
   const [account, setAccount] = useState(false)
   const dock = useRef<HTMLDivElement>(null)
+  const { others, marks } = props.accounts, elsewhere = others.find(name => marks[name] === 'waiting') ?? others.find(name => marks[name])
   useEffect(() => {
     if (!account) return
     const outside = (event: PointerEvent) => { if (!dock.current?.contains(event.target as Node)) setAccount(false) }
@@ -38,9 +40,11 @@ export function NavigationRail(props: Props) {
     </button>)}</div>
     <div className="rail-bottom">
       <div className="rail-account" ref={dock} onKeyDown={event => { if (event.key === 'Escape') { setAccount(false); dock.current?.querySelector<HTMLButtonElement>('button')?.focus() } }}>
-        <button id="account-menu-toggle" className="rail-avatar" type="button" aria-label={t('Account actions')} title={props.userId} aria-expanded={account} aria-current={props.settingsOpen ? 'page' : undefined} onClick={() => setAccount(value => !value)}><span aria-hidden="true">{initial(props.userId)}</span></button>
+        <button id="account-menu-toggle" className="rail-avatar" type="button" aria-label={t('Account actions')} aria-describedby={elsewhere && 'rail-account-mark'} title={props.userId} aria-expanded={account} aria-current={props.settingsOpen ? 'page' : undefined} onClick={() => setAccount(value => !value)}><span aria-hidden="true">{initial(props.userId)}</span></button>
+        {elsewhere && <span id="rail-account-mark" className={'account-mark ' + marks[elsewhere]} role="img" aria-label={elsewhere + ': ' + t(marks[elsewhere] === 'waiting' ? 'Waiting for you' : 'New messages')} />}
         {account && <div className="account-popover" role="group" aria-label={t('Account actions')}>
-          <div className="rail-account-heading"><strong>{props.userId}</strong><span>{t(props.ready ? 'Personal workspace' : 'Host unavailable')}</span></div>
+          <div className="rail-account-heading"><strong>{props.userId}</strong>{!props.ready ? <span>{t('Host unavailable')}</span> : !others.length && <span>{t('Personal workspace')}</span>}</div>
+          <AccountList {...props.accounts} onSwitch={name => { setAccount(false); props.accounts.onSwitch(name) }} onAdd={() => { setAccount(false); props.accounts.onAdd() }} />
           <button type="button" onClick={() => { setAccount(false); props.onSettings() }}><Settings2 size={17} />{t('Settings')}</button>
           {/* The header of a phone has no room for it. */}
           <button type="button" className="rail-files" disabled={!props.ready} onClick={() => { setAccount(false); props.onFiles() }}><FolderOpen size={17} />{t('File system')}</button>

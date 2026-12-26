@@ -450,6 +450,7 @@ export const chinese: Readonly<Record<string, string>> = {
   "New chat in {name}": "在{name}中新建会话",
   "Unread messages: {count}": "未读消息：{count}",
   "New messages": "有新消息",
+  "Add account": "添加账号",
   "Topic actions": "话题操作",
   "Could not save the topic. Try again.": "无法保存话题，请重试。",
   "Could not move the chat. Try again.": "无法移动会话，请重试。",

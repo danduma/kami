@@ -55,6 +55,13 @@ svg { flex: none; }
 .account-popover button { display: flex; align-items: center; gap: 10px; width: 100%; border-radius: 7px; padding: 10px; text-align: left; font-size: 13px; }
 .account-popover button:hover { background: var(--surface-2); }
 .account-popover .stop-host { color: var(--danger); }
+.account-list { padding-bottom: 5px; margin-bottom: 5px; border-bottom: 1px solid var(--line); }
+.account-popover .account-other { padding: 6px 10px 6px 6px; }
+.account-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-mark { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--accent); }
+.account-mark.waiting { background: var(--danger); }
+.rail-account > .account-mark { position: absolute; top: -2px; right: -2px; box-shadow: 0 0 0 2px var(--canvas); pointer-events: none; }
+.header-account { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 9px; margin-right: 4px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; color: var(--muted); }
 .sidebar-slot { grid-column: 2; grid-row: 1; min-height: 0; min-width: 0; overflow: hidden; visibility: hidden; transition: visibility 0s 260ms; }
 .app-sidebar-open .sidebar-slot { visibility: visible; transition-delay: 0s; }
 .sidebar { display: flex; flex-direction: column; height: 100%; width: var(--sidebar-width); min-height: 0; padding: 23px 14px 16px; border-right: 1px solid var(--line); background: var(--surface); opacity: 0; transform: translateX(-14px); transition: opacity 180ms, transform 260ms var(--ease); }
@@ -145,6 +152,8 @@ dialog::backdrop { background: #15151d45; backdrop-filter: blur(3px); }
   .rail-button[aria-current]::before { display: none; }
   .account-popover { left: auto; right: 0; bottom: calc(100% + 12px); width: min(260px,calc(100vw - 24px)); }
   .account-popover button { min-height: 44px; }
+  .rail-account > .account-mark { top: 6px; right: 6px; }
+  .header-account { max-width: 84px; }
   .sidebar-slot { position: fixed; left: 0; top: 0; bottom: var(--tab-bar-height); width: var(--sidebar-width); z-index: 35; pointer-events: none; overflow: visible; }
   .sidebar { transform: translateX(-100%); }
   .app-sidebar-open .sidebar-slot { pointer-events: auto; }

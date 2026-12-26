@@ -67,17 +67,17 @@ export function settingsApplyFailed(error: unknown) {
   return error instanceof APIError && error.message === 'settings_saved_host_apply_failed'
 }
 
-let signedOut = () => {}
-/** Reports that the server no longer accepts this device's session. */
-export function onSignedOut(listener: () => void) {
+let signedOut: (userId?: string) => void = () => {}
+/** Reports that the server no longer accepts this device's session, and of which account if the request named one. */
+export function onSignedOut(listener: (userId?: string) => void) {
   signedOut = listener
   return () => { signedOut = () => {} }
 }
 
-async function requireSuccess(response: Response) {
+async function requireSuccess(response: Response, userId?: string) {
   if (response.ok) return response
   const failure = await response.json().catch(() => null)
-  if (response.status === 401 && failure?.error === 'sign_in_required') signedOut()
+  if (response.status === 401 && failure?.error === 'sign_in_required') signedOut(userId)
   throw new APIError(response.status, typeof failure?.error === 'string' ? failure.error : '', failure)
 }
 
@@ -90,7 +90,7 @@ function controllerHeaders(input?: HeadersInit, userId?: string) {
 
 export async function request<T>(path: string, options?: RequestInit, userId?: string): Promise<T> {
   const headers = controllerHeaders(options?.headers, userId)
-  const response = await requireSuccess(await fetch(path, { ...options, headers }))
+  const response = await requireSuccess(await fetch(path, { ...options, headers }), userId)
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
@@ -147,8 +147,9 @@ export function registerAccount(userId: string, password: string) {
 export function signIn(userId: string, password: string) {
   return request<SignIn>('/v1/session', write('POST', { userId, password }))
 }
-export function signOut() {
-  return request<void>('/v1/session', { method: 'DELETE' })
+/** Ends the session of one account. This device stays signed in to the others. */
+export function signOut(userId: string) {
+  return request<void>('/v1/session', { method: 'DELETE' }, userId)
 }
 
 /** A code that signs in one more client within a few minutes. */
@@ -235,7 +236,7 @@ export async function listHostFiles(userId: string, path: string, offset: number
   const query = new URLSearchParams({ path, offset: String(offset) })
   const response = await requireSuccess(await fetch('/v1/host/files?' + query, {
     headers: { 'X-User-ID': userId }, cache: 'no-store', signal,
-  }))
+  }), userId)
   const page: HostFilesPage = await response.json()
   return {
     ...page,
@@ -323,12 +324,12 @@ export async function fetchChatFile(userId: string, id: string, file: FileRef, n
     : '/attachments/' + encodeURIComponent(file.attachmentId) + (name ? '?' + new URLSearchParams({ name }) : '')
   const response = await requireSuccess(await fetch((fileBase ?? sessionPath(id)) + path, {
     headers: { 'X-User-ID': userId }, signal,
-  }))
+  }), userId)
   return response.blob()
 }
 
 export async function fetchDocument(userId: string, id: string, signal?: AbortSignal) {
-  return (await requireSuccess(await fetch(documentContent(id), { headers: { 'X-User-ID': userId }, signal }))).blob()
+  return (await requireSuccess(await fetch(documentContent(id), { headers: { 'X-User-ID': userId }, signal }), userId)).blob()
 }
 
 export async function readHostStream(
@@ -344,7 +345,7 @@ export async function readHostStream(
     headers: controllerHeaders({ Accept: 'text/event-stream', ...platform.streamHeaders() }, userId),
     signal,
   })
-  await requireSuccess(response)
+  await requireSuccess(response, userId)
   if (!response.body) throw new Error('The event stream has no body')
   const reader = response.body
     .pipeThrough(new TextDecoderStream())
@@ -369,7 +370,7 @@ export function renameSession(userId: string, id: string, title: string) {
   return request<{ title: string }>(`/v1/sessions/${encodeURIComponent(id)}/title`, write('PUT', { title }), userId)
 }
 
-// Streaming URL for native media elements, which send the session cookie themselves.
-export function chatVideoURL(id: string, path: string, fileBase?: string) {
-  return (fileBase ?? sessionPath(id)) + '/files/content?' + new URLSearchParams({ path, inline: '1' })
+// Streaming URL for native media elements, which send the cookies themselves. The account picks one of them.
+export function chatVideoURL(userId: string, id: string, path: string, fileBase?: string) {
+  return (fileBase ?? sessionPath(id)) + '/files/content?' + new URLSearchParams({ path, inline: '1', account: userId })
 }

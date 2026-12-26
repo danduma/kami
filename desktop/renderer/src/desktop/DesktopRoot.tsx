@@ -17,8 +17,7 @@ export function DesktopRoot() {
       if (command.type === 'new-chat') window.dispatchEvent(new Event('desktop:new-chat'))
       if (command.type === 'resume') window.dispatchEvent(new Event('desktop:resume'))
       if (command.type === 'navigate' && /^\/chat\/[\da-f-]{36}$/i.test(command.path || '')) {
-        window.history.pushState(null, '', command.path)
-        window.dispatchEvent(new PopStateEvent('popstate'))
+        window.dispatchEvent(new CustomEvent('kami:open-chat', { detail: { path: command.path, account: command.account } }))
       }
     })
   }, [])

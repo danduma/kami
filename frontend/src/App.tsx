@@ -24,7 +24,10 @@ import { useLocale } from './locale'
 import { ArrowLeft, FolderOpen, X } from 'lucide-react'
 import { request, APIError, archiveSession, renameSession, createSession, openAccount, readWaiting, accountStartError, readHostStream, stopHost, onSignedOut, signOut, type SessionRow } from './api/controller'
 import { AccountEntry } from './AccountEntry'
-import { saveAccount, savedAccount, type SavedAccount } from './savedAccount'
+import { forgetAccount, onAccountsChanged, saveAccount, savedAccount, savedAccounts, type SavedAccount } from './savedAccount'
+import { OtherAccounts } from './accounts/others'
+import type { AccountSwitch } from './accounts/AccountList'
+import { forgetChief } from './bots/chiefCopies'
 import { Chat, type Outgoing, type Reveal } from './chat/Chat'
 import { drafts } from './chat/Composer'
 import { TranscriptCache } from './chat/transcriptCache'
@@ -89,21 +92,77 @@ function errorDeleting(error: unknown) {
 export function App() {
   useEffect(fetchPagesWhenIdle, [])
   const [account, setAccount] = useState(savedAccount)
+  const [accounts, setAccounts] = useState(savedAccounts)
+  const [adding, setAdding] = useState(false)
   const [lastName, setLastName] = useState<string>()
-  const change = useCallback((next?: SavedAccount) => { saveAccount(next); setAccount(next) }, [])
+  const [elsewhere] = useState(() => new OtherAccounts({
+    waiting: readWaiting,
+    chats: user => request('/v1/sessions?limit=100', undefined, user),
+    topics: user => request('/v1/topics', undefined, user),
+  }, ({ chat, kind, account }) => platform.onAttention?.(chat, kind, account, true)))
+  const marks = useSyncExternalStore(elsewhere.subscribe, elsewhere.snapshot)
   const userId = account?.userId
-  useEffect(() => onSignedOut(() => { setLastName(userId); change() }), [userId, change])
-  const leave = () => window.history.replaceState(null, '', '/')
-  return <ExtensionDialogs>{account && !account.paused ? <AccountChat key={account.userId} userId={account.userId} appAccess={account.appAccess}
-    onStopped={() => { leave(); change({ ...account, paused: true }) }}
-    onSignOut={() => { leave(); drafts.forget(account.userId + '/'); void signOut().catch(() => {}); setLastName(undefined); change() }} />
-    : <AccountEntry key={lastName} saved={account} lastName={lastName} onOpen={(next, created) => {
-      if (created) leave()
-      change({ userId: next.userId, appAccess: next.appAccess })
+  const others = accounts.map(account => account.userId).filter(name => name !== userId), followed = others.join()
+
+  const show = useCallback((next?: SavedAccount) => { setAccount(next); setAccounts(savedAccounts()); setAdding(false) }, [])
+  const open = useCallback((next: SavedAccount) => { saveAccount(next); setLastName(undefined); show(next) }, [show])
+  useEffect(() => onAccountsChanged(() => setAccounts(savedAccounts())), [])
+  useEffect(() => onSignedOut(user => {
+    // An account that is not on the screen asks for its password when it is opened.
+    if (!userId || (user ?? userId) !== userId) return
+    forgetAccount(userId); setLastName(userId); show()
+  }), [userId, show])
+  useEffect(() => {
+    const stop = elsewhere.follow(followed ? followed.split(',') : [])
+    const visible = () => { if (!document.hidden) void elsewhere.look() }
+    document.addEventListener('visibilitychange', visible)
+    return () => { document.removeEventListener('visibilitychange', visible); stop() }
+  }, [elsewhere, followed])
+  useEffect(() => { if (!platform.desktop) document.title = userId && followed ? userId + ' · Kami' : 'Kami' }, [userId, followed])
+
+  const leave = (path = '/') => window.history.replaceState(null, '', path)
+  const switchTo = useCallback((name: string, path?: string) => {
+    const next = savedAccounts().find(account => account.userId === name)
+    if (!next) return
+    const complete = () => { leave(path); open({ userId: next.userId, appAccess: next.appAccess }) }
+    if (settingsNavigationAllowed(complete)) complete()
+  }, [open])
+  // A notification of the desktop app opens a chat, perhaps of another account.
+  useEffect(() => {
+    const go = (event: Event) => {
+      const { account, path } = (event as CustomEvent<{ account?: string; path: string }>).detail
+      if (account && account !== userId) return switchTo(account, path)
+      window.history.pushState(null, '', path)
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    }
+    window.addEventListener('kami:open-chat', go)
+    return () => window.removeEventListener('kami:open-chat', go)
+  }, [userId, switchTo])
+
+  function signOutHere(name: string) {
+    leave()
+    drafts.forget(name + '/')
+    void signOut(name).catch(() => {})
+    forgetAccount(name)
+    forgetChief(name)
+    setLastName(undefined)
+    show(savedAccount())
+  }
+  const accountSwitch = { others, marks, onSwitch: switchTo, onAdd: () => {
+    const complete = () => setAdding(true)
+    if (settingsNavigationAllowed(complete)) complete()
+  } }
+  return <ExtensionDialogs>{account && !account.paused && !adding ? <AccountChat key={account.userId} userId={account.userId} appAccess={account.appAccess} accounts={accountSwitch}
+    onStopped={() => { leave(); open({ ...account, paused: true }) }} onSignOut={() => signOutHere(account.userId)} />
+    // The account of this tab comes first.
+    : <AccountEntry key={adding ? 'adding' : lastName} saved={account ? [account, ...accounts.filter(other => other.userId !== userId)] : accounts} lastName={lastName} onBack={adding ? () => setAdding(false) : undefined} onOpen={(next, created) => {
+      const before = lastName ?? userId
+      if (created || (before && before !== next.userId)) leave()
+      open({ userId: next.userId, appAccess: next.appAccess })
     }} />}</ExtensionDialogs>
 }
 
-function AccountChat({ userId, appAccess, onStopped, onSignOut }: { userId: string; appAccess: string; onStopped: () => void; onSignOut: () => void }) {
+function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { userId: string; appAccess: string; accounts: AccountSwitch; onStopped: () => void; onSignOut: () => void }) {
   const { t, language } = useLocale()
  const appRequest = useCallback(<T,>(path: string, options?: RequestInit) => request<T>(path, options, userId), [userId])
   const [appCache] = useState(() => new AppCache(appRequest, browserAppStorage(platform.origin() + '/' + userId), new BrowserAppMedia(platform.origin() + '/' + userId, userId, appAccess, appRequest)))
@@ -115,7 +174,7 @@ function AccountChat({ userId, appAccess, onStopped, onSignOut }: { userId: stri
   const [browserEvents] = useState(() => new BrowserEvents(input => request('/v1/host/plugins/streams/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) }, userId)))
   const [transcriptCache] = useState(() => {
     const cache = new TranscriptCache((id, sid, seq, replay, time) => { void appCache.shown(id, sid, seq, replay, time).catch(() => {}) })
-    cache.onAttention = platform.onAttention
+    cache.onAttention = (id, kind) => platform.onAttention?.(id, kind, userId, savedAccounts().length > 1)
     return cache
   })
   const [agents] = useState(() => new AgentsManager(agentsAPI(userId), () => !document.hidden))
@@ -538,14 +597,14 @@ function AccountChat({ userId, appAccess, onStopped, onSignOut }: { userId: stri
   }
   const topicChat = (slug?: string) => topics.active().find(topic => topic.slug === slug)?.sessionId
 
-  const headerActions = <><WorkingMenu chatTitle={chatTitle} onOpen={showRequest} /><WaitingMenu list={waiting} chatTitle={chatTitle} onOpen={openWaiting} /><button type="button" className="icon-button header-files" aria-label={t('File system')} title={t('File system')} disabled={!hostReady} aria-expanded={filesOpen} onClick={toggleFiles}><FolderOpen size={18} /></button></>
+  const headerActions = <>{accounts.others.length > 0 && <span className="header-account" title={userId}>{userId}</span>}<WorkingMenu chatTitle={chatTitle} onOpen={showRequest} /><WaitingMenu list={waiting} chatTitle={chatTitle} onOpen={openWaiting} /><button type="button" className="icon-button header-files" aria-label={t('File system')} title={t('File system')} disabled={!hostReady} aria-expanded={filesOpen} onClick={toggleFiles}><FolderOpen size={18} /></button></>
   const railPage: RailPage | undefined = section === 'chats' || section === 'apps' || section === 'documents' ? section : boardPage === 'goals' || section === 'tasks' ? 'plans' : boardPage === 'feed' ? 'today' : undefined
   const openPage = (page: RailPage) => page === 'chats' ? toggleChats() : page === 'apps' ? showApps() : page === 'documents' ? showDocuments() : showBoard(page === 'today' ? 'feed' : 'goals')
   const plansTabs = (value: 'goals' | 'tasks', topic?: string) => <PlansTabs value={value} onChange={next => { if (next !== value) next === 'goals' ? showBoard('goals', topic) : showTasks(topic) }} />
   return (
     <AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}>
     <div className={'app' + (filesOpen ? ' app-files-open' : '') + (drawerOpen ? ' app-sidebar-open' : '') + (section === 'apps' ? ' app-apps' : '') + (talking ? ' app-talking' : '')}>
-      <NavigationRail userId={userId} page={railPage} settingsOpen={settings !== undefined} chatsOpen={drawerOpen} ready={hostReady} unread={{ chats: chatsUnread, apps: appsUnread }} stopping={stoppingHost} error={stopHostError}
+      <NavigationRail userId={userId} accounts={accounts} page={railPage} settingsOpen={settings !== undefined} chatsOpen={drawerOpen} ready={hostReady} unread={{ chats: chatsUnread, apps: appsUnread }} stopping={stoppingHost} error={stopHostError}
         onOpen={openPage} onFiles={toggleFiles} onSettings={() => openSettings('companion')} onSignOut={onSignOut} onStop={() => void exitHost()} />
       <div className="sidebar-slot">
       <Sidebar waiting={waiting} cache={transcriptCache} mainChat={mainSessionId} selected={selected} creating={creating || !hostReady}

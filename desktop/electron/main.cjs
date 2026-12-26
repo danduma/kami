@@ -72,13 +72,14 @@ function setupIPC() {
   handle('desktop:notify', value => {
     if (!Notification.isSupported() || win.isFocused()) return false
     if (!value || !/^[\da-f-]{36}$/i.test(value.sessionId) || !['approval', 'question', 'completed'].includes(value.kind)) return false
-    const key = value.sessionId + ':' + value.kind
+    if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(value.account)) return false
+    const key = value.account + ':' + value.sessionId + ':' + value.kind
     if (Date.now() - (notifications.get(key) || 0) < 30000) return false
     if (notifications.size > 200) notifications.clear()
     notifications.set(key, Date.now())
     const texts = { approval: 'A chat needs your approval', question: 'A chat has a question', completed: 'A reply is ready' }
-    const notice = new Notification({ title: 'Kami', body: nativeText(language, texts[value.kind]) })
-    notice.on('click', () => command({ type: 'navigate', path: '/chat/' + value.sessionId }))
+    const notice = new Notification({ title: value.named === true ? 'Kami · ' + value.account : 'Kami', body: nativeText(language, texts[value.kind]) })
+    notice.on('click', () => command({ type: 'navigate', path: '/chat/' + value.sessionId, account: value.account }))
     notice.show(); return true
   })
 }

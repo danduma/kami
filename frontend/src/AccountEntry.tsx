@@ -11,12 +11,13 @@ import { ThemeToggle } from './layout/Theme'
 import { platform } from './platform'
 import './styles/account.css'
 
-/** Accounts are created on the server's web page. The desktop app only signs in to existing ones.
- *  `saved` is an account this device is still signed in to. `lastName` was signed out by the server. */
-export function AccountEntry({ saved, lastName, onOpen }: { saved?: SavedAccount; lastName?: string; onOpen: (account: SignIn, created: boolean) => void }) {
+/** The first account is created on the server's web page. The desktop app creates more once it is signed in to one.
+ *  `saved` are the accounts this device is still signed in to. `lastName` was signed out by the server.
+ *  With `onBack` the user adds an account to the one that is open. */
+export function AccountEntry({ saved, lastName, onBack, onOpen }: { saved: SavedAccount[]; lastName?: string; onBack?: () => void; onOpen: (account: SignIn, created: boolean) => void }) {
   const { t } = useLocale()
   const { look } = useChief()
-  const [another, setAnother] = useState(false)
+  const [another, setAnother] = useState(Boolean(lastName || onBack))
   const [create, setCreate] = useState(false)
   const [name, setName] = useState(lastName ?? '')
   const [password, setPassword] = useState('')
@@ -33,7 +34,7 @@ export function AccountEntry({ saved, lastName, onOpen }: { saved?: SavedAccount
     finally { setBusy(false) }
   }
 
-  const resume = saved && !another ? saved : undefined
+  const resume = saved.length > 0 && !another
   // Kami waves hello, follows along while you type, and droops when it goes wrong.
   const mood = busy ? 'working' : error ? 'blocked' : name || password ? 'thinking' : 'waiting'
   return (
@@ -43,7 +44,7 @@ export function AccountEntry({ saved, lastName, onOpen }: { saved?: SavedAccount
       <form className="account-card" onSubmit={submit}>
         <h1>{create ? t('Create an account') : t('Sign in to Kami')}</h1>
         <p className="account-server"><Server size={15} aria-hidden="true" /><span>{t('Server')}</span><strong>{new URL(platform.origin()).host}</strong></p>
-        {resume ? <button className="account-submit" type="button" onClick={() => onOpen(resume, false)}>{t('Continue as {name}', { name: resume.userId })}</button>
+        {resume ? saved.map((account, index) => <button key={account.userId} className={index ? 'account-submit account-more' : 'account-submit'} type="button" onClick={() => onOpen(account, false)}>{t('Continue as {name}', { name: account.userId })}</button>)
           : <fieldset disabled={busy}>
             <label>{t('Account name')}
               <input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false}
@@ -60,10 +61,14 @@ export function AccountEntry({ saved, lastName, onOpen }: { saved?: SavedAccount
             <button className="account-submit" type="submit">{busy ? create ? t('Creating account…') : t('Signing in…') : create ? t('Create account') : t('Sign in')}</button>
           </fieldset>}
         <p className="account-error" role="alert">{error && t(error, { name })}</p>
-        {(resume || !platform.desktop) && <button className="account-switch" type="button" disabled={busy} onClick={() => {
+        {(resume || !platform.desktop || saved.length > 0) && <button className="account-switch" type="button" disabled={busy} onClick={() => {
           if (resume) setAnother(true)
           else { setCreate(!create); setError('') }
         }}>{resume ? t('Use another account') : create ? t('I already have an account') : t('Create an account')}</button>}
+        {!resume && (onBack || saved.length > 0) && <button className="account-switch" type="button" disabled={busy} onClick={() => {
+          if (onBack) onBack()
+          else { setAnother(false); setError('') }
+        }}>{t('Back')}</button>}
       </form>
     </main>
   )

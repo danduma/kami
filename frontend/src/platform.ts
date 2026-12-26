@@ -12,8 +12,8 @@ export type Platform = {
   streamHeaders(): Record<string, string>
   systemLanguage?: Language
   onLanguage?(language: Language): void
-  /** Something happened in a chat that may need the user. */
-  onAttention?(sessionId: string, kind: 'approval' | 'question' | 'completed'): void
+  /** Something happened in a chat that may need the user. `named` tells several accounts apart. */
+  onAttention?(sessionId: string, kind: 'approval' | 'question' | 'completed', account: string, named: boolean): void
   oauth?: LoopbackReceiver
 }
 
