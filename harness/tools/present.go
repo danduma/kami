@@ -14,6 +14,8 @@ import (
 type Present struct {
 	Workspace string
 	CWD       func() string
+	// Presented hears of the files that were handed over, by their full paths.
+	Presented func([]sessionformat.PresentedFile)
 }
 
 type presentArgs struct {
@@ -76,5 +78,8 @@ func (t Present) ExecutePresented(ctx context.Context, raw json.RawMessage) (str
 		lines = append(lines, "Presented "+path)
 	}
 	meta, err := json.Marshal(args)
+	if err == nil && t.Presented != nil {
+		t.Presented(args.Files)
+	}
 	return strings.Join(lines, "\n"), meta, err
 }

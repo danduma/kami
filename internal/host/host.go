@@ -42,6 +42,7 @@ import (
 	"kami/internal/config"
 	"kami/internal/connectors"
 	"kami/internal/credentials"
+	"kami/internal/documents"
 	"kami/internal/durablefs"
 	"kami/internal/engineadapters/nativehost"
 	"kami/internal/executor"
@@ -195,6 +196,15 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	pages, err := board.Open(filepath.Join(dshHome, "storages", "board.json"))
 	if err != nil {
 		return err
+	}
+	made, err := documents.Open(filepath.Join(dshHome, "storages", "documents.json"))
+	if err != nil {
+		return err
+	}
+	presented := func(chat, folder string, files []sessionformat.PresentedFile) {
+		if err := made.Add(documents.Delivery{Chat: chat, Folder: folder, Files: files}); err != nil {
+			slog.Warn("remember a document", "error", err)
+		}
 	}
 	// cmd/codex-images runs the Codex CLI that is signed in on this computer.
 	if url := os.Getenv("KAMI_CODEX_IMAGES_URL"); url != "" {
@@ -512,6 +522,15 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		}
 	}()
 	defer func() { cancel(); <-indexed }()
+	collected := make(chan struct{})
+	go func() {
+		defer close(collected)
+		if err := collectDocuments(runCtx, root, made); err != nil && runCtx.Err() == nil {
+			slog.Error("collect earlier documents", "error", err)
+			failure.Report(runCtx, err, "collecting earlier documents")
+		}
+	}()
+	defer func() { cancel(); <-collected }()
 	forget := &forgetting{root: root, folder: accountMemory, chats: forgotten, native: native, topics: topicService, claim: claims.Acquire,
 		pages: pages, background: backgroundRef.Load,
 		desk: desk.Service, main: func() string { return mainOrigin().Chat }, changed: noteBackgroundChange, cli: func() cliForgetter {
@@ -550,6 +569,10 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 			}
 			return scope
 		}
+		var remember func([]sessionformat.PresentedFile)
+		if personal {
+			remember = func(files []sessionformat.PresentedFile) { presented(sid, workspace, files) }
+		}
 		persona := &chatPersona{pages: pages}
 		prompt := assembly.DefaultCoreSystemPrompt // In channels, which other people read.
 		if personal {
@@ -558,6 +581,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		runtime = &hostruntime.NativeRuntime{
 			Factory: assembly.NativeFactory{
 				Presets:            presets,
+				Presented:          remember,
 				RecallPolicySource: sim.recallPolicy,
 				RecallTurn: func(ctx context.Context, id string, turn recall.Turn) recall.Turn {
 					if !personal {
@@ -895,7 +919,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	toolSource := &cliToolSource{root: root, channels: channelService, connectors: connectorService,
 		apps: appStore, memory: accountMemory, forget: forget.ask, history: history, schedule: native.Schedule, presets: presets,
 		plugins: extensions.Tools, mcp: mcpManager, search: builder.WebSearcher, fetch: builder.WebFetcher,
-		background: background.owns, mainOrigin: mainOrigin, approvals: taskApproval}
+		background: background.owns, mainOrigin: mainOrigin, approvals: taskApproval, presented: presented}
 	defer toolSource.Close()
 	openedAgents, openErr := sim.openAgents(runCtx, root, builder, homes.environment, account, desk.agentEvent, taskChat(native, inputattachments.Store{Files: files, Images: images}), taskHooks{
 		Deliver: appChats.news(deliverTaskNews(native, backgroundRef.Load), backgroundRef.Load), Context: appChats.notes(topicNotes(accountMemory)),
@@ -996,6 +1020,19 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		}
 		return nil
 	}})
+	documentsHTTP := documents.Handler{Store: made, Place: func(document *documents.Document) {
+		meta, err := sessionmeta.Read(root, document.Chat)
+		if document.Chat == "" || err != nil || meta.OwnerScope != "personal" || !topicVisible(document.Chat) {
+			document.Chat = ""
+			return
+		}
+		if _, err := findHostSession(context.Background(), root, document.Chat); err != nil {
+			document.Chat = ""
+			return
+		}
+		document.ChatTitle = native.ReadTitle(document.Chat)
+		document.Topic, _ = topicService.ChatTopic(document.Chat)
+	}}
 	memoryHTTP := memoryRoutes(accountMemory)
 	pluginHTTP := extensions.Handler()
 	mcpHTTP := mcpManager.Handler()
@@ -1087,6 +1124,10 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 			}
 			if r.URL.Path == board.Path || strings.HasPrefix(r.URL.Path, board.Path+"/") {
 				boardHTTP.ServeHTTP(w, r)
+				return
+			}
+			if r.URL.Path == documents.Path || strings.HasPrefix(r.URL.Path, documents.Path+"/") {
+				documentsHTTP.ServeHTTP(w, r)
 				return
 			}
 			if r.URL.Path == memoryPath || strings.HasPrefix(r.URL.Path, memoryPath+"/") {
