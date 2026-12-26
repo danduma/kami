@@ -85,7 +85,7 @@ function Chat({ calls, channel, accounts, open, onToggle, reload }: { calls: Cal
       <Toggle label="Files and commands on the Host" checked={channel.grants.computer} disabled={busy} onChange={computer => grant({ computer })} />
       <Text style={s.meta}>{t('Commands can read everything on the Host, including your other data.')}</Text>
       {accounts.map(account => <View key={account.id}><Toggle label={[account.name, account.account].filter(Boolean).join(' · ')} checked={granted.includes(account.id)} disabled={busy} onChange={on => grant({ connectors: on ? [...granted, account.id] : granted.filter(id => id !== account.id) })} />
-        <Text style={s.meta}>{t(account.method === 'signin' ? 'With all its tools, including those that make changes' : 'Only to look things up')}</Text></View>)}
+        <Text style={s.meta}>{t('Only to look things up')}</Text></View>)}
     </View>
     <Fold label="Recent messages"><Messages calls={calls} id={channel.id} /></Fold>
     {channel.status !== 'pending' && <TextAction label={channel.status === 'muted' ? 'Unmute' : 'Mute'} disabled={busy} onPress={() => { void update({ status: channel.status === 'muted' ? 'active' : 'muted' }) }} />}
