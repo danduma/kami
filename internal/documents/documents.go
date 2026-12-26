@@ -4,6 +4,7 @@ package documents
 
 import (
 	"cmp"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -46,14 +47,34 @@ type state struct {
 type Document struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
-	Path        string `json:"path"` // On the Host.
+	Path        string `json:"path,omitempty"` // On the Host.
 	Description string `json:"description,omitempty"`
-	Size        int64  `json:"size"`
+	Size        int64  `json:"size,omitempty"`
 	// UpdatedAt is when the file was handed over, or changed since.
 	UpdatedAt int64  `json:"updatedAt"`
 	Chat      string `json:"chat,omitempty"` // Empty if the owner cannot open that chat.
 	ChatTitle string `json:"chatTitle,omitempty"`
 	Topic     string `json:"topic,omitempty"`
+
+	// These are of a file in a connected account, which is opened at its service.
+	Location string `json:"location,omitempty"`
+	URL      string `json:"url,omitempty"`
+	Author   string `json:"author,omitempty"`
+}
+
+// Location is a connected account that keeps files.
+type Location struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Account  string `json:"account,omitempty"`
+	Updating bool   `json:"updating,omitempty"`
+	Problem  bool   `json:"problem,omitempty"` // Its files may be out of date.
+}
+
+// Connected gives the files of the connected accounts, the newest first.
+type Connected interface {
+	Places() ([]Location, error)
+	Files(ctx context.Context, places []string, limit int) ([]Document, error)
 }
 
 type Store struct {

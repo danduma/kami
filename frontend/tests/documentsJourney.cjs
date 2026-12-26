@@ -17,6 +17,12 @@ const files = [
   ...Array.from({ length: 98 }, (_, i) => row('d' + (i + 3), 'note-' + (i + 3) + '.txt')),
 ]
 
+const locations = [{ id: 'drive', name: 'Google Drive', account: 'me@example.com' }, { id: 'one', name: 'OneDrive', account: 'me@example.com', problem: true }]
+const cloud = [
+  { id: 'connected-1', name: 'Family budget', location: 'drive', url: 'https://docs.example.com/budget', author: 'Ana', updatedAt: Date.UTC(2026, 11, 26, 10) },
+  { id: 'connected-2', name: 'Contract.docx', location: 'one', url: 'javascript:alert(1)', updatedAt: Date.UTC(2026, 11, 20, 10) },
+]
+
 async function main() {
   const work = await fs.mkdtemp(path.join(os.homedir(), '.kami-documents-journey-'))
   const problems = []
@@ -26,15 +32,17 @@ async function main() {
     await fs.writeFile(path.join(work, 'entry.tsx'), `import React from 'react';import { createRoot } from 'react-dom/client';import { LocaleProvider } from '${src}/locale.tsx';import { DocumentsView } from '${src}/documents/DocumentsView.tsx';import { NavigationRail } from '${src}/layout/NavigationRail.tsx';import '${src}/styles/app.css';
 const none = () => {};window.asked = [];
 createRoot(document.getElementById('root')).render(<LocaleProvider><div className="app"><NavigationRail userId="qa" page="documents" settingsOpen={false} chatsOpen={false} ready stopping={false} error="" unread={{}} onOpen={none} onFiles={none} onSettings={none} onStop={none} onSignOut={none} />
-<div className="sidebar-slot" /><main className="model-settings board-pane"><DocumentsView userId="qa" chatTitle={() => undefined} onChat={id => window.asked.push('chat ' + id)} ask={text => window.asked.push(text)} /></main></div></LocaleProvider>)`)
+<div className="sidebar-slot" /><main className="model-settings board-pane"><DocumentsView userId="qa" chatTitle={() => undefined} onChat={id => window.asked.push('chat ' + id)} ask={text => window.asked.push(text)} onConnections={() => window.asked.push('connections')} /></main></div></LocaleProvider>)`)
     const modules = await fs.realpath(path.join(root, 'frontend/node_modules'))
     const { build } = await import(pathToFileURL(path.join(modules, 'vite/dist/node/index.js')))
     await build({ configFile: false, logLevel: 'error', root: work, resolve: { alias: { 'react-dom': path.join(modules, 'react-dom'), react: path.join(modules, 'react') } }, build: { outDir: path.join(work, 'dist'), minify: false } })
     server = http.createServer(async (request, response) => {
       const url = new URL(request.url, 'http://127.0.0.1')
       if (url.pathname === '/v1/documents') {
+        const place = url.searchParams.get('in')
+        if (place) { response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ documents: place === 'all' ? [cloud[0], files[0], cloud[1]] : cloud.filter(item => item.location === place), locations })); return }
         const from = Number(url.searchParams.get('offset') ?? 0), end = Math.min(from + 100, files.length)
-        response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ documents: files.slice(from, end), ...(end < files.length && { nextOffset: end }) })); return
+        response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ documents: files.slice(from, end), locations, ...(end < files.length && { nextOffset: end }) })); return
       }
       if (url.pathname === '/v1/documents/d0/content') { response.writeHead(200, { 'Content-Type': 'text/markdown' }).end('# Day one\n\nTake tram **28**.'); return }
       if (url.pathname === '/v1/documents/d2/content') { response.writeHead(200, { 'Content-Type': 'application/pdf' }).end('%PDF'); return }
@@ -71,10 +79,22 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><div classNam
       await page.getByRole('button', { name: 'Load more' }).click()
       await page.getByText('note-100.txt').waitFor()
       assert.equal(await page.getByRole('button', { name: 'Load more' }).count(), 0)
+      await page.getByRole('button', { name: 'All', exact: true }).click()
+      const budget = page.getByRole('link', { name: /Family budget/ })
+      await budget.waitFor()
+      if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, name + '-all.png') })
+      assert.equal(await budget.getAttribute('href'), 'https://docs.example.com/budget')
+      assert.equal(await page.getByRole('link', { name: /Contract/ }).count(), 0, 'an address that is not https is no link')
+      await page.getByText('Lisbon plan.md').waitFor()
+      await page.getByText('OneDrive could not be updated.').waitFor()
+      await page.getByRole('button', { name: 'Google Drive' }).click()
+      await page.getByText('Lisbon plan.md').waitFor({ state: 'detached' })
+      assert.equal(await page.locator('.document-row').count(), 1)
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name + ': the page is too wide')
       await page.close()
     }
     assert.deepEqual(problems, [])
-    console.log('PASS documents: the list, a preview, a download, the chat and the next page')
+    console.log('PASS documents: the list, a preview, a download, the chat, the next page and connected files')
   } finally {
     await browser?.close(); server?.close()
     await fs.rm(work, { recursive: true, force: true })

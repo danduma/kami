@@ -1786,5 +1786,11 @@
   "Documents": "문서",
   "Could not load documents. Try again.": "문서를 불러올 수 없습니다. 다시 시도하세요.",
   "No documents in this topic yet.": "이 주제에는 아직 문서가 없습니다.",
-  "Nothing here yet. Files that Kami makes for you appear here.": "아직 아무것도 없습니다. Kami가 만든 파일이 여기에 표시됩니다."
+  "Nothing here yet. Files that Kami makes for you appear here.": "아직 아무것도 없습니다. Kami가 만든 파일이 여기에 표시됩니다.",
+  "Made by {name}": "{name}이(가) 만든 문서",
+  "No files here yet.": "아직 파일이 없습니다.",
+  "Connect Google Drive or OneDrive": "Google Drive 또는 OneDrive 연결",
+  "{name} could not be updated.": "{name}을(를) 업데이트할 수 없습니다.",
+  "Open in {name}": "{name}에서 열기",
+  "Show documents from": "문서 위치 선택"
 }

@@ -1786,5 +1786,11 @@
   "Documents": "Documentos",
   "Could not load documents. Try again.": "No se pudieron cargar los documentos. Inténtalo de nuevo.",
   "No documents in this topic yet.": "Aún no hay documentos en este tema.",
-  "Nothing here yet. Files that Kami makes for you appear here.": "Aún no hay nada. Los archivos que Kami cree para ti aparecerán aquí."
+  "Nothing here yet. Files that Kami makes for you appear here.": "Aún no hay nada. Los archivos que Kami cree para ti aparecerán aquí.",
+  "Made by {name}": "Hecho por {name}",
+  "No files here yet.": "Aún no hay archivos aquí.",
+  "Connect Google Drive or OneDrive": "Conectar Google Drive o OneDrive",
+  "{name} could not be updated.": "No se pudo actualizar {name}.",
+  "Open in {name}": "Abrir en {name}",
+  "Show documents from": "Mostrar documentos de"
 }

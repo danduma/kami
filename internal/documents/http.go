@@ -1,9 +1,12 @@
 package documents
 
 import (
+	"cmp"
 	"encoding/json"
+	"log/slog"
 	"mime"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -15,8 +18,9 @@ const pageSize = 100
 // Handler serves the list and the files. Place fills in the chat of a document, and clears
 // it if the owner cannot open that chat.
 type Handler struct {
-	Store *Store
-	Place func(*Document)
+	Store     *Store
+	Place     func(*Document)
+	Connected Connected
 }
 
 func reply(w http.ResponseWriter, code int, value any) {
@@ -61,19 +65,52 @@ func (h Handler) list(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	all := h.Store.Recent()
+	// `in` is empty for what Kami made, "all", or a connected account.
+	in, locations := r.URL.Query().Get("in"), []Location{}
+	if h.Connected != nil {
+		var err error
+		if locations, err = h.Connected.Places(); err != nil {
+			slog.Error("list the connected files", "error", err)
+			reply(w, http.StatusServiceUnavailable, map[string]string{"error": "connections_unavailable"})
+			return
+		}
+	}
+	all := []Document{}
+	if in == "" || in == "all" {
+		all = h.Store.Recent()
+	}
+	var chosen []string
+	for _, location := range locations {
+		if in == "all" || in == location.ID {
+			chosen = append(chosen, location.ID)
+		}
+	}
+	if len(chosen) > 0 {
+		// One more than the page tells whether there is a next one.
+		files, err := h.Connected.Files(r.Context(), chosen, offset+pageSize+1)
+		if err != nil {
+			slog.Error("list the connected files", "error", err)
+			reply(w, http.StatusServiceUnavailable, map[string]string{"error": "connections_unavailable"})
+			return
+		}
+		all = append(all, files...)
+		slices.SortStableFunc(all, func(a, b Document) int { return cmp.Compare(b.UpdatedAt, a.UpdatedAt) })
+	}
 	start := min(offset, len(all))
 	end := min(start+pageSize, len(all))
 	page := struct {
 		Documents  []Document `json:"documents"`
 		NextOffset int        `json:"nextOffset,omitempty"`
-	}{Documents: all[start:end]}
+		Locations  []Location `json:"locations"`
+	}{Documents: all[start:end], Locations: locations}
 	if end < len(all) {
 		page.NextOffset = end
 	}
 	if h.Place != nil {
 		for i := range page.Documents {
-			h.Place(&page.Documents[i])
+			if page.Documents[i].Location == "" {
+				h.Place(&page.Documents[i])
+			}
 		}
 	}
 	reply(w, http.StatusOK, page)

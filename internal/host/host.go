@@ -1020,7 +1020,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		}
 		return nil
 	}})
-	documentsHTTP := documents.Handler{Store: made, Place: func(document *documents.Document) {
+	documentsHTTP := documents.Handler{Store: made, Connected: connectedDocuments{connectorService}, Place: func(document *documents.Document) {
 		meta, err := sessionmeta.Read(root, document.Chat)
 		if document.Chat == "" || err != nil || meta.OwnerScope != "personal" || !topicVisible(document.Chat) {
 			document.Chat = ""

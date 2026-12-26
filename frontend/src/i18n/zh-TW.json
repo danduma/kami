@@ -1786,5 +1786,11 @@
   "Documents": "文件",
   "Could not load documents. Try again.": "無法載入文件，請再試一次。",
   "No documents in this topic yet.": "這個主題還沒有文件。",
-  "Nothing here yet. Files that Kami makes for you appear here.": "這裡還沒有內容。Kami 為你製作的檔案會顯示在這裡。"
+  "Nothing here yet. Files that Kami makes for you appear here.": "這裡還沒有內容。Kami 為你製作的檔案會顯示在這裡。",
+  "Made by {name}": "由 {name} 製作",
+  "No files here yet.": "這裡還沒有檔案。",
+  "Connect Google Drive or OneDrive": "連接 Google Drive 或 OneDrive",
+  "{name} could not be updated.": "無法更新 {name}。",
+  "Open in {name}": "在 {name} 中開啟",
+  "Show documents from": "顯示文件來源"
 }

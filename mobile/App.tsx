@@ -518,7 +518,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
         {board && <BoardScreen key={board} api={api} page={board} active={tab === 'chat' && !navigationVisible} topInset={inset.top} bottomInset={bottomInset} ask={(text, send, topic) => ask(text, send, topicChat(topic))} topic={plansTopic} onTopic={setPlansTopic} onTasks={() => showTasks(plansTopic)} />}
         {tasksOpen && <View style={{ flex: 1, backgroundColor: '#fff' }}><Tasks api={api} cache={transcriptCache} active={tab === 'chat' && !navigationVisible} openChat={showChat} topic={plansTopic} onTopic={setPlansTopic}
           header={<PlansTop value="tasks" topInset={inset.top} onChange={() => showPane({ board: 'goals', topic: plansTopic })} />} bottomInset={bottomInset} /></View>}
-        {documentsOpen && <Documents api={api} active={tab === 'chat' && !navigationVisible} topInset={inset.top} bottomInset={bottomInset} onChat={showChat} ask={text => ask(text)}
+        {documentsOpen && <Documents api={api} active={tab === 'chat' && !navigationVisible} topInset={inset.top} bottomInset={bottomInset} onChat={showChat} ask={text => ask(text)} onConnections={openConnections}
           chatTitle={id => id === api.mainSessionId ? chief.called : topics.titleOf(id)} />}
         {appMarketOpen && <AppMarket active={tab === 'chat' && !navigationVisible} bottomInset={bottomInset} onExit={() => setAppMarketOpen(false)} />}
         {appsOpen && !appId && !appMarketOpen && <Apps active={tab === 'chat' && !navigationVisible} bottomInset={bottomInset}

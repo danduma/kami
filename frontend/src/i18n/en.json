@@ -1786,5 +1786,11 @@
   "Documents": "Documents",
   "Could not load documents. Try again.": "Could not load documents. Try again.",
   "No documents in this topic yet.": "No documents in this topic yet.",
-  "Nothing here yet. Files that Kami makes for you appear here.": "Nothing here yet. Files that Kami makes for you appear here."
+  "Nothing here yet. Files that Kami makes for you appear here.": "Nothing here yet. Files that Kami makes for you appear here.",
+  "Made by {name}": "Made by {name}",
+  "No files here yet.": "No files here yet.",
+  "Connect Google Drive or OneDrive": "Connect Google Drive or OneDrive",
+  "{name} could not be updated.": "{name} could not be updated.",
+  "Open in {name}": "Open in {name}",
+  "Show documents from": "Show documents from"
 }

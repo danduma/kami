@@ -1786,5 +1786,11 @@
   "Documents": "ドキュメント",
   "Could not load documents. Try again.": "ドキュメントを読み込めませんでした。もう一度お試しください。",
   "No documents in this topic yet.": "このトピックにはまだドキュメントがありません。",
-  "Nothing here yet. Files that Kami makes for you appear here.": "まだ何もありません。Kami が作成したファイルはここに表示されます。"
+  "Nothing here yet. Files that Kami makes for you appear here.": "まだ何もありません。Kami が作成したファイルはここに表示されます。",
+  "Made by {name}": "{name} が作成",
+  "No files here yet.": "ここにはまだファイルがありません。",
+  "Connect Google Drive or OneDrive": "Google Drive または OneDrive を接続",
+  "{name} could not be updated.": "{name} を更新できませんでした。",
+  "Open in {name}": "{name} で開く",
+  "Show documents from": "表示するドキュメントの場所"
 }

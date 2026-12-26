@@ -194,9 +194,13 @@ paths:
     parameters:
     - $ref: '#/components/parameters/AccountName'
     get:
-      summary: List the files Kami made for the user, the newest first
-      description: Files handed over in the user's chats, by Kami itself or by a command-line agent. Files that no longer exist are left out.
+      summary: List the user's documents, the newest first
+      description: Files that Kami or a command-line agent handed over in the user's chats, and files in connected accounts. Files that no longer exist are left out.
       parameters:
+      - name: in
+        in: query
+        description: Omit it for what Kami made. `all` adds the connected accounts, and the id of a location lists only that one.
+        schema: {type: string}
       - name: offset
         in: query
         schema: {type: integer, minimum: 0, default: 0}
@@ -207,14 +211,26 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [documents]
+                required: [documents, locations]
                 properties:
                   nextOffset: {type: integer}
+                  locations:
+                    type: array
+                    description: Connected accounts that keep files
+                    items:
+                      type: object
+                      required: [id, name]
+                      properties:
+                        id: {type: string}
+                        name: {type: string, example: Google Drive}
+                        account: {type: string}
+                        updating: {type: boolean}
+                        problem: {type: boolean, description: The last update failed or a sign-in is needed}
                   documents:
                     type: array
                     items:
                       type: object
-                      required: [id, name, path, size, updatedAt]
+                      required: [id, name, updatedAt]
                       properties:
                         id: {type: string}
                         name: {type: string}
@@ -225,6 +241,9 @@ paths:
                         chat: {type: string, description: Chat it was made in. Absent if that chat cannot be opened}
                         chatTitle: {type: string}
                         topic: {type: string, description: Topic of the chat}
+                        location: {type: string, description: Connected account that has the file. Such a file has no path, size or content here}
+                        url: {type: string, description: Address of a connected file at its service}
+                        author: {type: string}
         '400': {description: Invalid offset}
   /v1/documents/{id}/content:
     parameters:

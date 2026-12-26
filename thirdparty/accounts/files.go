@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -115,8 +116,19 @@ func listOutlookCalendar(ctx context.Context, c *Client, emit func(Item) error) 
 	return nil
 }
 
+// newestFiles is how many files are kept of a listing in no order. It is more than a
+// source keeps, so a listing that was cut still counts as incomplete there.
+const newestFiles = 20_000
+
+func newest(items []Item) []Item {
+	slices.SortStableFunc(items, func(a, b Item) int { return b.At.Compare(a.At) })
+	return items[:min(len(items), newestFiles)]
+}
+
 func listOneDrive(ctx context.Context, c *Client, emit func(Item) error) error {
-	// Without a saved token, delta walks the whole drive.
+	// Without a saved token, delta walks the whole drive, in no order. The caller stops
+	// after some thousands, so it has to get the newest first.
+	var items []Item
 	address := graph + "/me/drive/root/delta?" + url.Values{"$select": {"id,name,eTag,webUrl,size,lastModifiedDateTime,lastModifiedBy,file,deleted,parentReference"}, "$top": {"1000"}}.Encode()
 	for address != "" {
 		var page struct {
@@ -142,11 +154,16 @@ func listOneDrive(ctx context.Context, c *Client, emit func(Item) error) error {
 			if f.Size <= maxFile && readable(f.Name) {
 				item.Fetch = fetchFile(c, graph+"/me/drive/items/"+url.PathEscape(f.ID)+"/content", nil, f.Name)
 			}
-			if err := emit(item); err != nil {
-				return err
+			if items = append(items, item); len(items) >= 2*newestFiles {
+				items = newest(items)
 			}
 		}
 		address = page.Next
+	}
+	for _, item := range newest(items) {
+		if err := emit(item); err != nil {
+			return err
+		}
 	}
 	return nil
 }

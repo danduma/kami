@@ -1,6 +1,7 @@
 package documents
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -122,5 +123,62 @@ func TestHTTPPagesAndDownloads(t *testing.T) {
 		if w := get(path); w.Code != code {
 			t.Errorf("%s: %d, want %d", path, w.Code, code)
 		}
+	}
+}
+
+type connected struct{ asked []string }
+
+func (c *connected) Places() ([]Location, error) {
+	return []Location{{ID: "drive", Name: "Google Drive"}, {ID: "one", Name: "OneDrive"}}, nil
+}
+func (c *connected) Files(_ context.Context, places []string, limit int) (out []Document, err error) {
+	c.asked = places
+	for _, place := range places {
+		for i := range min(limit, 150) {
+			out = append(out, Document{ID: place + strconv.Itoa(i), Name: place, Location: place, URL: "https://example.com", UpdatedAt: int64(10_000 - i)})
+		}
+	}
+	return out, nil
+}
+
+func TestConnectedFilesStandAmongTheDocuments(t *testing.T) {
+	folder := t.TempDir()
+	s, err := Open(filepath.Join(t.TempDir(), "documents.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(folder, "own.md"), "own", 1)
+	if err := s.Add(Delivery{Chat: "chat", Folder: folder, At: 20_000, Files: files("own.md")}); err != nil {
+		t.Fatal(err)
+	}
+	accounts, placed := &connected{}, 0
+	handler := Handler{Store: s, Connected: accounts, Place: func(*Document) { placed++ }}
+	for _, tc := range []struct {
+		query, first, asked string
+		rows, next          int
+	}{
+		{"", "own.md", "", 1, 0},
+		{"?in=all", "own.md", "drive one", 100, 100},
+		{"?in=drive", "drive", "drive", 100, 100},
+		{"?in=drive&offset=100", "drive", "drive", 50, 0},
+		{"?in=removed", "", "", 0, 0},
+	} {
+		accounts.asked = nil
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, Path+tc.query, nil))
+		var page struct {
+			Documents  []Document
+			Locations  []Location
+			NextOffset int
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &page); err != nil || len(page.Documents) != tc.rows || page.NextOffset != tc.next || len(page.Locations) != 2 {
+			t.Fatalf("%q: %v, %d rows, next %d", tc.query, err, len(page.Documents), page.NextOffset)
+		}
+		if tc.rows > 0 && page.Documents[0].Name != tc.first || strings.Join(accounts.asked, " ") != tc.asked {
+			t.Errorf("%q: first %+v, asked %v", tc.query, page.Documents[0], accounts.asked)
+		}
+	}
+	if placed != 2 { // Only the file that a chat made has a chat.
+		t.Errorf("looked for %d chats, want 2", placed)
 	}
 }

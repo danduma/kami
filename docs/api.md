@@ -685,6 +685,12 @@ its documents. A file that was moved or deleted is left out. `GET
 /v1/documents/{id}/content` downloads the file. On its first start with this list, a Host
 collects the files that earlier chats handed over.
 
+`in=all` adds the files of connected accounts (Google Drive, OneDrive, Dropbox, Box), and
+`in=<id>` lists one account from `locations`. They come from the
+[searchable copy](connections.md#the-searchable-copy), so they are up to 30 minutes old and
+at most the newest 5,000 of each account. Such a row has `location`, `url` and `author`
+in place of `path` and `size`, and is opened at its service.
+
 ## Feed, ideas, goals, library and memory
 
 `/v1/board` holds the pages that the assistant keeps for the account. `GET

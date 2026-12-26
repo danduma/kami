@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"strconv"
 
 	sessionformat "kami/harness/session"
+	"kami/internal/connectors"
 	"kami/internal/documents"
 	"kami/internal/sessionmeta"
 )
@@ -48,4 +50,29 @@ func collectDocuments(ctx context.Context, root string, store *documents.Store) 
 		}
 	}
 	return errors.Join(append(problems, store.Collect(found))...)
+}
+
+// connectedDocuments shows the files of the connected accounts among the documents.
+type connectedDocuments struct{ connections *connectors.Service }
+
+func (c connectedDocuments) Places() ([]documents.Location, error) {
+	found, err := c.connections.FilePlaces()
+	places := []documents.Location{}
+	for _, place := range found {
+		places = append(places, documents.Location{ID: place.Connection, Name: place.Name, Account: place.Account, Updating: place.Syncing, Problem: place.Error != ""})
+	}
+	return places, err
+}
+
+func (c connectedDocuments) Files(ctx context.Context, places []string, limit int) ([]documents.Document, error) {
+	found, err := c.connections.Files(ctx, places, limit)
+	var files []documents.Document
+	for _, file := range found {
+		row := documents.Document{ID: "connected-" + strconv.FormatInt(file.ID, 10), Name: file.Name, Author: file.Author, URL: file.URL, Location: file.Connection}
+		if !file.ChangedAt.IsZero() {
+			row.UpdatedAt = file.ChangedAt.UnixMilli()
+		}
+		files = append(files, row)
+	}
+	return files, err
 }

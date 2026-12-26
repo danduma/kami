@@ -273,9 +273,9 @@ groups: Assistant, Memory, Accounts, AI and General.
   header that lists everything running, from any place.
 - **Bell:** in the header of every screen, with the number of things waiting.
 - **Documents:** what Kami made, from every chat and agent, the newest first, with a link
-  to its chat. It is a view: files stay where they are. Connected storage (Google Drive,
-  OneDrive, Dropbox, Box) and search come next, in the same place. The file system of the
-  Host is a developer's tool and stays apart from it.
+  to its chat. Google Drive, OneDrive and other connected storage stand beside it, and
+  their files open at their service. It is a view: files stay where they are. Search comes
+  next. The file system of the Host is a developer's tool and stays apart from it.
 - **Apps:** grid, search, filter by topic, "Ask Kami for an app", market.
 
 Web and desktop have the same parts, with Apps replacing both Spaces and Teams in
