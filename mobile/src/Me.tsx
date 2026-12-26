@@ -169,7 +169,7 @@ function Settings({ agentsFocus, api, cache, section, open, close, signOut, onSt
       if (!modelDirty) { proceed(); return }
       Alert.alert(t('放弃未保存的修改？'), undefined, [{ text: t('取消'), style: 'cancel' }, { text: t('放弃修改'), style: 'destructive', onPress: proceed }])
     }}><Models api={api} onDirtyChange={setModelDirty} /></Sheet>}
-    {section === 'speech' && <Sheet title={t('Speech')} onClose={close}><SpeechSettings api={api} /></Sheet>}
+    {section === 'speech' && <Sheet title={t('Speech')} onClose={close}>{afterClose => <SpeechSettings api={api} onSignIn={() => afterClose(() => open('agents'))} />}</Sheet>}
     {section === 'proactive' && <Sheet title={t('Proactive assistance')} onClose={close}>{afterClose => <Proactive api={api} onModels={() => afterClose(() => open('models'))} />}</Sheet>}
     {section === 'connections' && <Sheet title={t('Connections')} onClose={close}><Connections api={api} cache={cache} /></Sheet>}
     {section === 'agents' && <Sheet title={t('Agents')} onClose={close}><Agents focus={agentsFocus} /></Sheet>}

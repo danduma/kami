@@ -247,7 +247,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
   const dictation = useListening(language, {
     onText: text => setDraft(joinSpeech(beforeDictation.current, text)),
     onProblem: setNotice, onEnd: () => {},
-  }, { api })
+  }, { api, hints: [called] })
   useEffect(() => dictation.cancel, [id])
   useEffect(() => {
     if (!outgoing || outgoing.session !== id) return
@@ -283,15 +283,16 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
         {replyTo && <View style={styles.composerQuote}><Quote quote={replyTo} onRemove={() => setReplyTo(undefined)} /></View>}
         <MentionList mentions={mentions} />
         <DraftTags text={draft} />
-        <ChatComposer {...mentions.field} accessibilityLabel={t('消息')} placeholder={t('问点什么，或交给我一项任务…')} value={draft}
+        <ChatComposer {...mentions.field} accessibilityLabel={t('消息')} placeholder={t(dictation.working ? 'Transcribing…' : dictation.listening ? 'Listening…' : '问点什么，或交给我一项任务…')} value={draft}
           onChangeText={setDraft}>
             <IconButton label={t('工具栏')} disabled={picking || sending} style={composerStyles.toolButton} onPress={() => { Keyboard.dismiss(); show('tools') }}><Plus size={23} color={ink} /></IconButton>
             <View style={{ flex: 1 }} />
             {generation && <IconButton label={t('停止生成')} onPress={cancel} style={composerStyles.toolButton}><Square fill={accent} size={15} color={accent} /></IconButton>}
             {/* The send button takes the place of the microphone when there is something to send. */}
-            {(!written && !sending || dictation.listening) && <IconButton label={t(dictation.listening ? 'Stop dictation' : 'Dictate')} accessibilityState={{ selected: dictation.listening }} disabled={sending} style={[composerStyles.toolButton, dictation.listening && { backgroundColor: userBubble }]}
-              onPress={() => { if (dictation.listening) dictation.stop(); else { setNotice(''); beforeDictation.current = draft.trim(); void dictation.start() } }}><Mic size={21} color={ink} /></IconButton>}
-            {(written || sending) && <IconButton label={t('发送消息')} disabled={sending || !written} style={composerStyles.send} onPress={() => { const tapped = performance.now(); Keyboard.dismiss(); void send(tapped) }}>
+            {(!written && !sending || dictation.listening || dictation.working) && <IconButton label={t(dictation.listening ? 'Stop dictation' : 'Dictate')} accessibilityState={{ selected: dictation.listening }} disabled={sending || dictation.working} style={[composerStyles.toolButton, dictation.listening && { backgroundColor: userBubble }]}
+              onPress={() => { if (dictation.listening) dictation.stop(); else { setNotice(''); beforeDictation.current = draft.trim(); void dictation.start() } }}>{dictation.working ? <ActivityIndicator color={ink} /> : <Mic size={21} color={ink} />}</IconButton>}
+            {/* Sending while speech is not in the box yet would lose it. */}
+            {(written || sending) && <IconButton label={t('发送消息')} disabled={sending || !written || dictation.silent || dictation.working} style={composerStyles.send} onPress={() => { const tapped = performance.now(); Keyboard.dismiss(); void send(tapped) }}>
               {sending ? <ActivityIndicator color="white" /> : <ArrowUp size={21} color="#fff" strokeWidth={2.6} />}
             </IconButton>}
         </ChatComposer>
