@@ -260,8 +260,8 @@ Settings says so beside each of these.
 
 ## Screens
 
-**Four places, on every device:** Chats, Today, Plans, Apps. Today holds ideas and the
-feed. Plans holds goals and scheduled tasks. Everything else is in Settings, in five
+**Five places, on every device:** Chats, Today, Plans, Documents, Apps. Today holds ideas
+and the feed. Plans holds goals and scheduled tasks. Everything else is in Settings, in five
 groups: Assistant, Memory, Accounts, AI and General.
 
 - **Chat** opens on the main chat. Pinned apps sit in one row at its top, as
@@ -273,6 +273,10 @@ groups: Assistant, Memory, Accounts, AI and General.
 - **Running work:** a bot in the chat that asked, and one "2 working" button in the
   header that lists everything running, from any place.
 - **Bell:** in the header of every screen, with the number of things waiting.
+- **Documents:** what Kami made, from every chat and agent, the newest first, with a link
+  to its chat. It is a view: files stay where they are. Connected storage (Google Drive,
+  OneDrive, Dropbox, Box) and search come next, in the same place. The file system of the
+  Host is a developer's tool and stays apart from it.
 - **Apps:** grid, search, filter by topic, "Ask Kami for an app", market.
 
 Web and desktop have the same parts, with Apps replacing both Spaces and Teams in

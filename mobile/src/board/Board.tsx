@@ -24,7 +24,7 @@ type Props = {
 }
 
 /** The buttons beside the menu, and the name of the page under them. */
-function PageTop({ title, topInset, children }: { title: string; topInset: number; children?: ReactNode }) {
+export function PageTop({ title, topInset, children }: { title: string; topInset: number; children?: ReactNode }) {
   const { t } = useLocale()
   return <View style={[styles.top, { paddingTop: topInset + 10 }]}>
     <View style={styles.actions}>{children}<Bell /></View>

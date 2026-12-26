@@ -13,6 +13,7 @@ export type AppRoute =
   /** `note` is the path of the open note. */
   | { section: 'memory'; note?: string }
   | { section: 'plugins' }
+  | { section: 'documents' }
   /** `mail` shows only the connections that have a mailbox. */
   | { section: 'settings'; tab: SettingsTab; mail?: true }
 
@@ -33,6 +34,7 @@ export function parseRoute(address: string, imageGenerationEnabled = true): AppR
   if (boardPages.includes(path.slice(1))) return { section: 'board', page: path.slice(1) as BoardPage, ...(topic && path === '/goals' && { topic }) }
   if (path === '/memory') return { section: 'memory', ...(note && { note }) }
   if (path === '/plugins') return { section: 'plugins' }
+  if (path === '/documents') return { section: 'documents' }
   if (path === '/tasks') return { section: 'tasks', ...(topic && { topic }) }
   const match = workspacePath.exec(path)
   if (match) {
