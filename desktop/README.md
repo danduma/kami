@@ -23,9 +23,11 @@ npm run dev
 
 Electron downloads its platform runtime on the first launch. The installed app
 connects to `http://127.0.0.1:8080` automatically and opens the same account-entry
-page as Web, for signing in only. Start the local Controller and create your account
+page as Web. Start the local Controller and create your account
 at that address in a browser, then sign in here with its name and password. The
-app reopens that account until you choose **Switch account**.
+app reopens that account. The account menu adds further accounts, existing or new, and
+switches between them. `node scripts/accounts-smoke.cjs` checks this in Chrome, and with
+`ACCOUNTS_DESKTOP=1` in Electron.
 There is no connection-address setting. Existing saved server addresses and
 optional tray preferences are discarded on upgrade.
 
