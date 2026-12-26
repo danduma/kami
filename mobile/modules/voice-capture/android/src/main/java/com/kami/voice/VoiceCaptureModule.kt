@@ -24,13 +24,14 @@ class VoiceCaptureModule : Module() {
     if (running) return
     val minimum = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
     val audio = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
-      AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minimum, 8192))
+      AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minimum, 32768))
     if (audio.state != AudioRecord.STATE_INITIALIZED) { audio.release(); error("audio-capture") }
     try { audio.startRecording() } catch (e: Exception) { audio.release(); throw e }
     recorder = audio
     running = true
     worker = Thread({
-      val buffer = ShortArray(4096)
+      // Short pieces, so that the picture of the voice keeps up with it.
+      val buffer = ShortArray(1024)
       try {
         while (running) {
           val count = audio.read(buffer, 0, buffer.size)

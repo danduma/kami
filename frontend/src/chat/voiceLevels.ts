@@ -1,5 +1,5 @@
 export const barSeconds = 0.064
-const kept = 400, silence = -56, loud = -16
+const kept = 400, silence = -60, loud = -20
 
 /** How loud the recording is over time, taken from the very samples that are sent away. */
 export class VoiceLevels {

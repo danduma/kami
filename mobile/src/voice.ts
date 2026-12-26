@@ -4,6 +4,7 @@ import * as Speech from 'expo-speech'
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition'
 import type { Controller } from './api'
 import { captureVoice } from './voiceCapture'
+import { VoiceLevels } from '../../frontend/src/chat/voiceLevels'
 import { DeviceTranscript, DictationStream, pieceSeconds, readSpeech, sourceFor, speechPath, speechProblem, voiceProblem, voiceSetup, type SpeechSettings } from '../../frontend/src/chat/voiceStream'
 export { spokenText } from '../../frontend/src/chat/plainText'
 
@@ -18,16 +19,18 @@ export function useListening(language: string, listener: Listener, options?: { a
   // The recording is over, or shows no text before it is.
   const [working, setWorking] = useState(false), [silent, setSilent] = useState(false)
   const owner = useRef(false), wanted = useRef(false), attempt = useRef(0), current = useRef(listener)
+  // Of the recording that goes to the Host. The recogniser of the device keeps its sound to itself.
+  const [levels, setLevels] = useState<VoiceLevels>()
   const active = useRef<{ stop(): void; cancel(): void } | undefined>(undefined)
   const transcript = useRef(new DeviceTranscript())
   current.current = listener
   function cancel() {
     attempt.current++; wanted.current = false; const old = active.current; active.current = undefined
     if (owner.current) { owner.current = false; ExpoSpeechRecognitionModule.abort() }
-    old?.cancel(); setListening(false); setWorking(false); setSilent(false)
+    old?.cancel(); setListening(false); setWorking(false); setSilent(false); setLevels(undefined)
   }
   function problem(message = voiceProblem) { cancel(); current.current.onProblem(message) }
-  function end() { active.current = undefined; setListening(false); setWorking(false); setSilent(false); current.current.onEnd() }
+  function end() { active.current = undefined; setListening(false); setWorking(false); setSilent(false); setLevels(undefined); current.current.onEnd() }
   const deviceStart = () => ExpoSpeechRecognitionModule.start({ lang: language, interimResults: true, continuous: true, addsPunctuation: true, contextualStrings: options?.hints })
   useSpeechRecognitionEvent('result', event => {
     if (owner.current) current.current.onText(transcript.current.update(event.results[0]?.transcript ?? '', event.isFinal), event.isFinal)
@@ -66,9 +69,10 @@ export function useListening(language: string, listener: Listener, options?: { a
         const response = await options!.api!.response(speechPath + '/transcribe?' + query, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: chunk, signal: life.signal })
         await readSpeech(response, emit)
       }, text => { if (alive()) current.current.onText(text, false) })
+      const sound = new VoiceLevels()
       const capture = await captureVoice(chunk => {
         stream.push(chunk); void stream.check().catch(error => { if (alive()) problem(speechProblem(error)) })
-      }, () => { if (alive()) problem() }, pieceSeconds(source))
+      }, () => { if (alive()) problem() }, pieceSeconds(source), (samples, rate) => sound.push(samples, rate))
       if (!alive()) { void capture.cancel(); stream.cancel(); return }
       let stopping = false
       active.current = {
@@ -79,12 +83,12 @@ export function useListening(language: string, listener: Listener, options?: { a
           void capture.stop().then(() => stream.stop()).then(() => { if (alive()) end() }, error => { if (alive()) problem(speechProblem(error)) })
         },
       }
-      setListening(true); setSilent(pieceSeconds(source) > 4)
+      setListening(true); setLevels(sound); setSilent(pieceSeconds(source) > 4)
       void options!.api!.response(speechPath + '/prepare?source=' + source, { method: 'POST' }).catch(() => {})
     } catch { if (alive()) problem() }
   }
   useEffect(() => cancel, [])
-  return { listening, working, silent, start, stop: () => active.current?.stop(), cancel }
+  return { listening, working, silent, levels, start, stop: () => active.current?.stop(), cancel }
 }
 
 export function say(text: string, language: string, done: () => void) {

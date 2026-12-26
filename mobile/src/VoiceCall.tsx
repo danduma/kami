@@ -11,6 +11,7 @@ import { useBlockWorkspaceGestures } from './WorkspaceGestures'
 import { MicrophoneDenied, usePeer } from './VoicePeer'
 import { liveLabel, livePose, useLiveCall } from '../../frontend/src/chat/useLiveCall'
 import { callsLive, speechPath, type SpeechSettings } from '../../frontend/src/chat/voiceStream'
+import { Waveform } from './DictationBar'
 import { hush, say, spokenText, useListening, voiceDenied } from './voice'
 
 type Phase = 'idle' | 'listening' | 'thinking' | 'speaking'
@@ -106,6 +107,7 @@ function Turns({ api, main, reply, busy, send, close, notice }: Call & { notice:
   return <>
     <ChiefBit state={listen.working ? 'thinking' : poses[phase]} shifts={main} size={220} />
     <Text accessibilityLiveRegion="polite" style={styles.status}>{t(listen.working ? 'Transcribing…' : labels[phase])}</Text>
+    {listen.levels && <Waveform levels={listen.levels} still={listen.working} style={{ flex: 0, width: 260, height: 48 }} />}
     <ScrollView style={{ flex: 1, alignSelf: 'stretch' }} contentContainerStyle={{ paddingHorizontal: 28 }}><Text style={styles.caption}>{problem ? t(problem) : caption}</Text></ScrollView>
     <View style={{ flexDirection: 'row', gap: 32 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={t(phase === 'listening' ? 'Listening…' : 'Tap to talk')} disabled={waiting} onPress={press} style={({ pressed }) => [styles.button, phase === 'listening' && styles.live, (pressed || waiting) && s.pressed]}><Mic size={30} color={phase === 'listening' ? '#fff' : ink} /></Pressable>
