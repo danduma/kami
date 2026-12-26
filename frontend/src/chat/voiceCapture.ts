@@ -1,17 +1,27 @@
 import { PCMChunks } from './voiceStream.ts'
 
+/** Browsers resample better than PCMChunks, but not all of them accept a rate that is not the microphone's. */
+function openAudio(media: MediaStream) {
+  try {
+    const context = new AudioContext({ sampleRate: 16000 })
+    try { return { context, source: context.createMediaStreamSource(media) } } catch { void context.close() }
+  } catch { /* The usual rate works everywhere. */ }
+  const context = new AudioContext()
+  return { context, source: context.createMediaStreamSource(media) }
+}
+
 /** No speech endpointer: the owner decides when the microphone stops. */
-export async function captureVoice(emit: (chunk: ArrayBuffer) => void) {
+export async function captureVoice(emit: (chunk: ArrayBuffer) => void, seconds: number) {
   const media = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 }, video: false })
   let context: AudioContext | undefined
   try {
-    context = new AudioContext()
+    const opened = openAudio(media), source = opened.source
+    context = opened.context
     await context.resume()
-    const source = context.createMediaStreamSource(media)
     // ScriptProcessor also works in the desktop's custom secure origin. Processing is
     // bounded to copying PCM; provider requests run outside the audio callback.
     const processor = context.createScriptProcessor(4096, 1, 1)
-    const chunks = new PCMChunks(context.sampleRate, emit)
+    const chunks = new PCMChunks(context.sampleRate, emit, seconds)
     processor.onaudioprocess = event => chunks.push(event.inputBuffer.getChannelData(0))
     source.connect(processor); processor.connect(context.destination)
     let ended = false

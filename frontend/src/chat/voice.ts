@@ -2,7 +2,7 @@ import { platform } from '../platform'
 import { request } from '../api/controller'
 import { useEffect, useRef, useState } from 'react'
 import { captureVoice } from './voiceCapture'
-import { DictationStream, joinSpeech, readSpeech, speechPath, voiceProblem, type SpeechSettings } from './voiceStream'
+import { DictationStream, joinSpeech, pieceSeconds, readSpeech, sourceFor, speechPath, speechProblem, voiceProblem, voiceSetup, type Recogniser, type SpeechSettings } from './voiceStream'
 export { spokenText } from './plainText'
 
 type Recognition = {
@@ -13,26 +13,33 @@ type Recognition = {
 const Engine = typeof window === 'undefined' ? undefined
   : (window as unknown as Record<string, (new () => Recognition) | undefined>).SpeechRecognition ?? (window as unknown as Record<string, (new () => Recognition) | undefined>).webkitSpeechRecognition
 export const voiceAvailable = typeof window !== 'undefined' && window.isSecureContext && (Boolean(Engine) || Boolean(navigator.mediaDevices?.getUserMedia))
+// Chrome on Android has the recogniser of the phone, which is not good enough. Electron has only the name of one.
+const recogniser: Recogniser = !Engine || platform.desktop ? 'none' : /Android/.test(navigator.userAgent) ? 'poor' : 'good'
+export const voiceDenied = 'Allow microphone access to talk to Kami.'
 type Listener = { onText: (text: string) => void; onEnd: () => void; onProblem: (message: string) => void }
 
 export function useListening(language: string, listener: Listener, options?: { userId?: string; hints?: string[] }) {
   const [listening, setListening] = useState(false)
+  // The recording is over, or shows no text before it is.
+  const [working, setWorking] = useState(false), [silent, setSilent] = useState(false)
   const active = useRef<{ stop(): void; cancel(): void } | undefined>(undefined)
   const current = useRef(listener), attempt = useRef(0)
   current.current = listener
-  function cancel() { attempt.current++; const old = active.current; active.current = undefined; old?.cancel(); setListening(false) }
+  function cancel() { attempt.current++; const old = active.current; active.current = undefined; old?.cancel(); setListening(false); setWorking(false); setSilent(false) }
   async function start() {
     if (active.current) return
     const own = ++attempt.current, life = new AbortController()
     const alive = () => attempt.current === own
     active.current = { stop: () => { cancel(); current.current.onEnd() }, cancel: () => life.abort() }
     const problem = (message = voiceProblem) => { if (alive()) { cancel(); current.current.onProblem(message) } }
-    const end = () => { if (alive()) { active.current = undefined; setListening(false); current.current.onEnd() } }
+    const end = () => { if (alive()) { active.current = undefined; setListening(false); setWorking(false); setSilent(false); current.current.onEnd() } }
     try {
       const settings = await request<SpeechSettings>(speechPath + '/settings', { signal: life.signal }, options?.userId)
       if (!alive()) return
-      if (settings.source === 'device') {
-        if (!Engine || platform.desktop) { problem(); return }
+      const source = sourceFor(settings, recogniser)
+      if (!source) { problem(voiceSetup); return }
+      if (source === 'device') {
+        if (!Engine) { problem(); return }
         let wanted = true, committed = '', phrase = ''
         const recognition = new Engine()
         recognition.lang = language; recognition.interimResults = true; recognition.continuous = true
@@ -43,7 +50,7 @@ export function useListening(language: string, listener: Listener, options?: { u
           current.current.onText(joinSpeech(committed, phrase))
         }
         recognition.onerror = event => {
-          if (alive() && !['aborted', 'no-speech'].includes(event.error)) problem(event.error === 'not-allowed' ? 'Allow microphone access to talk to Kami.' : voiceProblem)
+          if (alive() && !['aborted', 'no-speech'].includes(event.error)) problem(event.error === 'not-allowed' ? voiceDenied : voiceProblem)
         }
         recognition.onend = () => {
           if (!alive()) return
@@ -54,7 +61,7 @@ export function useListening(language: string, listener: Listener, options?: { u
         recognition.start(); setListening(true)
         return
       }
-      const query = new URLSearchParams({ language, hints: (options?.hints ?? []).join('\n') })
+      const query = new URLSearchParams({ source, language, hints: (options?.hints ?? []).join('\n') })
       const stream = new DictationStream(async (chunk, emit) => {
         const response = await fetch(speechPath + '/transcribe?' + query, {
           method: 'POST', body: chunk, signal: life.signal,
@@ -65,23 +72,24 @@ export function useListening(language: string, listener: Listener, options?: { u
       const capture = await captureVoice(chunk => {
         stream.push(chunk)
         // Observe provider failures while the microphone is still open.
-        void stream.check().catch(() => problem())
-      })
+        void stream.check().catch(error => problem(speechProblem(error)))
+      }, pieceSeconds(source))
       if (!alive()) { capture.cancel(); stream.cancel(); return }
       let stopping = false
       active.current = {
         cancel: () => { life.abort(); stream.cancel(); capture.cancel() },
         stop: () => {
           if (stopping) return
-          stopping = true; capture.stop()
-          void stream.stop().then(end, () => problem())
+          stopping = true; setListening(false); setWorking(true); capture.stop()
+          void stream.stop().then(end, error => problem(speechProblem(error)))
         },
       }
-      setListening(true)
-    } catch (error) { if (alive()) problem(error instanceof DOMException && error.name === 'NotAllowedError' ? 'Allow microphone access to talk to Kami.' : voiceProblem) }
+      setListening(true); setSilent(pieceSeconds(source) > 4)
+      void request(speechPath + '/prepare?source=' + source, { method: 'POST' }, options?.userId).catch(() => {})
+    } catch (error) { if (alive()) problem(error instanceof DOMException && error.name === 'NotAllowedError' ? voiceDenied : voiceProblem) }
   }
   useEffect(() => cancel, [])
-  return { listening, start, stop: () => active.current?.stop(), cancel }
+  return { listening, working, silent, start, stop: () => active.current?.stop(), cancel }
 }
 
 export function say(text: string, language: string, done: () => void) {

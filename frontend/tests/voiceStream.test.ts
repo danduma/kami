@@ -91,3 +91,28 @@ test('Chinese and Japanese join without spaces; other languages keep them', asyn
  device.update('今天',true); assert.equal(device.update('天气',false),'今天天气')
  device.endPhrase(); assert.equal(device.update('很好',true),'今天天气很好')
 })
+test('each device sends its speech where it is heard well, unless the owner chose', async () => {
+ const { callsLive, pieceSeconds, sourceFor }=await import('../src/chat/voiceStream.ts')
+ const settings=(more:object)=>({source:'auto',localUrl:'',hasApiKey:false,chatgpt:false,models:[{id:'parakeet-v3',bytes:1,installed:false}],...more}) as Parameters<typeof sourceFor>[0]
+ const parakeet=[{id:'parakeet-v3',bytes:1,installed:true}]
+ assert.equal(sourceFor(settings({chatgpt:true}),'good'),'device')
+ assert.equal(sourceFor(settings({chatgpt:true,models:parakeet}),'poor'),'chatgpt')
+ assert.equal(sourceFor(settings({models:parakeet}),'poor'),'parakeet-v3')
+ assert.equal(sourceFor(settings({}),'poor'),'device')
+ assert.equal(sourceFor(settings({}),'none'),undefined)
+ assert.equal(sourceFor(settings({source:'device',chatgpt:true}),'poor'),'device')
+ assert.equal(sourceFor(settings({source:'outside',chatgpt:true}),'good'),'outside')
+ assert.equal(callsLive(settings({chatgpt:true})),true)
+ assert.equal(callsLive(settings({chatgpt:true,source:'parakeet-v3'})),false)
+ assert.equal(callsLive(settings({})),false)
+ assert.ok(pieceSeconds('chatgpt')>4&&pieceSeconds('parakeet-v3')>4)
+ assert.equal(pieceSeconds('outside'),4)
+})
+test('a recording for ChatGPT or a model stays whole', async () => {
+ const { PCMChunks }=await import('../src/chat/voiceStream.ts')
+ const chunks:ArrayBuffer[]=[]; const capture=new PCMChunks(16000,chunk=>chunks.push(chunk),600)
+ for(let i=0;i<9;i++) capture.push(new Float32Array(16000))
+ assert.equal(chunks.length,0)
+ capture.flush()
+ assert.deepEqual(chunks.map(chunk=>new DataView(chunk).getUint32(40,true)),[288000])
+})

@@ -1,5 +1,6 @@
 import { memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref, type RefObject } from 'react'
 import { ArrowUp, FileText, LoaderCircle, Mic, Plus, Square, X } from 'lucide-react'
+import { useChief } from '../bots/chief'
 import { useLocale } from '../locale'
 import { addMessageFiles, clipboardMessageFiles, isMessageImage } from './attachments'
 import { Drafts, joinText, MessageIds, storedDrafts } from './drafts'
@@ -25,6 +26,7 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
   onProblem: (message: string) => void; onResize: () => void
 }) {
   const { t, language } = useLocale()
+  const { called } = useChief()
   const [input, setInput] = useState(() => drafts.get(draftKey)?.text ?? '')
   const [files, setFiles] = useState<File[]>(() => drafts.get(draftKey)?.files ?? [])
   const [replyTo, setReplyTo] = useState(() => drafts.get(draftKey)?.replyTo)
@@ -56,7 +58,7 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
   const dictation = useListening(language, {
     onText: text => setInput(joinSpeech(beforeDictation.current, text)),
     onProblem, onEnd: () => box.current?.focus({ preventScroll: true }),
-  })
+  }, { hints: [called] })
 
   useImperativeHandle(handle, () => ({
     restore: text => setInput(value => value || text),
@@ -68,7 +70,7 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
 
   const pressed = useRef(0)
   async function submit(tapped: number) {
-    if ((!input.trim() && !files.length) || submitting || blocked) return
+    if ((!input.trim() && !files.length) || submitting || blocked || unheard) return
     dictation.cancel()
     if (files.length) { // An upload can take a while; its files stay visible here.
       if (await deliver(input.trim(), files, tapped, replyTo)) drafts.sent(draftKey, input)
@@ -80,6 +82,8 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
   }
 
   const written = Boolean(input.trim() || files.length)
+  // Sending now would lose what was said and is not in the box yet.
+  const unheard = dictation.silent || dictation.working
   return (
     <form className="composer" onSubmit={event => { event.preventDefault(); void submit(pressed.current || event.timeStamp); pressed.current = 0 }}
       onPaste={event => {
@@ -110,7 +114,7 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
       <DraftTags text={input} />
       <MentionList mentions={mentions} />
       <label className="sr-only" htmlFor="message">{t('Message')}</label>
-      <textarea id="message" ref={box} value={input} rows={2} placeholder={t('Ask anything…')}
+      <textarea id="message" ref={box} value={input} rows={2} placeholder={t(dictation.working ? 'Transcribing…' : dictation.listening ? 'Listening…' : 'Ask anything…')}
         onChange={event => { setInput(event.target.value); mentions.follow(event.target) }} onSelect={event => mentions.follow(event.currentTarget)} onBlur={mentions.close} {...mentions.field}
         onKeyDown={event => {
           if (!event.nativeEvent.isComposing && event.keyCode !== 229 && mentions.key(event.key, event.shiftKey)) { event.preventDefault(); event.stopPropagation(); return }
@@ -131,10 +135,10 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
             {stopping ? <LoaderCircle className="spinner" size={16} /> : <Square size={15} />}
           </button>}
           {/* The send button takes the place of the microphone when there is something to send. */}
-          {voiceAvailable && (!written && !submitting || dictation.listening) && <button type="button" className="voice-button" aria-label={t(dictation.listening ? 'Stop dictation' : 'Dictate')} title={t(dictation.listening ? 'Stop dictation' : 'Dictate')} aria-pressed={dictation.listening} disabled={submitting}
-            onClick={() => { if (dictation.listening) dictation.stop(); else { onProblem(''); beforeDictation.current = input.trim(); dictation.start() } }}><Mic size={18} /></button>}
+          {voiceAvailable && (!written && !submitting || dictation.listening || dictation.working) && <button type="button" className="voice-button" aria-label={t(dictation.listening ? 'Stop dictation' : 'Dictate')} title={t(dictation.listening ? 'Stop dictation' : 'Dictate')} aria-pressed={dictation.listening} disabled={submitting || dictation.working}
+            onClick={() => { if (dictation.listening) dictation.stop(); else { onProblem(''); beforeDictation.current = input.trim(); dictation.start() } }}>{dictation.working ? <LoaderCircle className="spinner" size={18} /> : <Mic size={18} />}</button>}
           {(!voiceAvailable || written || submitting) && <button className="send-button" type="submit" aria-label={t('Send message')} onClick={event => { pressed.current = event.timeStamp }}
-            disabled={!written || submitting || blocked}>
+            disabled={!written || submitting || blocked || unheard}>
             {submitting ? <LoaderCircle className="spinner" size={20} /> : <ArrowUp size={21} />}
           </button>}
         </div>
