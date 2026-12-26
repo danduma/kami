@@ -85,7 +85,7 @@ The demos replay saved real conversations and their original deliverables in the
 
 ### Mobile demos
 
-Recorded in the latest iOS app with the default headphone companion. The two READMEs share the same mobile demos.
+Recorded in an earlier iOS app, whose characters are gone since. The two READMEs share the same mobile demos.
 
 <table align="center" width="100%">
   <tr>

@@ -37,9 +37,6 @@ If editing the drawing, rerender the SVG at 2048×2048 with transparency into
 rsvg-convert -w 2048 -h 2048 assets/brand/kami.svg -o assets/brand/kami.png
 ```
 
-In-app companion illustrations are separate assets and are not consumed by this
-exporter.
-
 Client builds consume the exported files directly. Mobile native projects must be regenerated
 with Expo Prebuild and rebuilt for an installed App's launcher icon to change;
 updating JavaScript alone cannot replace an installed native icon.
