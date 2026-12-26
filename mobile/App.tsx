@@ -62,13 +62,21 @@ import { accent, Ambient, Button, edge, Field, Hint, ink, muted, Panel, s, useRe
 
 const profileFile = new File(Paths.document, 'controller-profile.json')
 
-function saveProfile(profile: Profile, autoConnect: boolean) {
+function saveProfile(profile: Profile, autoConnect: boolean, mainSessionId?: string) {
   try {
     if (!profileFile.exists) profileFile.create()
-    profileFile.write(JSON.stringify({ ...profile, autoConnect }))
+    profileFile.write(JSON.stringify({ ...profile, autoConnect, mainSessionId }))
   } catch {}
 }
-
+/** Who used the app last, and whether it opens for them again. */
+function savedSignIn() {
+  const session = loadSession()
+  try {
+    const saved = JSON.parse(profileFile.textSync()), profile = normalizeProfile(saved)
+    return { session, profile, opens: saved.autoConnect !== false && session?.userId === profile.account,
+      mainSessionId: typeof saved.mainSessionId === 'string' ? saved.mainSessionId : '' }
+  } catch { return { session } }
+}
 
 function connectionError(error: unknown) {
   if (error instanceof SignInProblem) return error.message
@@ -98,61 +106,54 @@ function completeServer(draft: string) {
 function Main() {
   const { language, t } = useLocale()
   const inset = useSafeAreaInsets()
-  const [fields, setFields] = useState<Profile>({ server: '', account: '' })
+  const [saved] = useState(savedSignIn)
+  const [fields, setFields] = useState<Profile>(() => saved.profile ?? { server: '', account: '' })
   const [password, setPassword] = useState('')
   const [passwordShown, setPasswordShown] = useState(false)
-  const [session, setSession] = useState<Session>()
-  const [api, setApi] = useState<Controller>()
+  const [session, setSession] = useState(saved.session)
+  // Someone who is signed in goes straight to the chat, which connects by itself.
+  const [api, setApi] = useState(() => saved.opens ? resumed(saved.profile, saved.session!, saved.mainSessionId) : undefined)
+  const [, setMain] = useState(api?.mainSessionId)
   const [busy, setBusy] = useState(false)
-  const [restoring, setRestoring] = useState(true)
   const [error, setError] = useState('')
   const [languageOpen, setLanguageOpen] = useState(false)
   // Android password managers may guess that the address is the user name, even
   // with autofill off. So its field is only there until the account or password
   // is focused, whatever it holds; a tap on the address shown instead reopens it.
-  const [serverView, setServerView] = useState<'new' | 'editing' | 'shown'>('new')
+  const [serverView, setServerView] = useState<'new' | 'editing' | 'shown'>(saved.profile ? 'shown' : 'new')
   // A phone that was signed in before goes on with its account.
   const [method, setMethod] = useState<SignInMethod>(() => profileFile.exists ? 'manual' : 'scan')
   const { look } = useChief()
 
-  useEffect(() => {
-    let active = true
-    async function restore() {
-      try {
-        const known = await loadSession()
-        if (active) setSession(known)
-        if (!profileFile.exists) return
-        const saved = JSON.parse(await profileFile.text())
-        const profile = normalizeProfile(saved)
-        if (!active) return
-        setFields(profile)
-        setServerView('shown')
-        if (saved.autoConnect === false || known?.userId !== profile.account) return
-        try { await open(profile, known, () => active) }
-        catch (error) { if (active) failed(error) }
-      } catch {} finally {
-        if (active) setRestoring(false)
-      }
-    }
-    void restore()
-    return () => { active = false }
-  }, [])
-
+  function resumed(profile: Profile, session: Session, mainSessionId: string) {
+    const controller = new Controller(profile, session)
+    controller.onSignedOut = signedOut
+    controller.resume(language, mainSessionId, error => {
+      if (!controller.onSignedOut) return // The user has left it meanwhile.
+      if (!error) {
+        // Kept for the next time. An account whose main chat was not known yet shows it now.
+        if (controller.mainSessionId !== mainSessionId) saveProfile(profile, true, controller.mainSessionId)
+        setMain(controller.mainSessionId)
+      } else if (error instanceof ApiError && error.code === 'legacy_account_settings') { setApi(undefined); failed(error) }
+    })
+    return controller
+  }
+  function signedOut() {
+    turnNotifier?.stopWatching?.()
+    void clearSession().catch(() => {})
+    setSession(undefined)
+    setError('You were signed out. Sign in again.')
+    setApi(undefined)
+  }
   function failed(error: unknown) {
     if (error instanceof ApiError && error.code === 'sign_in_required') setSession(undefined)
     setError(connectionError(error))
   }
-  async function open(profile: Profile, session: Session, wanted = () => true) {
+  async function open(profile: Profile, session: Session) {
     const controller = new Controller(profile, session)
     await controller.connect(language)
-    if (!wanted()) return
-    controller.onSignedOut = () => {
-      turnNotifier?.stopWatching?.()
-      setSession(undefined)
-      setError('You were signed out. Sign in again.')
-      setApi(undefined)
-    }
-    saveProfile(profile, true)
+    controller.onSignedOut = signedOut
+    saveProfile(profile, true, controller.mainSessionId)
     setFields(profile)
     setServerView('shown')
     setLanguageOpen(false)
@@ -214,14 +215,13 @@ function Main() {
   }
   const ready = !!fields.server.trim() && !!fields.account.trim() && (!!known || !!password)
 
-  const connecting = busy || restoring && !!fields.server
   // Kami waves hello, follows along while you type, and droops when it goes wrong.
-  const mood = connecting ? 'working' : error ? 'blocked' : password || fields.account && !known ? 'thinking' : 'waiting'
+  const mood = busy ? 'working' : error ? 'blocked' : password || fields.account && !known ? 'thinking' : 'waiting'
   function edit(next: Partial<Profile>) { setFields(old => ({ ...old, ...next })); setError('') }
 
   return <View style={styles.app}>
     <Ambient />
-    {api ? <Workspace key={api.profile.server + '/' + api.profile.account} api={api} signOut={() => signOut(api)} onStopped={() => leave(api)} /> : <KeyboardAvoidingView style={styles.app} behavior="padding">
+    {api ? <Workspace key={api.profile.server + '/' + api.profile.account + '/' + api.mainSessionId} api={api} signOut={() => signOut(api)} onStopped={() => leave(api)} /> : <KeyboardAvoidingView style={styles.app} behavior="padding">
       <ScrollView keyboardShouldPersistTaps="handled" style={{ backgroundColor: COLOURS[look.colour][0] + '24' }} contentContainerStyle={[styles.connect, { paddingTop: inset.top + 6, paddingBottom: Math.max(inset.bottom, 20) }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('语言')} accessibilityState={{ expanded: languageOpen }}
           style={({ pressed }) => [styles.languageButton, pressed && s.pressed]} onPress={() => { Keyboard.dismiss(); setLanguageOpen(true) }}>
@@ -232,26 +232,26 @@ function Main() {
         <ChiefBit state={mood} size={170} style={styles.greeter} />
         <Panel style={styles.connectCard}>
           <Text accessibilityRole="header" style={styles.connectHeading}>{t('Sign in to Kami')}</Text>
-          <SignInTabs value={method} disabled={connecting} onChange={next => { Keyboard.dismiss(); setMethod(next); setError('') }} />
-          {method === 'scan' ? <ScanForm busy={connecting} onPairing={pairing => void pair(pairing)} onEdit={() => setError('')} />
-            : method === 'string' ? <StringForm busy={connecting} onPairing={pairing => void pair(pairing)} onEdit={() => setError('')} />
+          <SignInTabs value={method} disabled={busy} onChange={next => { Keyboard.dismiss(); setMethod(next); setError('') }} />
+          {method === 'scan' ? <ScanForm busy={busy} onPairing={pairing => void pair(pairing)} onEdit={() => setError('')} />
+            : method === 'string' ? <StringForm busy={busy} onPairing={pairing => void pair(pairing)} onEdit={() => setError('')} />
             : <View style={styles.manualForm}>
               {serverView === 'shown' ? <View style={styles.server}>
                 <Server size={16} color={muted} />
                 {completeServer(fields.server) ? <>
                   <Text style={styles.serverName} numberOfLines={2}>{completeServer(fields.server).replace(/^https?:\/\//, '')}</Text>
-                  <Pressable accessibilityRole="button" disabled={connecting} hitSlop={8} onPress={() => setServerView('editing')}><Text style={styles.serverChange}>{t('Change server')}</Text></Pressable>
-                </> : <Pressable accessibilityRole="button" accessibilityLabel={t('服务器地址')} accessibilityValue={{ text: fields.server }} disabled={connecting} hitSlop={8} style={{ flexShrink: 1 }} onPress={() => setServerView('editing')}>
+                  <Pressable accessibilityRole="button" disabled={busy} hitSlop={8} onPress={() => setServerView('editing')}><Text style={styles.serverChange}>{t('Change server')}</Text></Pressable>
+                </> : <Pressable accessibilityRole="button" accessibilityLabel={t('服务器地址')} accessibilityValue={{ text: fields.server }} disabled={busy} hitSlop={8} style={{ flexShrink: 1 }} onPress={() => setServerView('editing')}>
                   <Text style={styles.serverChange} numberOfLines={2}>{fields.server.trim() || t('服务器地址')}</Text>
                 </Pressable>}
               </View> : <View style={{ gap: 6 }}>
-                <Field label={t('服务器地址')} keyboardType="url" autoCorrect={false} autoComplete="off" textContentType="none" importantForAutofill="no" autoFocus={serverView === 'editing'} editable={!connecting} value={fields.server}
+                <Field label={t('服务器地址')} keyboardType="url" autoCorrect={false} autoComplete="off" textContentType="none" importantForAutofill="no" autoFocus={serverView === 'editing'} editable={!busy} value={fields.server}
                   placeholder="http://192.168.1.10:8080" onChangeText={server => edit({ server })} />
                 <Text style={s.meta}>{t('The address of the computer that runs Kami')}</Text>
               </View>}
-              <Field label={t('账号')} autoComplete="username" textContentType="username" importantForAutofill="yes" autoCorrect={false} editable={!restoring && !busy} value={fields.account} onFocus={() => setServerView('shown')}
+              <Field label={t('账号')} autoComplete="username" textContentType="username" importantForAutofill="yes" autoCorrect={false} editable={!busy} value={fields.account} onFocus={() => setServerView('shown')}
                 onChangeText={account => edit({ account })} />
-              {!known && !restoring && <View>
+              {!known && <View>
                 <Field label={t('Password')} secureTextEntry={!passwordShown} autoComplete="current-password" textContentType="password"
                   importantForAutofill="yes" autoCorrect={false} maxLength={256} editable={!busy} value={password} onFocus={() => setServerView('shown')} style={{ paddingRight: 52 }}
                   returnKeyType="go" onSubmitEditing={() => { if (ready && !busy) void connect() }} onChangeText={value => { setPassword(value); setError('') }} />
@@ -259,8 +259,8 @@ function Main() {
                   {passwordShown ? <EyeOff size={19} color={muted} /> : <Eye size={19} color={muted} />}
                 </Pressable>
               </View>}
-              <Button label={connecting ? t('正在连接…') : known ? t('Continue as {name}', { name: known.userId }) : t('Sign in')} primary onPress={() => connect()}
-                busy={connecting} disabled={restoring || !ready}><LogIn color="white" size={18} /></Button>
+              <Button label={busy ? t('正在连接…') : known ? t('Continue as {name}', { name: known.userId }) : t('Sign in')} primary onPress={() => connect()}
+                busy={busy} disabled={!ready}><LogIn color="white" size={18} /></Button>
             </View>}
           <Hint error>{isSignInText(error) ? signInText(language, error) : t(error, { name: fields.account.trim() })}</Hint>
         </Panel>
@@ -346,7 +346,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     return () => { shown.remove(); hidden.remove() }
   }, [])
   const [section, setSection] = useState<Section | null>(null), [agentsFocus, setAgentsFocus] = useState<AgentsFocus>()
-  const [session, setSession] = useState<string | undefined>(api.mainSessionId)
+  const [session, setSession] = useState<string | undefined>(api.mainSessionId || undefined)
   const [lookupError, setLookupError] = useState(false)
   const [lookupAttempt, setLookupAttempt] = useState(0)
   const pagePosition = useRef(new Animated.Value(0)).current
@@ -428,12 +428,18 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   }, [api, boardCalls, transcriptCache, browserEvents, appCache, agents, waiting, openNotice, t])
 
   const [preparation, setPreparation] = useState<'running' | 'failed' | ''>('running')
+  const unprepared = useRef(false)
   async function prepare() {
+    unprepared.current = false
     setPreparation('running')
     try { await api.preparePlugins(); setPreparation('') }
-    catch { setPreparation('failed') }
+    catch { unprepared.current = true; setPreparation('failed') }
   }
-  useEffect(() => { void prepare() }, [api])
+  useEffect(() => {
+    void prepare()
+    // The app may have opened before the server could be reached.
+    return transcriptCache.subscribe('@connection', () => { if (!transcriptCache.connecting && unprepared.current) void prepare() })
+  }, [api, transcriptCache])
 
   function unavailable(id: string) {
     if (session !== id) return

@@ -163,6 +163,7 @@ function Settings({ agentsFocus, api, cache, section, open, close, signOut, onSt
     {chiefOpen && <Sheet title={t('Name and look')} onClose={() => setChiefOpen(false)}>{afterClose => <DesignKami onIntroduction={() => afterClose(meetKami)} />}</Sheet>}
     {serverOpen && <Sheet title={t('服务器地址')} onClose={() => setServerOpen(false)} raised={62}><SheetScroll>
       <Panel><Text selectable style={s.body}>{api.profile.server}</Text></Panel>
+      <Button label={t('Change server')} onPress={onStopped} />
     </SheetScroll></Sheet>}
     {section === 'models' && <Sheet title={t('模型')} onClose={() => { setModelDirty(false); close() }} beforeDismiss={proceed => {
       if (!modelDirty) { proceed(); return }

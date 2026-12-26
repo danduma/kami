@@ -18,6 +18,7 @@ export function useTranscript(api: Controller, id: string, cache: TranscriptCach
   useEffect(() => {
     if (!id) return
     const life = new AbortController()
+    let failed = false
     historySignal.current = life.signal
     setOlder(false)
     setError('')
@@ -28,7 +29,11 @@ export function useTranscript(api: Controller, id: string, cache: TranscriptCach
       if (entry) { setState(entry.transcript); setBefore(entry.before) }
     }
     const unsubscribe = cache.subscribe(id, update)
-    const connection = () => setConnecting(cache.connecting)
+    const connection = () => {
+      setConnecting(cache.connecting)
+      // The server is back, so nobody has to ask for the chat again.
+      if (failed && !cache.connecting) setRetry(value => value + 1)
+    }
     const unsubscribeConnection = cache.subscribe('@connection', connection)
     connection()
     const entry = cache.get(id)
@@ -45,7 +50,7 @@ export function useTranscript(api: Controller, id: string, cache: TranscriptCach
         if (life.signal.aborted) return
         cache.cancelLoad(id)
         if (e instanceof ApiError && e.status === 404) setUnavailable(true)
-        else setError(problem(e, '无法读取会话。'))
+        else { failed = true; setError(problem(e, '无法读取会话。')) }
       }).finally(() => { if (!life.signal.aborted) setLoading(false) })
     }
     return () => { life.abort(); unsubscribe(); unsubscribeConnection(); cache.cancelLoad(id) }

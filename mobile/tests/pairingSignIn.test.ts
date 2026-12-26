@@ -238,3 +238,49 @@ test('every sign-in text is there in all nine languages', () => {
   assert.ok(keys.length > 10 && keys.every(strings.isSignInText))
   for (const { id } of languages.languages) for (const key of keys) assert.ok(strings.signInText(id, key as strings.SignInText)?.trim(), `${id}: ${key}`)
 })
+
+test('a saved sign-in opens at once, and its requests wait for one start of the Host', async context => {
+  const paths: string[] = []
+  let up = false, release = () => {}
+  const started = new Promise<void>(resolve => { release = resolve })
+  const http = createServer(async (request, response) => {
+    paths.push(request.url!)
+    if (!up) { response.writeHead(503).end(); return }
+    if (request.url === '/v1/host/start') await started
+    response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(request.url === '/v1/host/start' ? { mainSessionId: 'main' } : { status: 'running', sessions: [] }))
+  })
+  await new Promise<void>(resolve => http.listen(0, '127.0.0.1', resolve))
+  context.after(() => { http.closeAllConnections(); http.close() })
+  const controller = new api.Controller({ server: 'http://127.0.0.1:' + (http.address() as AddressInfo).port, account: 'synthetic' }, session)
+  const done: unknown[] = []
+  controller.resume('en', 'main', (error: unknown) => done.push(error))
+  assert.equal(controller.mainSessionId, 'main', 'the chat is known before any request')
+  assert.deepEqual(paths, [])
+
+  await assert.rejects(controller.sessions(), { status: 503 })
+  assert.deepEqual(paths, ['/readyz'], 'nothing else is asked of a server that is away')
+  up = true
+  paths.length = 0
+  const both = Promise.all([controller.sessions(), controller.waiting()])
+  while (!paths.includes('/v1/host/start')) await new Promise(resolve => setTimeout(resolve, 5))
+  assert.deepEqual(paths, ['/readyz', '/v1/host', '/v1/host/start'])
+  release()
+  await both
+  assert.deepEqual(paths.slice(3).sort(), ['/v1/sessions?limit=30', '/v1/waiting'])
+  await controller.waiting()
+  assert.equal(paths.filter(path => path === '/v1/host/start').length, 1)
+  assert.deepEqual([(done[0] as { status: number }).status, done[1], done.length], [503, undefined, 2])
+})
+test('the app knows before it draws whether someone is signed in', () => {
+  const read = (file: string | undefined, saved?: Values) => evaluate(declared('App.tsx', 'savedSignIn'), 'savedSignIn', {
+    ...api, loadSession: () => saved, profileFile: { textSync() { if (file === undefined) throw Error('missing'); return file } },
+  })()
+  const profile = { server: 'http://192.0.2.1:8080', account: 'synthetic' }
+  const file = (more: Values) => JSON.stringify({ ...profile, ...more })
+  assert.deepEqual(read(file({ autoConnect: true, mainSessionId: 'main' }), session), { session, profile, opens: true, mainSessionId: 'main' })
+  assert.deepEqual(read(file({ autoConnect: true }), session), { session, profile, opens: true, mainSessionId: '' })
+  assert.equal(read(file({ autoConnect: false }), session).opens, false, 'after leaving, the user chooses')
+  assert.equal(read(file({ autoConnect: true })).opens, false, 'signed out')
+  assert.equal(read(file({ autoConnect: true }), { ...session, userId: 'other' }).opens, false)
+  assert.deepEqual(read(undefined), { session: undefined })
+})

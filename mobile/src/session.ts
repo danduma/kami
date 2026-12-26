@@ -6,9 +6,10 @@ export type Session = SignIn & { token: string }
 
 const key = 'kami.session'
 
-export async function loadSession(): Promise<Session | undefined> {
+/** Read at once, so the app knows who is signed in before it draws anything. */
+export function loadSession(): Session | undefined {
   try {
-    const saved = JSON.parse(await SecureStore.getItemAsync(key) ?? '{}')
+    const saved = JSON.parse(SecureStore.getItem(key) ?? '{}')
     return typeof saved.userId === 'string' && typeof saved.token === 'string' && typeof saved.appAccess === 'string' ? saved : undefined
   } catch { return undefined }
 }
