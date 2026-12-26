@@ -214,6 +214,7 @@ A chat with full access may today write everything outside `.dsh`, by the rules 
 - [ ] Each change has one coding session, so a follow-up continues it. Allowing covers that change only; another needs its own card.
 - [ ] `GET /v1/self`, and `POST` for keep, on/off, go back, update and restore, behind the owner's sign-in like `/v1/approvals`.
 - [ ] A section in `AGENTS.md` and `CONTRIBUTING.md`: in someone's own copy, which the Host marks with the file `.kami-change`, the Host makes the commits, and the rules about `main`, versions and Docker checks do not apply.
+- [ ] The skill `kami-developer` exists already, for the time before this plan: Kami changes a copy of the source and the owner installs a patch by hand. Replace that part with `change_kami`, and with it "You can change yourself" in `internal/host/prompts/kami.md` and point 6 in `internal/host/checker_prompt.md`.
 - [ ] Write the skill and the three prompts:
 
 | Text | Must say |

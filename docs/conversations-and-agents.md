@@ -69,6 +69,15 @@ From there Kami evolves with them, through some built-in self-improvement.
 of the [memory plan](superpowers/plans/2026-12-24-memory-and-topics.md)), and an offline loop improves
 its prompts for everyone (Task 20). Neither changes how one owner's Kami is as a character.
 
+**What Kami is told about itself:** `internal/host/prompts/kami.md` is the prompt of every chat with
+the owner. The name and personality that the owner chose are filled in at `{{name}}` and
+`{{personality}}` for each request, so a change holds at once, also in an open chat. The prompt
+lists the ways in which Kami can change itself, from a saved preference to its own program. The skill
+`kami-developer` (`internal/host/skills/kami-developer`) says how it changes the program today: on a
+copy of the public source, which the owner installs. Channels, the background Agent and the answer
+checker have prompts of their own; the checker's names the same abilities, so that it does not
+"correct" a true answer about them.
+
 **To decide before building:**
 
 - What may evolve: tone, how much it says, when it speaks up, its routines, skills it writes for
