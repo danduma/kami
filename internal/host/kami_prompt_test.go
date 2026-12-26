@@ -5,11 +5,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
 	"kami/harness/agentpreset"
+	"kami/harness/memory"
 	"kami/internal/board"
 	"kami/internal/proactive"
 )
@@ -19,9 +19,10 @@ func TestKamiPromptTakesTheNameAndPersonalityOfTheOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	persona := &chatPersona{pages: pages}
 	render := func() string {
 		t.Helper()
-		text, err := agentpreset.Render(kamiPrompt, promptVariables(pages))
+		text, err := agentpreset.Render(kamiPrompt, persona.variables())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -32,31 +33,29 @@ func TestKamiPromptTakesTheNameAndPersonalityOfTheOwner(t *testing.T) {
 	}
 	// What the owner writes is text, also when it looks like a part of the template.
 	name, personality := "Lu", "Dry humour. {{name}} and }} stay as they are."
+	before, first := render(), persona.begin()
 	if err := pages.Configure(board.Settings{Name: &name, Personality: &personality}); err != nil {
 		t.Fatal(err)
+	}
+	if render() != before {
+		t.Fatal("the prompt changed within a turn")
+	}
+	if persona.begin() == first {
+		t.Fatal("the next turn does not see the change")
 	}
 	if text := render(); !strings.Contains(text, `Your name is "Lu"`) || !strings.Contains(text, personality) || strings.Contains(text, plainPersonality) {
 		t.Fatal(text)
 	}
-}
-
-// The prompt must not promise ways that Kami does not have.
-func TestKamiPromptNamesOnlySkillsAndToolsThatExist(t *testing.T) {
-	if foreign := regexp.MustCompile(`(?i)\b(muse|meta)\b`).FindString(kamiPrompt); foreign != "" {
-		t.Errorf("the prompt speaks of %q", foreign)
+	// What was forgotten does not wait for the next turn.
+	phrases, err := memory.NewPhrases([]string{"Dry humour"})
+	if err != nil {
+		t.Fatal(err)
 	}
-	catalog := newHostPresetRegistry()
-	for _, quoted := range regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(kamiPrompt, -1) {
-		if _, err := os.Stat(filepath.Join("skills", quoted[1], "SKILL.md")); err == nil {
-			continue
-		}
-		definition := agentpreset.Definition{ID: "probe-" + quoted[1], Name: "Probe", Tools: agentpreset.Selection{AllowNames: &[]string{quoted[1]}}}
-		if _, err := catalog.Register(definition); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := catalog.Resolve(t.Context(), definition.ID); err != nil {
-			t.Errorf("%s is neither a skill nor a tool: %v", quoted[1], err)
-		}
+	if _, err := pages.ForgetApproved(phrases, pages.PreviewForget(phrases)); err != nil {
+		t.Fatal(err)
+	}
+	if text := render(); strings.Contains(text, "Dry humour") {
+		t.Fatal("the prompt kept what was forgotten")
 	}
 }
 

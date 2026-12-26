@@ -92,7 +92,9 @@ type NativeFactory struct {
 	SystemPrompt    string
 	// PromptVariables are what a prompt can name in {{ }} besides the facts of its Session.
 	// They are read for every step.
-	PromptVariables    func() map[string]string
+	PromptVariables func() map[string]string
+	// PromptIdentity is for a prompt with variables; see NativeLoop.SetPromptIdentity.
+	PromptIdentity     func() string
 	Limits             agent.Limits
 	Workflows          tools.WorkflowCoordinator // runs the steps of the workflow tool; without it there is no such tool
 	Schedule           *schedule.Service
@@ -493,6 +495,9 @@ func (f NativeFactory) publish(ctx context.Context, identity NativeRuntimeIdenti
 		}
 		return f.renderPresetPrompt(identity, activeToolset, cwd, mode.Active)
 	})
+	if f.Preset.Definition().Persona.Prefix == "" { // Otherwise the prompt is another one.
+		loop.SetPromptIdentity(f.PromptIdentity)
+	}
 	instructionReader := &nativeInstructionReader{limit: resource.InstructionLimit}
 	if !f.WithoutInstructionFiles {
 		loop.SetInstructionProvider(func(stepCtx context.Context, touched []string) (agent.NativeInstructionSnapshot, error) {

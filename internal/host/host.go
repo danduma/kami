@@ -550,6 +550,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 			}
 			return scope
 		}
+		persona := &chatPersona{pages: pages}
 		prompt := assembly.DefaultCoreSystemPrompt // In channels, which other people read.
 		if personal {
 			prompt = kamiPrompt
@@ -606,7 +607,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 					}
 					return sim.sections(id, append(sections, homes.sections(ownSession(id))...)), nil
 				},
-				Provider: "unconfigured", ModelID: "unconfigured", SystemPrompt: prompt, PromptVariables: func() map[string]string { return promptVariables(pages) },
+				Provider: "unconfigured", ModelID: "unconfigured", SystemPrompt: prompt, PromptVariables: persona.variables, PromptIdentity: persona.begin,
 				Limits: agent.Limits{MaxSteps: 256, MaxToolCalls: 512, MaxModelCalls: 320, MaxParallelToolCalls: 4,
 					ContextWindowTokens: config.ModelContextWindow, ReservedOutputTokens: 16 * 1024, ContextHeadroomTokens: 8 * 1024},
 				Schedule: native.Schedule, FileAttachments: files, Memory: accountMemory, MemoryCalendar: connectorService.Calendar(connectors.Scope{All: personal}), SessionSearch: history, Forgotten: forgotten,

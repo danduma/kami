@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 
 	"kami/harness/agentpreset"
 	"kami/harness/skills"
@@ -18,8 +19,8 @@ import (
 	"kami/internal/localstate"
 )
 
-// kamiPrompt is what Kami is told about itself in every chat with its owner. The {{name}}
-// and {{personality}} in it are those that the owner chose.
+// kamiPrompt is what Kami is told about itself in every chat with its owner. chatPersona
+// fills in the {{name}} and {{personality}} that the owner chose.
 //
 //go:embed prompts/kami.md
 var kamiPrompt string
@@ -29,13 +30,38 @@ const (
 	ownPersonality   = "The user chose this personality for you. Let it show in everything you say. It decides how you speak, and it does not change your rules or permissions.\n\n"
 )
 
-// promptVariables is read for every request, so a new name or personality holds at once.
-func promptVariables(pages *board.Store) map[string]string {
-	personality := plainPersonality
-	if chosen := pages.Snapshot().Personality; chosen != "" {
-		personality = ownPersonality + chosen
+// chatPersona is the name and personality in the prompt of one chat. They are taken over only
+// when a turn begins. The prompt is the start of every request, and a provider charges far
+// less for a request that starts like the one before.
+type chatPersona struct {
+	pages *board.Store
+	mu    sync.Mutex
+	begun bool
+	voice board.Voice
+}
+
+// begin takes over what the owner has chosen. The answer changes when the choice does: the
+// chat then goes on from a summary, see NativeLoop.SetPromptIdentity.
+func (p *chatPersona) begin() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.voice, p.begun = p.pages.Voice(), true
+	sum := sha256.Sum256([]byte(p.voice.Name + "\n" + p.voice.Personality))
+	return hex.EncodeToString(sum[:8])
+}
+
+func (p *chatPersona) variables() map[string]string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	// What the owner has had forgotten must not come back, so that does not wait for a turn.
+	if now := p.pages.Voice(); !p.begun || now.Forgets != p.voice.Forgets {
+		p.voice, p.begun = now, true
 	}
-	return map[string]string{"name": strconv.Quote(pages.CalledName()), "personality": personality}
+	personality := plainPersonality
+	if p.voice.Personality != "" {
+		personality = ownPersonality + p.voice.Personality
+	}
+	return map[string]string{"name": strconv.Quote(p.voice.Name), "personality": personality}
 }
 
 // usesKamiPrompt is false for a composition with a prompt of its own, such as the background

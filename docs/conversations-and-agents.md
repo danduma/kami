@@ -71,8 +71,9 @@ its prompts for everyone (Task 20). Neither changes how one owner's Kami is as a
 
 **What Kami is told about itself:** `internal/host/prompts/kami.md` is the prompt of every chat with
 the owner. The name and personality that the owner chose are filled in at `{{name}}` and
-`{{personality}}` for each request, so a change holds at once, also in an open chat. The prompt
-lists the ways in which Kami can change itself, from a saved preference to its own program. The skill
+`{{personality}}`. The prompt is the start of every request and stays the same, so that the provider's
+cache works. If the owner changes the name or personality, each longer chat goes on from a summary
+with the new one, at its next message. The prompt lists the ways in which Kami can change itself, from a saved preference to its own program. The skill
 `kami-developer` (`internal/host/skills/kami-developer`) says how it changes the program today: on a
 copy of the public source, which the owner installs. Channels, the background Agent and the answer
 checker have prompts of their own; the checker's names the same abilities, so that it does not
