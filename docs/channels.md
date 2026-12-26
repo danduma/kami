@@ -55,12 +55,18 @@ These instructions guide the model, but the limits do not depend on them:
 - Each chat has its own session and folder.
 - Approvals and questions about permissions go to you privately, never to the
   group.
-- An account connected with an API key or your own app can only be read from a
-  group. An account that uses a service's MCP server brings all of its tools,
-  including those that make changes. The settings page says so next to the switch.
+- Connected accounts can only be read from a group, also by you. Of an account that
+  uses a service's MCP server, only the tools that the service marks as read-only
+  work there.
 
 Anything you turn on for a group can be used, and repeated, by everyone in it.
 Commands can read everything on the Host.
+
+## Planned
+
+A Kami account for a business, which uses its memory in the team's chats, and rules
+such as "Bob can fully control accounting", with approval buttons for the people you
+name. None of it is built. See Personal and business.
 
 ## Limits
 

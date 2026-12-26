@@ -1,6 +1,6 @@
 # Conversations, topics, apps and agents
 
-Status: agreed direction, 24 December 2026, with the owner's corrections of 25 December; not built yet. It sets one model for four plans:
+Status: agreed direction, 24 December 2026, with the owner's corrections of 25 December and the split into personal and business of 27 December; not built yet. It sets one model for four plans:
 CLI agents,
 memory and topics,
 [Kami Apps](kami-apps-plan.md) and chat experience.
@@ -12,7 +12,7 @@ answering one question:
 
 | Idea | Question | What it is |
 | --- | --- | --- |
-| Kami | Who am I talking to? | One assistant with one identity and one memory, everywhere |
+| Kami | Who am I talking to? | One assistant with one identity and one memory, everywhere in an account. A business can have an account of its own |
 | Place | What is this about? | The main chat, a topic, a chat inside a topic, a side chat, or an app's chat. None of them disappears by itself |
 | Task | What is being done? | One job, led by a CLI agent that can start helpers. A small animated bot stands for each while it runs |
 
@@ -55,8 +55,27 @@ time. That is what "a marketing team" or "someone in charge of support" becomes.
 - **What is said in the wrong place still lands right.** A flight mentioned in
   Work is saved under Travel.
 
-Telegram, Slack and Discord chats stay as they are and are managed in Settings.
-They involve other people, so they keep their separate access rules.
+Telegram, Slack and Discord chats are managed in Settings. They involve other people, so
+they keep their separate access rules. In a business account they also use the business
+memory; see below.
+
+## Personal and business
+
+Agreed on 27 December 2026, not built yet. The design is
+Personal and business.
+
+- **Two accounts, not two modes.** Personal and business are separate Kami accounts, each with
+  its own memory, chats and connections. The app stays signed in to both and switches with one
+  tap. Nothing passes between them by itself.
+- **The business Kami is the one the team talks to**, in its group chats and privately. It
+  uses the business memory there. Notes in `private/` and `me/` are for the owner only.
+- **The owner says who may do what.** "Bob can fully control accounting" is a sentence and one
+  tap. Bob can then make changes in those accounts, and approve with their own button what
+  cannot be undone. The owner sees what Bob approved.
+- **The team does not sign in to the business account.** An employee who wants a personal
+  assistant gets an account of their own.
+- Documents that people read and edit together stay in Google Drive or OneDrive, with the
+  permissions they have there.
 
 ## Kami evolves with its owner
 
@@ -115,8 +134,9 @@ person, without separate people to keep informed.
 **When separate really means separate.** Only when other people talk to it. Then it
 needs its own access, its own voice, and no view of the owner's private life.
 [Channels](channels.md) already works this way: each has its own instructions, and
-memory, files and accounts are off until switched on. A Support channel can belong to
-the Support topic, where Kami brings questions that need the owner.
+memory, files and accounts are off until switched on. In a business account, memory will be on
+for the team's chats and has to be switched off for one with customers. A Support channel can
+belong to the Support topic, where Kami brings questions that need the owner.
 
 ### What others do
 
@@ -231,7 +251,8 @@ approve it.
   not. What the list does not know waits for the button.
 - **The button sends exactly what the card shows.** Kami draws the card itself; neither the
   model nor an app can make one that counts. The answer must come from the owner's
-  signed-in app.
+  signed-in app. Planned for business accounts: also from someone the owner named for those
+  accounts, by a button in their chat app. The Host checks who pressed it.
 - **"Typing yes is enough"** is a setting, off by default. When it is on, the Host itself
   looks for a plain "yes" typed by the owner in that chat after the request, when it is the
   only one waiting there. Only the owner can change this setting, or the access of a connection.
@@ -248,7 +269,9 @@ approve it.
   The work goes on with other things or waits, and the outcome arrives as a message.
 - **It happens once.** The Host makes the approved change itself. If it stops in the
   middle and cannot tell whether the change was made, it says so and does not try again.
-- Channels used by other people stay read-only.
+- Channels used by other people are read-only. Planned for business accounts: whoever the owner
+  named can make changes there, and what cannot be undone always waits for a button, even
+  on a connection set to "Make changes without asking".
 
 **What this lock does not cover.** The Host sees requests that go through Kami. It cannot
 judge a button pressed on a website where the owner signed Kami's browser in, a command
@@ -360,6 +383,9 @@ order, and names who builds each shared part. All four are released together.
 - Accuracy and completeness of memory come before speed. A fitting emoji in the typing bubble covers the wait.
 - All four plans are built and released together.
 - Customer support is separate: Kami on its own channel, with its own access.
+- Personal and business are separate accounts, open side by side, not profiles in one account (27 December).
+- The business Kami uses its memory in the team's chats, except what is private to the owner (27 December).
+- The owner says in a sentence who may do what, and confirms it with one tap. Those people approve with a button in their chat app (27 December).
 
 ## Sources
 
