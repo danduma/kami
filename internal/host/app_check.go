@@ -37,7 +37,7 @@ func (c appCheck) look(ctx context.Context, look apps.LookProcess) ([]byte, erro
 		Binary: c.node, Private: look.Temporary, Files: look.Temporary, Programs: c.programs,
 		Variables: []string{"PATH=/usr/local/bin:/usr/bin:/bin", "HOME=" + look.Temporary, "TMPDIR=" + look.Temporary, "LANG=C.UTF-8",
 			"KAMI_APP=" + look.App, driver.SessionVariable + "=" + session},
-		Access: executor.Access{Own: []string{look.Temporary}, Hidden: []string{c.private}, Groups: cliagents.Groups(session)},
+		Access: executor.Access{Own: []string{look.Temporary}, Hidden: []string{c.private}, ListProcesses: true, Groups: cliagents.Groups(session)},
 	}, look.Temporary, func(line []byte) { printed = line }, look.Script, look.Address, c.sdk, c.browser)
 	return printed, err
 }

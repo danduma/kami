@@ -53,6 +53,9 @@ type Access struct {
 	// Offline is for a program that has to ask the Host for all it wants from the
 	// network. It can make Unix sockets and no others, and neither can what it starts.
 	Offline bool `json:"offline,omitempty"`
+	// ListProcesses lets it list the folders in /proc, which Chromium must open to start.
+	// The files in there, such as the environment of a process, stay closed.
+	ListProcesses bool `json:"listProcesses,omitempty"`
 	// Groups mark all processes of the program, which cannot leave them. No file
 	// belongs to these groups, so they open nothing.
 	Groups []int `json:"groups,omitempty"`

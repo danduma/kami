@@ -847,6 +847,33 @@ func TestProgramGetsOnlyItsEnvironmentAndNoPrivileges(t *testing.T) {
 	}
 }
 
+// Chromium opens /proc when it starts, and ends when it may not.
+func TestListingProcessesDoesNotOpenThem(t *testing.T) {
+	b := newBounds(t)
+	run := func(listed bool, path string, arguments ...string) error {
+		t.Helper()
+		access := b.channel()
+		access.ListProcesses = listed
+		program, err := confinedProgram(access, nil, path, arguments...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = program.output()
+		return err
+	}
+	if err := run(true, "/bin/ls", "/proc"); err != nil {
+		t.Error("cannot list /proc:", err)
+	}
+	if run(false, "/bin/ls", "/proc") == nil {
+		t.Error("/proc is listed without being asked for")
+	}
+	for _, name := range []string{"environ", "cmdline", "maps"} {
+		if run(true, "/bin/cat", fmt.Sprintf("/proc/%d/%s", os.Getpid(), name)) == nil {
+			t.Errorf("%s of the Host is open", name)
+		}
+	}
+}
+
 func (p *Program) output() (string, error) {
 	var output strings.Builder
 	p.Stdout = &output

@@ -159,6 +159,9 @@ func (a Access) rules(rights uint64) ([]rule, error) {
 			out = append(out, readRule(path, info.IsDir()))
 		}
 	}
+	if a.ListProcesses {
+		out = append(out, rule{path: "/proc", access: unix.LANDLOCK_ACCESS_FS_READ_DIR, folder: true})
+	}
 	for _, name := range selfFiles {
 		own := readRule(fmt.Sprintf("/proc/%d/%s", os.Getpid(), name), false)
 		own.keep = true
