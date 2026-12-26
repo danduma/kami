@@ -119,7 +119,7 @@ bar is hidden. The last three apps stay in memory, so returning is immediate.
 
 Built, 26 December 2026: `kami.json` without `orientation`, the injected theme and settings, `kami.ui`, error
 reporting, `@kami/apps/ui`, and the last three apps in memory on the phone. How to use them is in the
-[platform reference](../internal/host/skills/app-builder/references/platform.md). Orientation needs a native part that is not there yet.
+[platform reference](../internal/host/skills/app-builder/references/platform.md). There is no orientation to choose: Kami is portrait only on a phone.
 
 **Shared controls.** `@kami/apps/ui` provides lists, rows, fields, buttons, tabs,
 sheets, empty states and charts that match Kami in light and dark. The builder
