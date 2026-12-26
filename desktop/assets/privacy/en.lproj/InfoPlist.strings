@@ -1,1 +1,2 @@
 "NSMicrophoneUsageDescription" = "Kami uses the microphone for dictation when you tap the microphone button.";
+"NSAppleEventsUsageDescription" = "Kami uses this to see which apps are open and to work in them for you.";

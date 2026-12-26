@@ -33,6 +33,32 @@ test('personal keys omit the issuer while team keys include it', () => {
   assert.equal(team.osxSign.keychain, '/temp/signing.keychain-db')
 })
 
+test('a build for one\'s own Mac is signed but not notarized', () => {
+  const own = macReleaseConfig({ KAMI_DESKTOP_SIGN: 'Apple Development: Example (ABCDEFGHIJ)' }, 'darwin')
+  assert.equal(own.osxSign.identity, 'Apple Development: Example (ABCDEFGHIJ)')
+  assert.equal(own.osxSign.hardenedRuntime, true)
+  assert.equal(own.osxNotarize, undefined)
+  assert.deepEqual(macReleaseConfig({}, 'darwin'), {})
+})
+
+test('Kami may send Apple events and keeps what Electron needs; its helpers keep their own entitlements', () => {
+  for (const { osxSign } of [macReleaseConfig(env, 'darwin'), macReleaseConfig({ KAMI_DESKTOP_SIGN: 'Example' }, 'darwin')]) {
+    const { entitlements } = osxSign.optionsForFile('/build/Kami.app')
+    const text = fs.readFileSync(entitlements, 'utf8')
+    for (const key of ['cs.allow-jit', 'device.audio-input', 'automation.apple-events']) assert.match(text, new RegExp(`<key>com\\.apple\\.security\\.${key}</key>\\s*<true/>`))
+    assert.deepEqual(osxSign.optionsForFile('/build/Kami.app/Contents/Frameworks/Kami Helper (GPU).app'), {})
+  }
+})
+
+test('macOS gets a reason for each permission in every language', () => {
+  const privacy = path.join(__dirname, '../assets/privacy')
+  const { extendInfo } = require('../forge.config.cjs').packagerConfig
+  for (const folder of fs.readdirSync(privacy)) {
+    const text = fs.readFileSync(path.join(privacy, folder, 'InfoPlist.strings'), 'utf8')
+    for (const key of Object.keys(extendInfo)) assert.match(text, new RegExp(`^"${key}" = ".+";$`, 'm'), folder)
+  }
+})
+
 test('Mach-O code is signed regardless of its extension; binary resources are only sealed', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kami-signing-test-'))
   try {

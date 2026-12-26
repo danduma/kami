@@ -1,1 +1,2 @@
 "NSMicrophoneUsageDescription" = "마이크 버튼을 누르면 Kami가 받아쓰기를 위해 마이크를 사용합니다.";
+"NSAppleEventsUsageDescription" = "Kami는 이 권한으로 열려 있는 앱을 확인하고 사용자를 대신해 앱에서 작업합니다.";

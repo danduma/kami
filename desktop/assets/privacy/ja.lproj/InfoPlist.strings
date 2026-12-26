@@ -1,1 +1,2 @@
 "NSMicrophoneUsageDescription" = "マイクボタンをタップすると、Kami が音声入力にマイクを使用します。";
+"NSAppleEventsUsageDescription" = "Kami はこれを使って、開いているアプリを確認し、あなたの代わりに操作します。";

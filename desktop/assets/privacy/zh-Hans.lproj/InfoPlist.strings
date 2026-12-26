@@ -1,1 +1,2 @@
 "NSMicrophoneUsageDescription" = "轻点麦克风按钮时，Kami 使用麦克风听写消息。";
+"NSAppleEventsUsageDescription" = "Kami 用它查看哪些应用已打开，并替你在其中操作。";
