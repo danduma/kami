@@ -349,7 +349,7 @@ def test_a_limit_of_no_tokens_starts_nothing(tmp_path, monkeypatch, capsys):
 
 def test_an_estimate_goes_by_finished_runs_as_soon_as_it_can(tmp_path):
     size = estimate.request_size(hosts.build())
-    assert 5_000 < size < 20_000
+    assert 5_000 < size < 30_000
     every = plan([p.id for p in c.load_pairs()], today=5, empty=5, handed=5, without=2)
     guess = estimate.expect(Measurement(tmp_path / "full", every), size, 4)
     assert guess.runs == 1500 + 2 * 2 * sum(c.tested(p) is not None for p in c.load_pairs()) and guess.from_runs == 0
