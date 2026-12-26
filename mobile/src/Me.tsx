@@ -4,6 +4,7 @@ import { saveChatGPT } from '../../frontend/src/settings/modelOAuth'
 import { ProtocolDropdown } from './ProtocolDropdown'
 import { imageGenerationSettingsEnabled } from '../../frontend/src/features'
 import { changeProtocolURL, modelProtocol, modelRequestURL, protocolNames, protocolURLs, type ModelProtocol } from '../../frontend/src/settings/modelProtocol'
+import { initial } from '../../frontend/src/layout/initial'
 import { languages, useLocale } from './locale'
 import { useEffect, useState, type RefObject } from 'react'
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native'
@@ -25,7 +26,6 @@ import { Choices, Personality } from './board/Personality'
 import { chooseTheme, themeChoice } from './theme'
 import { accent, Button, danger, Field, Hint, IconButton, edge, glass, ink, muted, Panel, s, Sheet, SheetScroll, wash, type PageChrome } from './ui'
 
-const userPicture = require('../../frontend/src/assets/companions/headphone-fluff/original.png')
 const providerLabels = { 'web-search': '网页搜索', 'image-generation': '图片生成' }
 const themes = { system: 'System', light: 'Light', dark: 'Dark' } as const
 export type Section = 'models' | ProviderPage | 'proactive' | 'connections' | 'agents' | 'channels' | 'speech'
@@ -69,7 +69,7 @@ export function Me({ agentsFocus, api, cache, active, page, onPageChange, sectio
     {returnToChat && <View style={me.return}><IconButton label={t('返回聊天')} onPress={returnToChat}><ArrowLeft size={21} color={ink} /></IconButton></View>}
     <View style={me.bell}><Bell /></View>
     <Pressable accessibilityRole="button" accessibilityLabel={t('更换头像')} onPress={() => setAvatarMenu(true)} style={({ pressed }) => [me.avatar, pressed && s.pressed]}>
-      {avatar ? <Image source={{ uri: avatar }} style={me.avatarImage} /> : <Image source={userPicture} style={me.defaultAvatar} testID="default-user-avatar" />}
+      {avatar ? <Image source={{ uri: avatar }} style={me.avatarImage} /> : <Text maxFontSizeMultiplier={1.2} style={me.initial}>{initial(account)}</Text>}
       <View style={me.edit}><Pencil size={16} color={ink} strokeWidth={1.6} /></View>
     </Pressable>
     <Text accessibilityRole="header" numberOfLines={2} style={me.account}>{account}</Text>
@@ -94,7 +94,7 @@ const me = StyleSheet.create({
   page: { flex: 1 }, hidden: { display: 'none' },
   profile: { alignItems: 'center', paddingTop: 29, paddingBottom: 35, paddingHorizontal: 24, gap: 16 },
   avatar: { width: 96, height: 96, borderRadius: 48, backgroundColor: '#f0f0f1', alignItems: 'center', justifyContent: 'center' },
-  avatarImage: { width: 96, height: 96, borderRadius: 48 }, defaultAvatar: { width: 88, height: 88 },
+  avatarImage: { width: 96, height: 96, borderRadius: 48 }, initial: { color: ink, fontSize: 40, lineHeight: 50, fontWeight: '500' },
   edit: { position: 'absolute', right: -5, bottom: -3, width: 32, height: 32, borderRadius: 16, backgroundColor: '#f5f5f6', borderWidth: 3, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   account: { color: ink, fontSize: 24, lineHeight: 30, fontWeight: '500', letterSpacing: -.5, textAlign: 'center' },
   return: { position: 'absolute', top: 8, left: 12 }, bell: { position: 'absolute', top: 8, right: 12 },

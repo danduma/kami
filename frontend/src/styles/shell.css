@@ -141,6 +141,7 @@ dialog::backdrop { background: #15151d45; backdrop-filter: blur(3px); }
   .rail-button { width: 64px; min-height: 48px; padding: 4px 2px; }
   .rail-avatar { width: 44px; height: 44px; }
   .rail-avatar { background: transparent; border: 0; }
+  .rail-avatar span { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); }
   .rail-button[aria-current]::before { display: none; }
   .account-popover { left: auto; right: 0; bottom: calc(100% + 12px); width: min(260px,calc(100vw - 24px)); }
   .account-popover button { min-height: 44px; }
