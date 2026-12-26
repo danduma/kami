@@ -39,7 +39,7 @@ import { OpenApps } from './src/apps/OpenApps'
 import { WorkspaceSidebar } from './src/WorkspaceSidebar'
 import { WorkspaceMenuButton } from './src/WorkspaceMenuButton'
 import { useWorkspaceDrawer } from './src/useWorkspaceDrawer'
-import { WorkspaceGestureBlockContext } from './src/WorkspaceGestures'
+import { KeepSwipeContext, WorkspaceGestureBlockContext } from './src/WorkspaceGestures'
 import { LanguageSheet } from './src/LanguageSheet'
 import { Me, type LeaveGuard, type MePage, type Section } from './src/Me'
 import { TranscriptCache } from '../frontend/src/chat/transcriptCache'
@@ -329,7 +329,9 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   const [gestureBlocks, setGestureBlocks] = useState(0)
   const blockWorkspaceGestures = useCallback((change: number) => setGestureBlocks(value => Math.max(0, value + change)), [])
   const sidebarWidth = Math.max(250, Math.min(width * .8, 370))
-  const { visible: navigationVisible, isOpen: navigationOpen, motion: navigationMotion, open: openNavigation, close: closeNavigation, panHandlers } = useWorkspaceDrawer(sidebarWidth, tab === 'chat' && gestureBlocks === 0, reduced, !appId)
+  const { visible: navigationVisible, isOpen: navigationOpen, motion: navigationMotion, open: openNavigation, close: closeNavigation, keepSwipe, panHandlers } = useWorkspaceDrawer(sidebarWidth, tab === 'chat' && gestureBlocks === 0, reduced,
+    // An app has its own use for every swipe, and the other pages for all but those from the edge.
+    appId ? 'nowhere' : appsOpen || appMarketOpen || board || tasksOpen ? 'edge' : 'anywhere')
   useEffect(() => {
     if (!navigationVisible) return
     const listener = BackHandler.addEventListener('hardwareBackPress', () => { closeNavigation(); return true })
@@ -496,7 +498,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   function openPlugins() { activate('me'); setSection(null); setMePage('plugins'); setReturnToChat(true) }
   const bottomInset = keyboard ? Platform.OS === 'ios' ? Math.max(inset.bottom, 8) : 8 : Math.max(inset.bottom, 12) + 76
 
-  return <WorkspaceGestureBlockContext.Provider value={blockWorkspaceGestures}><AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><BellContext.Provider value={{ api, list: waiting, onOpen: openWaiting, onTask: showRequest, onChat: showChat }}>{meeting && <Introduction close={prompt => { setMeeting(false); if (prompt) { activate('chat'); ask(prompt) } }} />}{memoryOpen && <MemorySheet manager={memory} close={() => setMemoryOpen(false)} />}<KeyboardAvoidingView {...panHandlers} style={[styles.app, { overflow: 'hidden', backgroundColor: '#fafafa' }]} behavior="padding">
+  return <WorkspaceGestureBlockContext.Provider value={blockWorkspaceGestures}><KeepSwipeContext.Provider value={keepSwipe}><AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><BellContext.Provider value={{ api, list: waiting, onOpen: openWaiting, onTask: showRequest, onChat: showChat }}>{meeting && <Introduction close={prompt => { setMeeting(false); if (prompt) { activate('chat'); ask(prompt) } }} />}{memoryOpen && <MemorySheet manager={memory} close={() => setMemoryOpen(false)} />}<KeyboardAvoidingView {...panHandlers} style={[styles.app, { overflow: 'hidden', backgroundColor: '#fafafa' }]} behavior="padding">
     <Animated.View collapsable={false} pointerEvents={navigationOpen ? 'auto' : 'none'} accessibilityElementsHidden={!navigationVisible} importantForAccessibility={navigationVisible ? 'auto' : 'no-hide-descendants'} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: sidebarWidth, opacity: navigationMotion, transform: [{ translateX: navigationMotion.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }) }] }}>
       <WorkspaceSidebar waiting={waiting} api={api} cache={transcriptCache} active={navigationOpen} selectedChat={session} topInset={inset.top} bottomInset={inset.bottom}
         close={closeNavigation} onSettings={() => { setMePage('settings'); setReturnToChat(true); activate('me') }}
@@ -541,7 +543,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     </View>}
     </View>
     </Animated.View>
-  </KeyboardAvoidingView><AppMediaViewer media={appCache.media as MobileAppMedia} /></BellContext.Provider></AgentsContext.Provider></PlacesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider></WorkspaceGestureBlockContext.Provider>
+  </KeyboardAvoidingView><AppMediaViewer media={appCache.media as MobileAppMedia} /></BellContext.Provider></AgentsContext.Provider></PlacesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider></KeepSwipeContext.Provider></WorkspaceGestureBlockContext.Provider>
 }
 
 const styles = StyleSheet.create({

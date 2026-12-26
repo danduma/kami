@@ -5,6 +5,7 @@ import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Image, Keyboard
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient'
 import { X } from 'lucide-react-native'
+import { useBlockWorkspaceGestures } from './WorkspaceGestures'
 
 export const ink = '#17191c'
 export const muted = '#70747a'
@@ -83,6 +84,7 @@ type SheetProps = {
 export function Sheet({ title, children, onClose, onBack, drawer = false, raised = 0, headerAction, hideTitle = false, surfaceColors, beforeDismiss }: SheetProps) {
   const { t } = useLocale()
   const inset = useSafeAreaInsets()
+  useBlockWorkspaceGestures()
   const [visible, setVisible] = useState(true)
   const { height, width } = useWindowDimensions()
   const reduced = useReducedMotion()

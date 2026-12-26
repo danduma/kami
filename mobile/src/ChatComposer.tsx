@@ -1,10 +1,11 @@
 import type { ComponentRef, ReactNode, Ref } from 'react'
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
+import { Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
 import { FileText, ImagePlus, Images, X } from 'lucide-react-native'
 import { FileIcon } from './FileIcon'
 import type { LibraryEntry } from './library'
 import { useLocale } from './locale'
 import { accent, edge, glass, IconButton, ink, muted, Panel, s, Sheet, SheetScroll, TintIcon } from './ui'
+import { SideScroll } from './WorkspaceGestures'
 
 type Props = TextInputProps & { inputRef?: Ref<ComponentRef<typeof TextInput>>; children: ReactNode }
 
@@ -20,13 +21,13 @@ export function DraftAttachments({ items, remove }: { items: LibraryEntry[]; rem
   if (!items.length) return null
   return <View style={composerStyles.draftRail}>
     <Text style={s.caption}>{t('草稿')} ({items.length})</Text>
-    <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={{ alignItems: 'center', gap: 6 }}>
+    <SideScroll keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={{ alignItems: 'center', gap: 6 }}>
       {items.map(item => <View key={item.id} style={composerStyles.chip}>
         {item.kind === 'image' ? <Image source={{ uri: item.uri }} style={{ width: 29, height: 29, borderRadius: 7 }} /> : <FileIcon name={item.name} size={29} />}
         <Text style={composerStyles.chipName} numberOfLines={1}>{item.name}</Text>
         <IconButton label={t('移除') + ' ' + item.name} onPress={() => remove(item.id)}><X size={15} color={muted} /></IconButton>
       </View>)}
-    </ScrollView>
+    </SideScroll>
   </View>
 }
 

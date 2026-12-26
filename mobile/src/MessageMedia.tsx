@@ -9,6 +9,7 @@ import { useLocale } from './locale'
 import { saveRemote, shareDownload, shareLibraryItem, type RemoteFile, type WorkspaceFileSource } from './library'
 import { FileIcon } from './FileIcon'
 import { accent, edge, glass, Hint, muted, ink, s } from './messageTheme'
+import { SideScroll } from './WorkspaceGestures'
 
 // The library's legacy NativeMethods class intersection predates React 19 types.
 // Keep its documented props at this boundary; the native component is unchanged.
@@ -32,7 +33,7 @@ export function Images({ images, api, sessionId, openImage, compact, pending = 0
   return <ImageMask style={{ height: size, alignSelf: 'stretch' }} androidRenderingMode="software"
     maskElement={<LinearGradient colors={[`rgba(0,0,0,${edges.left})`, '#000', '#000', `rgba(0,0,0,${edges.right})`]}
       locations={[0, fade, 1 - fade, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />}>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} nestedScrollEnabled directionalLockEnabled
+    <SideScroll showsHorizontalScrollIndicator={false} nestedScrollEnabled directionalLockEnabled
       accessibilityLabel={t('图片，可左右滑动')} contentContainerStyle={styles.images} scrollEventThrottle={16}
       onLayout={({ nativeEvent: { layout } }) => { metrics.current.width = layout.width; measure() }}
       onContentSizeChange={width => { metrics.current.content = width; measure() }}
@@ -44,7 +45,7 @@ export function Images({ images, api, sessionId, openImage, compact, pending = 0
         return <Thumb key={image.id} preview={preview} size={size} open={() => openImage(preview)} />
       })}
       {Array.from({ length: Math.min(3, pending) }, (_, index) => <View key={'pending/' + index} accessibilityLabel={t('正在加载图片')} style={[styles.thumb, { width: size, height: size }]}><ActivityIndicator color={muted} /></View>)}
-    </ScrollView>
+    </SideScroll>
   </ImageMask>
 }
 
