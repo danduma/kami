@@ -57,6 +57,8 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><div classNam
         assert.ok(box.x >= 0 && box.x + box.width <= width, name + ': a place is off the screen')
       }
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name + ': the page is too wide')
+      // A long chat title leaves room for the name of the file.
+      for (const open of (await page.locator('.document-open').all()).slice(0, 3)) assert.ok((await open.boundingBox()).width > 220, name + ': no room for a name')
       await page.getByRole('button', { name: /^Lisbon plan.md/ }).click()
       await page.getByRole('heading', { name: 'Day one' }).waitFor()
       if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, name + '-preview.png') })
