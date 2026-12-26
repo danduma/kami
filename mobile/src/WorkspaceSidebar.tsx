@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react'
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native'
-import { MessageCircle, Plus, Settings2 } from 'lucide-react-native'
+import { LayoutGrid, MessageCircle, Plus, Settings2 } from 'lucide-react-native'
 import { ApiError, type Controller, problem, type SessionRow } from './api'
 import type { WaitingList } from '../../frontend/src/agents/waiting'
 import type { TranscriptCache } from '../../frontend/src/chat/transcriptCache'
@@ -93,10 +93,10 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
   const rowTitle = (row: SessionRow) => row.title || t('New chat')
   // A chat cannot be moved into the topic where it already is.
   const others = (row: SessionRow) => topics.active().filter(topic => topic.slug !== row.topic)
-  const chatRow = (row: SessionRow, inside?: boolean) => <ChatRow key={row.sessionId} title={rowTitle(row)} icon={MessageCircle} inside={inside} disabled={creating} onLayout={placed(row.sessionId)}
+  const chatRow = (row: SessionRow, inside?: boolean) => <ChatRow key={row.sessionId} title={rowTitle(row)} icon={row.app ? LayoutGrid : MessageCircle} inside={inside} disabled={creating} onLayout={placed(row.sessionId)}
     note={row.title ? undefined : new Date(row.createdAt).toLocaleString(language, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
     selected={highlighted === row.sessionId} asking={asks(row.sessionId)} unread={topics.unread(row.sessionId)}
-    menu={{ label: t('Chat actions'), open: () => setDoing({ kind: 'chat', row }) }} onPress={() => choose(row.sessionId)} />
+    menu={!row.app || row.topic || others(row).length > 0 ? { label: t('Chat actions'), open: () => setDoing({ kind: 'chat', row }) } : undefined} onPress={() => choose(row.sessionId)} />
   const done = () => setDoing(undefined)
   return <>
     <View testID="workspace-sidebar-sections" style={[styles.content, { paddingTop: topInset + 14, paddingBottom: bottomInset + 18 }]}>

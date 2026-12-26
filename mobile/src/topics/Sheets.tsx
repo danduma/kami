@@ -40,17 +40,17 @@ export function MoveSheet({ topics, move, close }: { topics: Topic[]; move: (top
   </SheetScroll>}</Sheet>
 }
 
-/** What a long press on a chat offers. */
+/** What a long press on a chat offers. The chat of an app has the title of the app, and lasts as long. */
 export function ChatSheet({ title, row, movable, next, moveOut, archive, close }: {
   title: string; row: SessionRow; /** There is another topic for it. */ movable: boolean; next: (doing: Doing) => void; moveOut: () => void; archive: () => void; close: () => void
 }) {
   const { t } = useLocale()
   return <Sheet title={title} onClose={close}>{afterClose => <SheetScroll>
-    <MenuRow icon={Pencil} label={t('Rename chat')} onPress={() => afterClose(() => next({ kind: 'rename', row }))} />
+    {!row.app && <MenuRow icon={Pencil} label={t('Rename chat')} onPress={() => afterClose(() => next({ kind: 'rename', row }))} />}
     {movable && <MenuRow icon={FolderInput} label={t('Move to a topic')} onPress={() => afterClose(() => next({ kind: 'move', row }))} />}
     {row.topic ? <MenuRow icon={LogOut} label={t('Move out of the topic')} onPress={() => afterClose(moveOut)} />
-      : <MenuRow icon={Hash} label={t('Make this a topic')} onPress={() => afterClose(() => next({ kind: 'make-topic', row }))} />}
-    <MenuRow icon={Archive} label={t('Archive chat')} onPress={() => afterClose(archive)} />
+      : !row.app && <MenuRow icon={Hash} label={t('Make this a topic')} onPress={() => afterClose(() => next({ kind: 'make-topic', row }))} />}
+    {!row.app && <MenuRow icon={Archive} label={t('Archive chat')} onPress={() => afterClose(archive)} />}
   </SheetScroll>}</Sheet>
 }
 

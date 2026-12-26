@@ -27,6 +27,8 @@ async function startNavigationFixture() {
   const fixture = await startFixture({ webRoot: path.resolve(__dirname, '../../frontend/dist'), board, appBackend: 'http://127.0.0.1:' + server.address().port })
   fixture.sessions[1].title = 'Project notes'
   for (const [i, title] of ['Weekly review', 'Reading list', 'Travel ideas', ...Array.from({ length: 24 }, (_, i) => 'Conversation ' + (i + 1))].entries()) fixture.sessions.push({ sessionId: '30000000-0000-4000-8000-' + String(i + 1).padStart(12, '0'), title, createdAt: '2026-11-27T10:00:00Z' })
+  // An app's chat stands in the list too, under Side chats while the app has no topic.
+  fixture.sessions.push({ sessionId: '50000000-0000-4000-8000-000000000001', title: names[0], app: rows[0].id, createdAt: '2026-11-28T10:00:00Z' })
   return { ...fixture, apps: rows, async close() { await fixture.close(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve)) } }
 }
 module.exports = { startNavigationFixture }

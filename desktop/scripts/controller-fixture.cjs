@@ -104,6 +104,7 @@ async function startFixture({ newcomer = false, webRoot, videos = false, appBack
       emit('session', { seq: ++sequence, type: 'session/title', data: { title } }, row.sessionId)
       return send({ title })
     }
+    if (url.pathname === '/v1/waiting') return send({ approvals: [], questions: [], signIns: [] })
     if (/\/model$/.test(url.pathname)) return send({ selection: { endpointId: 'fixture', modelId: 'desktop-fixture' }, status: 'ready' })
     if (url.pathname === '/v1/sessions') {
       if (req.method === 'POST') { const sessionId = randomUUID(); sessions.push({ sessionId, title: '', createdAt: '2026-11-25T13:00:00Z' }); return send({ sessionId }) }

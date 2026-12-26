@@ -25,7 +25,11 @@ func (s *Store) SetTopic(ctx context.Context, id, slug string) (App, error) {
 	if err := s.checkTopic(slug); err != nil {
 		return App{}, err
 	}
-	return s.setPlace(ctx, id, "topic", slug, func(app App) string { return app.Topic })
+	app, err := s.setPlace(ctx, id, "topic", slug, func(app App) string { return app.Topic })
+	if err == nil && s.Moved != nil {
+		s.Moved(app)
+	}
+	return app, err
 }
 
 // SetTile sets the short live line that Kami shows with the App's icon. The App wrote it,

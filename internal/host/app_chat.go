@@ -38,8 +38,13 @@ type appChats struct {
 func openAppChats(ctx context.Context, store *apps.Store, native *hostruntime.NativeHost, chats topicChats) *appChats {
 	c := &appChats{store: store, native: native, chats: chats}
 	store.MakeChat = func(ctx context.Context, app apps.App) error {
-		return chats.ensure(ctx, app.Chat, app.Title, app.ProjectPath)
+		if err := chats.ensure(ctx, app.Chat, app.Title, app.ProjectPath); err != nil {
+			return err
+		}
+		c.listed(app)
+		return nil
 	}
+	store.Moved = c.listed
 	store.DropChat = c.drop
 	store.Undone = c.undone
 	list, err := store.List(ctx)
@@ -50,6 +55,12 @@ func openAppChats(ctx context.Context, store *apps.Store, native *hostruntime.Na
 		slog.Error("prepare the chats of Apps", "error", err) // Tried again when one is needed.
 	}
 	return c
+}
+
+// listed tells the clients that the list of chats changed. An App's chat has the title of the
+// App and stands in the App's topic.
+func (c *appChats) listed(app apps.App) {
+	c.native.PublishSessionEvent(app.Chat, "sessions.changed", map[string]string{"sessionId": app.Chat, "topic": app.Topic})
 }
 
 // ready makes sure that the chat is there. One that is needs no look at what is in it.

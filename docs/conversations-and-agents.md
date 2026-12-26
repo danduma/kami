@@ -42,8 +42,12 @@ time. That is what "a marketing team" or "someone in charge of support" becomes.
   Travel. Goals and schedules carry the same label, and goals have no
   other category, so a topic's header shows its
   apps, goals and tasks together.
-- **App conversations stay out of the way.** They open from the app and are not in
-  the chat list; unread messages show on the app. An app is not a topic.
+- **An app's chat is a chat like any other.** It opens from the app, and it stands in the
+  chat list: under the app's topic, or under Side chats when the app has none. An app asked for
+  in a topic belongs to that topic until the owner moves it. The chat has the app's title, moves
+  with the app and lasts as long as the app. Unread messages show on both.
+- **Chat, thread, session and conversation mean the same thing.** Kami says "chat", and names
+  the topic when it sends the owner to one.
 - **An app's chat holds its whole history.** Every change to an app is worked on and reported in
   that app's chat, with its Undo, wherever it was asked for. In the chat where you asked, Kami
   answers in one line with a link to the app's chat.

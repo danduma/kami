@@ -54,14 +54,14 @@ function live(host: { topics: any[]; sessions: SessionRow[] }) {
   return { manager, sent }
 }
 
-test('chats stand under their topic, side chats on their own, and the chats of apps and topics in neither', async () => {
+test('chats stand under their topic, side chats on their own, the chats of apps where the app belongs, and those of topics in neither', async () => {
   const { manager, lists } = held(), stop = manager.start(new TranscriptCache())
   await lists([topic('travel'), topic('old', { archived: true })], [
     chat('main', 9, { isMain: true }), chat('travel-chat', 8, { topic: 'travel', topicChat: true }), chat('trains', 7, { topic: 'travel' }),
-    chat('budget', 6, { app: 'app', topic: 'travel' }), chat('roses', 5), chat('lost', 4, { topic: 'old' })])
+    chat('budget', 6, { app: 'app', topic: 'travel' }), chat('roses', 5), chat('health', 3, { app: 'other' }), chat('packing', 2, { app: 'gone', topic: 'old' }), chat('lost', 4, { topic: 'old' })])
   assert.deepEqual(manager.active().map(item => item.slug), ['travel'])
-  assert.deepEqual(manager.inside('travel').map(row => row.sessionId), ['trains'])
-  assert.deepEqual(manager.side().map(row => row.sessionId), ['roses'])
+  assert.deepEqual(manager.inside('travel').map(row => row.sessionId), ['trains', 'budget'])
+  assert.deepEqual(manager.side().map(row => row.sessionId), ['roses', 'health'])
   assert.equal(manager.topicOf('travel-chat'), 'travel'); assert.equal(manager.topicOf('trains'), 'travel'); assert.equal(manager.topicOf('roses'), '')
   assert.equal(manager.titleOf('travel-chat'), 'Travel')
   stop()
@@ -167,6 +167,16 @@ test('the chat of an app in an archived topic still counts as unread, since Apps
   const host = { topics: [topic('travel', { archived: true })], sessions: [chat('budget', 6, { app: 'app', topic: 'travel', unread: 2 })] }
   const { manager } = live(host), stop = manager.start(new TranscriptCache()); await settle()
   assert.equal(manager.unread('budget'), 2); assert.equal(manager.anyUnread(), true)
+  assert.equal(manager.appsUnread(), true); assert.equal(manager.chatsUnread(), false, 'the list of chats does not show it')
+  stop()
+})
+
+test('the chat of an app moves with its app', async () => {
+  const host = { topics: [topic('development')], sessions: [chat('budget', 6, { app: 'app', unread: 1 })] }, { manager, sent } = live(host), stop = manager.start(new TranscriptCache())
+  await settle(); assert.equal(manager.chatsUnread(), true); assert.equal(manager.appsUnread(), true)
+  await manager.move('budget', 'development')
+  assert.deepEqual(sent.filter(item => item.method === 'PATCH').map(({ path, body }) => [path, body]), [['/v1/apps/app', { topic: 'development' }]])
+  assert.deepEqual(manager.inside('development').map(row => row.sessionId), ['budget']); assert.deepEqual(manager.side(), [])
   stop()
 })
 

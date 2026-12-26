@@ -3,7 +3,7 @@ import type { WaitingList } from '../agents/waiting'
 import { SidebarResize } from './SidebarResize'
 import { useChief } from '../bots/chief'
 import { useLocale } from '../locale'
-import { Archive, FolderInput, Hash, LogOut, MessageSquare, Pencil, Pin, Plus, Trash2, X } from 'lucide-react'
+import { Archive, FolderInput, Hash, Layers2, LogOut, MessageSquare, Pencil, Pin, Plus, Trash2, X } from 'lucide-react'
 import type { SessionRow } from '../api/controller'
 import type { TranscriptCache } from '../chat/transcriptCache'
 import type { Topic } from '../tasks/duties'
@@ -85,25 +85,26 @@ export function Sidebar(props: Props) {
     try { await action() } catch { setProblem(failed) }
   }
 
-  const chatRow = (row: SessionRow) => <ChatRow key={row.sessionId} id={row.sessionId} title={rowTitle(row)} icon={<MessageSquare size={16} strokeWidth={1.65} />} selected={row.sessionId === props.selected}
-    note={row.title ? undefined : new Date(row.createdAt).toLocaleString(language, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-    asking={asks(row.sessionId)} unread={topics.unread(row.sessionId)} menu={menuOf({ row })} onChoose={props.onChoose} />
-  const side = topics.side().filter(row => row.sessionId !== props.mainChat)
-  const error = props.error || (topics.failed ? 'Could not load chats.' : '')
   // A chat cannot be moved into the topic where it already is.
   const others = (row: SessionRow) => topics.active().filter(topic => topic.slug !== row.topic)
+  const chatRow = (row: SessionRow) => <ChatRow key={row.sessionId} id={row.sessionId} title={rowTitle(row)} icon={row.app ? <Layers2 size={16} strokeWidth={1.65} /> : <MessageSquare size={16} strokeWidth={1.65} />} selected={row.sessionId === props.selected}
+    note={row.title ? undefined : new Date(row.createdAt).toLocaleString(language, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+    asking={asks(row.sessionId)} unread={topics.unread(row.sessionId)} menu={!row.app || row.topic || others(row).length > 0 ? menuOf({ row }) : undefined} onChoose={props.onChoose} />
+  const side = topics.side().filter(row => row.sessionId !== props.mainChat)
+  const error = props.error || (topics.failed ? 'Could not load chats.' : '')
 
   function menuItem(label: string, icon: ReactNode, action: () => void, danger = false) {
     return <button type="button" role="menuitem" className={danger ? undefined : 'rename-chat-action'} onClick={() => { setMenu(null); action() }}>{icon} {t(label)}</button>
   }
   function chatMenu(row: SessionRow, anchor: HTMLElement) {
     const start = (kind: 'rename' | 'move' | 'make-topic' | 'delete') => () => setDoing({ kind, row, anchor })
+    // The chat of an app has the title of the app, and lasts as long.
     return <>
-      {menuItem('Rename chat', <Pencil size={16} />, start('rename'))}
+      {!row.app && menuItem('Rename chat', <Pencil size={16} />, start('rename'))}
       {others(row).length > 0 && menuItem('Move to a topic', <FolderInput size={16} />, start('move'))}
       {row.topic ? menuItem('Move out of the topic', <LogOut size={16} />, () => void attempt(() => topics.move(row.sessionId, ''), 'Could not move the chat. Try again.'))
-        : menuItem('Make this a topic', <Hash size={16} />, start('make-topic'))}
-      {menuItem('Delete chat', <Trash2 size={16} />, start('delete'), true)}
+        : !row.app && menuItem('Make this a topic', <Hash size={16} />, start('make-topic'))}
+      {!row.app && menuItem('Delete chat', <Trash2 size={16} />, start('delete'), true)}
     </>
   }
 

@@ -81,7 +81,8 @@ async function run() {
     const list = nodes()
     for (const gone of ['App market', 'Library', 'Chess Training', 'workspace-apps-toggle']) assert.equal(named(list, gone).length, 0, gone + ' is not in the list of chats')
     assert.ok(named(list, 'New chat in Travel').length, 'a topic has its own button for a new chat')
-    await back(); checks.push('The list has chats and topics only, and Back closes it')
+    assert.ok(named(list, 'Family Dashboard').length, 'the chat of an app stands with the side chats while the app has no topic')
+    await back(); checks.push('The list has chats, those of apps too, and topics only, and Back closes it')
 
     // The list lies off the screen while it is closed, so its heading is not found then.
     const listShown = async () => { await wait(500); return named(nodes(), /^side chats$/i).length > 0 }

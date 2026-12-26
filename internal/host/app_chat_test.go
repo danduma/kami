@@ -91,8 +91,18 @@ func TestAnAppIsMadeWithItsChat(t *testing.T) {
 	if topic, err := f.topics.ChatTopic(app.Chat); err != nil || topic != "travel" {
 		t.Fatal(topic, err)
 	}
+	events, stop := f.native.SubscribeHostEvents()
+	defer stop()
 	if _, err := f.store.SetTopic(t.Context(), app.ID, "work"); err != nil {
 		t.Fatal(err)
+	}
+	select {
+	case event := <-events:
+		if event.Type != "sessions.changed" || event.SessionID != app.Chat {
+			t.Fatalf("%+v", event)
+		}
+	default:
+		t.Fatal("the clients did not hear that the chat moved")
 	}
 	if topic, err := f.topics.ChatTopic(app.Chat); err != nil || topic != "work" {
 		t.Fatal("the chat did not follow its App", topic, err)

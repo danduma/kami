@@ -62,6 +62,8 @@ type Store struct {
 	// DropChat removes the chat of a deleted App; one that is gone already is no error.
 	MakeChat func(context.Context, App) error
 	DropChat func(ctx context.Context, id string) error
+	// Moved hears that the owner or Kami put an App in a topic, or in none.
+	Moved func(App)
 	// DropInstall forgets that a deleted App came from the market.
 	DropInstall func(ctx context.Context, id string) error
 	// LegacyMarket also knows Apps that were installed before the Store kept their origin.

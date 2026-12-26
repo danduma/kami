@@ -54,6 +54,10 @@ func TestAnAppMadeInATopicBelongsToIt(t *testing.T) {
 	if err != nil || budget.Topic != "travel" {
 		t.Fatalf("%+v %v", budget, err)
 	}
+	// A model fills in arguments that it has no value for.
+	if health, err := run(travel.SessionID, `{"operation":"create","title":"Health","topic":""}`); err != nil || health.Topic != "travel" {
+		t.Fatalf("%+v %v", health, err)
+	}
 	if other, err := run("main", `{"operation":"create","title":"Notes"}`); err != nil || other.Topic != "" {
 		t.Fatalf("%+v %v", other, err)
 	}
@@ -64,7 +68,7 @@ func TestAnAppMadeInATopicBelongsToIt(t *testing.T) {
 	if _, err := run("main", `{"operation":"create","title":"Lost","topic":"nowhere"}`); err == nil {
 		t.Fatal("an unknown topic was accepted")
 	}
-	if list, _ := store.List(t.Context()); len(list) != 3 {
+	if list, _ := store.List(t.Context()); len(list) != 4 {
 		t.Fatalf("%d apps", len(list))
 	}
 	if moved, err := run("main", `{"operation":"update","id":"`+budget.ID+`","topic":""}`); err != nil || moved.Topic != "" {

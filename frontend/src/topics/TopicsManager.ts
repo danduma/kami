@@ -1,4 +1,5 @@
 import type { SessionRow } from '../api/controller.ts'
+import { appPath } from '../apps/bridge.ts'
 import type { PlacesView } from '../apps/places.ts'
 import { topicsPath, type Topic } from '../tasks/duties.ts'
 
@@ -63,24 +64,26 @@ export class TopicsManager implements PlacesView {
   }
   titleOf(chat: string) { return this.topicOfChat(chat)?.title ?? this.rows.find(row => row.sessionId === chat)?.title ?? '' }
   get hasMore() { return Boolean(this.cursor) }
-  private listed(topic: string) { return this.rows.filter(row => !row.isMain && !row.app && !row.topicChat && (row.topic ?? '') === topic && !this.topicOfChat(row.sessionId)) }
-  /** The chats about one thing within a topic, besides its lasting chat. */
+  private listed(topic: string) { return this.rows.filter(row => !row.isMain && !row.topicChat && (row.topic ?? '') === topic && !this.topicOfChat(row.sessionId)) }
+  /** The chats about one thing within a topic, and those of its apps, besides its lasting chat. */
   inside(slug: string) { return this.listed(slug) }
   /** The chats that belong to no topic. */
   side() { return this.listed('') }
   /** What is new in a chat. The chat that is being read has nothing new. */
   unread(chat: string) { return this.seen.chat === chat ? 0 : this.counts.get(chat) ?? 0 }
   anyUnread = () => this.hasUnread(() => true)
-  /** The chats of apps are opened from the apps, so the web marks them there. */
-  chatsUnread = () => this.hasUnread(chat => !this.ofApp(chat))
+  /** What the list of chats shows. The chat of an app stands there too, unless the topic of the app is archived. */
+  chatsUnread = () => this.hasUnread(chat => !this.ofApp(chat) || !this.inArchived(chat))
+  /** The chats of apps can also be opened from the apps, which mark them as well. */
   appsUnread = () => this.hasUnread(chat => this.ofApp(chat))
   private hasUnread(among: (chat: string) => boolean) { return [...this.counts.keys()].some(chat => this.unread(chat) > 0 && among(chat) && !this.putAway(chat)) }
+  private inArchived(chat: string) { const row = this.rows.find(row => row.sessionId === chat); return this.topics.some(topic => topic.archived && topic.slug === row?.topic) }
   private ofApp(chat: string) { return Boolean(this.rows.find(row => row.sessionId === chat)?.app) }
   /** An archived topic and its chats are out of sight. The Host leaves those chats out of its list, but their counts can still be known here. */
   private putAway(chat: string) {
     const own = this.topicOfChat(chat), row = this.rows.find(row => row.sessionId === chat)
     if (own) return own.archived
-    return row ? !row.app && this.topics.some(topic => topic.archived && topic.slug === row.topic) : this.loaded && !this.cursor
+    return row ? !row.app && this.inArchived(chat) : this.loaded && !this.cursor
   }
 
   start(events: Events) {
@@ -241,9 +244,10 @@ export class TopicsManager implements PlacesView {
   }
   async rename(slug: string, title: string) { return this.keep(await this.request<Topic>(topicPath(slug), json('PATCH', { title }))) }
   async archive(slug: string, archived: boolean) { return this.keep(await this.request<Topic>(topicPath(slug), json('PATCH', { archived }))) }
-  /** Puts a chat into a topic, or with '' out of its topic. */
+  /** Puts a chat into a topic, or with '' out of its topic. The chat of an app goes where the app goes. */
   async move(chat: string, topic: string) {
-    await this.request(chatPath(chat), json('PATCH', { topic }))
+    const app = this.rows.find(row => row.sessionId === chat)?.app
+    await this.request(app ? appPath(app) : chatPath(chat), json('PATCH', { topic }))
     const row = this.rows.find(row => row.sessionId === chat)
     if (row) this.place(chat, { ...row, topic: topic || undefined })
   }

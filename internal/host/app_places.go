@@ -35,9 +35,10 @@ func placeApps(store *apps.Store, service *topics.Service) {
 	}
 }
 
-// newAppTopic is the topic of an App being made: the one asked for, or that of the chat.
+// newAppTopic is the topic of an App being made: the one asked for, or that of the chat. Models
+// fill in arguments that they have no value for, so an empty one says nothing.
 func (t appTool) newAppTopic(asked *string) string {
-	if asked != nil {
+	if asked != nil && *asked != "" {
 		return *asked
 	}
 	if t.origin == nil || t.store.ChatTopic == nil {
