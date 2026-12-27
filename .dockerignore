@@ -32,6 +32,8 @@ configs/local.yaml
 **/*.iml
 **/.DS_Store
 **/*.log
+sim/runs
+sim/.venv
 docs/*
 !docs/providers.md
 frontend/dist
