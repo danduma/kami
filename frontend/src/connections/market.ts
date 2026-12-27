@@ -9,6 +9,9 @@ export type Offer = { kind: 'service'; id: string; service: ConnectionService } 
 const popular = ['google', 'microsoft', 'imap', 'slack', 'notion', 'github', 'linkedin', 'x', 'instagram', 'facebook', 'dropbox', 'todoist', 'threads', 'bluesky', 'atlassian', 'spotify', 'mastodon', 'trello', 'agent-browser', 'officecli',
   'linear', 'figma', 'asana', 'airtable', 'hubspot', 'stripe', 'gitlab', 'calendly', 'clickup', 'monday', 'box', 'gemini-api', 'intercom', 'sentry', 'pop3']
 
+/** The account plugin took the place of these. Whoever has the old one keeps it. */
+const replaced = ['x']
+
 /** What people call a service when it is not in its name or description. */
 const known: Record<string, string> = {
   google: 'gmail mail email calendar drive docs sheets contacts workspace', microsoft: 'outlook hotmail office mail email calendar onedrive teams', imap: 'mail email icloud yahoo fastmail proton', pop3: 'mail email',
@@ -18,7 +21,7 @@ const known: Record<string, string> = {
 const rank = (id: string) => popular.includes(id) ? popular.indexOf(id) : popular.length
 export const offers = (services: ConnectionService[], plugins: CatalogEntry[]): Offer[] => [
   ...services.map(service => ({ kind: 'service' as const, id: service.id, service })),
-  ...plugins.map(plugin => ({ kind: 'plugin' as const, id: plugin.pluginId, plugin })),
+  ...plugins.filter(plugin => !(replaced.includes(plugin.pluginId) && services.some(service => service.id === plugin.pluginId))).map(plugin => ({ kind: 'plugin' as const, id: plugin.pluginId, plugin })),
 ].sort((a, b) => rank(a.id) - rank(b.id) || nameOf(a).localeCompare(nameOf(b)))
 
 /** Where a service comes from, for the word beside its name. */

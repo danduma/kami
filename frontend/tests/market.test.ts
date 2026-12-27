@@ -27,3 +27,7 @@ test('a match in the name comes first, and the setup text of a plugin is no matc
   assert.deepEqual(found('google'), ['google', 'alpha'])
   assert.deepEqual(found('slack'), ['slack'])
 })
+
+test('the old X plugin gives way to the account plugin', () => {
+  assert.deepEqual(offers([service('x', 'X', 'Posting')], [plugin('x', 'X', 'Posting'), plugin('office', 'Office', '')]).map(offer => offer.kind + ':' + offer.id), ['service:x', 'plugin:office'])
+})
