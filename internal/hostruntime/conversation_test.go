@@ -93,14 +93,15 @@ func (s *fakeCLISession) Submit(_ context.Context, in enginebridge.Input) (engin
 	s.runs[id] = r
 	s.inputs = append(s.inputs, text)
 	s.mu.Unlock()
+	events, hold := r.events, s.engine.hold // A test may set others for a later start.
 	go func() {
-		r.events <- enginebridge.LiveEvent{Type: "tool.started", Label: "Bash", Text: "ls"}
-		r.events <- enginebridge.LiveEvent{Type: "text.delta", Text: "answer "}
-		if hold := s.engine.hold; hold != nil {
+		events <- enginebridge.LiveEvent{Type: "tool.started", Label: "Bash", Text: "ls"}
+		events <- enginebridge.LiveEvent{Type: "text.delta", Text: "answer "}
+		if hold != nil {
 			select {
 			case <-hold:
 			case <-r.done:
-				close(r.events)
+				close(events)
 				return
 			}
 		}
@@ -113,7 +114,7 @@ func (s *fakeCLISession) Submit(_ context.Context, in enginebridge.Input) (engin
 			r.output = answer
 		}
 		s.mu.Unlock()
-		close(r.events)
+		close(events)
 	}()
 	return enginebridge.RunRef{Session: s.ref, Handle: id}, nil
 }

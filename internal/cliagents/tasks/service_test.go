@@ -381,7 +381,7 @@ func TestARestartSettlesWhatStartWasDoing(t *testing.T) {
 }
 
 func TestATaskTellsWhenItsWorkBegins(t *testing.T) {
-	const slots = 6 // of the engine
+	const slots = 5 // of the engine, which keeps its sixth for a chat
 	hold, open := gate(t)
 	recordings := []string{}
 	for range slots {

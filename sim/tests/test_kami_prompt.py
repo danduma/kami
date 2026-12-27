@@ -45,6 +45,7 @@ def test_kami_knows_in_every_chat_that_it_can_change_itself(host):
     tools = {tool["name"] for tool in host.requests(purpose="chat", chat=chat)[-1]["body"]["tools"]}
     skills = {path.parent.name for path in (host.data / ".dsh/skills").glob("*/SKILL.md")}
     named = set(re.findall(r"`([^`]+)`", (REPOSITORY / "internal/host/prompts/kami.md").read_text()))
+    named = {name for name in named if name.split()[0] != "rtk"}  # A program for the shell, which condenses output.
     assert named and named <= tools | skills, named - tools - skills
     assert not re.search(r"\bmeta\b", told, re.IGNORECASE)
 

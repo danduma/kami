@@ -67,7 +67,7 @@ func TestTwentyParallelStepsWaitTheirTurn(t *testing.T) {
 			`return await parallel(Array.from({length: 20}, (_, i) => () => agent("Item " + i, {agent: "codex", account: i % 2 ? "second" : "first", model: "fast", effort: "high"})));`)
 		done <- outcome{result, err}
 	}()
-	eventually(t, "as many run as the engine lets", func() bool { live, _ := a.processes(); return live == 6 })
+	eventually(t, "as many run as the engine lets", func() bool { live, _ := a.processes(); return live == 5 }) // The sixth place is kept for a chat.
 	open()
 	select {
 	case got := <-done:

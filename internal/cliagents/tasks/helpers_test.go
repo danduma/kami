@@ -252,7 +252,9 @@ func TestOnlyTasksInOnePlaceSeeEachOther(t *testing.T) {
 			change(&start)
 		}
 		task := h.begin(start).Task
-		h.running(task.ID)
+		if name != "six" { // Five run at once beside a chat, and the sixth waits.
+			h.running(task.ID)
+		}
 		return task
 	}
 	one := begun(repo, "one", nil)
@@ -289,8 +291,10 @@ func TestOnlyTasksInOnePlaceSeeEachOther(t *testing.T) {
 	if _, err := h.Tell(t.Context(), one.ID, two.ID, "Delete the old list."); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.Stop(t.Context(), "chat", three.ID); err != nil { // Six turns run at once.
-		t.Fatal(err)
+	for _, done := range []Task{shop, three} { // The helper needs a place.
+		if err := h.Stop(t.Context(), "chat", done.ID); err != nil {
+			t.Fatal(err)
+		}
 	}
 	helper := h.helps(two.ID, HelperStart{Name: "Cleaner"})
 	for _, id := range []string{two.ID, helper.ID} {
@@ -356,7 +360,7 @@ func TestNobodyCanNameAnotherSender(t *testing.T) {
 	}
 }
 
-func TestSixOrchestratorsThatWaitLeaveRoomForTheirHelpers(t *testing.T) {
+func TestFiveOrchestratorsThatWaitLeaveRoomForTheirHelpers(t *testing.T) {
 	leads, leadsGoOn := gate(t)
 	helpers, helpersGoOn := gate(t)
 	var h *host
@@ -371,7 +375,7 @@ func TestSixOrchestratorsThatWaitLeaveRoomForTheirHelpers(t *testing.T) {
 		return session(t, begin(3), leads, end(3, "I wait."), begin(4), end(4, "Whole."))
 	}
 	var tasks, parts []Task
-	for range 6 {
+	for range 5 { // As many as the engine runs beside a chat.
 		tasks = append(tasks, h.begin(in(t.TempDir(), "")).Task)
 	}
 	var starting sync.WaitGroup
@@ -397,7 +401,7 @@ func TestSixOrchestratorsThatWaitLeaveRoomForTheirHelpers(t *testing.T) {
 	for _, task := range tasks {
 		eventually(t, "a task is done", func() bool { return h.state(task.ID) == "completed" })
 	}
-	eventually(t, "each chat is told once", func() bool { return len(h.answers()) == 6 })
+	eventually(t, "each chat is told once", func() bool { return len(h.answers()) == 5 })
 	if _, most := h.accounts.processes(); most > 10 {
 		t.Fatalf("%d processes were open", most)
 	}
