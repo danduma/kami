@@ -64,6 +64,7 @@ type NativeExtensionScope interface {
 // NativeFactory assembles one v4 Session and Agent inside the user Host.
 type NativeFactory struct {
 	Presets             *agentpreset.Registry
+	EverydayTools       []string // see NativeLoop.SetEverydayTools
 	Preset              *agentpreset.Binding
 	PresetToolProviders map[string]NativePresetToolProvider
 	LocalToolSource     agent.ToolSource
@@ -365,6 +366,7 @@ func (f NativeFactory) publish(ctx context.Context, identity NativeRuntimeIdenti
 		return nil, fmt.Errorf("assemble native Agent loop: %w", err)
 	}
 	loop.SetReasoningEffort(f.ReasoningEffort)
+	loop.SetEverydayTools(f.EverydayTools...)
 	loop.SetSandboxModeSource(func() string { return string(permissionState().Mode) })
 	loop.SetTurnModelResolver(f.ResolveTurnModel)
 	loop.SetModelSelectionResolver(f.ResolveSelectedModel)

@@ -6,6 +6,14 @@ import (
 	"kami/internal/proactive"
 )
 
+// everydayTools are what most answers and background runs use. All others are loaded when
+// they are needed; see NativeLoop.SetEverydayTools. Keep it short.
+var everydayTools = []string{
+	"memory", "session_search", "connected_search", "connected_read", "web_search", "web_fetch", "readfile", "skill", "subagent",
+	"stay_quiet", "message_owner", "background_progress",
+	"generateimage", // The adapter names the images of a chat only for this tool.
+}
+
 func standardPresetDefinition() agentpreset.Definition {
 	return agentpreset.Definition{
 		ID: agentpreset.Standard, Name: "Standard",

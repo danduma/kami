@@ -598,6 +598,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		runtime = &hostruntime.NativeRuntime{
 			Factory: assembly.NativeFactory{
 				Presets:            presets,
+				EverydayTools:      everydayTools,
 				Presented:          remember,
 				RecallPolicySource: sim.recallPolicy,
 				RecallTurn: func(ctx context.Context, id string, turn recall.Turn) recall.Turn {

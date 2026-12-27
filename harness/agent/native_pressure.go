@@ -248,7 +248,11 @@ func (a *NativeLoop) nativeMeasuredRequestTokens(surface sessionformat.Surface) 
 	if a.prices == nil {
 		a.prices = nativePriceCache{}
 	}
-	toolTokens, err := nativeToolTokens(a.toolSpecs)
+	specs, err := a.requestTools()
+	if err != nil {
+		return 0, err
+	}
+	toolTokens, err := nativeToolTokens(specs)
 	if err != nil {
 		return 0, err
 	}

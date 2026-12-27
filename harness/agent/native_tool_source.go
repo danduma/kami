@@ -61,6 +61,7 @@ func (a *NativeLoop) refreshTools(ctx context.Context) error {
 // Publish only after every definition validates. A bad extension cannot leave
 // a partially replaced table, shadow a built-in, or cause schema I/O.
 func (a *NativeLoop) installTools(tools []Tool) error {
+	tools = a.withLoader(tools)
 	a.nativeTools.mu.Lock()
 	defer a.nativeTools.mu.Unlock()
 	byName := make(map[string]Tool, len(tools))

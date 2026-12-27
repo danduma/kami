@@ -26,6 +26,8 @@ function activity(tool: string) {
 export function activityLine(tools: ToolBlock[], results: Transcript['toolResults'], t: (key: string) => string) {
   const running = tools.filter(tool => !results[tool.callId]?.status).at(-1)
   const issues = tools.filter(tool => ['failed', 'cancelled'].includes(results[tool.callId]?.status ?? '')).length
-  const text = running ? t(activity(running.name).now) : [...new Set(tools.map(tool => t(activity(tool.name).done)))].join(' · ')
+  // Loading a tool's definition is no step of the work.
+  const steps = tools.filter(tool => tool.name !== 'load_tools')
+  const text = running ? t(activity(running.name).now) : [...new Set((steps.length ? steps : tools).map(tool => t(activity(tool.name).done)))].join(' · ')
   return { text, running: running !== undefined, issues }
 }

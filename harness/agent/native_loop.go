@@ -57,7 +57,9 @@ type NativeLoop struct {
 	baseTools                 []Tool
 	toolSource                ToolSource
 	toolInvocationSource      ToolInvocationSource
-	toolSpecs                 []ToolSpec
+	toolSpecs                 []ToolSpec // what can be called
+	sentTools                 []ToolSpec // those of them that the present step sends
+	everydayTools             []string
 	maxSteps                  int
 	maxToolCalls              int
 	maxModelCalls             int
@@ -268,7 +270,11 @@ func (a *NativeLoop) completeModel(ctx context.Context, messages []Message) (mod
 		return modeldata.AssistantMessage{}, ErrModelCallBudget
 	}
 	a.modelCalls++
-	return a.model.Complete(WithModelCaller(ctx, a.session.Header()), messages, a.toolSpecs)
+	specs, err := a.requestTools()
+	if err != nil {
+		return modeldata.AssistantMessage{}, err
+	}
+	return a.model.Complete(WithModelCaller(ctx, a.session.Header()), messages, specs)
 }
 
 // completeAttemptModel records the exact chunks delivered by a streaming
@@ -281,6 +287,10 @@ func (a *NativeLoop) completeAttemptModel(ctx context.Context, turn uint64, step
 	}
 	if a.maxModelCalls > 0 && a.modelCalls >= a.maxModelCalls {
 		return modeldata.AssistantMessage{}, ErrModelCallBudget
+	}
+	specs, err := a.requestTools()
+	if err != nil {
+		return modeldata.AssistantMessage{}, err
 	}
 	a.modelCalls++
 	accumulator := &nativeStreamAccumulator{records: make([]any, 0, 32)}
@@ -323,7 +333,7 @@ func (a *NativeLoop) completeAttemptModel(ctx context.Context, turn uint64, step
 		response.StreamRecords = accumulator.records
 		response.StreamCount = accumulator.chunks
 	}()
-	response, err = streaming.StreamChunks(WithModelCaller(ctx, a.session.Header()), messages, a.toolSpecs, recordChunk)
+	response, err = streaming.StreamChunks(WithModelCaller(ctx, a.session.Header()), messages, specs, recordChunk)
 	return
 }
 
@@ -715,6 +725,9 @@ func (a *NativeLoop) runClaimed(ctx context.Context, releaseAdmission func()) (a
 		if err = a.ensureSystem(ctx, turn, step); err != nil {
 			return "", err
 		}
+		if err = a.chooseTools(); err != nil {
+			return "", err
+		}
 		if err = a.ensureSkillCatalog(ctx); err != nil {
 			return "", err
 		}
@@ -968,6 +981,9 @@ func (a *NativeLoop) ensureSystem(ctx context.Context, turn uint64, step int) er
 	if assemblyErr != nil {
 		return assemblyErr
 	}
+	if list := a.toolList(); list != "" {
+		prompt += "\n\n" + list
+	}
 	surface, err := a.session.ModelSurface()
 	if err != nil {
 		return err
@@ -1012,7 +1028,11 @@ func (a *NativeLoop) ensureSystem(ctx context.Context, turn uint64, step int) er
 func (a *NativeLoop) logRequest(turn uint64, step int) error {
 	// Token measurement, question timeouts and conversation summaries all read
 	// the latest header, so it must follow tools that appear or leave mid-chat.
-	if a.requestLogged && slices.EqualFunc(a.loggedTools, a.toolSpecs, func(x, y ToolSpec) bool {
+	specs, err := a.requestTools()
+	if err != nil {
+		return err
+	}
+	if a.requestLogged && slices.EqualFunc(a.loggedTools, specs, func(x, y ToolSpec) bool {
 		return x.Name == y.Name && x.Description == y.Description && bytes.Equal(x.Parameters, y.Parameters)
 	}) {
 		return nil
@@ -1032,7 +1052,7 @@ func (a *NativeLoop) logRequest(turn uint64, step int) error {
 		return err
 	}
 	a.requestLogged = true
-	a.loggedTools = slices.Clone(a.toolSpecs)
+	a.loggedTools = slices.Clone(specs)
 	return nil
 }
 
@@ -1042,8 +1062,12 @@ func (a *NativeLoop) nativeRequestHeader() (map[string]any, error) {
 		config["reasoningEffort"] = a.reasoningEffort
 	}
 	header := map[string]any{"config": config}
-	if len(a.toolSpecs) > 0 {
-		tools, err := nativeCanonicalTools(a.toolSpecs)
+	specs, err := a.requestTools()
+	if err != nil {
+		return nil, err
+	}
+	if len(specs) > 0 {
+		tools, err := nativeCanonicalTools(specs)
 		if err != nil {
 			return nil, err
 		}
