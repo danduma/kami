@@ -94,6 +94,8 @@ type Connection struct {
 	Status  string    `json:"status,omitempty"`
 	Syncing bool      `json:"syncing,omitempty"`
 	Tools   int       `json:"tools,omitempty"`
+	// Until is when a token ends that Kami cannot renew.
+	Until time.Time `json:"until,omitzero"`
 	Indexed []Indexed `json:"indexed,omitempty"`
 	// Permissions compares Parts with what the service allows.
 	Permissions []Permission `json:"permissions,omitempty"`
@@ -1089,6 +1091,16 @@ func (s *Service) view(c Connection) (Connection, error) {
 	s.mu.Unlock()
 	c.Status = Connected
 	switch c.Method {
+	case Token:
+		if service, _ := accounts.Find(c.Service); service.Session != nil && service.Session.Start == nil && service.Session.Renew == nil {
+			g, err := s.grant(c.ID)
+			if err != nil {
+				return c, err
+			}
+			if c.Until = g.Expires; clock.Now().After(g.Expires) && !g.Expires.IsZero() {
+				c.Status = NeedsSignIn
+			}
+		}
 	case App:
 		g, err := s.grant(c.ID)
 		if err != nil {

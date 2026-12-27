@@ -19,6 +19,6 @@ test('tutorial selection follows interface language without provider-specific UR
 
 test('a service that Connections has is offered as a plugin only while it is installed', () => {
   const entries = ['x', 'github', 'google-workspace'].map(id => ({ pluginId: id, package: '@kami/' + id }))
-  assert.deepEqual(offered(entries, {}).map(entry => entry.pluginId), ['x'])
-  assert.deepEqual(offered(entries, { '@kami/github': {} }).map(entry => entry.pluginId), ['x', 'github'])
+  assert.deepEqual(offered(entries, {}).map(entry => entry.pluginId), [])
+  assert.deepEqual(offered(entries, { '@kami/github': {} }).map(entry => entry.pluginId), ['github'])
 })

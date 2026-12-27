@@ -8,6 +8,10 @@ export type ConnectionMethod = 'signin' | 'app' | 'token'
 export type ConnectionService = { id: string; name: string; category: string; about: string; fields?: ConnectionField[]; steps?: string[]; help?: string; sources?: { id: string; name: string }[]; methods: ConnectionMethod[]
   /** The parts that can be allowed by themselves. */
   permissions?: Permission[]
+  /** It comes from a plugin, which is installed before it is set up. */
+  plugin?: { version: string; publisher: string }; installed?: boolean
+  /** Kami can post there. */
+  posts?: boolean
   /** The service can only be read, so there is no access to choose. */
   readOnly?: boolean }
 export type ConnectionAccess = 'read' | 'ask' | 'write'
@@ -15,6 +19,8 @@ export type Connection = {
   id: string; service: string; method: ConnectionMethod | 'website'; name: string; account?: string; url?: string; values?: Record<string, string>
   access: ConnectionAccess; index: string[]; shell: boolean; error?: string; status: 'connected' | 'connecting' | 'signin' | 'failed'
   permissions?: Permission[]
+  /** When a key ends that Kami cannot renew. */
+  until?: string
   syncing?: boolean; tools?: number; indexed?: { source: string; items: number; at?: string; error?: string }[]
 }
 export type Connections = { services: ConnectionService[]; redirect: string; connections: Connection[] }
@@ -62,6 +68,8 @@ export const connectionCalls = (send: Send) => ({
   add: (input: ConnectionInput) => send<Connection>(connectors, body('POST', input)),
   update: (id: string, input: ConnectionInput) => send<Connection>(`${connectors}/${encodeURIComponent(id)}`, body('PATCH', input)),
   remove: (id: string) => send<void>(`${connectors}/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  install: (service: string) => send<void>(`${connectors}/plugins/${encodeURIComponent(service)}`, { method: 'PUT' }),
+  uninstall: (service: string) => send<void>(`${connectors}/plugins/${encodeURIComponent(service)}`, { method: 'DELETE' }),
   sync: (id: string) => send<unknown>(`${connectors}/${encodeURIComponent(id)}/sync`, body('POST')),
 })
 

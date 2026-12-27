@@ -6,13 +6,13 @@ import { localize } from '../extensions/catalog.ts'
 export type Offer = { kind: 'service'; id: string; service: ConnectionService } | { kind: 'plugin'; id: string; plugin: CatalogEntry }
 
 /** The most used first. Kami counts nobody's use, so this order is kept by hand. What is not in it follows by name. */
-const popular = ['google', 'microsoft', 'imap', 'slack', 'notion', 'github', 'x', 'dropbox', 'todoist', 'atlassian', 'spotify', 'trello', 'agent-browser', 'officecli',
+const popular = ['google', 'microsoft', 'imap', 'slack', 'notion', 'github', 'linkedin', 'x', 'instagram', 'facebook', 'dropbox', 'todoist', 'threads', 'bluesky', 'atlassian', 'spotify', 'mastodon', 'trello', 'agent-browser', 'officecli',
   'linear', 'figma', 'asana', 'airtable', 'hubspot', 'stripe', 'gitlab', 'calendly', 'clickup', 'monday', 'box', 'gemini-api', 'intercom', 'sentry', 'pop3']
 
 /** What people call a service when it is not in its name or description. */
 const known: Record<string, string> = {
   google: 'gmail mail email calendar drive docs sheets contacts workspace', microsoft: 'outlook hotmail office mail email calendar onedrive teams', imap: 'mail email icloud yahoo fastmail proton', pop3: 'mail email',
-  x: 'twitter social', atlassian: 'jira confluence', 'agent-browser': 'web browser chrome websites', officecli: 'office word excel powerpoint documents', 'gemini-api': 'google images video',
+  x: 'twitter social tweet', linkedin: 'social', instagram: 'social insta meta', facebook: 'social meta pages', threads: 'social meta', bluesky: 'social atproto', mastodon: 'social fediverse', atlassian: 'jira confluence', 'agent-browser': 'web browser chrome websites', officecli: 'office word excel powerpoint documents', 'gemini-api': 'google images video',
 }
 
 const rank = (id: string) => popular.includes(id) ? popular.indexOf(id) : popular.length
@@ -20,6 +20,11 @@ export const offers = (services: ConnectionService[], plugins: CatalogEntry[]): 
   ...services.map(service => ({ kind: 'service' as const, id: service.id, service })),
   ...plugins.map(plugin => ({ kind: 'plugin' as const, id: plugin.pluginId, plugin })),
 ].sort((a, b) => rank(a.id) - rank(b.id) || nameOf(a).localeCompare(nameOf(b)))
+
+/** Where a service comes from, for the word beside its name. */
+export const origin = (service: ConnectionService | undefined, t: (text: string, values?: Record<string, string>) => string) =>
+  service?.plugin ? t('Plugin by {name}', { name: service.plugin.publisher }) : t('Built in')
+export const uninstallWarning = 'Uninstall this plugin? Kami then also forgets the accounts that are connected with it. Nothing changes in the accounts themselves.'
 
 const nameOf = (offer: Offer) => offer.kind === 'service' ? offer.service.name : offer.plugin.name
 const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)

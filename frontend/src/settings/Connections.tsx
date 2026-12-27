@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronDown, ExternalLink, RefreshCw, Search } from 'lucide-react'
+import { Check, ChevronDown, ExternalLink, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { accessLabels, connectionsAPI, methodLabels, type Connection, type ConnectionAccess, type ConnectionField, type ConnectionInput, type ConnectionMethod, type Connections as Data, type ConnectionService } from '../api/connections'
 import { authorizationAPI, mcpAuthorizationAPI } from '../api/extensions'
 import type { TranscriptCache } from '../chat/transcriptCache'
 import { AuthorizationDialog } from '../extensions/Authorizations'
 import { offered } from '../extensions/catalog'
+import { useExtensionConfirm } from '../extensions/Dialogs'
+import { MoreMenu } from '../extensions/MoreMenu'
 import { PluginRow, usePlugins } from '../extensions/PluginRow'
 import { ExtensionFeedback } from '../extensions/shared'
 import { Logo } from '../brands/Logo'
 import { authorizationURL, useAuthorization } from '../extensions/useAuthorization'
 import { accountName, permissionHints, toggled } from '../connections/permissions'
 import { permissionText } from '../connections/permissionText'
-import { matches, offers, search } from '../connections/market'
+import { matches, offers, origin, search, uninstallWarning } from '../connections/market'
 import { useLocale } from '../locale'
 import { reason } from './reason'
 import './connections.css'
@@ -80,7 +82,7 @@ export function Connections({ userId, cache, mail = false, onAll }: { userId: st
   const { data, failed, reload } = usePolled(useCallback((signal: AbortSignal) => api.list(signal), [api]))
   const authorization = useAuthorization(useMemo(() => authorizationAPI(userId), [userId]), cache)
   const [open, setOpen] = useState<string>(), [adding, setAdding] = useState<string>(), [query, setQuery] = useState('')
-  const plugins = usePlugins(userId, cache), view = plugins.view
+  const plugins = usePlugins(userId, cache), view = plugins.view, installing = useChange(reload)
   // An unfinished sign-in is continued, because only one can run for each account.
   const signIn = (id: string) => {
     const entry = authorization.entries.find(entry => entry.key === 'connector/' + id)
@@ -98,7 +100,9 @@ export function Connections({ userId, cache, mail = false, onAll }: { userId: st
   const service = (service: ConnectionService) => {
     const name = mail && mailServices[service.id] || t(service.name)
     return <li className="provider-row" key={service.id}>
-      <Row title={name} tag={mail ? undefined : t('Built in')} text={t(service.about)} icon={<Logo id={service.id} mail={mail} />} expanded={adding === service.id} label={t('Set up {name}', { name })} action={t('Set up')} onToggle={() => setAdding(adding === service.id ? undefined : service.id)} />
+      <Row title={name} tag={mail ? undefined : origin(service, t)} text={t(service.about)} icon={<Logo id={service.id} mail={mail} />} expanded={adding === service.id} label={t('Set up {name}', { name })} action={t('Set up')} onToggle={() => setAdding(adding === service.id ? undefined : service.id)}
+        install={service.plugin && !service.installed ? () => { setAdding(service.id); void installing.change(() => api.install(service.id)) } : undefined}
+        menu={service.plugin && <Uninstall name={name} busy={installing.busy} onUninstall={() => { setAdding(undefined); void installing.change(() => api.uninstall(service.id)) }} />} />
       {adding === service.id && <AddService user={userId} service={service} redirect={data!.redirect} reload={reload} onAdded={connection => {
         setAdding(undefined); setOpen(connection.method === 'signin' ? connection.id : undefined)
         if (connection.method === 'app') signIn(connection.id)
@@ -114,6 +118,7 @@ export function Connections({ userId, cache, mail = false, onAll }: { userId: st
       <p className="model-muted">{t(mail ? 'Choose where your mail is. Kami can then search it, and only reads it unless you allow more.' : 'Connect your accounts, or install a plugin for more. Kami keeps a private copy of the accounts you connect so it can search them, and uses each one only as you allow here.')}</p>
     </div>
     {failed && <p className="account-error" role="alert">{t('Could not load connections.')}</p>}
+    {installing.error && <p className="account-error" role="alert">{installing.error}</p>}
     {authorization.error && !authorization.attempt && <p className="account-error" role="alert">{t(authorization.error)}</p>}
     {!mail && <>
       <label className="connector-search"><Search size={16} aria-hidden="true" /><input type="search" aria-label={t('Search connectors')} placeholder={t('Search connectors')} value={query} onChange={event => setQuery(event.target.value)} /></label>
@@ -146,15 +151,24 @@ export function Connections({ userId, cache, mail = false, onAll }: { userId: st
   </div>
 }
 
-/** `icon` is the service's logo, which people look for before its name. `tag` says where it comes from. */
-export function Row({ title, tag, text, icon, expanded, label, action, onToggle, children }: { title: string; tag?: string; text: ReactNode; icon?: ReactNode; expanded: boolean; label: string; action: string; onToggle: () => void; children?: ReactNode }) {
+/** `icon` is the service's logo, which people look for before its name. `tag` says where it comes from.
+ *  With `install` the row offers only that. `menu` stands at its end. */
+export function Row({ title, tag, text, icon, expanded, label, action, onToggle, install, menu, children }: { title: string; tag?: string; text: ReactNode; icon?: ReactNode; expanded: boolean; label: string; action: string; onToggle: () => void; install?: () => void; menu?: ReactNode; children?: ReactNode }) {
+  const { t } = useLocale()
   const identity = <div className="provider-row-identity">{tag ? <div className="provider-row-name"><h3>{title}</h3><span className="connector-origin">{tag}</span></div> : <h3>{title}</h3>}<p>{text}</p></div>
   return <div className="provider-row-main">
     {icon ? <div className="provider-row-lead"><span className="provider-row-logo">{icon}</span>{identity}</div> : identity}
     <div className="provider-row-actions">{children}
-      <button type="button" className="provider-edit" aria-label={label} aria-expanded={expanded} onClick={onToggle}>{action} <ChevronDown size={15} aria-hidden="true" /></button>
+      {install ? <button type="button" className="model-secondary" aria-label={t('Install {name}', { name: title })} onClick={install}><Plus size={14} aria-hidden="true" /> {t('Install')}</button>
+        : <><button type="button" className="provider-edit" aria-label={label} aria-expanded={expanded} onClick={onToggle}>{action} <ChevronDown size={15} aria-hidden="true" /></button>{menu}</>}
     </div>
   </div>
+}
+
+/** What the three dots of a service from a plugin offer. */
+function Uninstall({ name, busy, onUninstall }: { name: string; busy: boolean; onUninstall: () => void }) {
+  const { t } = useLocale(), confirm = useExtensionConfirm()
+  return <MoreMenu title={name} disabled={busy}><button role="menuitem" className="danger" onClick={() => { void confirm(uninstallWarning).then(sure => { if (sure) onUninstall() }) }}><Trash2 size={16} />{t('Uninstall')}</button></MoreMenu>
 }
 
 function Account({ user, data, connection, expanded, onToggle, onSignIn, signingIn, reload }: { user: string; data: Data; connection: Connection; expanded: boolean; onToggle: () => void; onSignIn: () => void; signingIn: boolean; reload: () => void }) {
@@ -169,13 +183,15 @@ function Account({ user, data, connection, expanded, onToggle, onSignIn, signing
   const status = connection.status === 'signin' ? t('Sign-in needed') : connection.status === 'failed' ? t('Needs attention') : connection.status === 'connecting' ? t('Connecting…')
     : connection.syncing ? t('Reading your account…') : connection.method === 'signin' ? t('Connected') + ' · ' + t('{count} tools', { count: number(connection.tools ?? 0) })
     : connection.index.length ? t('Connected') + ' · ' + t('{count} items searchable', { count: number(items) }) : t('Connected')
+  const until = connection.until && connection.status === 'connected' ? ' · ' + t('Works until {date}', { date: new Date(connection.until).toLocaleDateString(language, { dateStyle: 'medium' }) }) : ''
   // The service's own page asks for permission, and the Host notices the result.
   const browse = () => change(async () => { setLink(authorizationURL((await mcpAuthorizationAPI(user).start(connection.id)).url)) })
   useEffect(() => { if (connection.status === 'connected') setLink(undefined) }, [connection.status])
   return <li className="provider-row">
-    <Row title={name} tag={t('Built in')} text={<>{connection.account && <>{connection.account} · </>}{status}</>} icon={<Logo id={connection.service === 'custom' ? 'mcp' : connection.service} />} expanded={expanded} label={t('Edit {name}', { name })} action={t('Edit')} onToggle={onToggle}>
+    <Row title={name} tag={origin(service, t)} text={<>{connection.account && <>{connection.account} · </>}{status}{until}</>} icon={<Logo id={connection.service === 'custom' ? 'mcp' : connection.service} />} expanded={expanded} label={t('Edit {name}', { name })} action={t('Edit')} onToggle={onToggle}
+      menu={service?.plugin && <Uninstall name={name} busy={busy} onUninstall={() => { void change(() => api.uninstall(service.id)) }} />}>
       {connection.status === 'connected' && <Check size={15} className="connection-ok" aria-hidden="true" />}
-      {connection.status === 'signin' && !link && <button type="button" className="model-secondary" disabled={busy || signingIn} onClick={connection.method === 'app' ? onSignIn : () => { void browse() }}>{t('Sign in')}</button>}
+      {connection.status === 'signin' && connection.method !== 'token' && !link && <button type="button" className="model-secondary" disabled={busy || signingIn} onClick={connection.method === 'app' ? onSignIn : () => { void browse() }}>{t('Sign in')}</button>}
       {link && <a className="model-secondary" href={link} target="_blank" rel="noopener noreferrer">{t('Continue in browser')}<ExternalLink size={14} /></a>}
     </Row>
     {connection.error && <p className="account-error" role="alert">{connection.error === 'Sign in again to allow what you chose.' ? permissionText(language, connection.error) : t(connection.error)}</p>}
@@ -203,7 +219,7 @@ function Account({ user, data, connection, expanded, onToggle, onSignIn, signing
       </div>}
       {connection.method === 'token' && !service?.readOnly && <div className="connection-checks"><label><input type="checkbox" checked={connection.shell} onChange={() => { void update({ shell: !connection.shell }) }} />
         <span>{t('Share with command-line tools')}<small>{t('Gives the token to commands Kami runs, so skills made for OpenClaw or Hermes work. Commands can then use it without asking you.')}</small></span></label></div>}
-      {service && connection.method !== 'signin' && <details><summary>{t('Replace the credentials')}</summary>
+      {service && connection.method !== 'signin' && <details open={connection.method === 'token' && connection.status === 'signin' || undefined}><summary>{t('Replace the credentials')}</summary>
         <form onSubmit={event => { event.preventDefault(); void update({ values }).then(saved => { if (saved) setValues({}) }) }}>
           <Fields fields={(service.fields ?? []).map(field => field.secret ? { ...field, placeholder: t('Leave blank to keep the saved key'), optional: true } : { ...field, default: connection.values?.[field.id] || field.default })} values={values} onChange={setValues} />
           <button type="submit" className="model-secondary" disabled={!Object.values(values).some(value => value.trim())}>{t('Save')}</button>
@@ -235,7 +251,7 @@ function AddService({ user, service, redirect, reload, onAdded }: { user: string
   const [parts, setParts] = useState((service.permissions ?? []).slice(0, 1).map(part => part.id))
   // A key gives search. The browser sign-in needs no setup but only live tools.
   const [method, setMethod] = useState<ConnectionMethod>(service.methods[service.methods.length - 1])
-  const [values, setValues] = useState<Record<string, string>>({}), [access, setAccess] = useState<ConnectionAccess>('read')
+  const [values, setValues] = useState<Record<string, string>>({}), [access, setAccess] = useState<ConnectionAccess>(service.posts ? 'ask' : 'read')
   return <form className="model-form provider-form" onSubmit={event => {
     event.preventDefault()
     void change(async () => onAdded(await connectionsAPI(user).add(method === 'signin' ? { service: service.id, method } : { service: service.id, method, values, ...(!service.readOnly && { access }), ...(service.permissions?.length && { parts }) })))

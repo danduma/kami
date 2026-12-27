@@ -1,22 +1,22 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { StyleSheet, Text, TextInput, View } from 'react-native'
-import { Search } from 'lucide-react-native'
+import { MoreHorizontal, Search } from 'lucide-react-native'
 import { accessLabels, connectionCalls, methodLabels, type Connection, type ConnectionAccess, type ConnectionField, type ConnectionInput, type ConnectionMethod, type ConnectionService, type Connections as Data } from '../../../frontend/src/api/connectionCalls'
 import type { TranscriptCache } from '../../../frontend/src/chat/transcriptCache'
 import { permissionHints, accountName, toggled } from '../../../frontend/src/connections/permissions'
 import { permissionText } from '../../../frontend/src/connections/permissionText'
-import { matches, offers, search } from '../../../frontend/src/connections/market'
+import { matches, offers, origin, search, uninstallWarning } from '../../../frontend/src/connections/market'
 import { offered } from '../../../frontend/src/extensions/catalog'
 import { authorizationURL, useAuthorization } from '../../../frontend/src/extensions/useAuthorization'
 import type { Controller } from '../api'
 import { authorizationAPI, mcpAuthorizationAPI } from '../extensions/api'
 import { AuthorizationProgress, Authorizations, usePluginAuthorizations } from '../extensions/Authorizations'
 import { Choice } from '../extensions/Choice'
-import { PluginCard, usePlugins } from '../extensions/PluginCard'
-import { Fold, TextAction, Toggle, Toolbar } from '../extensions/shared'
+import { InstallButton, PluginCard, usePlugins } from '../extensions/PluginCard'
+import { confirmChange, Fold, TextAction, Toggle, Toolbar } from '../extensions/shared'
 import { useLocale } from '../locale'
 import { Logo } from '../Logo'
-import { Button, Field, Hint, ink, muted, s, Sheet, SheetScroll } from '../ui'
+import { Button, Field, Hint, IconButton, ink, muted, s, Sheet, SheetScroll } from '../ui'
 import { Card, Link, Remove, sender, Steps, useChange, usePolled } from './shared'
 
 type Calls = ReturnType<typeof connectionCalls>
@@ -35,6 +35,7 @@ export function Connections({ api, cache, onClose }: { api: Controller; cache: T
     const entry = authorization.entries.find(entry => entry.key === 'connector/' + connection.id)
     void (entry?.inFlight && entry.attemptId ? authorization.open(entry.attemptId) : authorization.start('connector/' + connection.id, 'browser'))
   }
+  const installing = useChange(reload)
   const [query, setQuery] = useState(''), [accountsOpen, setAccountsOpen] = useState(false)
   const plugins = usePlugins({ api, cache }), view = plugins.view, instance = view?.status.instances.find(row => row.package === open)
   const accounts = usePluginAuthorizations({ api, cache }, instance?.state === 'ready' && view?.settings.packages[instance.package]?.enabled ? [instance.id] : [])
@@ -53,6 +54,7 @@ export function Connections({ api, cache, onClose }: { api: Controller; cache: T
         <View style={c.search}><Search size={18} color={muted} />
           <TextInput value={query} onChangeText={setQuery} placeholder={t('Search connectors')} accessibilityLabel={t('Search connectors')} placeholderTextColor={muted} autoCorrect={false} autoCapitalize="none" returnKeyType="search" clearButtonMode="while-editing" style={c.query} /></View>
         <Hint error>{failed ? t('Could not load connections.') : authorization.error ? t(authorization.error) : !view && plugins.error ? t(plugins.error) : undefined}</Hint>
+        <Hint error>{installing.error}</Hint>
         {view?.catalogError && <View><Hint error>{t('The list of plugins could not be loaded.')}</Hint><TextAction label="Retry" onPress={plugins.refresh} /></View>}
         {!data && !failed && <Hint>{t('Loading connections…')}</Hint>}
         {/* The plugins are there even when the accounts cannot be read. */}
@@ -61,7 +63,9 @@ export function Connections({ api, cache, onClose }: { api: Controller; cache: T
           {installed.map(plugin)}
           <Text accessibilityRole="header" style={[s.body, { fontWeight: '600', marginTop: 10 }]}>{t('Add a connector')}</Text>
           {data && !found.length && <Hint>{t('Nothing here fits your search. A service that has an MCP server can still be connected.')}</Hint>}
-          {found.map(offer => offer.kind === 'plugin' ? plugin(offer.plugin.package) : <Card key={offer.id} title={t(offer.service.name)} tag={t('Built in')} text={t(offer.service.about)} icon={<Logo id={offer.id} />} open={open === 'add/' + offer.id} onToggle={() => toggle('add/' + offer.id)}>
+          {found.map(offer => offer.kind === 'plugin' ? plugin(offer.plugin.package) : <Card key={offer.id} title={t(offer.service.name)} tag={origin(offer.service, t)}
+            action={offer.service.plugin && <PluginAction name={t(offer.service.name)} busy={installing.busy} onUninstall={() => { setOpen(undefined); void installing.change(() => calls.uninstall(offer.id)) }}
+              onInstall={offer.service.installed ? undefined : () => { setOpen('add/' + offer.id); void installing.change(() => calls.install(offer.id)) }} />} text={t(offer.service.about)} icon={<Logo id={offer.id} />} open={open === 'add/' + offer.id} onToggle={() => toggle('add/' + offer.id)}>
             <AddService calls={calls} service={offer.service} redirect={data!.redirect} reload={reload} onAdded={connection => { setOpen(connection.method === 'signin' ? connection.id : undefined); if (connection.method === 'app') signIn(connection) }} />
           </Card>)}
           {data && (!found.length || matches(query, 'MCP server', t('MCP server'))) && <Card title={t('MCP server')} tag={t('Built in')} text={t('Any other service that has an MCP server')} icon={<Logo id="mcp" />} open={open === 'add/custom'} onToggle={() => toggle('add/custom')}><AddServer calls={calls} reload={reload} onAdded={connection => setOpen(connection.id)} /></Card>}
@@ -85,9 +89,10 @@ function Account({ api, calls, data, connection, open, onToggle, reload, signing
     : connection.index.length ? t('Connected') + ' · ' + t('{count} items searchable', { count: number(items) }) : t('Connected')
   useEffect(() => { if (connection.status === 'connected') setLink(undefined) }, [connection.status])
   const browse = () => change(async () => { setLink(authorizationURL((await mcpAuthorizationAPI(api).start(connection.id)).url)) })
-  return <Card title={connection.name} tag={t('Built in')} text={[connection.account, status].filter(Boolean).join(' · ')} icon={<Logo id={connection.service === 'custom' ? 'mcp' : connection.service} />} open={open} onToggle={onToggle} below={<>
+  const until = connection.until && connection.status === 'connected' && t('Works until {date}', { date: new Date(connection.until).toLocaleDateString(language, { dateStyle: 'medium' }) })
+  return <Card title={connection.name} tag={origin(service, t)} action={service?.plugin && <PluginAction name={connection.name} busy={busy} onUninstall={() => { void change(() => calls.uninstall(service.id)) }} />} text={[connection.account, status, until].filter(Boolean).join(' · ')} icon={<Logo id={connection.service === 'custom' ? 'mcp' : connection.service} />} open={open} onToggle={onToggle} below={<>
     <Hint error>{error || (connection.error ? connection.error === 'Sign in again to allow what you chose.' ? permissionText(language, connection.error) : t(connection.error) : undefined)}</Hint>
-    {connection.status === 'signin' && !link && <Button label={t('Sign in')} busy={busy || signingIn} onPress={connection.method === 'app' ? onSignIn : () => { void browse() }} />}
+    {connection.status === 'signin' && connection.method !== 'token' && !link && <Button label={t('Sign in')} busy={busy || signingIn} onPress={connection.method === 'app' ? onSignIn : () => { void browse() }} />}
     {link && <Link label="Continue in browser" url={link} />}
   </>}>
     {service?.readOnly ? <ReadOnlyNote /> : <Choice label="What Kami may do" value={connection.access} options={accessOptions} disabled={busy} onChange={access => { void update({ access }) }} />}
@@ -113,6 +118,17 @@ function Account({ api, calls, data, connection, open, onToggle, reload, signing
   </Card>
 }
 
+/** Beside a service from a plugin: Install, and afterwards the three dots to uninstall it. */
+function PluginAction({ name, busy, onInstall, onUninstall }: { name: string; busy: boolean; onInstall?: () => void; onUninstall: () => void }) {
+  const { t } = useLocale(), [menu, setMenu] = useState(false)
+  const uninstall = async () => { if (await confirmChange(uninstallWarning, t)) onUninstall() }
+  return <>
+    {onInstall ? <InstallButton name={name} busy={busy} onPress={onInstall} />
+      : <IconButton label={t('More options') + ': ' + name} disabled={busy} onPress={() => setMenu(true)}><MoreHorizontal size={20} color={muted} /></IconButton>}
+    {menu && <Sheet title={name} onClose={() => setMenu(false)} raised={18}>{afterClose => <SheetScroll><TextAction label="Uninstall" destructive onPress={() => afterClose(() => { void uninstall() })} /></SheetScroll>}</Sheet>}
+  </>
+}
+
 function ReadOnlyNote() {
   const { t } = useLocale()
   return <Hint>{t('Kami can only read this mail. It cannot send, change or delete any.')}</Hint>
@@ -127,7 +143,7 @@ function AddService({ calls, service, redirect, reload, onAdded }: { calls: Call
   const { t, language } = useLocale(), { busy, error, change } = useChange(reload)
   // A key gives search. The browser sign-in needs no setup but only live tools.
   const [method, setMethod] = useState<ConnectionMethod>(service.methods[service.methods.length - 1])
-  const [values, setValues] = useState<Record<string, string>>({}), [access, setAccess] = useState<ConnectionAccess>('read')
+  const [values, setValues] = useState<Record<string, string>>({}), [access, setAccess] = useState<ConnectionAccess>(service.posts ? 'ask' : 'read')
   const [parts, setParts] = useState((service.permissions ?? []).slice(0, 1).map(part => part.id))
   const missing = method !== 'signin' && (service.fields ?? []).some(field => !field.optional && !field.default && !values[field.id]?.trim())
   return <>

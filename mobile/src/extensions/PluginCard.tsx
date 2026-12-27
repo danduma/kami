@@ -18,6 +18,12 @@ export function usePlugins(props: ScreenProps) {
   return { ...managed, touched, act: (name: string, label: string, work: () => Promise<unknown>, success?: string) => { setTouched(name); return managed.run(label + ':' + name, work, success) } }
 }
 
+export function InstallButton({ name, busy, onPress }: { name: string; busy: boolean; onPress: () => void }) {
+  const { t } = useLocale()
+  return <Pressable accessibilityRole="button" accessibilityLabel={t('Install {name}', { name })} disabled={busy} onPress={onPress}
+    style={({ pressed }) => [p.install, pressed && s.pressed, busy && s.disabled]}><Text style={x.actionText}>{t('Install')}</Text></Pressable>
+}
+
 /** One plugin in the list. Without `entry` it is installed, but no longer in the catalogue or the catalogue cannot be read. */
 export function PluginCard({ api, plugins, name, entry, open, onToggle, accounts, onAccounts }: { api: ScreenProps['api']; plugins: ReturnType<typeof usePlugins>; name: string; entry?: CatalogEntry; open: boolean; onToggle: (open: boolean) => void; accounts: ReturnType<typeof usePluginAuthorizations>; onAccounts: () => void }) {
   const { t, language } = useLocale(), [menu, setMenu] = useState(false)
@@ -33,8 +39,7 @@ export function PluginCard({ api, plugins, name, entry, open, onToggle, accounts
     <Card title={title} tag={entry ? t('Plugin by {name}', { name: entry.maintainer }) : t('Plugin')} text={entry ? firstLine(entry, language) : info?.description || name} icon={<PluginIcon api={api} icon={entry?.icon} />} open={open} onToggle={() => onToggle(!open)}
       action={installing ? <ActivityIndicator accessibilityLabel={t('Installing…')} style={{ width: 44 }} color={accent} />
         : saved ? <IconButton label={t('More options') + ': ' + title} disabled={busy || preparing} onPress={() => setMenu(true)}><MoreHorizontal size={20} color={muted} /></IconButton>
-        : <Pressable accessibilityRole="button" accessibilityLabel={t('Install {name}', { name: title })} disabled={busy} onPress={() => { if (!entry) return; onToggle(true); void plugins.act(name, 'install', () => installPackage(api, entry.pluginId), 'Plugin installed.') }}
-            style={({ pressed }) => [p.install, pressed && s.pressed, busy && s.disabled]}><Text style={x.actionText}>{t('Install')}</Text></Pressable>}
+        : <InstallButton name={title} busy={busy} onPress={() => { if (!entry) return; onToggle(true); void plugins.act(name, 'install', () => installPackage(api, entry.pluginId), 'Plugin installed.') }} />}
       below={<>
         {saved && !installing && <View style={[s.row, { gap: 12 }]}><State value={actual?.state ?? (saved.enabled ? 'unavailable' : 'disabled')} />{info?.availableVersion && <Text style={s.caption}>{t('Update available')}</Text>}</View>}
         {plugins.touched === name && <Feedback error={plugins.error} notice={plugins.notice} />}
