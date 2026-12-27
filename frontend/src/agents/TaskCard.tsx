@@ -1,34 +1,42 @@
 import { memo, useEffect, useId, useRef, useState } from 'react'
-import { AppWindow, Bot, Brain, CalendarDays, ChevronRight, FileText, Globe, Image as Picture, ListChecks, Mail, Plug, Square, Terminal, type LucideIcon } from 'lucide-react'
+import { AppWindow, BookOpenText, Bot, CalendarDays, ChevronRight, CircleHelp, Clock, CloudSun, Compass, FileText, FlaskConical, Globe, Image as Picture, LoaderCircle, Mail, MapPin, MousePointerClick, PencilLine, Plug, Square, Star, Wrench, type LucideIcon } from 'lucide-react'
 import { Bit } from '../bots/Bit'
-import { useChief } from '../bots/chief'
 import type { Character } from '../bots/bits'
 import { MarkdownText } from '../chat/MarkdownText'
 import { useLocale } from '../locale'
 import { reason } from '../settings/reason'
-import type { AgentTask, AgentTaskDetail } from '../api/agentCalls'
+import type { AgentTask, AgentWorker } from '../api/agentCalls'
+import { activities, doing, taskReport, type ActivityIcon } from './activity'
 import { taskActive } from './AgentsManager'
+import { harnessIcons } from './harnessIcons'
 import { elapsed, taskFailure, taskLine, taskMinutes, taskPose, taskState, workerText } from './text'
-import { taskLog, taskResult } from './taskLog'
-import { currentStep, worded, type StepGroup, type StepIcon } from './toolSteps'
 import { useAgents, useNow, useTask, useTaskDetail, useTeam } from './useAgents'
 import './agents.css'
 
 /** What a task does now and for how long it has been at it. */
 export function TaskStatus({ task }: { task: AgentTask }) {
   const { t } = useLocale(), active = taskActive(task), now = useNow(active)
-  return <span className="agent-task-status">{taskState(task, t)}{active && task.since && <> · <time>{elapsed(now - Date.parse(task.since))}</time></>}</span>
+  const time = active && task.since && <time>{elapsed(now - Date.parse(task.since))}</time>
+  if (task.state === 'running') return <span className="agent-task-status running"><LoaderCircle size={12} className="spinner" role="img" aria-label={t('Working')} />{time}</span>
+  return <span className="agent-task-status">{taskState(task, t)}{time && <> · {time}</>}</span>
+}
+
+/** The mark of the program that does the work. Its account and model are a detail for those who look for it. */
+export function HarnessMark({ worker, size = 14 }: { worker: AgentWorker; size?: number }) {
+  const mark = harnessIcons[worker.cli], name = workerText(worker)
+  return mark ? <svg className="harness-mark" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" role="img" aria-label={name}><title>{name}</title>{mark.paths.map((path, index) => <path key={index} d={path} />)}</svg>
+    : <Bot className="harness-mark" size={size} role="img" aria-label={name} />
 }
 
 /** One task of the coding agents: one line in the chat, and everything about it on request. The owner
- *  tells Kami what should change. `said` are the words that announced it, once the answer has taken their place. */
-export const TaskCard = memo(function TaskCard({ id, said }: { id: string; said?: string }) {
+ *  tells Kami what should change. */
+export const TaskCard = memo(function TaskCard({ id }: { id: string }) {
   const { t, language } = useLocale(), manager = useAgents(), task = useTask(id), looks = useTeam(task)
   const [open, setOpen] = useState(false), [stopping, setStopping] = useState(false), [error, setError] = useState('')
   const alive = useRef(true), detail = useId(), active = !!task && taskActive(task), now = useNow(active)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   if (!task) return null
-  const failure = taskFailure(task, t, language), job = t(task.task.job), line = taskLine(task, task.step ? currentStep(task.step, t) : '', t), minutes = taskMinutes(task, now, language)
+  const failure = taskFailure(task, t, language), job = t(task.task.job), line = taskLine(task, doing(task, t), t), minutes = taskMinutes(task, now, language)
   async function stop() {
     setStopping(true); setError('')
     try { await manager!.stopTask(id) }
@@ -41,6 +49,7 @@ export const TaskCard = memo(function TaskCard({ id, said }: { id: string; said?
         <span className="agent-line-bit"><Bit look={looks[0]} state={taskPose[task.state]} size={30} still={!active} /></span>
         {active && <span className="sr-only">{job}: </span>}
         <span key={line} className="agent-line-text">{line}</span>
+        {task.agent && <HarnessMark worker={task.agent} />}
         {minutes && <time>{minutes}</time>}
         <ChevronRight size={14} aria-hidden="true" />
       </button>
@@ -50,12 +59,11 @@ export const TaskCard = memo(function TaskCard({ id, said }: { id: string; said?
     {failure && <p>{failure}</p>}
     {error && <p role="alert" className="feedback">{error}</p>}
     <div id={detail} hidden={!open}>{open && <div className="agent-detail">
-      <div className="agent-about"><strong>{task.task.description}</strong><small><TaskStatus task={task} />{task.agent && <> · {workerText(task.agent)}</>}</small></div>
-      {said && <p>{said}</p>}
+      <strong className="agent-about">{task.task.description}</strong>
       {!!task.helpers?.length && <ul className="agent-helpers" aria-label={t('Helpers')}>
         {task.helpers.map((helper, index) => <Helper key={helper.task.id} task={helper} look={looks[index + 1]} />)}
       </ul>}
-      <TaskLog id={id} />
+      <Work task={task} />
     </div>}</div>
   </section>
 })
@@ -64,40 +72,22 @@ function Helper({ task, look }: { task: AgentTask; look: Character }) {
   const { t } = useLocale(), active = taskActive(task)
   return <li title={task.task.description}>
     <Bit look={look} state={taskPose[task.state]} size={28} still={!active} />
-    <div><strong>{t(task.task.job)}</strong><TaskStatus task={task} />{active && task.step && <span className="agent-task-step">{currentStep(task.step, t)}</span>}{task.agent && <small>{workerText(task.agent)}</small>}</div>
+    <div><strong>{t(task.task.job)}{task.agent && <HarnessMark worker={task.agent} size={12} />}</strong>
+      <span className="agent-task-step">{task.state === 'running' ? <><LoaderCircle size={11} className="spinner" aria-hidden="true" />{doing(task, t)}</> : taskState(task, t)}</span></div>
   </li>
 }
 
-function TaskLog({ id }: { id: string }) {
-  const { t } = useLocale(), { called } = useChief(), detail = useTaskDetail(id)
-  if (!detail) return <p role="status" className="agent-log-empty">{t('Loading…')}</p>
-  const result = taskResult(detail.result?.content), log = worded(taskLog(detail.messages ?? [], result), t)
-  return <div className="agent-log">
-    {result && <section aria-label={t('Result')}><h4>{t('Result')}</h4><div className="markdown"><MarkdownText text={result} /></div></section>}
-    {!!detail.talk?.length && <Talk talk={detail.talk} />}
-    {log.length > 0 && <section aria-label={t('Log')}><h4>{t('Log')}</h4>{log.map((entry, index) => entry.by === 'tool' ? <Did key={index} step={entry} />
-      : <div key={index} className="markdown agent-said">{entry.by === 'kami' && <small>{called}</small>}<MarkdownText text={entry.text} /></div>)}</section>}
-    {!!detail.changed?.length && <section aria-label={t('Changed files')}><h4>{t('Changed files')}</h4><ul className="agent-files">{detail.changed.map(file => <li key={file}>{file}</li>)}</ul></section>}
-    {detail.changedError && <p className="feedback">{detail.changedError}</p>}
-    {!result && !detail.talk?.length && !log.length && <p className="agent-log-empty">{t('Nothing to show yet.')}</p>}
-  </div>
-}
-
-const stepIcons: Record<StepIcon, LucideIcon> = { agents: Bot, app: AppWindow, calendar: CalendarDays, command: Terminal, files: FileText, image: Picture, mail: Mail, memory: Brain, plan: ListChecks, service: Plug, web: Globe }
-function Did({ step: { icon, title, details, code, count } }: { step: StepGroup }) {
-  const Icon = stepIcons[icon]
-  return <div className="agent-did"><Icon size={14} aria-hidden="true" /><div>
-    <span>{title}{count && ' · ' + count}</span>
-    {details.map(detail => code ? <code key={detail}>{detail}</code> : <small key={detail}>{detail}</small>)}
-  </div></div>
-}
-
-function Talk({ talk }: { talk: NonNullable<AgentTaskDetail['talk']> }) {
-  const { t, language } = useLocale()
-  return <section aria-label={t('Messages between agents')}><h4>{t('Messages between agents')}</h4><ol className="agent-talk">
-    {talk.map((item, index) => <li key={index}>
-      <small>{t('{from} to {to}', { from: t(item.fromName), to: t(item.toName) })} · <time dateTime={item.at}>{new Date(item.at).toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' })}</time>{item.state === 'failed' && <> · {t('Not delivered')}</>}</small>
-      <div>{item.text}</div>
-    </li>)}
-  </ol></section>
+const icons: Record<ActivityIcon, LucideIcon> = { agents: Bot, app: AppWindow, browser: MousePointerClick, calendar: CalendarDays, edit: PencilLine, files: FileText, image: Picture, mail: Mail, map: MapPin, place: Compass, question: CircleHelp, reviews: Star, service: Plug, test: FlaskConical, thinking: Bot, time: Clock, tools: Wrench, weather: CloudSun, web: Globe }
+/** What the agent did, a line for each kind of thing. What it is at now turns. */
+function Work({ task }: { task: AgentTask }) {
+  const { t } = useLocale(), detail = useTaskDetail(task.task.id), [open, setOpen] = useState(false), place = useId()
+  const rows = activities(task, detail ?? {}, taskActive(task), t), report = taskReport(detail?.result?.content)
+  return <>
+    {rows.length > 0 && <ul className="agent-did">{rows.map(({ key, icon, text, more, now }) => {
+      const Icon = icons[icon]
+      return <li key={key} className={now ? 'now' : undefined}>{now ? <LoaderCircle size={15} className="spinner" aria-hidden="true" /> : <Icon size={15} aria-hidden="true" />}<span>{text}{more && <small> · {more}</small>}</span></li>
+    })}</ul>}
+    {report && <div className="agent-report"><button type="button" aria-expanded={open} aria-controls={place} onClick={() => setOpen(!open)}><BookOpenText size={15} aria-hidden="true" />{t('Full report')}<ChevronRight size={13} aria-hidden="true" /></button>
+      <div id={place} hidden={!open} className="markdown">{open && <MarkdownText text={report} />}</div></div>}
+  </>
 }

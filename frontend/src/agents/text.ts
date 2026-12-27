@@ -44,7 +44,7 @@ export function taskState(task: AgentTask, t: T) {
     if (task.helpers?.some(taskActive)) return t('Waiting for helpers')
     return t(task.background ? 'Waiting for a command' : 'Waiting')
   }
-  return t({ queued: 'Queued', running: 'Working', completed: 'Done', failed: 'Failed', cancelled: 'Stopped' }[task.state])
+  return t({ queued: 'Queued', running: 'Thinking', completed: 'Done', failed: 'Failed', cancelled: 'Stopped' }[task.state])
 }
 export const taskPose: Record<AgentTask['state'], BotState> = { queued: 'thinking', running: 'working', waiting: 'waiting', completed: 'done', failed: 'blocked', cancelled: 'idle' }
 
@@ -56,7 +56,7 @@ export function taskFailure({ failure }: AgentTask, t: T, language: string) {
 }
 export const workerText = (worker: AgentWorker) => [...new Set([cliNames[worker.cli] ?? worker.cli, worker.name]), [worker.model, worker.effort].filter(Boolean).join(' ')].filter(Boolean).join(' · ')
 
-/** One line for a task: the step while it works, and its job when it is over. */
+/** One line for a task: what it is at while it works, and its job when it is over. */
 export function taskLine(task: AgentTask, step: string, t: T) {
   if (taskActive(task)) return task.state === 'running' && step || taskState(task, t)
   return [t(task.task.job), task.state !== 'completed' && taskState(task, t)].filter(Boolean).join(' · ')

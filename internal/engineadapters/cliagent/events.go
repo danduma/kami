@@ -1,8 +1,10 @@
 package cliagent
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -172,6 +174,7 @@ func (s *session) event(ev driver.Event) {
 			s.atTool = s.atTool || s.data.Forgetting
 		} else {
 			delete(s.tools, ev.ToolID)
+			s.data.Found += foundOnWeb(ev)
 		}
 		for _, r := range s.data.Runs {
 			if !r.State.Terminal() && r.Sent && r.Turn == ev.TurnID {
@@ -232,6 +235,19 @@ func noteTool(list []string, label, text string, again bool) []string {
 		}
 	}
 	return append(list, label+text)
+}
+
+var (
+	webSearch = regexp.MustCompile(`(?i)(^|[._])web_?search$`)
+	webResult = regexp.MustCompile(`"url"\s*:\s*"https?://|(?m)^(?:URL|url): *https?://`)
+)
+
+// foundOnWeb counts what a web search returned. Codex does not tell.
+func foundOnWeb(ev driver.Event) int {
+	if !webSearch.MatchString(ev.Label) || ev.Outcome == driver.Failed {
+		return 0
+	}
+	return len(webResult.FindAllStringIndex(cmp.Or(ev.Whole, ev.Text), -1))
 }
 
 // unproven counts the messages that were sent and whose turn has not begun. One that

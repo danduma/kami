@@ -15,10 +15,10 @@ const main = '11111111-1111-4111-8111-111111111111', other = '22222222-2222-4222
 /** What Kami tells an agent, as the Host's record of the task has it. */
 const told = text => `User: New external conversation messages:\n\n[task:x at 2026-12-26T10:00:00Z] Author: {"kind":"user","label":"Kami"}\n${text}\n`
 
-/** Tools as the Host's record has them, with their arguments as JSON that can be cut. */
-const mail = (path, query) => 'Tool: kami.connected_api ' + JSON.stringify({ connection: 'google', method: 'GET', url: 'https://gmail.googleapis.com/gmail/v1/users/me/' + path, query })
-const did = ['Tool: webSearch train fares Geneva', mail('messages', { q: 'in:sent {"Ana Prado" "Ana P."}', maxResults: '10' }), mail('messages', { q: 'from:rail.example after:2026/11/01' }).slice(0, -6) + '…',
-  mail('threads/18e5a', { format: 'full' }), mail('threads/18e5b', { format: 'full' }), 'Tool: shell npm run fares -- --to Geneva']
+/** The tools of an agent as the Host lists them, with arguments that can be cut. */
+const mail = (path, query) => 'kami.connected_api: ' + JSON.stringify({ connection: 'google', method: 'GET', url: 'https://gmail.googleapis.com/gmail/v1/users/me/' + path, query })
+const did = ['webSearch: train fares Geneva', 'webSearch: site:trainline.example Geneva', mail('messages', { q: 'in:sent {"Ana Prado" "Ana P."}', maxResults: '10' }), mail('messages', { q: 'from:rail.example after:2026/11/01' }).slice(0, -6) + '…',
+  mail('threads/18e5a', { format: 'full' }), 'shell: npm run fares -- --to Geneva', 'webSearch: https://www.rail.example/geneva']
 
 /** A Host with one owner. It answers as docs/api.md says, and does in the chat what Kami would. */
 function fakeHost() {
@@ -55,10 +55,10 @@ function fakeHost() {
   /** Kami, as far as this journey needs it. */
   function hear(chat, text) {
     if (/two things/.test(text)) say(chat, 'Ask me anything meanwhile.', [
-      { name: 'subagent', run: () => start('Researcher', 'Compare train fares to Lyon', 'Searching the web', { helpers: [{ task: { id: 'helper-1', job: 'Data analyst', description: 'Sort the fares', lead: 'x', workspace: '/w', createdAt: new Date().toISOString() }, agent: { ...agent, account: accounts[1].account.id, name: 'Codex 2' }, state: 'running', step: 'Reading a table', since: new Date().toISOString() }] }) },
-      { name: 'subagent', run: () => start('Writer of the trip plan', 'Write a plan for the weekend', 'Writing plan.md', { since: new Date(Date.now() - 130_000).toISOString() }) },
+      { name: 'subagent', run: () => start('Researcher', 'Compare train fares to Lyon', 'webSearch: train fares Lyon', { helpers: [{ task: { id: 'helper-1', job: 'Data analyst', description: 'Sort the fares', lead: 'x', workspace: '/w', createdAt: new Date().toISOString() }, agent: { ...agent, account: accounts[1].account.id, name: 'Codex 2' }, state: 'running', step: 'Read: fares.csv', since: new Date().toISOString() }] }) },
+      { name: 'subagent', run: () => start('Writer of the trip plan', 'Write a plan for the weekend', 'Write: plan.md', { since: new Date(Date.now() - 130_000).toISOString() }) },
     ], 'I’ll look into both.')
-    else if (/Geneva/.test(text)) { update('Researcher', { step: 'Searching fares to Geneva', messages: [told('Compare train fares to Lyon'), 'Assistant: I am starting.', 'User: Updated instructions from Kami:\nYou lead a task.\n\n' + told('Look at Geneva instead.').slice(6), 'Assistant: Now I look at Geneva.', ...did] }, 'progress'); say(chat, 'I told the researcher.') }
+    else if (/Geneva/.test(text)) { update('Researcher', { step: did.at(-1), steps: did, messages: [told('Compare train fares to Lyon'), 'Assistant: I am starting.', 'User: Updated instructions from Kami:\nYou lead a task.\n\n' + told('Look at Geneva instead.').slice(6), 'Assistant: Now I look at Geneva.'] }, 'progress'); say(chat, 'I told the researcher.') }
     else if (/Claude again/.test(text)) say(chat, 'Please sign in again.', [{ name: 'agent_account', run: () => {
       const account = accounts.find(item => item.account.id === 'claude-1')
       account.signIn = { id: 'chat-attempt-3', cli: 'claude', accountId: 'claude-1', state: 'waiting', url: 'https://claude.example/third', needsCode: true, askedAt: new Date().toISOString() }
@@ -99,7 +99,7 @@ function fakeHost() {
       }
       if (at.endsWith('/questions/ask-1/answer')) {
         questions([]); asked++
-        update('Writer of the trip plan', { state: 'running', questions: undefined, step: 'Writing for ' + body.answers[0].selected[0] }, 'progress')
+        update('Writer of the trip plan', { state: 'running', questions: undefined, step: 'webSearch: weather forecast on ' + body.answers[0].selected[0] }, 'progress')
         return {}
       }
       if (at.endsWith('/questions/permit-1/answer')) { questions([]); return {} }
@@ -131,7 +131,7 @@ function fakeHost() {
       if (method === 'PATCH') { Object.assign(account.account, body); tell('agent.account.changed', { cli: 'codex', accountId: id }) }
       return account
     }
-    if (at === '/v1/agents/tasks') return { ...version(), tasks: tasks.map(({ messages, result, talk, ...status }) => status) }
+    if (at === '/v1/agents/tasks') return { ...version(), tasks: tasks.map(({ messages, steps, result, talk, ...status }) => status) }
     if (kind === 'tasks') {
       const task = tasks.find(item => item.task.id === id)
       if (action === 'stop') { update(task.task.job, { state: 'cancelled', step: undefined, helpers: undefined }, 'cancelled'); return {} }
@@ -220,11 +220,11 @@ async function run(browser, port, host, width, shots) {
     const card = job => page.getByRole('region', { name: job, exact: true })
     await say('Please do two things for my trip')
     const research = card('Researcher'), plan = card('Writer of the trip plan')
-    await research.getByText('Searching the web').waitFor(); await plan.getByText('Writing plan.md').waitFor()
+    await research.getByText('Searching the web').waitFor(); await plan.getByText('Changing files').waitFor()
     assert.equal(await page.locator('.agent-task').count(), 2)
     await plan.getByText('2 min').waitFor()
     const order = (...texts) => settled(async () => { const all = await page.locator('.transcript').innerText(), places = texts.map(text => all.indexOf(text)); return places.every((place, i) => place >= 0 && (!i || place > places[i - 1])) }, texts + ' in this order')
-    await order('I’ll look into both.', 'Searching the web', 'Writing plan.md', 'Ask me anything meanwhile.')
+    await order('I’ll look into both.', 'Searching the web', 'Changing files', 'Ask me anything meanwhile.')
     assert.doesNotMatch(await page.locator('.transcript').innerText(), /Codex|Data analyst|Show the/)
     const firstWords = page.locator('.message-fold')
     assert.equal(await firstWords.getAttribute('data-folded'), 'false')
@@ -233,15 +233,16 @@ async function run(browser, port, host, width, shots) {
 
     // The Host tells of no step, so an open page finds out by itself.
     await say('Let the researcher look at Geneva instead')
-    await research.getByText('Searching fares to Geneva').waitFor()
+    await research.getByText('Looking on rail.example').waitFor()
     const details = where => where.locator('.agent-line-main').click()
-    await details(research); await research.getByText('Now I look at Geneva.').waitFor()
-    await research.getByText('Data analyst').waitFor(); await research.getByText('Codex · gpt-5-codex high').waitFor()
-    for (const text of ['Searched the web', 'Searched Gmail', 'in:sent "Ana Prado" / "Ana P."', 'Read emails · 2', 'npm run fares -- --to Geneva']) await research.getByText(text, { exact: true }).waitFor()
-    assert.doesNotMatch(await research.innerText(), /connected_api|[{}]|"method"/)
-    await research.getByText('Look at Geneva instead.').waitFor()
-    assert.doesNotMatch(await research.innerText(), /New external|Author:|User:|Assistant:|Updated instructions/)
-    await fits('the log'); await shot('log')
+    assert.equal(await research.getByRole('img', { name: 'Codex · gpt-5-codex high' }).count(), 1) // A mark, and no line of its own.
+    await details(research); await research.getByText('Compare train fares to Lyon').waitFor()
+    await research.getByText('Data analyst').waitFor(); await research.getByText('Reading files').waitFor()
+    await settled(async () => (await research.locator('.agent-did > li').allInnerTexts()).join('|') === 'Searched the web · 2 searches|Looking on trainline.example, rail.example|Looked through your mail|Used tools', 'the work in a few lines')
+    assert.equal(await research.locator('.agent-did .spinner').count(), 1)
+    // What Kami wrote to the agent, its own notes and its commands are not for the owner.
+    assert.doesNotMatch(await research.innerText(), /connected_api|[{}]|npm run|Ana Prado|Look at Geneva|Now I look|I am starting|User:|Assistant:|\bLog\b|\bWorking\b/)
+    await fits('the work'); await shot('work')
 
     // The question waits in the chat, on the bell and in the list of chats, wherever the owner is.
     const chats = async name => { if (await page.locator('.sidebar.drawer-open').count() === 0) await button(width > 760 ? 'Chats' : 'Open chats').first().click(); await page.locator('.chat-link', { hasText: name }).click() }
@@ -255,7 +256,7 @@ async function run(browser, port, host, width, shots) {
     const question = page.locator('[data-request="ask-1"]')
     await settled(() => question.evaluate(item => item.contains(document.activeElement)), 'focus on the question')
     await question.getByText('Friday').click(); await button('Send answer', question).click()
-    await plan.getByText('Writing for Friday').waitFor(); assert.equal(host.asked(), 1)
+    await plan.getByText('Checking the weather').waitFor(); assert.equal(host.asked(), 1)
     await quiet()
 
     // To another chat and back, then a reload. Both still run.
@@ -264,10 +265,10 @@ async function run(browser, port, host, width, shots) {
     await page.locator('.chat-row', { hasText: 'Kami' }).getByText('Answer needed').waitFor(); await shot('chats')
     await page.locator('.chat-link', { hasText: 'Garden' }).click(); await page.getByText('The roses are fine.').waitFor()
     await button('Working now: 2').click(); await page.getByRole('region', { name: 'Working now' }).getByRole('button', { name: /Researcher/ }).click()
-    await research.getByText('Searching fares to Geneva').waitFor()
+    await research.getByText('Looking on rail.example').waitFor()
     await question.getByText('Friday').click(); await button('Send answer', question).click()
     await page.reload()
-    await research.getByText('Searching fares to Geneva').waitFor(); await plan.getByText('Writing for Friday').waitFor()
+    await research.getByText('Looking on rail.example').waitFor(); await plan.getByText('Checking the weather').waitFor()
     // Still in place: the later messages come after the cards.
     assert.ok(await page.evaluate(() => { const card = document.querySelector('.agent-task'), text = [...document.querySelectorAll('.message')].find(item => item.textContent.includes('I told the researcher.')); return Boolean(card.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING) }))
 
@@ -311,19 +312,20 @@ async function run(browser, port, host, width, shots) {
     await button('Stop them and remove').waitFor(); await button('Cancel').click()
     await button(/Back/).click(); await page.goto(`http://127.0.0.1:${port}/`)
 
-    // Stop one; the other finishes, and its result and the messages of its agents open in the card.
+    // Stop one; the other finishes, and its report opens in the card.
     await button('Stop', research).click(); await research.getByText('Researcher · Stopped').waitFor()
     assert.equal(await button('Stop', research).count(), 0)
     await button('Working now: 1').waitFor()
     host.update('Writer of the trip plan', { state: 'completed', step: undefined, result: { id: 'r', content: [{ type: 'text', text: 'Leave on **Friday** at 9.' }] }, messages: [told('Write a plan for the weekend'), 'Tool: Write plan.md', 'Assistant: Leave on **Friday** at 9.'], talk: [{ at: new Date().toISOString(), kind: 'message', from: 'a', fromName: 'Researcher', to: 'b', toName: 'Writer', text: 'The fare is 40 euros.', state: 'delivered' }] }, 'completed')
-    // Its line says no more than who did it. With the answer below, the first words are only in the details.
+    // Its line says no more than who did it. With the answer below, the first words are gone.
     await plan.getByText('Writer of the trip plan', { exact: true }).waitFor()
     host.say('Take the early train on Friday.'); await page.getByText('Take the early train on Friday.').waitFor()
     await settled(async () => await firstWords.evaluate(item => item.getBoundingClientRect().height) === 0, 'the first words fold away')
     await fits('the answer'); await shot('answer')
-    await details(research); await research.getByText('I’ll look into both.').waitFor(); await details(research)
-    await details(plan)
-    await plan.getByText('Leave on Friday at 9.').waitFor(); await plan.getByText('The fare is 40 euros.').waitFor()
+    await details(plan); await button('Full report', plan).waitFor()
+    assert.equal(await page.getByText('Leave on Friday at 9.').count(), 0)
+    await button('Full report', plan).click(); await plan.getByText('Leave on Friday at 9.').waitFor()
+    assert.equal(await page.getByText('The fare is 40 euros.').count(), 0)
     assert.equal(await page.getByText('Leave on Friday at 9.').count(), 1)
     assert.equal(await page.getByRole('button', { name: /^Working now/ }).count(), 0)
     await fits('the result'); await shot('result')

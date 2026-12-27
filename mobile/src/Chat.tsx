@@ -471,7 +471,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const work = useChatWork(id, replies, state.toolResults, turn)
   // An agent stands where Kami called it, between what was said before and the answer.
   const inlineAnchors = useMemo(() => new Set([...anchors, ...work.at.keys()]), [anchors, work])
-  const renderInline = useCallback((after: string) => [...(work.at.get(after) ?? []).map(task => <TaskCard key={task} inside id={task} said={work.said.get(task)} />), ...renderBrowsers(after)], [work, renderBrowsers])
+  const renderInline = useCallback((after: string) => [...(work.at.get(after) ?? []).map(task => <TaskCard key={task} inside id={task} />), ...renderBrowsers(after)], [work, renderBrowsers])
   // Only what comes while the chat is open moves in, and only at its end: older pages are simply there.
   const settled = useRef(false)
   useEffect(() => { if (!loading) settled.current = true }, [loading])

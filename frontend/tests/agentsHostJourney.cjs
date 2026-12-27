@@ -86,25 +86,24 @@ async function run(browser, host, width, shots) {
     await page.goto(host.address + '/')
     await say('Please do two things for my trip')
     const research = card('Researcher'), plan = card('Trip planner')
-    await research.getByText('Trains to Lyon').waitFor(); await plan.getByText('plan.md').waitFor()
+    await research.getByText('Searching the web').waitFor(); await plan.getByText('Changing files').waitFor()
     await page.getByText('Two agents are on it.').waitFor()
     assert.equal(await page.locator('.agent-task').count(), 2)
     await tool('Researcher', 'start_helper', { name: 'Sorter', job: 'Data analyst', prompt: 'Sort the fares.' })
-    await unfold(research); await research.getByText('Data analyst').waitFor(); await research.getByText('sort fares.csv').waitFor(); await unfold(research)
+    await unfold(research); await research.getByText('Data analyst').waitFor(); await research.locator('.agent-helpers').getByText('Using tools').waitFor(); await unfold(research)
     await button('Working now: 2').waitFor(); await fits('the chat'); await shot('tasks')
 
     // Telling Kami changes one of them. The Host saves the chat often meanwhile, which is nothing new for the bell.
     await page.waitForTimeout(500)
     const before = waitingReads
     await say('Let the researcher look at Geneva instead')
-    await research.getByText('Trains to Geneva').waitFor(); await page.getByText('I told the researcher.').waitFor()
+    await page.getByText('I told the researcher.').waitFor()
     await page.waitForTimeout(500)
     assert.equal(waitingReads - before, 0, 'reads of what waits, although nothing new waits')
     await tool('Researcher', 'send_message', { to: 'Sorter', message: 'Only the cheap ones.' })
-    await unfold(research); await research.getByText('Now I look at Geneva.').waitFor()
-    await research.getByText('Look at Geneva instead.').waitFor(); await research.getByText('Only the cheap ones.').waitFor()
-    assert.doesNotMatch(await research.innerText(), /New external|Author:|User:|Assistant:|Updated instructions/)
-    await fits('the log'); await shot('log')
+    await unfold(research); await research.getByText('· 2 searches').waitFor() // The Host tells of every step.
+    assert.doesNotMatch(await research.innerText(), /New external|Author:|User:|Assistant:|Updated instructions|Look at Geneva|Now I look|Only the cheap|Trains to/)
+    await fits('the work'); await shot('work')
 
     // The other one asks, while the owner is elsewhere.
     const chat = async id => { await page.goto(host.address + '/chat/' + id) }
@@ -116,7 +115,7 @@ async function run(browser, host, width, shots) {
     const question = page.locator('.workspace form[data-request]')
     await settled(() => question.evaluate(item => item.contains(document.activeElement)), 'focus on the question')
     await question.getByText('Friday').click(); await button('Send answer', question).click()
-    await plan.getByText('departure.md').waitFor(); await quiet()
+    await plan.getByText('Changing files').waitFor(); await quiet()
 
     // A second question, another chat and back, then a reload. Both still run.
     await tool('Trip planner', 'ask_kami', { question: 'Which day do you return?' })
@@ -126,9 +125,9 @@ async function run(browser, host, width, shots) {
     await page.locator('.chat-link', { hasText: 'Garden' }).click(); await page.getByText('The roses are fine.').waitFor()
     await button('Working now: 2').click(); await page.getByRole('region', { name: 'Working now' }).getByRole('button', { name: /Researcher/ }).click()
     await question.getByText('Saturday').click(); await button('Send answer', question).click()
-    await plan.getByText('return.md').waitFor()
+    await plan.getByText('Changing files').waitFor()
     await page.reload()
-    await research.getByText('Trains to Geneva').waitFor(); await plan.getByText('return.md').waitFor()
+    await research.getByText('Searching the web').first().waitFor(); await plan.getByText('Changing files').waitFor()
     await button('Working now: 2').waitFor()
 
     // The researcher wants to delete something. It happens once, after the owner allowed it.
@@ -156,7 +155,7 @@ async function run(browser, host, width, shots) {
     await button('Working now: 1').waitFor()
     await host.act('let', { name: 'finish' })
     await plan.getByText('Trip planner', { exact: true }).waitFor(); await unfold(plan)
-    await plan.getByText('Leave on Friday at 9.').waitFor()
+    await button('Full report', plan).click(); await plan.getByText('Leave on Friday at 9.').waitFor()
     await page.getByText('The plan is ready.').waitFor()
     assert.equal(await page.getByRole('button', { name: /^Working now/ }).count(), 0)
     await fits('the result'); await shot('result')

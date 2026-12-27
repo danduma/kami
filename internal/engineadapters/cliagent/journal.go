@@ -37,6 +37,7 @@ type projection struct {
 	ContextPending bool                                `json:"contextPending,omitempty"`
 	Runs           []*run                              `json:"runs,omitempty"`
 	Transcript     []string                            `json:"transcript,omitempty"`
+	Found          int                                 `json:"found,omitempty"` // results of its web searches, as far as its CLI tells
 	Background     int                                 `json:"background,omitempty"`
 	ResetAt        time.Time                           `json:"resetAt,omitzero"`
 	Questions      map[string]enginebridge.Interaction `json:"questions,omitempty"`

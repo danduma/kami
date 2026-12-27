@@ -36,6 +36,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## LobeHub Icons
+
+Project: https://github.com/lobehub/lobe-icons
+
+The one-colour marks of the agent programs in `frontend/src/agents/harnessIcons.ts`
+come from `@lobehub/icons-static-svg` 1.107.0, Copyright (c) 2023 LobeHub, under the
+MIT License as printed above. The marks themselves are trademarks of their owners.
+
 ## DeepSeek Harness
 
 Project: https://github.com/deepseek-ai/deepseek-harness

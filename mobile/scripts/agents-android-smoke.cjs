@@ -98,8 +98,8 @@ async function run() {
     await control('signedIn', { id: 'chat-attempt' }); await find('Signed in.')
     passed('on return from the browser the code field has the keyboard, and Paste fills it')
 
-    await say('Do two things'); await find(/^Researcher, Searching the web/); await find(/^Writer of the trip plan, Writing plan.md, 2 min/); await wait(800); screenshot('task')
-    await tap(/^Researcher, Searching the web/); await find('I am starting.'); screenshot('work'); await tap(/^Researcher, Searching the web/); await gone('I am starting.')
+    await say('Do two things'); await find(/^Researcher, Searching the web/); await find(/^Writer of the trip plan, Changing files, 2 min/); await wait(800); screenshot('task')
+    await tap(/^Researcher, Searching the web/); await find('Compare train fares to Lyon'); screenshot('work'); await tap(/^Researcher, Searching the web/); await gone('Compare train fares to Lyon')
     passed('each task is one line, which opens to the work')
     await control('finish'); await find('Researcher'); await gone('I’ll look into both.'); await wait(800); screenshot('answer')
     passed('with the answer there, only who did it is left above it')

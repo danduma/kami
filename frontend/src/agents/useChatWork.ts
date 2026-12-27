@@ -13,7 +13,7 @@ export function useChatWork(chat: string, replies: readonly Message[], results: 
     // What an earlier part of the history began is shown at the end while it runs, and stays there once somebody may be reading it.
     const last = tasks.filter(row => work.last.includes(row.id) && (row.active || shown.current.has(row.id))).map(row => row.id)
     last.forEach(id => shown.current.add(id))
-    const words = foldWords(replies, work.at, new Set(tasks.filter(row => row.active).map(row => row.id)))
-    return { tasks: work.after, at: work.at, folds: words.folds, said: words.said, signIns: signIns.after, last, count: tasks.length }
+    const folds = foldWords(replies, work.at, new Set(tasks.filter(row => row.active).map(row => row.id)))
+    return { tasks: work.after, at: work.at, folds, signIns: signIns.after, last, count: tasks.length }
   }, [tasks, accounts, replies, results, activeTurn])
 }

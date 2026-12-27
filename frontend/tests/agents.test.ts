@@ -4,7 +4,6 @@ import { AgentsManager, unfinishedSignIn } from '../src/agents/AgentsManager.ts'
 import { agentCalls, type AgentAccount, type AgentsSnapshot, type AgentSignIn, type AgentTask, type AgentTaskDetail, type AgentTaskList } from '../src/api/agentCalls.ts'
 import { accountState, elapsed, resetTime, taskLine, taskMinutes, taskState, windowName } from '../src/agents/text.ts'
 import { foldWords, placeCards } from '../src/agents/placeCards.ts'
-import { taskLog } from '../src/agents/taskLog.ts'
 import { WaitingList, type WaitingQuestion } from '../src/agents/waiting.ts'
 import { TranscriptCache } from '../src/chat/transcriptCache.ts'
 import { HostConnection } from '../src/chat/hostConnection.ts'
@@ -255,12 +254,11 @@ test('the words that announce a task fold away when the task is over and its ans
   const call = { id: 'call', type: 'tool' as const, name: 'subagent', callId: 'c' }, at = new Map([['call', ['a', 'b']]]), none = new Set<string>()
   const says = (id: string, text: string) => textMessage(id, text, 'assistant'), first = says('first', 'I’ll look through your mail.')
   const ack = { ...first, blocks: [...first.blocks, call] }, answer = says('answer', 'It is Ana.')
-  const folds = (replies: Message[], active = none) => [...foldWords(replies, at, active).folds]
+  const folds = (replies: Message[], active = none) => [...foldWords(replies, at, active)]
   assert.deepEqual(folds([ack]), [['first/0', false]])
   assert.deepEqual(folds([ack, answer], new Set(['b'])), [['first/0', false]])
   assert.deepEqual(folds([ack, textMessage('user', 'And?')]), [['first/0', false]])
   assert.deepEqual(folds([ack, answer]), [['first/0', true]])
-  assert.deepEqual([...foldWords([ack, answer], at, none).said], [['a', 'I’ll look through your mail.']])
   // The answer can be in the same reply.
   assert.deepEqual(folds([{ ...ack, blocks: [...ack.blocks, ...answer.blocks] }]), [['first/0', true]])
   // Only one short line: more can hold something that the answer does not repeat.
@@ -271,7 +269,7 @@ test('the words that announce a task fold away when the task is over and its ans
 test('a task is one line: its step and whole minutes while it works, then its job', () => {
   const t = (key: string) => key, now = Date.parse('2026-12-26T10:02:50Z'), since = '2026-12-26T10:00:00Z'
   assert.equal(taskLine(task('a'), 'Searching Gmail', t), 'Searching Gmail')
-  assert.equal(taskLine(task('a'), '', t), 'Working')
+  assert.equal(taskLine(task('a'), '', t), 'Thinking')
   assert.equal(taskLine(task('a', { state: 'waiting', questions: [{ id: 'q', kind: 'question', title: 'Which?' }] }), 'Searching Gmail', t), 'Waiting for an answer')
   assert.equal(taskLine(task('a', { state: 'completed' }), '', t), 'Researcher')
   assert.equal(taskLine(task('a', { state: 'failed' }), '', t), 'Researcher · Failed')
@@ -289,31 +287,6 @@ test('signing an existing account in again has a place in the chat, which anothe
   assert.deepEqual(places(), [['reply', ['one']]])
   manager.takeSnapshot(snapshot('a', 2, [account('one', { signIn: attempt('again', 'one', { askedAt: asked }) })]))
   assert.deepEqual(places(), [['reply', ['one']]])
-})
-
-test('the log says who wrote what, without the wrapping for the agent and without the result again', () => {
-  // As the Host records them: input.go, session.go, events.go, forget.go and recovery.go of the engine.
-  const sent = (text: string, ref = 'task:7f1c at 2026-12-26T10:00:00Z') => `User: New external conversation messages:\n\n[${ref}] Author: {"kind":"user","label":"Kami"}\n${text}\n`
-  const messages = [
-    sent('Compare fares.\n\nUser: is a word here.'), 'Assistant: I am starting.', 'Tool: Bash ls -la\nsecond line', 'Tool: Read ',
-    'User: Updated instructions from Kami:\nYou lead a task.\n\nMore notes.\n\n' + sent('Also Geneva.').slice('User: '.length),
-    'Agent Data analyst: New external conversation messages:\n\n[agent:h] Author: {"id":"h","kind":"agent","label":"Data analyst"}\n<peer-message from_agent_id="h">Sorted.</peer-message>\n',
-    'Question to Kami, id q-1: Which day?\nFriday or Saturday.',
-    sent('{"id":"q-1","answers":{"q-1":["Friday"]}}', 'question:q-1'),
-    'User: The account Work reached its quota. Kami moved this task to Home.\nContinue the same task in this folder. Earlier file changes are already in the folder; check them before repeating work.\n\nUser: New external',
-    'Assistant: Leave on **Friday**.',
-  ]
-  const log = [
-    { by: 'kami', text: 'Compare fares.\n\nUser: is a word here.' }, { by: 'agent', text: 'I am starting.' }, { by: 'tool', text: 'Bash ls -la\nsecond line' }, { by: 'tool', text: 'Read' },
-    { by: 'kami', text: 'Also Geneva.' }, { by: 'agent', text: 'Which day?\nFriday or Saturday.' }, { by: 'kami', text: 'Friday' },
-    { by: 'kami', text: 'The account Work reached its quota. Kami moved this task to Home.' },
-  ]
-  assert.deepEqual(taskLog(messages, 'Leave on **Friday**.'), log)
-  assert.deepEqual(taskLog(messages, 'Leave on **Friday**.\nA command was stopped.'), log) // The Host adds a note to the result.
-  assert.deepEqual(taskLog(messages).at(-1), { by: 'agent', text: 'Leave on **Friday**.' })
-  // The Host cuts long messages.
-  assert.deepEqual(taskLog(['Assistant: Done', 'Assistant: Long tex…'], 'Long text here'), [{ by: 'agent', text: 'Done' }])
-  assert.deepEqual(taskLog(['User: Updated instructions from Kami:\nNotes that go on…']), [])
 })
 
 test('the job decides the shape, tip and movement; a team has different colours and none has that of Kami', () => {

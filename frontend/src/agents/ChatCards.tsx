@@ -8,7 +8,7 @@ import { useChatWork } from './useChatWork'
 export function useAgentCards(chat: string, replies: readonly Message[], results: Transcript['toolResults'], activeTurn: number | null) {
   const work = useChatWork(chat, replies, results, activeTurn)
   return useMemo(() => {
-    const card = (id: string) => <TaskCard key={id} id={id} said={work.said.get(id)} />
+    const card = (id: string) => <TaskCard key={id} id={id} />
     return {
       after: (message: string): ReactNode => <>{work.signIns.get(message)?.map(id => <SignInCard key={id} account={id} />)}</>,
       inside: (message: string) => work.tasks.has(message), at: work.at, folds: work.folds, card,

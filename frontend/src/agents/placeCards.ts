@@ -25,10 +25,10 @@ export function placeCards(items: readonly Made[], replies: readonly Message[], 
 const add = (map: Map<string, string[]>, key: string, id: string) => { const ids = map.get(key); if (ids) ids.push(id); else map.set(key, [id]) }
 
 const shortWords = 220
-/** "I'll look through your mail" says nothing once the answer is there. `folds` are the texts of that kind,
- *  with whether they fold away now, and `said` keeps their words for the first task that they announced. */
+/** "I'll look through your mail" says nothing once the answer is there. These are the texts of that kind,
+ *  with whether they fold away now. */
 export function foldWords(replies: readonly Message[], at: ReadonlyMap<string, readonly string[]>, active: ReadonlySet<string>) {
-  const folds = new Map<string, boolean>(), said = new Map<string, string>()
+  const folds = new Map<string, boolean>()
   let answered = false // By something further down.
   for (let index = replies.length - 1; index >= 0; index--) {
     const { role, blocks } = replies[index]
@@ -39,11 +39,9 @@ export function foldWords(replies: readonly Message[], at: ReadonlyMap<string, r
     // More than one short line can hold something that the answer does not repeat.
     if (before.length === 1 && text.length <= shortWords && !text.includes('\n')) {
       const tasks = blocks.flatMap(block => at.get(block.id) ?? [])
-      const fold = (answered || blocks.slice(begun).some(has)) && !tasks.some(id => active.has(id))
-      folds.set(only.id, fold)
-      if (fold) said.set(tasks[0], splitReplies(text).text.trim())
+      folds.set(only.id, (answered || blocks.slice(begun).some(has)) && !tasks.some(id => active.has(id)))
     }
     answered ||= blocks.some(has)
   }
-  return { folds, said }
+  return folds
 }

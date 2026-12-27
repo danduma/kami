@@ -22,6 +22,8 @@ type View struct {
 	Helpers    []string // that still work for it
 	Untold     bool     // Notify has not accepted all news yet
 	Messages   []string // the last ones, with the names of tools
+	Steps      []string // every tool that it started, written as in RunView.Step; only with messages
+	Found      int      // results of its web searches, as far as its CLI tells
 }
 
 type RunView struct {
@@ -63,6 +65,15 @@ func (e *Engine) View(ctx context.Context, ref enginebridge.SessionRef, messages
 	slices.SortFunc(view.Questions, func(a, b enginebridge.Interaction) int { return strings.Compare(a.ID, b.ID) })
 	transcript := s.data.Transcript
 	view.Messages = slices.Clone(transcript[max(0, len(transcript)-messages):])
+	view.Found = s.data.Found
+	if messages > 0 {
+		for _, entry := range transcript {
+			if tool, is := strings.CutPrefix(entry, "Tool: "); is {
+				label, text, _ := strings.Cut(tool, " ")
+				view.Steps = append(view.Steps, label+": "+text)
+			}
+		}
+	}
 	return view, nil
 }
 

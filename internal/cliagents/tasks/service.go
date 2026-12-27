@@ -739,8 +739,12 @@ type Status struct {
 // Detail is a Status with what the agent has said and changed.
 type Detail struct {
 	Status
-	Messages []string                  `json:"messages,omitempty"`
-	Result   *enginebridge.FinalOutput `json:"result,omitempty"` // of a completed task
+	Messages []string `json:"messages,omitempty"`
+	// Steps are the tools that it used, each written as in Status.Step. The apps say them in
+	// words. Found is how many results its web searches had, as far as its CLI tells.
+	Steps  []string                  `json:"steps,omitempty"`
+	Found  int                       `json:"found,omitempty"`
+	Result *enginebridge.FinalOutput `json:"result,omitempty"` // of a completed task
 	// Changed are the files that differ in its folder. Tasks can share one, so without a
 	// worktree some may be the work of others.
 	Changed      []string `json:"changed,omitempty"`
@@ -811,6 +815,8 @@ func current(runs []cliagent.RunView) *cliagent.RunView {
 const (
 	shownMessages = 20
 	shownMessage  = 4 << 10
+	shownSteps    = 500
+	shownStep     = 400
 )
 
 // Read returns a task with its last messages, changed files and result.
@@ -834,6 +840,13 @@ func (s *Service) Read(ctx context.Context, caller, id string) (Detail, error) {
 	return detail, err
 }
 
+func shortened(text string, most int) string {
+	if len(text) <= most {
+		return text
+	}
+	return strings.ToValidUTF8(text[:most], "") + "…"
+}
+
 func (s *Service) detail(ctx context.Context, engine *cliagent.Engine, task Task) (Detail, error) {
 	status, view, err := s.status(ctx, engine, task, shownMessages)
 	if err != nil {
@@ -841,10 +854,11 @@ func (s *Service) detail(ctx context.Context, engine *cliagent.Engine, task Task
 	}
 	detail := Detail{Status: status}
 	for _, message := range view.Messages {
-		if len(message) > shownMessage {
-			message = strings.ToValidUTF8(message[:shownMessage], "") + "…"
-		}
-		detail.Messages = append(detail.Messages, message)
+		detail.Messages = append(detail.Messages, shortened(message, shownMessage))
+	}
+	detail.Found = view.Found
+	for _, step := range view.Steps[max(0, len(view.Steps)-shownSteps):] {
+		detail.Steps = append(detail.Steps, shortened(step, shownStep))
 	}
 	if run := current(view.Runs); run != nil {
 		detail.Result = run.Output

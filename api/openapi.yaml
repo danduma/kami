@@ -5689,6 +5689,8 @@ components:
       - type: object
         properties:
           messages: {type: array, items: {type: string}, description: The last messages of the agent}
+          steps: {type: array, items: {type: string}, description: 'The tools that it used, each as "tool: arguments". Long ones are cut.'}
+          found: {type: integer, description: 'How many results its web searches had, if its CLI tells'}
           result: {type: object, additionalProperties: true}
           changed: {type: array, items: {type: string}, description: Changed files in its folder. Tasks that share a folder can have changed them too.}
           changedError: {type: string}
