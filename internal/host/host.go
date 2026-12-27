@@ -1139,7 +1139,14 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	appAsk := newAppAsk(appStore, account, models)
 	jobHost := &appJobs{store: appStore, private: dshHome, node: "/usr/local/bin/node", programs: builder,
 		chat: func() string { return mainOrigin().Chat }, deliver: native.DeliverOutcome,
-		account: account, connectors: connectorService, mcp: mcpManager}
+		account: account, connectors: connectorService, mcp: mcpManager,
+		known: func(ctx context.Context, chat string) bool {
+			if meta, err := sessionmeta.Read(root, chat); err != nil || meta.OwnerScope != "personal" {
+				return false
+			}
+			_, err := findHostSession(ctx, root, chat)
+			return err == nil
+		}}
 	if sim == nil {
 		jobHost.tools = (&cliToolCatalog{source: toolSource.tools}).tools
 	}
@@ -1187,7 +1194,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	}
 	defer closeDesk() // Before the services that make the changes are closed.
 	if sim == nil {   // On the owner's computer there is no sandbox.
-		announceApps(appStore, native, jobs.Changed)
+		announceApps(appStore, native, jobs.Changed, jobHost.changed)
 		appStore.OnGrantsChanged = jobs.Replan // Not without a running service, which would hold the simulated clock.
 		stopJobs, err := jobHost.start(runCtx, jobs)
 		if err != nil {

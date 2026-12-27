@@ -49,6 +49,8 @@ type App struct {
 	Presentation *Presentation `json:"presentation,omitempty"`
 	// Warning is filled in for whoever has just published a build.
 	Warning string `json:"warning,omitempty"`
+	// WidgetPicture is a file in the project, for the same: how the build looks in a chat.
+	WidgetPicture string `json:"widgetPicture,omitempty"`
 }
 type recordSnapshot struct {
 	Revision  int64

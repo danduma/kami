@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/google/uuid"
@@ -36,7 +37,9 @@ type appJobs struct {
 	programs driver.Programs
 	tools    func(context.Context, cliagent.ToolSession) ([]agent.Tool, error)
 	// chat is where failures are reported and approvals asked, as for the app's requests.
-	chat    func() string
+	chat func() string
+	// known tells whether this is a chat of the owner, for what a page does in it.
+	known   func(ctx context.Context, chat string) bool
 	deliver func(ctx context.Context, chat, id, text string, quiet bool) error
 
 	// For the jobs of apps from the market, which get only the connections that the owner
@@ -46,7 +49,7 @@ type appJobs struct {
 	mcp        *mcpclient.Manager
 
 	mu        sync.Mutex
-	mcpScopes map[string]*mcpclient.Scope // By the session of a running job.
+	mcpScopes map[string]*mcpclient.Scope // By the session of a running job, or of a page in a chat.
 }
 
 func (j *appJobs) socket() string { return filepath.Join(j.private, "apps", "socket", "jobs.sock") }
@@ -136,7 +139,13 @@ func runForApp(ctx context.Context, environment driver.Environment, folder strin
 // kamiTools are those of a CLI task that the app's chat started. The `app` tools are left
 // out: they reach the records of every app, and a job has its own through `kami.records`.
 // An app from the market gets only what grantedTools gives.
+//
+// The page of an app gets the same. What it asks to approve belongs in the chat where the
+// owner uses it.
 func (j *appJobs) kamiTools(ctx context.Context, job apps.JobProcess) ([]agent.Tool, error) {
+	if job.Chat != "" && !j.known(ctx, job.Chat) {
+		job.Chat, job.Session = "", apps.PageSession(job.App, "")
+	}
 	market, err := marketApp(ctx, j.store, j.account, job.App)
 	if err != nil {
 		return nil, err
@@ -144,9 +153,17 @@ func (j *appJobs) kamiTools(ctx context.Context, job apps.JobProcess) ([]agent.T
 	if market {
 		return j.grantedTools(ctx, job)
 	}
+	if j.tools == nil { // In a simulation, which has no sandbox.
+		return nil, nil
+	}
+	parent, handle := j.chat(), "app-"+job.App
+	if job.Chat != "" {
+		// Of its own, because the first call of a session decides where its approvals are asked.
+		parent, handle = job.Chat, job.Session
+	}
 	available, err := j.tools(ctx, cliagent.ToolSession{
-		Token: job.Session, Session: enginebridge.SessionRef{Handle: "app-" + job.App}, FilesDir: job.Temporary,
-		Options: enginebridge.SessionOptions{Parent: j.chat(), Workspace: job.Temporary, OneOff: true},
+		Token: job.Session, Session: enginebridge.SessionRef{Handle: handle}, FilesDir: job.Temporary,
+		Options: enginebridge.SessionOptions{Parent: parent, Workspace: job.Temporary, OneOff: true},
 	})
 	return slices.DeleteFunc(available, func(tool agent.Tool) bool {
 		name := tool.Spec().Name
@@ -174,11 +191,16 @@ func (j *appJobs) grantedTools(ctx context.Context, job apps.JobProcess) ([]agen
 // to make the change.
 func (j *appJobs) grantedScope(ctx context.Context, job apps.JobProcess) (connectors.Scope, error) {
 	grants, err := j.store.Grants(ctx, job.App)
+	origin := approvals.Origin{Chat: apps.ChatOf(job.App), Task: "app-" + job.App}
+	if job.Chat != "" {
+		origin = approvals.Origin{Chat: job.Chat, Task: job.Session}
+	}
 	return connectors.Scope{Connections: grants.Connections, ReadOnly: !grants.AllowConnectionWrites, Unattended: true, AskFirst: true, MarketApp: true,
-		Origin: approvals.Origin{Chat: apps.ChatOf(job.App), Task: "app-" + job.App}, Workspace: job.Temporary}, err
+		Origin: origin, Workspace: job.Temporary}, err
 }
 
-// serverScope is one for the whole run, because it remembers which tools were loaded.
+// serverScope is one for the whole run, or for a page in a chat, because it remembers which
+// tools were loaded.
 func (j *appJobs) serverScope(job apps.JobProcess) *mcpclient.Scope {
 	j.mu.Lock()
 	defer j.mu.Unlock()
@@ -223,6 +245,21 @@ func (j *appJobs) closeScope(session string) {
 	}
 }
 
+// changed forgets what the pages of a deleted app had loaded.
+func (j *appJobs) changed(change apps.Change) {
+	if !change.Deleted {
+		return
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	for session, scope := range j.mcpScopes {
+		if strings.HasPrefix(session, apps.PageSession(change.App, "")) {
+			scope.Close()
+			delete(j.mcpScopes, session)
+		}
+	}
+}
+
 func (j *appJobs) report(ctx context.Context, failure apps.JobFailure) error {
 	app, err := j.store.Get(ctx, failure.App)
 	if err != nil {
@@ -233,10 +270,13 @@ func (j *appJobs) report(ctx context.Context, failure apps.JobFailure) error {
 		failure.Name, app.Title, app.ID, failure.Error), false)
 }
 
-// withAppJobs adds the list of an app's jobs to the other routes of apps.
+// withAppJobs adds the list of an app's jobs, and Kami's tools for its page, to the other
+// routes of apps.
 func withAppJobs(jobs *apps.JobService, others http.Handler) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("GET /v1/apps/{id}/jobs", jobs.Handler())
+	for _, route := range []string{"GET /v1/apps/{id}/jobs", "GET /v1/apps/{id}/tools", "POST /v1/apps/{id}/tools/call"} {
+		mux.Handle(route, jobs.Handler())
+	}
 	mux.Handle("/", others)
 	return mux
 }

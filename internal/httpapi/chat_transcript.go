@@ -20,6 +20,7 @@ import (
 	"kami/harness/interaction"
 	"kami/harness/permission"
 	"kami/harness/session"
+	"kami/internal/apps"
 	"kami/internal/cards"
 	"kami/internal/hostruntime"
 	"kami/thirdparty/llm"
@@ -52,6 +53,8 @@ type chatFile struct {
 
 type chatApp struct {
 	ID string `json:"id"`
+	// Input is what show_app gave the page, for an App that is used in the chat.
+	Input json.RawMessage `json:"input,omitempty"`
 }
 
 type chatMessage struct {
@@ -268,6 +271,9 @@ func publicChatEvent(event sessionformat.Event) (sessionformat.Event, bool) {
 			Card   json.RawMessage `json:"card,omitempty"`
 		}{CallID: row.Message.CallID, Status: status, Code: row.Error.Code}
 		if p := row.Meta.App; status == "succeeded" && p != nil && uuid.Validate(p.ID) == nil {
+			if len(p.Input) > apps.MaxInputBytes {
+				p.Input = nil
+			}
 			result.App = p
 		}
 		if status == "succeeded" && cards.Saved(row.Meta.Card) {

@@ -64,18 +64,14 @@ func NewHandler(resolve Resolver) http.Handler {
 		}
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/tools":
-			specs := make([]agent.ToolSpec, 0, len(session.Tools))
-			for _, tool := range session.Tools {
-				specs = append(specs, tool.Spec())
-			}
-			_ = json.NewEncoder(w).Encode(specs)
+			_ = json.NewEncoder(w).Encode(session.Specs())
 		case r.Method == http.MethodPost && r.URL.Path == "/tools/call":
 			var call Call
 			if err := json.NewDecoder(r.Body).Decode(&call); err != nil {
 				http.Error(w, "invalid tool call", http.StatusBadRequest)
 				return
 			}
-			result := execute(ctx, session, call)
+			result := session.Execute(ctx, call)
 			if session.Returned != nil {
 				session.Returned(result.Text)
 			}
@@ -86,7 +82,17 @@ func NewHandler(resolve Resolver) http.Handler {
 	})
 }
 
-func execute(ctx context.Context, session Session, call Call) Result {
+// Specs lists the tools.
+func (session Session) Specs() []agent.ToolSpec {
+	specs := make([]agent.ToolSpec, 0, len(session.Tools))
+	for _, tool := range session.Tools {
+		specs = append(specs, tool.Spec())
+	}
+	return specs
+}
+
+// Execute calls one of the tools. What went wrong is in the result.
+func (session Session) Execute(ctx context.Context, call Call) Result {
 	for _, tool := range session.Tools {
 		if tool.Spec().Name != call.Name {
 			continue

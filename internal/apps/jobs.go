@@ -50,9 +50,11 @@ type JobOptions struct {
 	Socket string
 }
 
-// JobProcess is one run of a job.
+// JobProcess is one run of a job, or one call of a tool by the App's page, which has only an
+// App, a Chat, a Temporary folder and a Session.
 type JobProcess struct {
 	App, Name string
+	Chat      string // Where the owner uses the page. Empty for a job, and outside any chat.
 	Folder    string // The project as it was published, to read.
 	Script    string // A file in Folder.
 	Runtime   string // Loaded before the script; gives it `kami`.

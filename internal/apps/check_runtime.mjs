@@ -1,5 +1,5 @@
-// Opens a build that is not published yet in Chromium, at phone size, light and dark, and
-// prints what happened as one line of JSON. The Host serves the build at the given address.
+// Opens a build that is not published yet in Chromium, at phone size, light and dark, and if
+// it has a widget also as in a chat on a narrow phone. It prints what happened as one line of JSON. The Host serves the build at the given address.
 import { spawn } from 'node:child_process'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url'
 
 const [address, sdk, chromium] = process.argv.slice(2)
 const { mediaDocument } = await import(pathToFileURL(join(sdk, 'document.ts')).href)
-const phone = { width: 390, height: 844 }
+const phone = { width: 390, height: 844 }, narrow = 340 // A chat on a small phone.
 const loadPatience = 15_000, blankPatience = 5_000, settling = 1_000
 const pause = time => new Promise(done => setTimeout(done, time))
 
@@ -58,7 +58,9 @@ const origin = new URL(address).origin
 const tidy = text => String(text).replace(/data:text\/javascript\S*?(?=:\d+:\d+)/g, 'page').split(files).join('').split(origin).join('').slice(0, 1500)
 
 /** Opens the build once, and returns what went wrong and a picture. */
-async function look(html, theme) {
+async function look(html, name, widget) {
+  const theme = name === 'dark' ? 'dark' : 'light', place = { ...phone, ...(widget && { width: narrow, height: widget.height ?? 240 }) }
+  const size = height => send('Emulation.setDeviceMetricsOverride', { ...place, height, deviceScaleFactor: 1, mobile: true }, page)
   const thrown = new Map(), frames = new Map(), problems = []
   let crashed = false, slow = false
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
@@ -99,7 +101,7 @@ async function look(html, theme) {
 
   await follow(page)
   await send('Page.enable', {}, page)
-  await send('Emulation.setDeviceMetricsOverride', { ...phone, deviceScaleFactor: 1, mobile: true }, page)
+  await size(place.height)
   await send('Emulation.setTouchEmulationEnabled', { enabled: true }, page)
   const opened = new Promise(done => listeners.add(function wait({ method, sessionId }) {
     if (method === 'Page.loadEventFired' && sessionId === page) { listeners.delete(wait); done() }
@@ -108,7 +110,7 @@ async function look(html, theme) {
   await opened
 
   const environment = { dark: theme === 'dark', colors: colours[theme], safeArea: { top: 0, right: 0, bottom: 0, left: 0 }, textScale: 1, language: 'en', reducedMotion: false }
-  const document = mediaDocument(html, { baseURL: new URL(`v1/apps/${process.env.KAMI_APP}/assets/`, address).href, query: 'access=-', build: 'new', preview: false }, environment)
+  const document = mediaDocument(html, { baseURL: new URL(`v1/apps/${process.env.KAMI_APP}/assets/`, address).href, query: 'access=-', build: 'new', preview: false }, environment, widget && { place: 'chat', input: widget.example ?? null })
     // Before any script of the author. Requests that the policy stops are seen nowhere else.
     .replace('<script>', () => `<script>addEventListener('securitypolicyviolation',e=>parent.postMessage({channel:'kami-check',address:e.blockedURI,kind:e.effectiveDirective},'*'));</script><script>`)
   const loaded = await within(loadPatience, run(`show(${JSON.stringify(document)})`))
@@ -117,6 +119,9 @@ async function look(html, theme) {
   else if (!loaded) { slow = true; problems.push(`the page did not finish loading in ${loadPatience / 1000} seconds`) }
   else {
     await pause(settling)
+    // A widget is as tall as its content, so all of it is in the picture.
+    const height = widget && await within(2_000, run('height'))
+    if (height) await size(Math.min(height, 2_000))
     let blank = true
     for (const start = Date.now(); blank && !thrown.size && !crashed; await pause(500)) {
       picture = await photograph()
@@ -147,16 +152,17 @@ async function look(html, theme) {
   await within(5_000, send('Target.closeTarget', { targetId }))
   // A busy computer can do this to a good page, unless something else is wrong too.
   slow &&= problems.length === 1
-  return { theme, loaded: Boolean(loaded), slow, problems: [...new Set(problems)], outside: [...outside].map(url => url.replace(origin, '')), picture }
+  return { theme: name, loaded: Boolean(loaded), slow, problems: [...new Set(problems)], outside: [...outside].map(url => url.replace(origin, '')), picture }
 }
 
 try {
-  const { html } = await (await fetch(new URL('document', address))).json()
+  const { html, widget } = await (await fetch(new URL('document', address))).json()
   const looks = []
   for (const theme of ['light', 'dark']) {
     looks.push(await look(html, theme))
     if (!looks[0].loaded) break // It would only take as long again.
   }
+  if (widget && looks[0].loaded) looks.push(await look(html, 'widget', widget))
   process.stdout.write(JSON.stringify(looks) + '\n')
 } catch (error) {
   process.exitCode = 1

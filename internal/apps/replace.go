@@ -29,7 +29,7 @@ func (s *Store) Replace(ctx context.Context, id, project, app string, record fun
 		return v, err
 	}
 	// Before the locks, which would keep every App from its records meanwhile.
-	if err := s.checkFolder(ctx, v, app); err != nil {
+	if err := s.checkFolder(ctx, v, app, project); err != nil {
 		return v, err
 	}
 	// First, because a build that is being checked is not published yet, and the sweep

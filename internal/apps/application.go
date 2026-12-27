@@ -67,19 +67,19 @@ func (s *Store) PublishFiles(ctx context.Context, id, workspace, output string) 
 	if err := s.removePictures(id); err != nil {
 		return v, err
 	}
-	return s.publishFiles(ctx, v, workspace, output, func(build string) (App, error) { return s.checkStaged(ctx, v, build) })
+	return s.publishFiles(ctx, v, workspace, output, func(build, source string) (App, error) { return s.checkStaged(ctx, v, build, source) })
 }
 
 // publishFiles leaves sweeping to the caller, who may have to take it back. Unless check
 // is nil, it looks at the stored build before that goes live, and returns the App as it is
 // afterwards.
-func (s *Store) publishFiles(ctx context.Context, v App, workspace, output string, check func(build string) (App, error)) (App, error) {
+func (s *Store) publishFiles(ctx context.Context, v App, workspace, output string, check func(build, source string) (App, error)) (App, error) {
 	build, source, err := s.stage(ctx, v.ID, workspace, output)
 	if err != nil {
 		return v, err
 	}
 	if check != nil {
-		if v, err = check(build); err != nil {
+		if v, err = check(build, source); err != nil {
 			return v, err
 		}
 	}

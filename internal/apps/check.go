@@ -24,7 +24,8 @@ import (
 	"kami/internal/durablefs"
 )
 
-// Before a build goes live it is opened once in Chromium, at phone size, light and dark.
+// Before a build goes live it is opened once in Chromium, at phone size, light and dark, and
+// if the App has a widget also as that, with the example of its input.
 // A page that throws, stays blank or asks for files that are not there is refused.
 
 //go:embed check_runtime.mjs
@@ -76,13 +77,15 @@ type openBuild func(name string) (*os.File, File, error)
 // keeps the stored files, and filesMu for reading. It gives filesMu back while the browser
 // runs, so it returns the App as it is afterwards, or ErrNotFound if that was deleted.
 // A browser that does not work keeps no build of the owner's from going live: the App then
-// has a Warning.
-func (s *Store) checkStaged(ctx context.Context, v App, build string) (App, error) {
+// has a Warning. For an App with a widget it also has a picture of that.
+func (s *Store) checkStaged(ctx context.Context, v App, build, source string) (App, error) {
 	if s.Look == nil {
 		return v, nil
 	}
 	s.appMu.RLock()
 	list, err := s.readBuild(v.ID, build)
+	// A broken one is no reason to refuse a build; see Presentation.
+	manifest, _ := s.manifestOf(v.ID, build, source)
 	s.appMu.RUnlock()
 	if err != nil {
 		return v, err
@@ -103,7 +106,7 @@ func (s *Store) checkStaged(ctx context.Context, v App, build string) (App, erro
 		// A waiting deletion would stop everyone who reads any App until the browser is done.
 		s.filesMu.RUnlock()
 		defer s.filesMu.RLock()
-		return s.check(ctx, v, data, open)
+		return s.check(ctx, v, data, widgetIn(manifest), open)
 	}()
 	now, gone := s.Get(ctx, v.ID)
 	if gone != nil {
@@ -119,13 +122,19 @@ func (s *Store) checkStaged(ctx context.Context, v App, build string) (App, erro
 		slog.Warn("publish a build without the check", "app", v.ID, "error", err)
 		now.Warning = notCheckedWarning
 		return now, nil
+	} else if at := slices.IndexFunc(pictures, func(look lookResult) bool { return look.Theme == widgetLook }); err == nil && at >= 0 {
+		kept, failed := s.keepPictures(v.ID, pictures[at:at+1])
+		if failed != nil {
+			slog.Warn("keep the picture of a widget", "app", v.ID, "error", failed)
+		}
+		now.WidgetPicture = strings.Join(kept, "")
 	}
 	return now, err
 }
 
 // checkFolder looks at a build that Kami itself has unpacked and that nobody changes. It
 // replaces an App that works, so without a check it does not go live.
-func (s *Store) checkFolder(ctx context.Context, v App, folder string) error {
+func (s *Store) checkFolder(ctx context.Context, v App, folder, project string) error {
 	if s.Look == nil {
 		return nil
 	}
@@ -140,7 +149,13 @@ func (s *Store) checkFolder(ctx context.Context, v App, folder string) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.check(ctx, v, data, func(name string) (*os.File, File, error) {
+	var manifest []byte
+	for _, place := range []string{folder, project} {
+		if manifest, err = os.ReadFile(filepath.Join(place, manifestFile)); err == nil {
+			break
+		}
+	}
+	_, err = s.check(ctx, v, data, widgetIn(manifest), func(name string) (*os.File, File, error) {
 		f, info, err := openRegular(root, filepath.FromSlash(name))
 		if err != nil {
 			return nil, File{}, err
@@ -157,6 +172,9 @@ func (s *Store) currentRecords(ctx context.Context, id string) (recordSnapshot, 
 	return s.snapshotRecords(ctx, id)
 }
 
+// widgetLook is the Theme of the look at an App as it is in a chat.
+const widgetLook = "widget"
+
 // lookResult is what check_runtime.mjs prints for one theme.
 type lookResult struct {
 	Theme    string   `json:"theme"`
@@ -169,22 +187,22 @@ type lookResult struct {
 
 // check looks a second time before it blames a build that was only slow, and when the
 // browser failed.
-func (s *Store) check(ctx context.Context, v App, data recordSnapshot, open openBuild) ([]lookResult, error) {
-	looks, err := s.checkOnce(ctx, v, data, open)
+func (s *Store) check(ctx context.Context, v App, data recordSnapshot, widget *Widget, open openBuild) ([]lookResult, error) {
+	looks, err := s.checkOnce(ctx, v, data, widget, open)
 	var refused *RefusedBuild
 	slow := errors.As(err, &refused) && refused.slow
 	if !slow && !errors.Is(err, ErrNotChecked) {
 		return looks, err
 	}
 	slog.Info("check a build again", "app", v.ID, "error", err)
-	again, second := s.checkOnce(ctx, v, data, open)
+	again, second := s.checkOnce(ctx, v, data, widget, open)
 	if slow && errors.Is(second, ErrNotChecked) {
 		return looks, err // The page may be what stopped the browser.
 	}
 	return again, second
 }
 
-func (s *Store) checkOnce(ctx context.Context, v App, data recordSnapshot, open openBuild) ([]lookResult, error) {
+func (s *Store) checkOnce(ctx context.Context, v App, data recordSnapshot, widget *Widget, open openBuild) ([]lookResult, error) {
 	temporary, err := os.MkdirTemp("", "kami-check-")
 	if err != nil {
 		return nil, err
@@ -195,7 +213,7 @@ func (s *Store) checkOnce(ctx context.Context, v App, data recordSnapshot, open 
 		return nil, err
 	}
 	defer copied.close()
-	page := &checkedPage{store: s, copied: copied.Store, app: v, open: open, missing: map[string]bool{}}
+	page := &checkedPage{store: s, copied: copied.Store, app: v, widget: widget, open: open, missing: map[string]bool{}}
 	address, stop, err := page.serve()
 	if err != nil {
 		return nil, errors.Join(ErrNotChecked, err)
@@ -254,6 +272,13 @@ func themeProblems(looks []lookResult) []string {
 	for _, problem := range dark {
 		if !slices.Contains(light, problem) {
 			out = append(out, "Dark: "+problem)
+		}
+	}
+	for _, look := range looks[min(2, len(looks)):] {
+		for _, problem := range look.Problems {
+			if !slices.Contains(light, problem) && !slices.Contains(dark, problem) {
+				out = append(out, "As a widget in a chat: "+problem)
+			}
 		}
 	}
 	return out
@@ -335,6 +360,7 @@ func (s *Store) copyForCheck(ctx context.Context, v App, data recordSnapshot) (c
 type checkedPage struct {
 	store, copied *Store
 	app           App
+	widget        *Widget
 	open          openBuild
 
 	mu      sync.Mutex
@@ -371,7 +397,7 @@ func (p *checkedPage) handler() http.Handler {
 	})
 	mux.HandleFunc("GET /document", func(w http.ResponseWriter, r *http.Request) {
 		page, err := p.document()
-		respond(w, Application{HTML: page}, err)
+		respond(w, map[string]any{"html": page, "widget": p.widget}, err)
 	})
 	mux.HandleFunc("POST /call", func(w http.ResponseWriter, r *http.Request) {
 		var call struct {
@@ -462,7 +488,8 @@ func (p *checkedPage) answer(ctx context.Context, method string, args json.RawMe
 		value = map[string]any{"sequence": position, "dataUpdatedAt": p.app.UpdatedAt}
 	case "assets.get":
 		value, err = p.store.Asset(ctx, id, a.AssetID)
-	case "tile.set", "error", "ui.ready", "ui.title", "ui.buttons", "ui.back", "ui.backed", "ui.message":
+	case "tile.set", "error", "ui.ready", "ui.title", "ui.buttons", "ui.back", "ui.backed", "ui.message",
+		"ui.size", "ui.focus", "ui.saving", "ui.expand", "ui.leave":
 	default:
 		waits = true
 	}

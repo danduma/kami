@@ -213,6 +213,42 @@ document.querySelector('#said').textContent=cities[0]+seven`},
 	}
 }
 
+func TestAWidgetIsLookedAtInAChat(t *testing.T) {
+	s := checkedStore(t)
+	app, err := s.Create(t.Context(), "Dinner", "other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	publish := func(manifest, script string) (App, error) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(app.ProjectPath, "kami.json"), []byte(manifest), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		writeBuild(t, app, map[string]string{"index.html": `<!doctype html><body><h1 id="day">Dinner</h1><div style="height:400px;background:teal"></div><script>` + script + `</script></body>`})
+		return s.PublishFiles(t.Context(), app.ID, app.ProjectPath, "dist")
+	}
+	const shows = `if(kami.place==='chat')document.querySelector('#day').textContent=kami.input.day.toUpperCase()`
+	published, err := publish(`{"widget":{"example":{"day":"Friday"}}}`, shows)
+	if err != nil || published.WidgetPicture != filepath.Join(app.ProjectPath, picturesFolder, "widget.png") {
+		t.Fatal(published.WidgetPicture, err)
+	}
+	file, err := os.Open(published.WidgetPicture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	if size, err := png.DecodeConfig(file); err != nil || size.Width != 340 || size.Height < 440 || size.Height > 520 {
+		t.Fatalf("%+v %v", size, err)
+	}
+	// Without its example the same page breaks, but only in a chat.
+	if _, err = publish(`{"widget":{}}`, shows); err == nil || !strings.Contains(err.Error(), "As a widget in a chat: TypeError") || !strings.Contains(err.Error(), "widget.png") || strings.Contains(err.Error(), "Light") {
+		t.Fatal(err)
+	}
+	if published, err = publish(`{}`, shows); err != nil || published.WidgetPicture != "" {
+		t.Fatal(published.WidgetPicture, err)
+	}
+}
+
 func TestAReactAppIsPublished(t *testing.T) {
 	s := checkedStore(t)
 	source, err := os.ReadFile("testdata/checklist.tsx")

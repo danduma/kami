@@ -79,6 +79,10 @@ func TestPresentationComesFromTheLiveBuildAndForgivesMistakes(t *testing.T) {
 	for _, step := range []struct{ manifest, want string }{
 		{"", ""},
 		{`{"name":"Lisbon","icon":"wallet","accent":"#0A7f5C","titleBar":"floating","network":[]}`, `{"name":"Lisbon","icon":"wallet","accent":"#0A7f5C","titleBar":"floating"}`},
+		{`{"widget":{}}`, `{"widget":{}}`},
+		{`{"widget":{"height":220,"example":{"day":"Friday"}}}`, `{"widget":{"height":220,"example":{"day":"Friday"}}}`},
+		{`{"widget":{"height":"tall","example":"` + strings.Repeat("x", MaxInputBytes) + `"}}`, `{"widget":{}}`},
+		{`{"name":"Lisbon","widget":true}`, `{"name":"Lisbon"}`},
 		{`{"name":7,"accent":"red; }","titleBar":"mine","icon":"wallet"}`, `{"icon":"wallet"}`},
 		{`{broken`, ""},
 		{`[]`, ""},

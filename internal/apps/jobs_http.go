@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 
 	"kami/internal/kamitools"
@@ -65,11 +66,58 @@ func (s *JobService) SocketHandler() http.Handler {
 }
 
 // Handler is for the owner's own clients and must sit behind the Host's authentication.
+//
+//	GET  /v1/apps/{id}/jobs
+//	GET  /v1/apps/{id}/tools?chat=    Kami's tools for the App's page
+//	POST /v1/apps/{id}/tools/call     {name, arguments, chat}
+//
+// The client adds the chat in which it shows the page; the page cannot choose it.
 func (s *JobService) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/apps/{id}/jobs", func(w http.ResponseWriter, r *http.Request) {
 		jobs, err := s.store.Jobs(r.Context(), r.PathValue("id"))
 		respond(w, map[string]any{"jobs": jobs}, err)
 	})
+	mux.HandleFunc("GET /v1/apps/{id}/tools", func(w http.ResponseWriter, r *http.Request) {
+		s.forPage(w, r, r.URL.Query().Get("chat"), func(_ context.Context, session kamitools.Session) any { return session.Specs() })
+	})
+	mux.HandleFunc("POST /v1/apps/{id}/tools/call", func(w http.ResponseWriter, r *http.Request) {
+		var call struct {
+			kamitools.Call
+			Chat string `json:"chat"`
+		}
+		if err := decode(w, r, &call); err != nil {
+			respond(w, nil, err)
+			return
+		}
+		s.forPage(w, r, call.Chat, func(ctx context.Context, session kamitools.Session) any { return session.Execute(ctx, call.Call) })
+	})
 	return mux
 }
+
+// forPage gives use the tools of an App's page. All calls from one chat share a session,
+// because a tool that one of them loads must be there for the next.
+func (s *JobService) forPage(w http.ResponseWriter, r *http.Request, chat string, use func(context.Context, kamitools.Session) any) {
+	app, err := s.store.Get(r.Context(), r.PathValue("id"))
+	if err != nil {
+		respond(w, nil, err)
+		return
+	}
+	temporary, err := os.MkdirTemp("", "kami-page-")
+	if err != nil {
+		respond(w, nil, err)
+		return
+	}
+	defer removeTemporary(temporary)
+	ctx, cancel := context.WithTimeout(r.Context(), s.limit)
+	defer cancel()
+	available, err := s.options.Tools(ctx, JobProcess{App: app.ID, Chat: chat, Temporary: temporary, Session: PageSession(app.ID, chat)})
+	if err != nil {
+		respond(w, nil, err)
+		return
+	}
+	respond(w, use(ctx, kamitools.Session{Tools: available, Whole: true}), nil)
+}
+
+// PageSession is the session of an App's page in a chat.
+func PageSession(app, chat string) string { return "app-" + app + "-" + chat }

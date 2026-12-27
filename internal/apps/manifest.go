@@ -22,7 +22,13 @@ func (s *Store) manifest(id string) ([]byte, error) {
 	if err != nil || index.live() == "" {
 		return nil, err
 	}
-	build, err := s.readBuild(id, index.live())
+	return s.manifestOf(id, index.live(), index.Builds[0].Source)
+}
+
+// manifestOf reads it for any stored build with the source that was saved with it. It needs
+// appMu.
+func (s *Store) manifestOf(id, stored, saved string) ([]byte, error) {
+	build, err := s.readBuild(id, stored)
 	if err != nil {
 		return nil, err
 	}
@@ -30,7 +36,7 @@ func (s *Store) manifest(id string) ([]byte, error) {
 	if at := slices.IndexFunc(build.Files, func(file File) bool { return file.Path == manifestFile }); at >= 0 {
 		manifest = build.Files[at]
 	} else {
-		source, err := s.sourceFiles(id, index.Builds[0].Source)
+		source, err := s.sourceFiles(id, saved)
 		if err != nil {
 			return nil, err
 		}

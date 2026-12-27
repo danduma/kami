@@ -136,6 +136,22 @@ func TestChatToolImagesInStreamAndHistory(t *testing.T) {
 	}
 }
 
+func TestChatAppKeepsItsInput(t *testing.T) {
+	id := uuid.NewString()
+	for input, want := range map[string]string{"": `{"id":"` + id + `"}`, `{"day":"Friday"}`: `{"id":"` + id + `","input":{"day":"Friday"}}`,
+		`"` + strings.Repeat("x", 17<<10) + `"`: `{"id":"` + id + `"}`} {
+		app := map[string]any{"id": id}
+		if input != "" {
+			app["input"] = json.RawMessage(input)
+		}
+		raw, _ := json.Marshal(map[string]any{"turn": 1, "message": map[string]any{"id": "result", "toolCallId": "show"}, "meta": map[string]any{"app": app}})
+		page, err := makeChatTranscript([]sessionformat.Event{{Seq: 3, Type: "tool/result", Data: raw}}, nil, 20)
+		if err != nil || len(page.Events) != 1 || !bytes.Contains(page.Events[0].Data, []byte(`"app":`+want)) {
+			t.Errorf("%.60s: %v, %d events", input, err, len(page.Events))
+		}
+	}
+}
+
 func TestChatAppPreviewUsesDurableToolMetadata(t *testing.T) {
 	id := uuid.NewString()
 	for _, failed := range []bool{false, true} {

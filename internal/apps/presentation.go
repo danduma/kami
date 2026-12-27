@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -12,11 +13,21 @@ import (
 // Presentation is the part of kami.json about looks. Everything has a default, so a
 // value that cannot be used is left out and never keeps an App from opening.
 type Presentation struct {
-	Name     string `json:"name,omitempty"`
-	Icon     string `json:"icon,omitempty"`
-	Accent   string `json:"accent,omitempty"`   // #rrggbb
-	TitleBar string `json:"titleBar,omitempty"` // standard, accent or floating
+	Name     string  `json:"name,omitempty"`
+	Icon     string  `json:"icon,omitempty"`
+	Accent   string  `json:"accent,omitempty"`   // #rrggbb
+	TitleBar string  `json:"titleBar,omitempty"` // standard, accent or floating
+	Widget   *Widget `json:"widget,omitempty"`
 }
+
+// Widget says that the App's page can be used inside a chat, not only on the full screen.
+type Widget struct {
+	Height  int             `json:"height,omitempty"`  // Before the page says its own, in pixels.
+	Example json.RawMessage `json:"example,omitempty"` // What show_app can give it.
+}
+
+// MaxInputBytes is the most that show_app gives a page.
+const MaxInputBytes = 16 << 10
 
 var accentColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
@@ -59,8 +70,33 @@ func (s *Store) look(id string) (*Presentation, error) {
 	if !slices.Contains([]string{"standard", "accent", "floating"}, found.TitleBar) {
 		found.TitleBar = ""
 	}
-	if found == (Presentation{}) {
+	found.Widget = widget(content["widget"])
+	if reflect.ValueOf(found).IsZero() {
 		return nil, nil
 	}
 	return &found, nil
+}
+
+// widgetIn reads the widget of a kami.json that is not live yet.
+func widgetIn(manifest []byte) *Widget {
+	var content struct{ Widget json.RawMessage }
+	_ = json.Unmarshal(manifest, &content)
+	return widget(content.Widget)
+}
+
+// widget is nil unless the App has one. `{}` is enough for that.
+func widget(raw json.RawMessage) *Widget {
+	var content map[string]json.RawMessage
+	if json.Unmarshal(raw, &content) != nil || content == nil {
+		return nil
+	}
+	found := &Widget{Example: content["example"]}
+	var height float64
+	if json.Unmarshal(content["height"], &height) == nil && height >= 1 && height <= 2000 {
+		found.Height = int(height)
+	}
+	if len(found.Example) > MaxInputBytes {
+		found.Example = nil
+	}
+	return found
 }

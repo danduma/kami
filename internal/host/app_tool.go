@@ -127,7 +127,15 @@ func (t appTool) Execute(ctx context.Context, raw json.RawMessage) (string, erro
 				if err == nil {
 					builds, err = t.store.Builds(ctx, a.ID)
 				}
-				v = map[string]any{"app": metadata, "collections": collections, "applicationAvailable": metadata.Published, "errors": problems, "builds": builds}
+				var look *apps.Presentation
+				if err == nil {
+					look, err = t.store.Presentation(ctx, a.ID)
+				}
+				found := map[string]any{"app": metadata, "collections": collections, "applicationAvailable": metadata.Published, "errors": problems, "builds": builds}
+				if look != nil && look.Widget != nil {
+					found["widget"] = look.Widget
+				}
+				v = found
 			}
 		}
 	case "publish":
