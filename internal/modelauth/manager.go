@@ -193,6 +193,11 @@ func validateCallback(raw, state, clientID string) (string, string, error) {
 const refreshTimeout = time.Minute
 
 func (s *Manager) Token(ctx context.Context, key string) (string, error) {
+	return s.tokenFor(ctx, key, time.Minute)
+}
+
+// tokenFor renews a token that is valid for less than the given time.
+func (s *Manager) tokenFor(ctx context.Context, key string, atLeast time.Duration) (string, error) {
 	initial, err := s.Grant(key)
 	if err != nil {
 		return "", err
@@ -200,7 +205,7 @@ func (s *Manager) Token(ctx context.Context, key string) (string, error) {
 	if initial.Status() != "connected" || initial.Issuer != s.Remote.Issuer {
 		return "", errors.New("ChatGPT authorization is unavailable. Check model settings.")
 	}
-	if initial.ExpiresAt.After(time.Now().Add(time.Minute)) || (initial.RefreshToken == "" && initial.ExpiresAt.After(time.Now())) {
+	if initial.ExpiresAt.After(time.Now().Add(atLeast)) || (initial.RefreshToken == "" && initial.ExpiresAt.After(time.Now())) {
 		return initial.AccessToken, nil
 	}
 	if err := ctx.Err(); err != nil {
@@ -216,7 +221,7 @@ func (s *Manager) Token(ctx context.Context, key string) (string, error) {
 	go func() {
 		refresh, cancel := context.WithTimeout(context.WithoutCancel(ctx), refreshTimeout)
 		defer cancel()
-		token, err := s.refresh(refresh, key, initial)
+		token, err := s.refresh(refresh, key, initial, atLeast)
 		done <- result{token, err}
 	}()
 	select {
@@ -227,7 +232,7 @@ func (s *Manager) Token(ctx context.Context, key string) (string, error) {
 	}
 }
 
-func (s *Manager) refresh(ctx context.Context, key string, initial Grant) (string, error) {
+func (s *Manager) refresh(ctx context.Context, key string, initial Grant, atLeast time.Duration) (string, error) {
 	var renewal error
 	record, err := s.store.ModifyRecord(ctx, key, func(record *credentials.Record) (*credentials.Record, error) {
 		g, e := Decode(record)
@@ -237,7 +242,7 @@ func (s *Manager) refresh(ctx context.Context, key string, initial Grant) (strin
 		if g.Status() != "connected" || g.ClientID != initial.ClientID || g.Subject != initial.Subject || g.Issuer != s.Remote.Issuer {
 			return nil, errors.New("ChatGPT authorization changed. Check model settings.")
 		}
-		if g.AccessToken != initial.AccessToken || g.ExpiresAt.After(time.Now().Add(time.Minute)) {
+		if g.AccessToken != initial.AccessToken || g.ExpiresAt.After(time.Now().Add(atLeast)) {
 			return nil, nil
 		}
 		token, e := s.Remote.Refresh(ctx, g.ClientID, g.RefreshToken)
@@ -312,7 +317,11 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.URL.String() != expected {
 		return nil, errors.New("ChatGPT credentials cannot be used at this endpoint.")
 	}
-	token, err := t.manager.Token(req.Context(), t.key)
+	atLeast := time.Minute
+	if req.Method == http.MethodHead { // Getting ready for a request; see responsesocket.Warm.
+		atLeast = 10 * time.Minute
+	}
+	token, err := t.manager.tokenFor(req.Context(), t.key, atLeast)
 	if err != nil {
 		return nil, err
 	}

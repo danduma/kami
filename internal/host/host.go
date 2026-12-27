@@ -57,6 +57,7 @@ import (
 	"kami/internal/modelsettings"
 	"kami/internal/plugins"
 	"kami/internal/proactive"
+	"kami/internal/responsesocket"
 	"kami/internal/sessionmeta"
 	"kami/internal/speech"
 	"kami/internal/topics"
@@ -181,7 +182,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	images := attachments.Store{API: attachments.LocalObjectAPI{Root: dshHome}}
 	files := attachments.FileStore{Root: dshHome}
 	requestImages := &attachments.RequestImages{Store: images, MaxWidth: 2048, MaxHeight: 2048, MaxBytes: 4 << 20}
-	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport := responsesocket.New(http.DefaultTransport.(*http.Transport).Clone())
 	// The agent deliberately uses the deployment's configured HTTP(S) proxy.
 	defer transport.CloseIdleConnections()
 	model := mainmodel.Model{Images: requestImages, ImageAccessPath: images.ImageHostPath, Transport: sim.record(transport)}
@@ -256,6 +257,14 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	modelOAuth := modelauth.New(credentialStore, commonAuthorization, nil)
 	defer modelOAuth.Close()
 	models.oauth = modelOAuth
+	opened := make(chan struct{}, 1)
+	native.ClientOpened = func() {
+		select {
+		case opened <- struct{}{}:
+		default:
+		}
+	}
+	go models.keepReady(runCtx, opened, native.Watched)
 	modelSurface := authorization.NewScopedSurface(runCtx, commonAuthorization, func() { models.refresh() }, func(key string) bool { return strings.HasPrefix(key, "model/oauth-") })
 	defer modelSurface.Close()
 	capabilitiesChanged := func() { native.WakeSessions(); noteBackgroundChange(); desk.signInsChanged() }

@@ -61,6 +61,7 @@ type NativeHost struct {
 	approvalMu      sync.Mutex
 	approvalStreams map[string]int
 	hostStreams     int
+	ClientOpened    func() // An app of the owner opened or came back. It must not block.
 	hostEvents      map[chan HostEvent]struct{}
 	draftsMu        sync.Mutex // Keeps an older list from being sent after a newer one.
 	operationMu     sync.Mutex
@@ -265,12 +266,22 @@ func (h *NativeHost) hasChatStream(sessionID string) bool {
 	return h.hostStreams > 0 || h.approvalStreams[sessionID] > 0
 }
 
+// Watched reports whether an app of the owner is open.
+func (h *NativeHost) Watched() bool {
+	h.approvalMu.Lock()
+	defer h.approvalMu.Unlock()
+	return h.hostStreams > 0
+}
+
 // AttachHostStream marks an interactive client for all current and future
 // Sessions. Detaching never cancels a question that has already been asked.
 func (h *NativeHost) AttachHostStream() func() {
 	h.approvalMu.Lock()
 	h.hostStreams++
 	h.approvalMu.Unlock()
+	if h.ClientOpened != nil {
+		h.ClientOpened()
+	}
 	var once sync.Once
 	return func() {
 		once.Do(func() {
