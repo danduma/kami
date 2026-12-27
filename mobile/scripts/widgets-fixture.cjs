@@ -47,6 +47,7 @@ const show = (id, of, input) => {
 const user = (id, text) => add('user/message', { id, blocks: [{ id: id + '-t', type: 'text', text }] })
 const chats = {
   dinner() { says('a0', Array.from({ length: 14 }, () => 'Some words from earlier in this chat.').join('\n\n')); show('a1', 1, { day: 'Friday' }); says('a2', 'And for the day after:'); show('a3', 1, { day: 'Saturday' }); says('a4', 'Tell me what you like.') },
+  document() { says('d0', 'I found nine programs. The largest one closes on 1 March.'); add('assistant/message', { turn: 1, delivery: true, message: { id: 'delivery/d', blocks: [{ id: 'file/1/d', type: 'file', name: 'startup-credits.md', description: 'Nine programs, with sources', file: { source: 'presented', path: '/root/harness/startup-credits.md', document: 'd0' } }] } }) },
   others() { for (const [at, of] of [2, 3, 4, 5, 1].entries()) { says('w' + at, 'Here is one more.'); show('b' + at, of, { day: 'Sunday' }) } says('end', 'That is all.') },
 }
 function start(which) {
@@ -55,7 +56,11 @@ function start(which) {
 }
 start('dinner')
 const row = id => ({ id, title: pages[id].title, type: 'other', published: true, pinned: false, position: 0, market: pages[id].market, build: builds[id] ?? 'b1', updatedAt: 'now', projectPath: '' })
+let document
+const newDocument = () => { document = { version: 1, text: '# Startup credits\n\nPrograms that a **small company** can use, see [the list](https://example.com/list).\n\n## Cloud\n\n| Program | Credits |\n| --- | --- |\n| Northwind | 5,000 |\n| Contoso | 1,000 |\n\n- [x] Compare\n- [ ] Apply\n\nLast line.\n' } }
+newDocument()
 const controls = {
+  document({ text }) { if (text !== undefined) document = { version: document.version + 1, text }; return document },
   chat: ({ which }) => start(which),
   build() { builds[app(1)] = 'b2'; tell('apps.changed', { app: app(1), build: 'b2' }) },
   remove() { deleted.add(app(1)); tell('apps.changed', { app: app(1), deleted: true }) },
@@ -70,6 +75,11 @@ const server = http.createServer(async (request, response) => {
   if (at.startsWith('/test/')) return json(controls[at.slice(6)](body ?? {}) ?? {})
   if (at === '/v1/session') return request.method === 'DELETE' ? json(undefined, 204) : json({ userId: 'marlo', token, appAccess: '' })
   if (at === '/readyz') return json({})
+  // The page that shows a document comes from the web build in WEB_BUILD.
+  if (process.env.WEB_BUILD && (at === '/document-editor' || at.startsWith('/assets/'))) {
+    const data = fs.readFileSync(path.join(process.env.WEB_BUILD, at === '/document-editor' ? 'document-editor.html' : path.normalize(at)))
+    return response.writeHead(200, { 'Content-Type': { '.js': 'text/javascript', '.css': 'text/css' }[path.extname(at)] ?? 'text/html' }).end(data)
+  }
   if (request.headers.authorization !== 'Bearer ' + token) return json({ error: 'sign_in_required' }, 401)
   if (at === '/v1/host/stream') {
     response.writeHead(200, { 'Content-Type': 'text/event-stream' }); response.flushHeaders()
@@ -95,6 +105,12 @@ const server = http.createServer(async (request, response) => {
   }
   if (at === `/v1/sessions/${chat}/transcript`) return json({ events, before: null, throughSeq: seq, queue: [], questions: [], drafts: [] })
   if (at === `/v1/sessions/${chat}/messages`) { const messageId = url.searchParams.get('id'); json({ messageId }); return user(messageId, body.content) }
+  if (at === '/v1/documents') return json({ documents: [{ id: 'd0', name: 'startup-credits.md', path: '/root/harness/startup-credits.md', size: document.text.length, updatedAt: Date.now(), chat }], locations: [] })
+  if (at === '/v1/documents/d0/text') {
+    if (request.method === 'GET') return json({ version: String(document.version), ...(url.searchParams.get('known') !== String(document.version) && { text: document.text }) })
+    if (body.version !== String(document.version)) return json({ error: 'document_changed' }, 409)
+    document = { version: document.version + 1, text: body.text }; return json({ version: String(document.version) })
+  }
   const result = fallback.answer(request.method, url, body)
   return Array.isArray(result) && typeof result[0] === 'number' ? json(result[1], result[0]) : json(result)
 })

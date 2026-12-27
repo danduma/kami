@@ -30,6 +30,7 @@ import { ScanForm, SignInTabs, StringForm, type SignInMethod } from './src/signI
 import { isSignInText, signInText, SignInProblem } from './src/signIn/strings'
 import { Chat, type Outgoing, type Reveal } from './src/Chat'
 import { Documents } from './src/Documents'
+import { DocumentHost } from './src/DocumentViewer'
 import { BoardScreen, PlansTop } from './src/board/Board'
 import { Tasks } from './src/Tasks'
 import { MemorySheet } from './src/memory/Memory'
@@ -635,7 +636,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     </View>}
     </View>
     </Animated.View>
-  </KeyboardAvoidingView><AppMediaViewer media={appCache.media as MobileAppMedia} /></BellContext.Provider></AgentsContext.Provider></PlacesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider></KeepSwipeContext.Provider></WorkspaceGestureBlockContext.Provider>
+  </KeyboardAvoidingView><DocumentHost api={api} ask={text => ask(text)} /><AppMediaViewer media={appCache.media as MobileAppMedia} /></BellContext.Provider></AgentsContext.Provider></PlacesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider></KeepSwipeContext.Provider></WorkspaceGestureBlockContext.Provider>
 }
 
 /** The icon of the place that was just opened gives a small hop. */

@@ -257,6 +257,58 @@ paths:
       responses:
         '200': {description: The file, always as an attachment}
         '404': {description: Not found}
+  /v1/documents/{id}/text:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - name: id
+      in: path
+      required: true
+      schema: {type: string}
+    get:
+      summary: Read the text of a document that can be edited
+      parameters:
+      - name: known
+        in: query
+        description: The version that the client has. The text is left out when it is still that one.
+        schema: {type: string}
+      responses:
+        '200':
+          description: The version, and the text unless it is the known one
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version]
+                properties:
+                  version: {type: string}
+                  text: {type: string}
+        '404': {description: Not found}
+        '422': {description: Not a text that can be edited}
+    put:
+      summary: Save the text of a document
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, text]
+              properties:
+                version: {type: string, description: The version that the text was written on}
+                text: {type: string}
+      responses:
+        '200':
+          description: The new version
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version]
+                properties:
+                  version: {type: string}
+        '404': {description: Not found}
+        '409': {description: 'document_changed: the file is no longer that version'}
+        '422': {description: Not a text that can be edited}
   /v1/apps/market:
     parameters:
     - $ref: '#/components/parameters/AccountName'

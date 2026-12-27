@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, AppState, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { MessageCircle } from 'lucide-react-native'
 import { documentContent, documentLink, documentMessage, locationNames, type DocumentsPage, type KamiDocument } from '../../frontend/src/documents/documents'
+import { openDocument, opensHere } from '../../frontend/src/documents/open'
+import { documentTitle } from '../../frontend/src/documents/text'
 import { useDocuments } from '../../frontend/src/documents/useDocuments'
 import { byTopic } from '../../frontend/src/topics/filter'
 import { PageTop } from './board/Board'
@@ -17,7 +19,7 @@ import { Button, edge, Hint, IconButton, ink, muted, s } from './ui'
 const awake = () => AppState.currentState === 'active'
 type Props = { api: Controller; active: boolean; topInset: number; bottomInset: number; chatTitle: (id: string) => string | undefined; onChat: (id: string) => void; ask: (text: string) => void; onConnections: () => void }
 
-/** What Kami made and the files of connected accounts, the newest first. A tap opens a file in another app. */
+/** What Kami made and the files of connected accounts, the newest first. A tap opens what Kami can show, and other files in another app. */
 export function Documents({ api, active, topInset, bottomInset, chatTitle, onChat, ask, onConnections }: Props) {
   const { t, language } = useLocale(), { called } = useChief()
   const [place, setPlace] = useState('')
@@ -28,7 +30,7 @@ export function Documents({ api, active, topInset, bottomInset, chatTitle, onCha
   async function open(item: KamiDocument) {
     if (busy) return
     setBusy(item.id); setFailed('')
-    try { if (item.location) await Linking.openURL(documentLink(item)!); else await shareDownload(api.profile.server + documentContent(item.id), api.headers, item.name) }
+    try { if (item.location) await Linking.openURL(documentLink(item)!); else if (opensHere(item)) openDocument(item); else await shareDownload(api.profile.server + documentContent(item.id), api.headers, item.name) }
     catch { setFailed(item.id) } finally { setBusy('') }
   }
   const names = locationNames(locations ?? []), location = locations?.find(row => row.id === place)
@@ -53,7 +55,7 @@ export function Documents({ api, active, topInset, bottomInset, chatTitle, onCha
             <Pressable accessibilityRole={item.location ? 'link' : 'button'} disabled={!!item.location && !documentLink(item)} accessibilityLabel={item.name} accessibilityState={{ busy: busy === item.id }} onPress={() => void open(item)} style={({ pressed }) => [styles.open, pressed && s.pressed]}>
               {busy === item.id ? <View style={styles.wait}><ActivityIndicator color={muted} /></View> : <FileIcon name={item.name} size={36} />}
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text numberOfLines={1} style={styles.name}>{item.name}</Text>
+                <Text numberOfLines={1} style={styles.name}>{item.location ? item.name : documentTitle(item.name)}</Text>
                 {!!item.description && <Text numberOfLines={2} style={styles.detail}>{item.description}</Text>}
                 <Text numberOfLines={2} style={s.meta}>{[item.location && names.get(item.location), item.author, item.updatedAt ? new Date(item.updatedAt).toLocaleString(language, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '', item.size !== undefined && formatSize(item.size)].filter(Boolean).join(' · ')}</Text>
                 {failed === item.id && <Hint error>{t('File unavailable.')}</Hint>}

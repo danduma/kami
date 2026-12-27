@@ -41,8 +41,9 @@ def test_kami_knows_in_every_chat_that_it_can_change_itself(host):
     assert "You can change yourself" in told and "{{" not in told
     assert "kami-developer" in told and "kami-developer" in beside  # named, and in the list of skills
     assert (host.data / ".dsh/skills/kami-developer/SKILL.md").is_file()
-    # It promises no way that Kami does not have, and speaks of nobody else's product.
-    tools = {tool["name"] for tool in host.requests(purpose="chat", chat=chat)[-1]["body"]["tools"]}
+    # It names no tool, or parameter of one, that Kami does not have, and speaks of nobody else's product.
+    offered = host.requests(purpose="chat", chat=chat)[-1]["body"]["tools"]
+    tools = {tool["name"] for tool in offered} | {key for tool in offered for key in tool["parameters"].get("properties", {})}
     tools |= set(re.findall(r"^- (\w+): ", told.partition("# More tools")[2], re.MULTILINE))  # Those that it loads when it needs them.
     skills = {path.parent.name for path in (host.data / ".dsh/skills").glob("*/SKILL.md")}
     named = set(re.findall(r"`([^`]+)`", (REPOSITORY / "internal/host/prompts/kami.md").read_text()))

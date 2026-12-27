@@ -25,7 +25,7 @@ type presentArgs struct {
 func (Present) Spec() agent.ToolSpec {
 	return agent.ToolSpec{
 		Name:        "present",
-		Description: "Declare existing final files in the session workspace for the user to download. The user receives the current files at their source paths.",
+		Description: "Put finished files of the session workspace into the user's Documents and show each in the chat as a card with an Open button. A Markdown file opens as a formatted document that the user can read and edit in Kami, so write research, reports, plans and other long texts as Markdown (.md) unless the user asked for another format. The user always sees the file as it is now at its path: to change a document, change that file and present it again. The description says in a few words what is in it.",
 		Parameters:  json.RawMessage(`{"type":"object","required":["files"],"properties":{"files":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"object","additionalProperties":false,"required":["path"],"properties":{"path":{"type":"string","minLength":1,"maxLength":4096},"description":{"type":"string","maxLength":1024}}}}}}`),
 	}
 }
