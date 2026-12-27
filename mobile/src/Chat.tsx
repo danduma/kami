@@ -587,14 +587,18 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
         opened.check()
         end.scrolled(contentSize.height, layoutMeasurement.height, contentOffset.y)
         const { below } = end
-        if (below < nearEnd && !requests.holdingPlace) { following.current = true; dragged.current = false }
+        if (below < nearEnd && !requests.holdingPlace) { following.current = true; if (!touching.current) dragged.current = false } // A drag begins near the end too.
         else if (dragged.current) following.current = false
         setAway(!following.current && below > 400)
         setReadingBack(!following.current)
         lookAtEnd()
       }}
       onScrollBeginDrag={() => { dragged.current = touching.current = true; requests.release() }}
-      onScrollEndDrag={() => { touching.current = false }}
+      onScrollEndDrag={({ nativeEvent: { contentSize, layoutMeasurement, contentOffset, velocity } }) => {
+        touching.current = false; end.scrolled(contentSize.height, layoutMeasurement.height, contentOffset.y)
+        // Let go at the end and lying still: what comes now is followed. A throw goes on, and may leave it.
+        if (end.inView && Math.abs(velocity?.y ?? 0) < .1) dragged.current = false
+      }}
       onLayout={({ nativeEvent }) => { end.sized(nativeEvent.layout.height); lookAtEnd(); requestAnimationFrame(stay) }}
       onContentSizeChange={(_width, height) => { end.grew(height); lookAtEnd(); notifyVideoViewport(); opened.check(); if (requests.holdingPlace) requests.resized(); else { stay(); stayLater() } }}>
       {lead}

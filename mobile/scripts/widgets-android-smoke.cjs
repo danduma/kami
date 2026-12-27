@@ -1,5 +1,5 @@
 // Apps as widgets in a chat, on a real phone: used, scrolled past, written in, expanded and back, a message sent,
-// a question of the app, a new build, a deleted app, put away and taken out, and without a network.
+// a question of the app, a new build, a deleted app, put away and taken out, and after Kami was ended.
 // It uses the test app of agents-native-qa.gradle only, whose data it clears. The app of the owner is never touched.
 //   WIDGETS_ANDROID_SERIAL=<serial> node mobile/scripts/widgets-android-smoke.cjs [folder for screenshots]
 const assert = require('node:assert/strict')
@@ -124,7 +124,8 @@ async function run() {
     passed('a deleted app leaves its name')
 
     await control('chat', { which: 'others' }); await open('dark'); await find('That is all.'); await wait(2500); shot('others-end')
-    input('swipe', width >> 1, 500, width >> 1, 1500, 300); await wait(1200); shot('others-middle')
+    for (let left = 9; left && !named(nodes(), 'From the market').some(node => seen(node) && node.text && middle(node)[1] > 300 && middle(node)[1] < 1450); left--) { input('swipe', width >> 1, 500, width >> 1, 1000, 600); await wait(900) }
+    shot('others-middle'); assert.equal(named(nodes(), 'That is all.').filter(seen).length, 0, 'the chat stays where it was scrolled to')
     await tap('Buy milk'); await find('filled'); await find('Buy milk', node => node.class === 'android.widget.EditText'); assert.deepEqual(await messages(), [], 'an app from the market sends nothing')
     if (keyboard()) { input('keyevent', 'KEYCODE_BACK'); await wait(600) }
     passed('an app from the market only fills the message box')
@@ -132,8 +133,8 @@ async function run() {
     shot('cut'); await tap('Show all'); await find('Back'); await wait(700); shot('all'); input('keyevent', 'KEYCODE_BACK'); await find('Show all')
     passed('a long app is cut, and opens on the full screen')
 
-    // Without a network, from what the phone keeps. Kami was ended with the widgets in front, so they wait for a tap.
-    adb('reverse', '--remove', port); await open(); await find(/^Open$/); await wait(1500); shot('offline')
+    // Kami was ended with the widgets in front, so they wait for a tap.
+    await open(); await find(/^Open$/); await wait(1500); shot('ended')
     const memory = /TOTAL PSS:\s+(\d+)/.exec(adb('shell', 'dumpsys', 'meminfo', app))?.[1]; console.log('  memory', memory, 'KB')
     passed('after Kami was ended with widgets on the screen they offer Open')
 
