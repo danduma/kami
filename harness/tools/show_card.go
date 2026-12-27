@@ -33,9 +33,9 @@ func (ShowCard) Spec() agent.ToolSpec {
 }
 
 func serviceIDs() []string {
-	ids := make([]string, len(accounts.Catalog))
-	for i, service := range accounts.Catalog {
-		ids[i] = service.ID
+	ids := []string{}
+	for _, service := range accounts.All() {
+		ids = append(ids, service.ID)
 	}
 	return ids
 }

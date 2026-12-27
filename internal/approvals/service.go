@@ -177,6 +177,7 @@ type Service struct {
 	actions map[string]Action
 	edits   map[string]Edit
 	private map[string]bool
+	resumes map[string]bool
 	check   func(Request) error
 	started bool
 	closed  bool
@@ -186,8 +187,7 @@ type Service struct {
 	retry     *time.Timer
 }
 
-// Open reads the saved requests. One that was being carried out when the Host
-// stopped becomes unclear.
+// Open reads the saved requests.
 func Open(options Options) (*Service, error) {
 	if options.Report == nil {
 		return nil, errors.New("approvals need somewhere to report")
@@ -200,7 +200,7 @@ func Open(options Options) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{options: options, db: db, retryAfter: time.Minute, actions: map[string]Action{}, edits: map[string]Edit{}, private: map[string]bool{}}
+	s := &Service{options: options, db: db, retryAfter: time.Minute, actions: map[string]Action{}, edits: map[string]Edit{}, private: map[string]bool{}, resumes: map[string]bool{}}
 	s.ctx, s.cancel = context.WithCancel(context.Background())
 	return s, nil
 }
@@ -228,6 +228,38 @@ func (s *Service) RegisterPrivate(kind string, action Action) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.private[kind] = true
+}
+
+// Resumes says that the Action of a kind knows itself how far it came. After a restart it
+// is called again with the same request, instead of leaving the outcome unclear. Do this
+// before Start.
+func (s *Service) Resumes(kind string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.resumes[kind] = true
+}
+
+// interrupted settles what was being carried out when the Host stopped.
+func (s *Service) interrupted() error {
+	list, err := s.list("state=? AND started>0", Allowed)
+	if err != nil {
+		return err
+	}
+	for _, r := range list {
+		s.mu.Lock()
+		resumes := s.resumes[r.Kind]
+		s.mu.Unlock()
+		if resumes {
+			_, err = s.update("UPDATE requests SET started=0 WHERE id=?", r.ID)
+		} else {
+			_, err = s.update("UPDATE requests SET state=?,outcome=?,finished=?,payload=NULL WHERE id=?",
+				Unclear, "Kami stopped while making this change and cannot tell whether it was made.", clock.Now().UnixMilli(), r.ID)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // CheckPerson names what looks again, just before a change that a person allowed,
@@ -274,8 +306,12 @@ func (s *Service) action(kind string) Action {
 }
 
 // Start carries out what was allowed but not begun before a restart, and delivers
-// the reports that are still owed.
+// the reports that are still owed. What was being carried out becomes unclear, unless its
+// kind Resumes.
 func (s *Service) Start() error {
+	if err := s.interrupted(); err != nil {
+		return err
+	}
 	allowed, err := s.list("state=? AND started=0", Allowed)
 	if err != nil {
 		return err
@@ -547,6 +583,12 @@ func (s *Service) carryOut(id string) {
 		if err = s.stillAllowed(r); err == nil {
 			outcome, err = action(s.ctx, r)
 		}
+	}
+	s.mu.Lock()
+	resumes := s.resumes[r.Kind]
+	s.mu.Unlock()
+	if err != nil && resumes && s.ctx.Err() != nil {
+		return // The next start goes on with it.
 	}
 	r.State, r.Outcome, r.FinishedAt, r.Payload = Done, outcome, clock.Now().UnixMilli(), nil
 	if err != nil {

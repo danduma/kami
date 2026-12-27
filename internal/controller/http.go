@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"io"
 	"kami/internal/clientlocale"
+	"kami/internal/connectors"
 	proactive "kami/internal/proactivesettings"
 	mcpconfig "kami/mcp"
 	"kami/plugin"
@@ -55,6 +56,10 @@ func (m *Manager) HandlerWithWeb(web WebOptions) http.Handler {
 		// ordinary APIs use the same routing as other clients.
 		if strings.HasPrefix(r.URL.Path, mcpconfig.OAuthCallbackPath) {
 			m.mcpOAuthCallbackHTTP(w, r)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, connectors.PublicPath) {
+			m.publicPicture(w, r)
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, plugin.AuthorizationCallbackPath) {

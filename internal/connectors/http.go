@@ -13,15 +13,19 @@ const Path = "/v1/connectors"
 
 type serviceView struct {
 	accounts.Service
-	Methods []string `json:"methods"`
+	// Posts says that Kami can post there.
+	Posts bool `json:"posts,omitempty"`
+	// Installed is about a plugin. What is built in needs no installing.
+	Installed bool     `json:"installed,omitempty"`
+	Methods   []string `json:"methods"`
 	// Permissions are the parts that the owner can allow by themselves.
 	Permissions []Permission `json:"permissions,omitempty"`
 }
 
-func services() []serviceView {
+func services(installed map[string]bool) []serviceView {
 	out := []serviceView{}
-	for _, s := range accounts.Catalog {
-		view := serviceView{Service: s, Methods: []string{Token}}
+	for _, s := range accounts.All() {
+		view := serviceView{Service: s, Posts: s.Poster != nil, Installed: installed[s.ID], Methods: []string{Token}}
 		for _, part := range s.Parts() {
 			view.Permissions = append(view.Permissions, Permission{ID: part.ID, Name: s.PartName(part.ID)})
 		}
@@ -38,6 +42,7 @@ func services() []serviceView {
 
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
+	s.handlePosts(mux)
 	mux.HandleFunc("GET "+Path+"/chat/{session}/{call}", func(w http.ResponseWriter, r *http.Request) {
 		flow, err := s.ReadChat(r.Context(), r.PathValue("session"), r.PathValue("call"))
 		respond(w, 200, flow, err)
@@ -60,7 +65,9 @@ func (s *Service) Handler() http.Handler {
 	})
 	mux.HandleFunc("GET "+Path, func(w http.ResponseWriter, _ *http.Request) {
 		list, err := s.List()
-		respond(w, 200, map[string]any{"services": services(), "redirect": accounts.Redirect, "connections": list}, err)
+		installed, e := s.installed()
+		err = errors.Join(err, e)
+		respond(w, 200, map[string]any{"services": services(installed), "redirect": accounts.Redirect, "connections": list}, err)
 	})
 	mux.HandleFunc("POST "+Path, func(w http.ResponseWriter, r *http.Request) {
 		var in Input
@@ -68,6 +75,12 @@ func (s *Service) Handler() http.Handler {
 			c, err := s.Add(r.Context(), in)
 			respond(w, 201, c, err)
 		}
+	})
+	mux.HandleFunc("PUT "+Path+"/plugins/{id}", func(w http.ResponseWriter, r *http.Request) {
+		respond(w, 204, nil, s.Install(r.PathValue("id")))
+	})
+	mux.HandleFunc("DELETE "+Path+"/plugins/{id}", func(w http.ResponseWriter, r *http.Request) {
+		respond(w, 204, nil, s.Uninstall(r.Context(), r.PathValue("id")))
 	})
 	mux.HandleFunc("PATCH "+Path+"/{id}", func(w http.ResponseWriter, r *http.Request) {
 		var in Input

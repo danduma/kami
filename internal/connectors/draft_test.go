@@ -25,7 +25,7 @@ func mailBody(raw string) string {
 	return string(data)
 }
 
-func heldPost(address, body string) heldRequest {
+func draftOf(address, body string) heldRequest {
 	return heldRequest{Account: "me@example.com", Request: accounts.Request{Method: "POST", URL: address, Query: url.Values{}, Header: http.Header{}, Body: []byte(body)}}
 }
 
@@ -39,7 +39,7 @@ func TestAHeldMailIsShownAndSentAsTheOwnerLeavesIt(t *testing.T) {
 		{To: "ana@example.com", Subject: "Friday", Body: "See you at 9."},
 		{To: "bo@example.com", Cc: "ana@example.com", Subject: "Saturday", Body: "See you at 10.\nBo?"},
 	} {
-		held := heldPost(sendMail, mailBody(heldMail))
+		held := draftOf(sendMail, mailBody(heldMail))
 		if err := d.hold(mine("main"), google, requestKind, "They asked", requestDetail(apiArgs{}, held.Request), held); err != nil {
 			t.Fatal(err)
 		}
@@ -80,20 +80,20 @@ func TestAHeldMailIsShownAndSentAsTheOwnerLeavesIt(t *testing.T) {
 
 // These keep the ordinary card, which shows the exact request.
 func TestWhatADraftCannotShowIsNotADraft(t *testing.T) {
-	good := heldPost(sendMail, mailBody(heldMail))
+	good := draftOf(sendMail, mailBody(heldMail))
 	withQuery, put := good, good
 	withQuery.Request.Query = url.Values{"uploadType": {"media"}}
 	put.Request.Method = "PUT"
 	for name, held := range map[string]heldRequest{
-		"another service":        heldPost("https://mail.example.com/gmail/v1/users/me/messages/send", mailBody(heldMail)),
-		"another call":           heldPost("https://gmail.googleapis.com/gmail/v1/users/me/messages/import", mailBody(heldMail)),
+		"another service":        draftOf("https://mail.example.com/gmail/v1/users/me/messages/send", mailBody(heldMail)),
+		"another call":           draftOf("https://gmail.googleapis.com/gmail/v1/users/me/messages/import", mailBody(heldMail)),
 		"another method":         put,
 		"a query":                withQuery,
-		"a query in the address": heldPost(sendMail+"?uploadType=media", mailBody(heldMail)),
-		"another field":          heldPost(sendMail, strings.Replace(mailBody(heldMail), "threadId", "labelIds", 1)),
-		"no mail":                heldPost(sendMail, `{"threadId":"t1"}`),
-		"not base64":             heldPost(sendMail, `{"raw":"?"}`),
-		"a hidden address":       heldPost(sendMail, mailBody("Reply-To: x@example.com\r\n"+heldMail)),
+		"a query in the address": draftOf(sendMail+"?uploadType=media", mailBody(heldMail)),
+		"another field":          draftOf(sendMail, strings.Replace(mailBody(heldMail), "threadId", "labelIds", 1)),
+		"no mail":                draftOf(sendMail, `{"threadId":"t1"}`),
+		"not base64":             draftOf(sendMail, `{"raw":"?"}`),
+		"a hidden address":       draftOf(sendMail, mailBody("Reply-To: x@example.com\r\n"+heldMail)),
 	} {
 		payload, err := json.Marshal(held)
 		if err != nil {
@@ -132,7 +132,7 @@ func TestMessagesOfOtherServicesAreDraftsToo(t *testing.T) {
 			cards.Draft{Account: "me@example.com", DraftText: cards.DraftText{To: "C1", Body: "Hello"}, Fixed: []string{"to"}, Reason: "They asked"},
 			cards.DraftText{To: "C1", Body: "Hello, team"}},
 	} {
-		payload, _ := json.Marshal(heldPost(test.url, test.body))
+		payload, _ := json.Marshal(draftOf(test.url, test.body))
 		r := approvals.Request{Draft: approvals.Draft{Kind: requestKind, Card: approvals.Card{Title: "Send?", Reason: "They asked", Payload: payload}}}
 		if got, ok := WaitingDraft(r); !ok || !reflect.DeepEqual(got, test.want) {
 			t.Errorf("%s: %+v %v", name, got, ok)
@@ -148,10 +148,10 @@ func TestMessagesOfOtherServicesAreDraftsToo(t *testing.T) {
 		}
 	}
 	for name, held := range map[string]heldRequest{
-		"HTML":                 heldPost("https://graph.microsoft.com/v1.0/me/sendMail", `{"message":{"body":{"contentType":"HTML","content":"<b>x</b>"},"toRecipients":[`+address+`]}}`),
-		"unknown recipients":   heldPost("https://graph.microsoft.com/v1.0/me/messages/A/reply", `{"comment":"Yes."}`),
-		"more than the text":   heldPost("https://slack.com/api/chat.postMessage", `{"channel":"C1","text":"Hello","blocks":[]}`),
-		"another Slack method": heldPost("https://slack.com/api/chat.delete", `{"channel":"C1","text":"Hello"}`),
+		"HTML":                 draftOf("https://graph.microsoft.com/v1.0/me/sendMail", `{"message":{"body":{"contentType":"HTML","content":"<b>x</b>"},"toRecipients":[`+address+`]}}`),
+		"unknown recipients":   draftOf("https://graph.microsoft.com/v1.0/me/messages/A/reply", `{"comment":"Yes."}`),
+		"more than the text":   draftOf("https://slack.com/api/chat.postMessage", `{"channel":"C1","text":"Hello","blocks":[]}`),
+		"another Slack method": draftOf("https://slack.com/api/chat.delete", `{"channel":"C1","text":"Hello"}`),
 	} {
 		payload, _ := json.Marshal(held)
 		if draft, ok := WaitingDraft(approvals.Request{Draft: approvals.Draft{Kind: requestKind, Card: approvals.Card{Payload: payload}}}); ok {

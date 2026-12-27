@@ -155,7 +155,8 @@ func streamHostEvents(w http.ResponseWriter, r *http.Request, host *hostruntime.
 			continue
 		}
 		drafts, err := host.WaitingDrafts(id)
-		if err != nil || send(hostStreamEvent{SessionID: id, Type: "drafts.state", Data: map[string]any{"drafts": drafts}}) != nil {
+		posts, e := host.OpenPosts(id)
+		if err != nil || e != nil || send(hostStreamEvent{SessionID: id, Type: "drafts.state", Data: map[string]any{"drafts": drafts, "posts": posts}}) != nil {
 			return
 		}
 	}

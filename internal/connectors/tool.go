@@ -80,6 +80,9 @@ func (s *Service) Tools(scope Scope) []agent.Tool {
 		if len(withAPI(list)) > 0 {
 			out = append(out, apiTool{base})
 		}
+		if list, err := base.posters(); err == nil && len(list) > 0 {
+			out = append(out, postTool{base})
+		}
 	} else if scope.All {
 		out = append(out, helpTool{})
 	}
@@ -160,7 +163,7 @@ func (helpTool) Spec() agent.ToolSpec {
 func (helpTool) Validate(json.RawMessage) error { return nil }
 func (helpTool) Execute(context.Context, json.RawMessage) (string, error) {
 	names := []string{}
-	for _, service := range accounts.Catalog {
+	for _, service := range accounts.All() {
 		names = append(names, service.Name+" ("+service.About+")")
 	}
 	return "Nothing is connected. For other JSON APIs with Bearer or X-API-Key authentication, use a Connect card with the exact API hostname. The user can connect these under Connections in Kami, and any other service that has an MCP server: " + strings.Join(names, "; "), nil

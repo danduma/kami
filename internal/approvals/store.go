@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"kami/harness/clock"
 	"kami/internal/cards"
 
 	_ "modernc.org/sqlite"
@@ -54,11 +53,7 @@ func openDatabase(path string) (*sql.DB, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err = db.Exec(schema); err == nil {
-		_, err = db.Exec("UPDATE requests SET state=?,outcome=?,finished=?,payload=NULL WHERE state=? AND started>0",
-			Unclear, "Kami stopped while making this change and cannot tell whether it was made.", clock.Now().UnixMilli(), Allowed)
-	}
-	if err != nil {
+	if _, err = db.Exec(schema); err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
 	return db, nil
@@ -176,6 +171,18 @@ func (s *Service) read(payload, where string, args ...any) ([]Request, error) {
 // Get returns one request in any state, without its payload.
 func (s *Service) Get(id string) (Request, error) {
 	list, err := s.list("id=?", id)
+	if err != nil {
+		return Request{}, err
+	}
+	if len(list) == 0 {
+		return Request{}, ErrNotFound
+	}
+	return list[0], nil
+}
+
+// Held is Get with the payload. It is for the part of the Host that made the request.
+func (s *Service) Held(id string) (Request, error) {
+	list, err := s.read("payload", "id=?", id)
 	if err != nil {
 		return Request{}, err
 	}

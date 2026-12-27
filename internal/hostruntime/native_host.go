@@ -50,6 +50,7 @@ type NativeHost struct {
 	SaveArchive          func(context.Context, string) error
 	SessionDeleted       func(string) error                            // After its work has stopped. Runs again when a deletion is repeated.
 	Drafts               func(sessionID string) ([]cards.Draft, error) // Messages in one chat that wait for the owner to send them.
+	Posts                func(sessionID string) ([]cards.Post, error)  // Posts in one chat that still need the owner or are being sent.
 	ReadTitle            func(string) string
 	SaveTitle            func(string, string) error
 	Schedule             *schedule.Service

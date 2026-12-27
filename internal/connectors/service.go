@@ -17,6 +17,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -133,11 +134,18 @@ type Options struct {
 	// Items bounds each source. The newest are kept.
 	Items int
 	Chat  *ChatOptions
+	// PostChanged runs after every step of a post in a chat. Optional.
+	PostChanged func(chat string)
+	// PostNews tells a chat, once per id, what came of a post that it did not wait for.
+	PostNews func(ctx context.Context, chat, id, text string) error
+	// Web replaces the public Internet in tests, for the previews of links.
+	Web http.RoundTripper
 }
 
 type Service struct {
 	options Options
 	store   *store
+	posts   *postStore
 	ctx     context.Context
 	cancel  context.CancelFunc
 	wait    sync.WaitGroup
@@ -152,6 +160,10 @@ type Service struct {
 	chatMu          sync.Mutex
 	chatWake        chan struct{}
 	chatUnsubscribe func()
+
+	preparing  sync.Mutex // One picture at a time.
+	publicBase string     // Guarded by mu, like lent.
+	lent       map[string]lentPicture
 }
 
 // live is what runs for one connection.
@@ -195,14 +207,25 @@ CREATE TABLE IF NOT EXISTS removed_connections (id TEXT PRIMARY KEY);
 		store.db.Close()
 		return nil, err
 	}
-	s := &Service{options: options, store: store, live: map[string]*live{}, slots: make(chan struct{}, 2), chatWake: make(chan struct{}, 1)}
+	posts, err := openPosts(filepath.Join(filepath.Dir(options.Path), "posts.sqlite"))
+	if err != nil {
+		store.db.Close()
+		return nil, err
+	}
+	if options.PostChanged == nil {
+		options.PostChanged = func(string) {}
+	}
+	s := &Service{options: options, store: store, posts: posts, lent: map[string]lentPicture{}, live: map[string]*live{}, slots: make(chan struct{}, 2), chatWake: make(chan struct{}, 1)}
 	s.options.Changed = func() { options.Changed(); s.wakeChats() }
 	s.ctx, s.cancel = context.WithCancel(ctx)
+	_ = posts.db.QueryRow("SELECT data FROM links WHERE url='public'").Scan(&s.publicBase)
 	if options.Chat != nil && options.Authorization != nil {
 		s.chatUnsubscribe = options.Authorization.Subscribe(func(string, string) { s.wakeChats() })
 	}
 	if options.Approvals != nil {
 		options.Approvals.Register(requestKind, s.sendHeld)
+		options.Approvals.Register(postKind, s.carryPost)
+		options.Approvals.Resumes(postKind)
 		options.Approvals.RegisterEdit(requestKind, editHeld)
 		if caller, ok := options.MCP.(interface {
 			CallRegisteredTool(context.Context, string, string, string, json.RawMessage) (string, error)
@@ -228,6 +251,10 @@ func (s *Service) Start() error {
 			return err
 		}
 	}
+	if err := s.resumePosts(); err != nil {
+		return err
+	}
+	s.wait.Go(s.tidyPosts)
 	if s.options.Chat != nil {
 		s.wait.Add(1)
 		go s.watchChats()
@@ -248,7 +275,7 @@ func (s *Service) Close() error {
 		}
 	}
 	s.mu.Unlock()
-	return s.store.db.Close()
+	return errors.Join(s.posts.db.Close(), s.store.db.Close())
 }
 
 func (s *Service) start(c Connection) error {
@@ -433,15 +460,16 @@ func (s *Service) token(ctx context.Context, id, refused string) (string, error)
 	if err != nil {
 		return "", err
 	}
-	if usable(g, refused) {
-		return g.Access, nil
-	}
 	c, err := s.store.connection(id)
 	if err != nil {
 		return "", err
 	}
 	service, _ := accounts.Find(c.Service)
-	if g.Refresh == "" {
+	fresh := func(g accounts.Grant) bool { return usable(g, refused) && !service.Renewable(g) }
+	if fresh(g) {
+		return g.Access, nil
+	}
+	if g.Refresh == "" && service.Session == nil {
 		return "", &accounts.Rejected{Service: service.Name}
 	}
 	values, err := s.values(c, service)
@@ -458,8 +486,16 @@ func (s *Service) token(ctx context.Context, id, refused string) (string, error)
 		if err != nil {
 			return nil, err
 		}
-		if usable(now, refused) { // Another request renewed it first.
+		if fresh(now) { // Another request renewed it first.
 			return nil, nil
+		}
+		if service.Session != nil {
+			next, err := service.Continue(renewing, s.options.Transport, values, now)
+			if err != nil && usable(now, refused) { // It still works, and is renewed another time.
+				return nil, nil
+			}
+			next.Label = now.Label
+			return encodeGrant(next), err
 		}
 		if now.Refresh == "" {
 			return nil, &accounts.Rejected{Service: service.Name}
@@ -767,10 +803,14 @@ func (s *Service) Add(ctx context.Context, in Input) (Connection, error) {
 			}
 		}
 	}
+	var session *accounts.Grant
 	if c.Method == Token {
-		if c.Account, err = s.verify(ctx, service, c, secrets); err != nil {
+		if c.Account, session, err = s.verify(ctx, service, c, secrets); err != nil {
 			return c, err
 		}
+	}
+	if err := s.keepSession(ctx, c.ID, session); err != nil {
+		return c, err
 	}
 	for field, value := range secrets {
 		if err := s.options.Credentials.Set(ctx, reference(c.ID, field), value); err != nil {
@@ -788,21 +828,43 @@ func (s *Service) Add(ctx context.Context, in Input) (Connection, error) {
 }
 
 // verify asks the service whose credentials these are.
-func (s *Service) verify(ctx context.Context, service accounts.Service, c Connection, secrets map[string]string) (string, error) {
+// A service with a session also returns the first one.
+func (s *Service) verify(ctx context.Context, service accounts.Service, c Connection, secrets map[string]string) (string, *accounts.Grant, error) {
 	values, err := s.values(c, service)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	for field, value := range secrets {
 		values[field] = value
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	account, err := service.Whoami(ctx, &accounts.Client{Service: service, Values: values, Transport: s.options.Transport, TLS: s.options.TLS})
-	if err != nil {
-		return "", fmt.Errorf("%w: %s", ErrInvalid, err.Error())
+	client := &accounts.Client{Service: service, Values: values, Transport: s.options.Transport, TLS: s.options.TLS}
+	var session *accounts.Grant
+	if service.Session != nil {
+		grant, err := service.Begin(ctx, s.options.Transport, values)
+		if err != nil {
+			return "", nil, fmt.Errorf("%w: %s", ErrInvalid, err.Error())
+		}
+		session = &grant
+		client.Token = func(context.Context, string) (string, error) { return grant.Access, nil }
 	}
-	return account, nil
+	account, err := service.Whoami(ctx, client)
+	if err != nil {
+		return "", nil, fmt.Errorf("%w: %s", ErrInvalid, err.Error())
+	}
+	if session != nil {
+		session.Label = account
+	}
+	return account, session, nil
+}
+
+func (s *Service) keepSession(ctx context.Context, id string, g *accounts.Grant) error {
+	if g == nil {
+		return nil
+	}
+	_, err := s.options.Credentials.ModifyRecord(ctx, record(id), func(*credentials.Record) (*credentials.Record, error) { return encodeGrant(*g), nil })
+	return err
 }
 
 func apply(service accounts.Service, c *Connection, in Input) error {
@@ -880,6 +942,7 @@ func (s *Service) Update(ctx context.Context, id string, in Input) (Connection, 
 		return old, err
 	}
 	secrets := map[string]string{}
+	var session *accounts.Grant
 	if len(in.Values) > 0 {
 		if old.Method == SignIn {
 			return old, invalid("remove this connection and add it again to change its sign-in")
@@ -888,11 +951,14 @@ func (s *Service) Update(ctx context.Context, id string, in Input) (Connection, 
 			return old, err
 		}
 		if old.Method == Token {
-			if next.Account, err = s.verify(ctx, service, next, secrets); err != nil {
+			if next.Account, session, err = s.verify(ctx, service, next, secrets); err != nil {
 				return old, err
 			}
 		}
 		next.Error = ""
+	}
+	if err := s.keepSession(ctx, id, session); err != nil {
+		return old, err
 	}
 	changedAccount := old.Method == Token && old.Account != next.Account
 	for field, value := range secrets {

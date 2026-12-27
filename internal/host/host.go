@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	accountfiles "kami/extensions/accounts"
 	"kami/extensions/catalog"
 	"kami/harness/agent"
 	"kami/harness/agentpreset"
@@ -33,6 +34,7 @@ import (
 	"kami/harness/sessionsearch"
 	"kami/harness/skills"
 	"kami/harness/tools"
+	"kami/internal/accountplugins"
 	"kami/internal/accountsettings"
 	"kami/internal/appmarket"
 	"kami/internal/approvals"
@@ -271,16 +273,28 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	mcpManager := mcpclient.NewManager(runCtx, mcpclient.ManagerOptions{Authorization: commonAuthorization, Credentials: credentialStore, Images: images, CWD: root, Changed: capabilitiesChanged, Approvals: desk.Service, Connection: mcpclient.ConnectionOptions{Environment: homes.owner.environment}})
 	defer mcpManager.Close()
 	chatConnections := connectChatOptions(native, metadata)
+	if err := accountplugins.Load(accountplugins.Options{Shipped: accountfiles.Files, Folder: filepath.Join(dshHome, "connectors", "plugins"), Node: "/usr/local/bin/node", Private: dshHome, Programs: builder}); err != nil {
+		slog.Error("load the plugins for accounts", "error", err)
+	}
 	connectorService, err := connectors.Open(runCtx, connectors.Options{
 		Path: filepath.Join(dshHome, "connectors", "connectors.sqlite"), Credentials: credentialStore, Authorization: commonAuthorization, MCP: mcpManager, Changed: capabilitiesChanged, Transport: sim.google(),
 		Approvals: desk.Service, CallTool: mcpManager.CallTool, Chat: chatConnections, Notify: connectorNotify(backgroundRef.Load),
 		Removing: appStore.RemoveConnectionGrants,
+		PostChanged: func(chat string) {
+			if err := native.DraftsChanged(chat); err != nil {
+				slog.Error("tell the chat about its posts", "session", chat, "error", err)
+			}
+		},
+		PostNews: func(ctx context.Context, chat, id, text string) error {
+			return native.DeliverOutcome(ctx, chat, uuid.NewSHA1(uuid.NameSpaceOID, []byte("post/"+id)).String(), text, true)
+		},
 	})
 	if err != nil {
 		return fmt.Errorf("open connectors: %w", err)
 	}
 	connectorRef.Store(connectorService)
 	defer connectorService.Close()
+	desk.posts = connectorService
 	desk.connections, desk.servers = connectorService.List, mcpManager.ListViews
 	desk.models = func() []signInState { return modelSignIns(account, modelOAuth) }
 	desk.mainChat = func() string { return mainOrigin().Chat }
@@ -395,7 +409,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	chatDeleted := native.SessionDeleted
 	native.SessionDeleted = func(id string) error {
 		shells.deleted(id)
-		return errors.Join(chatDeleted(id), cliAgents.Load().chatDeleted(id), conversations.chatDeleted(id), conversations.questions.Withdraw(id, true), reads.deleted(id))
+		return errors.Join(chatDeleted(id), cliAgents.Load().chatDeleted(id), conversations.chatDeleted(id), conversations.questions.Withdraw(id, true), reads.deleted(id), connectorService.ForgetPosts(id))
 	}
 	var titles journalCache[string]
 	var topicService *topics.Service
@@ -1238,6 +1252,9 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 			if r.URL.Path == waitingPath || strings.HasPrefix(r.URL.Path, approvals.Path+"/") {
 				deskHTTP.ServeHTTP(w, r)
 				return
+			}
+			if public := r.Header.Get(plugin.AuthorizationCallbackHeader); public != "" {
+				connectorService.SetPublic(public)
 			}
 			if r.URL.Path == connectors.Path || strings.HasPrefix(r.URL.Path, connectors.Path+"/") {
 				connectorHTTP.ServeHTTP(w, r)

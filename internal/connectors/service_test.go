@@ -33,12 +33,18 @@ type web struct {
 	calls []string
 }
 
+// cut is the status with which a test cuts the connection.
+const cut = 599
+
 func (f *web) RoundTrip(r *http.Request) (*http.Response, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, r.Method+" "+r.URL.Host+r.URL.Path)
 	w := httptest.NewRecorder()
 	f.serve(w, r)
+	if w.Code == cut {
+		return nil, io.ErrUnexpectedEOF
+	}
 	res := w.Result()
 	res.Request = r
 	return res, nil
@@ -95,6 +101,7 @@ type fixture struct {
 	// These stay empty unless a test wants changes to be held.
 	approvals *approvals.Service
 	callTool  func(ctx context.Context, server, tool string, args json.RawMessage) (string, error)
+	postNews  func(ctx context.Context, chat, id, text string) error
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -112,7 +119,7 @@ func newFixture(t *testing.T) *fixture {
 
 func (f *fixture) open(t *testing.T) {
 	t.Helper()
-	s, err := Open(context.Background(), Options{Path: filepath.Join(f.dir, "connectors.sqlite"), Credentials: f.credentials, Authorization: f.authorization, MCP: f.mcp, Transport: f.web, Every: time.Hour, Items: 50, Approvals: f.approvals, CallTool: f.callTool})
+	s, err := Open(context.Background(), Options{Path: filepath.Join(f.dir, "connectors.sqlite"), Credentials: f.credentials, Authorization: f.authorization, MCP: f.mcp, Transport: f.web, Every: time.Hour, Items: 50, Approvals: f.approvals, CallTool: f.callTool, PostNews: f.postNews, Web: f.web})
 	if err != nil {
 		t.Fatal(err)
 	}

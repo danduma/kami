@@ -307,6 +307,7 @@ type chatTranscriptPage struct {
 	Marks map[string]chatMark `json:"marks,omitempty"`
 	// Drafts come with the newest page, from the Host and never from a tool result.
 	Drafts []cards.Draft `json:"drafts,omitempty"`
+	Posts  []cards.Post  `json:"posts,omitempty"`
 }
 
 func makeChatTranscript(events []sessionformat.Event, before *uint64, limit int) (chatTranscriptPage, error) {
@@ -404,6 +405,10 @@ func serveChatTranscript(w http.ResponseWriter, r *http.Request, host *hostrunti
 			page.Questions = nil
 		}
 		if page.Drafts, err = host.WaitingDrafts(id); err != nil {
+			writeSessionJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "transcript_unavailable"})
+			return
+		}
+		if page.Posts, err = host.OpenPosts(id); err != nil {
 			writeSessionJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "transcript_unavailable"})
 			return
 		}

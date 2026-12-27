@@ -42,6 +42,7 @@ type approvalDesk struct {
 	models      func() []signInState
 	mainChat    func() string // where notices about sign-ins lead
 	channels    *channels.Service
+	posts       *connectors.Service
 	notifyMain  func(ctx context.Context, id, text string) error
 
 	pages     *board.Store
@@ -68,7 +69,7 @@ func openApprovals(path string, native *hostruntime.NativeHost, pages *board.Sto
 	if err != nil {
 		return nil, err
 	}
-	native.Drafts = d.drafts
+	native.Drafts, native.Posts = d.drafts, d.openPosts
 	native.SessionDeleted = func(id string) error {
 		return d.Withdraw(approvals.Origin{Chat: id}, "The chat was deleted.")
 	}
@@ -123,6 +124,26 @@ func (d *approvalDesk) drafts(chat string) ([]cards.Draft, error) {
 		}
 	}
 	return drafts, err
+}
+
+// openPosts lists the posts of a chat: those that wait, and those that were allowed and
+// still need something.
+func (d *approvalDesk) openPosts(chat string) ([]cards.Post, error) {
+	if d.posts == nil {
+		return nil, nil
+	}
+	waiting, err := d.WaitingIn(chat)
+	if err != nil {
+		return nil, err
+	}
+	var posts []cards.Post
+	for _, r := range waiting {
+		if post, ok := d.posts.WaitingPost(r); ok {
+			posts = append(posts, post)
+		}
+	}
+	open, err := d.posts.OpenPosts(chat)
+	return append(posts, open...), err
 }
 
 // waitingChanged tells clients to read the list under the bell again.
@@ -360,12 +381,26 @@ type toolAtCall struct {
 	now func() []agent.Tool
 }
 
-func (t toolAtCall) Execute(ctx context.Context, arguments json.RawMessage) (string, error) {
+func (t toolAtCall) current() agent.Tool {
 	name := t.Spec().Name
 	for _, tool := range t.now() {
 		if tool.Spec().Name == name {
-			return tool.Execute(ctx, arguments)
+			return tool
 		}
 	}
-	return t.Tool.Execute(ctx, arguments)
+	return t.Tool
+}
+
+func (t toolAtCall) Execute(ctx context.Context, arguments json.RawMessage) (string, error) {
+	return t.current().Execute(ctx, arguments)
+}
+
+// ExecutePresented keeps the card that some of these tools show with their result.
+func (t toolAtCall) ExecutePresented(ctx context.Context, arguments json.RawMessage) (string, json.RawMessage, error) {
+	tool := t.current()
+	if presented, ok := tool.(agent.PresentedTool); ok {
+		return presented.ExecutePresented(ctx, arguments)
+	}
+	text, err := tool.Execute(ctx, arguments)
+	return text, nil, err
 }
