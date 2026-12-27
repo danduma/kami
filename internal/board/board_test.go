@@ -41,13 +41,13 @@ func run(t *testing.T, s *Store, name, arguments string) (string, error) {
 
 func TestToolsWriteThePagesAndTheySurviveRestart(t *testing.T) {
 	store, path := open(t)
-	created, err := run(t, store, "goals", `{"operation":"create","title":"Kuala Lumpur stay","category":"other","due":"2026-12-29"}`)
+	created, err := run(t, store, "goals", `{"operation":"create","title":"Lisbon stay","category":"other","due":"2026-12-15"}`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var goal Goal
 	_ = json.Unmarshal([]byte(created), &goal)
-	if _, err := run(t, store, "goals", `{"operation":"create","title":"kuala lumpur stay"}`); err == nil || !strings.Contains(err.Error(), goal.ID) {
+	if _, err := run(t, store, "goals", `{"operation":"create","title":"lisbon stay"}`); err == nil || !strings.Contains(err.Error(), goal.ID) {
 		t.Fatalf("duplicate goal: %v", err)
 	}
 	if _, err := run(t, store, "goals", `{"operation":"update","id":"`+goal.ID+`","progress":"Booked","done":true}`); err != nil {
