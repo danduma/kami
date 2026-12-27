@@ -53,7 +53,7 @@ def test_a_limit_on_tokens_holds_and_the_runner_goes_on_later(tmp_path):
     def counted(job):
         begun.append(job.id)
         return perfect(job)
-    limits = play.Limits(tokens=60_000)
+    limits = play.Limits(tokens=200_000)
     most = limits.most + 30_000  # Room for one, and what it leaves is enough for another or two.
     first = runner(folder, counted, plan(LEAK[:3]), limit=most, limits=limits)
     assert f"limit of {most:,} tokens" in first.run()
@@ -352,7 +352,7 @@ def test_an_estimate_goes_by_finished_runs_as_soon_as_it_can(tmp_path):
     assert 5_000 < size < 30_000
     every = plan([p.id for p in c.load_pairs()], today=5, empty=5, handed=5, without=2)
     guess = estimate.expect(Measurement(tmp_path / "full", every), size, 4)
-    assert guess.runs == 1500 + 2 * 2 * sum(c.tested(p) is not None for p in c.load_pairs()) and guess.from_runs == 0
+    assert guess.runs == len(c.load_pairs()) * 2 * 15 + 2 * 2 * sum(c.tested(p) is not None for p in c.load_pairs()) and guess.from_runs == 0
     assert guess.tokens[0] < guess.tokens[1]
     m = Measurement(tmp_path / "some", plan(LEAK, today=4))
     for job in m.jobs[:30]:

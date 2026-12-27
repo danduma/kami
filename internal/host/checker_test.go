@@ -422,7 +422,8 @@ func TestTheCheckerHasTheSameNotesAndOnlyReads(t *testing.T) {
 	for _, note := range []memory.Note{
 		{Path: "me/core.md", Type: "Profile", Title: "Core", Body: "Lives in Salzburg."},
 		{Path: "topics/travel/munich.md", Type: "Note", Title: "Trip to Munich", Body: "The train leaves at 14:52 from platform 4."},
-		{Path: "people/anna.md", Type: "Person", Title: "Anna", Body: "Has a dog named Pixel."},
+		// Long enough that a chat sees only its beginning, and has to read it for the dog.
+		{Path: "people/anna.md", Type: "Person", Title: "Anna", Body: "Rows on Tuesdays. " + strings.Repeat("Likes long walks by the lake in every season. ", 6) + "\n\nHas a dog named Pixel."},
 	} {
 		if _, _, err := d.folder.Save(t.Context(), note, source); err != nil {
 			t.Fatal(err)

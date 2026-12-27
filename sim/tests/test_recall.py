@@ -69,7 +69,7 @@ def test_every_policy_answers(host):
         assert host.say(chat, "Tell me about Zebra") == "You wrote: Tell me about Zebra"
         got = texts(host, chat)
         assert ("CORE-NAME" in got) == (policy != "none"), policy
-        assert ("CHOSEN-CELLO" in got) == (policy in ("full", "grep")), policy
+        assert ("CHOSEN-CELLO" in got) == (policy in ("full", "grep", "folder")), policy  # folder has one line of each note, and this one is short
         assert all(text.strip() for role, text in last(host, chat) if role == "user"), policy
     with pytest.raises(HostError, match="400"):
         host.policy("guess")
