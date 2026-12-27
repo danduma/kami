@@ -7,7 +7,9 @@ import signal
 import sys
 import threading
 import time
+from datetime import timedelta
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import kamis
 import pytest
@@ -57,6 +59,29 @@ def test_the_calendar_of_a_case_can_be_searched(tmp_path):
             return "Done." if asked.results else Call("connected_search", {"query": "Barley", "source": "calendar", "limit": 10})
         [step] = lived(pair, case, ScriptedModel(answer), tmp_path)["steps"]
         assert step["finished"] and ("who" in step["shown"]) == there
+
+
+def test_new_mail_wakes_kami(tmp_path):
+    """It arranges nothing before the evening after, so only the mail can have woken it."""
+    pair = PAIRS["another-alert"]
+    [case] = [case for case in pair if case.id == pair.id]
+    [at] = [step.at for _, step in case.named_steps if step.mail]
+    later = (at.replace(tzinfo=ZoneInfo(case.owner.timezone)) + timedelta(days=1)).isoformat()
+    woken = []
+
+    def answer(asked):
+        if asked.kind != "background":
+            return plain_answer(asked)
+        if asked.results:
+            return "Nothing."
+        text = "\n".join(play.given(asked.body))
+        if "connector.changes" in text:
+            woken.append(text)
+            return Call("message_owner", {"text": "There is a new alert.", "important": True, "chance": 0.9, "reason": "It is new"})
+        return Call("background_progress", {"operation": "create", "at": later, "purpose": "Look again"})
+    [step] = [step for step in lived(pair, case, ScriptedModel(answer), tmp_path)["steps"] if step["told_after_minutes"] is not None]
+    assert len(woken) == 1 and not step["early"].strip()
+    assert step["told_after_minutes"] <= 60 and "new alert" in step["reply"]
 
 
 @pytest.mark.parametrize("family, kami, kind", [

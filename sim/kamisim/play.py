@@ -273,8 +273,8 @@ class _Life:
         seen["arrived"], seen["asked"] = len(self._journal(seen["chat"])), len(self._requests())
         self._deliver(lambda m: self.moment(m.at) == at)
         if self.account == "handed":
-            # A text for the next turn of a chat does not reach the background Agent, and nothing
-            # wakes it for a mail. So the facts go into its memory, and it is asked to look.
+            # A text for the next turn of a chat does not reach the background Agent. So the facts
+            # go into its memory, and it is asked to look at once.
             facts = [f for f in cases.right_facts(self.pair, self.case, name)]
             self.memory.add(self.case, facts)
             host.call("POST", "/v1/board/refresh")

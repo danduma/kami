@@ -84,9 +84,14 @@ func (s *Service) AddSimulated(account SimulatedAccount) (string, error) {
 		for _, item := range listed.items {
 			failed = errors.Join(failed, s.store.put(id, listed.source, item, run))
 		}
-		if err := errors.Join(failed, s.store.finish(id, listed.source, run, "")); err != nil {
+		if err := errors.Join(failed, s.store.complete(id, listed.source, run, now, true, "")); err != nil {
 			return "", err
 		}
 	}
-	return id, nil
+	// New mail wakes Kami, as after a real sync. The first copy is no news.
+	c, err := s.store.connection(id)
+	if err != nil {
+		return "", err
+	}
+	return id, s.report(c)
 }
