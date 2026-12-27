@@ -26,8 +26,13 @@ type Message struct {
 	ToolCallID             string                           `json:"toolCallId,omitempty"`
 	ToolName               string                           `json:"toolName,omitempty"`
 	Source                 *MessageSource                   `json:"source,omitempty"`
-	SourceSeq              uint64                           `json:"-"`
-	OffloadedImageIndexes  map[int]struct{}                 `json:"-"`
+	// SourceSeq is the durable event that holds the message; zero for context that is
+	// added to one request only, such as recalled notes.
+	SourceSeq uint64 `json:"-"`
+	// SourceKind is the kind of the durable message's source: "user", "agent-instructions",
+	// "memory-recall", a task notice and so on. Empty when it has none.
+	SourceKind            string           `json:"-"`
+	OffloadedImageIndexes map[int]struct{} `json:"-"`
 }
 
 func (m Message) IsImageOffloaded(index int) bool {

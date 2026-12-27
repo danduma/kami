@@ -1405,7 +1405,10 @@ func nativeSurfaceModelMessages(surface sessionformat.Surface, toolName func(str
 			IsError        bool                      `json:"isError"`
 			Role           string                    `json:"role"`
 			ToolCallID     string                    `json:"toolCallId"`
-			Content        []struct {
+			Source         struct {
+				Kind string `json:"kind"`
+			} `json:"source"`
+			Content []struct {
 				Type       string `json:"type"`
 				Text       string `json:"text"`
 				ID         string `json:"id"`
@@ -1426,7 +1429,7 @@ func nativeSurfaceModelMessages(surface sessionformat.Surface, toolName func(str
 		if err := json.Unmarshal(raw, &value); err != nil {
 			return nil, err
 		}
-		message := Message{Role: value.Role, ToolCallID: value.ToolCallID, IsError: value.IsError, ProviderReplay: value.ProviderReplay}
+		message := Message{Role: value.Role, ToolCallID: value.ToolCallID, IsError: value.IsError, ProviderReplay: value.ProviderReplay, SourceSeq: seq, SourceKind: value.Source.Kind}
 		var textParts []string
 		var orderedBlocks []agentcontent.ContentBlock
 		var assistantOrder []modeldata.AssistantOutputBlock
