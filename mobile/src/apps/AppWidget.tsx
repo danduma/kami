@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Maximize2 } from 'lucide-react-native'
 import { useAppCache, useCachedApp } from '../../../frontend/src/apps/cacheContext'
-import { bareCanvas } from '../../../frontend/src/apps/environment'
 import { useLiveWidget } from '../../../frontend/src/apps/liveWidgets'
 import { AppShell } from '../../../frontend/src/apps/shell'
 import { shellText } from '../../../frontend/src/apps/shellText'
@@ -74,7 +73,7 @@ export function AppWidget({ app: id, input, chat, place, flush = false, onSaving
       {!deleted && <IconButton label={shellText(language, 'expand')} onPress={shell.expand}><Maximize2 size={17} color={muted} strokeWidth={1.7} /></IconButton>}
     </View>
     {deleted ? <View style={styles.note}><Hint>{shellText(language, 'deleted')}</Hint></View>
-      : <View ref={page} collapsable={false} onTouchStart={keepSwipe} style={{ minHeight: stopped ? 0 : height, backgroundColor: bareCanvas }}>
+      : <View ref={page} collapsable={false} onTouchStart={keepSwipe} style={{ minHeight: stopped ? 0 : height }}>
         {live && <CachedDocument id={id} title={title} held={busy} paused={!near} shell={shell} place="chat" height={height} input={input} onStopped={setStopped} />}
       </View>}
     {cut && !deleted && <Pressable accessibilityRole="button" onPress={shell.expand} style={({ pressed }) => [styles.all, pressed && s.pressed]}><Text style={styles.allText}>{shellText(language, 'showAll')}</Text></Pressable>}

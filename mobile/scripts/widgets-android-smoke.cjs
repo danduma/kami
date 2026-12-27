@@ -133,8 +133,8 @@ async function run() {
     shot('cut'); await tap('Show all'); await find('Back'); await wait(700); shot('all'); input('keyevent', 'KEYCODE_BACK'); await find('Show all')
     passed('a long app is cut, and opens on the full screen')
 
-    // Kami was ended with the widgets in front, so they wait for a tap.
-    await open(); await find(/^Open$/); await wait(1500); shot('ended')
+    // Kami is ended with the last widget in front, so that one waits for a tap.
+    await open(); await find('That is all.'); await wait(2500); if (!named(nodes(), /^Open$/).some(seen)) await open(); await find(/^Open$/); await wait(1500); shot('ended')
     const memory = /TOTAL PSS:\s+(\d+)/.exec(adb('shell', 'dumpsys', 'meminfo', app))?.[1]; console.log('  memory', memory, 'KB')
     passed('after Kami was ended with widgets on the screen they offer Open')
 
