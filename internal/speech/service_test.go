@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestChoiceIsExplicitAndSurvivesRestart(t *testing.T) {
@@ -136,5 +137,27 @@ func TestAutomaticChoiceAndExplicitOnes(t *testing.T) {
 	}
 	if err := s.Save(Settings{Source: "no-such-model"}); err == nil {
 		t.Error("saved an unknown model")
+	}
+}
+
+type slow struct{}
+
+func (slow) Transcribe(_ context.Context, _ Audio, emit func(Update) error) error {
+	time.Sleep(60 * time.Millisecond)
+	return emit(Update{Text: "heard", Final: true})
+}
+
+// Without a sign of life, a client could not tell a slow model from a lost connection.
+func TestTheClientHearsThatItsRecordingIsWorkedOn(t *testing.T) {
+	before := alive
+	alive = 10 * time.Millisecond
+	defer func() { alive = before }()
+	s, _ := Open(filepath.Join(t.TempDir(), "speech.json"), func(Settings) Provider { return slow{} })
+	s.SignedIn = func() bool { return true }
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, httptest.NewRequest("POST", Path+"/transcribe", strings.NewReader("RIFF0000WAVE"+strings.Repeat("0", 40))))
+	lines := strings.Split(strings.TrimSuffix(w.Body.String(), "\n"), "\n")
+	if len(lines) < 4 || lines[0] != "" || lines[len(lines)-1] != `{"text":"heard","final":true}` {
+		t.Errorf("answer: %q", w.Body)
 	}
 }

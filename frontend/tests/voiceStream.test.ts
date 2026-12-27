@@ -116,3 +116,44 @@ test('a recording for ChatGPT or a model stays whole', async () => {
  capture.flush()
  assert.deepEqual(chunks.map(chunk=>new DataView(chunk).getUint32(40,true)),[288000])
 })
+
+const text=(line:string)=>new TextEncoder().encode(line)
+const quick={upload:30,silence:30}
+const open=(lines:string[])=>new Response(new ReadableStream({start(value){for(const line of lines) value.enqueue(text(line))}}))
+test('a recording without an answer is sent once more, and then fails instead of waiting for ever', async () => {
+ const { sendSpeech, speechProblem }=await import('../src/chat/voiceStream.ts')
+ const never=()=>new Promise<Response>(()=>{}), life=new AbortController().signal
+ for (const lost of [never,async()=>open(['\n']),async()=>{throw new TypeError('network')},async()=>new Response('{"text":"cut","final":false}\n')]) {
+  let sent=0; const heard:string[]=[]
+  await sendSpeech(new ArrayBuffer(1),()=>++sent===1?lost():Promise.resolve(new Response('{"text":"kept","final":true}\n')),update=>heard.push(update.text),life,quick)
+  assert.equal(sent,2); assert.equal(heard.at(-1),'kept')
+ }
+ let sent=0
+ await assert.rejects(sendSpeech(new ArrayBuffer(1),()=>{sent++;return never()},()=>{},life,quick),error=>/No answer came back/.test(speechProblem(error)))
+ assert.equal(sent,2)
+})
+test('the final text ends the wait although the response stays open', async () => {
+ const { sendSpeech }=await import('../src/chat/voiceStream.ts')
+ let sent=0; const heard:string[]=[]
+ await sendSpeech(new ArrayBuffer(1),async()=>{sent++;return open(['\n','{"text":"heard","final":true}\n'])},update=>heard.push(update.text),new AbortController().signal,quick)
+ assert.equal(sent,1); assert.deepEqual(heard,['heard'])
+})
+test('a slow model that gives signs of life is waited for', async () => {
+ const { sendSpeech }=await import('../src/chat/voiceStream.ts')
+ let sent=0; const heard:string[]=[]
+ await sendSpeech(new ArrayBuffer(1),async()=>{sent++;return new Response(new ReadableStream({async start(value){
+  for(let i=0;i<12;i++){value.enqueue(text('\n'));await new Promise(resolve=>setTimeout(resolve,20))}
+  value.enqueue(text('{"text":"slow","final":true}\n'))
+ }}))},update=>heard.push(update.text),new AbortController().signal,{upload:100,silence:100})
+ assert.equal(sent,1); assert.deepEqual(heard,['slow'])
+})
+test('a refusal and a cancelled recording are not sent again', async () => {
+ const { sendSpeech }=await import('../src/chat/voiceStream.ts')
+ let sent=0
+ await assert.rejects(sendSpeech(new ArrayBuffer(1),async()=>{sent++;return new Response('{"text":"","final":false,"error":"limit"}\n')},()=>{},new AbortController().signal,quick),/limit/)
+ await assert.rejects(sendSpeech(new ArrayBuffer(1),async()=>{sent++;throw Object.assign(new Error('signed_out'),{status:401})},()=>{},new AbortController().signal,quick),/signed_out/)
+ assert.equal(sent,2)
+ const life=new AbortController()
+ const sending=sendSpeech(new ArrayBuffer(1),()=>{sent++;return new Promise(()=>{})},()=>{},life.signal,{upload:9999,silence:9999})
+ life.abort(); await assert.rejects(sending,/aborted/); assert.equal(sent,3)
+})

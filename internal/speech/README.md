@@ -31,6 +31,12 @@ middle of words cost accuracy; text appears after the owner stops. `POST /v1/spe
 the model or gets the token meanwhile. The other two services get independent four-second chunks and
 show text during the recording.
 
+A recording must not wait for ever. The Host writes an empty line every five seconds while it works, so
+a client that hears nothing for 20 seconds knows that the connection is lost. It then sends the
+recording once more, and after that shows a problem (`sendSpeech` in `voiceStream.ts`). The Host asks
+ChatGPT a second time as well if an answer takes much longer than usual. The log has a line for each
+recording with its source, size and time, also when the client gave up; never the words.
+
 - **whisper.cpp:** a server on the computer running the Host, using its `/inference` multipart
   endpoint. The default is `http://host.docker.internal:8178/inference`, because each Host is a
   container and its loopback is not the computer's. On Linux, start the server on an address

@@ -1722,6 +1722,7 @@
   "ChatGPT needs you to sign in again. Open Settings, then Agents.": "ChatGPT 需要你重新登入。請開啟設定，然後開啟 Agents。",
   "Your ChatGPT plan has reached its limit for voice. Try again later.": "你的 ChatGPT 方案已達語音用量上限。請稍後再試。",
   "Your Host could not reach the speech service. Check its connection and try again.": "你的 Host 無法連線到語音服務。請檢查其連線後再試一次。",
+  "No answer came back for your recording. Check your connection and try again.": "錄音沒有收到回應。請檢查連線後再試一次。",
   "The speech model is not downloaded. Open Settings, then Speech.": "尚未下載語音模型。請開啟設定的語音頁面。",
   "The computer that runs your Host does not have enough free space.": "執行 Host 的電腦可用空間不足。",
   "The download was damaged. Try again.": "下載的檔案已損毀。請再試一次。",

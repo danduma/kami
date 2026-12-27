@@ -19,10 +19,14 @@ import (
 // any answer that is not a transcript is reported as a failure.
 const address = "https://chatgpt.com/backend-api/transcribe"
 
-const (
-	keep    = 5 * time.Minute // for which a token is used again; starting Codex takes a second
-	timeout = 2 * time.Minute
-)
+const keep = 5 * time.Minute // for which a token is used again; starting Codex takes a second
+
+// patience is how long one try may take. An answer usually comes in two seconds, so one that
+// takes much longer is lost, and asking again is faster than waiting.
+func patience(wav []byte) time.Duration {
+	const second = 32000 // bytes of 16 kHz 16-bit sound
+	return 15*time.Second + time.Duration(len(wav))*time.Second/second/10
+}
 
 // Transcriber gets its token from Token, which can ask for a new one. Login names the login
 // that is there now, so that the token of another one is not used again.
@@ -30,7 +34,8 @@ type Transcriber struct {
 	Token func(ctx context.Context, refresh bool) (string, error)
 	Login func() string
 
-	URL string // for tests
+	URL  string        // for tests
+	Wait time.Duration // for tests, instead of patience
 
 	mu    sync.Mutex
 	token string
@@ -74,18 +79,25 @@ func accountOf(token string) string {
 	return claims.Auth.Account
 }
 
-func (t *Transcriber) send(ctx context.Context, a speech.Audio, refresh bool) (*http.Response, error) {
+// try sends the recording once and reads the whole answer.
+func (t *Transcriber) try(ctx context.Context, a speech.Audio, refresh bool) (status int, update speech.Update, err error) {
 	token, err := t.current(ctx, refresh)
 	if err != nil {
-		return nil, err
+		return 0, update, err
 	}
+	wait := t.Wait
+	if wait == 0 {
+		wait = patience(a.WAV)
+	}
+	ctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
 	url := t.URL
 	if url == "" {
 		url = address
 	}
 	request, err := speech.MultipartRequest(ctx, url, a, map[string]string{})
 	if err != nil {
-		return nil, err
+		return 0, update, err
 	}
 	request.Header.Set("Authorization", "Bearer "+token)
 	if account := accountOf(token); account != "" {
@@ -94,36 +106,29 @@ func (t *Transcriber) send(ctx context.Context, a speech.Audio, refresh bool) (*
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	response, err := client.Do(request)
 	if err != nil {
-		return nil, &failure.Error{Code: failure.Network, Err: err}
+		return 0, update, &failure.Error{Code: failure.Network, Err: err}
 	}
-	return response, nil
+	err = speech.ReadJSON(response, func(u speech.Update) error { update = u; return nil })
+	if err != nil && ctx.Err() != nil {
+		err = &failure.Error{Code: failure.Network, Err: err}
+	}
+	return response.StatusCode, update, err
 }
 
 func (t *Transcriber) Transcribe(ctx context.Context, a speech.Audio, emit func(speech.Update) error) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	response, err := t.send(ctx, a, false)
-	switch {
-	case err == nil && response.StatusCode == http.StatusUnauthorized:
-		response.Body.Close()
-		response, err = t.send(ctx, a, true)
-	case failure.Code(err, "") == failure.Network && ctx.Err() == nil, err == nil && response.StatusCode >= 500:
-		// The words are gone if this fails, so it gets a second chance.
-		if err == nil {
-			response.Body.Close()
-		}
-		response, err = t.send(ctx, a, false)
+	status, update, err := t.try(ctx, a, false)
+	// The words are gone if this fails, so it gets a second chance.
+	if again := status == http.StatusUnauthorized; again || failure.Code(err, "") == failure.Network && ctx.Err() == nil || status >= 500 {
+		status, update, err = t.try(ctx, a, again)
+	}
+	switch status {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return failure.New(failure.SignedOut, fmt.Sprintf("ChatGPT answered %d", status))
+	case http.StatusTooManyRequests:
+		return failure.New(failure.Limit, "ChatGPT's limit for transcription was reached")
 	}
 	if err != nil {
 		return err
 	}
-	switch response.StatusCode {
-	case http.StatusUnauthorized, http.StatusForbidden:
-		response.Body.Close()
-		return failure.New(failure.SignedOut, fmt.Sprintf("ChatGPT answered %d", response.StatusCode))
-	case http.StatusTooManyRequests:
-		response.Body.Close()
-		return failure.New(failure.Limit, "ChatGPT's limit for transcription was reached")
-	}
-	return speech.ReadJSON(response, emit)
+	return emit(update)
 }

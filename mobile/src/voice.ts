@@ -5,7 +5,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import type { Controller } from './api'
 import { captureVoice } from './voiceCapture'
 import { VoiceLevels } from '../../frontend/src/chat/voiceLevels'
-import { DeviceTranscript, DictationStream, pieceSeconds, readSpeech, sourceFor, speechPath, speechProblem, voiceProblem, voiceSetup, type SpeechSettings } from '../../frontend/src/chat/voiceStream'
+import { DeviceTranscript, DictationStream, pieceSeconds, sendSpeech, sourceFor, speechPath, speechProblem, voiceProblem, voiceSetup, type SpeechSettings } from '../../frontend/src/chat/voiceStream'
 export { spokenText } from '../../frontend/src/chat/plainText'
 
 export const voiceDenied = 'Allow microphone access to talk to Kami.'
@@ -65,10 +65,7 @@ export function useListening(language: string, listener: Listener, options?: { a
       if (!(await allowMicrophone())) { if (alive()) problem(voiceDenied); return }
       if (!alive()) return
       const query = new URLSearchParams({ source, language, hints: (options?.hints ?? []).join('\n') })
-      const stream = new DictationStream(async (chunk, emit) => {
-        const response = await options!.api!.response(speechPath + '/transcribe?' + query, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: chunk, signal: life.signal })
-        await readSpeech(response, emit)
-      }, text => { if (alive()) current.current.onText(text, false) })
+      const stream = new DictationStream((chunk, emit) => sendSpeech(chunk, signal => options!.api!.response(speechPath + '/transcribe?' + query, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: chunk, signal }) as Promise<Response>, emit, life.signal), text => { if (alive()) current.current.onText(text, false) })
       const sound = new VoiceLevels()
       const capture = await captureVoice(chunk => {
         stream.push(chunk); void stream.check().catch(error => { if (alive()) problem(speechProblem(error)) })

@@ -6,7 +6,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"kami/internal/speech"
 	"kami/internal/speech/failure"
@@ -86,5 +88,30 @@ func TestFailuresAreNamedAndARecordingGetsASecondChance(t *testing.T) {
 	transcriber.token = ""
 	if err := transcriber.Transcribe(t.Context(), speech.Audio{}, nil); failure.Code(err, "") != failure.SignedOut {
 		t.Errorf("no ChatGPT login: %v", err)
+	}
+}
+
+func TestALostAnswerIsAskedForAgain(t *testing.T) {
+	var asked atomic.Int32
+	lost := int32(1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		if asked.Add(1) <= lost {
+			<-r.Context().Done()
+			return
+		}
+		_, _ = w.Write([]byte(`{"text":"kept"}`))
+	}))
+	defer server.Close()
+	transcriber := &Transcriber{URL: server.URL, Wait: 100 * time.Millisecond, Login: func() string { return "one" }, Token: func(context.Context, bool) (string, error) { return "token", nil }}
+	text := ""
+	emit := func(u speech.Update) error { text = u.Text; return nil }
+	if err := transcriber.Transcribe(t.Context(), speech.Audio{}, emit); err != nil || text != "kept" || asked.Load() != 2 {
+		t.Errorf("%q %v after %d tries", text, err, asked.Load())
+	}
+	asked.Store(0)
+	lost = 9
+	if err := transcriber.Transcribe(t.Context(), speech.Audio{}, emit); failure.Code(err, "") != failure.Network || asked.Load() != 2 {
+		t.Errorf("never answered: %v after %d tries", err, asked.Load())
 	}
 }

@@ -3,7 +3,7 @@ import { request } from '../api/controller'
 import { useEffect, useRef, useState } from 'react'
 import { captureVoice } from './voiceCapture'
 import { VoiceLevels } from './voiceLevels'
-import { DictationStream, joinSpeech, pieceSeconds, readSpeech, sourceFor, speechPath, speechProblem, voiceProblem, voiceSetup, type Recogniser, type SpeechSettings } from './voiceStream'
+import { DictationStream, joinSpeech, pieceSeconds, sendSpeech, sourceFor, speechPath, speechProblem, voiceProblem, voiceSetup, type Recogniser, type SpeechSettings } from './voiceStream'
 export { spokenText } from './plainText'
 
 type Recognition = {
@@ -65,13 +65,10 @@ export function useListening(language: string, listener: Listener, options?: { u
         return
       }
       const query = new URLSearchParams({ source, language, hints: (options?.hints ?? []).join('\n') })
-      const stream = new DictationStream(async (chunk, emit) => {
-        const response = await fetch(speechPath + '/transcribe?' + query, {
-          method: 'POST', body: chunk, signal: life.signal,
-          headers: { 'Content-Type': 'audio/wav', ...(options?.userId && { 'X-User-ID': options.userId }), 'X-Kami-Controller-Origin': platform.origin() },
-        })
-        await readSpeech(response, emit)
-      }, text => { if (alive()) current.current.onText(text) })
+      const stream = new DictationStream((chunk, emit) => sendSpeech(chunk, signal => fetch(speechPath + '/transcribe?' + query, {
+        method: 'POST', body: chunk, signal,
+        headers: { 'Content-Type': 'audio/wav', ...(options?.userId && { 'X-User-ID': options.userId }), 'X-Kami-Controller-Origin': platform.origin() },
+      }), emit, life.signal), text => { if (alive()) current.current.onText(text) })
       const sound = new VoiceLevels()
       const capture = await captureVoice(chunk => {
         stream.push(chunk)

@@ -1722,6 +1722,7 @@
   "ChatGPT needs you to sign in again. Open Settings, then Agents.": "ChatGPT vous demande de vous reconnecter. Ouvrez les réglages, puis Agents.",
   "Your ChatGPT plan has reached its limit for voice. Try again later.": "Votre forfait ChatGPT a atteint sa limite pour la voix. Réessayez plus tard.",
   "Your Host could not reach the speech service. Check its connection and try again.": "Votre Host n’a pas pu joindre le service vocal. Vérifiez sa connexion et réessayez.",
+  "No answer came back for your recording. Check your connection and try again.": "Aucune réponse n’est arrivée pour votre enregistrement. Vérifiez votre connexion et réessayez.",
   "The speech model is not downloaded. Open Settings, then Speech.": "Le modèle vocal n’est pas téléchargé. Ouvrez les réglages de la voix.",
   "The computer that runs your Host does not have enough free space.": "L’ordinateur qui exécute votre Host n’a pas assez d’espace libre.",
   "The download was damaged. Try again.": "Le téléchargement était endommagé. Réessayez.",

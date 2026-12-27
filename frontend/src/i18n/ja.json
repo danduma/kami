@@ -1722,6 +1722,7 @@
   "ChatGPT needs you to sign in again. Open Settings, then Agents.": "ChatGPT にもう一度サインインする必要があります。設定の Agents を開いてください。",
   "Your ChatGPT plan has reached its limit for voice. Try again later.": "ChatGPT プランの音声の上限に達しました。しばらくしてからもう一度お試しください。",
   "Your Host could not reach the speech service. Check its connection and try again.": "Host が音声サービスに接続できませんでした。接続を確認してもう一度お試しください。",
+  "No answer came back for your recording. Check your connection and try again.": "録音に対する応答がありませんでした。接続を確認してもう一度お試しください。",
   "The speech model is not downloaded. Open Settings, then Speech.": "音声モデルがダウンロードされていません。設定の音声の項目を開いてください。",
   "The computer that runs your Host does not have enough free space.": "Host を実行しているコンピューターの空き容量が足りません。",
   "The download was damaged. Try again.": "ダウンロードが壊れていました。もう一度お試しください。",

@@ -2,12 +2,13 @@ package speech
 
 import (
 	"encoding/json"
-	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"kami/internal/speech/failure"
 	"kami/internal/speech/live"
@@ -19,6 +20,10 @@ const (
 	maxRecording = 20 << 20 // Ten minutes of 16 kHz 16-bit sound are 19 MB.
 	maxCall      = 96 << 10
 )
+
+// alive is how often a client hears that its recording is still being worked on. It takes a
+// longer silence for a lost connection; see frontend/src/chat/voiceStream.ts.
+var alive = 5 * time.Second
 
 // refuse gives clients the code in the form of the other Host errors.
 func refuse(w http.ResponseWriter, status int, code string) {
@@ -66,19 +71,7 @@ func (s *Service) Handler() http.Handler {
 				return
 			}
 			a := Audio{WAV: wav, Source: asked, Language: r.URL.Query().Get("language"), Hints: strings.Split(r.URL.Query().Get("hints"), "\n")}
-			w.Header().Set("Content-Type", "application/x-ndjson")
-			enc := json.NewEncoder(w)
-			emit := func(u Update) error {
-				if err := enc.Encode(u); err != nil {
-					return err
-				}
-				return http.NewResponseController(w).Flush()
-			}
-			if err = s.Transcribe(r.Context(), a, emit); err != nil && !errors.Is(err, r.Context().Err()) {
-				// Provider errors can contain credentials or echoed prompts. Clients get only the code.
-				slog.Warn("transcribe speech", "source", s.source(asked), "error", err)
-				_ = emit(Update{Error: failure.Code(err, failure.Unavailable)})
-			}
+			s.transcribe(w, r, a)
 		case r.URL.Path == Path+"/prepare" && r.Method == http.MethodPost:
 			if s.Prepare != nil {
 				go s.Prepare(s.source(r.URL.Query().Get("source")))
@@ -92,6 +85,56 @@ func (s *Service) Handler() http.Handler {
 			http.NotFound(w, r)
 		}
 	})
+}
+
+// transcribe answers with a line for each update, and empty lines in between.
+func (s *Service) transcribe(w http.ResponseWriter, r *http.Request, a Audio) {
+	w.Header().Set("Content-Type", "application/x-ndjson")
+	var writing sync.Mutex
+	write := func(line []byte) error {
+		writing.Lock()
+		defer writing.Unlock()
+		if _, err := w.Write(append(line, '\n')); err != nil {
+			return err
+		}
+		return http.NewResponseController(w).Flush()
+	}
+	emit := func(u Update) error {
+		line, err := json.Marshal(u)
+		if err != nil {
+			return err
+		}
+		return write(line)
+	}
+	_ = write(nil)
+	done, beating := make(chan struct{}), sync.WaitGroup{}
+	beating.Go(func() {
+		tick := time.NewTicker(alive)
+		defer tick.Stop()
+		for {
+			select {
+			case <-tick.C:
+				_ = write(nil)
+			case <-done:
+				return
+			}
+		}
+	})
+	began, source := time.Now(), s.source(a.Source)
+	err := s.Transcribe(r.Context(), a, emit)
+	close(done)
+	beating.Wait() // The writer is not ours after this returns.
+	details := []any{"source", source, "bytes", len(a.WAV), "took", time.Since(began).Round(time.Millisecond)}
+	switch {
+	case r.Context().Err() != nil:
+		slog.Warn("speech.abandoned by the client", details...)
+	case err != nil:
+		// Provider errors can contain credentials or echoed prompts. Clients get only the code.
+		slog.Warn("transcribe speech", append(details, "error", err)...)
+		_ = emit(Update{Error: failure.Code(err, failure.Unavailable)})
+	default:
+		slog.Info("speech.transcribed", details...)
+	}
 }
 
 // modelHTTP downloads a model, or cancels its download or deletes it.

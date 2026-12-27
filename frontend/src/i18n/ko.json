@@ -1722,6 +1722,7 @@
   "ChatGPT needs you to sign in again. Open Settings, then Agents.": "ChatGPT에 다시 로그인해야 합니다. 설정에서 Agents를 여세요.",
   "Your ChatGPT plan has reached its limit for voice. Try again later.": "ChatGPT 요금제의 음성 한도에 도달했습니다. 나중에 다시 시도하세요.",
   "Your Host could not reach the speech service. Check its connection and try again.": "Host가 음성 서비스에 연결하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+  "No answer came back for your recording. Check your connection and try again.": "녹음에 대한 응답이 오지 않았습니다. 연결을 확인하고 다시 시도하세요.",
   "The speech model is not downloaded. Open Settings, then Speech.": "음성 모델이 다운로드되지 않았습니다. 설정의 음성 항목을 여세요.",
   "The computer that runs your Host does not have enough free space.": "Host가 실행되는 컴퓨터에 여유 공간이 부족합니다.",
   "The download was damaged. Try again.": "다운로드가 손상되었습니다. 다시 시도하세요.",

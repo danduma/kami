@@ -1722,6 +1722,7 @@
   "ChatGPT needs you to sign in again. Open Settings, then Agents.": "ChatGPT needs you to sign in again. Open Settings, then Agents.",
   "Your ChatGPT plan has reached its limit for voice. Try again later.": "Your ChatGPT plan has reached its limit for voice. Try again later.",
   "Your Host could not reach the speech service. Check its connection and try again.": "Your Host could not reach the speech service. Check its connection and try again.",
+  "No answer came back for your recording. Check your connection and try again.": "No answer came back for your recording. Check your connection and try again.",
   "The speech model is not downloaded. Open Settings, then Speech.": "The speech model is not downloaded. Open Settings, then Speech.",
   "The computer that runs your Host does not have enough free space.": "The computer that runs your Host does not have enough free space.",
   "The download was damaged. Try again.": "The download was damaged. Try again.",

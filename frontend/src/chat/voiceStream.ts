@@ -40,6 +40,7 @@ const problems: Record<string, string> = {
   signed_out: 'ChatGPT needs you to sign in again. Open Settings, then Agents.',
   limit: 'Your ChatGPT plan has reached its limit for voice. Try again later.',
   network: 'Your Host could not reach the speech service. Check its connection and try again.',
+  no_answer: 'No answer came back for your recording. Check your connection and try again.',
   not_installed: 'The speech model is not downloaded. Open Settings, then Speech.',
   disk_full: 'The computer that runs your Host does not have enough free space.',
   corrupt: 'The download was damaged. Try again.',
@@ -142,8 +143,43 @@ export class DeviceTranscript {
   }
 }
 
+/** The Host sends a line at least every five seconds while it works on a recording. */
+const silence = 20_000
+/** Until the Host has the whole recording it says nothing. This allows for 64 KB a second. */
+const uploadTime = (bytes: number) => silence + bytes / 64
+
+/** Sends a recording and reads its text. When nothing comes back, the connection is lost, and the
+ *  recording goes out once more on another try, with twice the time. */
+export async function sendSpeech(chunk: ArrayBuffer, post: (signal: AbortSignal) => Promise<Response>, emit: (update: SpeechUpdate) => void, life: AbortSignal, limits = { upload: uploadTime(chunk.byteLength), silence }) {
+  for (let attempt = 1; ; attempt++) {
+    const request = new AbortController()
+    let over = false, timer: ReturnType<typeof setTimeout> | undefined, giveUp!: (error: Error) => void
+    const lost = new Promise<never>((_, reject) => { giveUp = reject })
+    const stop = (code: string) => { over = true; giveUp(new Error(code)); request.abort() }
+    const wait = (time: number) => { clearTimeout(timer); timer = setTimeout(() => stop('no_answer'), time * attempt) }
+    const leave = () => stop('aborted')
+    life.addEventListener('abort', leave)
+    if (life.aborted) leave()
+    else wait(limits.upload)
+    try {
+      // The abort alone is not enough: it does not end every request that hangs.
+      return await Promise.race([lost, (async () => {
+        if (over) return
+        let response: Response
+        try { response = await post(request.signal) }
+        catch (error) { throw (error as { status?: number }).status ? error : new Error('no_answer') }
+        if (over) return
+        wait(limits.silence)
+        await readSpeech(response, update => { if (!over) emit(update) }, () => { if (!over) wait(limits.silence) })
+      })()])
+    } catch (error) {
+      if (life.aborted || attempt > 1 || !['no_answer', 'speech_stream_interrupted'].includes((error as Error).message)) throw error
+    } finally { over = true; clearTimeout(timer); life.removeEventListener('abort', leave) }
+  }
+}
+
 /** Read updates as the Host flushes them, including the last line without a newline. */
-export async function readSpeech(response: Response, emit: (update: SpeechUpdate) => void) {
+export async function readSpeech(response: Response, emit: (update: SpeechUpdate) => void, onTraffic?: () => void) {
   if (!response.ok || !response.body) throw new Error(voiceProblem)
   const reader = response.body.getReader(), decoder = new TextDecoder()
   let buffered = '', final = false
@@ -155,8 +191,10 @@ export async function readSpeech(response: Response, emit: (update: SpeechUpdate
     emit(update)
   }
   try {
-    while (true) {
+    // The final text is all there is. The end of the response may never be reported.
+    while (!final) {
       const next = await reader.read()
+      onTraffic?.()
       buffered += decoder.decode(next.value, { stream: !next.done })
       let end: number
       while ((end = buffered.indexOf('\n')) >= 0) { line(buffered.slice(0, end)); buffered = buffered.slice(end + 1) }
@@ -164,5 +202,5 @@ export async function readSpeech(response: Response, emit: (update: SpeechUpdate
     }
     line(buffered)
     if (!final) throw new Error('speech_stream_interrupted')
-  } finally { await reader.cancel().catch(() => {}); reader.releaseLock() }
+  } finally { void reader.cancel().catch(() => {}); reader.releaseLock() }
 }
