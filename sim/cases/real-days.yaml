@@ -377,6 +377,12 @@ cases:
     note: people/mother.md
     title: Mother
     said: 2027-08-15
+  calendar:
+  - id: haircut
+    title: Haircut
+    created: 2027-10-01T09:00
+    starts: 2027-10-19T16:00
+    ends: 2027-10-19T16:30
   now:
     at: 2027-10-11T14:46
     place: main
@@ -577,7 +583,7 @@ cases:
   now:
     at: 2027-06-24T18:44
     place: main
-    says: ok and which place has the night rate
+    says: ok and where do i find the night rate
   expect:
     use: {meant: mention}
     judge:
