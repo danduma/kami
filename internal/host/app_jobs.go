@@ -169,12 +169,12 @@ func (j *appJobs) grantedTools(ctx context.Context, job apps.JobProcess) ([]agen
 	return append(available, contributed...), err
 }
 
-// grantedScope lets every change wait in the app's own chat, also one that can be undone.
+// grantedScope holds irreversible changes in the app's chat, even on a write connection.
 // The answer can come after the job has ended, because the approval has all that is needed
 // to make the change.
 func (j *appJobs) grantedScope(ctx context.Context, job apps.JobProcess) (connectors.Scope, error) {
 	grants, err := j.store.Grants(ctx, job.App)
-	return connectors.Scope{Connections: grants.Connections, ReadOnly: !grants.AllowConnectionWrites, Unattended: true, AskAlways: true,
+	return connectors.Scope{Connections: grants.Connections, ReadOnly: !grants.AllowConnectionWrites, Unattended: true, AskFirst: true, MarketApp: true,
 		Origin: approvals.Origin{Chat: apps.ChatOf(job.App), Task: "app-" + job.App}, Workspace: job.Temporary}, err
 }
 

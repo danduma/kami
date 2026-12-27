@@ -202,9 +202,9 @@ a user downloads it:
      and the user explicitly saves an API key for it, the app can call that API
      through `app.fetch`.
   4. **Granted connected accounts:** The owner can select individual accounts
-     for the app’s jobs. Tools start read-only; allowing changes still requires
-     owner approval in the app’s chat for each one, including changes that can
-     be undone.
+     for the app’s jobs. Tools start read-only. Once writes are enabled on both the app
+     and the connection, reversible changes run immediately. Other changes wait
+     for approval in the app’s chat.
 
 > **Trust boundary for third-party code:** While a market app cannot reach other
 > apps or chats, it can read accounts explicitly granted by the owner. Anything
@@ -227,7 +227,7 @@ a user downloads it:
 | Scheduled jobs | Yes | With `allowJobs` |
 | Direct Node.js networking in jobs | Yes | No; use `kami.fetch` |
 | `kami.tools` in jobs (connected accounts) | Yes | Only accounts in `connections`; read-only by default |
-| Changes through granted accounts | Existing connection approval rules | With `allowConnectionWrites`; every change asks in app chat first |
+| Changes through granted accounts | Existing connection approval rules | With `allowConnectionWrites`; only irreversible or unclassified writes ask in app chat |
 | `app.ask` (structured LLM calls) | Yes | With `allowAsk` |
 
 Grants are saved per app in `apps.sqlite` through authenticated owner-client

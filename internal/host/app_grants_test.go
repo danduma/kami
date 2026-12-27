@@ -365,12 +365,12 @@ func TestAppGrantsGiveAMarketJobOnlyItsConnections(t *testing.T) {
 
 	saw, all = again(`{"allowJobs":true,"connections":["todoist","notes"],"allowConnectionWrites":true}`)
 	isolated(all, saw)
-	if !strings.Contains(saw.Create, approvals.WaitText) || !strings.Contains(saw.Remove, approvals.WaitText) || !strings.Contains(saw.Label, approvals.WaitText) || len(c.made()) != 0 {
-		t.Fatalf("the changes do not wait: %+v made=%v", saw, c.made())
+	if !strings.Contains(saw.Create, approvals.WaitText) || !strings.Contains(saw.Remove, approvals.WaitText) || !strings.Contains(saw.Label, "HTTP 200") || !slices.Equal(c.made(), []string{"todoist POST /api/v1/labels"}) {
+		t.Fatalf("expected only the reversible label change to run: %+v made=%v", saw, c.made())
 	}
 	// The job has ended, and its session is closed. The owner answers now.
 	waiting, err := c.desk.Waiting()
-	if err != nil || len(waiting) != 3 {
+	if err != nil || len(waiting) != 2 {
 		t.Fatal(waiting, err)
 	}
 	for _, r := range waiting {

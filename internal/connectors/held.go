@@ -203,7 +203,7 @@ func (s *Service) Guard(scope Scope) mcpclient.Guard {
 		if err != nil || !ask {
 			return err
 		}
-		if s.holds(scope) && !scope.AskAlways && s.addedByHand(server) {
+		if s.holds(scope) && !scope.MarketApp && s.addedByHand(server) {
 			return nil // The tool client holds it, and its approval reaches this server.
 		}
 		body := readableBody(args)

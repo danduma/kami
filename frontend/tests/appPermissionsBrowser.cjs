@@ -61,7 +61,7 @@ createRoot(document.getElementById('root')).render(location.search ? <LocaleProv
     await button.click()
     const ai = page.getByRole('checkbox', { name: 'Allow AI (app.ask)', exact: true })
     const jobs = page.getByRole('checkbox', { name: 'Allow background jobs', exact: true })
-    const changes = page.getByRole('checkbox', { name: 'Allow changes (asks in chat first)', exact: true })
+    const changes = page.getByRole('checkbox', { name: 'Allow changes (ask before irreversible actions)', exact: true })
     const origin = page.getByRole('textbox', { name: 'Added addresses', exact: true })
     await ai.waitFor(); assert.equal(await changes.isDisabled(), true)
     assert.equal(await ai.isChecked(), false)

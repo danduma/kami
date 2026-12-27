@@ -376,11 +376,11 @@ func TestToolServerChangesWaitToo(t *testing.T) {
 // An app from the market has no turn in its chat: its job may have ended when the owner answers.
 func TestToolServerChangesOfAnAppFollowItsScope(t *testing.T) {
 	d := newDesk(t)
-	write := Write // AskAlways also asks where the owner allows changes without asking.
+	write := Write // AskFirst also asks where the owner allows changes without asking.
 	if _, err := d.Add(t.Context(), Input{Service: "notion", Method: SignIn, Access: &write}); err != nil {
 		t.Fatal(err)
 	}
-	scope := Scope{Connections: []string{"notion"}, ReadOnly: true, Unattended: true, AskAlways: true, Origin: approvals.Origin{Chat: "app-chat", Task: "app-1"}}
+	scope := Scope{Connections: []string{"notion"}, ReadOnly: true, Unattended: true, AskFirst: true, MarketApp: true, Origin: approvals.Origin{Chat: "app-chat", Task: "app-1"}}
 	try := func(readOnly bool) error {
 		return d.Guard(scope)(t.Context(), "notion", mcpclient.ToolDefinition{RawName: "create_page", ReadOnly: readOnly}, json.RawMessage(`{"title":"Trip"}`))
 	}
@@ -409,31 +409,28 @@ func TestToolServerChangesOfAnAppFollowItsScope(t *testing.T) {
 	}
 }
 
-// The owner decides on every change of such an app, also one that others make without asking.
-func TestAnAppAsksBeforeChangesThatCanBeUndone(t *testing.T) {
+func TestMarketAppOnlyAsksBeforeIrreversibleChanges(t *testing.T) {
 	d := newDesk(t)
 	const addLabel = `{"connection":"todoist","method":"POST","url":"https://api.todoist.com/api/v1/labels","body":{"name":"home"},"reason":"Sort the tasks"}`
 	const added = `POST /api/v1/labels {"name":"home"}`
-	app := Scope{Connections: []string{"todoist"}, Unattended: true, AskAlways: true, Origin: approvals.Origin{Chat: "app-chat", Task: "app-1"}}
-	others := app
-	others.AskAlways, others.AskFirst = false, true
-	want := []string{}
+	app := Scope{Connections: []string{"todoist"}, Unattended: true, AskFirst: true, MarketApp: true, Origin: approvals.Origin{Chat: "app-chat", Task: "app-1"}}
 	for _, access := range []string{Ask, Write} {
 		if _, err := d.Update(t.Context(), "todoist", Input{Access: &access}); err != nil {
 			t.Fatal(err)
 		}
-		r := d.ask(t, app, addLabel)
-		if r.Chat != "app-chat" || r.Task != "app-1" || r.Connection != "todoist" || !strings.Contains(r.Detail, "/api/v1/labels") {
+		if out, err := d.call(t, app, addLabel); err != nil || !strings.Contains(out, "HTTP 200") {
+			t.Fatal(access, out, err)
+		}
+		r := d.ask(t, app, deleteTask)
+		if r.Chat != "app-chat" || r.Task != "app-1" || r.Connection != "todoist" {
 			t.Fatalf("%s: %+v", access, r)
 		}
 		d.allow(t, r)
 		d.reported(t, approvals.Done)
-		if _, err := d.call(t, others, addLabel); err != nil {
-			t.Fatal(access, err)
-		}
-		if want = append(want, added, added); !slices.Equal(d.sent(), want) {
-			t.Fatalf("%s: %v", access, d.sent())
-		}
+	}
+	want := d.sent()
+	if len(want) != 4 || want[0] != added || want[2] != added {
+		t.Fatal(want)
 	}
 	read := ReadOnly
 	if _, err := d.Update(t.Context(), "todoist", Input{Access: &read}); err != nil {

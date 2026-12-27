@@ -38,9 +38,9 @@ type Scope struct {
 	// AskFirst asks before a change that cannot be undone also where the owner allows
 	// changes without asking. A duty can want that.
 	AskFirst bool
-	// AskAlways asks before every change, also one that can be undone. The jobs of apps
-	// from the market want that.
-	AskAlways bool
+	// MarketApp limits MCP calls to registered connections, even if a manually
+	// configured server has the same name.
+	MarketApp bool
 	// Origin says where this session's requests to the owner belong. With a Chat,
 	// a change that cannot be undone is held and its outcome arrives there later.
 	// Without one, the session asks with a question and waits for the answer.
@@ -336,8 +336,8 @@ func (t apiTool) Spec() agent.ToolSpec {
 		access := map[string]string{ReadOnly: "read only", Ask: "changes that cannot be undone are put to the user", Write: "changes allowed"}[c.Access]
 		if t.scope.ReadOnly {
 			access = "read only"
-		} else if t.scope.AskAlways && c.Access != ReadOnly {
-			access = "every change is put to the user"
+		} else if t.scope.AskFirst && c.Access == Write {
+			access = "changes that cannot be undone are put to the user"
 		}
 		if parts := service.Parts(); len(parts) > 0 && len(c.chosen(service)) < len(parts) {
 			access += ", only " + names(service, c.chosen(service))
@@ -498,12 +498,12 @@ func permit(c Connection, scope Scope, reversible bool) (ask bool, err error) {
 	switch {
 	case scope.ReadOnly:
 		return false, errors.New("here you may only look things up. Your owner can make changes in their own chat with you")
-	case c.Access == Write && !scope.AskFirst && !scope.AskAlways:
+	case c.Access == Write && !scope.AskFirst:
 		return false, nil
 	case c.Access != Ask && c.Access != Write:
 		return false, errors.New("the user allows only reading in this connection. They can change that under Connections")
 	}
-	return scope.AskAlways || !reversible, nil
+	return !reversible, nil
 }
 
 // approve asks the user before something changes in their account.
