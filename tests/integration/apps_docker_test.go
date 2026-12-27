@@ -48,6 +48,12 @@ func TestDockerAppsPublishAndRecovery(t *testing.T) {
 		for _, tool := range request.Tools {
 			toolNames[tool.Name] = true
 		}
+		// Tools that are loaded when needed are only listed, under More tools.
+		for _, name := range []string{"app", "show_app", "app_agent", "shellexecute", "job_output", "job_list", "job_kill"} {
+			if bytes.Contains(body, []byte(`\n- `+name+`: `)) {
+				toolNames[name] = true
+			}
+		}
 		if !toolNames["app"] || !toolNames["show_app"] || toolNames["app_agent"] {
 			t.Error("App tools did not follow the effective preset")
 		}
@@ -88,7 +94,7 @@ func TestDockerAppsPublishAndRecovery(t *testing.T) {
 			} else if outputs["app-show-fixture"] == "" {
 				args, _ := json.Marshal(map[string]any{"id": appID.Load()})
 				output = []map[string]any{webCall("app-show-fixture", "show_app", string(args))}
-			} else if !strings.Contains(outputs["app-show-fixture"], "preview card") {
+			} else if !strings.Contains(outputs["app-show-fixture"], "in this conversation") {
 				t.Errorf("show_app failed: %s", outputs["app-show-fixture"])
 			}
 		}
@@ -174,7 +180,7 @@ command -v tsc`, "app-dependencies", "/root/harness/workspaces/apps/"+app.ID)
 	if err := json.Unmarshal(call("GET", "/v1/apps/"+app.ID, "", 200), &app); err != nil || app.Build == "" {
 		t.Fatalf("published App has no build: %+v %v", app, err)
 	}
-	assetRequest, _ := http.NewRequestWithContext(ctx, "GET", server.URL+"/v1/apps/"+app.ID+"/app/"+manager.account+"/builds/"+app.Build+"/files/app.js", nil)
+	assetRequest, _ := http.NewRequestWithContext(ctx, "GET", server.URL+"/v1/apps/"+app.ID+"/app/"+manager.appAccess+"/builds/"+app.Build+"/files/app.js", nil)
 	assetRequest.Header.Set("Origin", "null")
 	assetRequest.Header.Set("Sec-Fetch-Site", "cross-site")
 	assetResponse, err := server.Client().Do(assetRequest)

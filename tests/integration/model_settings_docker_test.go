@@ -142,12 +142,21 @@ func TestDockerModelSettingsSwitchBetweenTurns(t *testing.T) {
 	}
 	var empty struct {
 		Sessions []struct {
-			IsMain bool `json:"isMain"`
+			IsMain    bool `json:"isMain"`
+			TopicChat bool `json:"topicChat"`
 		}
 	}
 	decode(call("GET", "/v1/sessions", "", 200), &empty)
-	if len(empty.Sessions) != 1 || !empty.Sessions[0].IsMain {
-		t.Fatal("missing main chat or created an ordinary session without a default model")
+	mains := 0
+	for _, session := range empty.Sessions {
+		if session.IsMain {
+			mains++
+		} else if !session.TopicChat {
+			t.Fatal("created an ordinary session without a default model")
+		}
+	}
+	if mains != 1 {
+		t.Fatalf("%d main chats, want 1", mains)
 	}
 	add := func(path, key string, models []string) string {
 		t.Helper()

@@ -115,7 +115,7 @@ assert record['appId']==sid and record['packageId'] and record['installedAt']
 	if b := call("GET", "/v1/apps/"+id+"/records/itineraries/private", "", 200); !strings.Contains(string(b), "keep this itinerary") {
 		t.Fatal(string(b))
 	}
-	if b := call("GET", "/v1/apps/"+id+"/app/"+m.account+"/builds/"+app.Build+"/files/styles.css", "", 200); !strings.Contains(string(b), ".workspace") {
+	if b := call("GET", "/v1/apps/"+id+"/app/"+m.appAccess+"/builds/"+app.Build+"/files/styles.css", "", 200); !strings.Contains(string(b), ".workspace") {
 		t.Fatal("published CSS missing")
 	}
 	var rows []apps.App

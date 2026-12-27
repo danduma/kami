@@ -26,6 +26,8 @@ type fixtureManager struct {
 	*controller.Manager
 	driver  *dock.Driver
 	account string
+	// appAccess opens the files of published Apps, for the session that Handler signed in last.
+	appAccess string
 }
 
 func dockerFixtureConfig() config.Config {
@@ -140,6 +142,7 @@ func (m *fixtureManager) HandlerWithWeb(options controller.WebOptions) http.Hand
 	if err != nil {
 		panic(err)
 	}
+	m.appAccess = signIn.AppAccess
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Header.Set("Authorization", "Bearer "+signIn.Token)
 		handler.ServeHTTP(w, r)

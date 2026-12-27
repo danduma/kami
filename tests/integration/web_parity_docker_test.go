@@ -192,8 +192,8 @@ func TestDockerWebToolParity(t *testing.T) {
 			t.Fatalf("web search enabled = %v, want %v (%v)", caps.Search, enabled, err)
 		}
 	}
-	checkSearch(false)
-	search := request("PUT", "/v1/settings/web-search", `{"apiKey":"fixture-search-key"}`, 200)
+	checkSearch(true) // A provider that needs no key searches from the start.
+	search := request("PUT", "/v1/settings/web-search", `{"provider":"deepseek","apiKey":"fixture-search-key"}`, 200)
 	var settings struct {
 		Provider  string
 		HasAPIKey bool
@@ -251,7 +251,6 @@ func TestDockerWebToolParity(t *testing.T) {
 	}
 	request("DELETE", "/v1/settings/web-search", "", 200).Body.Close()
 	checkSearch(false)
-
 }
 
 func webCall(id, name, args string) map[string]any {
