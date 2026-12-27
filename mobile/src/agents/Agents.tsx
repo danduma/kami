@@ -11,6 +11,7 @@ import { Card, reason, Remove, useChange } from '../connections/shared'
 import { Choice } from '../extensions/Choice'
 import { Fact, TextAction, Toolbar, x } from '../extensions/shared'
 import { useLocale } from '../locale'
+import { Logo } from '../Logo'
 import { accent, Button, danger, Field, Hint, ink, muted, Panel, s, SheetScroll, wash } from '../ui'
 import { SignInSteps } from './SignInSteps'
 
@@ -60,7 +61,7 @@ function CLIChoices({ busy, onChoose }: { busy: boolean; onChoose: (cli: AgentCL
   const { t } = useLocale()
   return <View>{(Object.keys(cliNames) as AgentCLIId[]).map(cli => <Pressable key={cli} accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => onChoose(cli)}
     style={({ pressed }) => [s.row, styles.choice, pressed && s.pressed, busy && s.disabled]}>
-    <View style={x.identity}><Text style={x.title}>{cliNames[cli]}</Text><Text style={s.meta}>{t(cliMakers[cli])}</Text></View><ChevronRight size={16} color={muted} />
+    <Logo id={cli} size={26} /><View style={x.identity}><Text style={x.title}>{cliNames[cli]}</Text><Text style={s.meta}>{t(cliMakers[cli])}</Text></View><ChevronRight size={16} color={muted} />
   </Pressable>)}</View>
 }
 
@@ -71,7 +72,7 @@ function Account({ id, cli, place, last, open, onToggle, onStep }: { id: string;
   const { account: { name, login, source }, signIn, quota } = account
   const signingIn = signIn && !signInEnded(signIn), own = source === 'signed-in'
   const text = [login?.plan || quota.plan, accountState(account, t, language), running > 0 && t('Tasks running: {count}', { count: running })].filter(Boolean).join(' · ')
-  return <Card title={place + '. ' + name} text={text} open={open} onToggle={onToggle} below={<>
+  return <Card title={place + '. ' + name} text={text} icon={<Logo id={account.account.cli} />} open={open} onToggle={onToggle} below={<>
     {account.signedIn && <Quota quota={quota} name={name} paid={account.account.cli === 'opencode'} />}
     {signingIn ? <Button label={t('Continue sign-in')} onPress={() => onStep({ step: 'attempt', id: signIn.id })} />
       : !account.signedIn && own && <Button label={t('Sign in')} busy={begin.busy} onPress={() => begin.again(account)} />}

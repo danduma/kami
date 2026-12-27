@@ -6,6 +6,7 @@ import { signInEnded } from '../agents/AgentsManager'
 import { addStep, type SignInStep } from '../agents/signIn'
 import { accountState, cliNames, resetTime, windowName } from '../agents/text'
 import { useAccount, useAccounts, useAgents, useTasks } from '../agents/useAgents'
+import { Logo } from '../brands/Logo'
 import { useLocale } from '../locale'
 import { AgentSignInDialog, CLIChoices, useBeginSignIn } from './AgentSignIn'
 import { RemoveButton, Row, useChange } from './Connections'
@@ -54,7 +55,7 @@ function Account({ id, cli, place, last, expanded, onToggle, onStep }: { id: str
   const signingIn = signIn && !signInEnded(signIn), own = source === 'signed-in'
   const text = [login?.plan || quota.plan, accountState(account, t, language), running > 0 && t('Tasks running: {count}', { count: running })].filter(Boolean).join(' · ')
   return <li className={enabled ? 'provider-row' : 'provider-row agent-off'}>
-    <Row title={place + '. ' + name} text={text} expanded={expanded} label={t('Details of {name}', { name })} action={t('Details')} onToggle={onToggle}>
+    <Row title={place + '. ' + name} text={text} icon={<Logo id={account.account.cli} />} expanded={expanded} label={t('Details of {name}', { name })} action={t('Details')} onToggle={onToggle}>
       {signingIn ? <button type="button" className="model-secondary" onClick={() => onStep({ step: 'attempt', id: signIn.id })}>{t('Continue sign-in')}</button>
         : !account.signedIn && own && <button type="button" className="model-secondary" disabled={begin.busy} onClick={() => begin.again(account)}>{t('Sign in')}</button>}
       <span className="agent-order">

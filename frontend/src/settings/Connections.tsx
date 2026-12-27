@@ -4,6 +4,7 @@ import { accessLabels, connectionsAPI, methodLabels, type Connection, type Conne
 import { authorizationAPI, mcpAuthorizationAPI } from '../api/extensions'
 import type { TranscriptCache } from '../chat/transcriptCache'
 import { AuthorizationDialog } from '../extensions/Authorizations'
+import { Logo } from '../brands/Logo'
 import { authorizationURL, useAuthorization } from '../extensions/useAuthorization'
 import { accountName, permissionHints, toggled } from '../connections/permissions'
 import { permissionText } from '../connections/permissionText'
@@ -87,7 +88,7 @@ export function Connections({ userId, cache, mail = false, onAll }: { userId: st
     {services.map(service => {
       const name = mail && mailServices[service.id] || t(service.name)
       return <li className="provider-row" key={service.id}>
-        <Row title={name} text={t(service.about)} expanded={adding === service.id} label={t('Set up {name}', { name })} action={t('Set up')} onToggle={() => setAdding(adding === service.id ? undefined : service.id)} />
+        <Row title={name} text={t(service.about)} icon={<Logo id={service.id} mail={mail} />} expanded={adding === service.id} label={t('Set up {name}', { name })} action={t('Set up')} onToggle={() => setAdding(adding === service.id ? undefined : service.id)} />
         {adding === service.id && <AddService user={userId} service={service} redirect={data!.redirect} reload={reload} onAdded={connection => {
           setAdding(undefined); setOpen(connection.method === 'signin' ? connection.id : undefined)
           if (connection.method === 'app') signIn(connection.id)
@@ -122,7 +123,7 @@ export function Connections({ userId, cache, mail = false, onAll }: { userId: st
       <section>
         <h4 className="connection-category">{t('Anything else')}</h4>
         <ul className="provider-list"><li className="provider-row">
-          <Row title={t('MCP server')} text={t('Any other service that has an MCP server')} expanded={adding === 'custom'} label={t('Set up {name}', { name: t('MCP server') })} action={t('Set up')} onToggle={() => setAdding(adding === 'custom' ? undefined : 'custom')} />
+          <Row title={t('MCP server')} text={t('Any other service that has an MCP server')} icon={<Logo id="mcp" />} expanded={adding === 'custom'} label={t('Set up {name}', { name: t('MCP server') })} action={t('Set up')} onToggle={() => setAdding(adding === 'custom' ? undefined : 'custom')} />
           {adding === 'custom' && <AddServer user={userId} reload={reload} onAdded={connection => { setAdding(undefined); setOpen(connection.id) }} />}
         </li></ul>
       </section>
@@ -132,9 +133,11 @@ export function Connections({ userId, cache, mail = false, onAll }: { userId: st
   </div>
 }
 
-export function Row({ title, text, expanded, label, action, onToggle, children }: { title: string; text: ReactNode; expanded: boolean; label: string; action: string; onToggle: () => void; children?: ReactNode }) {
+/** `icon` is the service's logo, which people look for before its name. */
+export function Row({ title, text, icon, expanded, label, action, onToggle, children }: { title: string; text: ReactNode; icon?: ReactNode; expanded: boolean; label: string; action: string; onToggle: () => void; children?: ReactNode }) {
+  const identity = <div className="provider-row-identity"><h3>{title}</h3><p>{text}</p></div>
   return <div className="provider-row-main">
-    <div className="provider-row-identity"><h3>{title}</h3><p>{text}</p></div>
+    {icon ? <div className="provider-row-lead"><span className="provider-row-logo">{icon}</span>{identity}</div> : identity}
     <div className="provider-row-actions">{children}
       <button type="button" className="provider-edit" aria-label={label} aria-expanded={expanded} onClick={onToggle}>{action} <ChevronDown size={15} aria-hidden="true" /></button>
     </div>
@@ -157,7 +160,7 @@ function Account({ user, data, connection, expanded, onToggle, onSignIn, signing
   const browse = () => change(async () => { setLink(authorizationURL((await mcpAuthorizationAPI(user).start(connection.id)).url)) })
   useEffect(() => { if (connection.status === 'connected') setLink(undefined) }, [connection.status])
   return <li className="provider-row">
-    <Row title={name} text={<>{connection.account && <>{connection.account} · </>}{status}</>} expanded={expanded} label={t('Edit {name}', { name })} action={t('Edit')} onToggle={onToggle}>
+    <Row title={name} text={<>{connection.account && <>{connection.account} · </>}{status}</>} icon={<Logo id={connection.service === 'custom' ? 'mcp' : connection.service} />} expanded={expanded} label={t('Edit {name}', { name })} action={t('Edit')} onToggle={onToggle}>
       {connection.status === 'connected' && <Check size={15} className="connection-ok" aria-hidden="true" />}
       {connection.status === 'signin' && !link && <button type="button" className="model-secondary" disabled={busy || signingIn} onClick={connection.method === 'app' ? onSignIn : () => { void browse() }}>{t('Sign in')}</button>}
       {link && <a className="model-secondary" href={link} target="_blank" rel="noopener noreferrer">{t('Continue in browser')}<ExternalLink size={14} /></a>}

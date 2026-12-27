@@ -7,13 +7,14 @@ import { SignInSteps } from '../agents/SignInSteps'
 import { cliMakers, cliNames } from '../agents/text'
 import { useAccount, useAgents, useSignIn } from '../agents/useAgents'
 import { useReturnFocus } from '../extensions/shared'
+import { Logo } from '../brands/Logo'
 import { useLocale } from '../locale'
 import { reason } from './reason'
 
 export function CLIChoices({ busy, onChoose }: { busy: boolean; onChoose: (cli: AgentCLIId) => void }) {
   const { t } = useLocale()
   return <div className="agent-choices">{(Object.keys(cliNames) as AgentCLIId[]).map(cli => <button key={cli} type="button" disabled={busy} onClick={() => onChoose(cli)}>
-    <span><strong>{cliNames[cli]}</strong><small>{t(cliMakers[cli])}</small></span><ChevronRight size={16} aria-hidden="true" />
+    <Logo id={cli} size={22} /><span><strong>{cliNames[cli]}</strong><small>{t(cliMakers[cli])}</small></span><ChevronRight size={16} aria-hidden="true" />
   </button>)}</div>
 }
 

@@ -46,9 +46,11 @@ export function useChange(reload: () => void) {
   return { busy, error, change }
 }
 
-export function Card({ title, text, open, onToggle, children, below }: { title: string; text: string; open: boolean; onToggle: () => void; children: ReactNode; below?: ReactNode }) {
+/** `icon` is the service's logo, which people look for before its name. */
+export function Card({ title, text, icon, open, onToggle, children, below }: { title: string; text: string; icon?: ReactNode; open: boolean; onToggle: () => void; children: ReactNode; below?: ReactNode }) {
   return <Panel>
     <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={text} accessibilityState={{ expanded: open }} onPress={onToggle} style={({ pressed }) => [s.row, { minHeight: 44 }, pressed && s.pressed]}>
+      {icon && <View style={c.logo}>{icon}</View>}
       <View style={x.identity}><Text style={x.title}>{title}</Text><Text style={s.meta}>{text}</Text></View>
       <ChevronDown size={16} color={muted} style={open ? { transform: [{ rotate: '180deg' }] } : undefined} />
     </Pressable>
@@ -73,4 +75,4 @@ export function Remove({ warning, busy, onRemove }: { warning: string; busy: boo
 }
 
 
-const c = StyleSheet.create({ open: { gap: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: edge } })
+const c = StyleSheet.create({ logo: { width: 36, height: 36, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: edge, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }, open: { gap: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: edge } })

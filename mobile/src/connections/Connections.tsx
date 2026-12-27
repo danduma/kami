@@ -11,6 +11,7 @@ import { AuthorizationProgress } from '../extensions/Authorizations'
 import { Choice } from '../extensions/Choice'
 import { Fold, TextAction, Toggle, Toolbar } from '../extensions/shared'
 import { useLocale } from '../locale'
+import { Logo } from '../Logo'
 import { Button, Field, Hint, s, SheetScroll } from '../ui'
 import { Card, Link, Remove, sender, Steps, useChange, usePolled } from './shared'
 
@@ -38,12 +39,12 @@ export function Connections({ api, cache }: { api: Controller; cache: Transcript
       {data.connections.map(connection => <Account key={connection.id} api={api} calls={calls} data={data} connection={connection} open={open === connection.id} onToggle={() => toggle(connection.id)} reload={reload} signingIn={authorization.busy} onSignIn={() => signIn(connection)} />)}
       <Text accessibilityRole="header" style={[s.body, { fontWeight: '600', marginTop: 10 }]}>{t('Add a connection')}</Text>
       {[...new Set(data.services.map(service => service.category))].map(category => <View key={category} style={{ gap: 10 }}><Text style={s.caption}>{t(category)}</Text>
-        {data.services.filter(service => service.category === category).map(service => <Card key={service.id} title={service.name} text={t(service.about)} open={open === 'add/' + service.id} onToggle={() => toggle('add/' + service.id)}>
+        {data.services.filter(service => service.category === category).map(service => <Card key={service.id} title={service.name} text={t(service.about)} icon={<Logo id={service.id} />} open={open === 'add/' + service.id} onToggle={() => toggle('add/' + service.id)}>
           <AddService calls={calls} service={service} redirect={data.redirect} reload={reload} onAdded={connection => { setOpen(connection.method === 'signin' ? connection.id : undefined); if (connection.method === 'app') signIn(connection) }} />
         </Card>)}
       </View>)}
       <Text style={s.caption}>{t('Anything else')}</Text>
-      <Card title={t('MCP server')} text={t('Any other service that has an MCP server')} open={open === 'add/custom'} onToggle={() => toggle('add/custom')}><AddServer calls={calls} reload={reload} onAdded={connection => setOpen(connection.id)} /></Card>
+      <Card title={t('MCP server')} text={t('Any other service that has an MCP server')} icon={<Logo id="mcp" />} open={open === 'add/custom'} onToggle={() => toggle('add/custom')}><AddServer calls={calls} reload={reload} onAdded={connection => setOpen(connection.id)} /></Card>
     </>}
   </SheetScroll>
 }
@@ -59,7 +60,7 @@ function Account({ api, calls, data, connection, open, onToggle, reload, signing
     : connection.index.length ? t('Connected') + ' · ' + t('{count} items searchable', { count: number(items) }) : t('Connected')
   useEffect(() => { if (connection.status === 'connected') setLink(undefined) }, [connection.status])
   const browse = () => change(async () => { setLink(authorizationURL((await mcpAuthorizationAPI(api).start(connection.id)).url)) })
-  return <Card title={connection.name} text={[connection.account, status].filter(Boolean).join(' · ')} open={open} onToggle={onToggle} below={<>
+  return <Card title={connection.name} text={[connection.account, status].filter(Boolean).join(' · ')} icon={<Logo id={connection.service === 'custom' ? 'mcp' : connection.service} />} open={open} onToggle={onToggle} below={<>
     <Hint error>{error || (connection.error ? connection.error === 'Sign in again to allow what you chose.' ? permissionText(language, connection.error) : t(connection.error) : undefined)}</Hint>
     {connection.status === 'signin' && !link && <Button label={t('Sign in')} busy={busy || signingIn} onPress={connection.method === 'app' ? onSignIn : () => { void browse() }} />}
     {link && <Link label="Continue in browser" url={link} />}

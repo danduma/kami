@@ -6,10 +6,11 @@
 .agent-choices { display: grid; gap: 8px; max-width: 520px; }
 .agent-choices button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--canvas); text-align: left; }
 .agent-choices button:hover:not(:disabled) { background: var(--surface-hover); }
-.agent-choices span { display: grid; gap: 3px; }
+.agent-choices span { display: grid; flex: 1; gap: 3px; }
 .agent-choices strong { font-size: 13px; font-weight: 550; }
 .agent-choices small { color: var(--muted); font-size: 12px; line-height: 1.5; }
 .agent-choices svg { flex: none; color: var(--muted); }
+.agent-choices .brand-logo { color: var(--ink); }
 .agent-order { display: inline-flex; }
 .agent-off .provider-row-identity, .agent-off .agent-quota { opacity: .6; }
 .agent-quota { display: grid; gap: 7px; margin: 12px 0 0; font-size: 12px; }

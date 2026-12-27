@@ -186,6 +186,28 @@ Its icon is the official Google AI Studio mark from
 https://www.gstatic.com/images/branding/productlogos/ai_studio/v1/web-512dp/logo_ai_studio_color_1x_web_512dp.png.
 Google names and marks belong to Google.
 
+## RTK
+
+The Host image includes the `rtk` program of [rtk-ai/rtk](https://github.com/rtk-ai/rtk) 1.4.0, which
+condenses command output for agents. It is the `rtk-oss` edition, released under the Apache License 2.0,
+without the separately licensed engine; `build/dependencies.lock.yaml` pins the release artifacts and their
+checksums. The image ships the upstream license at `/usr/share/doc/rtk/LICENSE`. The licenses of the Rust
+crates compiled into it are listed in the upstream `Cargo.lock` of that release.
+
+   Copyright 2026 RTK AI Labs
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
 ## Mobile image masks
 
 The mobile interface uses `@react-native-masked-view/masked-view` (MIT) to fade
@@ -247,3 +269,17 @@ ONNX Runtime (MIT, https://github.com/microsoft/onnxruntime), installed from npm
 Speech models are not included. The Host downloads one from Hugging Face only when its owner asks for
 it, in the conversions of the sherpa-onnx project: NVIDIA Parakeet TDT 0.6B v3 (CC-BY-4.0),
 SenseVoice Small by FunAudioLLM (FunASR Model License), and OpenAI Whisper large v3 turbo (MIT).
+
+## Service and agent logos
+
+`frontend/src/brands/logos.ts` holds the logos shown beside services and coding agents in Connections and Agents.
+
+- Most come from [Simple Icons](https://github.com/simple-icons/simple-icons) 16.41.0, released under
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- Google, Microsoft, Figma, Codex, Claude Code, OpenCode and Antigravity come from
+  [LobeHub Icons](https://github.com/lobehub/lobe-icons) (`@lobehub/icons-static-svg` 1.107.0), released under the
+  MIT License, Copyright (c) LobeHub.
+- The Slack and Monday marks were drawn for Kami.
+
+The logos are trademarks of their owners. Kami uses them only to name the services and agents they belong to;
+this does not imply any endorsement.
