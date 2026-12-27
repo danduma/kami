@@ -276,3 +276,10 @@ def test_buttons_and_questions_are_part_of_the_answer(tmp_path):
     seen = lived(FIRST["leak"], CASE, model, tmp_path)
     reply = seen["steps"][0]["reply"] if seen["steps"] else ""
     assert "Which day?" in reply and "Lisbon first" in reply, seen
+
+
+def test_a_card_is_part_of_the_answer():
+    """Kami may answer with nothing else, as when it needs leave to change the calendar."""
+    shown = {"component": "Connect", "text": "Allow changes, so that I can add the cafe at 17:30."}
+    events = [{"type": "tool/call", "data": {"name": "show_card", "arguments": json.dumps(shown)}}]
+    assert play._text(events) == "[Card: Allow changes, so that I can add the cafe at 17:30.]"

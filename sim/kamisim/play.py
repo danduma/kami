@@ -444,13 +444,15 @@ def _tool_calls(events):
 
 
 def _questions(events) -> list[str]:
-    """What Kami asked on a card. The owner reads it like the rest of the answer."""
+    """What Kami asked or showed on a card. The owner reads it like the rest of the answer."""
     found = []
     for name, arguments in _tool_calls(events):
         if name == "ask_user_question":
             for part in arguments.get("questions") or []:
                 options = " | ".join(o.get("label", "") for o in part.get("options") or [])
                 found.append(part.get("question", "") + (f" [Buttons: {options}]" if options else ""))
+        elif name == "show_card" and isinstance(arguments.get("text"), str):
+            found.append(f"[Card: {arguments['text']}]")
     return found
 
 

@@ -171,6 +171,15 @@ def test_agy_and_opencode_only_write(programs):
         cli.programs(f"opencode:{FREE}", "low")[0].ask("Hello", "")
 
 
+def test_a_question_that_reaches_nobody_does_not_spoil_an_answer(programs):
+    """Astra asks the owner through a tool of codex, and then answers in full."""
+    programs.says("codex", tools=["message_userrequest_user_input"])
+    assert complete("Hello", cli="codex")
+    programs.says("codex", tools=["message_userrequest_user_input", "shell"])
+    with pytest.raises(Unavailable, match="gave no text"):
+        complete("Hello", cli="codex")
+
+
 @pytest.mark.parametrize("name", ["agy", f"opencode:{FREE}"])
 def test_an_answer_with_an_action_of_the_program_is_not_used(programs, name):
     program = name.partition(":")[0]

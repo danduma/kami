@@ -146,6 +146,7 @@ def _codex(says, note):
         raise SystemExit(1)
     answer = says.get("answers") or _answer(prompt, schema)
     _print({"type": "thread.started"}, {"type": "error", "message": "Reconnecting... 1/5"},
+           *({"type": "item.completed", "item": {"type": "tool_call", "tool": tool}} for tool in says.get("tools", ())),
            {"type": "item.completed", "item": {"type": "agent_message", "text": answer if isinstance(answer, str) else json.dumps(answer)}},
            {"type": "turn.completed", "usage": {"input_tokens": 1120, "cached_input_tokens": 1000, "output_tokens": 30}})
 
