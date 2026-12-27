@@ -3,14 +3,17 @@ package accounts
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -30,8 +33,14 @@ type Description struct {
 	Steps     []string `json:"steps"`
 	Fields    []Field  `json:"fields"`
 
-	Hosts  []string          `json:"hosts"`
+	Hosts []string `json:"hosts"`
+	// Local lets the owner enter a server of their own in the field "site", also with a port
+	// and without encryption, as in http://192.168.1.20:8069.
+	Local  bool              `json:"local"`
 	Header map[string]string `json:"header"`
+	// Sign are headers that carry the sign-in, where that is not "Authorization: Bearer
+	// {token}". They name fields as {id}, and {basic:user:password} makes HTTP Basic.
+	Sign map[string]string `json:"sign"`
 	// TokenQuery names the parameter that carries the token, for a service that does not
 	// take it from the Authorization header.
 	TokenQuery string   `json:"tokenQuery"`
@@ -39,6 +48,9 @@ type Description struct {
 	Reads      []string `json:"reads"`
 	GraphQL    string   `json:"graphql"`
 	SafeGets   []string `json:"safeGets"`
+	// ReadsIf are POST requests that only look something up when a member of their JSON
+	// has one of these values, for a service with one address for everything.
+	ReadsIf []ReadsIf `json:"readsIf"`
 	// MethodParameter is a parameter with which a request can replace its own method.
 	MethodParameter string `json:"methodParameter"`
 	Undo            []struct {
@@ -57,6 +69,67 @@ type Description struct {
 	Session *SessionForm `json:"session"`
 	Sources []Source     `json:"sources"`
 	Post    *PostForm    `json:"post"`
+	Actions []Action     `json:"actions"`
+}
+
+// ReadsIf names a member with dots, and a place in a list with its number: params.args.4.
+type ReadsIf struct {
+	Path   string   `json:"path"`
+	Member string   `json:"member"`
+	Values []string `json:"values"`
+}
+
+func (r ReadsIf) matches(address string, body []byte) bool {
+	if ok, _ := path.Match(r.Path, address); !ok {
+		return false
+	}
+	var value any
+	if json.Unmarshal(body, &value) != nil {
+		return false
+	}
+	text, ok := member(value, r.Member).(string)
+	return ok && slices.Contains(r.Values, text)
+}
+
+// member finds a part of a JSON value by its names with dots between them.
+func member(value any, name string) any {
+	if whole, ok := value.(map[string]any); ok {
+		if v, ok := whole[name]; ok || name == "" {
+			return v
+		}
+	}
+	for _, part := range strings.Split(name, ".") {
+		switch v := value.(type) {
+		case map[string]any:
+			value = v[part]
+		case []any:
+			i, err := strconv.Atoi(part)
+			if err != nil || i < 0 || i >= len(v) {
+				return nil
+			}
+			value = v[i]
+		default:
+			return nil
+		}
+	}
+	return value
+}
+
+var signPart = regexp.MustCompile(`\{(basic:)?([a-zA-Z0-9_-]+)(?::([a-zA-Z0-9_-]+))?\}`)
+
+// signature fills the headers that carry the sign-in.
+func signature(form map[string]string) func(map[string]string, http.Header) {
+	return func(values map[string]string, h http.Header) {
+		for name, text := range form {
+			h.Set(name, signPart.ReplaceAllStringFunc(text, func(part string) string {
+				found := signPart.FindStringSubmatch(part)
+				if found[1] != "" {
+					return "Basic " + base64.StdEncoding.EncodeToString([]byte(values[found[2]]+":"+values[found[3]]))
+				}
+				return values[found[2]]
+			}))
+		}
+	}
 }
 
 // SessionForm says how the values that the owner entered become a token, and how that
@@ -65,7 +138,7 @@ type SessionForm struct {
 	// Start signs in. Without it, the field "token" is the first token.
 	Start *SessionRequest `json:"start"`
 	Renew *SessionRequest `json:"renew"`
-	// Access, Refresh and Expires name the members of the answers. Expires is in seconds.
+	// Access, Refresh and Expires name the members of the answers, as in data.token. Expires is in seconds.
 	Access  string `json:"access"`
 	Refresh string `json:"refresh"`
 	Expires string `json:"expires"`
@@ -82,12 +155,19 @@ type SessionRequest struct {
 	URL    string            `json:"url"`
 	Header map[string]string `json:"header"`
 	JSON   map[string]string `json:"json"`
+	Form   map[string]string `json:"form"`
 }
 
 // Plugin says where a service comes from that is not built in.
 type Plugin struct {
 	Version   string `json:"version"`
 	Publisher string `json:"publisher"`
+	// Own says that it did not come with Kami.
+	Own bool `json:"own,omitempty"`
+	// Trust is what the owner should know before they connect one of their own.
+	Trust []string `json:"trust,omitempty"`
+	// Digest changes with every file of the plugin.
+	Digest string `json:"-"`
 }
 
 var (
@@ -112,7 +192,7 @@ func ReadDescription(data []byte) (Description, error) {
 		return d, errors.New("the id has to be lower-case letters, digits and hyphens")
 	case d.Name == "" || d.Publisher == "" || d.About == "":
 		return d, errors.New("name, publisher and about are needed")
-	case len(d.Hosts) == 0:
+	case len(d.Hosts) == 0 && !d.Local:
 		return d, errors.New("the hosts are missing")
 	}
 	for _, host := range d.Hosts {
@@ -120,14 +200,38 @@ func ReadDescription(data []byte) (Description, error) {
 			return d, fmt.Errorf("%q is not the name of a host", host)
 		}
 	}
+	has := func(id string) bool { return slices.ContainsFunc(d.Fields, func(f Field) bool { return f.ID == id }) }
+	if (d.Local || slices.Contains(d.Hosts, "{site}")) && !has("site") {
+		return d, errors.New(`a server that the owner names needs a field "site"`)
+	}
+	ids := map[string]bool{}
+	for _, source := range d.Sources {
+		if source.ID == "" || source.Name == "" || ids[source.ID] {
+			return d, errors.New("every source needs an id of its own and a name")
+		}
+		ids[source.ID] = true
+	}
+	ids = map[string]bool{}
+	for i := range d.Actions {
+		if err := d.Actions[i].prepare(); err != nil {
+			return d, err
+		}
+		if ids[d.Actions[i].ID] {
+			return d, fmt.Errorf("there are two actions %q", d.Actions[i].ID)
+		}
+		ids[d.Actions[i].ID] = true
+	}
 	return d, nil
 }
 
 // Service makes a service from a description. run calls the plugin's program.
 func (d Description) Service(run RunProgram) Service {
 	s := Service{ID: d.ID, Name: d.Name, Category: d.Category, About: d.About, Fields: d.Fields, Steps: d.Steps, Help: d.Help,
-		Hosts: d.Hosts, Header: d.Header, Guide: d.Guide, Reads: d.Reads, GraphQL: d.GraphQL, SafeGets: d.SafeGets,
-		Plugin: &Plugin{d.Version, d.Publisher}, Session: d.Session, tokenQuery: d.TokenQuery, methodParameter: d.MethodParameter}
+		Hosts: d.Hosts, Header: d.Header, Guide: d.Guide, Reads: d.Reads, GraphQL: d.GraphQL, readsIf: d.ReadsIf, SafeGets: d.SafeGets,
+		Plugin: &Plugin{Version: d.Version, Publisher: d.Publisher}, Local: d.Local, Actions: d.Actions, Session: d.Session, tokenQuery: d.TokenQuery, methodParameter: d.MethodParameter}
+	if d.Sign != nil {
+		s.Sign = signature(d.Sign)
+	}
 	if d.OAuth != nil {
 		s.OAuth = &OAuth{Authorize: d.OAuth.Authorize, Token: d.OAuth.Token, Redirect: d.OAuth.Redirect, Read: d.OAuth.Read, Write: d.OAuth.Write, Extra: d.OAuth.Extra, SecretOptional: d.OAuth.SecretOptional}
 	}
@@ -141,6 +245,7 @@ func (d Description) Service(run RunProgram) Service {
 		}
 		s.Sources = append(s.Sources, source)
 	}
+	s.act = p.act
 	s.Profile = p.profile
 	s.Whoami = func(ctx context.Context, c *Client) (string, error) {
 		profile, err := p.profile(ctx, c)
@@ -235,6 +340,9 @@ func (s Service) session(ctx context.Context, transport http.RoundTripper, value
 	same := func(text string) string { return text }
 	client := Client{Service: s, Values: values}
 	base, query, _ := strings.Cut(form.URL, "?")
+	if strings.HasPrefix(base, "/") {
+		base = client.Base() + base
+	}
 	address := fill(base, same)
 	if query != "" {
 		address += "?" + fill(query, url.QueryEscape)
@@ -251,13 +359,21 @@ func (s Service) session(ctx context.Context, transport http.RoundTripper, value
 		data, _ := json.Marshal(filled)
 		body = bytes.NewReader(data)
 	}
+	kind := "application/json"
+	if form.Form != nil {
+		filled := url.Values{}
+		for name, text := range form.Form {
+			filled.Set(name, fill(text, same))
+		}
+		body, kind = strings.NewReader(filled.Encode()), "application/x-www-form-urlencoded"
+	}
 	req, err := http.NewRequestWithContext(ctx, form.Method, address, body)
 	if err != nil {
 		return old, err
 	}
 	req.Header.Set("Accept", "application/json")
 	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Content-Type", kind)
 	}
 	for name, text := range form.Header {
 		req.Header.Set(name, fill(text, same))
@@ -275,16 +391,16 @@ func (s Service) session(ctx context.Context, transport http.RoundTripper, value
 	_ = json.Unmarshal(data, &answer)
 	next := old
 	next.SignedAt = time.Now().UTC()
-	access, _ := answer[s.Session.Access].(string)
-	if res.StatusCode != 200 || access == "" {
+	access, _ := member(answer, s.Session.Access).(string)
+	if res.StatusCode >= 300 || access == "" {
 		return old, &Error{Service: s.Name, Status: res.StatusCode, Detail: detail(data)}
 	}
 	next.Access = access
-	if refresh, _ := answer[s.Session.Refresh].(string); refresh != "" {
+	if refresh, _ := member(answer, s.Session.Refresh).(string); refresh != "" {
 		next.Refresh = refresh
 	}
 	seconds := s.Session.Seconds
-	if given, ok := answer[s.Session.Expires].(float64); ok {
+	if given, ok := member(answer, s.Session.Expires).(float64); ok {
 		seconds = int64(given)
 	}
 	next.Expires = time.Time{}

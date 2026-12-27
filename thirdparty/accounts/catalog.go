@@ -100,6 +100,13 @@ type Service struct {
 	Profile func(context.Context, *Client) (Profile, error) `json:"-"`
 	// Poster publishes posts, on a social network.
 	Poster *Poster `json:"-"`
+	// Actions are what a plugin can do in the account.
+	Actions []Action `json:"actions,omitempty"`
+	// Local accepts a server in the owner's own network as the field "site".
+	Local bool `json:"local,omitempty"`
+
+	readsIf []ReadsIf
+	act     func(context.Context, *Client, Action, json.RawMessage, *Run) (json.RawMessage, error)
 
 	tokenQuery      string
 	methodParameter string
@@ -518,7 +525,7 @@ func (s Service) ReadsOnly(in Request) bool {
 			text, certain := graphQLText(in.Body)
 			return certain && len(query) == 0 && !changes.MatchString(text)
 		}
-		return matches(s.Reads)
+		return matches(s.Reads) || slices.ContainsFunc(s.readsIf, func(r ReadsIf) bool { return r.matches(u.Path, in.Body) })
 	}
 	return false
 }

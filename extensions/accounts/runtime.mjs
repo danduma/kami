@@ -27,6 +27,7 @@ class Refused extends Error {
 const kami = {
   Refused,
   /** Makes a request with the owner's sign-in and returns {status, header, body}. */
+  // An address that begins with / is one on the server in the field "site".
   fetch: (url, options = {}) => ask('fetch', { url, ...options }),
   /** Like fetch, but returns the JSON of the answer and throws Refused. */
   async json(url, options) {
@@ -36,6 +37,8 @@ const kami = {
   },
   /** Gives Kami items to keep searchable. */
   items: list => ask('items', list),
+  /** Shows the owner a line on the card of an action, such as the name behind a number. */
+  show: (label, value) => ask('show', { label, value: String(value) }),
   /** Keeps what the service gave for this post, so that another attempt does not repeat it. */
   step: (name, value) => ask('step', { name, value: typeof value === 'string' ? value : JSON.stringify(value) }),
   recall: name => ask('recall', name),
@@ -57,7 +60,7 @@ createInterface({ input: process.stdin }).on('line', async line => {
   if (message.id) {
     const { resolve, reject } = waiting.get(message.id)
     waiting.delete(message.id)
-    if ('error' in message) reject(new Error(message.error)); else resolve(message.result)
+    if ('error' in message) reject(Object.assign(new Error(message.error), { kami: true })); else resolve(message.result)
     return
   }
   let end
@@ -68,7 +71,10 @@ createInterface({ input: process.stdin }).on('line', async line => {
     end = { done: await work?.(message.input, kami) ?? null }
   } catch (error) {
     if (!(error instanceof Refused)) console.error(error)
-    end = { failed: String(error?.message ?? error), status: error instanceof Refused ? error.status : undefined }
+    // The place of a mistake in the program, for whoever repairs it.
+    const lines = String(error?.stack ?? '').split('\n').filter(line => line.includes('file:') && !line.includes('/runtime.mjs')).map(line => line.trim().replace(/file:\S*\/(?=[^/]+:\d+:\d+)/, ''))
+    const refused = error instanceof Refused || error?.kami
+    end = { failed: String(error?.message ?? error), status: error instanceof Refused ? error.status : undefined, output: refused ? undefined : lines.join('\n') || undefined }
   }
   process.stdout.write(JSON.stringify(end) + '\n', () => process.exit(0))
 })

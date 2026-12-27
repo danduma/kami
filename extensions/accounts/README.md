@@ -13,6 +13,7 @@ Each folder here connects Kami to one service. It has two files:
   | --- | --- | --- |
   | `profile` | `values` | `{name, handle, picture}`, and `form` if the server has limits of its own |
   | `list` | `source`, `values` | nothing; it gives items to `kami.items` |
+  | `act` | `action`, `input`, `values` | what came of an action from `connector.json` |
   | `publish` | `post`, `values` | `{url}` |
   | `find` | `post`, `values` | `{url}`, with an empty `url` if the post is not there, or `null` if the service cannot tell |
 
@@ -22,9 +23,9 @@ Each folder here connects Kami to one service. It has two files:
 
 A program starts for one job and ends with it. It has no network and sees no files but its
 own. It asks Kami for every request, and Kami adds the sign-in, so that the program never
-sees a key. Kami sends requests only to the hosts in `connector.json`, and refuses a change
-anywhere but in `publish`, which runs only after the owner pressed Post or where they allow
-posting without a question.
+sees a key. Kami sends requests only to the hosts in `connector.json`. It refuses a change
+anywhere but in `publish` and `act`, and those wait until the owner pressed the button, or
+allowed changes without a question. An action that says it only reads can change nothing.
 
 A program marks the one request that makes a post public with `publishes: true`. Kami notes
 that on disk first. If the answer is lost, or Kami stops at that moment, it calls `find`
@@ -35,8 +36,11 @@ next attempt.
 
 ## A plugin of your own
 
-Put its folder into `connectors/plugins/own` in Kami's data and restart Kami. The folder has
-the name of its `id`.
+Ask Kami for it. The tool `plugin` makes a project in `/root/harness/workspaces/plugins/<id>`,
+checks its examples without a network, and installs it while Kami runs. The skill
+[`plugin-builder`](../../internal/host/skills/plugin-builder/SKILL.md) tells the CLI agents
+how, and [its reference](../../internal/host/skills/plugin-builder/references/plugin.md) has
+every field of `connector.json` and everything that `kami` offers.
 
 ## Checks
 

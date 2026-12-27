@@ -12,7 +12,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"path"
 	"path/filepath"
 	"sync"
 	"time"
@@ -29,58 +28,93 @@ type Options struct {
 	Shipped fs.FS
 	// Folder keeps the programs. Its folder "own" is for plugins that did not come with
 	// Kami, one folder each.
-	Folder   string
+	Folder string
+	// Projects is where the plugins of the owner are written, one folder each. A plugin
+	// that runs is a copy, so nothing that happens here reaches it before it is installed.
+	Projects string
 	Node     string
 	Private  string // The Host's own folder, closed to every program.
 	Programs driver.Programs
 }
 
+// Plugins are the plugins for accounts that this Kami has.
+type Plugins struct {
+	Options
+	mu      sync.Mutex
+	shipped map[string]bool
+}
+
+func (p *Plugins) own(id string) string { return filepath.Join(p.Folder, "own", id) }
+func (p *Plugins) runtime() string      { return filepath.Join(p.Folder, "programs", "runtime.mjs") }
+
 // Load reads every plugin and offers its service. One that cannot be read is left out.
-func Load(o Options) error {
+func Load(o Options) (*Plugins, error) {
+	p := &Plugins{Options: o, shipped: map[string]bool{}}
 	programs := filepath.Join(o.Folder, "programs")
 	if err := os.RemoveAll(programs); err != nil { // Those of the Kami before.
-		return err
+		return nil, err
 	}
 	if err := os.CopyFS(programs, o.Shipped); err != nil {
-		return err
+		return nil, err
 	}
 	own := filepath.Join(o.Folder, "own")
 	if err := os.MkdirAll(own, 0o700); err != nil {
-		return err
+		return nil, err
 	}
-	runtime := filepath.Join(programs, "runtime.mjs")
 	for _, parent := range []string{own, programs} { // Kami's own replace others of the same name.
 		entries, err := os.ReadDir(parent)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		for _, entry := range entries {
 			if !entry.IsDir() {
 				continue
 			}
-			folder := filepath.Join(parent, entry.Name())
-			if err := o.load(folder, runtime); err != nil {
+			if parent == programs {
+				p.shipped[entry.Name()] = true
+			}
+			if _, err := p.load(filepath.Join(parent, entry.Name()), parent == own); err != nil {
 				slog.Error("load a plugin for accounts", "plugin", entry.Name(), "error", err)
 			}
 		}
 	}
-	return nil
+	return p, nil
 }
 
-func (o Options) load(folder, runtime string) error {
+func describe(folder, id string) (accounts.Description, error) {
 	data, err := os.ReadFile(filepath.Join(folder, "connector.json"))
 	if err != nil {
-		return err
+		return accounts.Description{}, err
 	}
 	description, err := accounts.ReadDescription(data)
 	if err != nil {
-		return err
+		return description, fmt.Errorf("connector.json: %w", err)
 	}
-	if description.ID != path.Base(filepath.ToSlash(folder)) {
-		return fmt.Errorf("the folder has another name than the plugin %q", description.ID)
+	if description.ID != id {
+		return description, fmt.Errorf("the folder has another name than the plugin %q", description.ID)
 	}
-	return accounts.Plug(description.Service(o.runner(folder, runtime)))
+	return description, nil
 }
+
+func (p *Plugins) load(folder string, own bool) (accounts.Service, error) {
+	description, err := describe(folder, filepath.Base(folder))
+	if err != nil {
+		return accounts.Service{}, err
+	}
+	service := description.Service(p.runner(folder, p.runtime()))
+	if own {
+		service.Plugin.Own, service.Plugin.Trust = true, description.Trust()
+	}
+	if service.Plugin.Digest, err = digest(folder); err != nil {
+		return service, err
+	}
+	return service, accounts.Plug(service)
+}
+
+// Broken is a mistake in a program, with the place where it happened.
+type Broken struct{ Message, Output string }
+
+func (b *Broken) Error() string { return b.Message }
 
 // limit is for one job. Reading a large account takes the longest.
 const limit = 30 * time.Minute
@@ -133,6 +167,7 @@ func (o Options) runner(folder, runtime string) accounts.RunProgram {
 				Done   json.RawMessage `json:"done"`
 				Failed *string         `json:"failed"`
 				Status int             `json:"status"`
+				Output string          `json:"output"`
 			}
 			if err := json.Unmarshal(line, &said); err != nil {
 				return nil, errors.New("the plugin sent a line that cannot be read")
@@ -142,6 +177,9 @@ func (o Options) runner(folder, runtime string) accounts.RunProgram {
 				calls.Wait()
 				if cause != nil {
 					return nil, cause
+				}
+				if output := said.Output; output != "" {
+					return nil, &Broken{Message: *said.Failed, Output: output}
 				}
 				if said.Status != 0 {
 					return nil, &accounts.Error{Service: "The service", Status: said.Status, Detail: *said.Failed}

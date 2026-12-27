@@ -95,7 +95,7 @@ func load(t *testing.T) {
 	if err != nil {
 		t.Skip("node is not installed")
 	}
-	if err := Load(Options{Shipped: accountfiles.Files, Folder: t.TempDir(), Node: node, Programs: clifixture.Unconfined{}}); err != nil {
+	if _, err := Load(Options{Shipped: accountfiles.Files, Folder: t.TempDir(), Node: node, Programs: clifixture.Unconfined{}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -335,7 +335,7 @@ func TestAProgramIsKeptToItsJob(t *testing.T) {
 		async list({ source }, kami) { await kami.fetch(source === 'a' ? 'https://elsewhere.example/' : 'https://api.sly.example/me', source === 'a' ? {} : { method: 'DELETE' }) },
 	}`)
 	t.Setenv("SECRET", "of the Host")
-	if err := Load(Options{Shipped: accountfiles.Files, Folder: folder, Node: node, Programs: clifixture.Unconfined{}}); err != nil {
+	if _, err := Load(Options{Shipped: accountfiles.Files, Folder: folder, Node: node, Programs: clifixture.Unconfined{}}); err != nil {
 		t.Fatal(err)
 	}
 	web := &network{pages: map[string]string{"GET api.sly.example/me": "yours: key-7"}}

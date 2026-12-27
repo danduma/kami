@@ -1,0 +1,37 @@
+{
+  "kami": 1,
+  "id": "plugin-id",
+  "name": "Plugin name",
+  "version": "1.0.0",
+  "publisher": "You",
+  "category": "Business",
+  "about": "Your invoices, and new ones after you approve",
+  "steps": ["Open Settings, API in Plugin name and make a key that can read and write invoices.", "Enter it here."],
+  "fields": [
+    { "id": "site", "label": "Server", "placeholder": "https://erp.example.com" },
+    { "id": "token", "label": "API key", "secret": true }
+  ],
+  "local": true,
+  "sign": { "Authorization": "Bearer {token}" },
+  "guide": "Plugin name {site}/api. GET /invoices?status=&page=, GET /customers?search=",
+  "sources": [{ "id": "invoices", "name": "Invoices" }],
+  "actions": [
+    {
+      "id": "find_customer",
+      "name": "Find a customer",
+      "about": "Customers whose name has these words, with their id",
+      "reads": true,
+      "input": { "type": "object", "additionalProperties": false, "required": ["search"], "properties": { "search": { "type": "string" } } }
+    },
+    {
+      "id": "create_invoice",
+      "name": "Create an invoice",
+      "about": "Makes an invoice for a customer and sends it to them",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["customer", "amount"],
+        "properties": { "customer": { "type": "string", "description": "Name of the customer" }, "amount": { "type": "number" }, "note": { "type": "string" } }
+      },
+      "shows": [{ "field": "customer", "label": "Customer" }, { "field": "amount", "label": "Amount" }, { "field": "note", "label": "Note" }]
+    }
+  ]
+}

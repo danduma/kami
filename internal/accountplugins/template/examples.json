@@ -1,0 +1,34 @@
+[
+  {
+    "do": "profile",
+    "answers": { "GET /api/me": { "json": { "company": "Green Corner", "email": "office@green.example" } } },
+    "expect": { "result": { "name": "Green Corner", "handle": "office@green.example" } }
+  },
+  {
+    "name": "invoices on two pages",
+    "do": "list",
+    "source": "invoices",
+    "answers": {
+      "GET /api/invoices?page=1": { "json": { "data": [{ "id": 7, "number": "2026-7", "customer": "Bo Lind", "amount": 40, "currency": "EUR", "status": "open", "date": "2026-12-01", "updated_at": "a", "link": "https://example.com/i/7" }], "next_page": 2 } },
+      "GET /api/invoices?page=2": { "json": { "data": [{ "id": 6, "number": "2026-6", "customer": "Ana Ruiz", "amount": 12.5, "currency": "EUR", "status": "paid", "date": "2026-11-20", "updated_at": "b", "link": "https://example.com/i/6" }], "next_page": null } }
+    },
+    "expect": { "items": [{ "id": "7", "title": "Invoice 2026-7, Bo Lind", "text": "40 EUR, open", "at": "2026-12-01T00:00:00Z" }, { "id": "6" }] }
+  },
+  {
+    "do": "act",
+    "action": "find_customer",
+    "input": { "search": "Bo" },
+    "answers": { "GET /api/customers?search=Bo": { "json": { "data": [{ "id": 3, "name": "Bo Lind", "phone": "1" }] } } },
+    "expect": { "result": [{ "id": 3, "name": "Bo Lind" }] }
+  },
+  {
+    "do": "act",
+    "action": "create_invoice",
+    "input": { "customer": "Bo Lind", "amount": 40 },
+    "answers": {
+      "GET /api/customers": { "json": { "data": [{ "id": 3, "name": "Bo Lind" }] } },
+      "POST /api/invoices": { "status": 201, "json": { "number": "2026-8", "link": "https://example.com/i/8" } }
+    },
+    "expect": { "result": { "number": "2026-8" }, "sent": [{ "request": "POST /api/invoices", "json": { "customer_id": 3, "amount": 40 } }] }
+  }
+]

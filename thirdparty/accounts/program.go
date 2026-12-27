@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/textproto"
 	"net/url"
@@ -16,7 +17,7 @@ import (
 
 // Job is one thing that a plugin's program is started for.
 type Job struct {
-	Do    string `json:"do"` // profile, list, publish or find
+	Do    string `json:"do"` // profile, list, act, publish or find
 	Input any    `json:"input"`
 }
 
@@ -29,7 +30,7 @@ type program struct{ run RunProgram }
 // asked is a request that a program wants made.
 type asked struct {
 	Method string            `json:"method"`
-	URL    string            `json:"url"`
+	URL    string            `json:"url"` // or a path on the owner's server
 	Query  map[string]string `json:"query"`
 	Header map[string]string `json:"header"`
 	JSON   json.RawMessage   `json:"json"`
@@ -107,18 +108,36 @@ func (a asked) request(pictures []Picture) (Request, error) {
 	return in, nil
 }
 
-// fetch makes a request that a program asked for. Without steps nothing may change.
-func (p program) fetch(ctx context.Context, c *Client, raw json.RawMessage, pictures []Picture, steps Steps) (answered, error) {
+// changing is asked before a request that changes something, and what it returns hears
+// the status of the answer.
+type changing func(Request) (func(status int), error)
+
+// fetch makes a request that a program asked for. Without steps and change nothing may
+// change.
+func (p program) fetch(ctx context.Context, c *Client, raw json.RawMessage, pictures []Picture, steps Steps, change changing) (answered, error) {
 	var a asked
 	if err := json.Unmarshal(raw, &a); err != nil {
 		return answered{}, err
+	}
+	if base := c.Base(); base != "" && strings.HasPrefix(a.URL, "/") {
+		a.URL = base + a.URL
 	}
 	in, err := a.request(pictures)
 	if err != nil {
 		return answered{}, err
 	}
-	if steps == nil && !c.Service.ReadsOnly(in) {
-		return answered{}, errors.New("only looking things up is possible here")
+	if !c.Allowed(in.URL) {
+		return answered{}, fmt.Errorf("%w: %s", ErrHost, in.URL)
+	}
+	reads := c.Service.ReadsOnly(in)
+	heard := func(int) {}
+	if steps == nil && !reads {
+		if change == nil {
+			return answered{}, errors.New("only looking things up is possible here")
+		}
+		if heard, err = change(in); err != nil {
+			return answered{}, err
+		}
 	}
 	if a.Publishes && steps != nil {
 		if err := steps.Set(Sending, "yes"); err != nil {
@@ -126,7 +145,7 @@ func (p program) fetch(ctx context.Context, c *Client, raw json.RawMessage, pict
 		}
 	}
 	var out Response
-	if in.Method == "GET" && steps == nil {
+	if reads && steps == nil {
 		if out, err = c.raw(ctx, in); err != nil {
 			var refused *Error
 			if !errors.As(err, &refused) || refused.Status == 401 || refused.Status == 429 || refused.Status >= 500 {
@@ -134,8 +153,14 @@ func (p program) fetch(ctx context.Context, c *Client, raw json.RawMessage, pict
 			}
 		}
 	} else if out, err = c.Do(ctx, in); err != nil {
+		var network *net.OpError
+		var rejected *Rejected
+		if errors.As(err, &rejected) || errors.As(err, &network) && network.Op == "dial" {
+			heard(http.StatusBadRequest) // It never got there.
+		}
 		return answered{}, err
 	}
+	heard(out.Status)
 	if a.Publishes && steps != nil && out.Status >= 400 && out.Status < 500 && out.Status != 408 {
 		if err := steps.Set(Sending, ""); err != nil { // The network refused it.
 			return answered{}, err
@@ -171,7 +196,7 @@ func (c *Client) open() map[string]string {
 func (p program) reading(c *Client, more func(call string, input json.RawMessage) (any, error)) func(context.Context, string, json.RawMessage) (any, error) {
 	return func(ctx context.Context, call string, input json.RawMessage) (any, error) {
 		if call == "fetch" {
-			return p.fetch(ctx, c, input, nil, nil)
+			return p.fetch(ctx, c, input, nil, nil, nil)
 		}
 		if more != nil {
 			return more(call, input)
@@ -211,9 +236,9 @@ func (p program) posting(c *Client, pictures []Picture, steps Steps, change bool
 		switch call {
 		case "fetch":
 			if !change {
-				return p.fetch(ctx, c, input, nil, nil)
+				return p.fetch(ctx, c, input, nil, nil, nil)
 			}
-			return p.fetch(ctx, c, input, pictures, steps)
+			return p.fetch(ctx, c, input, pictures, steps, nil)
 		case "step":
 			var step struct{ Name, Value string }
 			if err := json.Unmarshal(input, &step); err != nil {

@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -98,10 +99,27 @@ func (c *Client) Hosts() []string {
 			hosts = append(hosts, host)
 		}
 	}
+	if c.Service.Local {
+		if u, err := url.Parse(c.Base()); err == nil && u.Host != "" && !slices.Contains(hosts, u.Host) {
+			hosts = append(hosts, u.Host)
+		}
+	}
 	return hosts
 }
 
+// Base is the address of the server that the owner entered, without a slash at its end.
+func (c *Client) Base() string {
+	site := c.Values["site"]
+	if site == "" || c.Service.Local && strings.Contains(site, "://") {
+		return site
+	}
+	return "https://" + site
+}
+
 func (c *Client) allowed(u *url.URL) bool {
+	if c.Service.Local && u.User == nil && u.Host != "" && strings.EqualFold(u.Scheme+"://"+u.Host, c.Base()) {
+		return true
+	}
 	if u.Scheme != "https" || u.User != nil || u.Port() != "" && u.Port() != "443" {
 		return false
 	}
@@ -173,7 +191,7 @@ func (c *Client) send(ctx context.Context, u url.URL, in Request, refused string
 	}
 	req.Header = header
 	client := http.Client{Transport: c.Transport, Timeout: 2 * time.Minute, CheckRedirect: func(next *http.Request, via []*http.Request) error {
-		if len(via) > 5 || next.URL.Scheme != "https" {
+		if len(via) > 5 || next.URL.Scheme != "https" && !c.allowed(next.URL) {
 			return errors.New("unexpected redirect")
 		}
 		// Downloads continue on storage hosts, which get no credentials.
