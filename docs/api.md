@@ -248,6 +248,17 @@ tokens or other secrets.
 | PATCH /v1/connectors/{id} | Change `name`, `values`, `access`, `parts`, `index` or `shell` |
 | DELETE /v1/connectors/{id} | Remove the sign-in and the searchable copy |
 | POST /v1/connectors/{id}/sync | Start reading the account now |
+| PUT, DELETE /v1/connectors/plugins/{id} | Install or uninstall an account plugin. Uninstalling removes its accounts too |
+| GET /v1/connectors/posts/{id} | One post for social networks |
+| PUT /v1/connectors/posts/{id} | Save changes to a waiting post. `409` with the present post if it changed after `hash` |
+| POST /v1/connectors/posts/{id}/targets/{connection} | After a problem on one network: `{action}` is `retry`, `posted` or `leave` |
+| GET /v1/connectors/pictures/{picture}?width= | A picture as the network gets it |
+| GET /v1/connectors/avatars/{connection} | The profile picture of an account |
+
+A waiting post is a request like any other. `POST /v1/approvals/{id}` with
+`{"allow": true, "hash": …}` posts it, for exactly the version with that `hash`.
+While a post is being sent, Instagram and Threads fetch its pictures from
+`GET /v1/public/posts/{account}/{token}`, which needs no sign-in and ends with the post.
 
 Connect cards use `GET /v1/connectors/chat/{sessionId}/{callId}` to read the
 owner's saved flow and `POST` to start it. For Google and Microsoft 365 the body can

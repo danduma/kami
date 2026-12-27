@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -32,14 +33,14 @@ func TestEveryDocumentedRouteExists(t *testing.T) {
 			}
 			count++
 			recorder := httptest.NewRecorder()
-			handler.ServeHTTP(recorder, httptest.NewRequest(strings.ToUpper(method), strings.ReplaceAll(path, "{id}", "missing"), strings.NewReader("{}")))
+			handler.ServeHTTP(recorder, httptest.NewRequest(strings.ToUpper(method), regexp.MustCompile(`{\w+}`).ReplaceAllString(path, "missing"), strings.NewReader("{}")))
 			// An unknown route answers in plain text, a missing row in JSON.
 			if recorder.Code == http.StatusMethodNotAllowed || recorder.Code == http.StatusNotFound && recorder.Header().Get("Content-Type") != "application/json" {
 				t.Errorf("%s %s is documented but not served", method, path)
 			}
 		}
 	}
-	if count != 8 {
-		t.Errorf("the reference documents %d operations; the handler serves 8", count)
+	if count != 15 {
+		t.Errorf("the reference documents %d operations; the handler serves 15", count)
 	}
 }

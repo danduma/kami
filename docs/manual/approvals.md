@@ -9,7 +9,7 @@ Kami reads, searches, prepares and tidies up by itself. **What can't be undone a
 
 | Waits for you | Goes ahead, if the account allows changes |
 | --- | --- |
-| Sending an email or a message | Writing a draft |
+| Sending an email or a message, [posting](posts.md) | Writing a draft |
 | Inviting people, publishing, paying | Adding labels, archiving |
 | Deleting something in an account | Editing something that keeps its earlier version |
 | Deleting an app with what is in it | Undoing the last change to an app |
@@ -18,7 +18,7 @@ New accounts can only be read. You decide [how far Kami may go](../connections.m
 
 ## Answer a request
 
-A request appears in the chat where the work began and under the **bell**, which is there while something waits for you, on all your devices. The card shows exactly what will happen, and the button does exactly that. You don't have to answer at once. A request waits for days if it has to, also when Kami restarts.
+A request appears in the chat where the work began and under the **bell**, which is there while something waits for you, on all your devices. The card shows exactly what will happen, and the button does exactly that. You can edit a message or a post right on its card. You don't have to answer at once. A request waits for days if it has to, also when Kami restarts.
 
 If Kami can't tell whether an approved change went through, it says so and doesn't try again by itself.
 

@@ -1,10 +1,12 @@
 # Connect plugin services
 
-X uses each user's own developer application, entered inside the plugin's
-Accounts and authorization panel. Google Workspace also uses each user's own
+This page is about plugins with a command-line tool. X and the other social networks are set
+up [on the Connectors page](connections.md#social-networks) with the steps shown there.
+
+Google Workspace uses each user's own
 application: create a Desktop OAuth client and provide its downloaded JSON on
 first connection. Account
-tokens for both services stay in each user's native CLI store, never in Redis or
+tokens stay in each user's native CLI store, never in Redis or
 Go credentials. Do not put user credentials in chat, deployment `.env` or Git.
 
 ## Gemini API CLI
@@ -35,7 +37,11 @@ after the Host container is replaced. Redis and chat history do not store it.
 配置直接位于 `/root/.config/gemini-api/config.yaml`，不做映射，不写入 Redis 或聊天记录。
 同一容器停止再启动后保留；删除并重建 Host 容器后需重新填写。模型、配额、地区和费用由 Google 管理。
 
-## X
+## The older X plugin
+
+It is no longer offered, because X is now set up like the other social networks. Whoever has it
+can keep it.
+
 
 Your X Developer App supplies the Client ID, permissions and billing identity.
 Kami, through xurl, is the software client performing authorization; you do not

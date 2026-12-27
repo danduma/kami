@@ -13,6 +13,7 @@ Kami is an assistant that lives on your own computer. You talk to it as you woul
 | --- | --- |
 | "What does my week look like?" | Kami reads your calendar and points out the two meetings that overlap |
 | "Tell Anna we arrive at noon" | You get a finished message, and it goes out when you press **Send** |
+| "Post this photo everywhere" | You see how it will look on each network, change what you like and press **Post** |
 | "Check the fares every Monday" | Kami looks each week and writes only if they drop |
 | "Make me an app for the trip budget" | You get a small app that you can open, use and change by asking |
 | "Compare these three suppliers" | An agent does the research while you go on talking |

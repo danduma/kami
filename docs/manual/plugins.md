@@ -13,10 +13,10 @@ Kami has a browser of its own. It can open pages, fill in forms and take picture
 
 ## Plugins
 
-A plugin teaches Kami to work with something new. Two are there from the start: **agent-browser** for websites and **OfficeCLI** for Word, Excel and PowerPoint. You find more under **Settings → Accounts → Connectors**, such as X and the Gemini API CLI. Every plugin there says who made it. Press **Install**, and it starts by itself. Some need an account of yours: [how to set them up](../plugin-account-setup.md). To remove one, press **…** and choose **Uninstall**.
+A plugin teaches Kami to work with something new. Two are there from the start: **agent-browser** for websites and **OfficeCLI** for Word, Excel and PowerPoint. You find more under **Settings → Accounts → Connectors**, such as the [social networks](posts.md) and the Gemini API CLI. Every plugin there says who made it. Press **Install**, and it starts by itself. Some need an account of yours: [how to set them up](../plugin-account-setup.md). To remove one, press **…** and choose **Uninstall**.
 
 :::caution
-A plugin's program runs inside Kami's computer. Install only what you trust.
+A plugin's program runs inside Kami's computer. Install only what you trust. When Kami changes something in an account through a plugin's tools, you are asked first.
 :::
 
 You can also add tool servers that use MCP, on the same page or as [a connection](../connections.md).

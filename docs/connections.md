@@ -5,13 +5,13 @@ Connectors give Kami access to your accounts on other services. They are all und
 Beside each name you see where it comes from:
 
 - **Built in**: it is part of Kami. Press **Set up**. This page is about these.
-- **Plugin by** someone: press **Install** first. [More about plugins](manual/plugins.md#plugins)
+- **Plugin by** someone: press **Install** first, and then **Set up**. The [social networks](#social-networks) are such plugins. To remove one, press **…** and choose **Uninstall**. [More about plugins](manual/plugins.md#plugins)
 
 Kami keeps a searchable copy of what you choose, and
 can use the service's API within the access you set. IMAP and POP3 mail can only be
 read.
 
-![The Connectors page with Google and Stripe connected](manual/images/connections.png)
+![The Connectors page with Bluesky, Google and Stripe connected](manual/images/connections.png)
 
 ## Services
 
@@ -40,6 +40,31 @@ read.
 "Browser" uses the MCP server that the service itself runs. It needs no setup,
 but Kami cannot keep a searchable copy that way. To let Kami take part in Slack
 conversations, use [Channels](channels.md).
+
+### Social networks
+
+| Network | Connect with | Kept searchable |
+| --- | --- | --- |
+| Bluesky | App password | Your posts, replies and mentions |
+| Mastodon | Access token from your server | Your posts, replies and mentions |
+| Threads | Token from your own Meta app | Your posts and the replies to them |
+| Instagram | Token from your own Meta app. Your account has to be a professional one, which is free | Your posts and the comments on them |
+| Facebook Page | Token from your own Meta app | The posts of the Page and the comments on them |
+| LinkedIn | Token from your own LinkedIn app, new every 60 days | Nothing; LinkedIn lets such apps only post |
+| X | Client ID of your own X app | Nothing; Kami reads there only when you ask, because X charges for it |
+
+The page lists the steps for each one. Kami renews the sign-in itself where the network allows
+it. For the others, it shows when the token ends.
+
+Kami can post to a Facebook Page, but not to a personal profile, because Facebook lets no
+app do that.
+
+Before a post goes out, you see it as each network will show it, and can change it there.
+[How to post](manual/posts.md)
+
+Instagram and Threads fetch the pictures of a post from the web. If your Kami has a public
+`https` address, they get them there. Otherwise, connect **Dropbox** with an access that
+allows changes: Kami puts the pictures there for the moment of posting and then deletes them.
 
 ### Your own OAuth app
 
@@ -116,7 +141,8 @@ credentials are unchanged.
 | Ask before what can't be undone | Kami archives, labels or edits by itself. Before it sends, deletes or does anything else that cannot be undone, it shows you the exact request and waits until you press **Allow once** |
 | Make changes without asking | Kami sends changes directly |
 
-A connection added in Settings can only read, unless you choose otherwise.
+A connection added in Settings can only read, unless you choose otherwise. Social networks start
+with **Ask before what can't be undone**, so that Kami can prepare posts.
 Google and Microsoft then get a sign-in that cannot change anything, whatever Kami
 tries. One added from a **Connect** card in a chat also starts with a sign-in that
 can only read. The first time Kami needs to change something there, a second card
@@ -178,6 +204,8 @@ starts, so open a new chat after changing this switch.
 and text extraction. `internal/connectors` holds storage, token renewal, the
 index, the tools and approvals. To add a service, add an entry to the catalogue
 in `thirdparty/accounts/catalog.go`; a service without a lister still gets
-`connected_api`. IMAP and POP3 are in `mail.go`, `imap.go` and `pop3.go` there;
+`connected_api`. The social networks are plugins in `extensions/accounts`, whose
+[README](../extensions/accounts/README.md) says how to write one. `internal/accountplugins`
+runs them without network or sign-in, and `internal/connectors/post*.go` holds posts. IMAP and POP3 are in `mail.go`, `imap.go` and `pop3.go` there;
 `internal/testsupport/mailserver` runs local servers for their tests. The HTTP interface is in
 [the API reference](api.md#channels-and-connections).

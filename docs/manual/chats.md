@@ -36,7 +36,7 @@ If Kami finds out that an answer was wrong, it writes a new one. The old one is 
 
 ## Cards
 
-Some answers come as a card you can use: a choice between options, your days, a scheduled task, a service to connect, or a message that is ready to send. Nothing is sent until you press **Send**. To change a message, press **Edit** on its card. You can then send it at once, or **Save** it and send it later.
+Some answers come as a card you can use: a choice between options, your days, a scheduled task, a service to connect, or a message that is ready to send. Nothing is sent until you press **Send**. To change a message, press **Edit** on its card. You can then send it at once, or **Save** it and send it later. [Posts for social networks](posts.md) work the same way.
 
 ![A message to Anna, ready to send](images/draft.png)
 

@@ -1949,6 +1949,114 @@ paths:
               schema: {$ref: '#/components/schemas/ChatConnectorFlow'}
         '400': {description: Check failed; current step unchanged}
         '404': {description: Saved card or started flow not found for this owner}
+  /v1/connectors/plugins/{id}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: id, in: path, required: true, schema: {type: string}}
+    put:
+      summary: Install an account plugin
+      operationId: installAccountPlugin
+      responses:
+        '204': {description: Installed. Its service can now be connected}
+        '404': {description: Not found}
+    delete:
+      summary: Uninstall an account plugin with its accounts and their searchable copies
+      operationId: uninstallAccountPlugin
+      responses:
+        '204': {description: Uninstalled}
+        '404': {description: Not found}
+  /v1/connectors/posts/{id}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Read a post that waits, is being sent or was sent
+      operationId: readPost
+      responses:
+        '200':
+          description: The post
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Post'}
+        '404': {description: Not found, or not posted}
+    put:
+      summary: Save what the owner changed in a waiting post
+      operationId: editPost
+      description: Posts nothing. Posting is the answer to the waiting request with the same id, for exactly the hash that the owner saw.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PostEdit'}
+      responses:
+        '200':
+          description: The saved post with its new hash
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Post'}
+        '400': {description: Invalid request, with a readable message}
+        '404': {description: Not found}
+        '409':
+          description: The post changed after this hash
+          content:
+            application/json:
+              schema: {type: object, required: [error], properties: {error: {type: string}, post: {$ref: '#/components/schemas/Post'}}}
+  /v1/connectors/posts/{id}/targets/{connection}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: id, in: path, required: true, schema: {type: string}}
+    - {name: connection, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Settle a network on which a post failed or may have failed
+      operationId: settlePost
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action]
+              properties:
+                action: {type: string, enum: [retry, posted, leave], description: 'Send it again, note that it is there, or leave it'}
+      responses:
+        '200':
+          description: The post
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Post'}
+        '400': {description: Invalid request, with a readable message}
+        '404': {description: Not found}
+  /v1/connectors/pictures/{picture}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: picture, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Read a picture of a post as its network gets it
+      operationId: readPostPicture
+      parameters:
+      - {name: width, in: query, description: Greatest width, schema: {type: integer, maximum: 4096}}
+      responses:
+        '200':
+          description: Picture
+          content:
+            image/*:
+              schema: {type: string, format: binary}
+        '404': {description: Not found}
+  /v1/connectors/avatars/{connection}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: connection, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Read the profile picture of a connected account
+      operationId: readConnectorAvatar
+      responses:
+        '200':
+          description: Picture
+          content:
+            image/*:
+              schema: {type: string, format: binary}
+        '404': {description: Not found}
   /v1/connectors/{id}:
     parameters:
     - $ref: '#/components/parameters/AccountName'
@@ -5974,6 +6082,9 @@ components:
         steps: {type: array, items: {type: string}}
         help: {type: string, description: Address of the service's own setup page, if it has one}
         sources: {type: array, items: {type: object, required: [id, name], properties: {id: {type: string}, name: {type: string}}}}
+        plugin: {type: object, description: The plugin that brings this service. Without it the service is built in, required: [version, publisher], properties: {version: {type: string}, publisher: {type: string}}}
+        installed: {type: boolean, description: The plugin is installed}
+        posts: {type: boolean, description: Kami can post there}
         permissions: {type: array, description: Parts that the owner can allow by themselves, items: {$ref: '#/components/schemas/ConnectorPermission'}}
         readOnly: {type: boolean, description: 'Mail over IMAP or POP3. Access other than read and sharing with command-line tools are refused'}
     Connector:
@@ -5995,6 +6106,7 @@ components:
         error: {type: string}
         syncing: {type: boolean}
         tools: {type: integer}
+        until: {type: string, format: date-time, description: When a sign-in ends that Kami cannot renew}
         indexed: {type: array, items: {type: object, additionalProperties: true}}
         permissions: {type: array, items: {$ref: '#/components/schemas/ConnectorPermission'}}
     ConnectorInput:
@@ -6010,6 +6122,54 @@ components:
         parts: {type: array, minItems: 1, items: {type: string, enum: [mail, calendar, files]}, description: Replaces the parts of the account that Kami may use}
         index: {type: array, items: {type: string}}
         shell: {type: boolean}
+    Post:
+      type: object
+      description: A post for social networks.
+      required: [id, state, text, pictures, targets]
+      properties:
+        id: {type: string}
+        hash: {type: string, description: Version of a waiting post}
+        state: {type: string, enum: [waiting, posting, finished]}
+        reason: {type: string}
+        text: {type: string, description: The text for every network without one of its own}
+        pictures:
+          type: array
+          items:
+            type: object
+            required: [hash, name, alt, width, height]
+            properties: {hash: {type: string}, name: {type: string}, alt: {type: string}, width: {type: integer}, height: {type: integer}}
+        targets: {type: array, items: {$ref: '#/components/schemas/PostTarget'}}
+    PostTarget:
+      type: object
+      description: One network of a post.
+      required: [connection, service, network, name, handle, avatar, 'on', own, text, parts, length, limit, pictures, state]
+      properties:
+        connection: {type: string}
+        service: {type: string}
+        network: {type: string}
+        name: {type: string}
+        handle: {type: string}
+        avatar: {type: boolean, description: There is a profile picture}
+        'on': {type: boolean, description: The post goes to this network}
+        own: {type: boolean, description: It has a text of its own}
+        text: {type: string}
+        parts: {type: array, items: {type: object, required: [text], properties: {text: {type: string}, kind: {type: string, enum: [link, mention, tag]}}}}
+        length: {type: integer, description: Counted as the network counts}
+        limit: {type: integer}
+        problem: {type: object, description: 'What keeps it from being posted, or what went wrong. The text has {names} for its values', required: [text], properties: {text: {type: string}, values: {type: object, additionalProperties: true}}}
+        link: {type: object, required: [url, title, description], properties: {url: {type: string}, title: {type: string}, description: {type: string}, picture: {type: string}}}
+        pictures: {type: array, items: {type: object, required: [id, alt, width, height], properties: {id: {type: string}, alt: {type: string}, width: {type: integer}, height: {type: integer}}}}
+        state: {type: string, enum: [waiting, pending, posting, posted, failed, unclear, left]}
+        url: {type: string, description: Where the post can be seen}
+    PostEdit:
+      type: object
+      additionalProperties: false
+      required: [hash, text, pictures, targets]
+      properties:
+        hash: {type: string, description: Version that was edited}
+        text: {type: string}
+        pictures: {type: array, items: {type: object, additionalProperties: false, required: [hash, alt], properties: {hash: {type: string}, alt: {type: string}}}}
+        targets: {type: array, items: {type: object, additionalProperties: false, required: [connection, 'on'], properties: {connection: {type: string}, 'on': {type: boolean}, text: {type: string, nullable: true, description: Null for the shared text}}}}
     AppAsset:
       type: object
       required: [id, appId, name, mime, bytes, sha256, status, hasThumbnail, hasPlayback, createdAt]
