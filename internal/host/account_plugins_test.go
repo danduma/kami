@@ -63,8 +63,8 @@ func TestHostPluginHTTPPersistsPackageSelectionBeforeNativeCordisApply(t *testin
 	request("POST", plugin.SettingsPath+"/packages", map[string]string{"pluginId": "unknown"}, 404)
 	installed := request("POST", plugin.SettingsPath+"/packages", map[string]string{"pluginId": "mail"}, 200)
 	var view plugin.View
-	if err := json.Unmarshal(installed, &view); err != nil || len(view.Settings.Packages) != 1 || view.Settings.Packages["@fixture/mail"].Enabled {
-		t.Fatalf("install must save one disabled package selection: %s", installed)
+	if err := json.Unmarshal(installed, &view); err != nil || len(view.Settings.Packages) != 1 || !view.Settings.Packages["@fixture/mail"].Enabled {
+		t.Fatalf("install must save one enabled package selection: %s", installed)
 	}
 	if len(view.Catalog) != 1 || view.Settings.Packages["@fixture/mail"].CatalogID != "mail" {
 		t.Fatal("missing catalog association", string(installed))

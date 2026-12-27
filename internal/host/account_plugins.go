@@ -232,7 +232,8 @@ func (m *hostPluginSettings) pluginsHTTP(w http.ResponseWriter, r *http.Request)
 			settingsError(w, 409, "plugin_package_already_installed")
 			return
 		}
-		err := m.installLatest(r.Context(), release.Package, release.ID, installed.Enabled)
+		// Installing is one step for the user, so a new plugin starts at once.
+		err := m.installLatest(r.Context(), release.Package, release.ID, !updating || installed.Enabled)
 		err = errors.Join(err, m.applySaved(r.Context()))
 		m.pluginReply(w, r, err)
 		return

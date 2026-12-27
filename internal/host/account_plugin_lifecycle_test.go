@@ -126,8 +126,8 @@ func TestPluginSuccessfulRecordsAndSingleBackgroundRecovery(t *testing.T) {
 				t.Fatalf("installation: %d %s", out.Code, out.Body.String())
 			}
 			path := "/packages/" + url.PathEscape("@fixture/local")
-			if enabled {
-				f.call(t, "PUT", path, `{"enabled":true}`, 200)
+			if !enabled {
+				f.call(t, "PUT", path, `{"enabled":false}`, 200)
 			}
 			next := f.release(t, "2.0.0")
 			f.manager.entries = []catalog.Entry{next}
@@ -182,8 +182,8 @@ func TestPluginSuccessfulRecordsAndSingleBackgroundRecovery(t *testing.T) {
 
 			_ = os.Remove(f.fail)
 			f.call(t, "POST", "/packages", `{"pluginId":"local"}`, 200)
-			if f.manager.store.Snapshot().Plugins.Packages["@fixture/local"].Enabled {
-				t.Fatal("manual retry restored obsolete automatic enablement")
+			if !f.manager.store.Snapshot().Plugins.Packages["@fixture/local"].Enabled {
+				t.Fatal("a new installation did not start")
 			}
 			f.call(t, "DELETE", path, "", 200)
 			if len(f.manager.store.Snapshot().Plugins.Packages) != 0 {
