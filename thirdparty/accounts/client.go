@@ -152,7 +152,7 @@ func (c *Client) send(ctx context.Context, u url.URL, in Request, refused string
 		header[http.CanonicalHeaderKey(key)] = values
 	}
 	token := ""
-	if c.Service.OAuth != nil {
+	if c.Service.OAuth != nil || c.Service.Session != nil {
 		var err error
 		if token, err = c.Token(ctx, refused); err != nil {
 			return Response{}, "", err
@@ -162,6 +162,9 @@ func (c *Client) send(ctx context.Context, u url.URL, in Request, refused string
 	c.Service.sign(c.Values, token, secret)
 	for key, values := range secret {
 		header[key] = values
+	}
+	if c.Service.tokenQuery != "" {
+		query.Set(c.Service.tokenQuery, token)
 	}
 	u.RawQuery = query.Encode()
 	req, err := http.NewRequestWithContext(ctx, in.Method, u.String(), bytes.NewReader(in.Body))
@@ -198,6 +201,19 @@ func (c *Client) send(ctx context.Context, u url.URL, in Request, refused string
 	body, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
 	if err != nil {
 		return Response{}, "", fmt.Errorf("read the answer of %s: %w", c.Service.Name, err)
+	}
+	if c.Service.Plugin != nil { // Addresses in an answer can repeat a key, and no program may see one.
+		keys := []string{token}
+		for _, f := range c.Service.Fields {
+			if f.Secret {
+				keys = append(keys, c.Values[f.ID])
+			}
+		}
+		for _, key := range keys {
+			if key != "" {
+				body = bytes.ReplaceAll(bytes.ReplaceAll(body, []byte(url.QueryEscape(key)), nil), []byte(key), nil)
+			}
+		}
 	}
 	out := Response{Status: res.StatusCode, Header: res.Header, Body: body}
 	if int64(len(body)) > limit {

@@ -1,0 +1,50 @@
+{
+  "kami": 1,
+  "id": "facebook",
+  "name": "Facebook Page",
+  "version": "1.0.0",
+  "publisher": "Kami",
+  "category": "Social",
+  "about": "The posts of your Page and the comments on them, and posting after you approve",
+  "help": "https://developers.facebook.com/tools/explorer",
+  "steps": [
+    "Create an app at developers.facebook.com with the use case Manage everything on your Page. Posts are public only once the app is published there.",
+    "In the Graph API Explorer, choose the app, add the permissions pages_manage_posts, pages_read_engagement, pages_read_user_content and pages_manage_engagement, and make a user token.",
+    "Extend that token in the Access Token Debugger, put it back into the Explorer, choose your Page under User or Page, and enter the token of the Page here. Facebook has no way to post to a personal profile."
+  ],
+  "fields": [
+    {
+      "id": "token",
+      "label": "Page access token",
+      "secret": true
+    }
+  ],
+  "hosts": [
+    "graph.facebook.com"
+  ],
+  "tokenQuery": "access_token",
+  "methodParameter": "method",
+  "guide": "Facebook Graph API https://graph.facebook.com as the Page. GET /me/posts?fields=id,message,permalink_url,created_time, /{post}/comments, /me/insights. For a new post use publish. Answer a comment: POST /{comment}/comments?message=. Delete a post: DELETE /{post}",
+  "sources": [
+    {
+      "id": "posts",
+      "name": "Posts of the Page"
+    },
+    {
+      "id": "comments",
+      "name": "Comments"
+    }
+  ],
+  "session": {
+    "access": "access_token"
+  },
+  "post": {
+    "limit": 63206,
+    "count": "characters",
+    "pictures": {
+      "max": 10,
+      "bytes": 3900000,
+      "side": 2048
+    }
+  }
+}

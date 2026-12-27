@@ -91,10 +91,25 @@ type Service struct {
 	Sign func(values map[string]string, h http.Header) `json:"-"`
 	// Whoami names the account, which also proves that the sign-in works.
 	Whoami func(context.Context, *Client) (string, error) `json:"-"`
+
+	// Plugin is set for a service that is not built in.
+	Plugin *Plugin `json:"plugin,omitempty"`
+	// Session is how the entered values become a token that has to be renewed.
+	Session *SessionForm `json:"-"`
+	// Profile is how the account looks there.
+	Profile func(context.Context, *Client) (Profile, error) `json:"-"`
+	// Poster publishes posts, on a social network.
+	Poster *Poster `json:"-"`
+
+	tokenQuery      string
+	methodParameter string
 }
 
 func (s Service) sign(values map[string]string, token string, h http.Header) {
-	if s.OAuth != nil {
+	if s.tokenQuery != "" {
+		return // It goes into the address.
+	}
+	if s.OAuth != nil || s.Session != nil {
 		h.Set("Authorization", "Bearer "+token)
 	} else if s.Sign != nil {
 		s.Sign(values, h)
@@ -460,15 +475,6 @@ var Catalog = []Service{
 		Whoami: whoami("https://api.calendly.com/users/me", "resource.email", "resource.name")},
 }
 
-func Find(id string) (Service, bool) {
-	for _, s := range Catalog {
-		if s.ID == id {
-			return s, true
-		}
-	}
-	return Service{}, false
-}
-
 var changes = regexp.MustCompile(`(?i)\b(mutation|subscription)\b`)
 
 // target returns where a request goes, with all of its parameters. It fails when
@@ -495,7 +501,7 @@ func (in Request) target() (*url.URL, url.Values, bool) {
 // certain the answer is no.
 func (s Service) ReadsOnly(in Request) bool {
 	u, query, ok := in.target()
-	if !ok {
+	if !ok || s.methodParameter != "" && query.Has(s.methodParameter) {
 		return false
 	}
 	matches := func(patterns []string) bool {

@@ -1,0 +1,295 @@
+package accounts
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Description is the file connector.json of a plugin: everything about a service that
+// can be said without code. What it leaves out is done by the plugin's program.
+type Description struct {
+	Kami      int      `json:"kami"` // Version of this format.
+	ID        string   `json:"id"`
+	Name      string   `json:"name"`
+	Version   string   `json:"version"`
+	Publisher string   `json:"publisher"`
+	Category  string   `json:"category"`
+	About     string   `json:"about"`
+	Help      string   `json:"help"`
+	Steps     []string `json:"steps"`
+	Fields    []Field  `json:"fields"`
+
+	Hosts  []string          `json:"hosts"`
+	Header map[string]string `json:"header"`
+	// TokenQuery names the parameter that carries the token, for a service that does not
+	// take it from the Authorization header.
+	TokenQuery string   `json:"tokenQuery"`
+	Guide      string   `json:"guide"`
+	Reads      []string `json:"reads"`
+	GraphQL    string   `json:"graphql"`
+	SafeGets   []string `json:"safeGets"`
+	// MethodParameter is a parameter with which a request can replace its own method.
+	MethodParameter string `json:"methodParameter"`
+	Undo            []struct {
+		Method string `json:"method"`
+		Path   string `json:"path"`
+	} `json:"undo"`
+	OAuth *struct {
+		Authorize      string            `json:"authorize"`
+		Token          string            `json:"token"`
+		Redirect       string            `json:"redirect"`
+		Read           []string          `json:"read"`
+		Write          []string          `json:"write"`
+		Extra          map[string]string `json:"extra"`
+		SecretOptional bool              `json:"secretOptional"`
+	} `json:"oauth"`
+	Session *SessionForm `json:"session"`
+	Sources []Source     `json:"sources"`
+	Post    *PostForm    `json:"post"`
+}
+
+// SessionForm says how the values that the owner entered become a token, and how that
+// token is renewed. Only Kami makes these requests, so the program never sees a key.
+type SessionForm struct {
+	// Start signs in. Without it, the field "token" is the first token.
+	Start *SessionRequest `json:"start"`
+	Renew *SessionRequest `json:"renew"`
+	// Access, Refresh and Expires name the members of the answers. Expires is in seconds.
+	Access  string `json:"access"`
+	Refresh string `json:"refresh"`
+	Expires string `json:"expires"`
+	// Seconds is how long a token lasts when the answer does not say so.
+	Seconds int64 `json:"seconds"`
+	// RenewBefore is how many seconds before its end a token is renewed.
+	RenewBefore int64 `json:"renewBefore"`
+}
+
+// SessionRequest can name the owner's values as {id}, and the tokens as {access} and
+// {refresh}.
+type SessionRequest struct {
+	Method string            `json:"method"`
+	URL    string            `json:"url"`
+	Header map[string]string `json:"header"`
+	JSON   map[string]string `json:"json"`
+}
+
+// Plugin says where a service comes from that is not built in.
+type Plugin struct {
+	Version   string `json:"version"`
+	Publisher string `json:"publisher"`
+}
+
+var (
+	pluginID  = regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`)
+	hostName  = regexp.MustCompile(`^(\{site\}|([a-z0-9-]+\.)+[a-z]{2,})$`)
+	pluginsMu sync.RWMutex
+	plugged   []Service
+)
+
+// ReadDescription checks a connector.json.
+func ReadDescription(data []byte) (Description, error) {
+	var d Description
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&d); err != nil {
+		return d, err
+	}
+	switch {
+	case d.Kami != 1:
+		return d, errors.New(`"kami" has to be 1`)
+	case !pluginID.MatchString(d.ID):
+		return d, errors.New("the id has to be lower-case letters, digits and hyphens")
+	case d.Name == "" || d.Publisher == "" || d.About == "":
+		return d, errors.New("name, publisher and about are needed")
+	case len(d.Hosts) == 0:
+		return d, errors.New("the hosts are missing")
+	}
+	for _, host := range d.Hosts {
+		if !hostName.MatchString(host) {
+			return d, fmt.Errorf("%q is not the name of a host", host)
+		}
+	}
+	return d, nil
+}
+
+// Service makes a service from a description. run calls the plugin's program.
+func (d Description) Service(run RunProgram) Service {
+	s := Service{ID: d.ID, Name: d.Name, Category: d.Category, About: d.About, Fields: d.Fields, Steps: d.Steps, Help: d.Help,
+		Hosts: d.Hosts, Header: d.Header, Guide: d.Guide, Reads: d.Reads, GraphQL: d.GraphQL, SafeGets: d.SafeGets,
+		Plugin: &Plugin{d.Version, d.Publisher}, Session: d.Session, tokenQuery: d.TokenQuery, methodParameter: d.MethodParameter}
+	if d.OAuth != nil {
+		s.OAuth = &OAuth{Authorize: d.OAuth.Authorize, Token: d.OAuth.Token, Redirect: d.OAuth.Redirect, Read: d.OAuth.Read, Write: d.OAuth.Write, Extra: d.OAuth.Extra, SecretOptional: d.OAuth.SecretOptional}
+	}
+	for _, change := range d.Undo {
+		s.Undo = append(s.Undo, Change{Method: change.Method, Path: change.Path})
+	}
+	p := program{run}
+	for _, source := range d.Sources {
+		source.List = func(ctx context.Context, c *Client, emit func(Item) error) error {
+			return p.list(ctx, c, source.ID, emit)
+		}
+		s.Sources = append(s.Sources, source)
+	}
+	s.Profile = p.profile
+	s.Whoami = func(ctx context.Context, c *Client) (string, error) {
+		profile, err := p.profile(ctx, c)
+		if profile.Handle != "" {
+			return profile.Handle, err
+		}
+		return profile.Name, err
+	}
+	if d.Post != nil {
+		s.Poster = &Poster{Form: *d.Post, publish: p.publish, find: p.find}
+	}
+	return s
+}
+
+// Plug adds the service of a plugin, or replaces its earlier version.
+func Plug(s Service) error {
+	if slices.ContainsFunc(Catalog, func(b Service) bool { return b.ID == s.ID }) {
+		return fmt.Errorf("%s is built in", s.ID)
+	}
+	pluginsMu.Lock()
+	defer pluginsMu.Unlock()
+	next := slices.DeleteFunc(slices.Clone(plugged), func(p Service) bool { return p.ID == s.ID })
+	plugged = append(next, s)
+	return nil
+}
+
+// All lists the built-in services and then those of plugins.
+func All() []Service {
+	pluginsMu.RLock()
+	defer pluginsMu.RUnlock()
+	return append(slices.Clone(Catalog), plugged...)
+}
+
+func Find(id string) (Service, bool) {
+	for _, s := range All() {
+		if s.ID == id {
+			return s, true
+		}
+	}
+	return Service{}, false
+}
+
+// Begin signs in with the values that the owner entered.
+func (s Service) Begin(ctx context.Context, transport http.RoundTripper, values map[string]string) (Grant, error) {
+	form := s.Session
+	if form.Start == nil {
+		g := Grant{Access: values["token"], SignedAt: time.Now().UTC()}
+		if form.Seconds > 0 {
+			g.Expires = g.SignedAt.Add(time.Duration(form.Seconds) * time.Second)
+		}
+		return g, nil
+	}
+	return s.session(ctx, transport, values, *form.Start, Grant{})
+}
+
+// Renewable reports whether a token should be renewed although it still works.
+func (s Service) Renewable(g Grant) bool {
+	return s.Session != nil && s.Session.Renew != nil && !g.Expires.IsZero() &&
+		time.Until(g.Expires) < time.Duration(s.Session.RenewBefore)*time.Second && time.Since(g.SignedAt) > 24*time.Hour
+}
+
+// Continue renews the token of a session, or signs in again where that is possible.
+func (s Service) Continue(ctx context.Context, transport http.RoundTripper, values map[string]string, old Grant) (Grant, error) {
+	refused := func(err error) bool {
+		var answer *Error
+		return errors.As(err, &answer) && answer.Status >= 400 && answer.Status < 500 && answer.Status != 429
+	}
+	if s.Session.Renew != nil && old.Access != "" && (s.Session.Refresh == "" || old.Refresh != "") {
+		g, err := s.session(ctx, transport, values, *s.Session.Renew, old)
+		if err == nil || !refused(err) {
+			return g, err
+		}
+	}
+	if s.Session.Start == nil {
+		return old, &Rejected{s.Name}
+	}
+	g, err := s.session(ctx, transport, values, *s.Session.Start, Grant{})
+	if refused(err) {
+		err = &Rejected{s.Name}
+	}
+	return g, err
+}
+
+func (s Service) session(ctx context.Context, transport http.RoundTripper, values map[string]string, form SessionRequest, old Grant) (Grant, error) {
+	// {site} and the like go into an address as they are, keys never without quoting.
+	fill := func(text string, quote func(string) string) string {
+		for name, value := range values {
+			text = strings.ReplaceAll(text, "{"+name+"}", quote(value))
+		}
+		return strings.NewReplacer("{access}", quote(old.Access), "{refresh}", quote(old.Refresh)).Replace(text)
+	}
+	same := func(text string) string { return text }
+	client := Client{Service: s, Values: values}
+	base, query, _ := strings.Cut(form.URL, "?")
+	address := fill(base, same)
+	if query != "" {
+		address += "?" + fill(query, url.QueryEscape)
+	}
+	if !client.Allowed(address) {
+		return old, ErrHost
+	}
+	var body io.Reader
+	if form.JSON != nil {
+		filled := map[string]string{}
+		for name, text := range form.JSON {
+			filled[name] = fill(text, same)
+		}
+		data, _ := json.Marshal(filled)
+		body = bytes.NewReader(data)
+	}
+	req, err := http.NewRequestWithContext(ctx, form.Method, address, body)
+	if err != nil {
+		return old, err
+	}
+	req.Header.Set("Accept", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	for name, text := range form.Header {
+		req.Header.Set(name, fill(text, same))
+	}
+	res, err := (&http.Client{Transport: transport, Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(req)
+	if err != nil {
+		return old, errors.New("could not reach " + s.Name)
+	}
+	defer res.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if err != nil {
+		return old, errors.New("could not reach " + s.Name)
+	}
+	var answer map[string]any
+	_ = json.Unmarshal(data, &answer)
+	next := old
+	next.SignedAt = time.Now().UTC()
+	access, _ := answer[s.Session.Access].(string)
+	if res.StatusCode != 200 || access == "" {
+		return old, &Error{Service: s.Name, Status: res.StatusCode, Detail: detail(data)}
+	}
+	next.Access = access
+	if refresh, _ := answer[s.Session.Refresh].(string); refresh != "" {
+		next.Refresh = refresh
+	}
+	seconds := s.Session.Seconds
+	if given, ok := answer[s.Session.Expires].(float64); ok {
+		seconds = int64(given)
+	}
+	next.Expires = time.Time{}
+	if seconds > 0 {
+		next.Expires = next.SignedAt.Add(time.Duration(seconds) * time.Second)
+	}
+	return next, nil
+}

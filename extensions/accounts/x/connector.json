@@ -1,0 +1,52 @@
+{
+  "kami": 1,
+  "id": "x",
+  "name": "X",
+  "version": "1.0.0",
+  "publisher": "Kami",
+  "category": "Social",
+  "about": "Reading when you ask, and posting after you approve",
+  "help": "https://console.x.com",
+  "steps": [
+    "Create an app in the X developer console. X charges for each post and each read.",
+    "Under user authentication, choose Read and write and the type Native App, and enter the redirect address below.",
+    "Enter the client ID here. No client secret is needed."
+  ],
+  "fields": [
+    {
+      "id": "clientId",
+      "label": "Client ID"
+    }
+  ],
+  "hosts": [
+    "api.x.com"
+  ],
+  "guide": "X API https://api.x.com/2. X charges for every item that is read, so read only what the user asked for, with small pages: GET /users/me, /users/{id}/tweets, /users/{id}/mentions, /tweets/search/recent?query=. For a new post use publish. Answer a post: POST /tweets {text,reply:{in_reply_to_tweet_id}}. Delete a post: DELETE /tweets/{id}",
+  "oauth": {
+    "authorize": "https://x.com/i/oauth2/authorize",
+    "token": "https://api.x.com/2/oauth2/token",
+    "secretOptional": true,
+    "read": [
+      "tweet.read",
+      "users.read",
+      "offline.access"
+    ],
+    "write": [
+      "tweet.read",
+      "tweet.write",
+      "users.read",
+      "media.write",
+      "offline.access"
+    ]
+  },
+  "post": {
+    "limit": 280,
+    "count": "x",
+    "linkLength": 23,
+    "pictures": {
+      "max": 4,
+      "bytes": 4900000,
+      "side": 4096
+    }
+  }
+}

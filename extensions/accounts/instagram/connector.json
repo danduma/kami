@@ -1,0 +1,62 @@
+{
+  "kami": 1,
+  "id": "instagram",
+  "name": "Instagram",
+  "version": "1.0.0",
+  "publisher": "Kami",
+  "category": "Social",
+  "about": "Your posts and the comments on them, and posting after you approve",
+  "help": "https://developers.facebook.com/apps",
+  "steps": [
+    "Your account has to be a professional one, which is free: in Instagram under Settings, Account type and tools.",
+    "Create an app at developers.facebook.com with the use case Manage messaging and content on Instagram, and choose the setup with Instagram login.",
+    "Add your account there with the permissions instagram_business_basic, instagram_business_content_publish and instagram_business_manage_comments, generate its token, and enter it here. Kami renews it."
+  ],
+  "fields": [
+    {
+      "id": "token",
+      "label": "Access token",
+      "secret": true
+    }
+  ],
+  "hosts": [
+    "graph.instagram.com"
+  ],
+  "tokenQuery": "access_token",
+  "methodParameter": "method",
+  "guide": "Instagram API https://graph.instagram.com. GET /me/media?fields=id,caption,permalink,timestamp, /{id}/comments?fields=id,text,username, /{id}/insights?metric=reach,likes. For a new post use publish. Answer a comment: POST /{comment}/replies?message=",
+  "session": {
+    "renew": {
+      "method": "GET",
+      "url": "https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token={access}"
+    },
+    "access": "access_token",
+    "expires": "expires_in",
+    "seconds": 5184000,
+    "renewBefore": 3456000
+  },
+  "sources": [
+    {
+      "id": "posts",
+      "name": "Your posts"
+    },
+    {
+      "id": "comments",
+      "name": "Comments"
+    }
+  ],
+  "post": {
+    "limit": 2200,
+    "count": "characters",
+    "pictures": {
+      "max": 10,
+      "required": true,
+      "bytes": 7900000,
+      "side": 1440,
+      "narrow": 0.8,
+      "wide": 1.91,
+      "jpeg": true,
+      "public": true
+    }
+  }
+}

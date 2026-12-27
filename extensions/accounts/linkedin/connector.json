@@ -1,0 +1,45 @@
+{
+  "kami": 1,
+  "id": "linkedin",
+  "name": "LinkedIn",
+  "version": "1.0.0",
+  "publisher": "Kami",
+  "category": "Social",
+  "about": "Posting to your profile after you approve",
+  "help": "https://www.linkedin.com/developers/tools/oauth/token-generator",
+  "steps": [
+    "Create an app at linkedin.com/developers. It needs a LinkedIn Page, which can be an empty one.",
+    "Under Products, add Share on LinkedIn and Sign In with LinkedIn using OpenID Connect.",
+    "Open the token generator, choose the app, tick openid, profile and w_member_social, and enter the token here. It lasts 60 days, and then you make another."
+  ],
+  "fields": [
+    {
+      "id": "token",
+      "label": "Access token",
+      "secret": true
+    }
+  ],
+  "hosts": [
+    "api.linkedin.com",
+    "www.linkedin.com"
+  ],
+  "header": {
+    "LinkedIn-Version": "202610",
+    "X-Restli-Protocol-Version": "2.0.0"
+  },
+  "guide": "LinkedIn https://api.linkedin.com. Only posting is open to personal apps: use publish for a new post. Delete a post: DELETE /rest/posts/{encoded urn}. Reading posts and messages is not possible",
+  "session": {
+    "access": "access_token",
+    "seconds": 5184000
+  },
+  "post": {
+    "limit": 3000,
+    "count": "utf16",
+    "linkCard": true,
+    "pictures": {
+      "max": 20,
+      "bytes": 8000000,
+      "side": 4096
+    }
+  }
+}

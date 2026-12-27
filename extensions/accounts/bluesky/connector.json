@@ -1,0 +1,38 @@
+{
+  "kami": 1,
+  "id": "bluesky",
+  "name": "Bluesky",
+  "version": "1.0.0",
+  "publisher": "Kami",
+  "category": "Social",
+  "about": "Your posts, replies and mentions, and posting after you approve",
+  "help": "https://bsky.app/settings/app-passwords",
+  "steps": [
+    "Create an app password in Bluesky under Settings, Privacy and security.",
+    "Enter your handle and the app password here. Leave the server as it is unless your account is on a server of its own."
+  ],
+  "fields": [
+    { "id": "handle", "label": "Handle", "placeholder": "you.bsky.social" },
+    { "id": "password", "label": "App password", "secret": true },
+    { "id": "site", "label": "Server", "default": "bsky.social", "optional": true, "placeholder": "bsky.social" }
+  ],
+  "hosts": ["{site}"],
+  "guide": "Bluesky, AT Protocol https://{site}/xrpc. Look things up: GET /app.bsky.actor.getProfile?actor=, /app.bsky.feed.getAuthorFeed?actor=, /app.bsky.feed.getTimeline, /app.bsky.feed.searchPosts?q=, /app.bsky.notification.listNotifications. For a new post use publish. Answer a post: POST /com.atproto.repo.createRecord with a reply. Delete a post: POST /com.atproto.repo.deleteRecord",
+  "session": {
+    "start": { "method": "POST", "url": "https://{site}/xrpc/com.atproto.server.createSession", "json": { "identifier": "{handle}", "password": "{password}" } },
+    "renew": { "method": "POST", "url": "https://{site}/xrpc/com.atproto.server.refreshSession", "header": { "Authorization": "Bearer {refresh}" } },
+    "access": "accessJwt",
+    "refresh": "refreshJwt",
+    "seconds": 3600
+  },
+  "sources": [
+    { "id": "posts", "name": "Your posts" },
+    { "id": "mentions", "name": "Replies and mentions" }
+  ],
+  "post": {
+    "limit": 300,
+    "count": "graphemes",
+    "linkCard": true,
+    "pictures": { "max": 4, "bytes": 1900000, "side": 2000 }
+  }
+}

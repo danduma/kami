@@ -1,0 +1,60 @@
+{
+  "kami": 1,
+  "id": "mastodon",
+  "name": "Mastodon",
+  "version": "1.0.0",
+  "publisher": "Kami",
+  "category": "Social",
+  "about": "Your posts, replies and mentions, and posting after you approve",
+  "steps": [
+    "On your server, open Preferences, Development, New application.",
+    "Allow read and write, save it, and open it again to see its access token.",
+    "Enter the name of your server, such as mastodon.social, and the token here."
+  ],
+  "fields": [
+    {
+      "id": "site",
+      "label": "Server",
+      "placeholder": "mastodon.social"
+    },
+    {
+      "id": "token",
+      "label": "Access token",
+      "secret": true
+    }
+  ],
+  "hosts": [
+    "{site}"
+  ],
+  "guide": "Mastodon https://{site}/api. GET /v1/timelines/home, /v2/search?q=, /v1/notifications, /v1/accounts/{id}/statuses. For a new post use publish. Answer a post: POST /v1/statuses {status,in_reply_to_id}. Delete a post: DELETE /v1/statuses/{id}",
+  "undo": [
+    {
+      "method": "POST",
+      "path": "/api/v1/statuses/*/bookmark"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/statuses/*/unbookmark"
+    }
+  ],
+  "sources": [
+    {
+      "id": "posts",
+      "name": "Your posts"
+    },
+    {
+      "id": "mentions",
+      "name": "Replies and mentions"
+    }
+  ],
+  "post": {
+    "limit": 500,
+    "count": "characters",
+    "linkLength": 23,
+    "pictures": {
+      "max": 4,
+      "bytes": 8000000,
+      "side": 3840
+    }
+  }
+}
