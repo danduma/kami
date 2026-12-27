@@ -47,6 +47,7 @@ import { currentSign } from '../../frontend/src/chat/sign'
 import { useAwaited } from '../../frontend/src/chat/useAwaited'
 import { useOpened } from './useOpened'
 import { accent, Button, edge, glass, Hint, IconButton, ink, muted, s, Sheet, SheetScroll, useReducedMotion, userBubble, warning, wash } from './ui'
+import { dark } from './theme'
 import { ApprovalSheet, PermissionSheet, permissionNames } from './PermissionSheets'
 import type { PermissionMode } from '../../frontend/src/chat/permissions'
 import { useTranscript } from './useTranscript'
@@ -363,7 +364,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
   </>
 }
 
-/** Kami above the chat, in the same look everywhere. In a topic's chats the plate names the topic and opens what belongs to it. */
+/** The name of the chat stands still in the top bar, and Kami floats over it in a circle. In a topic's chats the name is that of the topic and opens what belongs to it. */
 function FloatingLogo({ active, state, main, named, topic, onTopic }: { active: boolean; state: BotState; main: boolean; named: boolean; topic?: string; onTopic: () => void }) {
   const { t } = useLocale(), { width } = useWindowDimensions()
   const { called } = useChief()
@@ -392,19 +393,20 @@ function FloatingLogo({ active, state, main, named, topic, onTopic }: { active: 
     animation.start()
     return () => animation.stop()
   }, [active, offset, reduced])
-  const label = state === 'idle' || state === 'done' ? topic ?? called : t(stateNames[state]) + '…'
-  const plate = <View style={styles.brandStatus}>
-    {busy ? <Animated.View style={[styles.workingDot, { opacity: pulse }]} /> : !!topic && <Hash size={13} color={ink} />}
+  const label = topic ?? called, doing = state === 'idle' || state === 'done' ? '' : t(stateNames[state]) + '…'
+  // The mark before the name keeps its place, so that the name does not move when Kami starts to work.
+  const plate = <>
+    {(busy || !!topic) && <View style={styles.brandMark}>{busy ? <Animated.View style={[styles.workingDot, { opacity: pulse }]} /> : <Hash size={13} color={ink} />}</View>}
     <Text numberOfLines={1} style={[styles.brandName, { flexShrink: 1 }]}>{label}</Text>
-    {account && <Text numberOfLines={1} style={[styles.brandName, { flexShrink: 1, color: muted }]}>{'· ' + account}</Text>}
+    {account && <Text numberOfLines={1} style={[styles.brandName, { flexShrink: 1, color: muted }]}>{' · ' + account}</Text>}
+  </>
+  // The buttons of the header stand on both sides.
+  const place = [styles.brandTitle, { maxWidth: Math.max(96, width - 228) }]
+  return <View accessible={!topic} pointerEvents={topic ? 'box-none' : 'none'} accessibilityLabel={[called, label !== called && label, doing, account].filter(Boolean).join(' · ')} accessibilityLiveRegion="polite" testID={'floating-bit-' + state} style={styles.brandBadge}>
+    <Animated.View pointerEvents="none" style={[styles.brandAvatar, { transform: [{ translateY: offset }] }]}><ChiefBit state={state} shifts={main} still={!active} size={38} /></Animated.View>
+    {topic ? <Pressable testID="topic-button" accessibilityRole="button" accessibilityLabel={[t('Topic: {name}', { name: topic }), doing].filter(Boolean).join(', ')} hitSlop={8} onPress={onTopic}
+      style={({ pressed }) => [...place, pressed && s.pressed]}>{plate}</Pressable> : named && <View style={place}>{plate}</View>}
   </View>
-  return <Animated.View accessible={!topic} pointerEvents={topic ? 'box-none' : 'none'} accessibilityLabel={[called, label !== called && label, account].filter(Boolean).join(' · ')} accessibilityLiveRegion="polite" testID={'floating-bit-' + state}
-    style={[styles.brandBadge, { transform: [{ translateY: offset }] }]}>
-    <View pointerEvents="none" style={styles.brandAvatar}><ChiefBit state={state} shifts={main} still={!active} size={48} /></View>
-    {topic ? <Pressable testID="topic-button" accessibilityRole="button" accessibilityLabel={[t('Topic: {name}', { name: topic }), label !== topic && label].filter(Boolean).join(', ')} hitSlop={8} onPress={onTopic}
-      // The buttons of the header stand on both sides.
-      style={({ pressed }) => [styles.brandNamePlate, { maxWidth: Math.max(96, width - 228) }, pressed && s.pressed]}>{plate}</Pressable> : named && <View style={[styles.brandNamePlate, { maxWidth: Math.max(96, width - 228) }]}>{plate}</View>}
-  </Animated.View>
 }
 
 type Pending = { id: string; session: string; text: string; files: LibraryEntry[]; replyTo?: MessageQuote }
@@ -660,9 +662,10 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', height: 64, paddingHorizontal: 16, gap: 6 },
   brandPosition: { position: 'absolute', left: 0, right: 0, top: 4, alignItems: 'center' },
   brandBadge: { alignItems: 'center' },
-  brandAvatar: { width: 48, height: 44, alignItems: 'center', justifyContent: 'center' },
-  brandNamePlate: { marginTop: -1, height: 28, paddingHorizontal: 12, borderRadius: 16, backgroundColor: '#fff', boxShadow: '0 4px 14px rgba(23,25,28,0.075)' },
-  brandStatus: { height: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  brandAvatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? '#f1f1f2' : '#fff', borderWidth: StyleSheet.hairlineWidth, borderColor: dark ? '#d1d4d8' : 'transparent', boxShadow: '0 4px 14px rgba(23,25,28,0.14)' },
+  brandTitle: { marginTop: 3, height: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  // Outside the row, so that the name stays in the middle.
+  brandMark: { position: 'absolute', right: '100%', width: 17, height: 22, alignItems: 'center', justifyContent: 'center' },
   workingDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: ink },
   brandName: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: ink, letterSpacing: -.2 },
   thread: chatThreadStyle,
