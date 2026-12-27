@@ -1018,6 +1018,59 @@ paths:
                         lastRunAt: {type: string, format: date-time}
                         lastError: {type: string, description: Missing if the last run went well}
         '404': {description: App not found}
+  /v1/apps/{appId}/tools:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: chat, in: query, schema: {type: string}, description: Session in which the owner uses the page. An unknown one counts as none.}
+    get:
+      summary: List Kami's tools that the page of this app may call
+      description: The same as for a job of the app. An app from the market has those of the accounts in its grants only.
+      responses:
+        '200':
+          description: The tools
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [name, description, parameters]
+                  properties:
+                    name: {type: string}
+                    description: {type: string}
+                    parameters: {type: object, additionalProperties: true, description: JSON Schema of the arguments}
+        '404': {description: App not found}
+  /v1/apps/{appId}/tools/call:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      summary: Call one of Kami's tools for the page of this app
+      description: A change that needs approval is asked for in the given chat, and the answer says at once that it waits. A call is stopped after 5 minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string}
+                arguments: {type: object, additionalProperties: true}
+                chat: {type: string, description: Session in which the owner uses the page. An unknown one counts as none.}
+      responses:
+        '200':
+          description: What the tool answered, also if it failed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [text, isError]
+                properties:
+                  text: {type: string}
+                  isError: {type: boolean}
+        '404': {description: App not found}
   /v1/apps/{appId}/grants:
     parameters:
     - $ref: '#/components/parameters/AccountName'
@@ -4438,7 +4491,7 @@ paths:
       schema: {type: string}
     get:
       summary: Web transcript page with whole turns
-      description: The first page includes current queue and question snapshots and a durable SSE cursor. In events, the data of a user/message that answers an earlier message has replyTo, a MessageQuote. The data of the tool/result of show_card has card, a ChatCard. Kami's reaction is in marks and not in the message text.
+      description: The first page includes current queue and question snapshots and a durable SSE cursor. In events, the data of a user/message that answers an earlier message has replyTo, a MessageQuote. The data of the tool/result of show_card has card, a ChatCard, and that of show_app has app, with the id of the App and the input for its widget. Kami's reaction is in marks and not in the message text.
       parameters:
       - name: limit
         in: query
@@ -6187,6 +6240,12 @@ components:
         icon: {type: string}
         accent: {type: string, pattern: '^#[0-9a-fA-F]{6}$'}
         titleBar: {type: string, enum: [standard, accent, floating]}
+        widget:
+          type: object
+          description: The app can be used inside a chat.
+          properties:
+            height: {type: integer, minimum: 1, maximum: 2000, description: 'In pixels, until the page says its own'}
+            example: {description: An input that show_app can give it. Any JSON.}
     AppPageError:
       type: object
       required: [build, message, detail, count, firstAt, lastAt]

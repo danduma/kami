@@ -31,7 +31,7 @@ The Host injects the App runtime before application scripts. With a bundler, imp
 - assets: id, optional offset. Lists SDK runtime resources and processing state.
 - export_asset: id, assetId, sourcePath. Copies the uploaded original to a new file inside projectPath.
 
-**The check before publishing.** A build is refused if, when it opens, it throws or leaves a promise rejected, stays blank for five seconds, does not finish loading in 15, or asks for files that are not in it, at the root of the server or outside the app. The live app then stays as it is. The error names each problem and theme, and two pictures in `.kami-check/` in the project show what was on the screen. Fix the project, build and publish again. The page gets a copy of the app's records, so what it saves during the check is not kept. `app.fetch`, `app.ask`, uploads and questions to the owner get no answer there: show something while waiting for them. A build that is only slow gets a second look before it is refused. If Kami's browser itself fails twice, the build goes live without the check and the result has a `warning`: tell the owner.
+**The check before publishing.** A build is refused if, when it opens, it throws or leaves a promise rejected, stays blank for five seconds, does not finish loading in 15, or asks for files that are not in it, at the root of the server or outside the app. The live app then stays as it is. The error names each problem and theme, and two pictures in `.kami-check/` in the project show what was on the screen. A build with a widget is opened once more as in a chat, 340 pixels wide, with the `example` of `kami.json` as its input. Its problems begin with "As a widget in a chat", and its picture is kept as `.kami-check/widget.png`, also when all is well; publish returns the path as `widgetPicture`. Fix the project, build and publish again. The page gets a copy of the app's records, so what it saves during the check is not kept. `app.fetch`, `app.ask`, uploads and questions to the owner get no answer there: show something while waiting for them. A build that is only slow gets a second look before it is refused. If Kami's browser itself fails twice, the build goes live without the check and the result has a `warning`: tell the owner.
 
 Business data lives in named collections in one SQLite file per app. Each record has `{collection,id,value,deleted,position,updatedAt}`; value holds the app's fields. Put and patch merge supplied top-level fields, preserving unrelated fields; deletion wins over later edits to the same ID. An object or list inside a field is replaced whole, so two devices that edit the same one lose a change. Give each thing that is edited on its own a record, or a field such as `checks:2026-12-26`; set that field to null to remove it. Limits are 256 KiB per record and 100 MiB per app. Publishing leaves records and uploads alone. A failed read is not an empty collection.
 
@@ -96,12 +96,39 @@ These questions belong to the app and carry its name. They never approve anythin
 
 Uncaught errors are reported by themselves; use `app.reportError(error)` for one the app caught. The owner sees that something went wrong, and `inspect` returns it.
 
-`kami.json` in the output directory or project is optional: `{"name":"Budget","icon":"wallet","accent":"#0a7f5c","titleBar":"standard"}`. `titleBar` can be `accent` (coloured) or `floating` (over the page, for games and maps; keep clear of `--kami-safe-top`).
+`kami.json` in the output directory or project is optional: `{"name":"Budget","icon":"wallet","accent":"#0a7f5c","titleBar":"standard"}`. `titleBar` can be `accent` (coloured) or `floating` (over the page, for games and maps; keep clear of `--kami-safe-top`). `widget` makes the App usable inside a chat, see below.
+
+## In a chat: the widget
+
+With `"widget":{"height":260,"example":{"day":"Friday"}}` in `kami.json`, `show_app` runs the App inside the conversation, on web, desktop and phone. `height` is what the card keeps free until the page says its own; `example` is an input of the kind the widget takes. It is for the check, and Kami reads it with inspect to learn what to give, so make it typical and complete. The widget is the same build as the whole App. The page looks at `app.place` and draws the part that fits:
+
+```tsx
+import {app} from '@kami/apps'
+const [input, setInput] = useState(app.input)
+useEffect(() => app.watchInput(setInput), [])
+return app.place === 'chat' ? <PickTime day={input?.day} /> : <Calendar day={input?.day} />
+// In PickTime, on a tap:
+await app.chat.send('Friday at 15:00, please')
+```
+
+- `app.place` is `'chat'` or `'page'`. CSS can use `html[data-kami-place="chat"]`.
+- `app.input` is what `show_app` gave, any JSON up to 16 KB, or null. An old card in the chat keeps its old input, and one App can stand in a chat several times, each with its own. So handle one that is missing or names a record that is gone. `app.watchInput(listener)` calls at once and when it changes; it returns a function that stops it. Keep larger things in the records and name them in the input.
+- `await app.chat.send(text)` says something in the chat as the owner, so write what the owner would say. It needs a tap in the page, one message for each. It returns `'sent'`; `'filled'` for an App from the market, whose text only goes into the message box; or `'unavailable'` where there is no chat, as when the App was opened from the Apps page. Show in the widget what was chosen.
+- `app.ui.expand()` opens the whole App with the same input. Kami's own header above the widget has a button for it too.
+- `app.ui.saving(true)` while something typed is not saved yet, and `false` afterwards: Kami's buttons on the card around the page wait for it.
+- `app.ui.setTitle` and `setButtons` have no title bar in a chat. `message`, `alert`, `confirm`, `prompt` and `sheet` work, and Kami draws them over the chat. Use them instead of overlays of your own, which would be cut off at the edge of the widget.
+
+The page is as tall as its content, and the card follows. Kami measures that, so leave heights to the content: no `100vh`, no inner list that scrolls up and down, nothing `position: fixed`. A canvas or map needs a height in pixels. A widget taller than about 70% of the screen is cut off, with **Show all** below it, so put the main thing first and at most some five rows; `app.ui.expand()` leads to the rest. A row that scrolls sideways is fine.
+
+One column, from 300 pixels wide. Kami draws the frame, the icon and the name, so leave out a page title, a logo and an outer card. Keep a gutter of 12 to 16 pixels.
+
+Kami keeps only a few widgets of a chat running and starts the others again when they are scrolled into view. Save what the owner enters at once, and draw from the records or the input, not from memory.
 
 ## Live information
 
 - `await app.fetch(url, options?)` takes what the browser's fetch takes and returns a Response. The Host makes the request, so any web address and devices on the home network work. The page itself cannot reach the internet. `options.key` names a key that the owner stored for this App; the page never sees its value. A request with a key that is not GET or HEAD returns `{pending:true,approval}` and waits for the owner in the main chat.
 - `await app.ask(prompt, schema)` puts one question to Kami's model and returns a value that fits the JSON Schema. It has no memory, conversation or tools, and each call costs the owner tokens: ask when the owner does something, not on every open.
+- `await app.tools.list()` gives Kami's tools, those of the owner's connected accounts included, each as `{name,description,parameters}`. `await app.tools.call(name, args)` runs one and returns its text, which is JSON for many tools; it throws if the tool failed. The Agent that builds the App has the same tools and can try them first. A change that needs approval is not made at once: the text says that it waits, and the card appears in the chat where the App is used, or in the main chat. So never show such a change as done. A call can take seconds: call on a tap or once at the start, not in a loop, and show the last known values from the records meanwhile. An App from the market gets only the accounts the owner chose for it.
 - Jobs run a script of the project at set times without a model, also while the App is closed. List them in `kami.json`: `{"jobs":[{"name":"refresh","script":"jobs/refresh.mjs","everyMinutes":15},{"name":"morning","script":"jobs/morning.mjs","cron":"0 7 * * *","timeZone":"Europe/Lisbon"}]}`. They start once the App is published, from a copy of the project without `node_modules`, so bundle what a script needs. Node stops a script after 5 minutes. Its global `kami` has `records` (without watch), `fetch`, `ask`, `tile`, `tools.list()` and `tools.call(name,args)` for Kami's tools, such as the connected calendar. Save under IDs of your own, so that a repeated run changes records instead of adding more.
 
 Let a job fetch and save records, and let the page show them with watch: the App then opens at once with the last known values. Show when they were updated, and handle a failed request.
@@ -111,12 +138,12 @@ Apps from the App Market are other people’s code. They start with `allowAsk=fa
 - `allowAsk` enables `app.ask` and `kami.ask`. Calls remain stateless and appear in Model use; there is no separate daily token or call cap.
 - `allowJobs` enables declared jobs, including while the app is closed. Revoking it cancels running jobs and clears their schedule. These jobs have no direct network access: Node's own `fetch`, `http`, `https`, `net` and DNS calls fail, also inside bundled libraries and programs the job starts. Use `kami.fetch` for every request; it reaches the addresses declared in `"network"` and the origins in `networkOrigins`.
 - `networkOrigins` adds exact origins (scheme, host and port), including LAN devices, for `app.fetch` and `kami.fetch`. Declared public addresses cannot resolve to LAN addresses without an origin grant. Every DNS answer and redirect hop still blocks loopback, cloud metadata, the Host itself and container networks.
-- `connections` selects the connected accounts available to `kami.tools` in jobs, including API connections and SignIn MCP tools/resources. Unknown or deleted IDs are ignored. Tools start read-only; `allowConnectionWrites` enables changes, and every one, including a change that can be undone, waits for approval in the app’s chat. Approval can complete after the job exits, so do not wait for it or record the change as made.
+- `connections` selects the connected accounts available to `app.tools` in the page and `kami.tools` in jobs, including API connections and SignIn MCP tools/resources. Unknown or deleted IDs are ignored. Tools start read-only; `allowConnectionWrites` enables changes, and every one, including a change that can be undone, waits for approval, in the chat where the page is used or in the app’s own. Approval can complete after the job exits, so do not wait for it or record the change as made.
 
-Grants need no manifest hints and can be revoked at any time. The page cannot edit them or call tools directly: there is no `app.tools` browser API. No grant opens other apps’ records, private chats, Host files, memory, channels or plugins. Own apps keep their existing capabilities without these grants. Handle refused or unavailable live capabilities with useful saved data and a clear message; do not treat a failed read as empty data.
+Grants need no manifest hints and can be revoked at any time. The page cannot edit them. No grant opens other apps’ records, private chats, Host files, memory, channels or plugins. Own apps keep their existing capabilities without these grants. Handle refused or unavailable live capabilities with useful saved data and a clear message; do not treat a failed read as empty data.
 
 ## Runtime scope
 
-A page cannot invoke Agents or Kami's tools. Every App has a chat of its own, where Kami changes it; the page cannot reach that chat.
+A page cannot start Agents. Every App has a chat of its own, where Kami changes it. A page cannot read any chat; all it can do is `app.chat.send` in the one where it is used, and only on a tap.
 
-Apps run in sandboxed frames on Web/desktop and isolated WebViews on mobile, using the same files. Conversation cards are read-only and cannot upload or write data. Cards can appear in any conversation without binding the application to it. Host availability and the account volume determine persistence. There is no management page, candidate-build service or server code of the App's own beyond its jobs.
+Apps run in sandboxed frames on Web/desktop and isolated WebViews on mobile, using the same files. A card in a conversation is a widget, which can do all that the App can, or, for an App without one, a read-only picture. Cards can appear in any conversation without binding the application to it. Host availability and the account volume determine persistence. There is no management page, candidate-build service or server code of the App's own beyond its jobs.

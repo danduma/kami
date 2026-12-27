@@ -165,9 +165,36 @@ Instead, the Host executes managed capabilities on their behalf:
   own `fetch`, `http`, `net` and DNS calls fail, also in programs the job
   starts. They use `kami.fetch`, which reaches the addresses declared in
   `"network"` and the origins the owner approved.
+- **`app.tools.list()` and `app.tools.call(name, args)`:** The page calls Kami's
+  tools and those of connected accounts, as jobs do. A change that needs
+  approval waits on a card in the chat where the page is used, or in the main
+  chat. Pages of market apps get only the accounts in `connections`.
 - **`app.ask(prompt, schema)`:** Runs a single stateless structured-output LLM
   call through the Host's active model and returns JSON matching the supplied
   JSON Schema.
+
+### 4. Apps inside a chat
+
+An app whose `kami.json` has `"widget": {"height": 260, "example": {…}}` runs
+inside the conversation when Kami calls `show_app`. Without it the card is a
+picture that opens the app.
+
+- The widget is the same published build. The page reads `app.place`
+  (`chat` or `page`) and `app.input`, the JSON of at most 16 KB that Kami gave
+  to `show_app` and that stays with that card.
+- The page tells its height and the chat gives it that much, up to 70% of the
+  screen, then **Show all**. The chat scrolls, the page does not. The last
+  height is kept, so that an old chat opens without jumping.
+- `app.chat.send(text)` sends a message as the owner, one for each tap. It
+  counts as coming from a card, so it never approves anything. A market app
+  only fills the message box.
+- The widgets on the screen run, and up to three in all are kept. Others show
+  an empty frame of the same height until they are scrolled to.
+- The same component, `AppWidget`, can stand in any card of Kami's own on web
+  and phone. `onSaving` tells the card that the page has unsaved work, and
+  `onProblem` that the page failed, so that the card can show its own form.
+- Before publishing, the build is also opened 340 pixels wide with `example`,
+  and the picture is kept for the agent to look at.
 
 ---
 
@@ -228,6 +255,8 @@ a user downloads it:
 | Direct Node.js networking in jobs | Yes | No; use `kami.fetch` |
 | `kami.tools` in jobs (connected accounts) | Yes | Only accounts in `connections`; read-only by default |
 | Changes through granted accounts | Existing connection approval rules | With `allowConnectionWrites`; only irreversible or unclassified writes ask in app chat |
+| `app.tools` in the page (connected accounts) | Yes | Only accounts in `connections`; read-only by default |
+| Used inside a chat as a widget | Yes | Yes; `app.chat.send` only fills the message box |
 | `app.ask` (structured LLM calls) | Yes | With `allowAsk` |
 
 Grants are saved per app in `apps.sqlite` through authenticated owner-client
@@ -243,10 +272,10 @@ Network grants still block loopback, cloud metadata, the Host and container
 networks. DNS and redirects are checked on every hop: a declared public address
 cannot resolve to a LAN address unless its origin was approved by the owner.
 Connected-account grants expose only the selected API or SignIn MCP connections
-to `kami.tools` inside jobs, including scoped MCP resource access. Every
+to `app.tools` in the page and `kami.tools` inside jobs, including scoped MCP resource access. Every
 change, including one that can be undone, waits for an approval card in the
-app’s chat and can be approved after the job exits.
-There is no browser `app.tools` API. Own apps retain their existing behavior
+chat where the page is used or in the app’s own, and can be approved after the
+job exits. Own apps retain their existing behavior
 without capability grants.
 
 ---
