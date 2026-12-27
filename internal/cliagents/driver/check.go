@@ -225,11 +225,15 @@ func converse(ctx context.Context, env Environment, line string, answer func([]b
 	}
 }
 
+// ErrUncleanShutdown is in the error of a check whose CLI answered but had to be
+// killed. The updater compares it with the version in use before blaming a release.
+var ErrUncleanShutdown = errors.New("it did not end when asked to")
+
 // cleanShutdown says whether a CLI ended when Stop asked it to. Ending by the signal
 // itself, or by handling it, both count; needing SIGKILL does not.
 func cleanShutdown(exit Exit) error {
 	if exit.Signal == syscall.SIGKILL.String() && exit.Limit == "" {
-		return fmt.Errorf("it did not end when asked to: %w", exit)
+		return fmt.Errorf("%w: %w", ErrUncleanShutdown, exit)
 	}
 	return nil
 }

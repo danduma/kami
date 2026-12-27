@@ -256,3 +256,33 @@ func TestWatchReleasePassesEventsOn(t *testing.T) {
 		}
 	}
 }
+
+// unclean answers like goodAgy and then has to be killed.
+const unclean = `read -r line; echo '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}'; trap '' TERM; while :; do sleep 1; done`
+
+// A version that has to be killed after its check is blamed only when the one in use
+// ends cleanly, and then only as a doubt.
+func TestACandidateThatMustBeKilled(t *testing.T) {
+	t.Run("the version in use ends cleanly", func(t *testing.T) {
+		t.Parallel()
+		c := newComputer(t)
+		c.agy("1.0.0", goodAgy)
+		i := c.open()
+		c.install(i, Agy, "1.0.0")
+		c.agy("1.1.0", unclean)
+		version, err := i.Update(t.Context(), Agy)
+		if version != "1.0.0" || !errors.Is(err, driver.ErrUncleanShutdown) || !errors.As(err, new(doubt)) {
+			t.Fatalf("%q %v", version, err)
+		}
+		same(t, "state", c.installed(i, Agy), Installed{Version: "1.0.0", Trial: &Trial{Version: "1.1.0", Failures: 1}})
+	})
+	t.Run("no version ends cleanly", func(t *testing.T) {
+		t.Parallel()
+		c := newComputer(t)
+		c.agy("1.0.0", unclean)
+		i := c.open()
+		c.install(i, Agy, "1.0.0")
+		c.agy("1.1.0", unclean)
+		c.update(i, Agy, "1.1.0")
+	})
+}

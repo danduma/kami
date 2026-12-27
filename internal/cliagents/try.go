@@ -1,10 +1,12 @@
 package cliagents
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"runtime"
 	"slices"
@@ -54,10 +56,21 @@ func (i *Installs) try(ctx context.Context, spec Spec, latest latest, inUse stri
 	if err == nil || ctx.Err() != nil || errors.As(err, new(passing)) {
 		return err
 	}
+	// A CLI that answered but had to be killed works for Kami, whose sessions stop
+	// it the same way. It is blamed only if the version in use ends cleanly.
+	unclean := errors.Is(err, driver.ErrUncleanShutdown)
 	if inUse == "" {
+		if unclean {
+			slog.Warn("a new agent version had to be killed after its check", "cli", spec.ID, "version", latest.Version, "error", err)
+			return nil
+		}
 		return doubt{err}
 	}
 	if other := i.passes(ctx, spec, i.Folders.Install(spec.ID, inUse), inUse, s.work); other != nil {
+		if unclean && errors.Is(other, driver.ErrUncleanShutdown) {
+			slog.Warn("agent versions had to be killed after their check", "cli", spec.ID, "version", latest.Version, "error", err)
+			return nil
+		}
 		return passing{fmt.Errorf("%w; but version %s, which is in use, does not pass now either: %w", err, inUse, other)}
 	}
 	return err
@@ -70,6 +83,8 @@ func (i *Installs) passes(ctx context.Context, spec Spec, folder, version, work 
 	if err != nil {
 		return err
 	}
+	// An unclean shutdown is reported only once both users have passed otherwise.
+	var unclean error
 	for _, owner := range []bool{true, false} {
 		if !owner && spec.Terminals {
 			continue
@@ -100,10 +115,13 @@ func (i *Installs) passes(ctx context.Context, spec Spec, folder, version, work 
 			err = i.step(ctx, env, "the opening handshake", func(ctx context.Context) error { return i.checks[spec.ID](ctx, env) })
 		}
 		if err = errors.Join(err, passed(env.Access.CleanSharedMemory())); err != nil {
-			return err
+			if !errors.Is(err, driver.ErrUncleanShutdown) || errors.As(err, new(passing)) {
+				return err
+			}
+			unclean = cmp.Or(unclean, err)
 		}
 	}
-	return nil
+	return unclean
 }
 
 func (i *Installs) step(ctx context.Context, env driver.Environment, name string, run func(context.Context) error) error {
