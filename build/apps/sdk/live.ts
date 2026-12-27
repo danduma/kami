@@ -1,4 +1,4 @@
-import { environmentScript, shellSDKScript, type AppEnvironment } from './shell.ts'
+import { environmentScript, shellSDKScript, type AppEnvironment, type AppStart } from './shell.ts'
 /** Added to the records runtime by both document adapters, before author scripts. */
 // Not every browser has Request.body, so the script reads the bytes instead.
 export const liveSDKScript = `(()=>{
@@ -18,6 +18,10 @@ kami.fetch=async(input,options={})=>{
  return response;
 };
 kami.ask=async(prompt,schema)=>{const result=await kami.__call('ask',{prompt,schema},300000);return result.value};
+kami.tools={
+ list:()=>kami.__call('tools.list',{},300000),
+ call:async(name,args={})=>{const result=await kami.__call('tools.call',{name,arguments:args},300000);if(result.isError)throw new Error(name+': '+result.text);return result.text}
+};
 let line;
 kami.tile={set:async text=>{
  text=String(text??'');
@@ -27,8 +31,8 @@ kami.tile={set:async text=>{
 }};
 })();`
 
-export function liveDocument(html: string, environment?: AppEnvironment) {
+export function liveDocument(html: string, environment?: AppEnvironment, start?: AppStart) {
   // The Host's first script creates kami. Extend it before any author code runs.
   return html.replace(/(<head[^>]*>\s*<script>)([\s\S]*?)(<\/script>)/i,
-    (_, open: string, runtime: string, close: string) => open + runtime + '\n' + liveSDKScript + '\n' + (environment ? environmentScript(environment) : '') + shellSDKScript + close)
+    (_, open: string, runtime: string, close: string) => open + runtime + '\n' + liveSDKScript + '\n' + (environment ? environmentScript(environment, start) : '') + shellSDKScript + close)
 }

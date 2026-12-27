@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { CalendarDays, Check, Ellipsis, Filter, Pencil, Plus, RefreshCw, Search, Settings, Share2 } from 'lucide-react'
 import { useLocale } from '../locale'
+import type { AppStart } from './environment'
 import type { AppButtonIcon, AppDialog, AppShell } from './shell'
 import { shellText } from './shellText'
 import { changeText } from './changeText'
@@ -20,7 +22,7 @@ export function ShellButtons({ shell }: { shell: AppShell }) {
 }
 
 /** What Kami draws over an app's page, and only over it: Kami's title bar, chats and approvals stay in reach. */
-export function ShellView({ shell, title, frame, restart }: { shell: AppShell; title: string; frame: RefObject<HTMLIFrameElement | null>; restart: () => void }) {
+export function ShellView({ shell, title, frame, restart, place = 'page' }: { place?: AppStart['place']; shell: AppShell; title: string; frame: RefObject<HTMLIFrameElement | null>; restart: () => void }) {
   const state = useShell(shell), { language } = useLocale()
   const [details, setDetails] = useState(false)
   const { dialog, message, problem } = state
@@ -37,6 +39,9 @@ export function ShellView({ shell, title, frame, restart }: { shell: AppShell; t
     page.inert = true
     return () => { page.inert = false; page.focus() }
   }, [dialog, frame])
+  // A widget can be too small for a question, so there it lies over the whole chat.
+  const chat = place === 'chat' && frame.current?.closest('.conversation')
+  const box = dialog && <Dialog key={dialog.id} shell={shell} dialog={dialog} app={title} />
   return <>
     {!state.ready && !problem && <div className="app-launch" role="status"><strong>{title}</strong><span>{shellText(language, 'starting')}</span></div>}
     <div className="app-notices">
@@ -52,7 +57,7 @@ export function ShellView({ shell, title, frame, restart }: { shell: AppShell; t
         {details && <pre>{problem.message}</pre>}
       </div>}
     </div>
-    {dialog && <Dialog key={dialog.id} shell={shell} dialog={dialog} app={title} />}
+    {box && (chat ? createPortal(box, chat) : box)}
   </>
 }
 

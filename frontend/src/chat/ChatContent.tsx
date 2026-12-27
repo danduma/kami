@@ -43,7 +43,7 @@ export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInli
         {groupDisplaySections(messageBlocksForDisplay(message), tools, inlineAnchors).map(section => <Fragment key={section.key}>{section.blocks.map(block => {
           switch (block.type) {
             case 'app':
-              return <AppCard key={block.id} app={block.app} onOpen={onOpenApp} t={t} />
+              return <AppCard key={block.id} app={block.app} place={address.sessionId + '/' + block.id} onOpen={onOpenApp} t={t} />
             case 'card':
               return <CardView key={block.id} callId={block.callId} card={block.card} userId={address.userId} />
             case 'text':

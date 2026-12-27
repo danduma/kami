@@ -4,17 +4,18 @@ import type { RecordStatus } from './records'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { frameDocument, handleAppMessage, type AppRequest } from './bridge'
 import { AppShell } from './shell'
-import { ShellView } from './ShellView'
+import { ShellView, useShell } from './ShellView'
 import { useWebEnvironment } from './useWebEnvironment'
-import type { AppLook } from './environment'
+import type { AppLook, AppStart } from './environment'
 import { appPath } from './bridge'
 import { useAppCache } from './cacheContext'
 import { mediaLabelKeys } from './documentMedia'
 import type { MediaProgress } from './media'
 
 // Full pages and chat previews use the same runtime and resource mapping.
-export function AppDocument({ id, title, build = '', html, request, readOnly = false, look, shell }: {
+export function AppDocument({ id, title, build = '', html, request, readOnly = false, look, shell, place = 'page', input }: {
   id: string; title: string; build?: string; html: string; request: AppRequest; readOnly?: boolean; look?: AppLook; shell?: AppShell
+  place?: AppStart['place']; input?: unknown
 }) {
   const cache = useAppCache(), media = cache.media
   const { language } = useLocale(), copy = recordStatusCopy(language)
@@ -25,9 +26,12 @@ export function AppDocument({ id, title, build = '', html, request, readOnly = f
   const environment = useWebEnvironment(look), latest = useRef(environment)
   latest.current = environment
   const own = useMemo(() => new AppShell(), []), page = shell ?? own
+  const state = useShell(page)
   const [run, setRun] = useState(0)
-  // The page starts with today's surroundings and hears of later ones. A new theme must not restart it.
-  const doc = useMemo(() => frameDocument(html, media ? { baseURL: media.baseURL(id), query: media.query, build, preview: readOnly, labels: JSON.parse(labels) } : undefined, latest.current), [html, media, id, build, readOnly, labels])
+  const given = useRef(input), inputText = JSON.stringify(input ?? null)
+  given.current = input
+  // The page starts with today's surroundings and input, and hears of later ones. A new theme must not restart it.
+  const doc = useMemo(() => frameDocument(html, media ? { baseURL: media.baseURL(id), query: media.query, build, preview: readOnly, labels: JSON.parse(labels) } : undefined, latest.current, { place, input: given.current }), [html, media, id, build, readOnly, labels, place, run])
   useEffect(() => () => { doc.dispose(); transfers.current.forEach(controller => controller.abort()); transfers.current.clear() }, [doc])
   useEffect(() => {
     if (readOnly) return
@@ -36,6 +40,7 @@ export function AppDocument({ id, title, build = '', html, request, readOnly = f
     return () => { page.send = page.report = undefined; page.reset() }
   }, [page, cache, id, build, readOnly, run, doc])
   useEffect(() => { frame.current?.contentWindow?.postMessage({ channel: 'kami-app-environment', value: environment }, '*') }, [environment])
+  useEffect(() => { page.input(given.current) }, [page, inputText, state.ready])
   const receive = useCallback((event: MessageEvent) => {
     if (event.source !== frame.current?.contentWindow || event.origin !== 'null') return
     const target = event.source as Window, controller = new AbortController()
@@ -67,8 +72,8 @@ export function AppDocument({ id, title, build = '', html, request, readOnly = f
   }, [cache, id])
   useEffect(() => cache.watchState(id, value => frame.current?.contentWindow?.postMessage({ channel: 'kami-app-changed', value }, '*')), [cache, id])
   return <>
-    <iframe key={run} ref={frame} onLoad={() => { if (!readOnly) page.handle('ui.ready', {}) }} title={title} className="app-frame" tabIndex={readOnly ? -1 : undefined} sandbox="allow-scripts allow-forms allow-downloads" allowFullScreen referrerPolicy="no-referrer" srcDoc={doc.document} />
-    {!readOnly && <ShellView shell={page} title={title} frame={frame} restart={() => setRun(value => value + 1)} />}
+    <iframe key={run} ref={frame} onLoad={() => { if (!readOnly) page.handle('ui.ready', {}) }} title={title} className="app-frame" scrolling={place === 'chat' ? 'no' : undefined} tabIndex={readOnly ? -1 : undefined} sandbox="allow-scripts allow-forms allow-downloads" allowFullScreen referrerPolicy="no-referrer" srcDoc={doc.document} />
+    {!readOnly && <ShellView place={place} shell={page} title={title} frame={frame} restart={() => setRun(value => value + 1)} />}
     {!readOnly && (recordStatus.pending > 0 || recordStatus.error) && <div className="app-record-status" role={recordStatus.error ? 'alert' : 'status'}>
       {recordStatus.error ? copy[1] : recordStatus.approval ? copy[2] : copy[0]}
       {recordStatus.error && <span> ({recordStatus.error})</span>}

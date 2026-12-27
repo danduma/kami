@@ -1,9 +1,9 @@
 import { liveDocument } from './live.ts'
-import type { AppEnvironment } from './shell.ts'
+import type { AppEnvironment, AppStart } from './shell.ts'
 /** The page of an app as its clients open it. The Host opens a new build in the same way before it is published. */
 export type AppMediaConfig = { baseURL: string; query: string; build: string; preview: boolean; labels?: Record<string, string> }
-export function mediaDocument(html: string, config?: AppMediaConfig, environment?: AppEnvironment) {
-  if (!config) return liveDocument(html, environment)
+export function mediaDocument(html: string, config?: AppMediaConfig, environment?: AppEnvironment, start?: AppStart) {
+  if (!config) return liveDocument(html, environment, start)
   const access = new URLSearchParams(config.query).get('access') ?? '-'
   const appBase = config.baseURL.replace(/\/assets\/$/, '/app/' + encodeURIComponent(access) + '/builds/' + encodeURIComponent(config.build) + '/files/')
   const setup = '<script>window.__kamiMedia=' + JSON.stringify(config).replace(/</g, '\\u003c') + ';</script>'
@@ -28,6 +28,6 @@ export function mediaDocument(html: string, config?: AppMediaConfig, environment
   // The platform's head comes before every author byte, so the policy applies
   // whatever the document contains. The parser merges the author's own doctype,
   // html and head tags into this one.
-  return '<!doctype html><html' + (config.preview ? ' inert aria-hidden="true"' : '') + '><head><meta http-equiv="Content-Security-Policy" content="' + escape(policy) + '"><base href="' + escape(appBase) + '">' + setup + liveDocument(html, environment)
+  return '<!doctype html><html' + (config.preview ? ' inert aria-hidden="true"' : '') + '><head><meta http-equiv="Content-Security-Policy" content="' + escape(policy) + '"><base href="' + escape(appBase) + '">' + setup + liveDocument(html, environment, start)
 }
 export const mediaLabelKeys = ['Read-only preview', 'File unavailable.', 'Processing video…', 'Retry', 'Download'] as const

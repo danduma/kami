@@ -47,11 +47,25 @@ export interface AppUI {
  sheet(options:{title?:string;text?:string;cancel?:string;items:{id:string;label:string;danger?:boolean}[]}):Promise<string|null>
  /** Only https. Kami shows the address and asks first. */
  open(url:string):Promise<boolean>
+ /** From a widget in a chat to the full screen, with the same input. */
+ expand():void
+ /** While the page has something that is not saved yet, Kami's card around it waits with its own buttons. */
+ saving(on:boolean):void
 }
 export interface AppSDK {
  readonly environment:AppEnvironment
  watchEnvironment(listener:(environment:AppEnvironment)=>void):()=>void
  ui:AppUI
+ /** 'chat' in a widget. Also `<html data-kami-place="chat">`. */
+ readonly place:'page'|'chat'
+ /** What the page was opened with, or null. Read it as something that can be missing or old. */
+ readonly input:any
+ /** Tells the input now and whenever it changes. */
+ watchInput<T=any>(listener:(input:T|null)=>void):()=>void
+ /** Says something in the chat as the owner. One message for each tap: without one, or without a chat, it is 'unavailable'. For an App from the market it is only put into the message box: 'filled'. */
+ chat:{send(text:string):Promise<'sent'|'filled'|'unavailable'>}
+ /** Kami's own tools and those of the connected accounts. `call` gives the tool's text, which is JSON for many tools, and throws if it failed. */
+ tools:{list():Promise<{name:string;description:string;inputSchema:unknown}[]>;call(name:string,args?:Record<string,unknown>):Promise<string>}
  /** Uncaught errors are reported by themselves. */
  reportError(error:unknown,options?:{detail?:string}):void
  fetch(input:string|URL|Request,options?:FetchOptions):Promise<Response|FetchPending>

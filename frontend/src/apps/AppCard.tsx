@@ -1,17 +1,29 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { BookOpen, Briefcase, ChessKnight, HeartPulse, Layers2, LayoutDashboard, Map, ShoppingCart, Wallet } from 'lucide-react'
 import { appIconName } from './icons'
 import type { AppPresentation } from './bridge'
 import { useCachedApp, useAppCache } from './cacheContext'
 import { AppDocument } from './AppDocument'
+import { AppWidget, widgetHeights } from './AppWidget'
+import { WidgetContext } from './widgetHost'
 import './app-card.css'
 
 const icons = { book: BookOpen, cart: ShoppingCart, dashboard: LayoutDashboard, layers: Layers2, map: Map, chess: ChessKnight, briefcase: Briefcase, wallet: Wallet, heart: HeartPulse }
-export function AppCard({ app, onOpen, t }: {
+type Props = {
   app: AppPresentation
+  /** Names this card among all. */
+  place: string
   onOpen: (id: string) => void
   t: (key: string, values?: Record<string, string | number>) => string
-}) {
+}
+/** An app in a chat: the page itself if the app says that it has a widget, and otherwise a picture that opens it. */
+export function AppCard(props: Props) {
+  const { app, place } = props, view = useCachedApp(app.id).view, host = useContext(WidgetContext)
+  // Before the page is read, a height from last time tells that it was a widget.
+  const widget = host && (view ? view.presentation?.widget : widgetHeights.get(place))
+  return widget ? <AppWidget app={app.id} input={app.input} place={place} /> : <AppPicture {...props} />
+}
+function AppPicture({ app, onOpen, t }: Props) {
   const cache = useAppCache(), entry = useCachedApp(app.id)
   const preview = useRef<HTMLSpanElement>(null)
   const [width, setWidth] = useState(288), [near, setNear] = useState(false)

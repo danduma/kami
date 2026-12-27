@@ -432,7 +432,8 @@ export class AppCache {
         await this.setTile(id, String((JSON.parse(String(options?.body)) as { text?: string }).text ?? ''))
         return undefined as T
       }
-      if (!readOnly && method === 'POST' && [base + '/fetch', base + '/ask'].includes(url.pathname)) return this.request<T>(path, options)
+      if (!readOnly && method === 'POST' && [base + '/fetch', base + '/ask', base + '/tools/call'].includes(url.pathname)) return this.request<T>(path, options)
+      if (!readOnly && method === 'GET' && url.pathname === base + '/tools') return this.request<T>(path, options)
       throw Error('Unsupported operation')
     }
   }

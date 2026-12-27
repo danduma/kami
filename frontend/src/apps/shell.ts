@@ -16,6 +16,12 @@ export type AppDialog = {
   items: { id: string; label: string; danger: boolean }[]
 }
 export type AppProblem = { message: string; detail: string }
+/** The chat that a page belongs to, as its client gives it. */
+export type AppChat = {
+  id: string
+  /** Says it as the owner, or only fills the message box. */
+  send: (text: string) => Promise<'sent' | 'filled' | 'unavailable'>
+}
 export type ShellState = {
   ready: boolean
   title: string
@@ -26,6 +32,12 @@ export type ShellState = {
   /** A request of the app waits for the owner's answer in chat. */
   waiting: boolean
   problem?: AppProblem
+  /** How tall the page's content is, in a chat. */
+  height?: number
+  /** Where the field is that the owner writes in, from the top of the page. */
+  focus?: { top: number; bottom: number }
+  /** The page has something that is not saved yet. Not set until it says so for the first time. */
+  saving?: boolean
 }
 const empty: ShellState = { ready: false, title: '', buttons: [], back: false, waiting: false }
 
@@ -49,6 +61,11 @@ export class AppShell {
   /** What Kami offers when the app breaks. Set by the client, never by the page. */
   fix?: () => void
   undo?: () => void
+  /** For an app that was opened from a chat. */
+  chat?: AppChat
+  /** Opens the full screen, or leaves the page with the keyboard. For a page in a chat. */
+  expand?: () => void
+  leave?: () => void
   private listeners = new Set<() => void>()
   private dialogs: { dialog: AppDialog; answer: (value: unknown) => void }[] = []
   /** The press of Back that the page is deciding about. */
@@ -89,6 +106,23 @@ export class AppShell {
       case 'ui.alert': case 'ui.confirm': case 'ui.prompt': case 'ui.sheet':
         return this.ask({ kind: method.slice(3) as AppDialog['kind'], ...args })
       case 'ui.open': return this.open(args.url)
+      case 'ui.size': {
+        const height = Number(args.height)
+        if (height > 0 && height !== this.state.height) this.set({ height })
+        return null
+      }
+      case 'ui.focus': {
+        const top = Number(args.top), bottom = Number(args.bottom)
+        this.set({ focus: bottom > top ? { top, bottom } : undefined })
+        return null
+      }
+      case 'ui.saving': this.set({ saving: args.on === true }); return null
+      case 'ui.expand': this.expand?.(); return null
+      case 'ui.leave': this.leave?.(); return null
+      case 'chat.send': {
+        const value = text(args.text, 20_000)
+        return value && this.chat ? this.chat.send(value) : 'unavailable'
+      }
       case 'error': {
         const problem = { message: line(args.message, 500), detail: text(args.detail, 4000) }
         if (!problem.message || ++this.reports > 20) return null
@@ -157,5 +191,7 @@ export class AppShell {
   }
   waits() { this.set({ waiting: true }) }
   clear(what: 'message' | 'problem' | 'waiting') { this.set(what === 'waiting' ? { waiting: false } : { [what]: undefined }) }
+  /** The page starts with its input and hears of a new one. */
+  input(value: unknown) { this.send?.({ channel: 'kami-app-input', value: value ?? null }) }
   environment(value: AppEnvironment) { this.send?.({ channel: 'kami-app-environment', value }) }
 }

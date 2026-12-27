@@ -1,6 +1,6 @@
 import { recordErrorCode } from './records.ts'
 import { mediaDocument, type AppMediaConfig } from './documentMedia.ts'
-import type { AppEnvironment, AppLook } from './environment.ts'
+import type { AppEnvironment, AppLook, AppStart } from './environment.ts'
 import type { AppShell } from './shell.ts'
 import { mediaError, type AppMediaTransport, type MediaProgress } from './media.ts'
 export type AppRequest = <T>(path: string, options?: RequestInit) => Promise<T>
@@ -48,7 +48,7 @@ export async function handleAppMessage(raw: unknown, id: string, request: AppReq
     if (readOnly && m.method === 'tile.set') { reply.value = null; return reply }
     if (readOnly && !['records.collections', 'records.get', 'records.list', 'records.status', 'state.read', 'assets.get', 'assets.thumbnail'].includes(m.method ?? ''))
       throw Error('Read-only preview')
-    if (shell && (m.method === 'error' || m.method?.startsWith?.('ui.'))) {
+    if (shell && (m.method === 'error' || m.method === 'chat.send' || m.method?.startsWith?.('ui.'))) {
       reply.value = await shell.handle(m.method, a)
       return reply
     }
@@ -77,6 +77,13 @@ export async function handleAppMessage(raw: unknown, id: string, request: AppReq
         break
       case 'ask':
         reply.value = await request(base + '/ask', write('POST', { prompt: a.prompt, schema: a.schema }))
+        break
+      case 'tools.list':
+        reply.value = await request(base + '/tools?chat=' + encodeURIComponent(shell?.chat?.id ?? ''))
+        break
+      case 'tools.call':
+        // The page does not say in which chat it is. An approval would be asked in the wrong place.
+        reply.value = await request(base + '/tools/call', write('POST', { name: a.name, arguments: a.arguments, chat: shell?.chat?.id }))
         break
       case 'records.collections':
         reply.value = (await request<{ collections: string[] }>(base + '/records/collections')).collections
@@ -121,8 +128,8 @@ export async function handleAppMessage(raw: unknown, id: string, request: AppReq
   }
   return reply
 }
-export function frameDocument(html: string, config?: AppMediaConfig, environment?: AppEnvironment) {
-  const document = mediaDocument(html, config, environment).replace(
+export function frameDocument(html: string, config?: AppMediaConfig, environment?: AppEnvironment, start?: AppStart) {
+  const document = mediaDocument(html, config, environment, start).replace(
     /<script>([\s\S]*?)<\/script>/g,
     (_, script: string) =>
       '<script src="data:text/javascript;charset=utf-8,' + encodeURIComponent(script.replace(/<\\\//g, '</')) + '"></script>'
@@ -130,4 +137,5 @@ export function frameDocument(html: string, config?: AppMediaConfig, environment
   return { document, dispose: () => {} }
 }
 
-export type AppPresentation = { id: string }
+/** An app as `show_app` put it into a chat. */
+export type AppPresentation = { id: string; input?: unknown }

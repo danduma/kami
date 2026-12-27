@@ -5,7 +5,9 @@ const css = `
 :where(body){margin:0;background:var(--kami-canvas,#fff);color:var(--kami-ink,#202024);font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;font-size:1rem;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}
 :where(.k-page,.k-page *,.k-sheet,.k-sheet *){box-sizing:border-box}
 :where(.k-page){max-width:760px;margin:0 auto;padding:calc(20px + var(--kami-safe-top,0px)) calc(16px + var(--kami-safe-right,0px)) calc(32px + var(--kami-safe-bottom,0px)) calc(16px + var(--kami-safe-left,0px));display:flex;flex-direction:column;gap:28px}
+:where(html[data-kami-place=chat] .k-page){padding:16px;gap:16px}
 :where(.k-title){margin:0;font-size:1.625rem;line-height:1.25;font-weight:600;letter-spacing:-.02em}
+:where(html[data-kami-place=chat] .k-title){font-size:1.1875rem}
 :where(.k-section){display:flex;flex-direction:column;gap:10px;min-width:0}
 :where(.k-section>h2){margin:0;font-size:1.0625rem;font-weight:600}
 :where(.k-list){margin:0;padding:0;list-style:none;border:1px solid var(--kami-line);border-radius:14px;overflow:hidden;background:var(--kami-canvas)}

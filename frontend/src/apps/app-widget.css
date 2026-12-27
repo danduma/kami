@@ -1,0 +1,18 @@
+.app-widget { flex: none; width: min(100%, 560px); overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--canvas); color: var(--ink); font-size: 13px; line-height: 1.5; }
+.app-widget-flush { width: 100%; border: 0; border-radius: 0; }
+.app-widget > header { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 6px 4px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.app-widget > header > strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 550; }
+.app-widget > header > .app-icon { display: inline-flex; flex: none; width: auto; height: auto; background: none; color: var(--app-tint, var(--muted)); }
+.app-widget-page { position: relative; min-height: var(--app-height); overflow: hidden; }
+.app-widget-page > .app-frame { display: block; width: 100%; height: var(--app-height); border: 0; background: #fff; }
+/* Under the page, which can be too small to have anything over it. */
+.app-widget-page > .app-notices { position: static; gap: 0; }
+.app-widget-page .app-notice { width: 100%; max-width: none; padding: 8px 12px; border-width: 1px 0 0; border-radius: 0; background: var(--surface); box-shadow: none; }
+.app-widget-page > .app-record-status { padding: 6px 12px; border-top: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 12px; }
+.app-widget-page > .app-upload-progress { position: static; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 0; background: var(--surface); box-shadow: none; }
+.app-widget-page > .app-upload-progress progress { flex: 1; min-width: 0; }
+.app-widget-note { margin: 0; padding: 16px 12px; color: var(--muted); }
+.app-widget-note button { margin-left: 8px; min-height: 32px; text-decoration: underline; }
+.app-widget-all { display: block; width: 100%; min-height: 44px; border-top: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 500; }
+.app-widget-all:hover { background: var(--surface-hover); }
+@media (pointer: coarse) { .app-widget > header { min-height: 44px; } .app-widget > header > .icon-button { width: 44px; height: 44px; } }

@@ -13,15 +13,21 @@ export type AppEnvironment = {
   reducedMotion: boolean
 }
 
-export const environmentScript = (environment: AppEnvironment) =>
-  'window.__kamiEnvironment=' + JSON.stringify(environment).replace(/</g, '\\u003c') + ';\n'
+/** Where the page is shown and what it was given there. */
+export type AppStart = { place: 'page' | 'chat'; input?: unknown }
+
+const value = (raw: unknown) => JSON.stringify(raw).replace(/</g, '\\u003c')
+export const environmentScript = (environment: AppEnvironment, start: AppStart = { place: 'page' }) =>
+  'window.__kamiEnvironment=' + value(environment) + ';window.__kamiStart=' + value(start) + ';\n'
 
 /** Runs after the records runtime and before author scripts. */
 export const shellSDKScript = String.raw`(()=>{
 const kami=window.kami;
 if(!kami||kami.ui||!window.document)return;
 let environment=window.__kamiEnvironment||{dark:false,colors:{},safeArea:{top:0,right:0,bottom:0,left:0},textScale:1,language:'en',reducedMotion:false};
-const changed=new Set(),call=kami.__call;
+const start=window.__kamiStart||{},inChat=start.place==='chat';
+let input=start.input??null;
+const changed=new Set(),given=new Set(),call=kami.__call;
 const tell=(method,args)=>{call(method,args).catch(()=>{})};
 // A question waits for its owner, not for the usual request deadline.
 const ask=(method,args)=>call(method,args,2000000000);
@@ -36,9 +42,12 @@ function apply(){
  values.push('--kami-scheme:'+(e.dark?'dark':'light'),'--kami-text-scale:'+e.textScale);
  // It comes before the app's own styles, and :where() has no weight, so an app can change any of it.
  sheet.textContent=':root{'+values.join(';')+'}'
-  +':where(html){-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none;touch-action:manipulation'+(e.textScale===1?'':';font-size:'+e.textScale*100+'%')+'}'
+  +':where(html){-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:'+(inChat?'auto':'none')+';touch-action:manipulation'+(e.textScale===1?'':';font-size:'+e.textScale*100+'%')+'}'
+  // In a chat a page is as tall as what is in it, with the margins of the first and last element.
+  +(inChat?':where(html,body){height:auto;min-height:0}:where(body){margin:0;display:flow-root}':'')
   +'@media (pointer:coarse){:where(input,select,textarea){font-size:max(16px,1em)}}';
  root.dataset.kamiTheme=e.dark?'dark':'light';
+ root.dataset.kamiPlace=inChat?'chat':'page';
  if(!sheet.isConnected)(document.head||root).append(sheet);
  return true;
 }
@@ -55,6 +64,13 @@ async function back(id){
 function handle(m){
  if(!m)return false;
  if(m.channel==='kami-app-environment'){environment=m.value;apply();for(const listener of [...changed])try{listener(environment)}catch(error){report(error)}return true}
+ if(m.channel==='kami-app-input'){
+  const next=m.value??null;
+  // It is told again when a page has started, so that none is missed.
+  if(JSON.stringify(next)===JSON.stringify(input))return true;
+  input=next;for(const listener of [...given])try{listener(input)}catch(error){report(error)}
+  return true;
+ }
  if(m.channel!=='kami-app-ui')return false;
  if(m.event==='button')try{press.get(m.id)?.()}catch(error){report(error)}
  if(m.event==='back')back(m.id);
@@ -65,7 +81,23 @@ const receive=window.kamiReceive;
 window.kamiReceive=m=>{if(!handle(m))receive(m)};
 Object.defineProperty(kami,'environment',{get:()=>environment});
 kami.watchEnvironment=listener=>{changed.add(listener);listener(environment);return()=>{changed.delete(listener)}};
+kami.place=inChat?'chat':'page';
+Object.defineProperty(kami,'input',{get:()=>input});
+kami.watchInput=listener=>{given.add(listener);listener(input);return()=>{given.delete(listener)}};
+// One message for each tap or key of the owner. A page that sent when it starts would send again whenever the chat is opened.
+let touched=false;
+for(const type of ['pointerup','keydown','click'])window.addEventListener(type,e=>{
+ // The click after a pointer is the same tap. One without comes from a key or a screen reader.
+ if(e.isTrusted&&!(type==='click'&&e.detail))touched=true;
+},true);
+kami.chat={send:async text=>{
+ if(!touched)return 'unavailable';
+ touched=false;
+ return call('chat.send',{text:String(text)});
+}};
 kami.ui={
+ expand:()=>tell('ui.expand',{}),
+ saving:on=>tell('ui.saving',{on:on===true}),
  setTitle:title=>tell('ui.title',{title:String(title)}),
  setButtons:buttons=>{press=new Map(buttons.map(button=>[String(button.id),button.onPress]));tell('ui.buttons',{buttons:buttons.map(({id,label,icon,disabled})=>({id:String(id),label,icon,disabled}))})},
  onBack:handler=>{backs.push(handler);tell('ui.back',{on:true});return()=>{const at=backs.lastIndexOf(handler);if(at>=0)backs.splice(at,1);tell('ui.back',{on:backs.length>0})}},
@@ -98,6 +130,33 @@ window.addEventListener('error',e=>{
  if(!/^ResizeObserver loop/.test(e.message))report(e.error||e.message,{detail:e.filename?e.filename+':'+e.lineno+':'+e.colno:''});
 },true);
 window.addEventListener('unhandledrejection',e=>{if(e.reason?.name!=='AbortError')report(e.reason)});
+if(inChat){
+ let height;
+ const measure=()=>{
+  const body=document.body;
+  if(!body||!window.innerHeight)return;
+  const style=getComputedStyle(body),content=body.scrollHeight;
+  // A page that is as tall as its frame, whatever that is, would grow by its margins for ever.
+  const next=content===window.innerHeight?content:Math.ceil(content+parseFloat(style.marginTop)+parseFloat(style.marginBottom));
+  if(next!==height)tell('ui.size',{height:height=next});
+ };
+ const watch=()=>{
+  // It tells once a frame, after the page was laid out, also when something was taken away.
+  const sizes=new ResizeObserver(measure),seen=new WeakSet();
+  const follow=()=>{for(const node of [document.body,...document.body.querySelectorAll('*')])if(!seen.has(node)){seen.add(node);sizes.observe(node)}};
+  new MutationObserver(follow).observe(document.body,{childList:true,subtree:true});
+  follow();
+ };
+ if(document.body)watch();else document.addEventListener('DOMContentLoaded',watch);
+ // Kami keeps the field that is being used above the keyboard, and the page as it is until then.
+ const field=()=>{
+  const at=document.activeElement;
+  if(!at?.matches('input,textarea,select,[contenteditable]'))return tell('ui.focus',{});
+  const box=at.getBoundingClientRect();tell('ui.focus',{top:box.top,bottom:box.bottom});
+ };
+ for(const type of ['focusin','focusout'])window.addEventListener(type,()=>setTimeout(field,0));
+ window.addEventListener('keydown',e=>{if(e.key==='Escape')setTimeout(()=>{if(!e.defaultPrevented)tell('ui.leave',{})},0)});
+}
 const ready=()=>setTimeout(()=>tell('ui.ready',{}),0);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready();
 })();`

@@ -24,11 +24,13 @@ import { placeText } from './placeText'
 import { useChief } from '../bots/chief'
 import { useLocale } from '../locale'
 import { AppShell } from './shell'
+import { appChat, type WidgetHost } from './widgetHost'
 import { ShellButtons, useShell } from './ShellView'
 import { useWebEnvironment } from './useWebEnvironment'
 import './apps.css'
 import './places.css'
 
+type OpenedFrom = { input?: unknown; chat: Pick<WidgetHost, 'chat' | 'send' | 'fill'>; back: () => void }
 type Props = {
   userId: string
   language: Language
@@ -43,9 +45,11 @@ type Props = {
   headerActions?: ReactNode
   t: (text: string) => string
   selectedId?: string
+  /** The app was opened from a widget in a chat, and leads back there. */
+  from?: OpenedFrom
   onSelect: (id?: string) => void
 }
-export function Apps({ userId, language, waiting, onRequest, onTalk, request, onAsk, headerActions, t, selectedId: selected, onSelect: setSelected }: Props) {
+export function Apps({ userId, language, waiting, onRequest, onTalk, request, onAsk, headerActions, t, from, selectedId: selected, onSelect: setSelected }: Props) {
   const [deleting, setDeleting] = useState<AppRow>(), [deleteError, setDeleteError] = useState('')
   const [rowMenu, setRowMenu] = useState<{ row: AppRow; left: number; top: number }>()
   const rowMenuRef = useRef<HTMLDivElement>(null)
@@ -80,6 +84,7 @@ export function Apps({ userId, language, waiting, onRequest, onTalk, request, on
   // An open page can show an earlier build than the live one, which Undo is about.
   const live = (app: AppRow) => rows.find(row => row.id === app.id) ?? app
   const shell = useMemo(() => new AppShell(), [selected]), page = useShell(shell)
+  shell.chat = from && appChat(from.chat, Boolean(chosen?.market))
   shell.fix = chosen?.chat ? () => { onTalk(chosen, changeText(language, 'fixRequest')); shell.clear('problem') } : undefined
   shell.undo = chosen && live(chosen).undo ? () => { void undoChange(cache, live(chosen)).then(note => shell.handle('ui.message', { text: changeText(language, note) })) } : undefined
   const look = selected ? cache.get(selected).view?.presentation : undefined
@@ -145,7 +150,7 @@ export function Apps({ userId, language, waiting, onRequest, onTalk, request, on
       </> : <>
       <header className={'app-toolbar' + (chosen ? ' app-toolbar-' + titleBar : '')} style={{ '--app-accent': colors.button, '--app-accent-text': colors.buttonText } as CSSProperties}>
         {chosen ? <>
-          <button type="button" className={'icon-button app-catalog-back' + (page.back ? ' app-goes-back' : '')} aria-label={t('Back')} onClick={() => void shell.back().then(handled => { if (!handled) setSelected(undefined) })}><ArrowLeft size={18} /></button>
+          <button type="button" className={'icon-button app-catalog-back' + (page.back || from ? ' app-goes-back' : '')} aria-label={t('Back')} onClick={() => void shell.back().then(handled => { if (!handled) from ? from.back() : setSelected(undefined) })}><ArrowLeft size={18} /></button>
           <div className="app-toolbar-title"><Layers2 size={17} /><strong title={chosen.title}>{page.title || chosen.title}</strong>{!chosen.published && <span>{t('Draft')}</span>}</div>
           <ShellButtons shell={shell} />
           <details className="app-actions" ref={actions} onKeyDown={event => { if (event.key === 'Escape' && actions.current) { actions.current.open = false; actions.current.querySelector('summary')?.focus() } }}>
@@ -167,7 +172,7 @@ export function Apps({ userId, language, waiting, onRequest, onTalk, request, on
         {headerActions && <div className="workspace-header-actions">{headerActions}</div>}
       </header>
       {chosen ? <div key={chosen.id} className="app-view">
-        {chosen.published ? <AppFrame key={chosen.id + ':' + chosen.published} id={chosen.id} title={chosen.title} request={request} t={t} shell={shell} />
+        {chosen.published ? <AppFrame key={chosen.id + ':' + chosen.published} id={chosen.id} title={chosen.title} request={request} t={t} shell={shell} input={from?.input} />
           : <p className="apps-state-note">{t('This app is waiting for its first publication.')}</p>}
       </div> : null}
       </>}
@@ -187,14 +192,14 @@ export function Apps({ userId, language, waiting, onRequest, onTalk, request, on
     {deleting && <DeleteAppDialog asked={asked.pending} onRequest={(chat, id) => { setDeleting(undefined); onRequest(chat, id) }} app={deleting} busy={busy} error={deleteError} t={t} onCancel={() => setDeleting(undefined)} onDelete={() => void remove()} />}
   </div>
 }
-export function AppFrame(props: { id: string; title: string; request: AppRequest; t: Props['t']; shell?: AppShell }) {
- return <CachedFrame id={props.id} t={props.t} shell={props.shell} />
+export function AppFrame(props: { id: string; title: string; request: AppRequest; t: Props['t']; shell?: AppShell; input?: unknown }) {
+ return <CachedFrame id={props.id} t={props.t} shell={props.shell} input={props.input} />
 }
-function CachedFrame({ id, t, shell }: { id: string; t: Props['t']; shell?: AppShell }) {
+function CachedFrame({ id, t, shell, input }: { id: string; t: Props['t']; shell?: AppShell; input?: unknown }) {
   const cache = useAppCache(), entry = useCachedApp(id)
   useOpenApp(id)
   const request = useMemo(() => cache.pageRequest(id), [cache, id, entry.generation])
   const { language } = useLocale()
-  if (entry.view?.html) return <>{entry.newer && <div className="app-update" role="status"><button type="button" onClick={() => void cache.refresh(id).catch(() => {})}>{changeText(language, 'ready')}</button></div>}<AppDocument key={id + ':' + entry.generation} id={id} title={entry.view.app.title} build={entry.view.app.build} html={entry.view.html} request={request} look={entry.view.presentation} shell={shell} /></>
+  if (entry.view?.html) return <>{entry.newer && <div className="app-update" role="status"><button type="button" onClick={() => void cache.refresh(id).catch(() => {})}>{changeText(language, 'ready')}</button></div>}<AppDocument key={id + ':' + entry.generation} id={id} title={entry.view.app.title} build={entry.view.app.build} html={entry.view.html} request={request} look={entry.view.presentation} shell={shell} input={input} /></>
   return <div role={entry.error ? 'alert' : undefined}><p>{t(entry.error ? 'Could not open app.' : 'Loading…')}</p>{entry.error && <button type="button" className="text-button" onClick={() => void cache.refresh(id).catch(() => {})}>{t('Retry')}</button>}</div>
 }

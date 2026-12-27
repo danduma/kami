@@ -7,6 +7,7 @@
 .app-notice button { min-height: 32px; padding: 4px 8px; border-radius: 6px; font-size: 13px; text-decoration: underline; }
 .app-notice pre { width: 100%; max-height: 160px; margin: 4px 0 0; overflow: auto; white-space: pre-wrap; font-size: 12px; color: var(--muted); }
 .app-dialog-layer { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; overflow: auto; background: rgb(0 0 0 / .32); }
+.conversation > .app-dialog-layer { z-index: 20; }
 .app-dialog { width: min(400px, 100%); max-height: 100%; overflow: auto; padding: 22px; border: 1px solid var(--line); border-radius: 16px; outline: 0; background: var(--canvas); color: var(--ink); box-shadow: var(--popover-shadow); overflow-wrap: anywhere; }
 .app-dialog small { font-size: 12px; color: var(--muted); }
 .app-dialog h2 { margin: 6px 0 0; font-size: 17px; line-height: 1.4; font-weight: 550; }

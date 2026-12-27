@@ -80,6 +80,6 @@ test('page bridge binds live calls to its app, preserves errors and cannot set o
     assert.ok(!reply?.error?.includes('private detail'))
     assert.equal((await handleAppMessage({ channel: 'kami-app', id: '2', method }, 'owned', request, true))?.code, 'read_only')
   }
-  for (const method of ['fetch-permissions', 'fetch.permissions', 'approvals.answer', 'jobs.run', 'tools.call']) assert.ok((await handleAppMessage({ channel: 'kami-app', id: '3', method }, 'owned', request))?.error)
+  for (const method of ['fetch-permissions', 'fetch.permissions', 'approvals.answer', 'jobs.run']) assert.ok((await handleAppMessage({ channel: 'kami-app', id: '3', method }, 'owned', request))?.error)
   assert.deepEqual(calls, ['/v1/apps/owned/fetch', '/v1/apps/owned/ask'])
 })

@@ -10,6 +10,7 @@ import { useChief, useChiefAccount } from './bots/chief'
 import { onPageShown } from './bots/ChiefContext'
 import { Introduction } from './onboarding/Introduction'
 import { goals } from './onboarding/steps'
+import type { AppFrom } from './apps/widgetHost'
 import { placeText } from './apps/placeText'
 import { AppCache } from './apps/cache'
 import type { AppRow } from './apps/bridge'
@@ -195,6 +196,8 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
 
   // The chat of an app stands over the running app until another page is shown.
   const [appTalk, setAppTalk] = useState<{ app: string; chat: string }>()
+  /** The chat that the app was opened from, and with what. */
+  const [appFrom, setAppFrom] = useState<AppFrom & { app: string }>()
   const talking = appId && appTalk?.app === appId ? appTalk.chat : undefined
   const boardPage = route.section === 'board' ? route.page : undefined
   const [meeting, setMeeting] = useState<'first' | 'again'>()
@@ -463,8 +466,9 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
     if (text) setOutgoing({ session: app.chat, text, send: true })
     if (appId !== app.id) showApps(app.id)
   }
-  function showApps(id?: string) {
+  function showApps(id?: string, from?: AppFrom) {
     const complete = () => {
+      setAppFrom(id && from ? { app: id, ...from } : undefined)
       const path = routePath({ section: 'apps', id })
       if (window.location.pathname !== path) window.history.pushState({ returnTo: address() }, '', path)
       setRoute({ section: 'apps', id })
@@ -473,6 +477,19 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
     }
     if (settingsNavigationAllowed(complete)) complete()
   }
+
+  function backToChat() {
+    if (!appFrom) return
+    if (window.history.state?.returnTo) window.history.back()
+    else choose(appFrom.chat)
+  }
+  /** What an app says on the full screen is said in the chat that it was opened from. */
+  const fromChat = appFrom && appFrom.app === appId ? {
+    input: appFrom.input, back: backToChat,
+    chat: { chat: appFrom.chat,
+      send: async (text: string) => { setOutgoing({ session: appFrom.chat, text, send: true, card: true }); choose(appFrom.chat); return true },
+      fill: (text: string) => { setOutgoing({ session: appFrom.chat, text, send: false }); choose(appFrom.chat) } },
+  } : undefined
 
  function toggleChats() {
     if (workspaceOpen) choose(selected || mainSessionId, true)
@@ -608,7 +625,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
       {workspaceOpen && <main className={'model-settings' + (section === 'tasks' ? ' tasks-workspace' : boardPage || section === 'documents' ? ' board-pane' : '')} inert={(drawerOpen || talking !== undefined) && small || filesOverlay}>
         {section !== 'apps' && <WorkspaceHeader title={boardPage ? boardTitles[boardPage] : section === 'tasks' ? 'Plans' : section === 'documents' ? 'Documents' : 'Settings'} actions={headerActions} />}
         {!settings ? <Page name={section + '/' + (boardPage ?? '')}>{boardPage ? hostReady && <BoardView key={boardPage} client={board} page={boardPage} tabs={boardPage === 'goals' && plansTabs('goals', route.section === 'board' ? route.topic : undefined)} topic={route.section === 'board' ? route.topic : undefined} onTopic={filter} ask={(text, send, topic) => ask(text, send, topicChat(topic))} />
-          : section === 'apps' ? <Apps waiting={waiting} onRequest={showRequest} onTalk={talkInApp} userId={userId} language={language} headerActions={headerActions} onAsk={text => void askForApp(text)} selectedId={appId} onSelect={showApps} request={appRequest} t={t} />
+          : section === 'apps' ? <Apps from={fromChat} waiting={waiting} onRequest={showRequest} onTalk={talkInApp} userId={userId} language={language} headerActions={headerActions} onAsk={text => void askForApp(text)} selectedId={appId} onSelect={showApps} request={appRequest} t={t} />
           : section === 'documents' ? hostReady && <DocumentsView userId={userId} chatTitle={chatTitle} onChat={id => choose(id)} ask={text => ask(text)} onConnections={() => openSettings('connections')} />
           : section === 'tasks' ? <Tasks userId={userId} cache={transcriptCache} tabs={plansTabs('tasks', route.section === 'tasks' ? route.topic : undefined)} topic={route.section === 'tasks' ? route.topic : undefined} onTopic={filter} onChat={id => choose(id)} /> : null}</Page>
         : <div key="settings" className={'model-settings-panel page-enter' + (section === 'memory' ? ' memory-settings-panel' : '')}>
