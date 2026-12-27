@@ -9,8 +9,8 @@ export type MessageQuote = { messageId: string; role: 'user' | 'assistant'; text
 export type MessageLink = { topic: string; title: string; sessionId: string; messageId?: string; seq: number }
 /** The later message in the same chat that corrects an answer or adds to it. */
 export type MessageUpdate = { messageId: string; seq: number }
-/** Everything drawn on one message: the owner's emoji, Kami's, the offered answer that was picked, its link, and its correction. */
-export type ChatMark = { user?: string; kami?: string; choice?: string; link?: MessageLink; updated?: MessageUpdate }
+/** Everything drawn on one message: the owner's emoji, Kami's, the offered answer that was picked, its link, its correction, and the answers that the Host offers below it. */
+export type ChatMark = { user?: string; kami?: string; choice?: string; offer?: string[]; link?: MessageLink; updated?: MessageUpdate }
 export type ChatMarks = Readonly<Record<string, ChatMark>>
 
 export const quickReactions = ['❤️', '😂', '🎉', '👍', '😮', '😢']
@@ -42,29 +42,35 @@ export async function toggleReaction(cache: TranscriptCache, chat: string, messa
   }
 }
 
-export type OfferedReplies = { options: string[]; chosen?: string }
+/** `apart` is set when the answer would not follow its message, so it has to quote it. */
+export type OfferedReplies = { options: string[]; chosen?: string; apart?: boolean }
 // The same message and choice give back the same object, so that its row can skip rendering.
 const known = new WeakMap<Message, OfferedReplies>()
-function offerOf(message: Message, picked: string) {
-  const last = known.get(message), options = last?.options ?? splitReplies(messageText(message)).replies
+function offerOf(message: Message, picked: string, offered?: string[], apart = false) {
+  const last = known.get(message), same = !!last && (!offered || offered.join('\n') === last.options.join('\n'))
+  const options = same ? last.options : offered ?? splitReplies(messageText(message)).replies
   const chosen = options.includes(picked) ? picked : undefined
-  if (last && last.chosen === chosen) return last
-  const offer = { options, chosen }
+  if (same && last.chosen === chosen && !!last.apart === apart) return last
+  const offer: OfferedReplies = { options, chosen, ...(apart && { apart }) }
   known.set(message, offer)
   return offer
 }
 
 /** The one-tap answers to draw below each reply: those of the last one while the chat is `open`
- *  for an answer, and those that were answered. An offer that was passed by goes away. */
+ *  for an answer, and those that were answered. An offer that was passed by goes away. Those
+ *  that the Host put below a message that Kami started wait until the owner answers it, also
+ *  when other messages came after it. */
 export function offeredReplies(replies: Message[], places: ReadonlyMap<string, string>, marks: Transcript['marks'], open: boolean) {
   const offers = new Map<string, OfferedReplies>()
   replies.forEach((reply, index) => {
     if (reply.role !== 'assistant' || reply.streaming) return
     const next = replies[index + 1]
     // The Host counts the next message the same way. This shows it before the Host has answered.
-    const said = next?.role === 'user' && !next.replyTo ? messageText(next).trim() : ''
-    const offer = offerOf(reply, marks?.[places.get(reply.id) ?? '']?.choice ?? said)
-    if (offer.options.length && (offer.chosen !== undefined || open && !next)) offers.set(reply.id, offer)
+    const place = places.get(reply.id) ?? '', mark = marks?.[place]
+    const answer = next?.role === 'user' && !next.replyTo ? next
+      : mark?.offer && replies.slice(index + 1).find(later => later.role === 'user' && later.replyTo?.messageId === place)
+    const offer = offerOf(reply, mark?.choice ?? (answer ? messageText(answer).trim() : ''), mark?.offer, !!mark?.offer && (!open || !!next))
+    if (offer.options.length && (offer.chosen !== undefined || (mark?.offer ? !answer : open && !next))) offers.set(reply.id, offer)
   })
   return offers
 }

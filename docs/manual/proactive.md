@@ -18,8 +18,21 @@ It then:
 
 Important news comes to the main chat, or to the chat of its topic with a line in the main chat. Kami doesn't interrupt an answer. If something can wait, it waits until you have finished talking. Before it writes, it looks at your accounts once more, so that you don't hear about something you have already dealt with.
 
+### Answer with one tap
+
+Below such a message you find up to three answers, for example:
+
+- That sign-in was me, drop it
+- That wasn't me, help me secure the account
+- Never tell me about OpenAI sign-ins again
+
+Tap one, and Kami does what it says. The answers wait for you, also when newer messages have come in, and answering in one chat settles the same message in the other. You can always write something else instead.
+
+**Never** means never: Kami saves it as a rule without exceptions of its own. You see the rule in [Memory](memory.md), where you can change it or take it out.
+
 If you get too much or too little:
 
+- tap the answer that ends messages of that kind, if there is one
 - change **Check-ins** under **Personality** to fewer or more
 - press **Give feedback** under a message
 - say it: "Don't tell me about newsletters"

@@ -79,6 +79,23 @@ test('offered answers stay with the chosen one, live and after a restart', () =>
   assert.deepEqual(offered(before, false, [{ ...textMessage('u2', 'A trip'), replyTo: { messageId: 'u1', role: 'user', text: 'I won' } }]), [])
 })
 
+test('answers below a message that Kami started wait for the owner, also below newer messages', () => {
+  const offer = ['That was me', 'Never tell me again'], asked = { a1: { offer }, a2: { offer: ['I paid it'] } }
+  const notices = [step(1, 1, 1, 'a1', [text('a1', 'Your sign-in?')]), said(2, 'u0', 'Hm', { messageId: 'x', role: 'user', text: 'x' }), step(3, 2, 1, 'a2', [text('a2', 'Card refused.')])]
+  const show = (events: SessionEvent[], marks: object, open = true, pending: Message[] = []) => offered(cacheTranscript(page(events, { marks } as Partial<TranscriptPage>)).transcript, open, pending)
+  // Only the last one can be answered without a quote, and only while nothing runs.
+  assert.deepEqual(show(notices, asked), [{ options: offer, chosen: undefined, apart: true }, { options: ['I paid it'], chosen: undefined }])
+  assert.deepEqual(show(notices, asked, false).map(item => item.apart), [true, true])
+  // The tap shows before the Host confirms it, and the other one still waits.
+  const tap = { ...textMessage('u1', offer[1]), replyTo: { messageId: 'a1', role: 'assistant' as const, text: 'Your sign-in?' } }
+  assert.deepEqual(show(notices, asked, false, [tap]).map(item => item.chosen), [offer[1], undefined])
+  // Answered in the owner's own words: there is nothing left to tap.
+  assert.deepEqual(show(notices, asked, true, [{ ...tap, blocks: textMessage('u1', 'Was my phone').blocks }]).map(item => item.options), [['I paid it']])
+  assert.deepEqual(show([...notices, said(4, 'u2', 'Thanks')], asked).map(item => item.options), [offer])
+  // Answered in another chat.
+  assert.deepEqual(show(notices, { ...asked, a1: { offer, choice: offer[0] } }).map(item => item.chosen), [offer[0], undefined])
+})
+
 test('a quote keeps its text in the message and the queue, without markers', () => {
   const replyTo = { messageId: 'gone', role: 'assistant', text: 'Platform 4' }
   const { transcript } = cacheTranscript(page([said(1, 'u1', 'Sure?', replyTo)]))

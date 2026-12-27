@@ -16,7 +16,8 @@ export type MessageCalls = {
   reply: (message: Message, messageId: string) => void
   /** Scrolls to a quoted message. */
   show: (messageId: string) => void
-  choose: (text: string, tapped: number) => void
+  /** `quote` is the message that the answer is for, if other ones came after it. */
+  choose: (text: string, tapped: number, quote?: MessageQuote) => void
   /** Opens the chat that a message is about. */
   open: (link: Link) => void
   /** Shows the later message that corrects an answer. */
@@ -51,7 +52,7 @@ export function Quote({ quote, onShow, onRemove }: { quote: MessageQuote; onShow
 }
 
 /** One-tap answers. After one was picked they stay, and show which. */
-export function OfferButtons({ offer: { options, chosen }, busy, choose }: { offer: OfferedReplies; busy?: boolean; choose: MessageCalls['choose'] }) {
+export function OfferButtons({ offer: { options, chosen }, busy, choose }: { offer: OfferedReplies; busy?: boolean; choose: (text: string, tapped: number) => void }) {
   return <div className="quick-replies">{options.map((option, index) =>
     <button key={index} type="button" aria-pressed={chosen === undefined ? undefined : option === chosen} disabled={busy || chosen !== undefined}
       onClick={event => choose(option, event.timeStamp)}><span>{option}</span>{option === chosen && <Check size={16} aria-hidden="true" />}</button>)}</div>

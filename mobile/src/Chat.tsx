@@ -462,7 +462,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const openApp = useStable(onOpenApp)
   const openLink = useStable((link: MessageLink) => onShow(link.sessionId, link.messageId, link.seq))
   const openUpdate = useStable((update: MessageUpdate) => onShow(id, update.messageId, update.seq))
-  const sendReply = useStable((text: string, tapped: number) => say(text, tapped, true))
+  const sendReply = useStable((text: string, tapped: number, quote?: MessageQuote) => say(text, tapped, true, quote))
   const showConnections = useStable(openConnections)
   const cardCalls = useMemo(() => mobileCardCalls(api, cache, id), [api, cache, id])
   const answered = useMemo(() => cardReplies(unseen ? [...state.messages, textMessage(unseen.id, unseen.text)] : state.messages, state.queue, state.toolResults, t, language),
@@ -487,7 +487,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const react = useStable((place: string, emoji: string) => {
     void toggleReaction(cache, id, place, emoji, next => api.react(id, place, next)).catch(() => setFailed('The reaction could not be saved. Try again.'))
   })
-  const choose = useStable((text: string, tapped: number) => { void sendReply(text, tapped) })
+  const choose = useStable((text: string, tapped: number, quote?: MessageQuote) => { void sendReply(text, tapped, quote) })
   const spoken = state.messages.findLast(item => item.role === 'assistant')
   useEffect(() => { if (question && calling) endCall() }, [question, calling])
 

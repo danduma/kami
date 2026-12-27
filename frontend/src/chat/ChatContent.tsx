@@ -8,7 +8,7 @@ import { Check, ChevronLeft, ChevronRight, CircleAlert, Download, Image as Pictu
 import { MarkdownText } from './MarkdownText'
 import { activityLine } from './activity'
 import { MessageFooter, MessageLink, OfferButtons, Quote, UpdatedLink, type MessageCalls } from './MessageParts'
-import type { ChatMark, OfferedReplies } from './marks'
+import { quoteOf, type ChatMark, type OfferedReplies } from './marks'
 import { splitReplies } from './replies'
 import { ChatVideo } from './ChatVideo'
 export { MarkdownText } from './MarkdownText'
@@ -31,7 +31,7 @@ export const MessageBubble=memo(function MessageBubble({place,mark,offer,busy,ca
  <MessageContent {...props}/>
  {mark?.link&&<MessageLink link={mark.link} open={calls.open}/>}
  {mark?.updated&&<UpdatedLink update={mark.updated} open={calls.update}/>}
- {offer&&<OfferButtons offer={offer} busy={busy} choose={calls.choose}/>}
+ {offer&&<OfferButtons offer={offer} busy={busy} choose={(text,tapped)=>calls.choose(text,tapped,offer.apart&&place?quoteOf(message,place):undefined)}/>}
  {place&&<MessageFooter message={message} place={place} mark={mark} calls={calls}/>}</article>
 })
 export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInline,...address}:MessageProps){

@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { MarkdownText } from './MarkdownText'
 import { useMentionable } from './topics/DraftTags'
 import { activityLine } from '../../frontend/src/chat/activity'
-import type { ChatMark, MessageLink as Link, OfferedReplies } from '../../frontend/src/chat/marks'
+import { quoteOf, type ChatMark, type MessageLink as Link, type MessageQuote, type OfferedReplies } from '../../frontend/src/chat/marks'
 import { MessageLink, Quote, Reaction, UpdatedLink, type MessageUpdate } from './MessageParts'
 import { useRequestPlace } from './cards/requests'
 import { Replies } from './Replies'
@@ -33,7 +33,7 @@ type MessageContentProps = { api: Controller; fileBase?: string; id: string; mes
 type MessageViewProps = MessageContentProps & {
   highlighted?: boolean; place?: string; mark?: ChatMark & { updated?: MessageUpdate }; offer?: OfferedReplies; busy?: boolean; screenReader: boolean
   frame: (messageId: string, view: ComponentRef<typeof View> | null) => void
-  react: (messageId: string, emoji: string) => void; act: (message: Item, messageId: string) => void; choose: (text: string, tapped: number) => void
+  react: (messageId: string, emoji: string) => void; act: (message: Item, messageId: string) => void; choose: (text: string, tapped: number, quote?: MessageQuote) => void
   /** Opens the chat that a message is about. */
   openLink: (link: Link) => void
   /** Shows the message that corrects this one. */
@@ -55,7 +55,7 @@ export const MessageView = memo(function MessageView({ highlighted, place, mark,
     </MessageLayout>
     {mark?.updated && <UpdatedLink update={mark.updated} open={openUpdate} />}
     {mark?.link && <MessageLink link={mark.link} open={openLink} />}
-    {offer && <Replies offer={offer} disabled={busy} choose={text => choose(text, performance.now())} />}
+    {offer && <Replies offer={offer} disabled={busy} choose={text => choose(text, performance.now(), offer.apart && place ? quoteOf(message, place) : undefined)} />}
     {(!!emoji || screenReader && open) && <View style={[styles.footer, user && { alignSelf: 'flex-end' }]}>
       {!!emoji && <Reaction emoji={emoji} remove={!user && place ? () => react(place, emoji) : undefined} />}
       {screenReader && open && <Pressable accessibilityRole="button" accessibilityLabel={t('Message actions')} onPress={open} style={styles.more}><Ellipsis size={18} color={muted} /></Pressable>}

@@ -387,7 +387,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   }
 
   const sendDraft = useStable((text: string, files: File[], tapped: number, replyTo?: MessageQuote) => deliver(text, files, tapped, false, replyTo))
-  const sendReply = useStable((text: string, tapped: number) => deliver(text, [], tapped, true))
+  const sendReply = useStable((text: string, tapped: number, replyTo?: MessageQuote) => deliver(text, [], tapped, true, replyTo))
   const messageCalls = useMemo((): MessageCalls => ({
     react: (messageId, emoji) => {
       if (id) void toggleReaction(cache, id, messageId, emoji, next => saveReaction(userId, id, messageId, next)).catch(() => cache.notice(id, 'The reaction could not be saved. Try again.'))
@@ -396,7 +396,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
     show: messageId => [...scroll.current?.querySelectorAll<HTMLElement>('[data-place]') ?? []].find(item => item.dataset.place === messageId)
       ?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }),
     // Kami wrote these words, so they are sent like those of a card.
-    choose: (text, tapped) => { void sendReply(text, tapped) },
+    choose: (text, tapped, quote) => { void sendReply(text, tapped, quote) },
     why: (message, messageId) => setWhy({ turn: message.turn!, quote: quoteOf(message, messageId) }),
     rate: setRating,
     open: link => showChat(link.sessionId, link.messageId, link.seq),
