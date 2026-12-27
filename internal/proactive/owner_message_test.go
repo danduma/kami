@@ -188,7 +188,7 @@ func TestNewsComesBeforeAMessageAndStorageFailuresAreTold(t *testing.T) {
 		t.Fatal(err)
 	}
 	tell := s.Tools()[1]
-	raw := json.RawMessage(`{"text":"Ada waits.","important":false,"chance":0.4,"reason":"She asked twice."}`)
+	raw := json.RawMessage(`{"text":"Ada waits.","answers":[{"text":"I answered her"}],"important":false,"chance":0.4,"reason":"She asked twice."}`)
 	if out, err := tell.Execute(t.Context(), raw); err != nil || out != news || len(s.Snapshot().Messages) != 0 {
 		t.Fatal(out, err)
 	}
@@ -223,9 +223,14 @@ func TestTheToolsThatWriteToTheOwnerCheckTheirArguments(t *testing.T) {
 	if tools[1].Spec().Name != "message_owner" || tools[2].Spec().Name != "stay_quiet" {
 		t.Fatal("wrong tools")
 	}
-	for _, raw := range []string{`{"text":"x","chance":0.5,"reason":"y"}`, `{"text":"x","important":true,"reason":"y"}`, `{"text":" ","important":true,"chance":0.5,"reason":"y"}`, `{"text":"x","important":true,"chance":20,"reason":"y"}`, `{"message":"x"}`} {
+	for _, raw := range []string{`{"text":"x","important":true,"chance":0.5,"reason":"y"}`, `{"text":"x","answers":[{"text":"a"},{"text":" a "}],"important":true,"chance":0.5,"reason":"y"}`, `{"text":"x","answers":[{"text":"a\nb"}],"important":true,"chance":0.5,"reason":"y"}`, `{"text":"x","answers":[{"text":"a"},{"text":"b"},{"text":"c"},{"text":"d"}],"important":true,"chance":0.5,"reason":"y"}`, `{"text":"x","chance":0.5,"reason":"y"}`, `{"text":"x","important":true,"reason":"y"}`, `{"text":" ","important":true,"chance":0.5,"reason":"y"}`, `{"text":"x","important":true,"chance":20,"reason":"y"}`, `{"message":"x"}`} {
 		if tools[1].Validate(json.RawMessage(raw)) == nil {
 			t.Errorf("accepted %s", raw)
+		}
+	}
+	for _, raw := range []string{`{"text":"x","answers":[{"text":"It was me"},{"text":"Never again","stop":true}],"important":true,"chance":0.5,"reason":"y"}`, `{"text":"x","answers":[],"duty":"d","important":true,"chance":0.5,"reason":"y"}`} {
+		if err := tools[1].Validate(json.RawMessage(raw)); err != nil {
+			t.Errorf("refused %s: %v", raw, err)
 		}
 	}
 	if err := tools[2].Validate(json.RawMessage(`{"items":[{"item":"newsletter"}]}`)); err == nil {

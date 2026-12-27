@@ -20,6 +20,8 @@ type chatMark struct {
 	User   string `json:"user,omitempty"`
 	Kami   string `json:"kami,omitempty"`
 	Choice string `json:"choice,omitempty"`
+	// Offer are the answers that the Host put below the message.
+	Offer []string `json:"offer,omitempty"`
 	// Link is the message in a topic that this one is about.
 	Link *sessionformat.MessageLink `json:"link,omitempty"`
 	// Updated is the later message that corrects or adds to this one.
@@ -47,6 +49,14 @@ func selectMarks(marks sessionformat.ChatMarks, keep func(id string, changed uin
 		if mark, ok := selected[choice.MessageID]; ok {
 			mark.Choice = choice.Option
 			selected[choice.MessageID] = mark
+		}
+	}
+	for id, answers := range marks.Offers {
+		if mark, ok := selected[id]; ok {
+			for _, answer := range answers {
+				mark.Offer = append(mark.Offer, answer.Text)
+			}
+			selected[id] = mark
 		}
 	}
 	for id, link := range marks.Links {
@@ -106,7 +116,7 @@ func marksState(marks map[string]chatMark, through *uint64) map[string]any {
 // followedMarks gives the marks that one page of followed events has changed.
 func followedMarks(worker NativeWorkerHTTPRuntime, page []sessionformat.Event, after, through *uint64) (map[string]chatMark, error) {
 	if !slices.ContainsFunc(page, func(event sessionformat.Event) bool {
-		return event.Type == sessionformat.ChatReactionEvent || event.Type == "user/message" || event.Type == "assistant/message"
+		return event.Type == sessionformat.ChatReactionEvent || event.Type == sessionformat.ChatChoiceEvent || event.Type == "user/message" || event.Type == "assistant/message"
 	}) {
 		return nil, nil
 	}

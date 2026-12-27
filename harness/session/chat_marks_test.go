@@ -447,3 +447,57 @@ func TestRepliesAreWhatTheOwnerCanRead(t *testing.T) {
 		c.restart()
 	}
 }
+
+// notice is a message that Kami started, with the answers that the Host puts below it.
+func (c *chatMarksChat) notice(relayID, answerID, answer string, offered ...OfferedAnswer) {
+	c.t.Helper()
+	c.start()
+	c.add("user/message", map[string]any{"id": relayID, "role": "user", "source": map[string]any{"kind": "agent-message", "delivery": map[string]any{"id": relayID, "answers": offered}},
+		"content": []any{map[string]any{"type": "text", "text": "Tell them."}}})
+	c.answer(answerID, answer)
+	c.end()
+}
+
+func TestAnswersThatTheHostOffersWaitBelowTheirMessage(t *testing.T) {
+	c := newChatMarksChat(t)
+	mine, never := OfferedAnswer{Text: "That was me"}, OfferedAnswer{Text: "Never tell me again", Stop: true}
+	// What the model writes itself does not count beside them.
+	c.notice("r1", "a1", "Was this sign-in yours?\n```replies\nPerhaps\n```", mine, never)
+	c.notice("r2", "a2", "Your card was refused.", OfferedAnswer{Text: "I paid it"})
+	marks := c.marks()
+	if want := map[string][]OfferedAnswer{"a1": {mine, never}, "a2": {{Text: "I paid it"}}}; !reflect.DeepEqual(marks.Offers, want) {
+		t.Fatalf("offers = %#v", marks.Offers)
+	}
+	if marks.Changed["a1"] == 0 {
+		t.Fatal("a client that follows the chat does not hear of the answers")
+	}
+	quote, err := c.live.QuoteMessage("a1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.exchange("u1", "Never tell me again", &quote, "a3", "Saved.")
+	c.exchange("u2", "Hello", nil, "a4", "Hi.")
+	if _, choices := c.seen(); !reflect.DeepEqual(choices, []string{"a1 Never tell me again"}) {
+		t.Fatalf("choices = %q", choices)
+	}
+	_ = c.context()
+
+	// The owner answers the other one at its copy in another chat.
+	if err := c.live.Choose("a2", "I paid it"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.live.Choose("a1", "That was me"); err != nil { // Their own answer here stays.
+		t.Fatal(err)
+	}
+	before := c.marks()
+	c.restart()
+	if after := c.marks(); !reflect.DeepEqual(before, after) {
+		t.Fatalf("restart changed %#v into %#v", before, after)
+	}
+	if _, choices := c.seen(); !reflect.DeepEqual(choices, []string{"a1 Never tell me again", "a2 I paid it"}) {
+		t.Fatalf("choices = %q", choices)
+	}
+	if note := c.context(); !strings.Contains(note, "I paid it") || !strings.Contains(note, "Your card was refused.") {
+		t.Fatalf("the model is not told: %q", note)
+	}
+}

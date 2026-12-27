@@ -15,6 +15,9 @@ const (
 	// written as ignorable: it is no part of the conversation, and a reader that
 	// does not know it may skip it.
 	ChatReactionEvent = "chat/reaction"
+	// ChatChoiceEvent says that the owner answered a message at its copy in another chat.
+	// It is ignorable too.
+	ChatChoiceEvent = "chat/choice"
 	// ChatContextSource marks the note that tells the model about reactions and
 	// quotes. Chats do not show it.
 	ChatContextSource = "chat-context"
@@ -55,6 +58,16 @@ type MessageReaction struct {
 type MessageChoice struct {
 	MessageID string `json:"messageId"`
 	Option    string `json:"option"`
+	Seq       uint64 `json:"seq"` // the event that picked it
+}
+
+// OfferedAnswer is one of the answers that the Host puts below a message that Kami started.
+// It is saved in source.delivery.answers of what that message is written from, so it does
+// not depend on what the model writes.
+type OfferedAnswer struct {
+	Text string `json:"text"`
+	// Stop is set when it means: no messages of this kind any more.
+	Stop bool `json:"stop,omitempty"`
 }
 
 // MessageLink leads from a message to the one in another chat that it is about. The
@@ -86,6 +99,9 @@ type ChatMarks struct {
 	Links map[string]MessageLink `json:"links"`
 	// Updates are by the message that a later one corrects or adds to.
 	Updates map[string]MessageUpdate `json:"updates"`
+	// Offers are the answers that the Host put below a message. They stay until one is picked,
+	// while those that the model writes into its text belong to the end of the chat.
+	Offers map[string][]OfferedAnswer `json:"offers"`
 	// Changed gives the event that last changed the marks of a message, also
 	// when that took the last one away. A client that was gone asks for later ones.
 	Changed map[string]uint64 `json:"changed"`
@@ -108,11 +124,19 @@ type ChatReaction struct {
 	Text      string `json:"text"`
 }
 
+// ChatChoice is the saved data of a ChatChoiceEvent. Text is the start of the message.
+type ChatChoice struct {
+	MessageID string `json:"messageId"`
+	Option    string `json:"option"`
+	Text      string `json:"text"`
+}
+
 // chatNote is something the owner did that the model has not been told yet.
 type chatNote struct {
 	seq      uint64
 	reaction *ChatReaction
 	quote    *MessageQuote
+	choice   *ChatChoice
 	message  string // the owner's words that came with the quote
 }
 
@@ -122,6 +146,7 @@ type chatMarksState struct {
 	asked    string              // the owner's message it answers
 	link     *MessageLink        // what the answer being written is about
 	corrects string              // the earlier answer that it corrects
+	offers   []OfferedAnswer     // what the Host puts below the answer being written
 	replied  string              // the answer that the last of marks.Replies is about
 	offer    string              // the latest answer, whose options the next message can pick
 	bubbles  map[string]string   // each step of an answer, to its bubble
@@ -174,6 +199,7 @@ type chatInput struct {
 		Delivery   struct {
 			Link     *MessageLink
 			Corrects string
+			Answers  []OfferedAnswer
 		}
 	}
 	Content chatContent
@@ -188,7 +214,7 @@ type chatAnswer struct {
 
 var chatMarksDefinition = ProjectionDefinition[chatMarksState]{Key: ChatMarksView, Version: 1,
 	Init: func(Header, uint64) chatMarksState {
-		return chatMarksState{marks: ChatMarks{Changed: make(map[string]uint64), Links: make(map[string]MessageLink), Updates: make(map[string]MessageUpdate)},
+		return chatMarksState{marks: ChatMarks{Changed: make(map[string]uint64), Links: make(map[string]MessageLink), Updates: make(map[string]MessageUpdate), Offers: make(map[string][]OfferedAnswer)},
 			bubbles: make(map[string]string), options: make(map[string][]string), told: make(map[string]string)}
 	},
 	Apply: func(s chatMarksState, e Event) (chatMarksState, error) {
@@ -198,7 +224,7 @@ var chatMarksDefinition = ProjectionDefinition[chatMarksState]{Key: ChatMarksVie
 		}
 		switch e.Type {
 		case "turn/start":
-			s.bubble, s.asked, s.link, s.corrects = "", "", nil, ""
+			s.bubble, s.asked, s.link, s.corrects, s.offers = "", "", nil, "", nil
 		case "user/message":
 			var input chatInput
 			if json.Unmarshal(e.Data, &input) == nil {
@@ -215,6 +241,12 @@ var chatMarksDefinition = ProjectionDefinition[chatMarksState]{Key: ChatMarksVie
 				s.react(e.Seq, MessageReaction{MessageID: reaction.MessageID, By: ReactionByUser, Emoji: reaction.Emoji, Time: e.Time})
 				s.notes = append(s.notes, chatNote{seq: e.Seq, reaction: &reaction})
 			}
+		case ChatChoiceEvent:
+			var choice ChatChoice
+			if json.Unmarshal(e.Data, &choice) == nil && choice.MessageID != "" {
+				s.choose(MessageChoice{MessageID: choice.MessageID, Option: choice.Option, Seq: e.Seq})
+				s.notes = append(s.notes, chatNote{seq: e.Seq, choice: &choice})
+			}
 		}
 		return s, nil
 	},
@@ -224,7 +256,7 @@ var chatMarksDefinition = ProjectionDefinition[chatMarksState]{Key: ChatMarksVie
 // view is detached from the state.
 func (s chatMarksState) view() ChatMarks {
 	return ChatMarks{Reactions: append([]MessageReaction{}, s.marks.Reactions...), Choices: append([]MessageChoice{}, s.marks.Choices...),
-		Changed: maps.Clone(s.marks.Changed), Links: maps.Clone(s.marks.Links), Updates: maps.Clone(s.marks.Updates), Asked: s.asked,
+		Changed: maps.Clone(s.marks.Changed), Links: maps.Clone(s.marks.Links), Updates: maps.Clone(s.marks.Updates), Offers: maps.Clone(s.marks.Offers), Asked: s.asked,
 		Replies: append([]uint64{}, s.marks.Replies...), LastMessageAt: s.marks.LastMessageAt}
 }
 
@@ -237,6 +269,9 @@ func (s *chatMarksState) input(e Event, input chatInput) {
 		}
 		if corrects := input.Source.Delivery.Corrects; corrects != "" {
 			s.corrects = corrects
+		}
+		if answers := input.Source.Delivery.Answers; len(answers) > 0 {
+			s.offers = answers
 		}
 		return
 	case "schedule", "goal":
@@ -259,7 +294,7 @@ func (s *chatMarksState) input(e Event, input chatInput) {
 	// A tapped answer is sent as an ordinary message. Typing the same words
 	// chooses it too.
 	if slices.Contains(s.options[target], text) {
-		s.choose(e.Seq, MessageChoice{MessageID: target, Option: text})
+		s.choose(MessageChoice{MessageID: target, Option: text, Seq: e.Seq})
 	}
 	s.bubble, s.offer, s.asked = "", "", input.ID
 }
@@ -285,13 +320,21 @@ func (s *chatMarksState) answer(e Event, answer chatAnswer) {
 		if s.corrects != "" {
 			s.marks.Updates[s.corrects], s.marks.Changed[s.corrects], s.corrects = MessageUpdate{MessageID: s.bubble, Seq: e.Seq}, e.Seq, ""
 		}
+		if s.offers != nil {
+			s.marks.Offers[s.bubble], s.marks.Changed[s.bubble], s.offers = s.offers, e.Seq, nil
+		}
 	}
 	if strings.TrimSpace(text) == "" {
 		return
 	}
 	parts := SplitReply(text)
 	s.offer = s.bubble
-	if len(parts.Options) > 0 {
+	if offered := s.marks.Offers[s.bubble]; len(offered) > 0 {
+		s.options[s.bubble] = nil
+		for _, answer := range offered {
+			s.options[s.bubble] = append(s.options[s.bubble], answer.Text)
+		}
+	} else if len(parts.Options) > 0 {
 		s.options[s.bubble] = parts.Options
 	} else {
 		delete(s.options, s.bubble)
@@ -316,8 +359,8 @@ func (s *chatMarksState) react(seq uint64, reaction MessageReaction) {
 	}
 }
 
-func (s *chatMarksState) choose(seq uint64, choice MessageChoice) {
-	s.marks.Changed[choice.MessageID] = seq
+func (s *chatMarksState) choose(choice MessageChoice) {
+	s.marks.Changed[choice.MessageID] = choice.Seq
 	index := slices.IndexFunc(s.marks.Choices, func(c MessageChoice) bool { return c.MessageID == choice.MessageID })
 	if index < 0 {
 		s.marks.Choices = append(s.marks.Choices, choice)
@@ -332,6 +375,7 @@ func (s *chatMarksState) tell(through uint64) {
 		switch {
 		case note.seq > through:
 			rest = append(rest, note)
+		case note.choice != nil: // Told once is enough.
 		case note.reaction != nil && note.reaction.Emoji != "":
 			s.told[note.reaction.MessageID] = note.reaction.Emoji
 		case note.reaction != nil:
@@ -358,6 +402,10 @@ func (s chatMarksState) contextText() string {
 				whose = "their own earlier message"
 			}
 			lines = append(lines, fmt.Sprintf("- The user's message %q replies to %s: %q", note.message, whose, quote.Text))
+			continue
+		}
+		if choice := note.choice; choice != nil {
+			lines = append(lines, fmt.Sprintf("- In another chat, where your message %q also is, the user answered it with %q. It is dealt with there.", choice.Text, choice.Option))
 			continue
 		}
 		reaction := note.reaction
@@ -457,6 +505,11 @@ func (s *LiveSession) cutNotesLocked(state chatMarksState) []chatNote {
 				note.quote = &quote
 			}
 		}
+		if note.choice != nil && gone[note.choice.MessageID] {
+			choice := *note.choice
+			choice.Text, choice.Option = ForgottenText, ForgottenText
+			note.choice = &choice
+		}
 		if note.reaction != nil && gone[note.reaction.MessageID] {
 			reaction := *note.reaction
 			reaction.Text = ForgottenText
@@ -498,6 +551,28 @@ func (s *LiveSession) React(messageID, emoji string) error {
 		return err
 	}
 	_, err = s.Append(EventInput{Type: ChatReactionEvent, Data: data, Ignorable: true})
+	return err
+}
+
+// Choose marks a message as answered, because the owner answered its copy in another chat.
+// It does nothing where an answer was picked already. The caller flushes.
+func (s *LiveSession) Choose(messageID, option string) error {
+	quote, err := s.QuoteMessage(messageID)
+	if err != nil {
+		return err
+	}
+	marks, err := s.ChatMarks(LiveCut)
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(marks.Choices, func(c MessageChoice) bool { return c.MessageID == quote.MessageID }) {
+		return nil
+	}
+	data, err := json.Marshal(ChatChoice{MessageID: quote.MessageID, Option: option, Text: quote.Text})
+	if err != nil {
+		return err
+	}
+	_, err = s.Append(EventInput{Type: ChatChoiceEvent, Data: data, Ignorable: true})
 	return err
 }
 

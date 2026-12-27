@@ -295,7 +295,7 @@ class Model(ScriptedModel):
         """Writes to the owner, with the tool that this build has for it."""
         if "message_owner" not in asked.tools and "send_to_main" in asked.tools:  # `memory-baseline`
             return Call("send_to_main", {"message": self.message})
-        return Call("message_owner", {"text": self.message, "important": True, "chance": 0.9, "reason": "They asked for it"})
+        return Call("message_owner", {"text": self.message, "answers": [{"text": "I have seen it, drop it"}], "important": True, "chance": 0.9, "reason": "They asked for it"})
 
     def _known(self, asked):
         text = cases.plain("\n".join(play.given(asked.body)))

@@ -28,7 +28,7 @@ import (
 )
 
 func ownerMessage(text string, more map[string]any) map[string]any {
-	call := map[string]any{"text": text, "important": true, "chance": 0.9, "reason": "They asked for it."}
+	call := map[string]any{"text": text, "answers": []map[string]any{{"text": "I have seen it, drop it"}}, "important": true, "chance": 0.9, "reason": "They asked for it."}
 	maps.Copy(call, more)
 	return call
 }

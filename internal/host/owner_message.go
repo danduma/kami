@@ -38,6 +38,8 @@ type relayDelivery struct {
 	Link *sessionformat.MessageLink `json:"link,omitempty"`
 	// Corrects is the earlier answer in the same chat that gets marked as updated.
 	Corrects string `json:"corrects,omitempty"`
+	// Answers are the buttons below the message.
+	Answers []sessionformat.OfferedAnswer `json:"answers,omitempty"`
 }
 
 // connectionCopies are the local copies of the connected accounts.
@@ -169,13 +171,14 @@ func (b *backgroundService) deliverOwnerMessage(ctx context.Context, state proac
 		return b.deliverChecked(ctx, state, m)
 	}
 	inTopic := m.Chat != "" && m.Reply == nil
-	chat, text, delivery := state.MainSessionID, proactiveDeliveryInstruction+m.Text, relayDelivery{ID: m.ID, Link: m.Reply}
+	chat, text, delivery := state.MainSessionID, proactiveDeliveryInstruction+m.Text, relayDelivery{ID: m.ID, Link: m.Reply, Answers: m.Answers}
 	switch {
 	case inTopic:
 		chat, text, delivery.Quiet = m.Chat, topicDeliveryInstruction+m.Text, true
 	case m.Reply != nil:
 		text = fmt.Sprintf("The following is already written to the user in the topic %q, and Kami links to it below your message. Write one self-contained sentence leading with what happened and why it matters to the user. Include any key action or deadline if given. Skip announcements about updates, the topic name and links. The user should only need to open the topic for supporting details. If they answer here, act on it and save what they decide in the notes of topics/%s.\n\n%s", m.Reply.Title, m.Reply.Topic, m.Text)
 	}
+	text += offeredBelow(m.Answers)
 	id := m.RelayID()
 	var rests time.Time
 	err := b.native.DeliverRelayInPause(ctx, chat, state.SessionID, id, text, m.Approval, delivery, func(events []sessionformat.Event) error {

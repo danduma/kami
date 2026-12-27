@@ -29,6 +29,16 @@ func (h *NativeHost) DeliverRelay(ctx context.Context, chatID, senderID, message
 	return h.relay(ctx, chatID, senderID, messageID, text, approval, delivery, nil)
 }
 
+// ChooseIn marks a message of a chat as answered, because the owner answered its copy in
+// another chat. It starts no turn.
+func (h *NativeHost) ChooseIn(ctx context.Context, chatID, messageID, option string) error {
+	runtime, err := h.scheduleRuntime(ctx, chatID)
+	if err != nil {
+		return err
+	}
+	return runtime.Choose(ctx, messageID, option)
+}
+
 // DeliverRelayInPause delivers only while the chat rests, and otherwise returns
 // ErrChatBusy. allow sees everything that was said until then, and nothing can be said
 // before the message is in; its error is returned. A message the chat has already is

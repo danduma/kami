@@ -203,6 +203,24 @@ func addLearningOutcome(row *LearningRecord, event MessageOutcome) bool {
 	return true
 }
 
+// Copies gives the other chats that have the same message.
+func (s *LearningStore) Copies(sessionID, chatMessageID string) ([]LearningSource, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rows, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		if matchesLearningMessage(row, MessageOutcome{SessionID: sessionID, ChatMessageID: chatMessageID}) {
+			return slices.DeleteFunc(row.Sources, func(source LearningSource) bool {
+				return source.SessionID == sessionID || source.ChatMessageID == ""
+			}), nil
+		}
+	}
+	return nil, nil
+}
+
 func (s *LearningStore) RecordOutcome(ctx context.Context, event MessageOutcome) error {
 	if err := ctx.Err(); err != nil {
 		return err

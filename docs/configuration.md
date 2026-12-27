@@ -121,7 +121,8 @@ other content. It finishes normally; ordinary output stays in its own history.
 chat. An important message in a topic also gets one line in the main chat. Before it is
 sent, the connected accounts that the run used are read again, and the Agent gets what is
 new instead of sending. No message joins a chat while an answer is being written there, and one
-that is not important also waits until two minutes after the user's last exchange. `stay_quiet` records what it looked at and left out. `background_progress` creates, lists, updates, or cancels multiple future
+that is not important also waits until two minutes after the user's last exchange. Every message has one to three answers for the user to tap, except
+that the result of a duty may have none. `stay_quiet` records what it looked at and left out. `background_progress` creates, lists, updates, or cancels multiple future
 arrangements for this same Agent. Each has a time and a purpose, and tool changes
 persist even if later work fails. A successful run retires its due arrangements
 unless rescheduled. With no arrangements it waits for external information.

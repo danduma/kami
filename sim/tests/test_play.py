@@ -77,7 +77,7 @@ def test_new_mail_wakes_kami(tmp_path):
         text = "\n".join(play.given(asked.body))
         if "connector.changes" in text:
             woken.append(text)
-            return Call("message_owner", {"text": "There is a new alert.", "important": True, "chance": 0.9, "reason": "It is new"})
+            return Call("message_owner", {"text": "There is a new alert.", "answers": [{"text": "I have seen it, drop it"}], "important": True, "chance": 0.9, "reason": "It is new"})
         return Call("background_progress", {"operation": "create", "at": later, "purpose": "Look again"})
     [step] = [step for step in lived(pair, case, ScriptedModel(answer), tmp_path)["steps"] if step["told_after_minutes"] is not None]
     assert len(woken) == 1 and not step["early"].strip()

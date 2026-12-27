@@ -677,7 +677,13 @@ has `updated`, with the `messageId` and `seq` of the correction.
 | With a topic | The topic's chat, where it is unread | None |
 | With a topic, and important | The topic's chat, then one line in the main chat | One, for the line |
 
-The mark (`ChatMark`) of that line has a `link` with the topic, its chat and the
+The mark (`ChatMark`) of a message that Kami started has `offer`, one to three answers to draw as
+buttons below it. A tap sends the answer as the user's message with `from=card`, and with `replyTo` if
+other messages came in between. `choice` is then the answer that was picked, in every chat that has
+the message. The buttons stay until then. A tapped answer that ends messages of a kind is also saved
+as `stop` feedback.
+
+The mark of that line has a `link` with the topic, its chat and the
 message there, set by the Host. A message that is still on its way when the Host stops
 arrives after the next start, once. While background work is off, it waits.
 

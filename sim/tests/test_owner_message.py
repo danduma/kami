@@ -18,7 +18,7 @@ def test_a_message_reaches_a_topic_where_nobody_has_written(important):
     def answer(asked):
         if asked.kind == "background" and not calls:
             calls.append(asked)
-            return Call("message_owner", {"topic": "travel", "text": NEWS, "important": important, "chance": 0.9, "reason": "They fly today"})
+            return Call("message_owner", {"topic": "travel", "text": NEWS, "answers": [{"text": "I have seen it, drop it"}], "important": important, "chance": 0.9, "reason": "They fly today"})
         if asked.kind == "chat":
             return "LINE" if "already written to the user in the topic" in asked.said else "DETAILS"
         return plain_answer(asked)

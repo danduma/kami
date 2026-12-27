@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"kami/harness/agent"
+	sessionformat "kami/harness/session"
 )
 
 type backgroundTool struct {
@@ -123,11 +124,13 @@ type messageOwnerInput struct {
 	Important *bool    `json:"important"`
 	Chance    *float64 `json:"chance"`
 	Reason    string   `json:"reason"`
+
+	Answers []sessionformat.OfferedAnswer `json:"answers"`
 }
 
 func (messageOwnerTool) Spec() agent.ToolSpec {
-	return agent.ToolSpec{Name: MessageOwnerTool, Description: "Tell the user something now: a finding, a change, a reminder, the result of a duty, or a decision that is theirs. Say what happened, what it means for them, what you have done, and your sources. With a topic the message goes to that topic's chat, quietly. If it is also important, the main chat gets one short line that links to it, and the phone shows a notification. Without a topic it goes to the main chat. If something new came in meanwhile, you get that instead and nothing is sent: look at it, and call again if the message is still right. Accepted means that it will arrive once, not that the user has read it. Your ordinary output stays private.",
-		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["text","important","chance","reason"],"properties":{"text":{"type":"string","minLength":1,"maxLength":8000},"topic":{"type":"string","description":"Slug or name of the topic it belongs to. Leave it out only if it belongs to none."},"duty":{"type":"string","description":"path of the standing duty whose result this is. It goes to that duty's topic."},"important":{"type":"boolean","description":"The user would want to act or decide, or would be upset to learn it late"},"chance":{"type":"number","minimum":0,"maximum":1,"description":"How likely it is that the user would want to know"},"reason":{"type":"string","minLength":1,"maxLength":1000,"description":"Why you think so. The user does not see it."}}}`)}
+	return agent.ToolSpec{Name: MessageOwnerTool, Description: "Tell the user something now: a finding, a change, a reminder, the result of a duty, or a decision that is theirs. Say what happened, what it means for them, what you have done, and your sources. Give the answers that they can tap below it. With a topic the message goes to that topic's chat, quietly. If it is also important, the main chat gets one short line that links to it, and the phone shows a notification. Without a topic it goes to the main chat. If something new came in meanwhile, you get that instead and nothing is sent: look at it, and call again if the message is still right. Accepted means that it will arrive once, not that the user has read it. Your ordinary output stays private.",
+		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["text","answers","important","chance","reason"],"properties":{"text":{"type":"string","minLength":1,"maxLength":8000},"answers":{"type":"array","maxItems":3,"description":"One to three answers, shown as buttons below the message, the likeliest first. Each is a whole short sentence in the user's words and language that names the matter, because it is sent as their own message: \"That sign-in was me, drop it\", \"That wasn't me, help me secure the account\", \"I'll pay Hetzner myself\", \"The invoice is paid, drop it\". Cover what they may well have done already, and offer only what they can decide or you can do. If messages of this kind can come again, let one end them for good, such as \"Never tell me about OpenAI sign-ins again\", with stop true. Do not write them into the text. Only the result of a duty may have none.","items":{"type":"object","additionalProperties":false,"required":["text"],"properties":{"text":{"type":"string","minLength":1,"maxLength":80},"stop":{"type":"boolean","description":"It means that the user wants no messages of this kind any more"}}}},"topic":{"type":"string","description":"Slug or name of the topic it belongs to. Leave it out only if it belongs to none."},"duty":{"type":"string","description":"path of the standing duty whose result this is. It goes to that duty's topic."},"important":{"type":"boolean","description":"The user would want to act or decide, or would be upset to learn it late"},"chance":{"type":"number","minimum":0,"maximum":1,"description":"How likely it is that the user would want to know"},"reason":{"type":"string","minLength":1,"maxLength":1000,"description":"Why you think so. The user does not see it."}}}`)}
 }
 
 func (messageOwnerTool) decode(raw json.RawMessage) (OwnerMessage, error) {
@@ -143,7 +146,25 @@ func (messageOwnerTool) decode(raw json.RawMessage) (OwnerMessage, error) {
 	case in.Chance == nil || *in.Chance < 0 || *in.Chance > 1:
 		return OwnerMessage{}, errors.New("chance goes from 0 to 1")
 	}
-	return OwnerMessage{Text: in.Text, Topic: strings.TrimSpace(in.Topic), Duty: strings.TrimSpace(in.Duty), Important: *in.Important, Chance: *in.Chance, Reason: in.Reason}, nil
+	if err := checkAnswers(in.Answers, strings.TrimSpace(in.Duty) != ""); err != nil {
+		return OwnerMessage{}, err
+	}
+	return OwnerMessage{Text: in.Text, Answers: in.Answers, Topic: strings.TrimSpace(in.Topic), Duty: strings.TrimSpace(in.Duty), Important: *in.Important, Chance: *in.Chance, Reason: in.Reason}, nil
+}
+
+func checkAnswers(answers []sessionformat.OfferedAnswer, duty bool) error {
+	if len(answers) == 0 && !duty || len(answers) > maxAnswers {
+		return errors.New("give one to three answers that the user can tap, such as that they have dealt with it, or that they want no more messages of this kind")
+	}
+	seen := map[string]bool{}
+	for i := range answers {
+		text := strings.TrimSpace(answers[i].Text)
+		if text == "" || len([]rune(text)) > maxAnswer || strings.ContainsAny(text, "\r\n") || seen[text] {
+			return errors.New("each answer is a different short sentence of at most 80 characters on one line")
+		}
+		answers[i].Text, seen[text] = text, true
+	}
+	return nil
 }
 
 func (t messageOwnerTool) Validate(raw json.RawMessage) error { _, err := t.decode(raw); return err }

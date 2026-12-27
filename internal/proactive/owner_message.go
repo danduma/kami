@@ -25,6 +25,8 @@ type OwnerMessage struct {
 	Important bool    `json:"important"`
 	Chance    float64 `json:"chance"` // that the owner would want to know
 	Reason    string  `json:"reason"`
+	// Answers are what the owner can tap below the message.
+	Answers []sessionformat.OfferedAnswer `json:"answers,omitempty"`
 
 	// The Host sets the rest. Chat is where the message itself goes, and empty for the main
 	// chat. An important one gets a line in the main chat afterwards, linked to Reply.
@@ -74,6 +76,8 @@ const (
 
 const (
 	maxOwnerMessage = 8000
+	maxAnswers      = 3
+	maxAnswer       = 80 // characters
 	// SentKept is how many of its last messages the background Agent is reminded of.
 	SentKept = 30
 )

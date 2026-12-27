@@ -246,7 +246,7 @@ def test_three_ignored_or_dismissed_messages_of_a_kind_become_one_rule(host, mod
         if len(ignored) < 3 or "NO-FARES" in told(asked) or NEWS in json.dumps(asked.body, ensure_ascii=False):
             return again
         sources = ", ".join(f"{s['sessionId']}#{s['seq']}" for row in ignored.values() for s in row["sources"])
-        return [again, rule("me", f"NO-FARES, inferred from {sources}."), Call("message_owner", {"text": NEWS, "important": True, "chance": 0.9, "reason": "They asked for it"})]
+        return [again, rule("me", f"NO-FARES, inferred from {sources}."), Call("message_owner", {"text": NEWS, "answers": [{"text": "I have seen it, drop it"}], "important": True, "chance": 0.9, "reason": "They asked for it"})]
 
     model.chat, model.background = chat, background
     chat_id = host.new_chat()

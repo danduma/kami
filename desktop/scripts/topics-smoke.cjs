@@ -177,7 +177,7 @@ async function journey(browser, program, work, width, shots) {
 
     // In the main chat an important message comes in. Its own text is in the topic.
     await go('Kami'); await page.waitForTimeout(500)
-    script.news = { topic: 'travel-2', text: NEWS, important: true, chance: 0.9, reason: 'They fly on Friday' }
+    script.news = { topic: 'travel-2', text: NEWS, answers: [{ text: 'I have seen it, drop it' }], important: true, chance: 0.9, reason: 'They fly on Friday' }
     await host.api('PUT', '/v1/settings/proactive', { enabled: true })
     await page.getByText('Your Friday flight is cancelled.').waitFor(); await host.idle()
     await chats(); await settled(async () => await unread('Travel') > 0, 'the topic has something new')
