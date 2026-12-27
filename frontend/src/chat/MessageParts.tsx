@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Check, Copy, Info, MessageSquareHeart, PencilLine, Reply, SmilePlus, X } from 'lucide-react'
+import { ArrowUpRight, Check, Copy, Hash, Info, MessageSquareHeart, PencilLine, Reply, SmilePlus, X } from 'lucide-react'
 import { useChief } from '../bots/chief'
 import { useLocale } from '../locale'
 import { copyMarkdown } from './MarkdownText'
@@ -28,10 +28,10 @@ export type MessageCalls = {
   rate: (messageId: string) => void
 }
 
-/** Leads to the chat with the whole result. The Host sets it, so it does not depend on Kami's words. */
+/** Names the chat with the whole result over the message, and leads there. The Host sets it, so it does not depend on Kami's words. */
 export function MessageLink({ link, open }: { link: Link; open: MessageCalls['open'] }) {
   const { language } = useLocale()
-  return <button type="button" className="message-link" title={link.title} onClick={() => open(link)}><span>{changeText(language, 'link', link.title)}</span><ArrowRight size={15} aria-hidden="true" /></button>
+  return <button type="button" className="message-topic" aria-label={changeText(language, 'link', link.title)} title={changeText(language, 'link', link.title)} onClick={() => open(link)}>{link.topic && <Hash size={12} aria-hidden="true" />}<span>{link.title}</span><ArrowUpRight size={14} aria-hidden="true" /></button>
 }
 
 /** Says that an answer was corrected later, and leads there, so that nobody acts on the old text. */

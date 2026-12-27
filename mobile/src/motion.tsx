@@ -44,10 +44,11 @@ export function Nudge({ on, side, children }: { on: boolean; side: 'left' | 'rig
   return <Glow.Provider value={on ? glow : undefined}><Animated.View style={{ transform: [{ scale: size }], transformOrigin: side + ' center' }}>{children}</Animated.View></Glow.Provider>
 }
 
-/** The tint of a bubble. It is the first thing in the bubble, so that it lies behind the words. */
-export function BubbleGlow({ shape }: { shape: ViewStyle }) {
+export const glowColour = 'rgba(139,92,246,0.24)'
+/** The tint of a bubble. It is the first thing in the bubble, so that it lies behind the words. A shape that is no box is drawn by its `children`. */
+export function BubbleGlow({ shape, children }: { shape?: ViewStyle; children?: ReactNode }) {
   const glow = useContext(Glow)
-  return glow ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: shape.borderRadius, borderBottomRightRadius: shape.borderBottomRightRadius, borderBottomLeftRadius: shape.borderBottomLeftRadius, backgroundColor: 'rgba(139,92,246,0.24)', opacity: glow }]} /> : null
+  return glow ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, shape && { borderRadius: shape.borderRadius, borderTopLeftRadius: shape.borderTopLeftRadius, borderTopRightRadius: shape.borderTopRightRadius, borderBottomRightRadius: shape.borderBottomRightRadius, borderBottomLeftRadius: shape.borderBottomLeftRadius, backgroundColor: glowColour }, { opacity: glow }]}>{children}</Animated.View> : null
 }
 
 /** A value that springs to 1 while `on`, and back to 0. It starts where it belongs. */

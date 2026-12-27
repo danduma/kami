@@ -8,7 +8,7 @@ import { Appear, BubbleGlow, Fold, Nudge } from './motion'
 import { hasPanel } from './markdownSource'
 import { useMentionable } from './topics/DraftTags'
 import { quoteOf, type ChatMark, type MessageLink as Link, type MessageQuote, type OfferedReplies } from '../../frontend/src/chat/marks'
-import { MessageLink, Quote, Reaction, UpdatedLink, type MessageUpdate } from './MessageParts'
+import { LinkRoom, MessageLink, Quote, Reaction, UpdatedLink, type MessageUpdate } from './MessageParts'
 import { useRequestPlace } from './cards/requests'
 import { Replies } from './Replies'
 import { SwipeToReply } from './SwipeToReply'
@@ -32,11 +32,13 @@ export function MessageLayout({ user, wide, children }: { user?: boolean; wide?:
 type MessageContentProps = { api: Controller; fileBase?: string; id: string; message: Item; results: Transcript['toolResults']; openImage: (image: Preview) => void; inlineAnchors?: ReadonlySet<string>; renderInline?: (after: string) => ReactNode; onOpenApp: (id: string) => void
   /** Texts that fold away once they say nothing new, and whether they do now. */
   folds?: ReadonlyMap<string, boolean>
+  /** The topic that the message comes from. It stands over the message, as a tab if that begins with a bubble. */
+  topic?: { link: Link; open: (link: Link) => void }
   /** Stands at the end of the last bubble of Kami. */
   below?: ReactNode }
 
 /** `place` is the saved ID of a message. One that is still arriving has none, and nothing can be put on it. */
-type MessageViewProps = Omit<MessageContentProps, 'below'> & {
+type MessageViewProps = Omit<MessageContentProps, 'topic' | 'below'> & {
   /** Came while the chat was open. */
   fresh?: boolean
   /** The tasks that stand in the message, with spaces between them. */
@@ -61,10 +63,8 @@ export const MessageView = memo(function MessageView({ fresh, tasks, highlighted
   // Not one element for a screen reader, which would hide the links and buttons inside.
   return <SwipeToReply onLayout={placed} reply={place ? () => reply(message, place) : undefined}><Appear still={!fresh}><Pressable ref={!user && place ? view => frame(place, view) : undefined} accessible={false} onLongPress={open} style={{ gap: 6 }}>
     <Nudge on={!!highlighted} side={user ? 'right' : 'left'}>    <MessageLayout user={user} wide={user && message.blocks.some(block => block.type === 'text' && hasPanel(block.text))}>
-      <MessageContent {...props} folds={mark?.user ? undefined : props.folds} below={(mark?.link || offer) && <>
-        {mark?.link && <MessageLink link={mark.link} open={openLink} />}
-        {offer && <Replies offer={offer} disabled={busy} choose={text => choose(text, performance.now(), offer.apart && place ? quoteOf(message, place) : undefined)} />}
-      </>} />
+      <MessageContent {...props} folds={mark?.user ? undefined : props.folds} topic={mark?.link && { link: mark.link, open: openLink }}
+        below={offer && <Replies offer={offer} disabled={busy} choose={text => choose(text, performance.now(), offer.apart && place ? quoteOf(message, place) : undefined)} />} />
     </MessageLayout></Nudge>
     {mark?.updated && <UpdatedLink update={mark.updated} open={openUpdate} />}
     {(!!emoji || screenReader && open) && <View style={[styles.footer, user && { alignSelf: 'flex-end' }]}>
@@ -75,12 +75,12 @@ export const MessageView = memo(function MessageView({ fresh, tasks, highlighted
 })
 
 /** What Kami says stands in bubbles. Cards, media and tools have a look of their own and stand between them. */
-function MessageContent({ api, id, message, results, openImage, onOpenApp, inlineAnchors, renderInline, folds, fileBase, below }: MessageContentProps) {
+function MessageContent({ api, id, message, results, openImage, onOpenApp, inlineAnchors, renderInline, folds, fileBase, topic, below }: MessageContentProps) {
   const { t } = useLocale()
   const parts: ReactNode[] = [], kami = message.role === 'assistant'
-  let said: ReactNode[] = [], first = '', wide = false, folded = false
+  let said: ReactNode[] = [], first = '', wide = false, folded = false, tabbed = false
   const say = (key: string, node: ReactNode) => { if (!said.length) first = key; said.push(<View key={key}>{node}</View>) }
-  const flush = () => { if (said.length) parts.push(<Fold key={'said-' + first} folded={folded} gap={styles.content.gap} style={[styles.assistantBubble, wide && { width: styles.assistantBubble.maxWidth }]}><BubbleGlow shape={styles.assistantBubble} />{said}</Fold>); said = []; wide = folded = false }
+  const flush = () => { const tab = topic && !parts.some(Boolean); if (said.length) { tabbed ||= !!tab; parts.push(<Fold key={'said-' + first} folded={folded} gap={styles.content.gap} style={[styles.assistantBubble, wide && { width: styles.assistantBubble.maxWidth }, tab && styles.tabbed]}><BubbleGlow shape={tab ? { ...styles.assistantBubble, ...styles.tabbed } : styles.assistantBubble} />{tab && <LinkRoom link={topic.link} />}{said}</Fold>) } said = []; wide = folded = false }
   const quote = message.replyTo && <Quote key="quote" quote={message.replyTo} />
   if (quote && kami) say('quote', quote)
   else parts.push(quote)
@@ -98,7 +98,7 @@ function MessageContent({ api, id, message, results, openImage, onOpenApp, inlin
   }
   if (below) say('below', <View style={styles.below}>{below}</View>)
   flush()
-  return <>{parts}</>
+  return <>{topic && <MessageLink key="link" tab={tabbed} link={topic.link} open={topic.open} />}{parts}</>
 
   function show(block: DisplayBlock) {
     if (block.type === 'app') return <AppCard key={block.id} app={block.app} place={id + '/' + block.id} onOpen={onOpenApp} />
@@ -128,6 +128,7 @@ const styles = StyleSheet.create({
   content: { flexShrink: 1, minWidth: 0, gap: 8 },
   bubble: { maxWidth: '83%', borderRadius: 20, backgroundColor: userBubble, paddingHorizontal: 15, paddingVertical: 10 },
   assistantBubble: { ...chatCardSurface, alignSelf: 'flex-start', maxWidth: '90%', paddingHorizontal: 15, paddingVertical: 10, gap: 12 },
+  tabbed: { borderTopLeftRadius: 0 },
   inline: { gap: 8 },
   below: { gap: 10, paddingBottom: 5 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 6 },

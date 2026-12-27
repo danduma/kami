@@ -35,6 +35,13 @@
 .chat-options-panel .model-picker-label, .chat-options-panel .permission-trigger > span { flex: 1; max-width: 240px; text-align: left; }
 @media (hover: none) { .message-actions { opacity: 1; } .message-actions button { min-width: 40px; height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .message-actions { transition: none; } }
+/* The topic that a message comes from. */
+.message-topic { position: relative; display: inline-flex; align-items: center; gap: 3px; max-width: 75%; margin-bottom: 3px; padding: 2px 0; color: var(--accent); font-size: 12px; font-weight: 500; line-height: 18px; }
+.message-topic::after { content: ''; position: absolute; inset: -11px -10px; }
+.message-topic > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.message-topic > svg { flex: none; }
+.message-topic > svg:last-child { transition: transform 160ms var(--ease); }
+.message-topic:hover > svg:last-child { transform: translate(1.5px,-1.5px); }
 /* Points at a message once: it swells a little, and takes a tint for a moment. */
 .message:focus { outline: none; }
 .linked-message > .message-blocks { animation: message-glow 1.3s 180ms ease-in-out, message-nudge 520ms 180ms var(--ease); transform-origin: left center; }

@@ -17,7 +17,7 @@ async function main() {
   const work = await fs.mkdtemp(path.join(os.homedir(), '.kami-messenger-journey-')), shots = process.argv[2]
   const calls = [], problems = [], events = [], streams = new Set()
   let seq = 0, browser, server, refuse = false, feedback = []
-  const marks = { ask: { kami: '🎉' } }
+  const marks = { ask: { kami: '🎉' }, first: { link: { topic: 'sport', title: 'Sport', sessionId: chat, seq: 0 } } }
   const tell = (type, data) => streams.forEach(stream => stream.write('event: host\ndata: ' + JSON.stringify({ sessionId: chat, type, data }) + '\n\n'))
   const add = (type, data) => { const event = { seq: ++seq, time: Date.now(), type, data }; events.push(event); tell('session', event) }
   const mark = (id, change) => { marks[id] = { ...marks[id], ...change }; tell('chat.marks', { marks: { [id]: marks[id] }, throughSeq: seq }) }
@@ -90,6 +90,11 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><div classNam
     await page.locator('[data-place="ask"] .message-reaction', { hasText: '🎉' }).waitFor()
     await reply.getByText('How do we celebrate?').waitFor()
     assert.doesNotMatch(await page.locator('.transcript').innerText(), /Search|calendar/i)
+
+    // The topic that the message comes from stands over its words, and says where it leads.
+    const topic = button('See in Sport', reply); await topic.waitFor()
+    assert.equal(await topic.innerText(), 'Sport')
+    assert.ok((await topic.boundingBox()).y < (await reply.getByText('How do we celebrate?').boundingBox()).y)
 
     // The message box: attach, text and microphone. Send comes with the first word.
     assert.ok(await button('Dictate').isVisible())

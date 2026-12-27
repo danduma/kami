@@ -31,8 +31,8 @@ export const MessageBubble=memo(function MessageBubble({place,mark,offer,busy,ca
  const quiet=assistant&&!!folds&&message.blocks.every(block=>block.type==='tool'||folds.get(block.id))
  return <article className={'message '+(assistant?'assistant-message':'user-message')+(quiet?' quiet':'')} aria-label={assistant?called:undefined} data-message={message.id} data-place={place} data-turn={message.turn}>
  {replyTo&&<Quote quote={replyTo} onShow={()=>calls.show(replyTo.messageId)}/>}
- <MessageContent {...props} folds={folds}/>
  {mark?.link&&<MessageLink link={mark.link} open={calls.open}/>}
+ <MessageContent {...props} folds={folds}/>
  {mark?.updated&&<UpdatedLink update={mark.updated} open={calls.update}/>}
  {offer&&<OfferButtons offer={offer} busy={busy} choose={(text,tapped)=>calls.choose(text,tapped,offer.apart&&place?quoteOf(message,place):undefined)}/>}
  {place&&!quiet&&<MessageFooter message={message} place={place} mark={mark} calls={calls}/>}</article>

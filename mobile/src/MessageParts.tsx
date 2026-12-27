@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
-import { ArrowRight, Copy, Info, MessageSquareHeart, PencilLine, Reply, X } from 'lucide-react-native'
+import { ArrowUpRight, Copy, Hash, Info, MessageSquareHeart, PencilLine, Reply, X } from 'lucide-react-native'
+import Svg, { Path } from 'react-native-svg'
 import { copiedText, quickReactions, type ChatMark, type MessageLink as Link, type MessageQuote } from '../../frontend/src/chat/marks'
 import { plainText } from '../../frontend/src/chat/plainText'
 import { changeText } from '../../frontend/src/apps/changeText'
 import type { Message } from '../../frontend/src/chat/transcript'
 import { useChief } from './Bit'
+import { chatCardSurface } from './chatAppearance'
+import { BubbleGlow, glowColour } from './motion'
 import { useLocale } from './locale'
 import { updatedText } from './topics/updatedText'
 import { edge, Hint, IconButton, ink, muted, s, Sheet, SheetScroll, userBubble } from './ui'
@@ -24,11 +27,26 @@ export function Quote({ quote, onRemove }: { quote: MessageQuote; onRemove?: () 
   </View>
 }
 
-/** Leads to the chat with the whole result. The Host sets it, so it does not depend on Kami's words. */
-export function MessageLink({ link, open }: { link: Link; open: (link: Link) => void }) {
+// The inner curve between the tab and the upper edge of its bubble. It begins one point inside the tab, so that no seam shows.
+const curve = 'M0 0V12H13A12 12 0 0 1 1 0Z'
+const Curve = ({ colour }: { colour: string }) => <Svg width={13} height={12}><Path d={curve} fill={colour} /></Svg>
+
+const LinkWords = ({ link }: { link: Link }) => <>{!!link.topic && <Hash size={12} color={topicColour} strokeWidth={2.2} />}<Text numberOfLines={1} style={styles.linkText}>{link.title}</Text><ArrowUpRight size={14} color={topicColour} strokeWidth={2.2} /></>
+
+/** Keeps a bubble wide enough for the tab on it, also when it says only a word. */
+export const LinkRoom = ({ link }: { link: Link }) => <View style={[styles.linkWords, styles.linkRoom]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><LinkWords link={link} /></View>
+
+/** Names the chat with the whole result, and leads there. The Host sets it, so it does not depend on Kami's words.
+ *  It is a tab on the bubble below it, or stands alone above a card. */
+export function MessageLink({ link, tab, open }: { link: Link; tab: boolean; open: (link: Link) => void }) {
   const { language } = useLocale()
-  return <Pressable accessibilityRole="button" onPress={() => open(link)} style={({ pressed }) => [styles.link, pressed && s.pressed]}>
-    <Text numberOfLines={1} style={styles.linkText}>{changeText(language, 'link', link.title)}</Text><ArrowRight size={16} color={ink} />
+  return <Pressable testID="message-link" accessibilityRole="button" accessibilityLabel={changeText(language, 'link', link.title)} hitSlop={{ top: 14, bottom: 4, right: 20 }} onPress={() => open(link)}
+    style={[styles.link, tab ? styles.linkTab : styles.linkAlone]}>
+    {({ pressed }) => <>
+      <BubbleGlow shape={tab ? styles.linkTab : styles.linkAlone} />
+      <View style={[styles.linkWords, pressed && s.pressed]}><LinkWords link={link} /></View>
+      {tab && <View pointerEvents="none" style={styles.linkCurve}><Curve colour="#e9ebeb" /><BubbleGlow><Curve colour={glowColour} /></BubbleGlow></View>}
+    </>}
   </Pressable>
 }
 
@@ -78,10 +96,18 @@ export function useScreenReader() {
   return on
 }
 
+const topicColour = '#6b3fc9'
 const styles = StyleSheet.create({
   quote: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 10, borderLeftWidth: 3, borderLeftColor: '#c3c7ce' },
-  link: { alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: edge, backgroundColor: '#fff' },
-  linkText: { flexShrink: 1, color: ink, fontSize: 15 },
+  link: { alignSelf: 'flex-start', maxWidth: '75%', height: 27, justifyContent: 'center', paddingLeft: 14, paddingRight: 10, backgroundColor: chatCardSurface.backgroundColor },
+  // The gap of the message is taken back, so that the tab and its bubble are one shape.
+  linkTab: { borderTopLeftRadius: 15, borderTopRightRadius: 13, marginBottom: -8 },
+  linkAlone: { borderRadius: 14 },
+  linkCurve: { position: 'absolute', right: -12, bottom: 0, width: 13, height: 12 },
+  linkWords: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  // The curve and the round corner stand to the right of the tab; the gap of the bubble is taken back.
+  linkRoom: { height: 0, overflow: 'hidden', paddingRight: 26, marginBottom: -12 },
+  linkText: { flexShrink: 1, color: topicColour, fontSize: 13, lineHeight: 18, fontWeight: '500' },
   updated: { alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 12 },
   updatedText: { color: muted, fontSize: 14, textDecorationLine: 'underline' },
   author: { color: ink, fontSize: 13, fontWeight: '600' },
