@@ -62,6 +62,7 @@ async function run() {
   const motion = (await adb('shell', 'settings', 'get', 'global', 'transition_animation_scale')).trim()
   try {
     await adb('shell', 'settings', 'put', 'global', 'transition_animation_scale', '0')
+    await adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP'); await adb('shell', 'wm', 'dismiss-keyguard')
     await adb('reverse', 'tcp:' + port, 'tcp:' + new URL(kami.origin).port)
     await adb('shell', 'am', 'force-stop', app)
     await adb('shell', 'pm', 'grant', app, 'android.permission.POST_NOTIFICATIONS').catch(() => {}) // Older phones do not ask.
@@ -77,8 +78,12 @@ async function run() {
 
     await screenshot('phone-one'); await tap('account-button'); await tap('Add account')
     await find('Back'); await screenshot('phone-add')
-    await type('Account', 'work'); await type('Password', 'synthetic-password'); await adb('shell', 'input', 'keyevent', '66')
+    await tap('Create an account')
+    await type('Account', 'work'); await type('Password', 'synthetic-password'); await adb('shell', 'input', 'keyevent', '4'); await wait(600)
+    await tap('Business'); await find(/^In a business account/); await screenshot('phone-kind'); await tap('Create account')
     await find('workspace-menu-button'); await screenshot('phone-chat')
+    for (let tries = 0; kami.hosts.work.kind !== 'business'; tries++) { assert.ok(tries < 20, 'the kind was not saved'); await wait(250) }
+    assert.equal(kami.hosts.daily.kind, undefined)
     assert.match((await drawer())['content-desc'], /^work/); await find('Invoice notes')
     await tap('account-button'); await find('daily'); await screenshot('phone-accounts')
     console.log('two accounts are signed in')
@@ -99,6 +104,12 @@ async function run() {
     for (const name of ['daily', 'work']) {
       if (name === 'work') assert.match((await drawer())['content-desc'], /^work/, 'the other account stays signed in')
       await tap('Settings')
+      if (name === 'work') {
+        for (let tries = 0; !(await nodes()).some(node => names(node).includes('Personal or business') && Number(node.bounds.match(/\d+/g)[3]) < 1850); tries++) { assert.ok(tries < 12); await adb('shell', 'input', 'swipe', '500', '1500', '500', '700', '300'); await wait(500) }
+        await tap('Personal or business'); await tap('Personal')
+        for (let tries = 0; kami.hosts.work.kind !== 'personal'; tries++) { assert.ok(tries < 20, 'the kind was not changed'); await wait(250) }
+        await screenshot('phone-kind-settings'); await adb('shell', 'input', 'keyevent', '4'); await wait(800)
+      }
       for (let tries = 0; !(await nodes()).some(node => names(node).includes('Sign out')); tries++) { assert.ok(tries < 12); await adb('shell', 'input', 'swipe', '500', '1500', '500', '500', '200'); await wait(500) }
       await tap('Sign out')
     }
