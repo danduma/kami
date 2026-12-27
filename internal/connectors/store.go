@@ -22,6 +22,10 @@ import (
 
 const schema = `
 CREATE TABLE IF NOT EXISTS connections (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS website_keys (id TEXT PRIMARY KEY, sealed BLOB NOT NULL);
+CREATE TRIGGER IF NOT EXISTS forget_website AFTER DELETE ON connections BEGIN
+ DELETE FROM website_keys WHERE id=old.id;
+END;
 CREATE TABLE IF NOT EXISTS syncs (
 	connection TEXT NOT NULL, source TEXT NOT NULL, finished INTEGER NOT NULL DEFAULT 0, run INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '',
 	PRIMARY KEY (connection, source));

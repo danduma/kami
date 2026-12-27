@@ -115,6 +115,9 @@ func (s *Service) sendHeld(ctx context.Context, r approvals.Request) (string, er
 	if err != nil {
 		return "", err
 	}
+	if c.Method == website {
+		return s.callWebsite(ctx, c, held.Request)
+	}
 	client, err := s.client(c)
 	if err != nil {
 		return "", notMade(err)

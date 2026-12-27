@@ -252,6 +252,9 @@ func (s *Service) Close() error {
 }
 
 func (s *Service) start(c Connection) error {
+	if c.Method == website {
+		return nil
+	}
 	l := &live{}
 	l.ctx, l.cancel = context.WithCancel(s.ctx)
 	if c.Method == App {
@@ -864,6 +867,9 @@ func (s *Service) Update(ctx context.Context, id string, in Input) (Connection, 
 	if err != nil {
 		return old, err
 	}
+	if old.Method == website && (len(in.Values) > 0 || in.Name != nil) {
+		return old, ErrInvalid
+	}
 	service, _ := accounts.Find(old.Service)
 	next := old
 	next.Values = map[string]string{}
@@ -964,8 +970,10 @@ func (s *Service) Remove(ctx context.Context, id string) error {
 			return err
 		}
 	}
-	if err := s.options.Credentials.DeleteRecord(ctx, record(id)); err != nil {
-		return err
+	if c.Method != website {
+		if err := s.options.Credentials.DeleteRecord(ctx, record(id)); err != nil {
+			return err
+		}
 	}
 	if err := s.withdraw(id, "The connection was removed."); err != nil {
 		return err

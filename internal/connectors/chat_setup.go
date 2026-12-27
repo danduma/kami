@@ -128,6 +128,17 @@ func (s *Service) CheckChat(ctx context.Context, session, call string, in ChatCh
 			return ChatFlow{}, err
 		}
 		if p.ConnectionID == "" {
+			if accounts.Website(p.Service) {
+				c, err := s.addWebsite(p.Service, in.Values)
+				if err != nil {
+					return ChatFlow{}, err
+				}
+				p.ConnectionID = c.ID
+				if err = s.advanceChat(&p); err != nil {
+					return ChatFlow{}, err
+				}
+				return s.chatView(p)
+			}
 			add := Input{Service: p.Service, Method: App, Values: in.Values}
 			if len(p.parts) > 0 {
 				// The sign-in asks for reading only, unless the card asks for changes.

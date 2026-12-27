@@ -74,6 +74,34 @@ server you entered. Commands and other tools never get it.
 Of a message larger than 20 MB, Kami reads the first 20 MB. Attachments are listed
 by name.
 
+## Custom websites
+
+Ask Kami in chat to use a website’s JSON API. If it uses a Bearer token or
+X-API-Key, Kami can show a **Connect** card. Check the exact API domain against
+the provider’s documentation. Select the header the provider requires and
+paste a dedicated, limited key into the sheet. Use a secure connection to Kami.
+**Add** saves the key and resumes the task. The first request tests whether
+the site accepts the key. To replace it, remove the connection in Settings
+and ask Kami to connect again. Revoke the old key at the provider too.
+
+The Host signs requests to that exact public HTTPS domain. It follows no
+redirects. GET and HEAD count as reads. Other methods require approval by
+default. Use a provider-issued read-only key if changes must be impossible.
+Custom connections have no shell export, file transfers or searchable copy.
+
+The model gets a connection ID and JSON results. The Host withholds responses
+that echo the key directly and drops headers and error bodies. A site receives
+the key and can encode it or leak it elsewhere. Only connect trusted sites.
+
+The Host encrypts custom keys with AES-256-GCM in the connector database.
+For a separate key store, set `KAMI_CONNECTOR_KEY_FILE` on the Host **before
+first use** to a private, persistent file of 32 random bytes outside the data
+volume and agent workspaces. Otherwise Kami creates a mode-0600
+`.website-key.token` beside the database. A copy of both files permits decryption.
+Keep the key out of database backups and back it up separately. Losing or
+replacing the file requires reconnecting each website. Existing catalog
+credentials are unchanged.
+
 ## Access
 
 | Setting | Effect |

@@ -88,7 +88,7 @@ func (s *Service) chatRequest(ctx context.Context, session, call string) (ChatRe
 		return ChatRequest{}, err
 	}
 	service, ok := accounts.Find(request.Service)
-	if !ok || request.Continuation == "" {
+	if !ok && !accounts.Website(request.Service) || request.Continuation == "" {
 		return ChatRequest{}, ErrNotFound
 	}
 	// A model wrote these. What it got wrong must not break the card.
