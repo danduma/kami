@@ -8,12 +8,16 @@ import (
 	"kami/harness/agent"
 	"kami/harness/agentpreset"
 	"kami/harness/failure"
+	"kami/harness/memory"
 	"kami/harness/recall"
 )
 
 func (f NativeFactory) recallEngine(loop *agent.NativeLoop, id string) recall.Engine {
 	engine := recall.Engine{Folder: f.Memory, Calendar: f.MemoryCalendar, Scout: loop.ScoutRecall}
 	engine.AllowNote = func(path string) bool {
+		if f.MemoryShared && memory.OwnerOnly(path) {
+			return false
+		}
 		name := "memory:notes"
 		if strings.HasPrefix(path, "me/") {
 			name = "memory:user"

@@ -71,7 +71,7 @@ func (s *cliToolSource) scope(ctx context.Context, task cliagent.ToolSession) (c
 			}
 			selection = binding.Definition().Tools
 		} else {
-			selection = channelPresetDefinition(ch).Tools
+			selection = channelPresetDefinition(ch, s.channels.Business()).Tools
 		}
 	} else if s.background != nil && s.background(options.Parent) {
 		scope.Origin = s.mainOrigin()
@@ -143,8 +143,12 @@ func (s *cliToolSource) tools(ctx context.Context, task cliagent.ToolSession) ([
 		available = append(available, contributed...)
 	}
 	if s.memory != nil {
-		notes := tools.NativeMemory{Folder: s.memory, Source: func(context.Context) memory.Source {
-			return memory.Source{By: "cli/" + task.Session.Handle, Resource: "kami-session:" + task.Options.Parent, Calendar: s.calendar(scope)}
+		notes := tools.NativeMemory{Folder: s.memory, Shared: !scope.All, Source: func(context.Context) memory.Source {
+			source := memory.Source{By: "cli/" + task.Session.Handle, Resource: "kami-session:" + task.Options.Parent, Calendar: s.calendar(scope)}
+			if !scope.All && s.channels != nil {
+				source.Person = s.channels.Asking(task.Options.Channel)
+			}
+			return source
 		}}
 		if s.forget != nil {
 			notes.Forget = func(ctx context.Context, path string, phrases []string) (any, error) {

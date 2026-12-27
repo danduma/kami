@@ -48,10 +48,13 @@ func channelPreset(id string) string { return "channel-" + id }
 
 // channelPresetDefinition is the barrier between a group chat and the owner's
 // account. It lists what is allowed, so new tools stay out until granted.
-func channelPresetDefinition(ch channels.Channel) agentpreset.Definition {
+func channelPresetDefinition(ch channels.Channel, business bool) agentpreset.Definition {
 	sources := []agentpreset.SourceRef{"builtin:persona", "builtin:tools", "builtin:session-context", "builtin:time", "builtin:web_search", "builtin:web_fetch"}
 	if ch.Grants.Memory {
-		sources = append(sources, "builtin:memory", "builtin:session-search")
+		sources = append(sources, "builtin:memory")
+		if !business { // The owner's chats are not for the team. The channel tool has its own history.
+			sources = append(sources, "builtin:session-search")
+		}
 	}
 	if ch.Grants.Computer {
 		sources = append(sources, "builtin:files", "builtin:searchfiles", "builtin:shellexecute", "builtin:job_output", "builtin:job_list", "builtin:job_kill", "builtin:working-directory", "builtin:sandbox", "builtin:approval")
@@ -62,6 +65,9 @@ func channelPresetDefinition(ch channels.Channel) agentpreset.Definition {
 	allowed := agentpreset.Selection{AllowSources: &sources}
 	return agentpreset.Definition{ID: channelPreset(ch.ID), Name: "Channel", Description: "Internal agent of one channel", Tools: allowed, PromptSections: allowed, RuntimeSources: allowed, Skills: agentpreset.Selection{AllowNames: &[]string{}}, LocalTools: []string{}}
 }
+
+// businessAccount is for the owner's own chats with the Kami of a business.
+const businessAccount = `This is the account of a business. You also work in chats with its team, and there you use all notes except those in me/ and private/. So decide for each note who may know it. Put into private/ what is about pay, hiring, dismissals, somebody's health, and anything the user calls confidential. Put there too what the user says about a person in the team, except their job, duties and contact details, which belong in people/.`
 
 // channelHosts gives every channel an engine and a session log of its own, away
 // from the personal sessions that clients list.
@@ -103,7 +109,7 @@ func (h *channelHosts) Open(ctx context.Context, ch channels.Channel, ref *engin
 	h.mu.Lock()
 	if !ch.Owner {
 		// An existing session resolves the preset by name, so it must exist first.
-		definition := channelPresetDefinition(ch)
+		definition := channelPresetDefinition(ch, h.service.Business())
 		if err := h.presets.Replace(definition); errors.Is(err, agentpreset.ErrNotFound) {
 			_, err = h.presets.Register(definition)
 			if err != nil {
@@ -167,6 +173,11 @@ func (h *channelHosts) engine(id, workspace string) *nativehost.Engine {
 			if !ch.Grants.Memory {
 				r.Factory.Memory, r.Factory.SessionSearch, r.Factory.MemoryChanged = nil, nil, nil
 			}
+			if h.service.Business() {
+				r.Factory.SessionSearch = nil
+			}
+			r.Factory.MemoryShared = true
+			r.Factory.MemoryPerson = func() string { return h.service.Asking(id) }
 		}
 		r.Factory.LocalToolSource = func(context.Context, string) ([]agent.Tool, error) {
 			tools := local()

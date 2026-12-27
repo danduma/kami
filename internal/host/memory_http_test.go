@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -64,7 +65,7 @@ func TestMemoryPageKeepsBothVersionsOfANoteChangedTwice(t *testing.T) {
 	if code := call("DELETE", notePath(path)+"&revision="+first.Revision, nil, nil); code != 409 {
 		t.Fatalf("stale delete: %d", code)
 	}
-	if call("GET", notePath(path), nil, &now); now != saved {
+	if call("GET", notePath(path), nil, &now); !reflect.DeepEqual(now, saved) {
 		t.Fatalf("a refused change changed the note: %+v", now)
 	}
 	// What only Kami needs is still in the file.
@@ -179,5 +180,42 @@ func TestMemoryPageDeletesBesideAFileThatCannotBeRead(t *testing.T) {
 	}
 	if _, err := os.Stat(file); !os.IsNotExist(err) {
 		t.Fatalf("the note is still there: %v", err)
+	}
+}
+
+func TestTheOwnerMakesANotePrivateAndSharesItAgain(t *testing.T) {
+	folder, call := memoryPage(t)
+	savedNote(t, folder, memory.Note{Place: "people", Title: "Tom", Body: "Works in sales."})
+	if _, _, err := folder.Save(t.Context(), memory.Note{Path: "people/tom.md", Add: "On leave."}, memory.Source{By: "kami/test", Resource: "kami-session:y#1", Title: "Team", Person: "Bob Lee (telegram 2)", Shared: true}); err != nil {
+		t.Fatal(err)
+	}
+	set := func(path string, private bool, into any) int {
+		return call("PUT", memoryPath+"/private", map[string]any{"path": path, "private": private}, into)
+	}
+	var n memoryNote
+	if code := set("people/tom.md", true, &n); code != 200 || n.Path != "private/people/tom.md" || !n.Movable || len(n.Heard) != 1 || n.Heard[0].Person != "Bob Lee (telegram 2)" {
+		t.Fatalf("%d %+v", code, n)
+	}
+	if code := set("private/people/tom.md", true, &n); code != 200 || n.Path != "private/people/tom.md" {
+		t.Fatalf("a repeated request: %d %+v", code, n)
+	}
+	savedNote(t, folder, memory.Note{Place: "people", Title: "Tom", Body: "Another Tom."})
+	var problem map[string]string
+	if code := set("private/people/tom.md", false, &problem); code != 409 || problem["error"] != "note_exists" {
+		t.Fatalf("%d %v", code, problem)
+	}
+	if err := folder.Delete(t.Context(), "people/tom.md", ""); err != nil {
+		if now, readErr := folder.Read("people/tom.md"); readErr != nil || folder.Delete(t.Context(), now.Path, now.Revision) != nil {
+			t.Fatal(err, readErr)
+		}
+	}
+	if code := set("private/people/tom.md", false, &n); code != 200 || n.Path != "people/tom.md" {
+		t.Fatalf("%d %+v", code, n)
+	}
+	if code := set("me/core.md", true, &problem); code != 409 || problem["error"] != "note_fixed" {
+		t.Fatalf("%d %v", code, problem)
+	}
+	if code := set("people/nobody.md", true, &problem); code != 404 {
+		t.Fatalf("%d %v", code, problem)
 	}
 }

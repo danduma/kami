@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"kami/harness/agent"
+	"kami/harness/agentpreset"
 	"kami/harness/assembly"
 	"kami/harness/memory"
 	"kami/harness/session"
@@ -147,7 +148,8 @@ func TestChannelSessionsKeepTheOwnersAccountOutOfGroups(t *testing.T) {
 	presets := newHostPresetRegistry()
 	metadata := &sessionmeta.Store{Root: sessionmeta.Directory(root)}
 	accountMemory := memory.NewFolder(filepath.Join(root, "memory"))
-	for _, note := range []memory.Note{{Path: memory.CorePath, Body: "PRIVATE CORE FACT"}, {Path: "topics/health/topic.md", Type: "Topic", Title: "Health", Description: "PRIVATE TOPIC NOTE"}} {
+	for _, note := range []memory.Note{{Path: memory.CorePath, Body: "PRIVATE CORE FACT"}, {Path: "topics/health/topic.md", Type: "Topic", Title: "Health", Description: "PRIVATE TOPIC NOTE"},
+		{Path: "private/people/tom.md", Title: "SECRET TITLE", Body: "SECRET TEXT"}, {Path: "private/topics/pay/topic.md", Type: "Topic", Title: "SECRET TOPIC", Description: "SECRET LINE"}} {
 		if _, _, err := accountMemory.Save(t.Context(), note, memory.Source{By: "test"}); err != nil {
 			t.Fatal(err)
 		}
@@ -252,7 +254,7 @@ func TestChannelSessionsKeepTheOwnersAccountOutOfGroups(t *testing.T) {
 	if !slices.Equal(shared.tools, []string{"channel"}) {
 		t.Errorf("a new group can use %v", shared.tools)
 	}
-	if strings.Contains(shared.text, "PRIVATE") {
+	if strings.Contains(shared.text, "PRIVATE") || strings.Contains(shared.text, "SECRET") {
 		t.Error("the owner's notes reached a group")
 	}
 	for _, want := range []string{instructions, "Olive", "Gus"} {
@@ -320,11 +322,14 @@ func TestChannelSessionsKeepTheOwnersAccountOutOfGroups(t *testing.T) {
 		c := seen(said)
 		for what, has := range map[string]bool{
 			"the tool": slices.Contains(c.tools, "memory"), "the guidance": strings.Contains(c.text, "persistent memory across sessions"),
-			"the notes about the owner": strings.Contains(c.text, "PRIVATE CORE FACT"), "the other notes": strings.Contains(c.text, "PRIVATE TOPIC NOTE"),
+			"the other notes": strings.Contains(c.text, "PRIVATE TOPIC NOTE"),
 		} {
 			if has != grants.Memory {
 				t.Errorf("%+v: %s: %t", grants, what, has)
 			}
+		}
+		if strings.Contains(c.text, "PRIVATE CORE FACT") || strings.Contains(c.text, "SECRET") {
+			t.Errorf("%+v: what is the owner's alone reached the group", grants)
 		}
 		if slices.Contains(c.tools, "readfile") != grants.Computer || slices.Contains(c.tools, "mcp__drive__search") != (i&4 != 0) {
 			t.Errorf("%+v gave %v", grants, c.tools)
@@ -374,4 +379,17 @@ type channelTestTransport func(*http.Request) string
 
 func (f channelTestTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(f(r))), Request: r}, nil
+}
+
+func TestATeamNeverSearchesTheChatsOfABusinessOwner(t *testing.T) {
+	has := func(d agentpreset.Definition, name string) bool {
+		return d.Tools.Allows(name, agentpreset.BuiltinToolSource(name))
+	}
+	granted := channels.Channel{Grants: channels.Grants{Memory: true}}
+	if d := channelPresetDefinition(granted, true); !has(d, "memory") || has(d, "session_search") {
+		t.Error("a business group must have the notes and not the chats")
+	}
+	if d := channelPresetDefinition(granted, false); !has(d, "memory") || !has(d, "session_search") {
+		t.Error("a personal group keeps what its owner allowed")
+	}
 }

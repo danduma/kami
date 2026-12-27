@@ -111,7 +111,11 @@ type NativeFactory struct {
 	// MemoryCalendar is what this conversation may see of the owner's calendar.
 	MemoryCalendar memory.Calendar
 	// MemoryPlace names a conversation as the source of a note, such as "Main chat".
-	MemoryPlace   func(sessionID string) string
+	MemoryPlace func(sessionID string) string
+	// MemoryShared says that other people take part, so what is the owner's alone stays
+	// out. MemoryPerson names who has asked, if that was not the owner.
+	MemoryShared  bool
+	MemoryPerson  func() string
 	SessionSearch *sessionsearch.Index
 	// Forgotten is what the owner had Kami forget in any chat of this account.
 	Forgotten *sessionformat.ForgottenStore
@@ -311,7 +315,7 @@ func (f NativeFactory) publish(ctx context.Context, identity NativeRuntimeIdenti
 	}
 	toolset = append(toolset, resource.ExtraTools...)
 	if f.Memory != nil {
-		toolset = append(toolset, tools.NativeMemory{Folder: f.Memory, Changed: f.MemoryChanged, Source: f.memorySource(s), Forget: f.MemoryForget})
+		toolset = append(toolset, tools.NativeMemory{Folder: f.Memory, Shared: f.MemoryShared, Changed: f.MemoryChanged, Source: f.memorySource(s), Forget: f.MemoryForget})
 	}
 	if f.SessionSearch != nil {
 		toolset = append(toolset, tools.NativeSessionSearch{Index: f.SessionSearch, SessionID: identity.SessionID, TopicOf: func(id string) string { return f.recallTurn(context.Background(), id, recall.Turn{}).Topic }})

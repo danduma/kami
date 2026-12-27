@@ -213,3 +213,38 @@ func TestMemoryToolMergesNotesAndMovesAPart(t *testing.T) {
 		t.Error("a merge needs the other note")
 	}
 }
+
+func TestOtherPeopleSeeNothingOfWhatIsTheOwnersAlone(t *testing.T) {
+	tool, call, _ := memoryTool(t)
+	call(`{"action":"save","place":"private/people","title":"Tom","body":"Tom leaves in May."}`)
+	call(`{"action":"save","type":"Profile","title":"Hobbies","body":"The owner paints in May."}`)
+	call(`{"action":"save","place":"topics/work","title":"Fair","body":"The fair is in May."}`)
+	tool.Shared = true
+	run := func(arguments string) (string, error) { return tool.Execute(t.Context(), json.RawMessage(arguments)) }
+	out, err := run(`{"action":"search","query":"may"}`)
+	if err != nil || !strings.Contains(out, "topics/work/fair.md") || !strings.Contains(out, `"found":1`) {
+		t.Error(out, err)
+	}
+	var first string
+	for _, path := range []string{"private/people/tom.md", "private/people/nobody.md", "me/hobbies", "ME/core.md", "topics/../private/people/tom.md", tool.Folder.Root() + "/private/people/tom.md"} {
+		out, err := run(`{"action":"read","path":"` + path + `"}`)
+		if err == nil || out != "" {
+			t.Fatal(path, out)
+		}
+		// The answer does not tell whether there is such a note.
+		if first == "" {
+			first = err.Error()
+		} else if err.Error() != first {
+			t.Error(path, err)
+		}
+	}
+	if out, err := run(`{"action":"save","place":"people","title":"Tom","body":"Works in sales."}`); err != nil || strings.Contains(out, "private") {
+		t.Error(out, err)
+	}
+	if out, err := run(`{"action":"forget","phrases":["May"]}`); err == nil {
+		t.Error(out)
+	}
+	if out, err := run(`{"action":"read","path":"index.md"}`); err == nil {
+		t.Error(out)
+	}
+}

@@ -42,6 +42,9 @@ type Options struct {
 	// Approvals holds posts for the owner. Open registers what it needs there, so
 	// call its Start afterwards.
 	Approvals *approvals.Service
+	// Business tells whether the account is that of a business. Its groups may use the
+	// notes from the start.
+	Business func() bool
 	// CheckTopic says why a channel cannot be put in one of the owner's topics.
 	CheckTopic func(slug string) error
 	// ReadFile returns a file that the agent presented.
@@ -586,6 +589,9 @@ func (s *Service) ensure(c Connection, in Incoming, owner bool) (Channel, error)
 		if in.Chat.Private {
 			ch.Kind, ch.Status, ch.Reply, ch.Owner = private, Active, All, owner
 		}
+		if ch.Grants.Memory, err = s.startsWithMemory(ch, in.From.ID); err != nil {
+			return ch, err
+		}
 		return ch, saveChannel(s.store.db, ch)
 	}
 	if err != nil {
@@ -610,6 +616,58 @@ func (s *Service) ensure(c Connection, in Incoming, owner bool) (Channel, error)
 		})
 	}
 	return ch, nil
+}
+
+// Business tells whether the account is that of a business.
+func (s *Service) Business() bool {
+	return s != nil && s.options.Business != nil && s.options.Business()
+}
+
+// startsWithMemory decides whether a new chat may use the notes of a business. Anyone who
+// finds the bot can write to it privately, so there only people count whom the owner
+// already lets use them in a group.
+func (s *Service) startsWithMemory(ch Channel, person string) (bool, error) {
+	if !s.Business() || ch.Owner {
+		return false, nil
+	}
+	if ch.Kind == group {
+		return true, nil
+	}
+	channels, err := s.store.channels(ch.ConnectionID)
+	if err != nil {
+		return false, err
+	}
+	for _, other := range channels {
+		if other.Kind != group || !other.Grants.Memory || other.Status != Active {
+			continue
+		}
+		people, err := s.people(other.ID)
+		if err != nil {
+			return false, err
+		}
+		if slices.ContainsFunc(people, func(p Person) bool { return p.ID == person && !p.Bot }) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// KindChanged gives the chats that use the notes a new session, since what they may see
+// is different now.
+func (s *Service) KindChanged() error {
+	channels, err := s.store.channels("")
+	if err != nil {
+		return err
+	}
+	for _, ch := range channels {
+		if ch.Owner || !ch.Grants.Memory {
+			continue
+		}
+		if _, err := s.store.updateChannel(ch.ID, func(_ *sql.Tx, ch *Channel) error { ch.reset = true; return nil }); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Service) move(c Connection, from, to string) error {
@@ -720,6 +778,11 @@ func (s *Service) ask(c Connection, ch Channel) {
 	}
 	where := fmt.Sprintf("%q on %s", ch.Name, serviceName(c.Service))
 	question := "I was added to " + where + ". What do you want me to do there? For example: answer questions about a project, take notes, or just follow along. Until you tell me, I'll stay quiet there and only answer you."
+	about := ""
+	if ch.Grants.Memory {
+		question += "\n\nI'll use what I know about the business there, except your private notes. Is anyone in this group from outside? Then I won't."
+		about = " You will use your notes about the business there, except the private ones. Tell the user, and ask whether anyone in the group is from outside; if so, stop using them there with memory false."
+	}
 	target, err := s.ownerChat(c.ID)
 	if err == nil && target != nil {
 		_, err = s.store.updateChannel(ch.ID, func(tx *sql.Tx, ch *Channel) error {
@@ -731,7 +794,7 @@ func (s *Service) ask(c Connection, ch Channel) {
 		if s.options.NotifyMain == nil {
 			return
 		}
-		if err = s.options.NotifyMain(s.ctx, uuid.NewString(), "[Channels] "+c.Name+" was added to the group "+where+" (channel "+ch.ID+"), where other people take part, and has no instructions for it yet. Ask the user what they want you to do there. When they answer, save it with the channels tool."); err == nil {
+		if err = s.options.NotifyMain(s.ctx, uuid.NewString(), "[Channels] "+c.Name+" was added to the group "+where+" (channel "+ch.ID+"), where other people take part, and has no instructions for it yet. Ask the user what they want you to do there."+about+" When they answer, save it with the channels tool."); err == nil {
 			_, err = s.store.updateChannel(ch.ID, func(_ *sql.Tx, ch *Channel) error { ch.AskedAt = clock.Now().UTC(); return nil })
 		}
 	}

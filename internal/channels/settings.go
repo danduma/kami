@@ -216,11 +216,13 @@ type ChannelInput struct {
 	Reply        *string `json:"reply"`
 	Grants       *Grants `json:"grants"`
 	Topic        *string `json:"topic"` // Empty takes it out of its topic.
+
+	stopMemory bool // for the agent, which can only give access up
 }
 
 func (s *Service) UpdateChannel(id string, in ChannelInput) (Channel, error) {
 	return s.store.updateChannel(id, func(_ *sql.Tx, c *Channel) error {
-		if c.Owner && (in.Grants != nil || in.Reply != nil || in.Status != nil) {
+		if c.Owner && (in.Grants != nil || in.stopMemory || in.Reply != nil || in.Status != nil) {
 			return fmt.Errorf("%w: your own chat always has full access", ErrInvalid)
 		}
 		if in.Instructions != nil {
@@ -254,6 +256,9 @@ func (s *Service) UpdateChannel(id string, in ChannelInput) (Channel, error) {
 				}
 			}
 			c.Topic = *in.Topic
+		}
+		if in.stopMemory && c.Grants.Memory {
+			c.Grants.Memory, c.reset = false, true
 		}
 		if in.Grants != nil {
 			next := *in.Grants

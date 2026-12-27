@@ -26,6 +26,11 @@ work belongs to travel.
 | `topics/<topic>/preferences.md` | What to do and what not to do in this topic |
 | `topics/<topic>/duties/<subject>.md` | What Kami does there without being asked each time |
 | `topics/<topic>/<subject>.md` | Everything else about it |
+| `private/<place above>/<subject>.md` | What only the owner may know: pay, hiring, dismissals, somebody's health, and all they call confidential |
+
+Kami never sees `me/` and `private/` in a chat where other people take part. Every other note can be used
+there if the owner lets that chat use the memory. So nothing private belongs in those, not even a link to
+a private note.
 
 Once a day, if notes have changed, Kami puts them in order: it files loose notes, merges duplicates, marks past
 commitments as done, keeps `me/core.md` short and writes the `topic.md` of changed topics anew. It drops no fact.

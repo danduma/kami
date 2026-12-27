@@ -113,8 +113,8 @@ func TestTopicToolPreservesToolAndChannelGrants(t *testing.T) {
 	for _, selection := range []agentpreset.Selection{
 		{DenyNames: []string{"topics"}},
 		{DenySources: []agentpreset.SourceRef{"builtin:topics"}},
-		channelPresetDefinition(channels.Channel{}).Tools,
-		channelPresetDefinition(channels.Channel{Grants: channels.Grants{Memory: true}}).Tools,
+		channelPresetDefinition(channels.Channel{}, false).Tools,
+		channelPresetDefinition(channels.Channel{Grants: channels.Grants{Memory: true}}, false).Tools,
 	} {
 		if got := topicTools(service, nil, selection); len(got) != 0 {
 			t.Fatal("topics exceeded the selection", got)

@@ -101,7 +101,7 @@ func (m *Manager) HandlerWithWeb(web WebOptions) http.Handler {
 			isSession = isSession || r.URL.Path == path || strings.HasPrefix(r.URL.Path, path+"/")
 		}
 		isPlugins := r.URL.Path == plugin.SettingsPath || strings.HasPrefix(r.URL.Path, plugin.SettingsPath+"/")
-		isSettings := isPlugins || r.URL.Path == settingsPath || strings.HasPrefix(r.URL.Path, settingsPath+"/") || r.URL.Path == webSearchSettingsPath || r.URL.Path == imageSettingsPath || r.URL.Path == proactive.SettingsPath
+		isSettings := isPlugins || r.URL.Path == settingsPath || strings.HasPrefix(r.URL.Path, settingsPath+"/") || r.URL.Path == webSearchSettingsPath || r.URL.Path == imageSettingsPath || r.URL.Path == accountSettingsPath || r.URL.Path == proactive.SettingsPath
 		if !isHost && !isSession && !isSettings && r.URL.Path != "/v1/clients" {
 			http.NotFound(w, r)
 			return

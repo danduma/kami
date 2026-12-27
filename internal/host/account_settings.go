@@ -101,6 +101,9 @@ func (h *hostAccountHTTP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/v1/settings/image-generation":
 		h.store.ProviderHTTP(w, r, true, func() error { return h.applyProvider(true) })
 		return
+	case path == "/v1/settings/account":
+		h.store.KindHTTP(w, r)
+		return
 	case path == "/v1/settings/proactive":
 		h.proactiveHTTP(w, r)
 		return

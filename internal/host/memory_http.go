@@ -29,21 +29,27 @@ type memoryRow struct {
 	Fixed bool `json:"fixed,omitempty"`
 	// Broken is a file whose front matter cannot be read. Its text is the whole file.
 	Broken bool `json:"broken,omitempty"`
+	// Movable notes can be made private, or be taken out of there.
+	Movable bool `json:"movable,omitempty"`
 }
 
 type memoryNote struct {
 	memoryRow
 	Text string `json:"text"`
+	// Heard is what other people have said of it.
+	Heard []memory.Heard `json:"heardFrom,omitempty"`
 }
 
 func rowOfNote(n memory.Note) memoryRow {
-	return memoryRow{n.Path, n.Title, n.Type, n.Description, n.State, n.Starts, n.Ends, n.Revision, memory.Fixed(n.Path), n.Broken}
+	return memoryRow{n.Path, n.Title, n.Type, n.Description, n.State, n.Starts, n.Ends, n.Revision, memory.Fixed(n.Path), n.Broken, memory.CanBePrivate(n)}
 }
 
 // memoryRoutes let the owner read, search, edit and delete the notes of the memory folder.
 func memoryRoutes(folder *memory.Folder) http.Handler {
 	failed := func(w http.ResponseWriter, err error) {
 		switch {
+		case errors.Is(err, memory.ErrExists):
+			settingsError(w, http.StatusConflict, "note_exists")
 		case errors.Is(err, memory.ErrChanged):
 			settingsError(w, http.StatusConflict, "memory_changed")
 		case errors.Is(err, fs.ErrNotExist):
@@ -58,7 +64,7 @@ func memoryRoutes(folder *memory.Folder) http.Handler {
 			failed(w, err)
 			return
 		}
-		settingsJSON(w, http.StatusOK, memoryNote{rowOfNote(n), n.Text()})
+		settingsJSON(w, http.StatusOK, memoryNote{rowOfNote(n), n.Text(), n.Heard()})
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+memoryPath, func(w http.ResponseWriter, _ *http.Request) {
@@ -90,6 +96,26 @@ func memoryRoutes(folder *memory.Folder) http.Handler {
 			return
 		}
 		settingsJSON(w, http.StatusOK, json.RawMessage(found))
+	})
+	mux.HandleFunc("PUT "+memoryPath+"/private", func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			Path    string `json:"path"`
+			Private bool   `json:"private"`
+		}
+		if !settingsInput(w, r, &input) {
+			return
+		}
+		path, err := folder.Path(input.Path)
+		if err != nil {
+			settingsError(w, http.StatusBadRequest, "invalid_path")
+			return
+		}
+		if n, err := folder.Read(path); err == nil && !memory.CanBePrivate(n) {
+			settingsError(w, http.StatusConflict, "note_fixed")
+			return
+		}
+		n, err := folder.SetPrivate(r.Context(), path, input.Private)
+		note(w, n, err)
 	})
 	mux.HandleFunc(memoryPath+"/notes", func(w http.ResponseWriter, r *http.Request) {
 		path, err := folder.Path(r.URL.Query().Get("path"))

@@ -114,7 +114,7 @@ func TestCLIQuestionRoleAndPresetSelection(t *testing.T) {
 			descriptor := cliagent.ToolSession{Options: enginebridge.SessionOptions{Parent: tc.parent, OneOff: tc.oneOff}}
 			selection := agentpreset.Selection{}
 			if tc.channel {
-				selection = channelPresetDefinition(channels.Channel{}).Tools
+				selection = channelPresetDefinition(channels.Channel{}, false).Tools
 			}
 			source := func(context.Context, cliagent.ToolSession) ([]agent.Tool, agentpreset.Selection, error) {
 				return []agent.Tool{tools.WebFetch{}, tools.NativeMemory{}}, selection, nil

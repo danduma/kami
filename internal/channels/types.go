@@ -111,6 +111,8 @@ type run struct {
 	// Owner is true when only the owner's messages started this run.
 	Owner bool     `json:"owner,omitempty"`
 	Asked []string `json:"asked,omitempty"`
+	// By names the other people whose messages started it.
+	By []string `json:"by,omitempty"`
 }
 
 // Message is one stored chat message, in either direction.

@@ -52,8 +52,14 @@ type Provider struct {
 	Provider string                   `json:"provider,omitempty"`
 	Entries  map[string]ProviderEntry `json:"entries,omitempty"`
 }
+
+// Business is the kind of an account that knows a business and works with its team. An
+// account without a kind is personal.
+const Business = "business"
+
 type Data struct {
 	Profile         Profile                            `json:"profile"`
+	Kind            string                             `json:"kind,omitempty"`
 	MainSessionID   string                             `json:"mainSessionId"`
 	Models          Models                             `json:"models"`
 	SessionModels   map[string]modelsettings.Selection `json:"sessionModels"`

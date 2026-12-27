@@ -13,6 +13,37 @@ import (
 
 const settingsPath = "/v1/settings/models"
 
+// KindHTTP reads and changes whether the account is personal or for a business.
+func (s *Store) KindHTTP(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+	case http.MethodPut:
+		var input struct {
+			Kind string `json:"kind"`
+		}
+		if decodeJSON(http.MaxBytesReader(w, r.Body, 1024), &input) != nil || input.Kind != "personal" && input.Kind != Business {
+			httpError(w, http.StatusBadRequest, "invalid_account_kind")
+			return
+		}
+		if input.Kind != Business {
+			input.Kind = "" // As it was before there were kinds, so an older version still reads it.
+		}
+		if err := s.Update(r.Context(), func(d *Data) error { d.Kind = input.Kind; return nil }); err != nil {
+			httpError(w, http.StatusServiceUnavailable, "settings_unavailable")
+			return
+		}
+	default:
+		w.Header().Set("Allow", "GET, PUT")
+		httpError(w, http.StatusMethodNotAllowed, "method_not_allowed")
+		return
+	}
+	kind := s.Snapshot().Kind
+	if kind == "" {
+		kind = "personal"
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"kind": kind})
+}
+
 func decodeJSON(r io.Reader, v any) error {
 	d := json.NewDecoder(r)
 	d.DisallowUnknownFields()

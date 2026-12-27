@@ -430,6 +430,9 @@ func (f *Folder) Merge(ctx context.Context, source Source, name, into string) er
 	if into, err = f.clean(into); err != nil {
 		return err
 	}
+	if err := source.mayTouch(name, into); err != nil {
+		return err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.with(func(root *os.Root) error {

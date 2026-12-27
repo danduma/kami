@@ -31,7 +31,10 @@ func (f NativeFactory) memorySource(s *sessionformat.LiveSession) func(context.C
 			place = f.MemoryPlace(id)
 		}
 		source := memory.Source{By: "kami/" + model, Resource: "kami-session:" + id,
-			Title: cmp.Or(place, "Chat") + ", " + clock.Now().Format(time.DateOnly), Calendar: f.MemoryCalendar}
+			Title: cmp.Or(place, "Chat") + ", " + clock.Now().Format(time.DateOnly), Calendar: f.MemoryCalendar, Shared: f.MemoryShared}
+		if f.MemoryPerson != nil {
+			source.Person = f.MemoryPerson()
+		}
 		events, found := s.DurableEvents(), false
 		for i := len(events) - 1; i >= 0 && (!found || source.Zone == nil); i-- {
 			var message struct {

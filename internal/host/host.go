@@ -31,6 +31,7 @@ import (
 	"kami/harness/sessionsearch"
 	"kami/harness/skills"
 	"kami/harness/tools"
+	"kami/internal/accountsettings"
 	"kami/internal/appmarket"
 	"kami/internal/approvals"
 	"kami/internal/apps"
@@ -231,6 +232,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	})
 	defer closeDesk()
 	// What a chat that the owner does not see in Kami asks for appears in the main one.
+	business := func() bool { return account.Snapshot().Kind == accountsettings.Business }
 	mainOrigin := func() approvals.Origin { return approvals.Origin{Chat: account.Snapshot().MainSessionID} }
 	var backgroundRef atomic.Pointer[backgroundService]
 	noteBackgroundChange := func() {
@@ -624,6 +626,9 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 					if text != "" {
 						sections = append(sections, agent.RuntimeContextSection{Name: "session-context", Text: text, Source: "builtin:session-context"})
 					}
+					if personal && business() {
+						sections = append(sections, agent.RuntimeContextSection{Name: "memory:business", Text: businessAccount, Source: "builtin:memory"})
+					}
 					if personal {
 						sections = append(sections, cliAgents.Load().agentSections()...)
 						sections = append(sections, appChats.section(ctx, id)...)
@@ -885,12 +890,25 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	channelService, err := channels.Open(runCtx, channels.Options{
 		Path: filepath.Join(dshHome, "channels", "channels.sqlite"), Credentials: credentialStore, Attachments: inputattachments.Store{Files: files, Images: images},
 		Open: channelAgents.Open, Forget: channelAgents.Forget, ReadFile: readChannelFile,
-		NotifyMain: notifyMain(native, func() string { return account.Snapshot().MainSessionID }), Approvals: desk.Service, CheckTopic: checkTopic,
+		NotifyMain: notifyMain(native, func() string { return account.Snapshot().MainSessionID }), Approvals: desk.Service, CheckTopic: checkTopic, Business: business,
 	})
 	if err != nil {
 		return fmt.Errorf("open channels: %w", err)
 	}
 	channelAgents.service = channelService
+	kind := account.Snapshot().Kind
+	var kindMu sync.Mutex
+	defer account.Subscribe(func() {
+		kindMu.Lock()
+		defer kindMu.Unlock()
+		if now := account.Snapshot().Kind; now != kind {
+			if err := channelService.KindChanged(); err != nil {
+				slog.Error("begin new channel sessions", "error", err)
+				return
+			}
+			kind = now
+		}
+	})()
 	channelAgents.origin = mainOrigin
 	ownScope := func(ch channels.Channel, workspace string) connectors.Scope {
 		scope := channelScope(ch, workspace)

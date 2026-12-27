@@ -24,6 +24,7 @@ const UpkeepInstruction = `Put the memory in order. This run is for that alone: 
 2. Merge two notes only if they are about the same thing: merge puts all that one says, with its sources, into the other and removes it. Afterwards you may drop from the text what stands there twice word for word. Different people, trips or dates are not duplicates.
 3. Keep me/core.md short: name, language, home, health and safety. Take everything else to a note of its own, such as me/hobbies.md, with move and text.
 4. For each topic with a changed note, write topics/<topic>/topic.md anew: what it is about, how it stands now and what is open, in a few sentences with links to its notes. Write it from the notes of the topic and the recent messages in its chat, not from the old text. Something lasting that stands only in the messages goes into its own note first. If the old text still says it right, leave it.
+Notes in private/ are for the user alone, while other notes can be used in chats with other people. Leave private notes in private/, sorted as outside it, and put nothing they say, and no link to them, into any other note.
 No fact may get lost. A save that would drop one is refused and names it: keep it word for word, put it after "Earlier:" if it is no longer true, or first take it to another note with move and text. Do not add facts, do not reword notes that are in order, and do not use forget. Commitments that are over have been marked done already.`
 
 func PresetDefinition() agentpreset.Definition {

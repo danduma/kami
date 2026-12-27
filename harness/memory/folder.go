@@ -71,6 +71,10 @@ type Source struct {
 	By       string // such as kami/<model>
 	Resource string // such as kami-session:<uuid>#<message seq>
 	Title    string
+	// Person is who said it, if that was not the owner, such as Bob Lee (telegram 123).
+	Person string
+	// Shared says that other people take part, so what is the owner's alone stays out.
+	Shared bool
 	// Zone is the owner's, for dates that name none. Without it the last known one holds.
 	Zone *time.Location
 	// Calendar is what this conversation may see of the owner's calendar.
@@ -170,6 +174,9 @@ func (f *Folder) Save(ctx context.Context, n Note, source Source) (saved string,
 		if saved, create, err = f.place(root, &n); err != nil {
 			return err
 		}
+		if err := source.mayTouch(saved); err != nil {
+			return err
+		}
 		changed, err := f.edit(ctx, root, saved, func(note *Note, exists bool) (bool, error) {
 			if create && exists {
 				return false, errRaced
@@ -218,6 +225,9 @@ func (f *Folder) Save(ctx context.Context, n Note, source Source) (saved string,
 		if err != nil {
 			slog.Warn("read the memory", "error", err)
 		}
+		if source.Shared {
+			notes = slices.DeleteFunc(notes, func(n Note) bool { return OwnerOnly(n.Path) })
+		}
 		if isCommitment(note) {
 			clashes, err = f.newClashes(ctx, note, notes, source.Calendar, zone)
 			if err != nil {
@@ -249,7 +259,7 @@ func (f *Folder) place(root *os.Root, n *Note) (name string, create bool, err er
 		return "topics/" + slug(n.Title) + "/topic.md", false, nil
 	}
 	if place == "" {
-		return "", false, errors.New("say where the note belongs: me, people, commitments or topics/<topic>")
+		return "", false, errors.New("say where the note belongs: me, people, commitments, topics/<topic> or private")
 	}
 	parts := strings.Split(place, "/")
 	for i, part := range parts {
@@ -259,7 +269,7 @@ func (f *Folder) place(root *os.Root, n *Note) (name string, create bool, err er
 	}
 	place = strings.Join(parts, "/")
 	if n.Type == "" {
-		n.Type = map[string]string{"me": "Profile", "people": "Person", "commitments": "Commitment"}[place]
+		n.Type = map[string]string{"me": "Profile", "people": "Person", "commitments": "Commitment"}[strings.TrimPrefix(place, privateFolder+"/")]
 	}
 	switch {
 	case n.Type == "Preference":
@@ -279,7 +289,7 @@ func (f *Folder) place(root *os.Root, n *Note) (name string, create bool, err er
 		place += "/duties"
 	}
 	base := place + "/" + slug(n.Title)
-	if n.Type == "Commitment" && place == "commitments" {
+	if n.Type == "Commitment" && strings.TrimPrefix(place, privateFolder+"/") == "commitments" {
 		base = place + "/" + startDay(*n, clock.Now().Format(time.DateOnly)) + "-" + slug(n.Title)
 	}
 	for count := 1; ; count++ {
@@ -405,6 +415,9 @@ func (n *Note) stamp(source Source, create bool) error {
 	if source.Title != "" {
 		entry["title"] = source.Title
 	}
+	if source.Person != "" {
+		entry["person"] = source.Person
+	}
 	return n.Set(keySources, append(sources, entry))
 }
 
@@ -468,6 +481,9 @@ func (f *Folder) MovePart(ctx context.Context, source Source, name, newPath, tex
 		return err
 	}
 	if newPath, err = f.clean(newPath); err != nil {
+		return err
+	}
+	if err := source.mayTouch(name, newPath); err != nil {
 		return err
 	}
 	f.mu.Lock()

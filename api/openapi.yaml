@@ -1571,6 +1571,35 @@ paths:
               schema: {$ref: '#/components/schemas/PluginView'}
         '409': {description: Host is not running}
         '502': {description: Application or restart failed}
+  /v1/settings/account:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    get:
+      summary: Read whether the account is personal or that of a business
+      operationId: getAccountKind
+      responses:
+        '200':
+          description: The kind
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccountKind'}
+    put:
+      summary: Say whether the account is personal or that of a business
+      description: In a business account new groups may use the notes from the start, and no chat with other people can search the owner's chats.
+      operationId: saveAccountKind
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AccountKind'}
+      responses:
+        '200':
+          description: The kind
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccountKind'}
+        '400': {description: invalid_account_kind}
+        '503': {description: settings_unavailable}
   /v1/settings/proactive:
     parameters:
     - $ref: '#/components/parameters/AccountName'
@@ -1648,7 +1677,7 @@ paths:
           description: Services, bots and chats
           content:
             application/json:
-              schema: {type: object, required: [services, connections, channels], properties: {services: {type: array, items: {type: object, additionalProperties: true}}, connections: {type: array, items: {$ref: '#/components/schemas/ChannelConnection'}}, channels: {type: array, items: {$ref: '#/components/schemas/Channel'}}}}
+              schema: {type: object, required: [services, connections, channels], properties: {services: {type: array, items: {type: object, additionalProperties: true}}, connections: {type: array, items: {$ref: '#/components/schemas/ChannelConnection'}}, channels: {type: array, items: {$ref: '#/components/schemas/Channel'}}, business: {type: boolean, description: The account is that of a business.}}}
   /v1/channels/connections:
     parameters:
     - $ref: '#/components/parameters/AccountName'
@@ -3506,6 +3535,33 @@ paths:
                         title: {type: string}
                         description: {type: string}
                         lines: {type: array, items: {type: string}}
+        '503': {description: memory_unavailable}
+  /v1/memory/private:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    put:
+      summary: Make a note private, or take it out of there
+      description: Kami does not use private notes in chats with other people. The note gets another path. A repeated request changes nothing.
+      operationId: setNotePrivate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path, private]
+              properties:
+                path: {type: string}
+                private: {type: boolean}
+      responses:
+        '200':
+          description: The note at its new path
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MemoryNote'}
+        '400': {description: invalid_path or invalid_settings}
+        '404': {description: note_not_found}
+        '409': {description: 'note_fixed for a note that cannot be moved, or note_exists if another one is at the new path'}
         '503': {description: memory_unavailable}
   /v1/memory/notes:
     parameters:
@@ -5391,6 +5447,7 @@ components:
         revision: {type: string, description: Changes with every change of the file.}
         fixed: {type: boolean, description: It can be emptied but not deleted.}
         broken: {type: boolean, description: Its front matter cannot be read, and its text is the whole file.}
+        movable: {type: boolean, description: It can be made private or be taken out of there.}
     MemoryNote:
       allOf:
       - $ref: '#/components/schemas/MemoryNoteRow'
@@ -5398,6 +5455,19 @@ components:
         required: [text]
         properties:
           text: {type: string, description: Markdown without the heading that repeats the title}
+          heardFrom:
+            type: array
+            description: What other people than the owner have said of it
+            items:
+              type: object
+              properties:
+                title: {type: string, description: Where and when}
+                person: {type: string, description: 'Such as Bob Lee (telegram 123)'}
+    AccountKind:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [personal, business]}
     MessageLink:
       type: object
       description: The message in a topic that a line in the main chat is about. The Host sets it; it is not part of the text.

@@ -108,7 +108,7 @@ func (s *Service) open(ch Channel) (enginebridge.Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.options.Open(s.ctx, ch, ch.session, enginebridge.SessionContext{Text: situation(c, ch, id, limits, people)})
+	return s.options.Open(s.ctx, ch, ch.session, enginebridge.SessionContext{Text: situation(c, ch, id, limits, people, s.Business())})
 }
 
 // begin hands every new message to the agent if one of them is addressed to it.
@@ -130,6 +130,10 @@ func (s *Service) begin(ch Channel) (bool, error) {
 	if first = slices.IndexFunc(rows, func(m Message) bool { return m.addressed }); first < 0 {
 		return false, nil
 	}
+	c, err := s.store.connection(ch.ConnectionID)
+	if err != nil {
+		return true, err
+	}
 	current := &run{Thread: rows[first].replyThread, Owner: true}
 	batch, skipped := []Message{}, []Message{}
 	quiet := 0
@@ -140,6 +144,9 @@ func (s *Service) begin(ch Channel) (bool, error) {
 			continue // Another thread gets its own turn and its own answer.
 		case m.addressed:
 			current.Owner = current.Owner && m.Role == roleOwner
+			if who := m.SenderName + " (" + c.Service + " " + m.SenderID + ")"; m.Role != roleOwner && !slices.Contains(current.By, who) {
+				current.By = append(current.By, who)
+			}
 			if current.ReplyTo == "" {
 				current.ReplyTo = m.External
 			}
@@ -210,6 +217,18 @@ func (s *Service) begin(ch Channel) (bool, error) {
 		return nil
 	})
 	return true, err
+}
+
+// Asking names the other people whom a channel's agent is answering now, such as
+// Bob Lee (telegram 123). It is empty when only the owner has asked.
+func (s *Service) Asking(id string) string {
+	ch, err := s.store.channel(id)
+	if err != nil || ch.run == nil {
+		return ""
+	}
+	people := slices.Clone(ch.run.By)
+	slices.Reverse(people) // They were collected from the last message on.
+	return strings.Join(people, ", ")
 }
 
 func observation(m Message, thread string) enginebridge.Observation {
