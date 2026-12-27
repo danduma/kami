@@ -18,6 +18,14 @@ message, or push target. The [contribution guide](CONTRIBUTING.md) also covers
 project structure and verification. There is no hosted CI: run `make ci`
 (`make ci-fast` without Docker) locally before finishing a change.
 
+## Private files
+
+The repository is public, and this computer holds the owner's chats, mail and sign-ins in
+ignored folders. Before a commit, run `./scripts/check-private.sh --if-due`. It checks
+about once a week that `.gitignore` and `.dockerignore` still cover them. If it finds
+something, do not commit that file, and tell the owner. Test cases made from real
+events need invented people, places, amounts and dates.
+
 ## Client versions and build numbers
 
 Change client versions or mobile build numbers only when the user explicitly
