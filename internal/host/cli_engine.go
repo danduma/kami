@@ -49,6 +49,8 @@ type taskHooks struct {
 	// an agent may use all of it.
 	Shells    *chatShells
 	Selection func(context.Context, cliagent.ToolSession) (agentpreset.Selection, error)
+	// ChatTools are the tools of a session that runs a chat. May be nil.
+	ChatTools func(context.Context, cliagent.ToolSession, agentpreset.Selection) []agent.Tool
 }
 
 // openTasks opens the engine and the service of its tasks. The engine delivers what an
@@ -99,7 +101,7 @@ func openHostCLIAgents(ctx context.Context, root string, programs driver.Program
 	catalog, opened := &cliToolCatalog{}, &hostCLIAgents{Manager: manager, stop: stop}
 	ready := make(chan struct{})
 	if len(sources) > 0 {
-		catalog.source = sources[0]
+		catalog.source, catalog.chat = sources[0], hooks.ChatTools
 		available := func(ctx context.Context) error {
 			select {
 			case <-ready:

@@ -261,3 +261,45 @@ func callList(raw json.RawMessage) (func(context.Context, AgentDesk) (any, error
 	}
 	return func(ctx context.Context, d AgentDesk) (any, error) { return d.List(ctx) }, nil
 }
+
+// RouteFilter narrows the route catalog: by engine ("native" or "cli"), vendor, a needed
+// capability (images, files, tools, interaction, resume, effort) and usability.
+type RouteFilter struct {
+	Engine string `json:"engine,omitempty"`
+	Vendor string `json:"vendor,omitempty"`
+	Needs  string `json:"needs,omitempty"`
+	All    bool   `json:"all,omitempty"` // include routes that cannot work now
+}
+
+// RouteCatalog is the on-demand catalog of harnesses and workers. The client settings
+// read the same list.
+type RouteCatalog struct {
+	List func(context.Context, RouteFilter) (any, error)
+}
+
+func (t RouteCatalog) Spec() agent.ToolSpec {
+	return agent.ToolSpec{Name: "list_routes", ParallelSafe: true,
+		Description: "List the harnesses and workers that can run work, ranked in the order Kami would use them: native models and CLI accounts with billing, quota and reset time, sign-in, installed version, models with efforts, and what the driver carries versus what the model understands (unknown stays unknown). Filter by engine, vendor or a needed capability. Use the id and route of an option to choose a worker for subagent.",
+		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"engine":{"type":"string","enum":["native","cli"]},"vendor":{"type":"string","enum":["anthropic","openai","google","opencode","other"]},"needs":{"type":"string","enum":["images","files","tools","interaction","resume","effort"]},"all":{"type":"boolean","description":"Also list routes that cannot work now, with the reason"}}}`)}
+}
+
+func (t RouteCatalog) Validate(raw json.RawMessage) error {
+	var filter RouteFilter
+	return decodeStrictToolObject(raw, &filter)
+}
+
+func (t RouteCatalog) Execute(ctx context.Context, raw json.RawMessage) (string, error) {
+	var filter RouteFilter
+	if err := decodeStrictToolObject(raw, &filter); err != nil {
+		return "", err
+	}
+	if t.List == nil {
+		return "", errors.New("the route catalog is unavailable")
+	}
+	result, err := t.List(ctx, filter)
+	if err != nil {
+		return "", err
+	}
+	encoded, err := json.Marshal(result)
+	return string(encoded), err
+}

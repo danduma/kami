@@ -63,6 +63,7 @@ type hostAccountHTTP struct {
 	store         *accountsettings.Store
 	native        *hostruntime.NativeHost
 	models        *hostModels
+	conversations *hostConversations // nil in tests that need no routes
 	background    *backgroundService
 	base          http.Handler
 	applyProvider func(bool) error
@@ -144,9 +145,15 @@ func (h *hostAccountHTTP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		id := uuid.NewString()
-		if err := h.models.reserve(id); err != nil {
+		if err := h.models.reserve(id); err != nil && (h.conversations == nil || !h.conversations.ready("")) {
 			settingsError(w, 409, "model_default_required")
 			return
+		}
+		if h.conversations != nil {
+			if err := h.store.InheritRoute(r.Context(), id); err != nil {
+				settingsError(w, 503, "settings_unavailable")
+				return
+			}
 		}
 		body, _ := json.Marshal(map[string]string{"sessionId": id, "workspaceSessionId": input.WorkspaceSessionID, "topic": input.Topic})
 		r = r.Clone(r.Context())
@@ -189,14 +196,15 @@ func (h *hostAccountHTTP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if h.apps != nil {
 				_, isAppChat = h.apps.of(id)
 			}
+			routed := h.conversations != nil && h.conversations.ready(id)
 			if !exists && (id == h.store.Snapshot().MainSessionID || isTopicChat || isAppChat) {
-				if err := h.models.reserve(id); err != nil {
+				if err := h.models.reserve(id); err != nil && !routed {
 					settingsError(w, 409, err.Error())
 					return
 				}
 				choice = h.store.ModelSnapshot().Sessions[id]
 			}
-			if _, err := h.store.ModelSnapshot().Catalog.Resolve(choice); err != nil {
+			if _, err := h.store.ModelSnapshot().Catalog.Resolve(choice); err != nil && !routed {
 				settingsError(w, 409, err.Error())
 				return
 			}

@@ -2137,6 +2137,94 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AgentError'}
+  /v1/agents/routes:
+    get:
+      summary: List the harnesses that can run chat turns and work, ranked
+      description: Native models and CLI accounts in one list, which agents read too through list_routes. It holds no credentials. Works without any CLI.
+      operationId: listRoutes
+      parameters:
+      - {name: chat, in: query, required: false, schema: {type: string, format: uuid}, description: Add the preferred and the actual route of this chat}
+      responses:
+        '200':
+          description: The ranked catalog
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoutesView'}
+    put:
+      summary: Set the account default, automatic choice, fallbacks and preferences
+      description: New chats inherit the default. Existing chats keep their route. An outage never changes these choices.
+      operationId: saveRoutes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                default: {$ref: '#/components/schemas/Route'}
+                automatic: {type: boolean}
+                fixed: {type: boolean, description: Keep chats on their route even when it fails}
+                alternatives: {type: array, maxItems: 16, items: {$ref: '#/components/schemas/Route'}}
+                preferences: {$ref: '#/components/schemas/RoutePreferences'}
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoutesView'}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentError'}
+  /v1/agents/routes/chats/{id}:
+    put:
+      summary: Choose the harness of one chat
+      description: A zero route returns the chat to native. A running turn finishes on its harness; the change applies at the next turn and shows as pending meanwhile.
+      operationId: saveChatRoute
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Route'}
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoutesView'}
+        '404':
+          description: No such chat of the owner (chat_not_found)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentError'}
+  /v1/agents/routes/chats/{id}/questions/{question}:
+    post:
+      summary: Answer a question that a chat's harness asked
+      description: The answer reaches the chat once, as a message that names the question, whichever harness runs the chat then.
+      operationId: answerChatQuestion
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: question, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [answer], properties: {answer: {type: string, minLength: 1}}}
+      responses:
+        '200':
+          description: Delivered
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoutesView'}
+        '404':
+          description: No such chat or open question
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentError'}
   /v1/agents/order:
     parameters:
     - $ref: '#/components/parameters/AccountName'
@@ -5162,6 +5250,85 @@ components:
       properties:
         bootId: {type: string}
         revision: {type: integer, format: int64}
+    Route:
+      type: object
+      required: [engine]
+      properties:
+        engine: {type: string, enum: [native, cli, auto]}
+        endpoint: {type: string, description: Native model endpoint}
+        cli: {type: string, enum: [codex, claude, agy, opencode]}
+        account: {type: string, description: CLI account id}
+        model: {type: string}
+        effort: {type: string}
+    RoutePreferences:
+      type: object
+      properties:
+        cost: {type: string, enum: [subscription, lowest, subscription_only]}
+        speed: {type: string, enum: [balanced, fast, thorough]}
+        excluded: {type: array, items: {type: string}, description: Vendors, endpoints or accounts that never receive chat context}
+        tasks: {type: object, additionalProperties: {$ref: '#/components/schemas/Route'}, description: Route by kind of work (coding, research, writing, images, chat)}
+    RouteSupport: {type: string, enum: ['yes', 'no', unknown]}
+    RouteFeatures:
+      type: object
+      properties:
+        images: {$ref: '#/components/schemas/RouteSupport'}
+        files: {$ref: '#/components/schemas/RouteSupport'}
+        tools: {$ref: '#/components/schemas/RouteSupport'}
+        interaction: {$ref: '#/components/schemas/RouteSupport'}
+        resume: {$ref: '#/components/schemas/RouteSupport'}
+        effort: {$ref: '#/components/schemas/RouteSupport'}
+    RouteOption:
+      type: object
+      required: [id, route, engine, label, vendor, allowed, billing, charges, health, rank]
+      properties:
+        id: {type: string}
+        route: {$ref: '#/components/schemas/Route'}
+        engine: {type: string, enum: [native, cli]}
+        label: {type: string}
+        vendor: {type: string, description: Who receives the chat context}
+        allowed: {type: boolean}
+        billing: {type: string, enum: [subscription, api, unknown]}
+        plan: {type: string}
+        charges: {type: boolean, description: A turn can incur API charges}
+        health: {type: string, enum: [ready, used_up, signed_out, turned_off, not_installed, model_unavailable, unconfigured]}
+        why: {type: string}
+        resetsAt: {type: string, format: date-time}
+        quota: {type: array, items: {type: object, properties: {name: {type: string}, usedPercent: {type: number}, resetsAt: {type: string, format: date-time}}}}
+        quotaKnown: {type: boolean}
+        observedAt: {type: string, format: date-time}
+        version: {type: string}
+        models: {type: array, items: {type: object, properties: {id: {type: string}, name: {type: string}, efforts: {type: array, items: {type: string}}, default: {type: boolean}}}}
+        capabilities: {type: object, properties: {transport: {$ref: '#/components/schemas/RouteFeatures'}, model: {$ref: '#/components/schemas/RouteFeatures'}}}
+        rank: {type: integer, description: Order of use from 1; 0 when it cannot be used now}
+        reasons: {type: array, items: {type: string}}
+    RoutesView:
+      type: object
+      required: [preferences, default, automatic, fixed, alternatives, options]
+      properties:
+        preferences: {$ref: '#/components/schemas/RoutePreferences'}
+        default: {$ref: '#/components/schemas/Route'}
+        automatic: {type: boolean}
+        fixed: {type: boolean}
+        alternatives: {type: array, items: {$ref: '#/components/schemas/Route'}}
+        chat:
+          type: object
+          properties:
+            id: {type: string}
+            preferred: {$ref: '#/components/schemas/Route'}
+            active: {type: string, description: Key of the route of the last turn}
+            reason: {type: string, description: Why the active route differs from the preferred one}
+            pending: {type: string, description: A route chosen during a running turn}
+            questions:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: {type: string}
+                  chat: {type: string}
+                  title: {type: string}
+                  options: {type: array, items: {type: string}}
+                  askedAt: {type: string, format: date-time}
+        options: {type: array, items: {$ref: '#/components/schemas/RouteOption'}}
     AgentError:
       type: object
       required: [error, message]

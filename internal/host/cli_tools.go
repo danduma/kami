@@ -31,6 +31,9 @@ type cliToolCatalog struct {
 	engine *cliagent.Engine
 	tasks  *tasks.Service // nil for the jobs of apps, which are no agents
 	source func(context.Context, cliagent.ToolSession) ([]agent.Tool, agentpreset.Selection, error)
+	// chat gives a session that runs a chat the chat's own tools: tasks, the route
+	// catalog and questions to the owner. May be nil.
+	chat func(context.Context, cliagent.ToolSession, agentpreset.Selection) []agent.Tool
 }
 
 func (c *cliToolCatalog) resolve(ctx context.Context, token string) (kamitools.Session, error) {
@@ -69,6 +72,9 @@ func (c *cliToolCatalog) tools(ctx context.Context, session cliagent.ToolSession
 		}
 	}
 	result = append(result, among...)
+	if session.Options.Chat != "" && c.chat != nil {
+		result = append(result, c.chat(ctx, session, selection)...)
+	}
 	// Helpers ask their orchestrator; workflows collect their needs in their result.
 	if session.Options.Parent != "" && !helper && !session.Options.OneOff {
 		result = append(result, askKami{engine: c.engine, run: session.Run})

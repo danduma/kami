@@ -45,6 +45,8 @@ type taskDesk struct {
 	origin       func() approvals.Origin
 	// approval is what the duties behind the work under ctx ask for. May be nil.
 	approval func(ctx context.Context) tasks.Approval
+	// routes is the shared catalog of harnesses. May be nil.
+	routes *routesCatalog
 }
 
 var _ tools.AgentDesk = taskDesk{}
@@ -52,7 +54,11 @@ var _ tools.AgentDesk = taskDesk{}
 // tools are those that the preset of the chat allows. LocalToolSource layers bypass
 // assembly's own filter.
 func (d taskDesk) tools(selection agentpreset.Selection) []agent.Tool {
-	return slices.DeleteFunc(tools.AgentTools(d, tasks.Jobs), func(tool agent.Tool) bool {
+	all := tools.AgentTools(d, tasks.Jobs)
+	if d.routes != nil {
+		all = append(all, tools.RouteCatalog{List: d.routes.list(d.chat)})
+	}
+	return slices.DeleteFunc(all, func(tool agent.Tool) bool {
 		name := tool.Spec().Name
 		return !selection.Allows(name, agentpreset.BuiltinToolSource(name))
 	})

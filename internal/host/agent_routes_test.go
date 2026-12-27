@@ -268,14 +268,14 @@ func TestEveryDocumentedAgentRouteExists(t *testing.T) {
 			}
 		}
 	}
-	if count != 17 {
-		t.Errorf("the reference documents %d operations; the handler serves 17", count)
+	if count != 21 {
+		t.Errorf("the reference documents %d operations; the handler serves 21", count)
 	}
 }
 
 func TestAgentRoutesSayWhenThereAreNoAgents(t *testing.T) {
 	out := httptest.NewRecorder()
-	agentRoutes(t.TempDir(), nil, &chatShells{}, nil, nil).ServeHTTP(out, httptest.NewRequest("GET", "/v1/agents", nil))
+	agentRoutes(t.TempDir(), nil, &chatShells{}, nil, nil, httpapi.RoutesOptions{}).ServeHTTP(out, httptest.NewRequest("GET", "/v1/agents", nil))
 	if out.Code != http.StatusServiceUnavailable || !strings.Contains(out.Body.String(), "agents_unavailable") {
 		t.Fatal(out.Code, out.Body)
 	}

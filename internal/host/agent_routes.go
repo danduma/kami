@@ -15,14 +15,14 @@ import (
 )
 
 // agentRoutes serves the owner's requests about the agents. h is nil if there are none.
-func agentRoutes(root string, h *hostCLIAgents, shells *chatShells, native *hostruntime.NativeHost, main func() string) http.Handler {
+func agentRoutes(root string, h *hostCLIAgents, shells *chatShells, native *hostruntime.NativeHost, main func() string, routes httpapi.RoutesOptions) http.Handler {
 	if h == nil {
-		return httpapi.NewAgentsHTTP(httpapi.AgentsOptions{})
+		return httpapi.NewAgentsHTTP(httpapi.AgentsOptions{Routes: routes})
 	}
 	if err := h.Manager.Accounts.Environments.Folders.WriteWrappers(); err != nil {
 		slog.Error("prepare the programs of the agents for shells", "error", err) // Written again with each task.
 	}
-	return httpapi.NewAgentsHTTP(httpapi.AgentsOptions{Accounts: h.Manager.Accounts, Tasks: h.Tasks,
+	return httpapi.NewAgentsHTTP(httpapi.AgentsOptions{Accounts: h.Manager.Accounts, Tasks: h.Tasks, Routes: routes,
 		Start: func(ctx context.Context, chat string, task tools.AgentTask) (tasks.Started, error) {
 			if chat == "" {
 				chat = main()

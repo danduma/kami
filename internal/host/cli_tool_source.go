@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 
+	"kami/enginebridge"
 	"kami/harness/agent"
 	"kami/harness/agentpreset"
 	"kami/harness/memory"
@@ -45,6 +46,9 @@ type cliToolSource struct {
 	approvals  taskApprovals
 	// presented hears of the files that an agent handed over for a chat of the owner.
 	presented func(chat, folder string, files []sessionformat.PresentedFile)
+	// chatTurn is the open turn of a chat, or 0, so that what a CLI that runs the chat
+	// asks to approve is withdrawn with that turn. May be nil.
+	chatTurn func(chat string) uint64
 	mu        sync.Mutex
 	scopes    map[string]*mcpclient.Scope
 }
@@ -73,11 +77,30 @@ func (s *cliToolSource) scope(ctx context.Context, task cliagent.ToolSession) (c
 		} else {
 			selection = channelPresetDefinition(ch, s.channels.Business()).Tools
 		}
-	} else if s.background != nil && s.background(options.Parent) {
+	} else if s.background != nil && s.background(originChat(options)) {
 		scope.Origin = s.mainOrigin()
 		scope.Origin.Task, scope.Origin.Duty = task.Session.Handle, backgroundDuty
 		s.approvals.holdBackground(&scope, approval)
 		binding, err := s.presets.Resolve(ctx, agentpreset.Standard)
+		if err != nil {
+			return scope, selection, err
+		}
+		selection = binding.Definition().Tools
+	} else if options.Chat != "" {
+		// The session runs the chat itself: the owner is there, and what it asks to
+		// approve belongs to the chat, as for the native runtime.
+		scope.Unattended = false
+		scope.Origin = approvals.Origin{Chat: options.Chat}
+		if s.chatTurn != nil {
+			if turn := s.chatTurn(options.Chat); turn != 0 {
+				scope.Origin.Task = turnTask(turn)
+			}
+		}
+		header, err := findHostSession(ctx, s.root, options.Chat)
+		if err != nil {
+			return scope, selection, err
+		}
+		binding, err := s.presets.Resolve(ctx, header.AgentPreset)
 		if err != nil {
 			return scope, selection, err
 		}
@@ -113,7 +136,7 @@ func (s *cliToolSource) tools(ctx context.Context, task cliagent.ToolSession) ([
 	present := tools.Present{Workspace: workspace, CWD: func() string { return workspace }}
 	// A job of an app works in its temporary folder, which goes when the job ends.
 	if s.presented != nil && task.Options.Channel == "" && workspace != task.FilesDir {
-		present.Presented = func(files []sessionformat.PresentedFile) { s.presented(task.Options.Parent, workspace, files) }
+		present.Presented = func(files []sessionformat.PresentedFile) { s.presented(originChat(task.Options), workspace, files) }
 	}
 	available = append(available, present)
 	if s.connectors != nil {
@@ -144,7 +167,7 @@ func (s *cliToolSource) tools(ctx context.Context, task cliagent.ToolSession) ([
 	}
 	if s.memory != nil {
 		notes := tools.NativeMemory{Folder: s.memory, Shared: !scope.All, Source: func(context.Context) memory.Source {
-			source := memory.Source{By: "cli/" + task.Session.Handle, Resource: "kami-session:" + task.Options.Parent, Calendar: s.calendar(scope)}
+			source := memory.Source{By: "cli/" + task.Session.Handle, Resource: "kami-session:" + originChat(task.Options), Calendar: s.calendar(scope)}
 			if !scope.All && s.channels != nil {
 				source.Person = s.channels.Asking(task.Options.Channel)
 			}
@@ -158,12 +181,16 @@ func (s *cliToolSource) tools(ctx context.Context, task cliagent.ToolSession) ([
 		available = append(available, notes)
 	}
 	if s.history != nil {
-		available = append(available, tools.NativeSessionSearch{Index: s.history, SessionID: task.Options.Parent})
+		available = append(available, tools.NativeSessionSearch{Index: s.history, SessionID: originChat(task.Options)})
 	}
 	if s.schedule != nil {
-		// Workers may inspect schedules; creation and editing stay root-only.
-		for _, name := range []string{"schedule_list", "schedule_view"} {
-			available = append(available, tools.NativeSchedule{Service: s.schedule, SessionID: task.Options.Parent, Name: name, CWD: workspace})
+		// Workers may inspect schedules; creation and editing stay with whoever runs a chat.
+		names := []string{"schedule_list", "schedule_view"}
+		if task.Options.Chat != "" {
+			names = append(names, "schedule_create", "schedule_edit")
+		}
+		for _, name := range names {
+			available = append(available, tools.NativeSchedule{Service: s.schedule, SessionID: originChat(task.Options), Name: name, CWD: workspace})
 		}
 	}
 	if s.apps != nil {
@@ -193,6 +220,14 @@ func (s *cliToolSource) tools(ctx context.Context, task cliagent.ToolSession) ([
 		available = append(available, contributed...)
 	}
 	return available, selection, nil
+}
+
+// originChat is the chat that a session works in or for.
+func originChat(o enginebridge.SessionOptions) string {
+	if o.Chat != "" {
+		return o.Chat
+	}
+	return o.Parent
 }
 
 // selection is what an agent may use of the tools that Kami offers.

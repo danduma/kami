@@ -36,6 +36,8 @@ type AgentsOptions struct {
 	// Start begins a task for a chat, or for the main chat if that is empty. It returns
 	// ErrNoAgentChat for a chat that is not the owner's or not there.
 	Start func(ctx context.Context, chat string, task tools.AgentTask) (tasks.Started, error)
+	// Routes serve the choice of harness, also when there are no agents.
+	Routes RoutesOptions
 }
 
 type agentsHTTP struct {
@@ -56,13 +58,17 @@ type agentsVersion struct {
 // NewAgentsHTTP serves AgentsPath. What changes is told on the Host's event stream by the
 // services themselves. Without agents every route says that they are unavailable.
 func NewAgentsHTTP(o AgentsOptions) http.Handler {
+	mux := http.NewServeMux()
+	if o.Routes.enabled() {
+		o.Routes.register(mux)
+	}
 	if o.Accounts == nil || o.Tasks == nil {
-		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 			agentsFailure(w, http.StatusServiceUnavailable, "agents_unavailable", "The coding agents are unavailable; the Host log says why.")
 		})
+		return mux
 	}
 	h := &agentsHTTP{AgentsOptions: o, boot: rand.Text()}
-	mux := http.NewServeMux()
 	for pattern, serve := range map[string]func(http.ResponseWriter, *http.Request) error{
 		"GET /v1/agents":                              h.snapshot,
 		"POST /v1/agents/accounts":                    h.add,

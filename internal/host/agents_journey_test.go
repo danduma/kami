@@ -148,7 +148,7 @@ func newJourney(t *testing.T) *journey {
 
 	j.chats = httpapi.NewNativeHostHTTP(j.native, httpapi.NativeWorkerHTTPOptions{HostFilesRoot: j.root, OwnerTyped: j.desk.ownerTyped})
 	j.routes = map[string]http.Handler{
-		httpapi.AgentsPath: agentRoutes(j.root, j.agents, shells, j.native, j.desk.mainChat),
+		httpapi.AgentsPath: agentRoutes(j.root, j.agents, shells, j.native, j.desk.mainChat, httpapi.RoutesOptions{}),
 		waitingPath:        j.desk.handler(), approvals.Path: j.desk.handler(),
 		board.Path:      board.NewHandler(board.Handler{Store: pages}),
 		connectors.Path: accounts.Handler(),

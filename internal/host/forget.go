@@ -52,6 +52,9 @@ type forgetting struct {
 	cli        func() cliForgetter // nil or gives nil without CLI agents
 	// changed tells that notes have changed.
 	changed func()
+	// invalidated hears of the chats and CLI sessions that held the fact, so that no
+	// harness resumes what it saw before. May be nil.
+	invalidated func(chats, sessions []string)
 
 	mu sync.Mutex // one card at a time is made, revised or carried out
 }
@@ -345,11 +348,13 @@ func (f *forgetting) applyChats(ctx context.Context, words []string) (chats, pen
 	if none != nil {
 		return 0, 0, nil
 	}
+	var held, sessions []string
 	err = f.eachChat(ctx, func(chat forgetChat) error {
 		// Also a chat without a match: it can be writing the fact at this moment.
 		matches, err := f.chats.Forget(chat.id, chat.read, phrases)
 		if len(matches) > 0 {
 			chats++
+			held = append(held, chat.id)
 		}
 		for _, match := range matches {
 			if match.Kind == sessionformat.ForgottenTitle {
@@ -360,6 +365,7 @@ func (f *forgetting) applyChats(ctx context.Context, words []string) (chats, pen
 	})
 	if cli := f.engine(); cli != nil {
 		tasks, cliErr := cli.MatchSessions(ctx, phrases.In)
+		sessions = tasks
 		if len(tasks) > 0 {
 			var left []string
 			var forgetErr error
@@ -367,6 +373,9 @@ func (f *forgetting) applyChats(ctx context.Context, words []string) (chats, pen
 			pending, cliErr = len(left), errors.Join(cliErr, forgetErr)
 		}
 		err = errors.Join(err, cliErr)
+	}
+	if f.invalidated != nil && len(held)+len(sessions) > 0 {
+		f.invalidated(held, sessions)
 	}
 	return chats, pending, err
 }

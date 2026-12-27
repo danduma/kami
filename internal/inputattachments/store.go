@@ -115,3 +115,16 @@ func (s Store) Open(ctx context.Context, ref enginebridge.ResourceRef) (enginebr
 	}
 	return enginebridge.ResourceReader{Meta: ref, Reader: io.NopCloser(bytes.NewReader(data))}, nil
 }
+
+// ImageRef is the resource of an image block of a native message, which Open can read.
+func ImageRef(block content.ContentBlock) (enginebridge.ResourceRef, bool) {
+	if block.Type != "image" || block.ImageRefID == "" {
+		return enginebridge.ResourceRef{}, false
+	}
+	raw, err := json.Marshal(content.ImageAttachmentFromBlock(block))
+	if err != nil {
+		return enginebridge.ResourceRef{}, false
+	}
+	ref, err := resourceFromNative("image", raw)
+	return ref, err == nil
+}

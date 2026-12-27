@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -22,6 +23,43 @@ type Record struct {
 	SessionID   string                      `json:"sessionId"`
 	OwnerScope  string                      `json:"ownerScope"`
 	Context     enginebridge.SessionContext `json:"context"`
+	// Binding is the harness that actually runs the chat's turns. Missing is native.
+	Binding *Binding `json:"binding,omitempty"`
+}
+
+// Binding records the route a chat uses now, which can differ from the owner's preferred
+// route during an outage, and the private resumable state of each harness it used.
+type Binding struct {
+	// Active is the route of the last turn, in the shape of accountsettings.Route.Key.
+	Active string `json:"active,omitempty"`
+	// Reason says why Active differs from the preferred route, for people.
+	Reason string `json:"reason,omitempty"`
+	// Engines holds one entry per CLI route the chat has used, by route key.
+	Engines map[string]EngineState `json:"engines,omitempty"`
+	// Pending is a route the owner chose while a turn was running. It applies at the
+	// next turn boundary.
+	Pending string `json:"pending,omitempty"`
+}
+
+// EngineState is what Kami needs to resume one harness without repeating history.
+type EngineState struct {
+	Session enginebridge.SessionRef `json:"session"`
+	// Synced is the number of durable chat events the harness has seen. A resumed session
+	// gets only the events after it.
+	Synced uint64 `json:"synced"`
+	// Stale marks a session that must not be resumed: the history it saw was edited,
+	// forgotten or deleted since.
+	Stale bool `json:"stale,omitempty"`
+	// Run is a submitted turn whose answer is not in the chat yet, and Through the last
+	// chat event it carries. After a restart the same turn is followed, not sent again.
+	Run     string `json:"run,omitempty"`
+	Through uint64 `json:"through,omitempty"`
+	// Context is a digest of each standing instruction the harness has, so that only
+	// changes are sent again.
+	Context []string `json:"context,omitempty"`
+	// Answer is a digest of the harness's last answer, which the chat commits after
+	// Synced was saved; it is not news to the harness on its next turn.
+	Answer string `json:"answer,omitempty"`
 }
 type Store struct {
 	Root string
@@ -31,8 +69,11 @@ type Store struct {
 func Directory(dataRoot string) string {
 	return filepath.Join(dataRoot, ".dsh", "storages", "session-metadata")
 }
-func Read(dataRoot, id string) (Record, error) { return (&Store{Root: Directory(dataRoot)}).Read(id) }
-func (s *Store) Read(id string) (Record, error) {
+func Read(dataRoot, id string) (Record, error)  { return (&Store{Root: Directory(dataRoot)}).Read(id) }
+func (s *Store) Read(id string) (Record, error) { return s.readLocked(id) }
+
+// readLocked does not need the lock: a write replaces the file at once.
+func (s *Store) readLocked(id string) (Record, error) {
 	if uuid.Validate(id) != nil {
 		return Record{}, os.ErrNotExist
 	}
@@ -58,6 +99,10 @@ func (s *Store) Write(r Record) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.writeLocked(r)
+}
+
+func (s *Store) writeLocked(r Record) error {
 	if err := durablefs.EnsureDirectory(s.Root); err != nil {
 		return err
 	}
@@ -111,6 +156,32 @@ func (s *Store) ListScope(scope string) ([]Record, error) {
 	}
 	return out, nil
 }
+
+// UpdateBinding changes the binding of a chat under the store lock. A chat without
+// metadata is personal.
+func (s *Store) UpdateBinding(id string, change func(*Binding) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	record, err := s.readLocked(id)
+	if err != nil {
+		return err
+	}
+	binding := Binding{}
+	if record.Binding != nil {
+		binding = *record.Binding
+		binding.Engines = maps.Clone(binding.Engines)
+	}
+	if err := change(&binding); err != nil {
+		return err
+	}
+	if binding.Active == "" && binding.Reason == "" && binding.Pending == "" && len(binding.Engines) == 0 {
+		record.Binding = nil
+	} else {
+		record.Binding = &binding
+	}
+	return s.writeLocked(record)
+}
+
 func (s *Store) Delete(id string) error {
 	if uuid.Validate(id) != nil {
 		return errors.New("invalid session ID")

@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/google/uuid"
+	"kami/harness/clock"
 	"log/slog"
 	"net"
 	"net/http"
@@ -367,11 +369,24 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		return err
 	}
 	var cliAgents atomic.Pointer[hostCLIAgents]
+	conversations := newHostConversations(account, metadata, cliAgents.Load, models, native.PublishHostEvent, func(id string) string {
+		if native.WorkspaceForSession == nil {
+			return ""
+		}
+		return native.WorkspaceForSession(id)
+	})
+	conversations.questions, err = openChatQuestions(filepath.Join(root, ".dsh", "storages", "chat-questions.json"), native.PublishHostEvent,
+		func(ctx context.Context, chat, id, text string) error {
+			return native.DeliverTaskOutcome(ctx, chat, "owner", uuid.NewSHA1(uuid.NameSpaceOID, []byte(id)).String(), text, false)
+		})
+	if err != nil {
+		return err
+	}
 	desk.Register(removeAgentAccountKind, removeAgentAccount(cliAgents.Load))
 	chatDeleted := native.SessionDeleted
 	native.SessionDeleted = func(id string) error {
 		shells.deleted(id)
-		return errors.Join(chatDeleted(id), cliAgents.Load().chatDeleted(id), reads.deleted(id))
+		return errors.Join(chatDeleted(id), cliAgents.Load().chatDeleted(id), conversations.chatDeleted(id), conversations.questions.Withdraw(id, true), reads.deleted(id))
 	}
 	var titles journalCache[string]
 	var topicService *topics.Service
@@ -533,7 +548,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		}
 	}()
 	defer func() { cancel(); <-collected }()
-	forget := &forgetting{root: root, folder: accountMemory, chats: forgotten, native: native, topics: topicService, claim: claims.Acquire,
+	forget := &forgetting{root: root, folder: accountMemory, chats: forgotten, native: native, topics: topicService, claim: claims.Acquire, invalidated: conversations.invalidate,
 		pages: pages, background: backgroundRef.Load,
 		desk: desk.Service, main: func() string { return mainOrigin().Chat }, changed: noteBackgroundChange, cli: func() cliForgetter {
 			if agents := cliAgents.Load(); agents != nil {
@@ -594,10 +609,19 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				},
 				Storage: executor.NativeFileStorage{Store: atWorkspace(workspace), SessionID: sid},
 				Builder: builder, Model: model, ResolveTurnModel: func(context.Context) (agent.TurnModel, error) {
-					if native.IsMainSession(sid) {
-						return models.backgroundRoute(sid)
+					nativeRoute := func() (agent.TurnModel, error) {
+						if native.IsMainSession(sid) {
+							return models.backgroundRoute(sid)
+						}
+						return models.route(sid)
 					}
-					return models.route(sid)
+					switch {
+					case !personal:
+						return nativeRoute() // Channels keep their native coordinator.
+					case unattended:
+						return conversations.backgroundTurnModel(sid, nativeRoute)
+					}
+					return conversations.turnModel(sid, nativeRoute)
 				}, ResolveSelectedModel: models.selected,
 				PresetToolProviders: map[string]assembly.NativePresetToolProvider{
 					"app": func(ctx context.Context, identity assembly.NativeRuntimeIdentity, session *sessionformat.LiveSession, resources assembly.Resources) ([]agent.Tool, error) {
@@ -662,6 +686,9 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				if topic, ok := primaryTopic(topicService, sid); ok {
 					return topic.Title, nil
 				}
+				if route.Provider == routeProvider {
+					return models.routedTitle(ctx, text)
+				}
 				return models.generateTitle(ctx, route, text)
 			},
 			TurnCommitted: func(events []sessionformat.Event) {
@@ -676,6 +703,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				if personal {
 					recordDuties(duties, sid, events)
 					desk.withdrawStopped(sid, events)
+					conversations.turnEnded(sid, events)
 					if text := unpromptedReply(events); text != "" {
 						id, seq := announcedMessage(events)
 						if err := pages.AddMessageNotice(sid, id, seq, text); err != nil {
@@ -701,7 +729,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		}
 		if personal {
 			runtime.PrepareUserMessage = prepareTopicMessage(topicService, appStore)
-			chatTasks := taskDesk{host: cliAgents.Load, chat: sid, workspace: workspace, apps: appChats, approve: desk.Service,
+			chatTasks := taskDesk{host: cliAgents.Load, chat: sid, workspace: workspace, apps: appChats, approve: desk.Service, routes: conversations.catalog,
 				topic: func() string { slug, _ := topicService.ChatTopic(sid); return slug },
 				cuts:  func() *sessionformat.ForgottenCuts { return forgotten.Cuts(sid) }, conversation: runtime.DurableSessionEvents,
 				files: func(ref agent.NativeFileAttachmentRef) string {
@@ -714,6 +742,11 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 			} else {
 				chatTasks.approval = func(ctx context.Context) tasks.Approval { return taskApproval.ofCall(ctx, runtime) }
 				taskApproval.follow(runtime)
+				// A CLI that runs this chat gets the same chat tools as the native runtime.
+				conversations.chatTools.Store(sid, func(ctx context.Context, selection agentpreset.Selection) []agent.Tool {
+					available := append(pages.Tools(), chatTasks.tools(selection)...)
+					return append(available, topicTools(topicService, duties, selection, native.PublishHostEvent)...)
+				})
 				carry := runtime.JobApproval
 				runtime.JobApproval = func() json.RawMessage {
 					shells.leaves(sid, taskApproval.ofTurn(runtime.OpenTurnEvents()))
@@ -966,9 +999,18 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	toolSource := &cliToolSource{root: root, channels: channelService, connectors: connectorService,
 		apps: appStore, memory: accountMemory, forget: forget.ask, history: history, schedule: native.Schedule, presets: presets,
 		plugins: extensions.Tools, mcp: mcpManager, search: builder.WebSearcher, fetch: builder.WebFetcher,
-		background: background.owns, mainOrigin: mainOrigin, approvals: taskApproval, presented: presented}
+		background: background.owns, mainOrigin: mainOrigin, approvals: taskApproval, presented: presented,
+		chatTurn: func(chat string) uint64 {
+			if runtime, open := native.Session(chat); open {
+				return runtime.OpenTurn()
+			}
+			return 0
+		}}
 	defer toolSource.Close()
 	agentEvent := func(name string, data any) {
+		if strings.HasPrefix(name, "agent.quota.") || strings.HasPrefix(name, "agent.signin.") || strings.HasPrefix(name, "agent.update.") || strings.HasPrefix(name, "agent.usage.") {
+			conversations.recovery.poke()
+		}
 		if done, ok := data.(cliagents.SignInAttempt); ok && name == "agent.signin.completed" {
 			background.signedIn.add(string(done.CLI) + " (coding agent)")
 		}
@@ -978,12 +1020,32 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		Deliver: appChats.news(deliverTaskNews(native, backgroundRef.Load), backgroundRef.Load), Context: appChats.notes(topicNotes(accountMemory)),
 		Withdraw: func(task, why string) error { return desk.Withdraw(approvals.Origin{Task: task}, why) },
 		Opened:   taskApproval.tasks.Store,
-		Shells:   shells, Selection: toolSource.selection,
+		Shells:   shells, Selection: toolSource.selection, ChatTools: conversations.sessionTools,
 	}, toolSource.tools)
 	if openErr != nil {
 		return openErr
 	}
 	cliAgents.Store(openedAgents)
+	recovery := conversations.recovery
+	if openedAgents != nil {
+		recovery.status = openedAgents.Manager.Accounts.Status
+	}
+	recovery.path = filepath.Join(root, ".dsh", "storages", "route-warnings.json")
+	recovery.publish = native.PublishHostEvent
+	recovery.notice = func(text string) error { return pages.AddNotice(mainOrigin().Chat, text) }
+	recovery.eligible = conversations.ready
+	recovery.wake = func(ctx context.Context, chat string) error {
+		id := uuid.NewSHA1(uuid.NameSpaceOID, []byte("route-wake:"+chat+":"+clock.Now().Format(time.RFC3339Nano))).String()
+		return native.DeliverTaskOutcome(ctx, chat, "route", id, "A route can work again. Go on with the owner's last request, which no harness could answer before.", false)
+	}
+	recoveryDone := make(chan struct{})
+	go func() { defer close(recoveryDone); recovery.run(runCtx) }()
+	defer func() { cancel(); <-recoveryDone }()
+	go func() {
+		if err := conversations.questions.Redeliver(runCtx); err != nil && runCtx.Err() == nil {
+			slog.Warn("deliver the owner's answers to chats", "error", err) // Tried again at the next start.
+		}
+	}()
 	if openedAgents != nil {
 		desk.agents = openedAgents.Manager.Accounts.Status
 	}
@@ -1018,7 +1080,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	})
 	var draining atomic.Bool
 	ready := Ready{RunID: c.Host.RunID, APIVersion: "v1"}
-	accountHTTP := &hostAccountHTTP{topics: topicService, apps: appChats, oauth: modelOAuth, modelSurface: modelSurface, store: account, native: native, models: models, background: background, base: base}
+	accountHTTP := &hostAccountHTTP{topics: topicService, apps: appChats, oauth: modelOAuth, modelSurface: modelSurface, store: account, native: native, models: models, conversations: conversations, background: background, base: base}
 	accountHTTP.applyProvider = func(image bool) error {
 		if image {
 			return imageGeneration.configure(account.ProviderSettings(true).Current(imageproviders.Default))
@@ -1117,7 +1179,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	go func() { defer close(signInsWatched); desk.watchSignIns(runCtx) }()
 	defer func() { cancel(); <-signInsWatched }()
 	deskHTTP := desk.handler()
-	agentsHTTP := agentRoutes(root, cliAgents.Load(), shells, native, func() string { return mainOrigin().Chat })
+	agentsHTTP := agentRoutes(root, cliAgents.Load(), shells, native, func() string { return mainOrigin().Chat }, conversations.routesHTTP(native))
 	speechRoutes := speechHTTP(speechService, speechErr)
 	mux := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, speech.Path+"/") {

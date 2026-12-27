@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"kami/internal/httpapi"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,6 +20,7 @@ import (
 
 	"kami/enginebridge"
 	"kami/harness/agentpreset"
+	"kami/internal/accountsettings"
 	"kami/internal/cliagents"
 	"kami/internal/cliagents/tasks"
 	"kami/internal/engineadapters/cliagent"
@@ -105,7 +107,13 @@ func newAgentBench(t *testing.T, tape string) *agentBench {
 
 	b.shells.open(chat, b.desk(chat), nil)
 	b.listen(nil)
-	b.routes = agentRoutes(b.root, b.host, b.shells, native, func() string { return chat })
+	routes := httpapi.RoutesOptions{
+		View:     func(string) any { return map[string]any{} },
+		Save:     func(context.Context, accountsettings.Routes) error { return nil },
+		SaveChat: func(context.Context, string, accountsettings.Route) error { return nil },
+		Answer:   func(context.Context, string, string, string) error { return nil },
+	}
+	b.routes = agentRoutes(b.root, b.host, b.shells, native, func() string { return chat }, routes)
 	return b
 }
 

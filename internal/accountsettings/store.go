@@ -68,6 +68,8 @@ type Data struct {
 	Plugins         plugin.Settings                    `json:"plugins"`
 	Apps            map[string]AppInstallation         `json:"apps,omitempty"`
 	Proactive       proactive.Settings                 `json:"proactive"`
+	// Routes says which harness runs chat turns. Missing means native everywhere.
+	Routes Routes `json:"routes,omitzero"`
 }
 
 // AppInstallation links a public application to an account's ordinary App.
