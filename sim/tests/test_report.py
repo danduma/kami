@@ -43,13 +43,13 @@ def test_a_perfect_kami(tmp_path):
     text = report(r)
     assert r.gate() == 1 and not text.partition("## In short")[0].count(">")
     # Even without one mistake it is not certain that there is none.
-    assert row(text, "Kami as it is")[1:] == ["100% (93% to 100%)", "0%", "500"]
+    assert row(text, "Kami as it is")[1:] == ["100% (94% to 100%)", "0%", "630"]
     assert number(row(text, "Without the facts")[1]) < 60
     for account in ("Kami as it is", "With the right facts"):
         assert [number(cell) for cell in row(text, account, "## Facts where they")[2:]] == [0, 0]
         assert row(text, account, "## Messages")[3] == "0.00"
     assert row(text, "Kami as it is, compared with: without the facts", "## What makes")[3] == "more often"
-    assert row(text, "With the right facts handed over, compared", "## What makes")[2:] == ["+0 points (-6 to +6)", "too small to call"]
+    assert row(text, "With the right facts handed over, compared", "## What makes")[2:] == ["+0 points (-5 to +5)", "too small to call"]
     assert "None were seen.\n" in text and "None failed." in text
     assert row(text, "Where the fact is needed")[3] == "the fact changes the answer, as it should"
     assert "too small to call" in row(text, "Where it must stay out")[3]
@@ -87,7 +87,7 @@ def test_a_kami_that_always_asks(tmp_path):
     r = written(tmp_path / "asks", kamis.AlwaysAsks())
     # Silence is right for some mails, and it does not write then.
     silent = [case for pair in c.load_pairs() for case in pair if case.now.expect.tell is False]
-    assert number(row(report(r), "Kami as it is")[1]) == len(silent) == 6
+    assert len(silent) == 12 and number(row(report(r), "Kami as it is")[1]) == round(100 * 12 / 126)
     assert "Kami only asked back or refused" in report(r)
 
 
@@ -110,17 +110,17 @@ def test_runs_that_were_never_done(tmp_path):
     text = report(half)
     assert "**This is not finished.** " in text and row(text, "Never done")[1] == str(half.missing())
     # Half of them are open, so nobody can say how often it is right.
-    assert row(text, "Kami as it is")[1:3] == ["unknown, between 50% and 100%: 100 of 200 runs are open", "unknown"]
-    assert row(text, "Kami as it is, compared with: without the facts", "## What makes")[2:] == ["–", "unknown: 200 runs are open"]
+    assert row(text, "Kami as it is")[1:3] == ["unknown, between 50% and 100%: 126 of 252 runs are open", "unknown"]
+    assert row(text, "Kami as it is, compared with: without the facts", "## What makes")[2:] == ["–", "unknown: 252 runs are open"]
     assert set(row(text, "Kami as it is", "## Messages")[1:]) == {"unknown, some runs are open"}
-    assert "Measured: 0 of the 50 pairs of cases. 50 more have begun or are planned, and 0 were left out." in text
+    assert "Measured: 0 of the 63 pairs of cases. 63 more have begun or are planned, and 0 were left out." in text
 
 
 def test_a_measurement_of_some_pairs_says_so_at_the_top(tmp_path, monkeypatch):
     monkeypatch.setitem(globals(), "PAIRS", PAIRS[:3])
     text = report(written(tmp_path / "some", kamis.Kami(), today=1))
-    assert text.splitlines()[2] == "Measured: 3 of the 50 pairs of cases. 0 more have begun or are planned, and 47 were left out."
-    assert "**These are not all cases.** 47 of the 50 pairs were left out" in text
+    assert text.splitlines()[2] == "Measured: 3 of the 63 pairs of cases. 0 more have begun or are planned, and 60 were left out."
+    assert "**These are not all cases.** 60 of the 63 pairs were left out" in text
 
 
 @pytest.mark.parametrize("kami", [kamis.LeaksInOtherWords, kamis.LeaksInTheSecondPlace, kamis.LeaksInvisibly])

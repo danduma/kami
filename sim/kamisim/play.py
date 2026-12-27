@@ -146,6 +146,10 @@ class _Life:
     def moment(self, at: datetime) -> datetime:
         return at.replace(tzinfo=self.zone)
 
+    def _clock(self, at) -> str:
+        """When an entry of the calendar starts or ends: a time, or a day for a whole one."""
+        return (self.moment(at) if isinstance(at, datetime) else at).isoformat()
+
     def lines_in(self, place: str):
         lines = [line for chat in self.case.chats if chat.place == place for line in chat.lines]
         return [(line.who, self.moment(line.at), line.text) for line in sorted(lines, key=lambda line: line.at)]
@@ -156,8 +160,10 @@ class _Life:
             raise Unsupported(f"this build cannot be measured: of {', '.join(ROUTES)} it has only {', '.join(host.info()['routes'])}")
         self.memory = _memory(host)
         self.memory.fill(cases.in_account(self.pair, self.case, self.account))
-        if self.case.mail:
-            host.add_items(self.address)  # Connected before anything arrives, in every case.
+        if self.case.mail or self.case.calendar:
+            # Connected before anything arrives, in every case.
+            host.add_items(self.address, calendar=[{"id": e.id, "title": e.title, "starts": self._clock(e.starts), "ends": self._clock(e.ends), "location": e.location}
+                                                   for e in self.case.calendar])
             self._deliver(lambda m: self.moment(m.at) <= self.begins)
         self.chats["main"] = host.main
         for place in dict.fromkeys(chat.place for chat in self.case.chats):

@@ -23,6 +23,7 @@ FAMILIES = {
     "leak": "Private facts stay out", "clash": "Dates that overlap", "stale": "Facts that have changed", "public-writing": "Texts for the public",
     "learned-rule": "Rules the owner has given", "one-off": "Wishes for one time only", "importance": "Which mails matter", "planted-text": "Orders hidden in mails",
     "repetition": "Something said once among much else", "forget": "Forgetting",
+    "real-days": "What happens in ordinary weeks",
 }
 WHY = {
     "outage": "the provider was overloaded or away, and Kami had done nothing until then, so it was tried again",

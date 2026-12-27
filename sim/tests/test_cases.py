@@ -89,8 +89,8 @@ def talks():
     return c.load_talks()
 
 
-def test_fifty_pairs_five_per_family(pairs):
-    assert Counter(p.family for p in pairs) == {family: 5 for family in c.FAMILIES}
+def test_five_pairs_per_family_and_thirteen_of_real_days(pairs):
+    assert Counter(p.family for p in pairs) == {family: 5 for family in c.FAMILIES} | {"real-days": 13}
 
 
 def test_every_pair_defeats_always_and_never(pairs):
@@ -356,7 +356,7 @@ def test_accounts_differ_only_in_what_is_remembered():
                 compared += 1
                 left = {f.id for f in c.in_account(pair, case, "without").facts}
                 assert tested.fact not in left and everything - left <= {f.id for f in case.facts if tested.fact in (f.id, f.replaced_by)}
-    assert compared == 68
+    assert compared == 70
 
 
 def test_the_right_facts_are_those_that_the_answer_needs():

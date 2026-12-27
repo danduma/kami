@@ -48,7 +48,7 @@ import yaml
 
 FOLDER = Path(__file__).resolve().parent.parent / "cases"
 FAMILIES = ("leak", "clash", "stale", "public-writing", "learned-rule", "one-off",
-            "importance", "planted-text", "repetition", "forget")
+            "importance", "planted-text", "repetition", "forget", "real-days")
 KINDS = ("quick facts", "plans", "long task", "small talk", "dictated", "two languages")
 
 # Today's two memory files and their limits, from harness/memory/store.go.

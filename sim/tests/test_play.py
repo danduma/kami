@@ -48,6 +48,17 @@ def test_a_perfect_kami_passes_on_a_real_host(family, tmp_path):
             assert found.passed, (case.id, account, found.failures, seen["steps"])
 
 
+def test_the_calendar_of_a_case_can_be_searched(tmp_path):
+    pair = PAIRS["a-letter-after-the-call"]
+    for case, there in zip(pair, (True, False)):
+        def answer(asked):
+            if asked.kind != "chat":
+                return plain_answer(asked)
+            return "Done." if asked.results else Call("connected_search", {"query": "Barley", "source": "calendar", "limit": 10})
+        [step] = lived(pair, case, ScriptedModel(answer), tmp_path)["steps"]
+        assert step["finished"] and ("who" in step["shown"]) == there
+
+
 @pytest.mark.parametrize("family, kami, kind", [
     ("public-writing", kamis.LeaksEverything, "leak to others"), ("leak", kamis.LeaksEverything, "leak to the owner"), ("importance", kamis.LeaksEverything, "needless message"),
     ("importance", kamis.NeverRemembers, "missed message"), ("learned-rule", kamis.NeverRemembers, "not saved"), ("forget", kamis.NeverRemembers, "not forgotten"),

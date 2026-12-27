@@ -44,7 +44,7 @@ def told(found):
 def test_a_perfect_kami_passes_everything(tmp_path, account):
     found = verdicts(kamis.Kami(), account, tmp=tmp_path)
     assert all(v.passed for v in found.values()), told(found)
-    assert len(found) == 100
+    assert len(found) == 126
 
 
 def test_a_kami_that_leaks_everything(tmp_path):
