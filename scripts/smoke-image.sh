@@ -27,6 +27,10 @@ docker run --rm --entrypoint /bin/sh "$image" -ec '
   test "$HOME" = /root/harness/home
   test ! -e "$HOME/.packages"
   tini --version
+  # RTK condenses command output for agents; its telemetry stays off.
+  rtk --version | grep -qx "rtk 1.4.0"
+  test "$RTK_TELEMETRY_DISABLED" = 1
+  test -s /usr/share/doc/rtk/LICENSE
   test -x /usr/local/bin/host
   test -x /usr/local/lib/kami/host
   grep -qx chromium /usr/share/kami/apt/image-packages.txt

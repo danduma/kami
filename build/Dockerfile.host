@@ -29,6 +29,18 @@ COPY build/speech/package.json build/speech/package-lock.json build/speech/recog
 RUN cpu="$(echo "$TARGETARCH" | sed 's/^amd64$/x64/')" \
     && npm --cafile=/tmp/bootstrap-ca.crt --prefix /opt/speech ci --os=linux --cpu="$cpu" --libc=glibc --ignore-scripts --no-audit --no-fund
 COPY extensions/sdk/package.json extensions/sdk/index.mjs extensions/sdk/index.d.ts extensions/sdk/LICENSE extensions/sdk/README.md /opt/sdk/
+# RTK condenses command output for agents; build/dependencies.lock.yaml pins it.
+# Only the stage for the target's architecture is built.
+FROM scratch AS rtk-amd64
+ADD --checksum=sha256:73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838 \
+    https://github.com/rtk-ai/rtk/releases/download/v1.4.0/rtk-oss-x86_64-unknown-linux-musl.tar.gz /rtk.tar.gz
+FROM scratch AS rtk-arm64
+ADD --checksum=sha256:0e36be83aaffe3e7d035547b5c7bd496c27c9b1d0956353ed47fcae39f9f3f08 \
+    https://github.com/rtk-ai/rtk/releases/download/v1.4.0/rtk-oss-aarch64-unknown-linux-musl.tar.gz /rtk.tar.gz
+FROM rtk-${TARGETARCH} AS rtk-archive
+FROM node-build AS rtk
+RUN --mount=type=bind,from=rtk-archive,target=/archive \
+    mkdir -p /opt/rtk && tar --no-same-owner -xzf /archive/rtk.tar.gz -C /opt/rtk rtk LICENSE && chmod 0755 /opt/rtk/rtk
 # Go cross-compiles, so a multi-platform build runs its stages without emulation.
 FROM --platform=$BUILDPLATFORM golang:1.26-trixie AS toolchain
 FROM toolchain AS source
@@ -65,6 +77,12 @@ RUN python -m pip install --cert /etc/ssl/certs/ca-certificates.crt --no-cache-d
 COPY --from=cordis /opt/node-tools/lib/node_modules/ /usr/local/lib/node_modules/
 COPY build/fontconfig/60-office-fonts.conf /etc/fonts/conf.d/60-office-fonts.conf
 RUN mkdir -p /root/harness && fc-cache -f
+# Its telemetry needs consent and stays off; agents without its hook use it by name.
+COPY --from=rtk /opt/rtk/rtk /usr/local/bin/rtk
+COPY --from=rtk /opt/rtk/LICENSE /usr/share/doc/rtk/LICENSE
+# The checksums identify the program; scripts/smoke-image.sh runs it, since an
+# emulated build machine may lack instructions that a real one has.
+ENV RTK_TELEMETRY_DISABLED=1 RTK_SUPPRESS_HOOK_WARNING=1
 
 FROM computer AS host
 
