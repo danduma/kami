@@ -189,6 +189,7 @@ func (e Environments) Open(s Session) (driver.Environment, error) {
 	}
 	variables.set("HOME="+home, "SHELL=/bin/bash", "TMPDIR="+temporary, driver.SessionVariable+"="+s.Token)
 	variables.set(spec.Variables...)
+	openRTK(&variables, spec, account, home)
 
 	own := []string{account, files, temporary}
 	if spec.Private != "" {
