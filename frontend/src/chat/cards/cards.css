@@ -29,4 +29,21 @@
 .draft-fields { display: grid; gap: 10px; }
 .draft-fields label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; }
 .draft-fields :is(input, textarea) { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); color: var(--ink); font-size: 13px; resize: vertical; }
+.draft-fields .text-button { justify-self: start; padding: 0; font-size: 12px; }
+.post-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.post-pictures { display: flex; gap: 8px; overflow-x: auto; }
+.post-picture { flex: none; width: 104px; height: 104px; border-radius: 10px; background: var(--surface-hover); object-fit: cover; }
+.post-picture-field { display: grid; grid-template-columns: 72px minmax(0,1fr); gap: 4px 10px; align-items: start; }
+.post-picture-field .post-picture { grid-row: span 2; width: 72px; height: 72px; }
+.post-networks { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.post-networks > li { display: grid; gap: 5px; padding: 9px 0; border-top: 1px solid var(--line); }
+.post-network { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; }
+.post-network > :is(label, span) { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--ink); font-size: 13px; }
+.post-network > :is(label, span) > span { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.post-network svg { flex: none; }
+.post-network input[type=checkbox] { flex: none; width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--accent); }
+.post-network > small { flex: none; font-variant-numeric: tabular-nums; }
+.chat-card small.post-problem { color: var(--danger); }
+.chat-card-links > span { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; font-size: 12px; }
+.post-link { padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; }
 @media (max-width: 480px) { .chat-card-event { grid-template-columns: 1fr; gap: 2px; } .chat-card-links :is(a, button) { min-height: 44px; } }

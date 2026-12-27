@@ -176,7 +176,7 @@ export function cacheTranscript(page: TranscriptPage): CachedTranscript {
   return {
     before: page.before,
     cursor: page.throughSeq,
-    transcript: { ...history, seenThrough: page.throughSeq ?? -1, queue: page.queue, questions: page.questions ?? [], ...(page.drafts && { waitingDrafts: page.drafts }), ...(page.marks && { marks: page.marks }) },
+    transcript: { ...history, seenThrough: page.throughSeq ?? -1, queue: page.queue, questions: page.questions ?? [], ...(page.drafts && { waitingDrafts: page.drafts }), ...(page.posts && { openPosts: page.posts }), ...(page.marks && { marks: page.marks }) },
   }
 }
 

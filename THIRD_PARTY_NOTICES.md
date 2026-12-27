@@ -279,7 +279,7 @@ SenseVoice Small by FunAudioLLM (FunASR Model License), and OpenAI Whisper large
 - Google, Microsoft, Figma, Codex, Claude Code, OpenCode and Antigravity come from
   [LobeHub Icons](https://github.com/lobehub/lobe-icons) (`@lobehub/icons-static-svg` 1.107.0), released under the
   MIT License, Copyright (c) LobeHub.
-- The Slack and Monday marks were drawn for Kami.
+- The Slack, Monday and LinkedIn marks were drawn for Kami.
 
 The logos are trademarks of their owners. Kami uses them only to name the services and agents they belong to;
 this does not imply any endorsement.

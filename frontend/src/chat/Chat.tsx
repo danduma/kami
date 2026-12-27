@@ -12,13 +12,15 @@ import { useLocale } from '../locale'
 import { PanelLeft, Phone, X } from 'lucide-react'
 import { HarnessAvatar } from '../HarnessAvatar'
 import { useChiefState } from '../bots/useChiefState'
-import { APIError, logChatTiming, readTranscript, saveReaction, sendMessage, stopTurn, updateQueue } from '../api/controller'
+import { APIError, logChatTiming, postCalls, readTranscript, saveReaction, sendMessage, stopTurn, updateQueue } from '../api/controller'
 import { MessageBubble } from './ChatContent'
 import { partOpacity } from './partOpacity'
 import { ApprovalPanel, PermissionPicker } from './PermissionControls'
 import { QuestionPanel } from './QuestionPanel'
 import { WaitingApprovalCards } from './cards/ApprovalCard'
 import { DraftCard } from './cards/DraftCard'
+import { PostCard } from './cards/PostCard'
+import { PostContext } from './cards/usePost'
 import { useAgentCards } from '../agents/ChatCards'
 import { cardReplies } from './cards/replies'
 import { CardContext } from './cards/useCards'
@@ -411,6 +413,10 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   const answered = useMemo(() => cardReplies([...transcript.messages, ...pending], transcript.queue, transcript.toolResults, t, language),
     [transcript.messages, transcript.queue, transcript.toolResults, pending, t, language])
   const cardsActive = !hidden && pageVisible
+  const { waitingDrafts, openPosts } = transcript
+  const posts = useMemo(() => ({ calls: postCalls(userId), open: openPosts ?? [] }), [userId, openPosts])
+  // These have cards of their own.
+  const held = useMemo(() => [...waitingDrafts ?? [], ...openPosts ?? []], [waitingDrafts, openPosts])
   const cardHost = useMemo(() => ({ calls: cardCalls, replies: answered, active: cardsActive, busy: submitting || modelSaving || permissionSaving, send: sendReply, openConnections }),
     [cardCalls, answered, cardsActive, submitting, modelSaving, permissionSaving, sendReply, openConnections])
   const stopReply = useStable(() => { void stopGenerating() })
@@ -519,12 +525,13 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
                 {olderError && <p className="feedback" role="alert">{t(olderError)}</p>}
               </div>}
               {renderBrowsers(null)}
-              <WidgetContext.Provider value={widgetHost}><CardContext.Provider value={cardHost}>{replies.map(message => <Fragment key={message.id}><MessageBubble inlineAnchors={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? inlineAnchors : anchors} renderInline={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? renderInline : renderBrowsers} folds={agentCards.inside(message.id) ? agentCards.folds : undefined} message={message} place={places.get(message.id)} mark={transcript.marks?.[places.get(message.id) ?? '']} offer={offers.get(message.id)} busy={offers.has(message.id) && submitting} calls={messageCalls} onOpenApp={openApp} tools={messageResults(message, transcript.toolResults)} userId={userId} sessionId={id} />{message.role !== 'assistant' && renderBrowsers(browserAnchor(message))}{agentCards.after(message.id)}</Fragment>)}
+              <WidgetContext.Provider value={widgetHost}><CardContext.Provider value={cardHost}><PostContext.Provider value={posts}>{replies.map(message => <Fragment key={message.id}><MessageBubble inlineAnchors={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? inlineAnchors : anchors} renderInline={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? renderInline : renderBrowsers} folds={agentCards.inside(message.id) ? agentCards.folds : undefined} message={message} place={places.get(message.id)} mark={transcript.marks?.[places.get(message.id) ?? '']} offer={offers.get(message.id)} busy={offers.has(message.id) && submitting} calls={messageCalls} onOpenApp={openApp} tools={messageResults(message, transcript.toolResults)} userId={userId} sessionId={id} />{message.role !== 'assistant' && renderBrowsers(browserAnchor(message))}{agentCards.after(message.id)}</Fragment>)}
               {starters && <FirstActions onMail={onMail} onApp={onApp} onDraft={(prompt, others) => { composerText.current?.suggest(prompt, others); composer.current?.focus() }} />}
-              {id && <WaitingApprovalCards chat={id} userId={userId} cache={cache} drafts={transcript.waitingDrafts} onChange={approvalsChanged} />}
+              {id && <WaitingApprovalCards chat={id} userId={userId} cache={cache} drafts={held} onChange={approvalsChanged} />}
               {agentCards.last}
               {transcript.waitingDrafts?.map(item => <DraftCard key={item.id + '/' + item.hash} draft={item} userId={userId} />)}
-              </CardContext.Provider></WidgetContext.Provider>
+              {transcript.openPosts?.map(item => <PostCard key={item.id} post={item} userId={userId} calls={posts.calls} />)}
+              </PostContext.Provider></CardContext.Provider></WidgetContext.Provider>
               {signShown && <div className={waiting ? 'generation-row' : 'generation-row generation-follow'} role="status">
                 <HarnessAvatar className="reply-mark" size={30} state={chiefState} shifts={isMain} />
                 <TypingBubble label={t('{name} is writing', { name: called })} emoji={sign?.emoji} />

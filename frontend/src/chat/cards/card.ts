@@ -15,8 +15,10 @@ export type ChoiceCard = { component: 'Choice'; text: string; title?: string; mu
 export type DaysCard = { component: 'Days'; text: string; title?: string; timeZone?: string; days: CardDay[] }
 export type ScheduleCard = { component: 'Schedule'; text: string; scheduleId: string }
 export type ConnectCard = { component: 'Connect'; text: string; service: string; reason?: string; permissions?: string[] }
+/** Names a post. What it is and what became of it comes from the Host. */
+export type PostCard = { component: 'Post'; text: string; post: string }
 export type TextCard = { component: 'Text'; text: string }
-export type ChatCard = ChoiceCard | DaysCard | ScheduleCard | ConnectCard | TextCard
+export type ChatCard = ChoiceCard | DaysCard | ScheduleCard | ConnectCard | PostCard | TextCard
 
 type Fields = Record<string, unknown>
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -77,6 +79,10 @@ function readComponent(card: Fields, words: string): ChatCard | undefined {
     case 'Schedule': {
       const scheduleId = text(card.scheduleId)
       return scheduleId ? { component: 'Schedule', text: words, scheduleId } : undefined
+    }
+    case 'Post': {
+      const post = text(card.post)
+      return post ? { component: 'Post', text: words, post } : undefined
     }
     case 'Connect': {
       const service = text(card.service)

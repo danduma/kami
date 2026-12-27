@@ -4,6 +4,7 @@ import type { SessionEvent } from '../api/controller.ts'
 import { addSign, type Sign } from './sign.ts'
 import { readCard, type ChatCard } from './cards/card.ts'
 import type { SavedDraft } from './cards/draft.ts'
+import type { SavedPost } from './cards/post.ts'
 import { splitReplies } from './replies.ts'
 import { mergeMarks, type ChatMarks, type MessageQuote } from './marks.ts'
 
@@ -52,9 +53,9 @@ export function groupDisplayBlocks(blocks: Block[], toolResults: Transcript['too
     if (block.type === 'tool' && block.name === 'show_app') {
       const result = toolResults[block.callId]
       if (result?.app) groups.push({ id: block.id + '/app', type: 'app', app: result.app })
-    } else if (block.type === 'tool' && block.name === 'show_card') {
+    } else if (block.type === 'tool' && (block.name === 'show_card' || block.name === 'publish')) {
       const result = toolResults[block.callId]
-      if (result?.card) groups.push({ id: block.id + '/card', type: 'card', callId: block.callId, card: result.card })
+      if (result?.card && (block.name === 'show_card' || result.card.component === 'Post')) groups.push({ id: block.id + '/card', type: 'card', callId: block.callId, card: result.card })
     } else if (block.type === 'tool' && (block.name === 'readimage' || block.name === 'generateimage')) {
       const images = (toolResults[block.callId]?.images ?? []).map(attachmentImage)
       if (previous?.type === 'image-tools' && previous.name === block.name) {
@@ -131,6 +132,7 @@ export type Transcript = {
   questions: PendingQuestion[]
   /** Messages the Host holds until the owner sends them. They can wait for days, so they do not count as a question. */
   waitingDrafts?: SavedDraft[]
+  openPosts?: SavedPost[]
   permission?: SessionPermission
   toolResults: Record<string, ToolProgress>
   /** Reactions and chosen answers, by message. Their messages do not have to be loaded. */
@@ -323,7 +325,10 @@ export function applyStreamEvent(state: Transcript, kind: string, data: unknown)
   if (kind === 'chat.marks') return { ...state, marks: mergeMarks(state.marks, (data as { marks: ChatMarks }).marks) }
   if (kind === 'queue.state') return { ...state, queue: (data as { queue: QueueItem[] }).queue }
   if (kind === 'permissions.state') return { ...state, permission: data as SessionPermission }
-  if (kind === 'drafts.state') return { ...state, waitingDrafts: (data as { drafts?: SavedDraft[] }).drafts ?? [] }
+  if (kind === 'drafts.state') {
+    const { drafts, posts } = data as { drafts?: SavedDraft[]; posts?: SavedPost[] }
+    return { ...state, waitingDrafts: drafts ?? [], openPosts: posts ?? [] }
+  }
   if (kind === 'questions.state') return { ...state, questions: (data as { questions?: PendingQuestion[] }).questions ?? [] }
   if (kind === 'assistant-stream-baseline') {
     state = { ...state, streamEpoch: (state.streamEpoch ?? 0) + 1 }

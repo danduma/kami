@@ -8,6 +8,7 @@ import type { CardDay, CardEvent, ChatCard, ChoiceCard, DaysCard, ScheduleCard }
 import { chosenLabels, choiceText, dayLabel, eventReply, eventTime } from './replies'
 import { useCardReply, useScheduleCard } from './useCards'
 import { CardBoundary } from './CardBoundary'
+import { FinishedPost } from './PostCard'
 import './cards.css'
 
 type Shown = { callId: string; card: ChatCard; userId: string }
@@ -21,6 +22,7 @@ function Card({ callId, card, userId }: Shown) {
     case 'Days': return <Days callId={callId} card={card} />
     case 'Schedule': return <ScheduledTask card={card} userId={userId} />
     case 'Connect': return <Connect callId={callId} card={card} />
+    case 'Post': return <FinishedPost id={card.post} />
     case 'Text': return plain(card.text)
   }
 }

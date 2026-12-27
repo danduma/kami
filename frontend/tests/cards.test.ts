@@ -74,6 +74,10 @@ test('a card is in the same place live and after a restart, without a second too
 test('only show_card can put a card in the chat', () => {
   const block = { id: 'b', type: 'tool' as const, name: 'shell', callId: 'c1' }
   assert.deepEqual(groupDisplayBlocks([block], { c1: { status: 'succeeded', card: readCard(seat) } }), [])
+  // publish shows the post that it made, and nothing else.
+  const publish = { ...block, name: 'publish' }, post = readCard({ version: 1, component: 'Post', text: 'Hello', post: 'p1' })
+  assert.deepEqual(groupDisplayBlocks([publish], { c1: { status: 'succeeded', card: readCard(seat) } }), [])
+  assert.deepEqual(groupDisplayBlocks([publish], { c1: { status: 'succeeded', card: post } }), [{ id: 'b/card', type: 'card', callId: 'c1', card: { component: 'Post', text: 'Hello', post: 'p1' } }])
 })
 
 test('a card is a complete reply', () => {

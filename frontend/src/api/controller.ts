@@ -11,6 +11,7 @@ import type { Answer, FileRef, PendingQuestion, QueueItem } from '../chat/transc
 import { approvalAnswer, type SavedApproval } from '../chat/cards/approval.ts'
 import type { WaitingPage } from '../agents/waiting.ts'
 import { draftAnswer, draftSave, type DraftText, type SavedDraft } from '../chat/cards/draft.ts'
+import { postPath, type PostCalls, type SavedPost } from '../chat/cards/post.ts'
 import { sendQuery, type ChatMarks } from '../chat/marks.ts'
 import type { Outcome } from '../chat/opened'
 import type { Timing } from '../chat/timing'
@@ -47,6 +48,7 @@ export type TranscriptPage = {
   queue: QueueItem[]
   questions: PendingQuestion[] | null
   drafts?: SavedDraft[]
+  posts?: SavedPost[]
   marks?: ChatMarks
   baseline?: { revision: number; activeAttempt?: unknown }
   permission?: SessionPermission
@@ -317,6 +319,24 @@ export function answerDraft(userId: string, draft: SavedDraft, text?: DraftText)
 export function saveDraft(userId: string, draft: SavedDraft, text: DraftText) {
   const { path, body } = draftSave(draft, text)
   return request<unknown>(path, write('PUT', body), userId)
+}
+
+/** What the cards of posts need, for one account. */
+export function postCalls(userId: string): PostCalls {
+  const read = (id: string) => request<SavedPost>(postPath(id), undefined, userId)
+  return {
+    read,
+    edit: async (id, form) => {
+      try { return { post: await request<SavedPost>(postPath(id), write('PUT', form), userId), old: false } }
+      catch (error) { if (error instanceof APIError && error.status === 409) return { post: await read(id), old: true }; throw error }
+    },
+    answer: (id, hash, allow) => request<unknown>('/v1/approvals/' + encodeURIComponent(id), write('POST', { allow, hash }), userId),
+    settle: (id, connection, action) => request<unknown>(postPath(id) + '/targets/' + encodeURIComponent(connection), write('POST', { action }), userId),
+  }
+}
+
+export async function fetchPicture(userId: string, path: string, signal: AbortSignal) {
+  return (await requireSuccess(await fetch(path, { headers: controllerHeaders(undefined, userId), signal }), userId)).blob()
 }
 
 export function stopTurn(userId: string, id: string, turn: number) {
