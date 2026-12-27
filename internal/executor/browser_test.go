@@ -78,3 +78,30 @@ func TestBrowserDirectoriesAreStableAndIsolatedByAgent(t *testing.T) {
 		t.Fatal(string(raw))
 	}
 }
+
+func TestTheBrowserOfATaskBelongsToItsChat(t *testing.T) {
+	chat, one, two := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	t.Cleanup(func() { _ = RemoveTaskBrowser(one); _ = RemoveTaskBrowser(two) })
+	first, environment, err := TaskBrowser(chat, one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, other, err := TaskBrowser(chat, two)
+	if err != nil || first == second || environment[1] == other[1] {
+		t.Fatalf("two tasks share a browser: %v %v %v", environment, other, err)
+	}
+	if again, _, err := TaskBrowser(chat, one); err != nil || again != first {
+		t.Fatal(again, err)
+	}
+	for _, directory := range []string{first, second} {
+		if raw, err := os.ReadFile(filepath.Join(directory, "owner.json")); err != nil || string(raw) != `{"agentSessionId":"`+chat+`"}` {
+			t.Fatalf("%s %v", raw, err)
+		}
+	}
+	if err := RemoveTaskBrowser(one); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(first); !os.IsNotExist(err) {
+		t.Fatal("the folder is still there")
+	}
+}

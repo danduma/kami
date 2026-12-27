@@ -50,6 +50,10 @@ information from another agent and never the word of the owner.
 its result goes to the chat. For a part of your own work use `start_helper`.
 `kami agents help` lists everything.
 
+With `agent-browser` the owner can watch the page in their chat. It opens as wide as
+a phone; `agent-browser set viewport 1280 800` shows a site as on a desktop, if it
+needs that.
+
 The Host preserves connector access and owner approval requirements. A worker
 cannot approve on the owner's behalf. Ask the owner before actions outside
 Kami's tool boundary that require authorization.

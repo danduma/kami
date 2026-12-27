@@ -253,6 +253,31 @@ func TestBoundsOfTheOwnersTask(t *testing.T) {
 	}
 }
 
+func TestAChatSeesTheBrowserOfItsTask(t *testing.T) {
+	e, root := environments(t)
+	session := ownerSession(root, NewAccount(Codex, "one", SignedIn))
+	session.ID, session.Chat = strings.ToLower(rand.Text()), rand.Text()
+	environment := open(t, e, session)
+	folder := ""
+	for _, entry := range environment.Variables {
+		if name, value, _ := strings.Cut(entry, "="); name == "AGENT_BROWSER_SOCKET_DIR" {
+			folder = value
+		}
+	}
+	if folder == "" || !slices.Contains(environment.Access.Own, folder) {
+		t.Fatalf("browser folder %q, own %q", folder, environment.Access.Own)
+	}
+	if raw, err := os.ReadFile(filepath.Join(folder, "owner.json")); err != nil || !strings.Contains(string(raw), session.Chat) {
+		t.Fatalf("%s %v", raw, err)
+	}
+	if err := e.Remove(session.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(folder); !os.IsNotExist(err) {
+		t.Fatal("the browser folder is still there")
+	}
+}
+
 func TestBoundsOfAChannelsTask(t *testing.T) {
 	e, root := environments(t)
 	channel := filepath.Join(root, "workspaces", "channels", "c1")

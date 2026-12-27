@@ -20,7 +20,7 @@ type OpenSession struct {
 	Picked                                           Picked
 	AlsoWrite                                        []string
 	Variables                                        []string
-	Channel                                          string
+	Channel, Chat                                    string
 	ReadOnly                                         bool
 	Tools                                            driver.ToolServer
 }
@@ -80,7 +80,7 @@ func (m *Manager) Open(ctx context.Context, o OpenSession) (*Connection, error) 
 		if err != nil {
 			return driver.Lease{}, err
 		}
-		s := Session{ID: o.ID, Token: o.Token, Account: o.Picked.Account, Version: use.Version, Workspace: o.Workspace, AlsoWrite: o.AlsoWrite, Variables: o.Variables, Channel: o.Channel, ReadOnly: o.ReadOnly}
+		s := Session{ID: o.ID, Token: o.Token, Account: o.Picked.Account, Version: use.Version, Workspace: o.Workspace, AlsoWrite: o.AlsoWrite, Variables: o.Variables, Channel: o.Channel, Chat: o.Chat, ReadOnly: o.ReadOnly}
 		env, err := m.Accounts.Environments.Open(s)
 		if err != nil {
 			use.Done()

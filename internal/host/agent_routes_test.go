@@ -213,7 +213,7 @@ func TestRemovingAnAccountStopsItsTasksOnlyWhenTold(t *testing.T) {
 	id := b.signIn("Work", "anna")
 	account := b.saved(id)
 	b.account.Store(&account)
-	started, err := b.host.Tasks.Start(t.Context(), tasks.Start{Asker: b.chat, Workspace: t.TempDir(), Job: "Operations", Description: "Tidy", Prompt: "Work."})
+	started, err := b.host.Tasks.Start(t.Context(), tasks.Start{Asker: b.chat, Parent: b.chat, Workspace: t.TempDir(), Job: "Operations", Description: "Tidy", Prompt: "Work."})
 	b.must(err)
 	eventually(t, "the task works on the account", func() bool {
 		status := one(t, b.ask("GET", "/tasks", "", 200), "tasks")
@@ -221,6 +221,14 @@ func TestRemovingAnAccountStopsItsTasksOnlyWhenTold(t *testing.T) {
 	})
 	helper, err := b.host.Tasks.StartHelper(t.Context(), started.Task.ID, tasks.HelperStart{Name: "Cleaner", Job: "Operations", Prompt: "Clean."})
 	b.must(err)
+	// The chat shows the browser of either.
+	backend := &hostCLIBackend{}
+	backend.tasks.Store(b.host.Tasks)
+	for _, task := range []string{started.Task.ID, helper.Task.ID} {
+		if chat := backend.chatOf(task); chat != b.chat {
+			t.Fatalf("works for the chat %q, want %q", chat, b.chat)
+		}
+	}
 	using := b.ask("DELETE", "/accounts/"+id, "", 409)
 	if list := using["tasks"].([]any); using["error"] != "account_in_use" || len(list) != 2 {
 		t.Fatal(using)

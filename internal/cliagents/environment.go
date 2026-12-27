@@ -88,6 +88,8 @@ type Session struct {
 	// take part in it. The task then reaches nothing of the owner's and runs as
 	// executor.SharedUser.
 	Channel string
+	// Chat is the owner's chat that the task works for, which shows its browser. May be empty.
+	Chat string
 	// Variables are the owner's, such as shared logins of connected accounts.
 	// Tasks from channels do not get them.
 	Variables []string
@@ -192,6 +194,14 @@ func (e Environments) Open(s Session) (driver.Environment, error) {
 	openRTK(&variables, spec, account, home)
 
 	own := []string{account, files, temporary}
+	if s.Chat != "" && !shared {
+		browser, environment, err := executor.TaskBrowser(s.Chat, s.ID)
+		if err != nil {
+			return none, fmt.Errorf("prepare the browser: %w", err)
+		}
+		own = append(own, browser)
+		variables.set(environment...)
+	}
 	if spec.Private != "" {
 		variables.set(spec.Private + "=" + account)
 		if err := linkSkills(account, spec.Skills, e.Folders.Skills(), shared); err != nil {
@@ -255,7 +265,7 @@ func (e Environments) Remove(session string) error {
 	if !identifier.MatchString(session) {
 		return errors.New("invalid agent session")
 	}
-	return errors.Join(os.RemoveAll(e.Folders.Session(session)), os.RemoveAll(e.temporary(session)))
+	return errors.Join(os.RemoveAll(e.Folders.Session(session)), os.RemoveAll(e.temporary(session)), executor.RemoveTaskBrowser(session))
 }
 
 // variableList keeps the last value given for a name.

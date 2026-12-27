@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/google/uuid"
 
@@ -129,6 +130,13 @@ func openHostCLIAgents(ctx context.Context, root string, programs driver.Program
 			return nil, err
 		}
 		chat.Tools = func(_ enginebridge.SessionRef, token string) driver.ToolServer { return cliToolServer(socket, token) }
+	}
+	told := hooks.Opened
+	hooks.Opened = func(service *tasks.Service) {
+		backend.tasks.Store(service)
+		if told != nil {
+			told(service)
+		}
 	}
 	engine, service, err := openTasks(ctx, chat, tasks.Options{Folders: cliagents.Folders{Root: root}, Programs: programs, Home: home, Pick: manager.Pick, Publish: publish}, hooks)
 	catalog.engine, catalog.tasks = engine, service
@@ -275,6 +283,25 @@ type hostCLIUsage struct {
 type hostCLIBackend struct {
 	*cliagents.Manager
 	publish func(string, any)
+	tasks   atomic.Pointer[tasks.Service]
+}
+
+// Open tells the session which chat its task works for. A helper works for that of its orchestrator.
+func (b *hostCLIBackend) Open(ctx context.Context, o cliagents.OpenSession) (*cliagents.Connection, error) {
+	o.Chat = b.chatOf(o.ID)
+	return b.Manager.Open(ctx, o)
+}
+
+func (b *hostCLIBackend) chatOf(id string) string {
+	service := b.tasks.Load()
+	if service == nil {
+		return ""
+	}
+	task, _ := service.Task(id)
+	if task.Lead != "" {
+		task, _ = service.Task(task.Lead)
+	}
+	return task.Parent
 }
 
 func (b *hostCLIBackend) Observe(id string, event driver.Event) {
