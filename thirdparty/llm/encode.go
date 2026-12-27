@@ -192,10 +192,13 @@ func textContent(blocks []ContentBlock) string {
 	return strings.Join(parts, "")
 }
 
+// encodeResponsesTools always says whether a tool is strict. Without a word, the provider
+// makes every parameter required, and the model then fills in what it means to leave alone:
+// an update of one field came with "" for all others.
 func encodeResponsesTools(tools []Tool) []any {
 	out := make([]any, 0, len(tools))
 	for _, tool := range tools {
-		value := map[string]any{"type": "function", "name": tool.Name, "description": tool.Description, "parameters": toolParameters(tool)}
+		value := map[string]any{"type": "function", "name": tool.Name, "description": tool.Description, "parameters": toolParameters(tool), "strict": false}
 		if tool.Strict != nil {
 			value["strict"] = *tool.Strict
 		}

@@ -276,7 +276,7 @@ type GoalChange struct {
 }
 
 func (c GoalChange) apply(goal *Goal, now int64, checkTopic func(string) error) error {
-	if c.Title != nil {
+	if c.Title != nil && (goal.Title == "" || strings.TrimSpace(*c.Title) != "") { // An empty one changes nothing.
 		goal.Title = clean(*c.Title, 120)
 	}
 	if goal.Title == "" {

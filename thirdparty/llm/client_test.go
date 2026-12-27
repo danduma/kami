@@ -141,8 +141,8 @@ func TestToolStrictIsExplicitForBothProtocols(t *testing.T) {
 		t.Fatalf("strict tool flag missing: Responses=%v Chat=%v", responses, chat)
 	}
 	without := encodeResponsesTools([]Tool{{Name: "lookup"}})[0].(map[string]any)
-	if _, exists := without["strict"]; exists {
-		t.Fatalf("unset strict flag should be omitted: %v", without)
+	if without["strict"] != false { // Omitted, it would make every parameter required.
+		t.Fatalf("a tool that is not strict must say so: %v", without)
 	}
 }
 
