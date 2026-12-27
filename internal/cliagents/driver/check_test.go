@@ -153,3 +153,35 @@ func TestACheckEndsInTime(t *testing.T) {
 		}
 	})
 }
+
+// A CLI that answers but must be killed to end does not shut down cleanly.
+func TestCheckWantsACleanShutdown(t *testing.T) {
+	for name, want := range map[string]string{
+		"ends when asked":      "",
+		"ends at end of input": "",
+		"ignores the signal":   "did not end when asked",
+	} {
+		t.Run(name, func(t *testing.T) {
+			talk := `read -r line; echo '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}'; `
+			switch name {
+			case "ends when asked":
+				talk += "sleep 600 & wait"
+			case "ends at end of input":
+				talk += "read -r end"
+			case "ignores the signal":
+				talk += "trap '' TERM; while :; do sleep 1; done"
+			}
+			folder := t.TempDir()
+			program := filepath.Join(folder, "cli")
+			if err := os.WriteFile(program, []byte("#!/bin/sh\n"+talk+"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			env := driver.Environment{Binary: program, Files: folder, Programs: clifixture.Unconfined{},
+				Variables: []string{"PATH=/usr/bin:/bin", driver.SessionVariable + "=check-" + filepath.Base(folder)}}
+			err := driver.CheckACP(t.Context(), env)
+			if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+				t.Errorf("%v, want %q", err, want)
+			}
+		})
+	}
+}

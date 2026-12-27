@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"syscall"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -177,6 +178,10 @@ func shake(ctx context.Context, env Environment, line string, answer func([]byte
 // converse starts a CLI, sends a line, reads until answer is satisfied, and then
 // calls more. Afterwards nothing of the CLI is left. If it ended by itself, the error
 // is its Exit.
+//
+// A CLI that answered must also shut down cleanly: end when it is asked to, and
+// leave no process behind. One that had to be killed fails with its Exit, which
+// the updater counts as a doubt rather than as certain proof of a broken release.
 func converse(ctx context.Context, env Environment, line string, answer func([]byte) (bool, error), more func(context.Context) error, arguments ...string) (err error) {
 	p, err := Start(env, env.Files, arguments...)
 	if err != nil {
@@ -186,8 +191,12 @@ func converse(ctx context.Context, env Environment, line string, answer func([]b
 	stop := context.AfterFunc(ctx, func() { _ = p.Stop(nil) })
 	defer func() {
 		stop()
+		ended := p.gone()
 		if left := p.Stop(nil); left != nil {
 			err = errors.Join(err, left)
+		}
+		if err == nil && !ended && ctx.Err() == nil {
+			err = cleanShutdown(p.Exit())
 		}
 	}()
 	// A CLI that has already ended says why when it is read.
@@ -214,6 +223,15 @@ func converse(ctx context.Context, env Environment, line string, answer func([]b
 			return readErr
 		}
 	}
+}
+
+// cleanShutdown says whether a CLI ended when Stop asked it to. Ending by the signal
+// itself, or by handling it, both count; needing SIGKILL does not.
+func cleanShutdown(exit Exit) error {
+	if exit.Signal == syscall.SIGKILL.String() && exit.Limit == "" {
+		return fmt.Errorf("it did not end when asked to: %w", exit)
+	}
+	return nil
 }
 
 func shortened(data []byte) string {
