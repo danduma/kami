@@ -130,7 +130,9 @@ func TestConversationToolsQuestionIsAnsweredOnceAcrossARestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var pending struct{ QuestionID string `json:"question_id"` }
+	var pending struct {
+		QuestionID string `json:"question_id"`
+	}
 	if err := json.Unmarshal([]byte(out), &pending); err != nil || pending.QuestionID == "" {
 		t.Fatalf("ask_owner returned %q", out)
 	}

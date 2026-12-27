@@ -54,7 +54,7 @@ type scriptedCLI struct {
 	states  map[string]enginebridge.RunState
 }
 
-func (s *scriptedCLI) Ref() enginebridge.SessionRef                                   { return s.ref }
+func (s *scriptedCLI) Ref() enginebridge.SessionRef                                     { return s.ref }
 func (s *scriptedCLI) UpdateContext(context.Context, enginebridge.SessionContext) error { return nil }
 func (s *scriptedCLI) PendingInteractions(context.Context, enginebridge.RunRef) ([]enginebridge.Interaction, error) {
 	return nil, nil

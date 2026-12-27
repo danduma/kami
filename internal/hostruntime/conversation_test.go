@@ -74,8 +74,10 @@ type fakeCLISession struct {
 	inputs  []string
 }
 
-func (s *fakeCLISession) Ref() enginebridge.SessionRef                                { return s.ref }
-func (s *fakeCLISession) UpdateContext(context.Context, enginebridge.SessionContext) error { return nil }
+func (s *fakeCLISession) Ref() enginebridge.SessionRef { return s.ref }
+func (s *fakeCLISession) UpdateContext(context.Context, enginebridge.SessionContext) error {
+	return nil
+}
 func (s *fakeCLISession) PendingInteractions(context.Context, enginebridge.RunRef) ([]enginebridge.Interaction, error) {
 	return nil, nil
 }
@@ -287,7 +289,9 @@ func TestConversationFollowsAPendingRunAfterARestart(t *testing.T) {
 	state := MetadataState{Store: &sessionmeta.Store{Root: t.TempDir()}}
 	chat := uuid.NewString()
 	model := &CLIConversation{Chat: chat, Route: "cli:claude/home", Engine: engine, State: state,
-		Options: func(context.Context) (enginebridge.SessionOptions, error) { return enginebridge.SessionOptions{Scope: "personal"}, nil }}
+		Options: func(context.Context) (enginebridge.SessionOptions, error) {
+			return enginebridge.SessionOptions{Scope: "personal"}, nil
+		}}
 	messages := []agent.Message{{Role: "system", Content: "You are Kami."}, {Role: "user", Content: "Book it", SourceSeq: 3}}
 	sink := func(agent.ModelStreamChunk) error { return nil }
 	// The Host submitted the turn and stopped before the answer was in the chat.
@@ -332,7 +336,9 @@ func TestConversationHandsOverHistoryToAFreshSession(t *testing.T) {
 	state := MetadataState{Store: &sessionmeta.Store{Root: t.TempDir()}}
 	chat := uuid.NewString()
 	model := &CLIConversation{Chat: chat, Route: "cli:codex/work", Engine: engine, State: state,
-		Options: func(context.Context) (enginebridge.SessionOptions, error) { return enginebridge.SessionOptions{Scope: "personal"}, nil }}
+		Options: func(context.Context) (enginebridge.SessionOptions, error) {
+			return enginebridge.SessionOptions{Scope: "personal"}, nil
+		}}
 	messages := []agent.Message{{Role: "system", Content: "You are Kami."},
 		{Role: "user", Content: "List three trains", SourceSeq: 2}, {Role: "assistant", Content: "1. Nightjet 2. Caledonian 3. Lunea", SourceSeq: 5},
 		{Role: "user", Content: "Tell me about the second", SourceSeq: 7}}

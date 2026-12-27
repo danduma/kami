@@ -280,7 +280,7 @@ type RouteCatalog struct {
 func (t RouteCatalog) Spec() agent.ToolSpec {
 	return agent.ToolSpec{Name: "list_routes", ParallelSafe: true,
 		Description: "List the harnesses and workers that can run work, ranked in the order Kami would use them: native models and CLI accounts with billing, quota and reset time, sign-in, installed version, models with efforts, and what the driver carries versus what the model understands (unknown stays unknown). Filter by engine, vendor or a needed capability. Use the id and route of an option to choose a worker for subagent.",
-		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"engine":{"type":"string","enum":["native","cli"]},"vendor":{"type":"string","enum":["anthropic","openai","google","opencode","other"]},"needs":{"type":"string","enum":["images","files","tools","interaction","resume","effort"]},"all":{"type":"boolean","description":"Also list routes that cannot work now, with the reason"}}}`)}
+		Parameters:  json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"engine":{"type":"string","enum":["native","cli"]},"vendor":{"type":"string","enum":["anthropic","openai","google","opencode","other"]},"needs":{"type":"string","enum":["images","files","tools","interaction","resume","effort"]},"all":{"type":"boolean","description":"Also list routes that cannot work now, with the reason"}}}`)}
 }
 
 func (t RouteCatalog) Validate(raw json.RawMessage) error {

@@ -49,8 +49,8 @@ type cliToolSource struct {
 	// chatTurn is the open turn of a chat, or 0, so that what a CLI that runs the chat
 	// asks to approve is withdrawn with that turn. May be nil.
 	chatTurn func(chat string) uint64
-	mu        sync.Mutex
-	scopes    map[string]*mcpclient.Scope
+	mu       sync.Mutex
+	scopes   map[string]*mcpclient.Scope
 }
 
 func (s *cliToolSource) scope(ctx context.Context, task cliagent.ToolSession) (connectors.Scope, agentpreset.Selection, error) {
