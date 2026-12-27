@@ -64,6 +64,8 @@ import { sender } from './src/connections/shared'
 import { BackgroundWork } from './src/backgroundWork'
 import { trackBackgroundWork, turnNotifier } from './src/turnNotifier'
 import { accent, Ambient, Button, edge, Field, Hint, ink, muted, Panel, s, useReducedMotion } from './src/ui'
+import { accountKindApi, kindHelp, kindLabels, type AccountKind } from '../frontend/src/accounts/kind'
+import { Choices } from './src/board/Personality'
 
 const profileFile = new File(Paths.document, 'controller-profile.json')
 
@@ -123,6 +125,9 @@ function Main() {
   /** The account to go back to while another one is added. */
   const [adding, setAdding] = useState<string>()
   const [create, setCreate] = useState(false)
+  const [kind, setKind] = useState<AccountKind>('personal')
+  /** The kind of a new account whose Host has not run yet. */
+  const newKind = useRef<{ id: string; kind: AccountKind } | undefined>(undefined)
   // Someone who is signed in goes straight to the chat, which connects by itself.
   const [api, setApi] = useState(() => saved.opens && resumed(saved.opens))
   const [, setMain] = useState(api?.mainSessionId)
@@ -223,6 +228,7 @@ function Main() {
   async function open(profile: Profile, session: Session) {
     const controller = new Controller(profile, session)
     await controller.connect(language)
+    if (newKind.current?.id === accountId(profileAccount(profile)) && newKind.current.kind === 'business') void accountKindApi((path, init) => controller.request(path, init)).save('business').then(() => { newKind.current = undefined }, () => {}) // It can also be chosen under General.
     controller.onSignedOut = () => signedOut(controller)
     // The address of its server has changed.
     if (known && session === known && known.server !== profile.server) forget(profileOf(known))
@@ -246,6 +252,7 @@ function Main() {
       let current: Session | undefined = known
       if (!current) {
         current = create && creator ? await Controller.createAccount(profile, password, creator) : await Controller.signIn(profile, password)
+        if (create) newKind.current = { id: accountId(profileAccount(profile)), kind }
         await keep(profile, current)
       }
       await open(profile, current)
@@ -337,6 +344,8 @@ function Main() {
                   {passwordShown ? <EyeOff size={19} color={muted} /> : <Eye size={19} color={muted} />}
                 </Pressable>
               </View>}
+              {create && !known && <View style={{ gap: 6 }}><Choices label={t('What is this account for?')} options={kindLabels} value={kind} onChange={setKind} />
+                {kind === 'business' && <Text style={s.meta}>{t(kindHelp)}</Text>}</View>}
               <Button label={busy ? t('正在连接…') : known ? t('Continue as {name}', { name: known.userId }) : t(create ? 'Create account' : 'Sign in')} primary onPress={() => connect()}
                 busy={busy} disabled={!ready}><LogIn color="white" size={18} /></Button>
             </View>}

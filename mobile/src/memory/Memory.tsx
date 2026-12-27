@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { ActivityIndicator, Alert, AppState, Pressable, SectionList, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native'
-import { ArrowLeft, Pencil, Search, Trash2 } from 'lucide-react-native'
+import { ArrowLeft, Lock, LockOpen, Pencil, Search, Trash2 } from 'lucide-react-native'
 import { plainText } from '../../../frontend/src/chat/plainText'
-import { folders, hitLine } from '../../../frontend/src/memory/memory'
+import { folders, heardFrom, hitLine, isPrivate } from '../../../frontend/src/memory/memory'
 import type { MemoryManager, NoteDraft } from '../../../frontend/src/memory/MemoryManager'
 import { useLocale } from '../locale'
 import { MarkdownText } from '../MarkdownText'
@@ -25,7 +25,9 @@ export function MemorySheet({ manager, close }: { manager: MemoryManager; close:
       { text: t('Cancel'), style: 'cancel' }, { text: t('Delete'), style: 'destructive', onPress: () => void manager.remove() },
     ])
   }
+  const hidden = isPrivate(shown?.path ?? '')
   const actions = shown && !draft && <>
+    {shown.movable && <IconButton label={t(hidden ? 'Stop keeping private' : 'Make private')} disabled={busy} onPress={() => void manager.setPrivate(!hidden)}>{hidden ? <LockOpen size={19} color={ink} /> : <Lock size={19} color={ink} />}</IconButton>}
     <IconButton label={t('Edit note')} disabled={busy} onPress={() => manager.edit()}><Pencil size={19} color={ink} /></IconButton>
     {!shown.fixed && <IconButton label={t('Delete note')} disabled={busy} onPress={remove}><Trash2 size={19} color={ink} /></IconButton>}
   </>
@@ -63,13 +65,15 @@ function NoteList({ manager }: { manager: MemoryManager }) {
 function NotePage({ manager }: { manager: MemoryManager }) {
   const { t } = useLocale(), { note, draft, problem } = manager, shown = draft?.from ?? note
   const dates = shown?.starts ? [...new Set([shown.starts, shown.ends].filter(Boolean))].join(' – ') : ''
+  const people = shown && heardFrom(shown)
   return <SheetScroll>
     <Pressable accessibilityRole="button" onPress={() => manager.open()} style={({ pressed }) => [s.row, styles.back, pressed && s.pressed]}><ArrowLeft size={17} color={muted} /><Text style={s.caption}>{t('All notes')}</Text></Pressable>
     {!shown ? manager.gone ? <Hint>{t('This note is not there any more.')}</Hint>
       : manager.unreadable ? <><Hint error>{t('Could not load the note.')}</Hint><Button label={t('Retry')} onPress={() => manager.open(manager.path)} /></>
         : <ActivityIndicator accessibilityLabel={t('Loading…')} color={muted} />
       : <>
-        <Text selectable style={s.meta}>{[shown.path, dates].filter(Boolean).join(' · ')}</Text>
+        <Text selectable style={s.meta}>{[shown.path, dates, people && t('Said by {people}', { people })].filter(Boolean).join(' · ')}</Text>
+        {isPrivate(shown.path) && <Notice>{t('Only you see this note. Kami does not use it in chats with other people.')}</Notice>}
         <Hint error>{t(problem)}</Hint>
         {draft ? <Editor manager={manager} draft={draft} /> : note && <>
           {note.broken && <Notice>{t('The first lines of this note cannot be read, so the whole file is shown.')}</Notice>}

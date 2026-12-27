@@ -136,6 +136,23 @@ async function journey(browser, program, work, width, shots) {
     await page.locator('.user-message', { hasText: 'is not relevant here' }).locator('.message-quote', { hasText: 'Bo lives in Porto.' }).waitFor(); await shot('told')
     await memory(); await row('Preferences everywhere').click(); await pane.getByText('Leave Bo out when a trip is planned.').waitFor()
     assert.equal(await button('Delete note').count(), 0)
+    assert.equal(await button('Make private').count(), 0, 'notes about the owner are for the owner anyway')
+
+    // A note is made private, which says what that means, and is taken out of there again.
+    if (phone) await button('All notes').click()
+    await row('Bo').click(); await button('Make private').click()
+    await pane.getByText('Kami does not use it in chats with other people.').waitFor(); await fits('a private note'); await shot('private')
+    assert.ok(decodeURIComponent(page.url()).includes('private/people/bo.md'), page.url())
+    if (phone) await button('All notes').click()
+    await list.locator('h2', { hasText: 'Private' }).waitFor(); await row('Bo').click()
+    await button('Stop keeping private').click(); await button('Make private').waitFor()
+    assert.equal((await host.api('GET', at('people/bo.md'))).text, 'Lives in Porto.')
+
+    // The account is personal until its owner says otherwise.
+    await page.goto(origin + '/settings/language'); const kind = page.getByRole('radiogroup', { name: 'What is this account for?' })
+    assert.equal(await kind.getByRole('radio', { name: 'Personal' }).getAttribute('aria-checked'), 'true')
+    await kind.getByRole('radio', { name: 'Business' }).click(); await kind.locator('[aria-checked=true]', { hasText: 'Business' }).waitFor()
+    await kind.scrollIntoViewIfNeeded(); await shot('kind'); assert.deepEqual(await host.api('GET', '/v1/settings/account'), { kind: 'business' })
 
     // The settings keep the personality, and no second copy of the memory.
     await page.goto(origin + '/settings/personality'); await page.getByRole('radiogroup', { name: 'Check-ins' }).waitFor()

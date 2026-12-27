@@ -1801,5 +1801,18 @@
   "Connect Google Drive or OneDrive": "連接 Google Drive 或 OneDrive",
   "{name} could not be updated.": "無法更新 {name}。",
   "Open in {name}": "在 {name} 中開啟",
-  "Show documents from": "顯示文件來源"
+  "Show documents from": "顯示文件來源",
+  "What is this account for?": "這個帳號的用途是什麼？",
+  "Personal or business": "個人或商務",
+  "Personal": "個人",
+  "In a business account, Kami uses what it knows in new group chats with your team. Notes about you, private notes and your own chats always stay out.": "在商務帳號中，Kami 會在與團隊的新群組聊天中使用它所知道的內容。關於你的筆記、私人筆記和你自己的聊天一律不會使用。",
+  "What it knows about the business": "它對公司業務的了解",
+  "Never notes about you, private notes or your own chats.": "絕不使用關於你的筆記、私人筆記或你自己的聊天。",
+  "Never notes about you or private notes.": "絕不使用關於你的筆記或私人筆記。",
+  "Private": "私人",
+  "Make private": "設為私人",
+  "Stop keeping private": "取消私人",
+  "Only you see this note. Kami does not use it in chats with other people.": "只有你能看到這則筆記。Kami 不會在與其他人的聊天中使用它。",
+  "Another note is in that place already. Ask Kami to merge the two.": "該位置已有另一則筆記。請讓 Kami 合併這兩則。",
+  "Said by {people}": "由 {people} 所說"
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Text, View } from 'react-native'
-import { channelCalls, connectionCalls, pairing, replyLabels, type Channel, type ChannelConnection, type ChannelMessage, type ChannelService, type Channels as Data, type Connection } from '../../../frontend/src/api/connectionCalls'
+import { channelCalls, connectionCalls, memoryGrant, pairing, replyLabels, type Channel, type ChannelConnection, type ChannelMessage, type ChannelService, type Channels as Data, type Connection } from '../../../frontend/src/api/connectionCalls'
 import type { Controller } from '../api'
 import { Choice } from '../extensions/Choice'
 import { Fold, TextAction, Toggle } from '../extensions/shared'
@@ -26,7 +26,7 @@ export function Channels({ api }: { api: Controller }) {
       {data.channels.connections.map(connection => <View key={connection.id} style={{ gap: 10 }}>
         <Bot calls={calls} data={data.channels} connection={connection} open={open === connection.id} onToggle={() => toggle(connection.id)} reload={reload} />
         {data.channels.channels.filter(channel => channel.connectionId === connection.id && !channel.owner).map(channel => <View key={channel.id} style={{ marginLeft: 16 }}>
-          <Chat calls={calls} channel={channel} accounts={data.accounts} open={open === channel.id} onToggle={() => toggle(channel.id)} reload={reload} /></View>)}
+          <Chat calls={calls} channel={channel} business={data.channels.business} accounts={data.accounts} open={open === channel.id} onToggle={() => toggle(channel.id)} reload={reload} /></View>)}
       </View>)}
       <Text accessibilityRole="header" style={[s.body, { fontWeight: '600', marginTop: 10 }]}>{t('Add a bot')}</Text>
       {data.channels.services.map(service => <Card key={service.id} title={service.name} text={t('Private chat with you, and groups you add it to')} open={open === 'add/' + service.id} onToggle={() => toggle('add/' + service.id)}>
@@ -68,20 +68,21 @@ function Bot({ calls, data, connection, open, onToggle, reload }: { calls: Calls
   </Card>
 }
 
-function Chat({ calls, channel, accounts, open, onToggle, reload }: { calls: Calls; channel: Channel; accounts: Connection[]; open: boolean; onToggle: () => void; reload: () => void }) {
+function Chat({ calls, channel, business, accounts, open, onToggle, reload }: { calls: Calls; channel: Channel; business?: boolean; accounts: Connection[]; open: boolean; onToggle: () => void; reload: () => void }) {
   const { t } = useLocale(), { busy, error, change } = useChange(reload)
   const [instructions, setInstructions] = useState(channel.instructions), [touched, setTouched] = useState(false)
   // Kami may save the owner's answer from a chat while this page is open.
   useEffect(() => { if (!touched) setInstructions(channel.instructions) }, [channel.instructions, touched])
   const update = (input: Parameters<Calls['update']>[1]) => change(() => calls.update(channel.id, input))
-  const granted = channel.grants.connectors ?? [], grant = (grants: Partial<Channel['grants']>) => { void update({ grants: { ...channel.grants, ...grants } }) }
+  const notes = memoryGrant(business), granted = channel.grants.connectors ?? [], grant = (grants: Partial<Channel['grants']>) => { void update({ grants: { ...channel.grants, ...grants } }) }
   const status = channel.status === 'pending' ? t('Waiting for your instructions') : channel.status === 'muted' ? t('Muted') : t(replyLabels[channel.reply])
   return <Card title={channel.name} text={status} open={open} onToggle={onToggle} below={<Hint error>{error}</Hint>}>
     <Field label={t('What should Kami do here?')} multiline autoCapitalize="sentences" maxLength={8000} value={instructions} onChangeText={value => { setTouched(true); setInstructions(value) }} placeholder={t('For example: answer questions about the launch, and tell me when someone needs a decision from me.')} />
     {(touched || channel.status === 'pending') && <Button primary label={t('Save instructions')} busy={busy} disabled={!instructions.trim()} onPress={() => { void update({ instructions }).then(saved => { if (saved) setTouched(false) }) }} />}
     <Choice label="Whom it answers" value={channel.reply} options={replyOptions} disabled={busy} onChange={reply => { void update({ reply }) }} />
     <View><Text style={s.caption}>{t('What it may use here')}</Text><Text style={s.meta}>{t('Everyone in this chat can get Kami to use and repeat what you turn on.')}</Text>
-      <Toggle label="Your memory and past chats" checked={channel.grants.memory} disabled={busy} onChange={memory => grant({ memory })} />
+      <Toggle label={notes.label} checked={channel.grants.memory} disabled={busy} onChange={memory => grant({ memory })} />
+      <Text style={s.meta}>{t(notes.help)}</Text>
       <Toggle label="Files and commands on the Host" checked={channel.grants.computer} disabled={busy} onChange={computer => grant({ computer })} />
       <Text style={s.meta}>{t('Commands can read everything on the Host, including your other data.')}</Text>
       {accounts.map(account => <View key={account.id}><Toggle label={[account.name, account.account].filter(Boolean).join(' · ')} checked={granted.includes(account.id)} disabled={busy} onChange={on => grant({ connectors: on ? [...granted, account.id] : granted.filter(id => id !== account.id) })} />

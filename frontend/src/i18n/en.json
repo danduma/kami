@@ -1801,5 +1801,18 @@
   "Connect Google Drive or OneDrive": "Connect Google Drive or OneDrive",
   "{name} could not be updated.": "{name} could not be updated.",
   "Open in {name}": "Open in {name}",
-  "Show documents from": "Show documents from"
+  "Show documents from": "Show documents from",
+  "What is this account for?": "What is this account for?",
+  "Personal or business": "Personal or business",
+  "Personal": "Personal",
+  "In a business account, Kami uses what it knows in new group chats with your team. Notes about you, private notes and your own chats always stay out.": "In a business account, Kami uses what it knows in new group chats with your team. Notes about you, private notes and your own chats always stay out.",
+  "What it knows about the business": "What it knows about the business",
+  "Never notes about you, private notes or your own chats.": "Never notes about you, private notes or your own chats.",
+  "Never notes about you or private notes.": "Never notes about you or private notes.",
+  "Private": "Private",
+  "Make private": "Make private",
+  "Stop keeping private": "Stop keeping private",
+  "Only you see this note. Kami does not use it in chats with other people.": "Only you see this note. Kami does not use it in chats with other people.",
+  "Another note is in that place already. Ask Kami to merge the two.": "Another note is in that place already. Ask Kami to merge the two.",
+  "Said by {people}": "Said by {people}"
 }

@@ -1801,5 +1801,18 @@
   "Connect Google Drive or OneDrive": "Google Drive 또는 OneDrive 연결",
   "{name} could not be updated.": "{name}을(를) 업데이트할 수 없습니다.",
   "Open in {name}": "{name}에서 열기",
-  "Show documents from": "문서 위치 선택"
+  "Show documents from": "문서 위치 선택",
+  "What is this account for?": "이 계정은 어떤 용도인가요?",
+  "Personal or business": "개인용 또는 비즈니스용",
+  "Personal": "개인",
+  "In a business account, Kami uses what it knows in new group chats with your team. Notes about you, private notes and your own chats always stay out.": "비즈니스 계정에서는 Kami가 팀과의 새 그룹 채팅에서 알고 있는 내용을 사용합니다. 나에 대한 메모, 비공개 메모, 내 채팅은 항상 제외됩니다.",
+  "What it knows about the business": "비즈니스에 대해 알고 있는 내용",
+  "Never notes about you, private notes or your own chats.": "나에 대한 메모, 비공개 메모, 내 채팅은 사용하지 않습니다.",
+  "Never notes about you or private notes.": "나에 대한 메모와 비공개 메모는 사용하지 않습니다.",
+  "Private": "비공개",
+  "Make private": "비공개로 전환",
+  "Stop keeping private": "비공개 해제",
+  "Only you see this note. Kami does not use it in chats with other people.": "이 메모는 나만 볼 수 있습니다. Kami는 다른 사람과의 채팅에서 사용하지 않습니다.",
+  "Another note is in that place already. Ask Kami to merge the two.": "그 위치에 이미 다른 메모가 있습니다. Kami에게 두 메모를 합쳐 달라고 요청하세요.",
+  "Said by {people}": "{people}의 말"
 }

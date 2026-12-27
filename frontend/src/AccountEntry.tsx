@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type FormEvent } from 'react'
 import { LanguagePicker, useLocale } from './locale'
 import { Eye, EyeOff, Server } from 'lucide-react'
 import { registerAccount, signIn, type SignIn } from './api/controller'
+import { kindHelp, kindLabels, type AccountKind } from './accounts/kind'
 import { signInError } from './signInError'
 import type { SavedAccount } from './savedAccount'
 import { ChiefBit } from './bots/Bit'
@@ -14,11 +15,12 @@ import './styles/account.css'
 /** The first account is created on the server's web page. The desktop app creates more once it is signed in to one.
  *  `saved` are the accounts this device is still signed in to. `lastName` was signed out by the server.
  *  With `onBack` the user adds an account to the one that is open. */
-export function AccountEntry({ saved, lastName, onBack, onOpen }: { saved: SavedAccount[]; lastName?: string; onBack?: () => void; onOpen: (account: SignIn, created: boolean) => void }) {
+export function AccountEntry({ saved, lastName, onBack, onOpen }: { saved: SavedAccount[]; lastName?: string; onBack?: () => void; onOpen: (account: SignIn, created?: AccountKind) => void }) {
   const { t } = useLocale()
   const { look } = useChief()
   const [another, setAnother] = useState(Boolean(lastName || onBack))
   const [create, setCreate] = useState(false)
+  const [kind, setKind] = useState<AccountKind>('personal')
   const [name, setName] = useState(lastName ?? '')
   const [password, setPassword] = useState('')
   const [shown, setShown] = useState(false)
@@ -29,7 +31,7 @@ export function AccountEntry({ saved, lastName, onBack, onOpen }: { saved: Saved
     event.preventDefault()
     setError('')
     setBusy(true)
-    try { onOpen(await (create ? registerAccount : signIn)(name, password), create) }
+    try { onOpen(await (create ? registerAccount : signIn)(name, password), create ? kind : undefined) }
     catch (error) { setError(signInError(error)) }
     finally { setBusy(false) }
   }
@@ -44,7 +46,7 @@ export function AccountEntry({ saved, lastName, onBack, onOpen }: { saved: Saved
       <form className="account-card" onSubmit={submit}>
         <h1>{create ? t('Create an account') : t('Sign in to Kami')}</h1>
         <p className="account-server"><Server size={15} aria-hidden="true" /><span>{t('Server')}</span><strong>{new URL(platform.origin()).host}</strong></p>
-        {resume ? saved.map((account, index) => <button key={account.userId} className={index ? 'account-submit account-more' : 'account-submit'} type="button" onClick={() => onOpen(account, false)}>{t('Continue as {name}', { name: account.userId })}</button>)
+        {resume ? saved.map((account, index) => <button key={account.userId} className={index ? 'account-submit account-more' : 'account-submit'} type="button" onClick={() => onOpen(account)}>{t('Continue as {name}', { name: account.userId })}</button>)
           : <fieldset disabled={busy}>
             <label>{t('Account name')}
               <input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false}
@@ -58,6 +60,10 @@ export function AccountEntry({ saved, lastName, onBack, onOpen }: { saved: Saved
               <button className="icon-button" type="button" aria-label={t(shown ? 'Hide password' : 'Show password')} onClick={() => setShown(!shown)}>{shown ? <EyeOff size={17} /> : <Eye size={17} />}</button>
               {create && <small>{t('At least 8 characters')}</small>}
             </div>
+            {create && <fieldset className="account-kind"><legend>{t('What is this account for?')}</legend>
+              {(Object.keys(kindLabels) as AccountKind[]).map(id => <label key={id}><input type="radio" name="kind" checked={kind === id} onChange={() => setKind(id)} />{t(kindLabels[id])}</label>)}
+              {kind === 'business' && <small>{t(kindHelp)}</small>}
+            </fieldset>}
             <button className="account-submit" type="submit">{busy ? create ? t('Creating account…') : t('Signing in…') : create ? t('Create account') : t('Sign in')}</button>
           </fieldset>}
         <p className="account-error" role="alert">{error && t(error, { name })}</p>

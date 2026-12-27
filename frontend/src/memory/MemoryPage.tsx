@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { ArrowLeft, LoaderCircle, Pencil, Search, Trash2 } from 'lucide-react'
+import { ArrowLeft, LoaderCircle, Lock, LockOpen, Pencil, Search, Trash2 } from 'lucide-react'
 import { MarkdownText } from '../chat/MarkdownText'
 import { plainText } from '../chat/plainText'
 import { useLocale } from '../locale'
 import type { MemoryManager, NoteDraft } from './MemoryManager'
-import { folders, hitLine } from './memory'
+import { folders, heardFrom, hitLine, isPrivate } from './memory'
 import './memory.css'
 
 type Props = { manager: MemoryManager; path?: string; onOpen: (path?: string) => void }
@@ -47,7 +47,8 @@ function NotePane({ manager, onOpen }: Omit<Props, 'path'>) {
   const { t } = useLocale()
   useSyncExternalStore(manager.editor.subscribe, manager.editor.snapshot)
   const [deleting, setDeleting] = useState(false)
-  const { note, draft, busy } = manager, shown = draft?.from ?? note
+  const { note, draft, busy } = manager, shown = draft?.from ?? note, hidden = isPrivate(shown?.path ?? ''), people = heardFrom(draft?.from ?? note ?? {})
+  const move = async () => { const before = manager.path, path = await manager.setPrivate(!hidden); if (path && path !== before && manager.path === path) onOpen(path) }
   useEffect(() => setDeleting(false), [manager.path])
   if (!manager.path) return <section className="memory-note memory-none"><p>{t('Choose a note to read it.')}</p></section>
   return <section className="memory-note" aria-label={shown?.title}>
@@ -57,10 +58,12 @@ function NotePane({ manager, onOpen }: Omit<Props, 'path'>) {
         : <LoaderCircle className="spinner memory-loading" aria-label={t('Loading…')} />
       : <>
         <header><h2>{shown.title}</h2>{!draft && <div className="memory-actions">
+          {shown.movable && <button type="button" className="icon-button" aria-label={t(hidden ? 'Stop keeping private' : 'Make private')} title={t(hidden ? 'Stop keeping private' : 'Make private')} disabled={busy} onClick={() => void move()}>{hidden ? <LockOpen size={17} /> : <Lock size={17} />}</button>}
           <button type="button" className="icon-button" aria-label={t('Edit note')} title={t('Edit note')} disabled={busy} onClick={() => manager.edit()}><Pencil size={17} /></button>
           {!shown.fixed && <button type="button" className="icon-button" aria-label={t('Delete note')} title={t('Delete note')} disabled={busy} onClick={() => setDeleting(true)}><Trash2 size={17} /></button>}
         </div>}</header>
-        <p className="memory-path">{[shown.path, shown.starts && [shown.starts, shown.ends].filter((date, index, all) => date && all.indexOf(date) === index).join(' – ')].filter(Boolean).join(' · ')}</p>
+        <p className="memory-path">{[shown.path, shown.starts && [shown.starts, shown.ends].filter((date, index, all) => date && all.indexOf(date) === index).join(' – '), people && t('Said by {people}', { people })].filter(Boolean).join(' · ')}</p>
+        {hidden && <p className="memory-notice">{t('Only you see this note. Kami does not use it in chats with other people.')}</p>}
         {manager.problem && <p className="feedback" role="alert">{t(manager.problem)}</p>}
         {draft ? <Editor key={manager.path} manager={manager} draft={draft} /> : note && <>
           {note.broken && <p className="memory-notice">{t('The first lines of this note cannot be read, so the whole file is shown.')}</p>}

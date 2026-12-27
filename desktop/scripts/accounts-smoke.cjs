@@ -28,6 +28,10 @@ async function startAccounts(names, webRoot, videos = true) {
     if (!page && (!hosts[account] || !signedIn(account))) return deny()
     if (url.pathname === '/v1/session' && req.method === 'DELETE') { res.writeHead(204, { 'Set-Cookie': `kami_session_${account}=; Max-Age=0; Path=/; HttpOnly` }); return res.end() }
     if (hosts[account].answer?.(url, res)) return
+    if (url.pathname === '/v1/settings/account') {
+      if (req.method === 'PUT') hosts[account].kind = JSON.parse(body).kind
+      res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ kind: hosts[account].kind ?? 'personal' }))
+    }
     const upstream = http.request(hosts[account].origin + req.url, { method: req.method, headers: { ...req.headers, cookie: 'kami_session=fixture' } }, reply => { res.writeHead(reply.statusCode, reply.headers); reply.pipe(res) })
     upstream.on('error', () => res.destroy()); res.on('close', () => upstream.destroy()); upstream.end(body)
   })
@@ -66,10 +70,15 @@ async function run() {
     await page.getByRole('button', { name: 'Back', exact: true }).click()
     await page.getByText('Garden notes').first().waitFor({ state: 'attached' })
     await (await menu(page)).getByRole('button', { name: 'Add account' }).click()
+    await page.getByRole('button', { name: 'Create an account' }).click()
+    await page.getByLabel('Business').check()
+    await page.getByText('Kami uses what it knows in new group chats').waitFor()
     await page.screenshot({ path: path.join(out, mode + '-add.png') })
-    await signIn(page, 'work')
+    await page.locator('input[name=username]').fill('work'); await page.locator('input[name=password]').fill('fixture-password')
+    await page.getByRole('button', { name: 'Create account', exact: true }).click()
     await page.getByText('Invoice notes').first().waitFor({ state: 'attached' })
     assert.equal(await page.getByText('Garden notes').count(), 0)
+    assert.equal(kami.hosts.work.kind, 'business'); assert.equal(kami.hosts.daily.kind, undefined)
     assert.equal(await page.locator('.header-account').first().innerText(), 'work')
     await heading(page, 'work')
 

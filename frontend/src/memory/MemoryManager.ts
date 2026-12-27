@@ -169,6 +169,23 @@ export class MemoryManager {
     } finally { this.busy = false; this.editor.changed() }
   }
 
+  /** Makes the open note private, or takes it out of there. Gives the path that it has then. */
+  async setPrivate(on: boolean) {
+    const { path, note } = this
+    if (!note || this.draft || this.busy) return
+    this.busy = true; this.problem = ''; this.editor.changed()
+    try {
+      const moved = await this.calls.setPrivate(path, on)
+      if (this.path === path) { this.reading++; this.path = moved.path; this.note = moved }
+      this.changedNotes()
+      return moved.path
+    } catch (error) {
+      if (this.path !== path) return
+      if (status(error) === 404) await this.read()
+      this.problem = status(error) === 409 ? 'Another note is in that place already. Ask Kami to merge the two.' : status(error) === 404 ? '' : 'Could not save. Try again.'
+    } finally { this.busy = false; this.editor.changed() }
+  }
+
   /** Deletes the open note. True once it is gone. */
   async remove() {
     const { path, note } = this

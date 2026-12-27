@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
-import { channelsAPI, connectionsAPI, pairing, replyLabels, type Channel, type ChannelConnection, type ChannelMessage, type Channels as Data, type ChannelService, type Connection } from '../api/connections'
+import { channelsAPI, connectionsAPI, memoryGrant, pairing, replyLabels, type Channel, type ChannelConnection, type ChannelMessage, type Channels as Data, type ChannelService, type Connection } from '../api/connections'
 import { useLocale } from '../locale'
 import { RemoveButton, Row, Steps, useChange, usePolled } from './Connections'
 
@@ -88,16 +88,16 @@ function Bot({ user, data, accounts, connection, open, onToggle, reload }: { use
       </div>
     </fieldset></div>}
     <ul className="channel-list">{data.channels.filter(channel => channel.connectionId === connection.id && !channel.owner).map(channel =>
-      <Chat key={channel.id} user={user} channel={channel} accounts={accounts} expanded={open === channel.id} onToggle={() => onToggle(channel.id)} reload={reload} />)}</ul>
+      <Chat key={channel.id} user={user} channel={channel} business={data.business} accounts={accounts} expanded={open === channel.id} onToggle={() => onToggle(channel.id)} reload={reload} />)}</ul>
   </li>
 }
 
-function Chat({ user, channel, accounts, expanded, onToggle, reload }: { user: string; channel: Channel; accounts: Connection[]; expanded: boolean; onToggle: () => void; reload: () => void }) {
+function Chat({ user, channel, business, accounts, expanded, onToggle, reload }: { user: string; channel: Channel; business?: boolean; accounts: Connection[]; expanded: boolean; onToggle: () => void; reload: () => void }) {
   const { t, language } = useLocale(), api = useMemo(() => channelsAPI(user), [user]), { busy, error, change } = useChange(reload)
   const [instructions, setInstructions] = useState(channel.instructions), [touched, setTouched] = useState(false), [messages, setMessages] = useState<ChannelMessage[]>()
   // Kami may save the owner's answer from a chat while this page is open.
   useEffect(() => { if (!touched) setInstructions(channel.instructions) }, [channel.instructions, touched])
-  const granted = channel.grants.connectors ?? []
+  const granted = channel.grants.connectors ?? [], notes = memoryGrant(business)
   const update = (input: Parameters<typeof api.update>[1]) => change(() => api.update(channel.id, input))
   const status = channel.status === 'pending' ? t('Waiting for your instructions') : channel.status === 'muted' ? t('Muted') : t(replyLabels[channel.reply])
   return <li className="provider-row">
@@ -112,7 +112,7 @@ function Chat({ user, channel, accounts, expanded, onToggle, reload }: { user: s
         {(Object.keys(replyLabels) as Channel['reply'][]).map(reply => <option key={reply} value={reply}>{t(replyLabels[reply])}</option>)}</select></label>
       <div className="connection-checks" role="group" aria-label={t('What it may use here')}><strong>{t('What it may use here')}</strong>
         <p className="model-muted">{t('Everyone in this chat can get Kami to use and repeat what you turn on.')}</p>
-        <label><input type="checkbox" checked={channel.grants.memory} onChange={() => { void update({ grants: { ...channel.grants, memory: !channel.grants.memory } }) }} /><span>{t('Your memory and past chats')}</span></label>
+        <label><input type="checkbox" checked={channel.grants.memory} onChange={() => { void update({ grants: { ...channel.grants, memory: !channel.grants.memory } }) }} /><span>{t(notes.label)}<small>{t(notes.help)}</small></span></label>
         <label><input type="checkbox" checked={channel.grants.computer} onChange={() => { void update({ grants: { ...channel.grants, computer: !channel.grants.computer } }) }} /><span>{t('Files and commands on the Host')}<small>{t('Commands can read everything on the Host, including your other data.')}</small></span></label>
         {accounts.map(account => <label key={account.id}><input type="checkbox" checked={granted.includes(account.id)} onChange={() => { void update({ grants: { ...channel.grants, connectors: granted.includes(account.id) ? granted.filter(id => id !== account.id) : [...granted, account.id] } }) }} />
           <span>{account.name}{account.account && ' · ' + account.account}<small>{t('Only to look things up')}</small></span></label>)}

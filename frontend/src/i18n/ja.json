@@ -1801,5 +1801,18 @@
   "Connect Google Drive or OneDrive": "Google Drive または OneDrive を接続",
   "{name} could not be updated.": "{name} を更新できませんでした。",
   "Open in {name}": "{name} で開く",
-  "Show documents from": "表示するドキュメントの場所"
+  "Show documents from": "表示するドキュメントの場所",
+  "What is this account for?": "このアカウントの用途は？",
+  "Personal or business": "個人用またはビジネス用",
+  "Personal": "個人",
+  "In a business account, Kami uses what it knows in new group chats with your team. Notes about you, private notes and your own chats always stay out.": "ビジネス用アカウントでは、Kami はチームとの新しいグループチャットで知っていることを使います。あなたについてのメモ、非公開のメモ、あなた自身のチャットは決して使われません。",
+  "What it knows about the business": "ビジネスについて知っていること",
+  "Never notes about you, private notes or your own chats.": "あなたについてのメモ、非公開のメモ、あなた自身のチャットは使いません。",
+  "Never notes about you or private notes.": "あなたについてのメモと非公開のメモは使いません。",
+  "Private": "非公開",
+  "Make private": "非公開にする",
+  "Stop keeping private": "非公開をやめる",
+  "Only you see this note. Kami does not use it in chats with other people.": "このメモはあなただけに表示されます。Kami はほかの人とのチャットでは使いません。",
+  "Another note is in that place already. Ask Kami to merge the two.": "その場所にはすでに別のメモがあります。Kami に 2 つをまとめるよう頼んでください。",
+  "Said by {people}": "{people} の発言"
 }

@@ -1801,5 +1801,18 @@
   "Connect Google Drive or OneDrive": "Connecter Google Drive ou OneDrive",
   "{name} could not be updated.": "{name} n’a pas pu être mis à jour.",
   "Open in {name}": "Ouvrir dans {name}",
-  "Show documents from": "Afficher les documents de"
+  "Show documents from": "Afficher les documents de",
+  "What is this account for?": "À quoi sert ce compte ?",
+  "Personal or business": "Personnel ou entreprise",
+  "Personal": "Personnel",
+  "In a business account, Kami uses what it knows in new group chats with your team. Notes about you, private notes and your own chats always stay out.": "Dans un compte d’entreprise, Kami utilise ce qu’il sait dans les nouvelles discussions de groupe avec votre équipe. Les notes sur vous, les notes privées et vos propres discussions restent toujours à part.",
+  "What it knows about the business": "Ce qu’il sait de l’entreprise",
+  "Never notes about you, private notes or your own chats.": "Jamais les notes sur vous, les notes privées ni vos propres discussions.",
+  "Never notes about you or private notes.": "Jamais les notes sur vous ni les notes privées.",
+  "Private": "Privé",
+  "Make private": "Rendre privée",
+  "Stop keeping private": "Ne plus garder privée",
+  "Only you see this note. Kami does not use it in chats with other people.": "Vous seul voyez cette note. Kami ne l’utilise pas dans les discussions avec d’autres personnes.",
+  "Another note is in that place already. Ask Kami to merge the two.": "Une autre note se trouve déjà à cet endroit. Demandez à Kami de fusionner les deux.",
+  "Said by {people}": "Dit par {people}"
 }

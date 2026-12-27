@@ -30,7 +30,11 @@ export type Channel = {
   id: string; connectionId: string; kind: 'private' | 'group'; name: string; about?: string; topic?: string; owner?: boolean; status: 'pending' | 'active' | 'muted'
   instructions: string; reply: 'mentions' | 'all' | 'owner'; grants: ChannelGrants; lastAt?: string
 }
-export type Channels = { services: ChannelService[]; connections: ChannelConnection[]; channels: Channel[] }
+export type Channels = { services: ChannelService[]; connections: ChannelConnection[]; channels: Channel[]; business?: boolean }
+/** What the memory switch of a chat opens. */
+export const memoryGrant = (business?: boolean) => business
+  ? { label: 'What it knows about the business', help: 'Never notes about you, private notes or your own chats.' }
+  : { label: 'Your memory and past chats', help: 'Never notes about you or private notes.' }
 export type ChannelMessage = { seq: number; at: string; senderName: string; role: string; text: string }
 
 const body = (method: string, value?: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value ?? {}) })

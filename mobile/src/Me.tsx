@@ -6,9 +6,9 @@ import { imageGenerationSettingsEnabled } from '../../frontend/src/features'
 import { changeProtocolURL, modelProtocol, modelRequestURL, protocolNames, protocolURLs, type ModelProtocol } from '../../frontend/src/settings/modelProtocol'
 import { initial } from '../../frontend/src/layout/initial'
 import { languages, useLocale } from './locale'
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useMemo, useState, type RefObject } from 'react'
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native'
-import { AudioLines, Bot, ArrowLeft, Brain, Camera, ChevronRight, Images, Image as Drawing, Languages, Layers2, LogOut, MessagesSquare, MonitorSmartphone, Moon, Pencil, Plug, Power, Puzzle, Search, Server, Sparkles, SquareTerminal, UserRoundPen } from 'lucide-react-native'
+import { AudioLines, Bot, Briefcase, ArrowLeft, Brain, Camera, ChevronRight, Images, Image as Drawing, Languages, Layers2, LogOut, MessagesSquare, MonitorSmartphone, Moon, Pencil, Plug, Power, Puzzle, Search, Server, Sparkles, SquareTerminal, UserRoundPen } from 'lucide-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { TranscriptCache } from '../../frontend/src/chat/transcriptCache'
 import { Devices } from './Devices'
@@ -24,6 +24,7 @@ import { Controller, problem, type ModelSettings, type ProviderPage, type Provid
 import { getAvatar, pickAvatar } from './library'
 import { LanguageSheet } from './LanguageSheet'
 import { Choices, Personality } from './board/Personality'
+import { accountKindApi, kindHelp, kindLabels, type AccountKind } from '../../frontend/src/accounts/kind'
 import { chooseTheme, themeChoice } from './theme'
 import { accent, Button, danger, Field, Hint, IconButton, edge, glass, ink, muted, Panel, s, Sheet, SheetScroll, wash, type PageChrome } from './ui'
 
@@ -39,7 +40,7 @@ const groups = [
   { title: 'Memory', items: [['memory', 'Memory', Brain]] },
   { title: 'Accounts', items: [['connections', 'Connections', Plug], ['channels', 'Channels', MessagesSquare], ['plugins', 'Plugins', Puzzle]] },
   { title: 'AI', items: [['models', '模型', Layers2], ['agents', 'Agents', SquareTerminal], ['web-search', '网页搜索', Search], ['image-generation', '图片生成', Drawing], ['speech', 'Speech', AudioLines]] },
-  { title: 'General', items: [['language', '语言', Languages], ['appearance', 'Appearance', Moon], ['devices', '设备', MonitorSmartphone], ['server', '服务器地址', Server]] },
+  { title: 'General', items: [['language', '语言', Languages], ['appearance', 'Appearance', Moon], ['devices', '设备', MonitorSmartphone], ['kind', 'Personal or business', Briefcase], ['server', '服务器地址', Server]] },
 ] as const
 
 export function Me({ agentsFocus, api, cache, active, page, onPageChange, section, open, close, signOut, onStopped, bottomInset, openChat, returnToChat, leaveGuard, meetKami, showMemory }: {
@@ -114,6 +115,17 @@ function Settings({ agentsFocus, api, cache, section, open, close, signOut, onSt
   const [chiefOpen, setChiefOpen] = useState(false)
   const [serverOpen, setServerOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false), [personalityOpen, setPersonalityOpen] = useState(false)
+  const [kind, setKind] = useState<AccountKind>(), [kindOpen, setKindOpen] = useState(false), [kindFailed, setKindFailed] = useState(false)
+  const kinds = useMemo(() => accountKindApi((path, init) => api.request(path, init)), [api])
+  useEffect(() => {
+    const call = new AbortController()
+    void kinds.read(call.signal).then(setKind, () => {}) // An older Host has no kinds, and then there is nothing to choose.
+    return () => call.abort()
+  }, [kinds])
+  const chooseKind = async (next: AccountKind) => {
+    setKindFailed(false)
+    try { setKind(await kinds.save(next)) } catch { setKindFailed(true) }
+  }
   const [stopping, setStopping] = useState(false)
   const [modelDirty, setModelDirty] = useState(false)
   const [error, setError] = useState('')
@@ -129,14 +141,15 @@ function Settings({ agentsFocus, api, cache, section, open, close, signOut, onSt
       {groups.map(group => <View key={group.title} style={{ gap: 8 }}>
         {group.items.length > 1 && <Text accessibilityRole="header" style={s.caption}>{t(group.title)}</Text>}
         <Panel style={{ gap: 0, paddingVertical: 4 }}>
-          {group.items.filter(([id]) => id !== 'image-generation' || imageGenerationSettingsEnabled).map(([id, label, Icon], index) => <Pressable accessibilityRole="button" key={id}
-            onPress={() => id === 'language' ? setLanguageOpen(true) : id === 'companion' ? setChiefOpen(true) : id === 'appearance' ? setAppearanceOpen(true) : id === 'personality' ? setPersonalityOpen(true)
+          {group.items.filter(([id]) => (id !== 'image-generation' || imageGenerationSettingsEnabled) && (id !== 'kind' || kind)).map(([id, label, Icon], index) => <Pressable accessibilityRole="button" key={id}
+            onPress={() => id === 'kind' ? setKindOpen(true) : id === 'language' ? setLanguageOpen(true) : id === 'companion' ? setChiefOpen(true) : id === 'appearance' ? setAppearanceOpen(true) : id === 'personality' ? setPersonalityOpen(true)
               : id === 'memory' ? showMemory() : id === 'server' ? setServerOpen(true) : id === 'plugins' || id === 'devices' ? show(id) : open(id)}
             style={[s.row, { minHeight: 56, gap: 14 }, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: edge }]}>
             <Icon size={20} color={muted} strokeWidth={1.7} />
             <Text style={[s.body, { flex: id === 'server' ? undefined : 1 }]}>{t(label)}</Text>
             {id === 'language' && <Text style={s.caption}>{languages.find(item => item.id === language)?.name}</Text>}
             {id === 'appearance' && <Text style={s.caption}>{t(themes[themeChoice])}</Text>}
+            {id === 'kind' && kind && <Text style={s.caption}>{t(kindLabels[kind])}</Text>}
             {id === 'server' && <Text numberOfLines={1} style={[s.caption, { flex: 1, textAlign: 'right' }]}>{api.profile.server}</Text>}
             <ChevronRight size={15} color={muted} />
           </Pressable>)}
@@ -160,6 +173,11 @@ function Settings({ agentsFocus, api, cache, section, open, close, signOut, onSt
     </SheetScroll>
     {languageOpen && <LanguageSheet onClose={() => setLanguageOpen(false)} />}
     {appearanceOpen && <Sheet title={t('Appearance')} onClose={() => setAppearanceOpen(false)}>{afterClose => <SheetScroll><Choices label={t('Appearance')} options={themes} value={themeChoice} onChange={next => afterClose(() => { if (next !== themeChoice) chooseTheme(next) })} /></SheetScroll>}</Sheet>}
+    {kindOpen && kind && <Sheet title={t('Personal or business')} onClose={() => setKindOpen(false)}><SheetScroll>
+      <Choices label={t('What is this account for?')} options={kindLabels} value={kind} onChange={next => { if (next !== kind) void chooseKind(next) }} />
+      <Text style={s.meta}>{t(kindHelp)}</Text>
+      <Hint error>{kindFailed ? t('Could not save. Try again.') : ''}</Hint>
+    </SheetScroll></Sheet>}
     {personalityOpen && <Sheet title={t('Personality')} onClose={() => setPersonalityOpen(false)}>{afterClose => <Personality api={api} close={() => afterClose(() => {})} />}</Sheet>}
     {chiefOpen && <Sheet title={t('Name and look')} onClose={() => setChiefOpen(false)}>{afterClose => <DesignKami onIntroduction={() => afterClose(meetKami)} />}</Sheet>}
     {serverOpen && <Sheet title={t('服务器地址')} onClose={() => setServerOpen(false)} raised={62}><SheetScroll>

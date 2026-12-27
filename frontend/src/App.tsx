@@ -26,6 +26,7 @@ import { request, APIError, archiveSession, renameSession, createSession, openAc
 import { AccountEntry } from './AccountEntry'
 import { forgetAccount, onAccountsChanged, saveAccount, savedAccount, savedAccounts, type SavedAccount } from './savedAccount'
 import { OtherAccounts } from './accounts/others'
+import { chooseNewKind, saveNewKind } from './accounts/kind'
 import type { AccountSwitch } from './accounts/AccountList'
 import { forgetChief } from './bots/chiefCopies'
 import { Chat, type Outgoing, type Reveal } from './chat/Chat'
@@ -157,6 +158,7 @@ export function App() {
     // The account of this tab comes first.
     : <AccountEntry key={adding ? 'adding' : lastName} saved={account ? [account, ...accounts.filter(other => other.userId !== userId)] : accounts} lastName={lastName} onBack={adding ? () => setAdding(false) : undefined} onOpen={(next, created) => {
       const before = lastName ?? userId
+      if (created) chooseNewKind(next.userId, created)
       if (created || (before && before !== next.userId)) leave()
       open({ userId: next.userId, appAccess: next.appAccess })
     }} />}</ExtensionDialogs>
@@ -280,6 +282,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
     if (hostReady) return
     let active = true
     void openAccount(userId, initialLocale.current).then(({ mainSessionId }) => {
+      void saveNewKind(userId, appRequest).catch(() => {}) // Tried again when the account is next opened.
       if (active) {
         setMainSessionId(mainSessionId)
         setSelected(current => current ?? mainSessionId)

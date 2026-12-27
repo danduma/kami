@@ -217,5 +217,18 @@
   "{done} of {total} MB": "{done} / {total} MB",
   "Delete download": "删除下载内容",
   "Download ({size} MB)": "下载（{size} MB）",
-  "With Automatic or ChatGPT, calls use ChatGPT’s live voice when you are signed in.": "选择“自动”或“ChatGPT”时，登录后通话会使用 ChatGPT 的实时语音。"
+  "With Automatic or ChatGPT, calls use ChatGPT’s live voice when you are signed in.": "选择“自动”或“ChatGPT”时，登录后通话会使用 ChatGPT 的实时语音。",
+  "What is this account for?": "这个账号的用途是什么？",
+  "Personal or business": "个人或业务",
+  "Personal": "个人",
+  "In a business account, Kami uses what it knows in new group chats with your team. Notes about you, private notes and your own chats always stay out.": "在业务账号中，Kami 会在与团队的新群聊中使用它所知道的内容。关于你的笔记、私密笔记和你自己的聊天始终不会使用。",
+  "What it knows about the business": "它对公司业务的了解",
+  "Never notes about you, private notes or your own chats.": "绝不使用关于你的笔记、私密笔记或你自己的聊天。",
+  "Never notes about you or private notes.": "绝不使用关于你的笔记或私密笔记。",
+  "Private": "私密",
+  "Make private": "设为私密",
+  "Stop keeping private": "取消私密",
+  "Only you see this note. Kami does not use it in chats with other people.": "只有你能看到这条笔记。Kami 不会在与其他人的聊天中使用它。",
+  "Another note is in that place already. Ask Kami to merge the two.": "该位置已有另一条笔记。请让 Kami 合并这两条。",
+  "Said by {people}": "由 {people} 所说"
 }

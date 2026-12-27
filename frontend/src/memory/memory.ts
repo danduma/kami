@@ -7,8 +7,10 @@ export type NoteRow = {
   fixed?: boolean
   /** Its first lines cannot be read, and the text is the whole file. */
   broken?: boolean
+  /** It can be made private, or be taken out of there. */
+  movable?: boolean
 }
-export type Note = NoteRow & { text: string }
+export type Note = NoteRow & { text: string; /** What other people have said of it. */ heardFrom?: { title?: string; person?: string }[] }
 export type NoteHit = { path: string; title: string; description?: string; lines?: string[] }
 export type NoteEdit = { text: string; description: string; revision: string; title?: string }
 
@@ -29,16 +31,22 @@ export function memoryApi(request: Request) {
     search: async (words: string) => (await request<{ notes: NoteHit[] }>('/v1/memory/search?' + new URLSearchParams({ q: words }))).notes,
     read: (path: string) => request<Note>(noteAddress(path)),
     save: (path: string, edit: NoteEdit) => request<Note>(noteAddress(path), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(edit) }),
+    setPrivate: (path: string, on: boolean) => request<Note>('/v1/memory/private', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, private: on }) }),
     remove: (path: string, revision: string) => request<void>(noteAddress(path) + '&' + new URLSearchParams({ revision }), { method: 'DELETE' }),
     recall: (chat: string, turn: number) => request<RecallRecord[]>('/v1/sessions/' + encodeURIComponent(chat) + '/recall?turn=' + turn),
   }
 }
 
+/** Kami does not use it in chats with other people. */
+export const isPrivate = (path: string) => /^private\//i.test(path)
+/** Who has said something of it, each once. */
+export const heardFrom = (note: { heardFrom?: Note['heardFrom'] }) => [...new Set((note.heardFrom ?? []).flatMap(({ person }) => person ? [person] : []))].join(', ')
+
 export const topicOfNote = (path: string) => /^topics\/([^/]+)\//.exec(path)?.[1]
 
 /** `label` is a text to translate, or for a topic its name. */
 export type Folder<Row> = { id: string; label: string; topic?: boolean; notes: Row[] }
-const folderLabels: Record<string, string> = { me: 'About you', people: 'People', commitments: 'Plans and dates' }
+const folderLabels: Record<string, string> = { me: 'About you', private: 'Private', people: 'People', commitments: 'Plans and dates' }
 /** The notes by what they are about: the owner, each topic, people, dates, and what else there is. */
 export function folders(notes: NoteRow[]): Folder<NoteRow>[] {
   const found = new Map<string, Folder<NoteRow>>()
@@ -50,7 +58,7 @@ export function folders(notes: NoteRow[]): Folder<NoteRow>[] {
     if (topic && note.path === id + '/topic.md') folder.label = note.title
     folder.notes.push(note)
   }
-  const place = ({ id, topic }: Folder<NoteRow>) => id === 'me' ? 0 : topic ? 1 : id === 'people' ? 2 : id === 'commitments' ? 3 : 4
+  const place = ({ id, topic }: Folder<NoteRow>) => id === 'me' ? 0 : topic ? 1 : id === 'people' ? 2 : id === 'commitments' ? 3 : id === 'private' ? 5 : 4
   // What holds everywhere in a folder comes first in it.
   const first = (note: NoteRow) => note.fixed ? 0 : 1
   for (const folder of found.values()) folder.notes.sort((a, b) => first(a) - first(b) || a.title.localeCompare(b.title))

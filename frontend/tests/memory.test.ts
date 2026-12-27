@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MemoryManager } from '../src/memory/MemoryManager.ts'
-import { folders, hitLine, memoryApi, usedNotes, type Note, type NoteRow } from '../src/memory/memory.ts'
+import { folders, heardFrom, hitLine, memoryApi, usedNotes, type Note, type NoteRow } from '../src/memory/memory.ts'
 import { parseRoute, routePath } from '../src/navigation/routes.ts'
 
 const tick = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms))
@@ -22,6 +22,13 @@ function host(texts: Record<string, string>) {
       if (!note && edit.revision) throw problem(404)
       if (note && note.revision !== edit.revision) throw problem(409)
       return put(path, edit.text, edit.description, note?.title ?? edit.title)
+    },
+    setPrivate: async (path: string, on: boolean) => {
+      const note = notes.get(path), to = on ? 'private/' + path : path.replace('private/', '')
+      if (!note) throw problem(404)
+      if (notes.has(to)) throw problem(409)
+      notes.delete(path)
+      return put(to, note.text, note.description, note.title)
     },
     remove: async (path: string, revision: string) => { const note = notes.get(path); if (note && note.revision !== revision) throw problem(409); notes.delete(path) },
   }
@@ -164,4 +171,21 @@ test('paths with any letters survive the address of the page and of the Host', a
   await memoryApi(async address => { asked.push(address); return undefined as never }).remove(path, 'r1')
   const url = new URL(asked[0], 'http://localhost')
   assert.equal(url.searchParams.get('path'), path); assert.equal(url.searchParams.get('revision'), 'r1')
+})
+
+test('a note is made private and stays open, and one that would replace another stays where it is', async () => {
+  const { memory, notes, put } = await opened({ 'people/tom.md': 'Leaves in May' }, 'people/tom.md')
+  assert.equal(await memory.setPrivate(true), 'private/people/tom.md')
+  await tick()
+  assert.equal(memory.path, 'private/people/tom.md'); assert.equal(memory.note?.text, 'Leaves in May')
+  assert.deepEqual(folders(memory.notes).map(folder => folder.label), ['Private'])
+  put('people/tom.md', 'Another Tom')
+  assert.equal(await memory.setPrivate(false), undefined)
+  assert.equal(memory.path, 'private/people/tom.md'); assert.match(memory.problem, /in that place already/)
+  assert.equal(notes.get('people/tom.md')?.text, 'Another Tom')
+})
+
+test('the people a note was heard from are named once', () => {
+  assert.equal(heardFrom({ heardFrom: [{ person: 'Bob (telegram 2)' }, { title: 'Team', person: 'Bob (telegram 2)' }, { title: 'Main chat' }, { person: 'Ann (slack U1)' }] }), 'Bob (telegram 2), Ann (slack U1)')
+  assert.equal(heardFrom({}), '')
 })
