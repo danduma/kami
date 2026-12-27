@@ -65,7 +65,8 @@ memory; see below.
 
 ## Personal and business
 
-Agreed on 27 December 2026, not built yet. The design is
+Agreed on 27 December 2026. The accounts and the memory in the team's chats are built; who may
+do what is not. The design is
 Personal and business.
 
 - **Two accounts, not two modes.** Personal and business are separate Kami accounts, each with
@@ -138,7 +139,7 @@ person, without separate people to keep informed.
 **When separate really means separate.** Only when other people talk to it. Then it
 needs its own access, its own voice, and no view of the owner's private life.
 [Channels](channels.md) already works this way: each has its own instructions, and
-memory, files and accounts are off until switched on. In a business account, memory will be on
+memory, files and accounts are off until switched on. In a business account, memory is on
 for the team's chats and has to be switched off for one with customers. A Support channel can
 belong to the Support topic, where Kami brings questions that need the owner.
 

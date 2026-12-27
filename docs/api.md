@@ -719,7 +719,12 @@ what the user wants and `me/core.md` what Kami knows about them:
 | `GET /v1/memory/search?q=` | Notes that hold any of the words, best first |
 | `GET /v1/memory/notes?path=` | One note, with its `text` in Markdown |
 | `PUT /v1/memory/notes?path=` | Save `text` and `description` with the `revision` that was read |
+| `PUT /v1/memory/private` | `{path,private}`: make a note private or take it out of there. It gets another path; `409 note_exists` if one is there |
 | `DELETE /v1/memory/notes?path=&revision=` | Delete the note and the links to it |
+
+`GET` and `PUT /v1/settings/account` read and set the account's `kind`, `personal` or `business`.
+Notes with `movable` can be made private, and `heardFrom` names other people who have said something
+of a note. See [Channels](channels.md#a-business-account).
 
 `409 memory_changed` means that the note is another one by now, and nothing was saved. Read
 it again and show both. A PUT without `revision` makes a note that is not there. A `fixed`

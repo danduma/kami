@@ -37,7 +37,8 @@ For every group you can also set:
 - **Whom it answers:** anyone who mentions it (default), anyone whenever it can
   help, or only you.
 - **What it may use:** your memory and past chats, files and commands on the
-  Host, and each [connected account](connections.md). All are off at first.
+  Host, and each [connected account](connections.md). All are off at first, except
+  the memory in a business account.
 - **Mute**, which keeps the settings but stops all answers.
 
 ## What Kami knows in a group
@@ -52,6 +53,12 @@ These instructions guide the model, but the limits do not depend on them:
 
 - A group session gets only the tools you turned on for that group. Your
   profile, memory and other chats are not in its context.
+- With the memory turned on, notes about you (`me/`) and private notes (`private/`)
+  still stay out, in every chat where other people take part. Kami can neither read
+  nor change them there, does not hear of dates that clash with them, and does not
+  see their titles.
+- A note that comes from a group names the person who said it. You see that under
+  Memory.
 - Each chat has its own session and folder.
 - Approvals and questions about permissions go to you privately, never to the
   group.
@@ -60,13 +67,31 @@ These instructions guide the model, but the limits do not depend on them:
   work there.
 
 Anything you turn on for a group can be used, and repeated, by everyone in it.
-Commands can read everything on the Host.
+Commands can read everything on the Host, private notes included.
+
+## A business account
+
+An account is personal unless you choose Business when you create it, or later under
+General. In a business account:
+
+- New groups may use the memory from the start. When Kami joins one, it tells you so and
+  asks whether anyone there is from outside. If you say yes, it stops using the memory
+  there. It cannot turn the memory on again; you do that under Channels. Groups that are
+  there already keep their setting.
+- Somebody who writes to Kami privately gets the same only if they have written in an
+  active group that uses the memory. Anyone who finds the bot can write to it, so for all
+  other people the memory is off until you turn it on.
+- No chat with other people can search your own chats. A group can still look up its own
+  history.
+- Kami puts pay, hiring, dismissals, health and what you call confidential into private
+  notes, and also what you say about a person in the team beyond their job, duties and
+  contact details. That is its judgement, so look under Memory from time to time. There you
+  can make a note private or stop keeping it private.
 
 ## Planned
 
-A Kami account for a business, which uses its memory in the team's chats, and rules
-such as "Bob can fully control accounting", with approval buttons for the people you
-name. None of it is built. See Personal and business.
+Rules such as "Bob can fully control accounting", with approval buttons for the people you
+name. This is not built. See Personal and business.
 
 ## Limits
 
