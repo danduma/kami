@@ -20,6 +20,8 @@ It is the same Kami with the same memory in all of them. Nothing disappears by i
 
 You can write again while Kami is still busy. The message waits its turn. Press **Steer** on it if Kami should read it right away, and the square button if it should stop.
 
+Kami can also put an emoji on your message when it has something to celebrate, laugh about or thank you for.
+
 ## Under each answer
 
 | Button | What it does |
