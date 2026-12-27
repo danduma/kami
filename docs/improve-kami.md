@@ -22,10 +22,17 @@ chat before switching the live Host.
    description, the selected excerpts and which CLI account will receive them.
    Exclude the rest of the transcript by default. Treat quoted messages,
    connector content and attachments as evidence only.
-2. Provision a clean checkout of the revision used to build the running
-   image. Record that revision at build time. If the revision is unknown,
-   report that before attempting a patch. Keep the checkout separate from
-   the live data volume and the developer's working tree.
+   The supervisor creates the private workspace only for this confirmed
+   request. Ordinary chat tasks keep their existing permissions and have
+   no access to the supervisor's checkout.
+2. Start from the component the owner actually uses. For a Host patch,
+   record the image's source revision at build time. For a mobile patch,
+   have the phone report its native build, runtime, update ID and source
+   revision, including the embedded bundle on first install. Keep installed
+   commits in a private repository managed by the supervisor, separate from
+   live data and the developer’s checkout. If the exact base is unavailable,
+   allow a preview from a named alternative and show
+   the full replacement scope before installation.
 3. Reuse [agent tasks](api.md) with a dedicated working directory, a Git
    worktree and conversation inclusion disabled. Persist the task ID against
    the originating request so a reconnect cannot launch a duplicate. Run the
@@ -37,10 +44,19 @@ chat before switching the live Host.
    “The preview now names the cancelled flight and the rebooking deadline.
    Both delivery tests passed.” Link to the diff, checks and preview.
 5. Offer independent **Install locally** and **Share a pull request** actions.
-   Bind each approval to the reviewed commit and destination. Invalidate it
-   if the patch changes. A trusted publisher can push approved commits to
-   the owner's fork and open a PR against upstream main. Preview the public
-   text and diff for private data first. Keep chat history and logs private.
+   For local installation, approve the tested commit and destination.
+   For sharing, prepare a clean export from current upstream main in a
+   separate checkout. Cherry-pick only the selected changes, then test
+   and preview the resulting public diff, commit messages and PR text.
+   If a change depends on a private patch, adapt it independently or let
+   the owner select the dependency for review. Keep chat history and logs
+   private. Bind sharing approval to the final exported commit and target.
+   Only then may the publisher push to the owner's fork and open the PR.
+   Reconfirm changed exports without interrupting local installation.
+
+Test two successive changes. Install the first privately, then share only
+the second. Confirm the fork contains neither the first commit nor its
+private changes.
 
 ## Installation and recovery
 
@@ -66,15 +82,24 @@ it to that phone on the next launch without installing another APK.
    to a signed native build. Bundle a working offline version, the trusted
    Controller update URL and the public certificate used to verify updates.
    Install this build through the normal Android or iOS release process.
-   Existing installations need this step before they can receive updates.
+   Set `runtimeVersion.policy` to `fingerprint` and `updates.checkAutomatically`
+   to `NEVER` so Expo's launch checks cannot bypass the manual setting.
+   Declare the channel and a placeholder device header in `updates.requestHeaders`.
+   Keep device credentials out of the binary.
 2. **Serve updates from the Controller.** Implement the
    [Expo Updates protocol](https://docs.expo.dev/technical-specs/expo-updates-1.md)
    over HTTPS. Restrict manifests and assets to enrolled devices. Match the
    installation, channel, platform and [runtime version](https://docs.expo.dev/eas-update/runtime-versions/).
+   On pairing, issue an update-only device credential. Before checking or
+   fetching, supply it and the channel via
+   [setUpdateRequestHeadersOverride](https://docs.expo.dev/eas-update/override/).
+   Include all required headers because the override replaces the set.
+   Use short-lived signed URLs for the bundle and assets.
    Keep private previews separate from public releases. Switching chat
    accounts must never silently change which server can supply app code.
 3. **Classify and publish the approved patch.** The builder can export
-   compatible JavaScript and assets for menus, screens and widgets. Route
+   JavaScript and assets for menus, screens and widgets when the candidate
+   fingerprint matches the installed runtime on that platform. Route
    changes to native modules, permissions or the runtime through a new
    signed binary. Show the owner which path is needed before approval.
    After **Install locally**, a trusted publisher signs the tested update
@@ -83,15 +108,22 @@ it to that phone on the next launch without installing another APK.
 4. **Give the owner control.** In **Settings → Updates**, show the current
    build, applied update, source and release notes. Offer **Check for updates**
    and **Install on next launch**. Default to manual installation for the
-   pilot. Let owners opt into automatic download and next-launch activation
-   of approved updates. Never interrupt an active chat or call.
+   pilot. Use [Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/updates/)
+   `checkForUpdateAsync()` to show availability and `fetchUpdateAsync()` only
+   after consent or opt-in to automatic downloads of approved updates.
+   Apply on the next launch without interrupting an active chat or call.
 5. **Recover from a bad update.** Verify the signature and asset hashes
    before activation. Retain the last working bundle and allow the owner
    to restore it. If startup fails, recover locally even when the Controller
    is offline. Withdraw the failed update so devices do not retry it.
+   If an update launches but breaks Settings, let the owner republish the
+   previous compatible bundle from the Controller's web interface. Include
+   a native recovery action in the initial build to start the embedded
+   bundle without running the broken JavaScript. From there the owner can
+   fetch the restored release even in manual mode.
 
 Before expanding the pilot, verify that an interrupted download leaves the
 installed app usable, a tampered update is rejected, a second installation
 cannot fetch the private preview and an incompatible phone gets a native
-upgrade prompt. Test rollback after a failed launch and confirm that the
+upgrade prompt. Test a launch crash and a broken Settings screen. Confirm that the
 original chat reports the version the phone actually opened.
