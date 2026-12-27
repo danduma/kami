@@ -18,7 +18,6 @@ import { ChatVideo } from './ChatVideo'
 import { Ellipsis } from 'lucide-react-native'
 import { groupDisplaySections, messageBlocksForDisplay, showsNothing, type DisplayBlock, type Message as Item, type Play, type Transcript } from '../../frontend/src/chat/transcript'
 import { Controller } from './api'
-import { DocumentCard } from './DocumentViewer'
 import { FileTile, Images, ImageTools, type Preview } from './MessageMedia'
 export type { Preview } from './MessageMedia'
 import { edge, Hint, ink, muted, s, userBubble } from './messageTheme'
@@ -113,8 +112,6 @@ function MessageContent({ api, id, message, results, openImage, onOpenApp, inlin
       const delivery = block.file.source === 'presented'
         ? { account: api.profile.account, path: block.file.path }
         : undefined
-      const file = { uri: api.fileURL(id, block.file, block.name, fileBase), headers: api.headers, name: block.name || t('附件') }
-      if (block.file.source === 'presented' && block.file.document) return <DocumentCard key={block.id} document={{ id: block.file.document, name: file.name, path: block.file.path }} file={file} description={block.description} />
       return <FileTile key={block.id} delivery={delivery} preview={{ uri: api.fileURL(id, block.file, block.name,fileBase), headers: api.headers, name: block.name || t('附件') }} />
     }
     if (block.type === 'image-tools') return <ImageTools fileBase={fileBase} key={block.id} tools={block.tools} images={block.images} results={results} api={api} sessionId={id} openImage={openImage} />
