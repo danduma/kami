@@ -46,3 +46,9 @@ export function taskLog(messages: readonly string[], result = ''): LogEntry[] {
   if (said && result.trim().startsWith(said)) log.splice(last, 1)
   return log
 }
+
+/** The result to show. For an agent that ended without a word the Host lists its tools, which the log has already. */
+export function taskResult(content: readonly { text?: string }[] = []) {
+  const text = content.flatMap(part => part.text ?? []).join('\n\n')
+  return text.startsWith('Tools completed:\n- ') ? '' : text
+}

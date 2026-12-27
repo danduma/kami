@@ -15,6 +15,11 @@ const main = '11111111-1111-4111-8111-111111111111', other = '22222222-2222-4222
 /** What Kami tells an agent, as the Host's record of the task has it. */
 const told = text => `User: New external conversation messages:\n\n[task:x at 2026-12-26T10:00:00Z] Author: {"kind":"user","label":"Kami"}\n${text}\n`
 
+/** Tools as the Host's record has them, with their arguments as JSON that can be cut. */
+const mail = (path, query) => 'Tool: kami.connected_api ' + JSON.stringify({ connection: 'google', method: 'GET', url: 'https://gmail.googleapis.com/gmail/v1/users/me/' + path, query })
+const did = ['Tool: webSearch train fares Geneva', mail('messages', { q: 'in:sent {"Ana Prado" "Ana P."}', maxResults: '10' }), mail('messages', { q: 'from:rail.example after:2026/11/01' }).slice(0, -6) + '…',
+  mail('threads/18e5a', { format: 'full' }), mail('threads/18e5b', { format: 'full' }), 'Tool: shell npm run fares -- --to Geneva']
+
 /** A Host with one owner. It answers as docs/api.md says, and does in the chat what Kami would. */
 function fakeHost() {
   const chats = { [main]: { events: [], questions: [], turn: 0 }, [other]: { events: [], questions: [], turn: 0 } }
@@ -52,7 +57,7 @@ function fakeHost() {
       { name: 'subagent', run: () => start('Researcher', 'Compare train fares to Lyon', 'Searching the web', { helpers: [{ task: { id: 'helper-1', job: 'Data analyst', description: 'Sort the fares', lead: 'x', workspace: '/w', createdAt: new Date().toISOString() }, agent: { ...agent, account: accounts[1].account.id, name: 'Codex 2' }, state: 'running', step: 'Reading a table', since: new Date().toISOString() }] }) },
       { name: 'subagent', run: () => start('Writer of the trip plan', 'Write a plan for the weekend', 'Writing plan.md') },
     ])
-    else if (/Geneva/.test(text)) { update('Researcher', { step: 'Searching fares to Geneva', messages: [told('Compare train fares to Lyon'), 'Assistant: I am starting.', 'User: Updated instructions from Kami:\nYou lead a task.\n\n' + told('Look at Geneva instead.').slice(6), 'Assistant: Now I look at Geneva.'] }, 'progress'); say(chat, 'I told the researcher.') }
+    else if (/Geneva/.test(text)) { update('Researcher', { step: 'Searching fares to Geneva', messages: [told('Compare train fares to Lyon'), 'Assistant: I am starting.', 'User: Updated instructions from Kami:\nYou lead a task.\n\n' + told('Look at Geneva instead.').slice(6), 'Assistant: Now I look at Geneva.', ...did] }, 'progress'); say(chat, 'I told the researcher.') }
     else if (/Claude again/.test(text)) say(chat, 'Please sign in again.', [{ name: 'agent_account', run: () => {
       const account = accounts.find(item => item.account.id === 'claude-1')
       account.signIn = { id: 'chat-attempt-3', cli: 'claude', accountId: 'claude-1', state: 'waiting', url: 'https://claude.example/third', needsCode: true, askedAt: new Date().toISOString() }
@@ -113,6 +118,7 @@ function fakeHost() {
     }
     if (at === '/v1/agents/sign-ins/chat-attempt-2/code') { codes.push(body.code); signIn('chat-attempt-2', { state: 'checking' }); return accounts.find(item => item.account.id === 'claude-1').signIn }
     if (at === '/v1/approvals/change-1') { approvals = []; tell('approval.changed', { id: 'change-1', state: 'allowed' }); return { state: 'allowed' } }
+    if (at === '/v1/agents/routes') return { default: { engine: 'native' }, automatic: false, fixed: false, alternatives: [], preferences: {}, options: [] }
     if (at === '/v1/agents/order') { accounts.sort((a, b) => body.accounts.indexOf(a.account.id) - body.accounts.indexOf(b.account.id)); return {} }
     const [, kind, id, action] = /^\/v1\/agents\/(accounts|tasks)\/([^/]+)(?:\/(\w+))?$/.exec(at) ?? []
     if (kind === 'accounts') {
@@ -178,9 +184,9 @@ async function run(browser, port, host, width, shots) {
     await dialog.getByText('WXYZ-1234').waitFor()
     assert.equal(await dialog.getByRole('link', { name: 'Open sign-in page' }).getAttribute('href'), 'https://auth.example/device')
     await fits('the sign-in'); await shot('sign-in')
-    // A reload does not lose it either, because it lives on the Host.
+    // A reload does not lose it either, because it lives on the Host, and opens it again.
     await page.reload()
-    await button('Continue sign-in').click(); await dialog.getByText('WXYZ-1234').waitFor()
+    await dialog.getByText('WXYZ-1234').waitFor()
     const signedIn = number => {
       const account = host.signIn('attempt-' + number, { state: 'done' })
       Object.assign(account, { signedIn: true, models: [{ id: 'gpt-5-codex', name: 'GPT-5 Codex' }], quota: { known: true, plan: 'Plus', blocked: false, windows: [{ name: '5h', usedPercent: 38, resetsAt: new Date(Date.now() + 3600e3).toISOString() }, { name: 'weekly', usedPercent: 91, resetsAt: new Date(Date.now() + 3 * 864e5).toISOString() }] } })
@@ -221,6 +227,8 @@ async function run(browser, port, host, width, shots) {
     await say('Let the researcher look at Geneva instead')
     await research.getByText('Searching fares to Geneva').waitFor()
     await button('Show the work', research).click(); await research.getByText('Now I look at Geneva.').waitFor()
+    for (const text of ['Searched the web', 'Searched Gmail', 'in:sent "Ana Prado" / "Ana P."', 'Read emails · 2', 'npm run fares -- --to Geneva']) await research.getByText(text, { exact: true }).waitFor()
+    assert.doesNotMatch(await research.innerText(), /connected_api|[{}]|"method"/)
     await research.getByText('Look at Geneva instead.').waitFor()
     assert.doesNotMatch(await research.innerText(), /New external|Author:|User:|Assistant:|Updated instructions/)
     await fits('the log'); await shot('log')

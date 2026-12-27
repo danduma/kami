@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react'
-import { ChevronDown, Square } from 'lucide-react'
+import { AppWindow, Bot, Brain, CalendarDays, ChevronDown, FileText, Globe, Image as Picture, ListChecks, Mail, Plug, Square, Terminal, type LucideIcon } from 'lucide-react'
 import { Bit } from '../bots/Bit'
 import { useChief } from '../bots/chief'
 import type { Character } from '../bots/bits'
@@ -10,7 +10,8 @@ import { reason } from '../settings/reason'
 import type { AgentTask, AgentTaskDetail } from '../api/agentCalls'
 import { taskActive } from './AgentsManager'
 import { elapsed, taskFailure, taskPose, taskState, workerText } from './text'
-import { taskLog } from './taskLog'
+import { taskLog, taskResult } from './taskLog'
+import { currentStep, worded, type StepGroup, type StepIcon } from './toolSteps'
 import { useAgents, useNow, useTask, useTaskDetail, useTeam } from './useAgents'
 import './agents.css'
 
@@ -37,7 +38,7 @@ export const TaskCard = memo(function TaskCard({ id }: { id: string }) {
   return <div className="message agent-task" data-request={id} tabIndex={-1}><CardFrame icon={<Bit look={looks[0]} state={taskPose[task.state]} size={34} still={!active} />} title={t(task.task.job)} note={task.task.description}>
     <div className="agent-task-now">
       <TaskStatus task={task} />
-      {active && task.step && <span className="agent-task-step">{task.step}</span>}
+      {active && task.step && <span className="agent-task-step">{currentStep(task.step, t)}</span>}
       {task.questions?.map(question => <p key={question.id}>{question.title}</p>)}
       {failure && <p>{failure}</p>}
     </div>
@@ -58,24 +59,32 @@ function Helper({ task, look }: { task: AgentTask; look: Character }) {
   const { t } = useLocale(), active = taskActive(task)
   return <li title={task.task.description}>
     <Bit look={look} state={taskPose[task.state]} size={28} still={!active} />
-    <div><strong>{t(task.task.job)}</strong><TaskStatus task={task} />{active && task.step && <span className="agent-task-step">{task.step}</span>}{task.agent && <small>{workerText(task.agent)}</small>}</div>
+    <div><strong>{t(task.task.job)}</strong><TaskStatus task={task} />{active && task.step && <span className="agent-task-step">{currentStep(task.step, t)}</span>}{task.agent && <small>{workerText(task.agent)}</small>}</div>
   </li>
 }
 
 function TaskLog({ id }: { id: string }) {
   const { t } = useLocale(), { called } = useChief(), detail = useTaskDetail(id)
   if (!detail) return <p role="status" className="agent-log-empty">{t('Loading…')}</p>
-  const result = detail.result?.content.flatMap(part => part.text ?? []).join('\n\n')
-  const log = taskLog(detail.messages ?? [], result)
+  const result = taskResult(detail.result?.content), log = worded(taskLog(detail.messages ?? [], result), t)
   return <div className="agent-log">
     {result && <section aria-label={t('Result')}><h4>{t('Result')}</h4><div className="markdown"><MarkdownText text={result} /></div></section>}
     {!!detail.talk?.length && <Talk talk={detail.talk} />}
-    {log.length > 0 && <section aria-label={t('Log')}><h4>{t('Log')}</h4>{log.map(({ by, text }, index) => by === 'tool' ? <code key={index} className="agent-did">{text}</code>
-      : <div key={index} className="markdown agent-said">{by === 'kami' && <small>{called}</small>}<MarkdownText text={text} /></div>)}</section>}
+    {log.length > 0 && <section aria-label={t('Log')}><h4>{t('Log')}</h4>{log.map((entry, index) => entry.by === 'tool' ? <Did key={index} step={entry} />
+      : <div key={index} className="markdown agent-said">{entry.by === 'kami' && <small>{called}</small>}<MarkdownText text={entry.text} /></div>)}</section>}
     {!!detail.changed?.length && <section aria-label={t('Changed files')}><h4>{t('Changed files')}</h4><ul className="agent-files">{detail.changed.map(file => <li key={file}>{file}</li>)}</ul></section>}
     {detail.changedError && <p className="feedback">{detail.changedError}</p>}
     {!result && !detail.talk?.length && !log.length && <p className="agent-log-empty">{t('Nothing to show yet.')}</p>}
   </div>
+}
+
+const stepIcons: Record<StepIcon, LucideIcon> = { agents: Bot, app: AppWindow, calendar: CalendarDays, command: Terminal, files: FileText, image: Picture, mail: Mail, memory: Brain, plan: ListChecks, service: Plug, web: Globe }
+function Did({ step: { icon, title, details, code, count } }: { step: StepGroup }) {
+  const Icon = stepIcons[icon]
+  return <div className="agent-did"><Icon size={14} aria-hidden="true" /><div>
+    <span>{title}{count && ' · ' + count}</span>
+    {details.map(detail => code ? <code key={detail}>{detail}</code> : <small key={detail}>{detail}</small>)}
+  </div></div>
 }
 
 function Talk({ talk }: { talk: NonNullable<AgentTaskDetail['talk']> }) {

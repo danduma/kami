@@ -1,8 +1,9 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { ChevronDown, Square } from 'lucide-react-native'
+import { AppWindow, Bot, Brain, CalendarDays, ChevronDown, FileText, Globe, Image as Picture, ListChecks, Mail, Plug, Square, Terminal, type LucideIcon } from 'lucide-react-native'
 import { taskActive } from '../../../frontend/src/agents/AgentsManager'
-import { taskLog } from '../../../frontend/src/agents/taskLog'
+import { taskLog, taskResult } from '../../../frontend/src/agents/taskLog'
+import { currentStep, worded, type StepGroup, type StepIcon } from '../../../frontend/src/agents/toolSteps'
 import { elapsed, taskFailure, taskPose, taskState, workerText } from '../../../frontend/src/agents/text'
 import { useAgents, useNow, useTask, useTaskDetail, useTeam } from '../../../frontend/src/agents/useAgents'
 import type { AgentTask, AgentTaskDetail } from '../../../frontend/src/api/agentCalls'
@@ -38,7 +39,7 @@ export const TaskCard = memo(function TaskCard({ id }: { id: string }) {
   return <CardFrame request={id} icon={<Bit look={looks[0]} state={taskPose[task.state]} size={38} still={!active} />} title={t(task.task.job)} note={task.task.description}>
     <View style={styles.now}>
       <TaskStatus task={task} />
-      {active && !!task.step && <Text style={styles.step}>{task.step}</Text>}
+      {active && !!task.step && <Text numberOfLines={2} style={styles.step}>{currentStep(task.step!, t)}</Text>}
       {task.questions?.map(question => <Text key={question.id} style={s.body}>{question.title}</Text>)}
       {!!failure && <Text selectable style={s.body}>{failure}</Text>}
     </View>
@@ -62,7 +63,7 @@ function Helper({ task, look }: { task: AgentTask; look: Character }) {
   return <View style={[s.row, styles.helper]}>
     <Bit look={look} state={taskPose[task.state]} size={30} still={!active} />
     <View style={styles.fill}><Text style={x.title}>{t(task.task.job)}</Text><TaskStatus task={task} />
-      {active && !!task.step && <Text style={styles.step}>{task.step}</Text>}
+      {active && !!task.step && <Text numberOfLines={2} style={styles.step}>{currentStep(task.step!, t)}</Text>}
       {task.agent && <Text style={styles.small}>{workerText(task.agent)}</Text>}</View>
   </View>
 }
@@ -70,17 +71,25 @@ function Helper({ task, look }: { task: AgentTask; look: Character }) {
 function TaskLog({ id }: { id: string }) {
   const { t } = useLocale(), { called } = useChief(), detail = useTaskDetail(id)
   if (!detail) return <Hint>{t('Loading…')}</Hint>
-  const result = detail.result?.content.flatMap(part => part.text ?? []).join('\n\n')
-  const log = taskLog(detail.messages ?? [], result)
+  const result = taskResult(detail.result?.content), log = worded(taskLog(detail.messages ?? [], result), t)
   return <View style={styles.log}>
     {!!result && <View style={styles.part}><Heading text={t('Result')} /><MarkdownText text={result} /></View>}
     {!!detail.talk?.length && <Talk talk={detail.talk} />}
-    {log.length > 0 && <View style={styles.part}><Heading text={t('Log')} />{log.map(({ by, text }, index) => by === 'tool' ? <Text key={index} selectable numberOfLines={4} style={styles.did}>{text}</Text>
-      : <View key={index}>{by === 'kami' && <Text style={styles.small}>{called}</Text>}<MarkdownText text={text} /></View>)}</View>}
+    {log.length > 0 && <View style={styles.part}><Heading text={t('Log')} />{log.map((entry, index) => entry.by === 'tool' ? <Did key={index} step={entry} />
+      : <View key={index}>{entry.by === 'kami' && <Text style={styles.small}>{called}</Text>}<MarkdownText text={entry.text} /></View>)}</View>}
     {!!detail.changed?.length && <View style={styles.part}><Heading text={t('Changed files')} />{detail.changed.map(file => <Text key={file} selectable style={s.meta}>{file}</Text>)}</View>}
     <Hint error>{detail.changedError}</Hint>
     {!result && !detail.talk?.length && !log.length && <Hint>{t('Nothing to show yet.')}</Hint>}
   </View>
+}
+
+const stepIcons: Record<StepIcon, LucideIcon> = { agents: Bot, app: AppWindow, calendar: CalendarDays, command: Terminal, files: FileText, image: Picture, mail: Mail, memory: Brain, plan: ListChecks, service: Plug, web: Globe }
+function Did({ step: { icon, title, details, code, count } }: { step: StepGroup }) {
+  const Icon = stepIcons[icon]
+  return <View style={styles.did}><View style={styles.didIcon}><Icon size={15} color={muted} /></View><View style={[styles.fill, styles.now]}>
+    <Text style={styles.step}>{title}{count ? ' · ' + count : ''}</Text>
+    {details.map(detail => <Text key={detail} selectable numberOfLines={3} style={[styles.detail, code && styles.code]}>{detail}</Text>)}
+  </View></View>
 }
 
 function Talk({ talk }: { talk: NonNullable<AgentTaskDetail['talk']> }) {
@@ -97,5 +106,5 @@ const styles = StyleSheet.create({
   helpers: { gap: 10 }, helper: { alignItems: 'flex-start' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, more: { minHeight: 44, gap: 5 }, turned: { transform: [{ rotate: '180deg' }] },
   log: { gap: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: edge }, part: { gap: 8 },
-  did: { color: muted, fontSize: 12, lineHeight: 18, fontFamily: 'monospace' },
+  did: { flexDirection: 'row', gap: 10 }, didIcon: { paddingTop: 3 }, detail: { color: muted, fontSize: 13, lineHeight: 19 }, code: { fontSize: 12, lineHeight: 18, fontFamily: 'monospace' },
 })

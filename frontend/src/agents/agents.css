@@ -20,7 +20,11 @@
 .agent-log h4 { margin: 0 0 6px; color: var(--muted); font-size: 11px; font-weight: 500; }
 .agent-log-empty { margin: 0; color: var(--muted); }
 .agent-said > small { color: var(--muted); font-size: 11px; }
-.agent-did { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.agent-did { display: flex; gap: 9px; margin-top: 9px; font-size: 13px; line-height: 1.5; }
+.agent-did > svg { flex: none; margin-top: 3px; color: var(--muted); }
+.agent-did > div { display: grid; gap: 2px; min-width: 0; }
+.agent-did :is(small, code) { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.agent-did code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-wrap; }
 .agent-did + .agent-said, .agent-said + .agent-said { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line); }
 .agent-talk, .agent-files { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .agent-talk div { white-space: pre-wrap; }
