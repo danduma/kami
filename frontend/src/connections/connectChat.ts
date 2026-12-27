@@ -17,6 +17,12 @@ export type ConnectFlow = {
   /** The card asks to make changes, not only to read. */
   changes?: boolean
   access?: 'read' | 'ask' | 'write'
+  /** About a service from a plugin, before its key is entered. */
+  steps?: string[]
+  help?: string
+  trust?: string[]
+  /** Kami can change something there after the owner allows it. */
+  acts?: boolean
 }
 export type ConnectChatCalls = ReturnType<typeof connectChatCalls>
 

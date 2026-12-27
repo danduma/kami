@@ -26,7 +26,11 @@ export const offers = (services: ConnectionService[], plugins: CatalogEntry[]): 
 
 /** Where a service comes from, for the word beside its name. */
 export const origin = (service: ConnectionService | undefined, t: (text: string, values?: Record<string, string>) => string) =>
-  service?.plugin ? t('Plugin by {name}', { name: service.plugin.publisher }) : t('Built in')
+  service?.plugin?.own ? t('Your own plugin') : service?.plugin ? t('Plugin by {name}', { name: service.plugin.publisher }) : t('Built in')
+/** Whether the service is there to do things. A new connection then asks before a change, instead of refusing it. */
+export const acts = (service: ConnectionService) => !!service.posts || !!service.actions?.some(action => !action.reads)
+/** What a plugin of the owner's own does with their account, as [what, detail]. The Host writes these lines in English. */
+export const trusts = (lines: string[] = []) => lines.map(line => { const at = line.indexOf(': '); return [line.slice(0, at), line.slice(at + 2)] as const })
 export const uninstallWarning = 'Uninstall this plugin? Kami then also forgets the accounts that are connected with it. Nothing changes in the accounts themselves.'
 
 const nameOf = (offer: Offer) => offer.kind === 'service' ? offer.service.name : offer.plugin.name

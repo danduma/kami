@@ -13,7 +13,8 @@ import { Logo } from '../brands/Logo'
 import { authorizationURL, useAuthorization } from '../extensions/useAuthorization'
 import { accountName, permissionHints, toggled } from '../connections/permissions'
 import { permissionText } from '../connections/permissionText'
-import { matches, offers, origin, search, uninstallWarning } from '../connections/market'
+import { Steps, Trust } from '../connections/PluginFacts'
+import { acts, matches, offers, origin, search, uninstallWarning } from '../connections/market'
 import { useLocale } from '../locale'
 import { reason } from './reason'
 import './connections.css'
@@ -50,15 +51,6 @@ export function useChange(reload: () => void) {
     finally { if (alive.current) setBusy(false); reload() }
   }
   return { busy, error, change }
-}
-
-export function Steps({ steps, help, children }: { steps: string[]; help?: string; children?: ReactNode }) {
-  const { t } = useLocale()
-  return <div className="connection-steps">
-    <ol>{steps.map(step => <li key={step}>{t(step)}</li>)}</ol>
-    {children}
-    {help && <a className="provider-doc-link" href={help} target="_blank" rel="noreferrer">{t('Open the setup page')}<ExternalLink size={13} aria-hidden="true" /></a>}
-  </div>
 }
 
 /** Asks once more before something is deleted. */
@@ -225,6 +217,8 @@ function Account({ user, data, connection, expanded, onToggle, onSignIn, signing
           <button type="submit" className="model-secondary" disabled={!Object.values(values).some(value => value.trim())}>{t('Save')}</button>
         </form>
       </details>}
+      {!!service?.actions?.length && <div className="connection-checks"><strong>{t('What Kami can do there')}</strong><p className="model-muted">{service.actions.map(action => action.name).join(', ')}</p></div>}
+      <Trust lines={service?.plugin?.trust} />
       <div className="model-settings-actions">
         {connection.method !== 'signin' && connection.index.length > 0 && <button type="button" className="model-secondary" disabled={connection.syncing} onClick={() => { void change(() => api.sync(connection.id)) }}><RefreshCw size={14} aria-hidden="true" /> {t('Update now')}</button>}
         {connection.method === 'app' && connection.status !== 'signin' && <button type="button" className="model-secondary" disabled={signingIn} onClick={onSignIn}>{t('Sign in again')}</button>}
@@ -251,7 +245,7 @@ function AddService({ user, service, redirect, reload, onAdded }: { user: string
   const [parts, setParts] = useState((service.permissions ?? []).slice(0, 1).map(part => part.id))
   // A key gives search. The browser sign-in needs no setup but only live tools.
   const [method, setMethod] = useState<ConnectionMethod>(service.methods[service.methods.length - 1])
-  const [values, setValues] = useState<Record<string, string>>({}), [access, setAccess] = useState<ConnectionAccess>(service.posts ? 'ask' : 'read')
+  const [values, setValues] = useState<Record<string, string>>({}), [access, setAccess] = useState<ConnectionAccess>(acts(service) ? 'ask' : 'read')
   return <form className="model-form provider-form" onSubmit={event => {
     event.preventDefault()
     void change(async () => onAdded(await connectionsAPI(user).add(method === 'signin' ? { service: service.id, method } : { service: service.id, method, values, ...(!service.readOnly && { access }), ...(service.permissions?.length && { parts }) })))
@@ -263,6 +257,7 @@ function AddService({ user, service, redirect, reload, onAdded }: { user: string
     {method !== 'signin' && <>
       <Steps steps={service.steps ?? []} help={service.help}>{method === 'app' && <p className="model-muted">{t('Redirect address')}: <code>{service.id === 'spotify' ? 'http://127.0.0.1:47215/callback' : redirect}</code></p>}</Steps>
       {service.id === 'spotify' && <p className="model-muted">{t('Spotify uses PKCE; only your client ID is needed.')}</p>}
+      <Trust lines={service.plugin?.trust} />
       <Fields fields={service.fields ?? []} values={values} onChange={setValues} />
       {!!service.permissions?.length && <div className="connection-checks" role="group" aria-label={permissionText(language, 'What Kami may use')}><strong>{permissionText(language, 'What Kami may use')}</strong>
         {service.permissions.map(part => <label key={part.id}><input type="checkbox" checked={parts.includes(part.id)} onChange={event => setParts(event.target.checked ? [...parts, part.id] : parts.filter(id => id !== part.id))} />

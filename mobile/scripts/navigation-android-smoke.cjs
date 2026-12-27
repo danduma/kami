@@ -129,7 +129,7 @@ async function run() {
     shot('settings-end'); await press(await scrollTo('Devices')); await find('Back'); await find('This device').catch(() => {}); shot('devices')
     await back(); await find(/^(Assistant|General)$/); checks.push('Settings has five groups, and Back returns from a page inside it')
     for (let left = 4; left; left--) { input('swipe', '500', '800', '500', '1500', '300'); await wait(200) }
-    await press(await scrollTo('Plugins')); await find('Back'); shot('plugins'); await tap('Back'); await find(/^(Assistant|Accounts)$/)
+    await press(await scrollTo('Connectors')); await find('Back'); shot('connectors'); await tap('Back'); await find(/^(Assistant|Accounts)$/)
     await back(); await find('Plans')
 
     const errors = adb('logcat', '-d', '-s', 'ReactNativeJS:E', 'AndroidRuntime:E')

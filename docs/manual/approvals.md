@@ -11,6 +11,7 @@ Kami reads, searches, prepares and tidies up by itself. **What can't be undone a
 | --- | --- |
 | Sending an email or a message, [posting](posts.md) | Writing a draft |
 | Inviting people, publishing, paying | Adding labels, archiving |
+| What a [plugin made for you](plugins.md#have-a-plugin-made) changes in your account | What the plugin says can be undone |
 | Deleting something in an account | Editing something that keeps its earlier version |
 | Deleting an app with what is in it | Undoing the last change to an app |
 

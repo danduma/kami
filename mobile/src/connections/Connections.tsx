@@ -5,7 +5,7 @@ import { accessLabels, connectionCalls, methodLabels, type Connection, type Conn
 import type { TranscriptCache } from '../../../frontend/src/chat/transcriptCache'
 import { permissionHints, accountName, toggled } from '../../../frontend/src/connections/permissions'
 import { permissionText } from '../../../frontend/src/connections/permissionText'
-import { matches, offers, origin, search, uninstallWarning } from '../../../frontend/src/connections/market'
+import { acts, matches, offers, origin, search, uninstallWarning } from '../../../frontend/src/connections/market'
 import { offered } from '../../../frontend/src/extensions/catalog'
 import { authorizationURL, useAuthorization } from '../../../frontend/src/extensions/useAuthorization'
 import type { Controller } from '../api'
@@ -17,7 +17,7 @@ import { confirmChange, Fold, TextAction, Toggle, Toolbar } from '../extensions/
 import { useLocale } from '../locale'
 import { Logo } from '../Logo'
 import { Button, Field, Hint, IconButton, ink, muted, s, Sheet, SheetScroll } from '../ui'
-import { Card, Link, Remove, sender, Steps, useChange, usePolled } from './shared'
+import { Card, Link, Remove, sender, Steps, Trust, useChange, usePolled } from './shared'
 
 type Calls = ReturnType<typeof connectionCalls>
 const accessOptions = (Object.keys(accessLabels) as ConnectionAccess[]).map(value => ({ value, label: accessLabels[value] }))
@@ -112,6 +112,8 @@ function Account({ api, calls, data, connection, open, onToggle, reload, signing
       <Fields fields={(service.fields ?? []).map(field => field.secret ? { ...field, placeholder: t('Leave blank to keep the saved key') } : { ...field, default: connection.values?.[field.id] || field.default })} values={values} onChange={setValues} />
       <Button label={t('Save')} busy={busy} disabled={!Object.values(values).some(value => value.trim())} onPress={() => { void update({ values }).then(saved => { if (saved) setValues({}) }) }} />
     </Fold>}
+    {!!service?.actions?.length && <View><Text style={s.caption}>{t('What Kami can do there')}</Text><Text style={s.meta}>{service.actions.map(action => action.name).join(', ')}</Text></View>}
+    <Trust lines={service?.plugin?.trust} />
     {connection.method !== 'signin' && connection.index.length > 0 && <TextAction label="Update now" disabled={busy || connection.syncing} onPress={() => { void change(() => calls.sync(connection.id)) }} />}
     {connection.method === 'app' && connection.status !== 'signin' && <TextAction label="Sign in again" disabled={signingIn} onPress={onSignIn} />}
     <Remove busy={busy} warning="This deletes the sign-in and the searchable copy from Kami. Nothing changes in the account itself." onRemove={() => { void change(() => calls.remove(connection.id)) }} />
@@ -143,7 +145,7 @@ function AddService({ calls, service, redirect, reload, onAdded }: { calls: Call
   const { t, language } = useLocale(), { busy, error, change } = useChange(reload)
   // A key gives search. The browser sign-in needs no setup but only live tools.
   const [method, setMethod] = useState<ConnectionMethod>(service.methods[service.methods.length - 1])
-  const [values, setValues] = useState<Record<string, string>>({}), [access, setAccess] = useState<ConnectionAccess>(service.posts ? 'ask' : 'read')
+  const [values, setValues] = useState<Record<string, string>>({}), [access, setAccess] = useState<ConnectionAccess>(acts(service) ? 'ask' : 'read')
   const [parts, setParts] = useState((service.permissions ?? []).slice(0, 1).map(part => part.id))
   const missing = method !== 'signin' && (service.fields ?? []).some(field => !field.optional && !field.default && !values[field.id]?.trim())
   return <>
@@ -153,6 +155,7 @@ function AddService({ calls, service, redirect, reload, onAdded }: { calls: Call
       <Steps steps={service.steps ?? []} help={service.help} />
       {method === 'app' && <Text selectable style={s.meta}>{t('Redirect address')}: {service.id === 'spotify' ? 'http://127.0.0.1:47215/callback' : redirect}</Text>}
       {service.id === 'spotify' && <Hint>{t('Spotify uses PKCE; only your client ID is needed.')}</Hint>}
+      <Trust lines={service.plugin?.trust} />
       <Fields fields={service.fields ?? []} values={values} onChange={setValues} />
       {!!service.permissions?.length && <View><Text style={s.caption}>{permissionText(language, 'What Kami may use')}</Text>{service.permissions.map(part => <View key={part.id}>
         <Toggle label={part.name} checked={parts.includes(part.id)} disabled={busy} onChange={on => setParts(on ? [...parts, part.id] : parts.filter(id => id !== part.id))} /><Text style={s.meta}>{permissionText(language, permissionHints[part.id])}</Text></View>)}</View>}

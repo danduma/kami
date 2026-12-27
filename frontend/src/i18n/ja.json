@@ -1947,5 +1947,21 @@
   "{count} searches": "{count} 回の検索",
   "{count} results": "{count} 件の結果",
   "{count} files": "{count} 個のファイル",
-  "Full report": "レポート全文"
+  "Full report": "レポート全文",
+  "Your own plugin": "自分のプラグイン",
+  "What this plugin does with your account": "このプラグインがアカウントで行うこと",
+  "What Kami can do there": "Kami がそこでできること",
+  "Kami can read this account, and asks you before it changes anything there.": "Kami はこのアカウントを読み取れます。何かを変更する前に確認します。",
+  "Gets your sign-in": "サインイン情報を受け取る先",
+  "the server that you enter": "入力したサーバー",
+  "Asks you for": "入力を求めるもの",
+  "Asks you for the secret": "入力を求める秘密情報",
+  "Signs in with": "サインイン方法",
+  "Sends with each request": "各リクエストで送るもの",
+  "Puts your key into the address as": "アドレスに入れるキーの名前",
+  "Counts as reading, so it never asks": "読み取りとして扱い、確認しないもの",
+  "Counts as reading unless it is a mutation": "ミューテーション以外は読み取りとして扱うもの",
+  "Counts as reading": "読み取りとして扱うもの",
+  "A request can change its method with": "リクエストのメソッドを変えられるもの",
+  "Can be undone, so it goes ahead without a question": "元に戻せるため、確認せずに行うもの"
 }

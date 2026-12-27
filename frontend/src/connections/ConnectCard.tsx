@@ -15,6 +15,7 @@ import { useConnectFlow } from './useConnectFlow'
 import { useConnectAuthorization } from './useConnectAuthorization'
 import { AuthorizationDialog, MCPAuthorizationDialog } from '../extensions/Authorizations'
 import { JSONFile } from '../extensions/JSONFile'
+import { Steps, Trust } from './PluginFacts'
 import './connect.css'
 
 const icons = { mail: Mail, calendar: CalendarDays, files: Folder } as const
@@ -49,7 +50,7 @@ function CatalogCard({ callId, card }: { callId: string; card: Card }) {
   </CardFrame>
 
   const title = view ? pt(view.changes ? 'Allow changes in {name}' : 'Connect {name}', { name: t(view.title) }) : card.text
-  const promise = !view ? ct('New connections can only read. You can allow changes in Settings.') : flow?.access === 'write' ? pt('Kami may make changes here without asking, as you chose in Settings.')
+  const promise = !view && flow?.acts ? t('Kami can read this account, and asks you before it changes anything there.') : !view ? ct('New connections can only read. You can allow changes in Settings.') : flow?.access === 'write' ? pt('Kami may make changes here without asking, as you chose in Settings.')
     : pt(view.changes ? 'Kami can then organize things here, such as archive or label. It never sends or deletes anything without your approval.' : 'Kami can read what you tick. It never sends or deletes anything without your approval.')
   const setup = flow?.status === 'setup' && flow.step
   const label = view ? pt('Continue with {service}', { service: view.account }) : t(signing ? 'Sign in' : 'Connect')
@@ -106,6 +107,8 @@ function Setup({ card, flow, busy, check }: { card: Card; flow: ConnectFlow; bus
     {path && <div className="connect-paths" role="tablist">{([['have', 'Have credentials'], ['create', 'Create new']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={path === id} disabled={busy} onClick={() => setPath(id)}>{st(label)}</button>)}</div>}
     {path === 'have' ? <p>{st(setupNotes.existing)}</p>
       : guide && <><strong>{ct(guide.title)}</strong><p>{ct(guide.text)}</p><a href={guide.url} target="_blank" rel="noreferrer">{t('Open the setup page')}</a><p>{st(setupNotes[step])}</p></>}
+    {(!!flow.steps?.length || flow.help) && <Steps steps={flow.steps ?? []} help={flow.help} />}
+    <Trust lines={flow.trust} />
     {flow.redirect && path !== 'have' && <p>{t('Redirect address')}: <code>{flow.redirect}</code></p>}
     {file ? <JSONFile primary busy={busy} onChoose={json => void check({ [clientFile]: json })} />
       : <>{input.fields.map(field)}<button type="submit" className="primary-button" disabled={busy || input.missing}>{ct('Check this step')}</button></>}

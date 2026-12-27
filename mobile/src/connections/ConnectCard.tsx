@@ -12,6 +12,7 @@ import { connectSetupError } from '../../../frontend/src/connections/setupErrors
 import { connectSetupText, setupNotes } from '../../../frontend/src/connections/setupText'
 import { useConnectFlow } from '../../../frontend/src/connections/useConnectFlow'
 import { useConnectAuthorization } from '../../../frontend/src/connections/useConnectAuthorization'
+import { Steps, Trust } from './shared'
 import { AuthorizationProgress, MCPDetails } from '../extensions/Authorizations'
 import { JSONFile } from '../extensions/JSONFile'
 import { CardFrame } from '../cards/CardView'
@@ -57,7 +58,7 @@ function CatalogCard({ callId, card }: { callId: string; card: Card }) {
   </CardFrame>
 
   const title = view ? pt(view.changes ? 'Allow changes in {name}' : 'Connect {name}', { name: t(view.title) }) : card.text
-  const promise = !view ? ct('New connections can only read. You can allow changes in Settings.') : flow?.access === 'write' ? pt('Kami may make changes here without asking, as you chose in Settings.')
+  const promise = !view && flow?.acts ? t('Kami can read this account, and asks you before it changes anything there.') : !view ? ct('New connections can only read. You can allow changes in Settings.') : flow?.access === 'write' ? pt('Kami may make changes here without asking, as you chose in Settings.')
     : pt(view.changes ? 'Kami can then organize things here, such as archive or label. It never sends or deletes anything without your approval.' : 'Kami can read what you tick. It never sends or deletes anything without your approval.')
   const setup = flow?.status === 'setup' && flow.step
   const label = view ? pt('Continue with {service}', { service: view.account }) : t(signing ? 'Sign in' : 'Connect')
@@ -115,6 +116,8 @@ function Setup({ card, flow, busy, open, check }: { card: Card; flow: ConnectFlo
       onPress={() => setPath(id)} style={[styles.path, path === id && styles.pathOn]}><Text numberOfLines={1} style={[s.caption, path === id && { color: ink, fontWeight: '600' }]}>{st(label)}</Text></Pressable>)}</View>}
     {path === 'have' ? <Text style={s.body}>{st(setupNotes.existing)}</Text>
       : guide && <><Text accessibilityRole="header" style={styles.name}>{ct(guide.title)}</Text><Text style={s.body}>{ct(guide.text)}</Text><Button label={t('Open the setup page')} onPress={() => void open(guide.url)} /><Text style={s.body}>{st(setupNotes[step])}</Text></>}
+    {(!!flow.steps?.length || flow.help) && <Steps steps={flow.steps ?? []} help={flow.help} />}
+    <Trust lines={flow.trust} />
     {!!flow.redirect && path !== 'have' && <Text selectable style={s.meta}>{t('Redirect address')}: {flow.redirect}</Text>}
     {file ? <JSONFile busy={busy} onChoose={json => void check({ [clientFile]: json })} />
       : <>{input.fields.map(field)}<Button primary label={ct('Check this step')} busy={busy} disabled={input.missing} onPress={() => { void check(values).then(saved => { if (saved) setValues({}) }) }} /></>}

@@ -1947,5 +1947,21 @@
   "{count} searches": "{count} searches",
   "{count} results": "{count} results",
   "{count} files": "{count} files",
-  "Full report": "Full report"
+  "Full report": "Full report",
+  "Your own plugin": "Your own plugin",
+  "What this plugin does with your account": "What this plugin does with your account",
+  "What Kami can do there": "What Kami can do there",
+  "Kami can read this account, and asks you before it changes anything there.": "Kami can read this account, and asks you before it changes anything there.",
+  "Gets your sign-in": "Gets your sign-in",
+  "the server that you enter": "the server that you enter",
+  "Asks you for": "Asks you for",
+  "Asks you for the secret": "Asks you for the secret",
+  "Signs in with": "Signs in with",
+  "Sends with each request": "Sends with each request",
+  "Puts your key into the address as": "Puts your key into the address as",
+  "Counts as reading, so it never asks": "Counts as reading, so it never asks",
+  "Counts as reading unless it is a mutation": "Counts as reading unless it is a mutation",
+  "Counts as reading": "Counts as reading",
+  "A request can change its method with": "A request can change its method with",
+  "Can be undone, so it goes ahead without a question": "Can be undone, so it goes ahead without a question"
 }

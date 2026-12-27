@@ -1947,5 +1947,21 @@
   "{count} searches": "{count} 次搜尋",
   "{count} results": "{count} 個結果",
   "{count} files": "{count} 個檔案",
-  "Full report": "完整報告"
+  "Full report": "完整報告",
+  "Your own plugin": "你自己的外掛",
+  "What this plugin does with your account": "此外掛會對你的帳號做什麼",
+  "What Kami can do there": "Kami 可以在那裡做什麼",
+  "Kami can read this account, and asks you before it changes anything there.": "Kami 可以讀取此帳號，在變更任何內容之前會先問你。",
+  "Gets your sign-in": "會收到你的登入資訊",
+  "the server that you enter": "你輸入的伺服器",
+  "Asks you for": "會要求你輸入",
+  "Asks you for the secret": "會要求你輸入密鑰",
+  "Signs in with": "登入方式",
+  "Sends with each request": "每次請求都會傳送",
+  "Puts your key into the address as": "將你的金鑰放入網址，名稱為",
+  "Counts as reading, so it never asks": "視為讀取，因此不會詢問",
+  "Counts as reading unless it is a mutation": "除變更操作外均視為讀取",
+  "Counts as reading": "視為讀取",
+  "A request can change its method with": "請求可以透過它變更方法",
+  "Can be undone, so it goes ahead without a question": "可以復原，因此無需詢問即可進行"
 }

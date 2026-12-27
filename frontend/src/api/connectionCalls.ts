@@ -9,7 +9,9 @@ export type ConnectionService = { id: string; name: string; category: string; ab
   /** The parts that can be allowed by themselves. */
   permissions?: Permission[]
   /** It comes from a plugin, which is installed before it is set up. */
-  plugin?: { version: string; publisher: string }; installed?: boolean
+  plugin?: { version: string; publisher: string; own?: boolean; trust?: string[] }; installed?: boolean
+  /** What the plugin can do in the account. */
+  actions?: { id: string; name: string; reads?: boolean; undo?: boolean }[]
   /** Kami can post there. */
   posts?: boolean
   /** The service can only be read, so there is no access to choose. */

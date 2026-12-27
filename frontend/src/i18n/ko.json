@@ -1947,5 +1947,21 @@
   "{count} searches": "검색 {count}회",
   "{count} results": "결과 {count}개",
   "{count} files": "파일 {count}개",
-  "Full report": "전체 보고서"
+  "Full report": "전체 보고서",
+  "Your own plugin": "내 플러그인",
+  "What this plugin does with your account": "이 플러그인이 계정으로 하는 일",
+  "What Kami can do there": "Kami가 거기서 할 수 있는 일",
+  "Kami can read this account, and asks you before it changes anything there.": "Kami는 이 계정을 읽을 수 있고, 무언가를 바꾸기 전에 물어봅니다.",
+  "Gets your sign-in": "로그인 정보를 받는 곳",
+  "the server that you enter": "입력한 서버",
+  "Asks you for": "입력을 요청하는 항목",
+  "Asks you for the secret": "입력을 요청하는 비밀 정보",
+  "Signs in with": "로그인 방식",
+  "Sends with each request": "요청마다 보내는 내용",
+  "Puts your key into the address as": "주소에 키를 넣는 이름",
+  "Counts as reading, so it never asks": "읽기로 취급하여 묻지 않는 항목",
+  "Counts as reading unless it is a mutation": "뮤테이션이 아니면 읽기로 취급",
+  "Counts as reading": "읽기로 취급",
+  "A request can change its method with": "요청 방식을 바꿀 수 있는 항목",
+  "Can be undone, so it goes ahead without a question": "되돌릴 수 있어 묻지 않고 진행"
 }

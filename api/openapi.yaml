@@ -6047,6 +6047,10 @@ components:
         permissions: {type: array, items: {$ref: '#/components/schemas/ConnectorPermission'}}
         changes: {type: boolean, description: The card asks to allow changes, not only reading}
         access: {type: string, enum: [read, ask, write]}
+        steps: {type: array, description: 'How to get the key, for a service from a plugin', items: {type: string}}
+        help: {type: string, description: The page where the key is made}
+        trust: {type: array, description: 'What a plugin of the owner does with the account, as "what: detail"', items: {type: string}}
+        acts: {type: boolean, description: Kami can change something there after the owner allows it}
     ConnectorPermission:
       type: object
       description: One part of an account. Kami uses only what is both chosen and allowed.
@@ -6084,7 +6088,9 @@ components:
         steps: {type: array, items: {type: string}}
         help: {type: string, description: Address of the service's own setup page, if it has one}
         sources: {type: array, items: {type: object, required: [id, name], properties: {id: {type: string}, name: {type: string}}}}
-        plugin: {type: object, description: The plugin that brings this service. Without it the service is built in, required: [version, publisher], properties: {version: {type: string}, publisher: {type: string}}}
+        plugin: {type: object, description: The plugin that brings this service. Without it the service is built in, required: [version, publisher], properties: {version: {type: string}, publisher: {type: string}, own: {type: boolean, description: It did not come with Kami}, trust: {type: array, description: 'What an own plugin does with the account, as "what: detail"', items: {type: string}}}}
+        actions: {type: array, description: What the plugin can do in the account, items: {type: object, required: [id, name], properties: {id: {type: string}, name: {type: string}, about: {type: string}, reads: {type: boolean}, undo: {type: boolean}}}}
+        local: {type: boolean, description: The field site takes a server in the owner's own network}
         installed: {type: boolean, description: The plugin is installed}
         posts: {type: boolean, description: Kami can post there}
         permissions: {type: array, description: Parts that the owner can allow by themselves, items: {$ref: '#/components/schemas/ConnectorPermission'}}

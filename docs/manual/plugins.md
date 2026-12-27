@@ -21,6 +21,18 @@ A plugin's program runs inside Kami's computer. Install only what you trust. Whe
 
 You can also add tool servers that use MCP, on the same page or as [a connection](../connections.md).
 
+## Have a plugin made
+
+Nothing there for your ERP, your CRM, your shop or your messenger? Ask for it:
+
+> Connect our Odoo. I want to find customers and open invoices, and make a new contact.
+
+Kami reads the documentation of the service, writes the plugin, checks it and installs it. That takes a while, and you can close Kami meanwhile. Then a card in the chat asks for your key and says where you get it. Enter it only there or on the page **Connectors**, never in the chat.
+
+From then on Kami finds things there, and does what you asked for. Before it changes something, a card shows you what it wants to do, unless you allowed that for the account. A server in your own network works too, if Kami's computer reaches it.
+
+The plugin stands with your connectors as **Your own plugin**. Open it to see which servers get your key and what goes ahead without a question. If you want more from it, say so: "Our Odoo plugin should also show the stock." A new version that would send your key to another place, or ask you less often, waits for your approval. "Undo the last change to the Odoo plugin" brings the version before back.
+
 ## Teach it something yourself
 
 Explain once how you want a thing done and ask Kami to make it a skill: "Remember how we make the monthly report, and do it like that from now on."

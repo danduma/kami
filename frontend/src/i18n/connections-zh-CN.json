@@ -237,5 +237,21 @@
   "Enter the client ID here. No client secret is needed.": "在此输入客户端 ID，无需客户端密钥。",
   "Show as text": "以文字显示",
   "Show previews": "显示预览",
-  "The post changed. Look at it again before you post it.": "帖子已更改。发布前请再看一遍。"
+  "The post changed. Look at it again before you post it.": "帖子已更改。发布前请再看一遍。",
+  "Your own plugin": "你自己的插件",
+  "What this plugin does with your account": "此插件会对你的账号做什么",
+  "What Kami can do there": "Kami 可以在那里做什么",
+  "Kami can read this account, and asks you before it changes anything there.": "Kami 可以读取此账号，在更改任何内容之前会先问你。",
+  "Gets your sign-in": "会收到你的登录信息",
+  "the server that you enter": "你输入的服务器",
+  "Asks you for": "会要求你输入",
+  "Asks you for the secret": "会要求你输入密钥",
+  "Signs in with": "登录方式",
+  "Sends with each request": "每次请求都会发送",
+  "Puts your key into the address as": "将你的密钥放入地址，名称为",
+  "Counts as reading, so it never asks": "视为读取，因此不会询问",
+  "Counts as reading unless it is a mutation": "除变更操作外均视为读取",
+  "Counts as reading": "视为读取",
+  "A request can change its method with": "请求可以通过它更改方法",
+  "Can be undone, so it goes ahead without a question": "可以撤销，因此无需询问即可进行"
 }

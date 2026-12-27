@@ -15,10 +15,13 @@ async function main() {
   const errors = [], installed = new Set(), connections = []
   const folders = (await fs.readdir(root + '/extensions/accounts', { withFileTypes: true })).filter(entry => entry.isDirectory())
   const plugins = await Promise.all(folders.map(async folder => JSON.parse(await fs.readFile(`${root}/extensions/accounts/${folder.name}/connector.json`, 'utf8'))))
+  // One that Kami made for its owner: the project that its tool begins with.
+  const own = JSON.parse((await fs.readFile(root + '/internal/accountplugins/template/connector.json', 'utf8')).replaceAll('plugin-id', 'ledger').replaceAll('Plugin name', 'Ledger'))
   const services = () => [
     { id: 'google', name: 'Google', category: 'Work', about: 'Gmail, Calendar, Drive, Docs, Sheets and Slides', methods: ['app'] },
     { id: 'notion', name: 'Notion', category: 'Work', about: 'Pages and databases', methods: ['signin'] },
     ...plugins.map(({ id, name, category, about, fields, steps, help, sources, version, publisher, oauth }) => ({ id, name, category, about, fields, steps, help, sources, methods: [oauth ? 'app' : 'token'], posts: true, plugin: { version, publisher }, installed: installed.has(id) })),
+    { ...own, methods: ['token'], installed: true, plugin: { version: '1.0.0', publisher: 'You', own: true, trust: ['Gets your sign-in: the server that you enter', 'Asks you for the secret: API key', 'Can be undone, so it goes ahead without a question: Add a label'] } },
   ]
   try {
     await fs.writeFile(work + '/index.html', '<html><head><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"></head><body><div id="root"></div><script type="module" src="/entry.tsx"></script></body></html>')
@@ -67,7 +70,10 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><ExtensionDia
     assert.equal(await offers.getByRole('listitem').count(), 1)
     await search.fill('social')
     assert.equal(await offers.getByRole('button', { name: /^Install / }).count(), plugins.length)
-    await search.fill('')
+    await search.fill('ledger'); await offers.getByText('Your own plugin').waitFor(); await offers.getByRole('button', { name: 'Set up Ledger' }).click()
+    await offers.getByText('What this plugin does with your account').click(); await offers.getByText('Can be undone, so it goes ahead without a question').waitFor()
+    assert.equal(await offers.getByLabel('What Kami may do').inputValue(), 'ask'); await shot('own')
+    await offers.getByRole('button', { name: 'Set up Ledger' }).click(); await search.fill('')
     await offers.getByRole('button', { name: 'Install Bluesky' }).click()
     await offers.getByLabel('Handle').fill('mia.example.com'); await offers.getByLabel('App password', { exact: true }).fill('abcd-efgh')
     await shot('setup')

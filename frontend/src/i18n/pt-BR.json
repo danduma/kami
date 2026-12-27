@@ -1947,5 +1947,21 @@
   "{count} searches": "{count} pesquisas",
   "{count} results": "{count} resultados",
   "{count} files": "{count} arquivos",
-  "Full report": "Relatório completo"
+  "Full report": "Relatório completo",
+  "Your own plugin": "Seu próprio plugin",
+  "What this plugin does with your account": "O que este plugin faz com sua conta",
+  "What Kami can do there": "O que o Kami pode fazer lá",
+  "Kami can read this account, and asks you before it changes anything there.": "O Kami pode ler esta conta e pergunta antes de mudar algo nela.",
+  "Gets your sign-in": "Recebe seu acesso",
+  "the server that you enter": "o servidor que você informar",
+  "Asks you for": "Pede a você",
+  "Asks you for the secret": "Pede a você o segredo",
+  "Signs in with": "Entra com",
+  "Sends with each request": "Envia com cada solicitação",
+  "Puts your key into the address as": "Coloca sua chave no endereço como",
+  "Counts as reading, so it never asks": "Conta como leitura, então nunca pergunta",
+  "Counts as reading unless it is a mutation": "Conta como leitura, a menos que seja uma mutação",
+  "Counts as reading": "Conta como leitura",
+  "A request can change its method with": "Uma solicitação pode mudar seu método com",
+  "Can be undone, so it goes ahead without a question": "Pode ser desfeito, então acontece sem perguntar"
 }

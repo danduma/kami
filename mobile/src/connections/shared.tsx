@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alert, AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { ChevronDown, ExternalLink } from 'lucide-react-native'
+import { trusts } from '../../../frontend/src/connections/market'
 import { refusal } from '../../../frontend/src/api/connectionCalls'
 import { ApiError, type Controller } from '../api'
-import { TextAction, x } from '../extensions/shared'
+import { Fold, TextAction, x } from '../extensions/shared'
 import { useLocale } from '../locale'
 import { accent, edge, muted, Panel, s } from '../ui'
 
@@ -70,6 +71,13 @@ export function Link({ label, url }: { label: string; url: string }) {
 export function Steps({ steps, help }: { steps: string[]; help?: string }) {
   const { t } = useLocale()
   return <View style={{ gap: 8 }}>{steps.map((step, index) => <Text selectable key={step} style={s.meta}>{index + 1}. {t(step)}</Text>)}{help && <Link label="Open the setup page" url={help} />}</View>
+}
+
+/** What a plugin that did not come with Kami does with the account. */
+export function Trust({ lines }: { lines?: string[] }) {
+  const { t } = useLocale()
+  if (!lines?.length) return null
+  return <Fold label="What this plugin does with your account"><View style={{ gap: 6 }}>{trusts(lines).map(([what, detail]) => <Text selectable key={what + detail} style={s.meta}>{t(what)}: {t(detail)}</Text>)}</View></Fold>
 }
 
 export function Remove({ warning, busy, onRemove }: { warning: string; busy: boolean; onRemove: () => void }) {

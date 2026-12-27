@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { accountGrant, channelsAPI, connectionsAPI, memoryGrant, pairing, replyLabels, ruleText, type Channel, type ChannelConnection, type ChannelMessage, type ChannelRule, type Channels as Data, type ChannelService, type Connection } from '../api/connections'
 import { useLocale } from '../locale'
-import { RemoveButton, Row, Steps, useChange, usePolled } from './Connections'
+import { RemoveButton, Row, useChange, usePolled } from './Connections'
+import { Steps } from '../connections/PluginFacts'
 
 export function Channels({ userId }: { userId: string }) {
   const { t } = useLocale()
