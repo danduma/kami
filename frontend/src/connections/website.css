@@ -1,0 +1,25 @@
+.website-card { width: min(216px,100%); background: var(--surface-2); color: var(--ink); padding: 10px; border-radius: 8px 18px 18px 8px; overflow-wrap: anywhere; }
+.website-card > div { display: flex; padding: 6px 5px 15px; align-items: center; gap: 11px; }
+.website-card > div svg { flex: none; box-sizing: content-box; padding: 10px; border-radius: 11px; background: var(--canvas); }
+.website-card small { display: block; color: var(--muted); line-height: 1.45; }
+.website-card button { border: 0; border-radius: 32px; width: 100%; min-height: 40px; font-size: 15px; color: inherit; background: var(--canvas); font-weight: 600; cursor: pointer; }
+.website-card button:hover:enabled { filter: brightness(.92); }
+.website-card button:disabled { opacity: .43; cursor: default; }
+.website-sheet { width: min(100%,420px); padding: 0; background: #27282a; color: #fafafa; border: 0; border-radius: 28px; margin: auto; max-height: 94dvh; }
+.website-sheet::backdrop { background: #000a; }
+.website-sheet form { display: grid; padding: 28px 22px 14px; gap: 12px; text-align: center; }
+.website-sheet form > svg { justify-self: center; padding: 7px; color: #111; background: white; border-radius: 13px; }
+.website-sheet h2 { font-size: 21px; line-height: 1.25; margin: 0; color: inherit; }
+.website-sheet p, .website-sheet small { margin: 0; color: #bcbcc1; font-size: 15px; line-height: 1.4; }
+.website-sheet p + p { text-align: left; margin: 10px 0; }
+.website-sheet strong, .website-sheet input { box-sizing: border-box; display: block; width: 100%; min-width: 0; font: inherit; font-size: 16px; background: #353638; border: 0; border-radius: 24px; padding: 14px 18px; text-align: left; color: inherit; }
+.website-sheet input::placeholder { color: #bcbcc1; }
+.website-sheet form div { display: flex; gap: 6px; }
+.website-sheet button { background: transparent; }
+.website-sheet button[aria-pressed=true] { background: #48494c; }
+.website-sheet small { text-align: left; font-size: 13px; border-top: 1px solid #444; padding: 14px 0; }
+.website-sheet button[type=submit] { background: #0674db; min-height: 46px; }
+@media (max-width: 560px) {
+  .website-sheet { margin: auto auto 0; max-width: 100%; width: 100%; border-radius: 28px 28px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  .website-sheet form::before { content: ''; width: 36px; height: 5px; background: #68696b; border-radius: 5px; margin: -20px auto 0; }
+}

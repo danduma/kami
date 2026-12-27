@@ -1,3 +1,4 @@
+import { WebsiteCard } from './WebsiteCard'
 import { useEffect, useState } from 'react'
 import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native'
 import { CalendarDays, Check, Folder, Mail, Plug } from 'lucide-react-native'
@@ -20,6 +21,11 @@ import { accent, Button, Field, Hint, ink, muted, s, Sheet, SheetScroll } from '
 const icons = { mail: Mail, calendar: CalendarDays, files: Folder } as const
 
 export function ConnectCard({ callId, card }: { callId: string; card: Card }) {
+  if (card.service.includes('.')) return <WebsiteCard key={callId + card.service} callId={callId} host={card.service} name={card.text} />
+  return <CatalogCard callId={callId} card={card} />
+}
+
+function CatalogCard({ callId, card }: { callId: string; card: Card }) {
   const { t, language } = useLocale()
   const { flow, busy, failed, unread, load, start, check } = useConnectFlow(callId)
   const auth = useConnectAuthorization(flow, load)

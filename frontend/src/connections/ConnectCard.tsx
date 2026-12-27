@@ -1,3 +1,4 @@
+import { WebsiteCard } from './WebsiteCard'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CalendarDays, Check, Folder, Mail, Plug, X } from 'lucide-react'
 import type { ConnectCard as Card } from '../chat/cards/card'
@@ -19,6 +20,11 @@ import './connect.css'
 const icons = { mail: Mail, calendar: CalendarDays, files: Folder } as const
 
 export function ConnectCard({ callId, card }: { callId: string; card: Card }) {
+  if (card.service.includes('.')) return <WebsiteCard key={callId + card.service} callId={callId} host={card.service} name={card.text} />
+  return <CatalogCard callId={callId} card={card} />
+}
+
+function CatalogCard({ callId, card }: { callId: string; card: Card }) {
   const { t, language } = useLocale()
   const { flow, busy, failed, unread, load, start, check } = useConnectFlow(callId)
   const auth = useConnectAuthorization(flow, load)

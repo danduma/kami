@@ -12,7 +12,7 @@ export type ConnectionService = { id: string; name: string; category: string; ab
   readOnly?: boolean }
 export type ConnectionAccess = 'read' | 'ask' | 'write'
 export type Connection = {
-  id: string; service: string; method: ConnectionMethod; name: string; account?: string; url?: string; values?: Record<string, string>
+  id: string; service: string; method: ConnectionMethod | 'website'; name: string; account?: string; url?: string; values?: Record<string, string>
   access: ConnectionAccess; index: string[]; shell: boolean; error?: string; status: 'connected' | 'connecting' | 'signin' | 'failed'
   permissions?: Permission[]
   syncing?: boolean; tools?: number; indexed?: { source: string; items: number; at?: string; error?: string }[]

@@ -6,7 +6,7 @@ export type ConnectFlow = {
   service: string
   status: 'setup' | 'signin' | 'connecting' | 'resuming' | 'completed' | 'failed'
   connectionId?: string
-  method?: 'app' | 'signin' | 'token'
+  method?: 'app' | 'signin' | 'token' | 'website'
   account?: string
   step?: SetupStep
   redirect?: string

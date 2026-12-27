@@ -19,7 +19,7 @@ async function main() {
   const errors = [], requests = []
   const attempt = { id: 'attempt-1', key: 'connector/google', method: 'browser', status: 'running', prompts: [], notices: [], createdAt: 1, updatedAt: 1 }
   const adapters = {
-    native: `import React from 'react'; export const View=({children})=><div>{children}</div>; export const Pressable=({children,onPress,accessibilityRole,accessibilityState})=><button role={accessibilityRole} aria-selected={accessibilityState?.selected} onClick={onPress}>{children}</button>; export const StyleSheet={create:x=>x,hairlineWidth:1}; export const Text=({children})=><span>{children}</span>; export const Switch=()=>{throw Error('Unexpected confirmation')}; export const Linking={openURL:()=>{throw Error('Unexpected external link')}};`,
+    native: `import React from 'react'; export const TextInput=({value,onChangeText,secureTextEntry,accessibilityLabel})=><input aria-label={accessibilityLabel} type={secureTextEntry?'password':'text'} value={value} onChange={e=>onChangeText(e.target.value)}/>; export const View=({children})=><div>{children}</div>; export const Pressable=({children,onPress,accessibilityRole,accessibilityState,disabled})=><button disabled={disabled} role={accessibilityRole} aria-selected={accessibilityState?.selected} onClick={onPress}>{children}</button>; export const StyleSheet={create:x=>x,hairlineWidth:1}; export const Text=({children})=><span>{children}</span>; export const Switch=()=>{throw Error('Unexpected confirmation')}; export const Linking={openURL:()=>{throw Error('Unexpected external link')}};`,
     ui: `import React from 'react'; export const s={}; export const Hint=({children})=>children?<p role="alert">{children}</p>:null; export const Button=({label,onPress,disabled,busy})=><button disabled={disabled||busy} onClick={onPress}>{label}</button>; export const Field=({label,value,onChangeText,secureTextEntry})=><label>{label}<input type={secureTextEntry?'password':'text'} value={value} onChange={e=>onChangeText(e.target.value)}/></label>; export const Sheet=({title,children})=><div role="dialog" aria-label={title}>{children}</div>; export const SheetScroll=({children})=><div>{children}</div>; export const accent='#000',ink='#000',muted='#000';`,
     frame: `import React from 'react'; export const CardFrame=({title,children,note})=><section role="region" aria-label={title}><p>{note}</p>{children}</section>;`,
     auth: `export const AuthorizationProgress=()=><span>Sign-in progress</span>; export const MCPDetails=()=>{throw Error('Unexpected authorization')};`,
@@ -40,7 +40,7 @@ const native=location.search.includes('mobile'), calls=webCardCalls('synthetic-o
 if(native) calls.connectChat=mobileConnectChat({request:async(path,options)=>{const res=await fetch(path,{...options,headers:{...options?.headers,'X-User-Id':'synthetic-owner'}}); if(!res.ok) throw Error('Setup rejected'); return res.json()}},'saved-chat');
 function Language(){const web=useLocale(), phone=useMobileLocale(); const locale=native?phone:web;return <select aria-label="Test language" value={locale.language} onChange={e=>native?phone.changeLanguage(e.target.value):web.setLanguage(e.target.value)}>{['en','zh-CN','zh-TW','es','ja','pt-BR','fr','de','ko'].map(l=><option key={l}>{l}</option>)}</select>}
 const Card=native?MobileCard:ConnectCard;
-createRoot(document.getElementById('root')).render(<LocaleProvider><MobileLocaleProvider><Language/><CardContext.Provider value={{calls,active:true,busy:false,replies:new Map(),send:()=>{throw Error('Unexpected message')},openConnections:()=>{throw Error('Unexpected Settings')}}}><Card callId="saved-call" card={{component:'Connect',text:'Connect Google',service:'google'}}/></CardContext.Provider></MobileLocaleProvider></LocaleProvider>);`)
+createRoot(document.getElementById('root')).render(<LocaleProvider><MobileLocaleProvider><Language/><CardContext.Provider value={{calls,active:true,busy:false,replies:new Map(),send:()=>{throw Error('Unexpected message')},openConnections:()=>{throw Error('Unexpected Settings')}}}><Card callId="saved-call" card={location.search.includes('website')?{component:'Connect',text:'Example',service:'api.example.org'}:{component:'Connect',text:'Connect Google',service:'google'}}/></CardContext.Provider></MobileLocaleProvider></LocaleProvider>);`)
     const modules = await fs.realpath(root + '/frontend/node_modules')
     const { build } = await import(pathToFileURL(modules + '/vite/dist/node/index.js'))
     const alias = { 'react-dom': modules + '/react-dom', react: modules + '/react', 'lucide-react-native': modules + '/lucide-react', 'react-native': work + '/native.tsx', 'expo-file-system': work + '/files.tsx', 'expo-localization': work + '/device.tsx', 'expo-document-picker': work + '/picker.tsx' }
@@ -63,7 +63,14 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><MobileLocale
         let value
         if(at === '/v1/connectors/chat/saved-chat/saved-call/check') {
           let raw=''; for await (const chunk of req) raw+=chunk
-          const body=JSON.parse(raw); assert.equal(body.step,'project'); assert.equal(req.method,'POST'); requests.push(body)
+          const body=JSON.parse(raw)
+          if(body.step==='credentials') {
+            assert.deepEqual(body.values,{host:'api.example.org',auth:'x-api-key',key:'synthetic-key'})
+            const next={service:'api.example.org',status:'completed',connectionId:'website',method:'website'}
+            await fs.writeFile(stateFile,JSON.stringify(next))
+            res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(next)); return
+          }
+          assert.equal(body.step,'project'); assert.equal(req.method,'POST'); requests.push(body)
           const flow=JSON.parse(await fs.readFile(stateFile,'utf8'))
           if(body.values.desktopJSON) {
             const next={service:'google',status:'signin',connectionId:'google',method:'app'}
@@ -140,6 +147,24 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><MobileLocale
       assert.deepEqual(requests.at(-1),{step:'project',values:{desktopJSON:existingJSON}})
       assert.equal(await choose.count(),0)
       if(native) assert.equal(await page.evaluate(()=>window.deletedCopies),2,'no copy of the secret stays behind')
+      await fs.writeFile(stateFile,JSON.stringify({service:'api.example.org',status:'setup',step:'credentials'}))
+      await page.goto(origin+'/?website'+(native?'&mobile':''))
+      await page.getByRole('combobox').selectOption('en')
+      const connect=page.getByRole('button',{name:'Connect',exact:true})
+      await connect.click()
+      const key=page.getByLabel('API key'), add=page.getByRole('button',{name:'Add',exact:true})
+      await key.waitFor()
+      assert.equal(await key.getAttribute('type'),'password')
+      assert.equal(await add.isDisabled(),true)
+      await key.fill('discard')
+      await page.getByText('Cancel',{exact:true}).click()
+      await connect.click()
+      assert.equal(await key.inputValue(),'')
+      await page.getByText('X-API-Key',{exact:true}).click()
+      await key.fill('synthetic-key')
+      await add.click()
+      await page.getByText('Connected',{exact:true}).waitFor()
+      assert.equal(await key.count(),0)
       await page.close()
     }
     assert.equal(requests.length,4); assert.deepEqual(errors,[])
