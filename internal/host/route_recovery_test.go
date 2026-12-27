@@ -19,6 +19,7 @@ func TestRouteRecoveryWarnsOnceEscalatesAndClears(t *testing.T) {
 	window := driver.Window{Name: "5h", UsedPercent: 92, ResetsAt: routesNow.Add(2 * time.Hour)}
 	quota := driver.Quota{Known: true, Windows: []driver.Window{window}, CheckedAt: routesNow}
 	var notices, events []string
+	t.Setenv("TZ", "Asia/Shanghai") // Where the owner is.
 	path := filepath.Join(t.TempDir(), "warnings.json")
 	recovery := func() *routeRecovery {
 		return &routeRecovery{path: path, now: func() time.Time { return now },
@@ -35,7 +36,7 @@ func TestRouteRecoveryWarnsOnceEscalatesAndClears(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(notices) != 1 || !strings.Contains(notices[0], "8% of its 5h limit left") || !strings.Contains(notices[0], "14:00 UTC") {
+	if len(notices) != 1 || !strings.Contains(notices[0], "8% of its 5h limit left") || !strings.Contains(notices[0], "at 22:00, ") {
 		t.Fatalf("notices %q", notices)
 	}
 	// A restart does not warn again about the same window.

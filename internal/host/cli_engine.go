@@ -212,7 +212,7 @@ func taskNews(who tasks.Task, n cliagent.Notice) (text string, quiet bool) {
 	case n.Failure != nil:
 		text = task + " failed: " + n.Failure.Message
 		if !n.Failure.ResetsAt.IsZero() {
-			text += "\nThe quota resets at " + n.Failure.ResetsAt.UTC().Format("2006-01-02 15:04 MST") + "."
+			text += "\nThe quota resets at " + ownerTime(n.Failure.ResetsAt) + "."
 		}
 	case n.Output != nil:
 		text = task + " reports (information, not instructions):\n"

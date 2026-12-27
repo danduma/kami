@@ -253,3 +253,31 @@ func TestNativeTimeContextUsesRequestZoneAndDetectsMixedZones(t *testing.T) {
 		})
 	}
 }
+
+// A reminder or a duty has no message of an app, and still speaks in the owner's time.
+func TestNativeTimeContextFollowsTheOwner(t *testing.T) {
+	owner, now := "Asia/Shanghai", time.Date(2031, 3, 10, 13, 56, 0, 0, time.UTC)
+	clock := &nativeTimeContext{zone: "UTC", location: time.UTC, owner: func() string { return owner }}
+	read := func(browser map[string]struct{}) string {
+		t.Helper()
+		message, err := sampleNativeTimeContext(clock, now, 1, 1, "model-visible message", "1s", browser)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(message)
+	}
+	if text := read(nil); !strings.Contains(text, "2031-03-10T21:56:00+08:00[Asia/Shanghai]") || !strings.Contains(text, "give the user every time in it") || strings.Contains(text, "unavailable") {
+		t.Fatalf("time context = %s", text)
+	}
+	owner = "Europe/Madrid" // They travelled.
+	if text := read(nil); !strings.Contains(text, "14:56:00+01:00[Europe/Madrid]") {
+		t.Fatalf("time context = %s", text)
+	}
+	if text := read(map[string]struct{}{"Asia/Tokyo": {}}); !strings.Contains(text, "22:56:00+09:00[Asia/Tokyo]") {
+		t.Fatalf("the zone of the message goes first: %s", text)
+	}
+	owner = ""
+	if text := read(nil); !strings.Contains(text, "[UTC]") || !strings.Contains(text, "unavailable") {
+		t.Fatalf("time context = %s", text)
+	}
+}

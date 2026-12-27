@@ -19,7 +19,7 @@ func TestUpkeepRunsOnceADayAndOnlyWhenNotesChanged(t *testing.T) {
 		asked, changed := 0, false
 		var fail error
 		hooks := testHooks()
-		hooks.Zone = time.UTC
+		hooks.Zone = func() *time.Location { return time.UTC }
 		hooks.Upkeep = func(context.Context) (bool, error) {
 			mu.Lock()
 			defer mu.Unlock()
@@ -106,7 +106,7 @@ func TestUpkeepTakesNoOtherMessageAndIsRepeatedIfOneWasWaiting(t *testing.T) {
 		accepted := 0
 		waiting := true
 		hooks := testHooks()
-		hooks.Zone = time.UTC
+		hooks.Zone = func() *time.Location { return time.UTC }
 		hooks.Upkeep = func(context.Context) (bool, error) { return true, nil }
 		hooks.AcceptPlugin = func(context.Context, State, PluginEvent) error { accepted++; return nil }
 		hooks.Execute = func(_ context.Context, state State, reason WakeReason) (Completed, error) {
@@ -154,7 +154,7 @@ func TestUpkeepLeavesOtherWorkAsItWas(t *testing.T) {
 				var mu sync.Mutex
 				var runs []string
 				hooks := testHooks()
-				hooks.Zone = time.UTC
+				hooks.Zone = func() *time.Location { return time.UTC }
 				hooks.Upkeep = func(context.Context) (bool, error) { return true, nil }
 				hooks.Execute = func(_ context.Context, state State, reason WakeReason) (Completed, error) {
 					mu.Lock()
@@ -217,7 +217,7 @@ func TestAChangeBeforeTheUpkeepHasItsRunInTime(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var runs []string
 		hooks := testHooks()
-		hooks.Zone = time.UTC
+		hooks.Zone = func() *time.Location { return time.UTC }
 		hooks.Upkeep = func(context.Context) (bool, error) { return true, nil }
 		hooks.Execute = func(_ context.Context, state State, reason WakeReason) (Completed, error) {
 			runs = append(runs, string(reason)+" "+time.Now().UTC().Format("15:04"))

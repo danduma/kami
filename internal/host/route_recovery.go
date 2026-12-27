@@ -220,7 +220,7 @@ func (r *routeRecovery) warn() error {
 			case "low":
 				text := fmt.Sprintf("%s has %.0f%% of its %s limit left.", name, max(100-w.UsedPercent, 0), w.Name)
 				if !w.ResetsAt.IsZero() {
-					text += " It resets at " + w.ResetsAt.UTC().Format("15:04 MST, 2 Jan") + "."
+					text += " It resets at " + ownerTime(w.ResetsAt) + "."
 				}
 				if was == "" {
 					r.tellLocked(text, key, state, w)
@@ -228,7 +228,7 @@ func (r *routeRecovery) warn() error {
 			case "out":
 				text := fmt.Sprintf("%s has used up its %s limit; Kami uses another route meanwhile.", name, w.Name)
 				if !w.ResetsAt.IsZero() {
-					text += " It resets at " + w.ResetsAt.UTC().Format("15:04 MST, 2 Jan") + "."
+					text += " It resets at " + ownerTime(w.ResetsAt) + "."
 				}
 				r.tellLocked(text, key, state, w)
 			default:

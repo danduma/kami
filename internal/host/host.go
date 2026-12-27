@@ -140,6 +140,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	search := &hostWebSearch{defaultFactory: newSearchProvider}
 	imageGeneration := &hostImageGeneration{}
 	dshHome := filepath.Join(root, skills.UserDSHHomeDir)
+	zone := openOwnerZone(filepath.Join(dshHome, "storages", "owner-zone"))
 	credentialStore, err := credentials.Open(filepath.Join(dshHome, credentials.Filename), credentials.Options{Watch: true})
 	if err != nil {
 		return err
@@ -620,6 +621,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		}
 		runtime = &hostruntime.NativeRuntime{
 			Factory: assembly.NativeFactory{
+				TimeZone:           knownZone,
 				Presets:            presets,
 				EverydayTools:      everydayTools,
 				Presented:          remember,
@@ -948,13 +950,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		Path: filepath.Join(dshHome, "channels", "channels.sqlite"), Credentials: credentialStore, Attachments: inputattachments.Store{Files: files, Images: images},
 		Open: channelAgents.Open, Forget: channelAgents.Forget, ReadFile: readChannelFile,
 		NotifyMain: notifyMain(native, func() string { return account.Snapshot().MainSessionID }), Approvals: desk.Service, CheckTopic: checkTopic, Business: business,
-		Origin: mainOrigin, Accounts: ruleAccounts(connectorService.List), Zone: func() *time.Location {
-			zone, err := time.LoadLocation(hostZone())
-			if err != nil {
-				return time.UTC
-			}
-			return zone
-		},
+		Origin: mainOrigin, Accounts: ruleAccounts(connectorService.List), Zone: hostLocation,
 	})
 	if err != nil {
 		return fmt.Errorf("open channels: %w", err)
@@ -1299,7 +1295,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		}
 	})
 	handler := sim.serve(mux, driven{root: root, native: native, models: models, account: account, background: background, connectors: connectorService, channels: channelService, engines: channelAgents, atWorkspace: atWorkspace})
-	server := &http.Server{Handler: httpapi.Authenticate(c.Auth.HostToken, mcpManager.ControllerOAuth(handler)), BaseContext: func(net.Listener) context.Context { return runCtx }, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
+	server := &http.Server{Handler: httpapi.Authenticate(c.Auth.HostToken, zone.watch(mcpManager.ControllerOAuth(handler))), BaseContext: func(net.Listener) context.Context { return runCtx }, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 	listener, err := net.Listen("tcp", where.listen)
 	if err != nil {
 		native.Schedule.Close()

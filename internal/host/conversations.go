@@ -241,7 +241,7 @@ type NoRoute struct {
 func (e *NoRoute) Error() string {
 	text := "No harness can answer now: " + strings.Join(e.Reasons, "; ") + "."
 	if !e.ResetsAt.IsZero() {
-		text += " The first quota resets at " + e.ResetsAt.UTC().Format("2006-01-02 15:04 MST") + "."
+		text += " The first quota resets at " + ownerTime(e.ResetsAt) + "."
 	}
 	return text + " Kami will go on when an account is signed in again, a quota resets, or you choose another route."
 }

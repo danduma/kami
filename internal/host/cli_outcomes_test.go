@@ -331,8 +331,9 @@ func TestTaskNews(t *testing.T) {
 	if text, quiet := taskNews(one, cliagent.Notice{Session: session}); !quiet || text != "Task one was stopped." {
 		t.Fatal(text, quiet)
 	}
+	t.Setenv("TZ", "Asia/Shanghai") // Where the owner is.
 	failed := cliagent.Notice{Session: session, Failure: &enginebridge.Error{Message: "used up", ResetsAt: time.Date(2027, 1, 2, 3, 4, 0, 0, time.UTC)}}
-	if text, quiet := taskNews(one, failed); quiet || !strings.Contains(text, "2027-01-02 03:04 UTC") {
+	if text, quiet := taskNews(one, failed); quiet || !strings.Contains(text, "at 11:04, 2 Jan.") {
 		t.Fatal(text, quiet)
 	}
 	long := cliagent.Notice{Session: session, Output: &enginebridge.FinalOutput{Content: []enginebridge.ContentBlock{{Text: strings.Repeat("é", maxOutcome)}}}}

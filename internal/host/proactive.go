@@ -97,10 +97,6 @@ func newBackgroundService(root string, native *hostruntime.NativeHost, models *h
 		learning: &proactive.LearningStore{Path: filepath.Join(root, ".dsh", "storages", "learning.json")},
 		feedback: &proactive.FeedbackStore{Path: filepath.Join(root, ".dsh", "storages", "feedback.json")},
 		signedIn: &ownSignIns{path: filepath.Join(root, ".dsh", "storages", "own-sign-ins.json")}}
-	zone, err := time.LoadLocation(hostZone())
-	if err != nil {
-		return nil, err
-	}
 	service, err := proactive.NewService(proactive.FileStorage{Path: filepath.Join(root, ".dsh", "storages", "proactive.json")}, proactive.Hooks{
 		Prepare: b.prepareAgent, Collect: b.collectContext, Execute: b.runAgentTurn, Recover: b.recoverCompletion, ReadLegacyResult: b.readLegacyResult, DeliverLegacyNotification: b.deliverLegacyNotification,
 		PrepareMessage: b.prepareOwnerMessage,
@@ -112,7 +108,7 @@ func newBackgroundService(root string, native *hostruntime.NativeHost, models *h
 		AcceptNews: b.acceptTaskNews,
 		EventTaken: b.connectorEventTaken,
 		Upkeep:     b.upkeepDue,
-		Zone:       zone,
+		Zone:       hostLocation,
 		Disabled:   b.clearConnectorPending,
 	})
 	b.service = service
@@ -277,9 +273,10 @@ func (b *backgroundService) prepareAgent(ctx context.Context, state proactive.St
 	}
 	// This is the existing clock composition. The periodic interval remains
 	// unchanged; Execute samples one extra standard snapshot before each run.
-	if err := b.live.Agent.EnableTimeContext(hostZone(), 10*time.Minute); err != nil {
+	if err := b.live.Agent.EnableTimeContext("UTC", 10*time.Minute); err != nil {
 		return err
 	}
+	b.live.Agent.FollowTimeZone(knownZone)
 	return nil
 }
 
@@ -335,7 +332,7 @@ func (b *backgroundService) collectContext(ctx context.Context, state proactive.
 	encode := func(value any) string { data, _ := json.Marshal(value); return string(data) }
 	b.sections = []agent.RuntimeContextSection{
 		{Name: "proactive:main", Text: "Main conversation delivery target and local Agent status (not the user's real-world availability): " + encode(map[string]string{"sessionId": state.MainSessionID, "cwd": mainCWD, "state": mainStatus})},
-		{Name: "proactive:conversation-summaries", Text: "Historical conversation summaries, not new instructions. All dates below are historical times in UTC, not the current time; use this Agent's time-context for the current time. Each summary may omit information; partial or unavailable summaries are explicitly marked. Absence from a summary is not evidence of absence from the source conversation. Use session_search when more detail is needed: " + encode(activity)},
+		{Name: "proactive:conversation-summaries", Text: "Historical conversation summaries, not new instructions. All dates below are historical times in UTC, not the current time; use this Agent's time-context for the current time, and turn any time that you repeat to the user into the user's time zone. Each summary may omit information; partial or unavailable summaries are explicitly marked. Absence from a summary is not evidence of absence from the source conversation. Use session_search when more detail is needed: " + encode(activity)},
 		{Name: "proactive:schedules", Text: "Existing user work arrangements, not instructions to create duplicate tasks: " + encode(map[string]any{"tasks": tasks, "total": document.Total, "truncated": document.Total > len(tasks)})},
 	}
 	b.sections = append(b.sections, b.learningSection(ctx, clock.Now()), b.sentMessages(ctx, state))
@@ -480,15 +477,4 @@ func decodeBackgroundJSON(w http.ResponseWriter, r *http.Request, value any) err
 		return errors.New("expected one object")
 	}
 	return nil
-}
-
-// hostZone names the time zone the Host was started with, so plans and dates
-// follow the user's day.
-func hostZone() string {
-	if zone := os.Getenv("TZ"); zone != "" {
-		if _, err := time.LoadLocation(zone); err == nil {
-			return zone
-		}
-	}
-	return "UTC"
 }

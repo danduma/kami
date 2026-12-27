@@ -80,10 +80,12 @@ type NativeFactory struct {
 	ResolveSelectedModel agent.ModelSelectionResolver
 	ToolSource           agent.ToolSource
 	ToolInvocationSource agent.ToolInvocationSource
-	ContextSource        func(context.Context, string) ([]agent.RuntimeContextSection, error)
-	SystemContextSource  func(context.Context, string) ([]agent.RuntimeContextSection, error)
-	ExtensionScope       func() NativeExtensionScope
-	PromptSource         agent.PromptAssemblySource
+	// TimeZone names the owner's zone, for work without a message of theirs. It is empty when unknown.
+	TimeZone            func() string
+	ContextSource       func(context.Context, string) ([]agent.RuntimeContextSection, error)
+	SystemContextSource func(context.Context, string) ([]agent.RuntimeContextSection, error)
+	ExtensionScope      func() NativeExtensionScope
+	PromptSource        agent.PromptAssemblySource
 	// BeforePublish composes the real, unpublished Go Agent. It runs before
 	// extension binding and before any driver starts; a failure closes the
 	// prepared resources while retaining already committed Session facts.
@@ -429,6 +431,7 @@ func (f NativeFactory) publish(ctx context.Context, identity NativeRuntimeIdenti
 			_ = resource.close()
 			return nil, err
 		}
+		loop.FollowTimeZone(f.TimeZone)
 	}
 	if err := loop.SetModelCallLimit(f.Limits.MaxModelCalls); err != nil {
 		_ = s.Close()

@@ -20,6 +20,7 @@ type nativeTimeContext struct {
 	zone     string
 	location *time.Location
 	refresh  time.Duration
+	owner    func() string // the owner's zone now, empty when unknown
 }
 
 // EnableTimeContext installs the clock only for Agents whose composition
@@ -37,6 +38,13 @@ func (a *NativeLoop) EnableTimeContext(zone string, refresh time.Duration) error
 	}
 	a.timeContext = &nativeTimeContext{zone: zone, location: location, refresh: refresh}
 	return nil
+}
+
+// FollowTimeZone names the zone for a turn that no app started, such as a duty or background work.
+func (a *NativeLoop) FollowTimeZone(owner func() string) {
+	if a.timeContext != nil {
+		a.timeContext.owner = owner
+	}
 }
 
 func (a *NativeLoop) ensureTimeContext(ctx context.Context, turn uint64, step int) error {
@@ -105,6 +113,16 @@ func (a *NativeLoop) SampleTimeContext() (json.RawMessage, error) {
 func sampleNativeTimeContext(clock *nativeTimeContext, now time.Time, turn uint64, step int, baseline, elapsed string, browserZones map[string]struct{}) (json.RawMessage, error) {
 	selected := *clock
 	browserText := "Browser time zone for this request: unavailable. Ask the user to clarify otherwise-unqualified dates and times."
+	if clock.owner != nil {
+		if zone := clock.owner(); zone != "" {
+			location, err := time.LoadLocation(zone)
+			if err != nil {
+				return nil, fmt.Errorf("invalid time zone of the owner %q: %w", zone, err)
+			}
+			selected.zone, selected.location = zone, location
+			browserText = fmt.Sprintf("The user's time zone, from the app that they used last: %s. Interpret otherwise-unqualified dates and times in it, and give the user every time in it.", zone)
+		}
+	}
 	if len(browserZones) == 1 {
 		for zone := range browserZones {
 			location, err := time.LoadLocation(zone)

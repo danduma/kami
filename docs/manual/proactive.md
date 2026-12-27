@@ -18,6 +18,8 @@ It then:
 
 Important news comes to the main chat, or to the chat of its topic with a line in the main chat. Kami doesn't interrupt an answer. If something can wait, it waits until you have finished talking. Before it writes, it looks at your accounts once more, so that you don't hear about something you have already dealt with.
 
+Times are always yours: Kami uses the time zone of the device on which you last opened it. When you travel, open Kami once on your phone, and its reminders follow.
+
 ### Answer with one tap
 
 Below such a message you find up to three answers, for example:

@@ -83,7 +83,7 @@ type Hooks struct {
 	// order. Without a change there is no run.
 	Upkeep func(context.Context) (bool, error)
 	// Zone is the owner's, for the hour of the upkeep. Without it the Host's holds.
-	Zone *time.Location
+	Zone func() *time.Location
 }
 
 type Service struct {
@@ -135,7 +135,7 @@ func NewService(storage Storage, hooks Hooks) (*Service, error) {
 		}
 	}
 	if hooks.Zone == nil {
-		hooks.Zone = time.Local
+		hooks.Zone = func() *time.Location { return time.Local }
 	}
 	if hooks.Upkeep != nil && state.UpkeepAt == 0 {
 		state.UpkeepAt = clock.Now().UnixMilli()
@@ -724,7 +724,7 @@ func (s *Service) drive(ctx context.Context) error {
 			}
 		}
 		// What has come up goes first, and an arrangement that was due earlier.
-		if next := state.NextUpkeep(s.hooks.Zone); s.hooks.Upkeep != nil && (at.IsZero() || at.After(s.now()) && next.Before(at)) {
+		if next := state.NextUpkeep(s.hooks.Zone()); s.hooks.Upkeep != nil && (at.IsZero() || at.After(s.now()) && next.Before(at)) {
 			at, reason = next, UpkeepWake
 		}
 		if at.IsZero() {
