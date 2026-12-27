@@ -289,12 +289,12 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
       </View>}
     </View> : <Conversation reveal={reveal?.chat === id ? reveal : undefined} revealTaken={revealTaken} onNewcomer={onNewcomer} browserEvents={browserEvents} onOpenApp={onOpenApp} onShow={onShow} onNote={onNote} key={id} api={api} cache={cache} id={id} topInset={headerHeight} pinned={pinned} lead={preparationNotice} active={active && !overlay} onUnavailable={onUnavailable} timings={timings} openConnections={openConnections} quote={setReplyTo} say={(text, tapped, fromCard, about) => deliver(text, [], tapped, fromCard, about)} calling={calling} endCall={() => setCalling(false)}
       pending={pending?.session === id ? pending : undefined} sending={sending} onActivityChange={reportActivity}
-      renderComposer={({ fresh, generation, cancel, questionButton }) => <View style={composerStyles.shell}>
+      renderComposer={({ fresh, generation, cancel, questionButton }) => <View pointerEvents="box-none" style={composerStyles.shell}>
         {questionButton}
         {!!id && <RouteQuestionCards chat={id} />}
         {!!id && <ChatRouteState chat={id} />}
         <DraftAttachments items={attachments} remove={id => setAttachments(previous => previous.filter(entry => entry.id !== id))} />
-        {id === api.mainSessionId && fresh && <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 24, marginBottom: 10 }}>
+        {id === api.mainSessionId && fresh && <View pointerEvents="box-none" style={{ flexDirection: 'row', justifyContent: 'center', gap: 24, marginBottom: 10 }}>
           <Pressable onPress={openModelSettings}><Text style={[s.caption, { color: accent }]}>{t('配置模型')}</Text></Pressable>
           <Pressable onPress={openPlugins}><Text style={[s.caption, { color: accent }]}>{t('查看插件')}</Text></Pressable>
         </View>}
@@ -314,7 +314,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
               {sending ? <ActivityIndicator color="white" /> : <ArrowUp size={21} color="#fff" strokeWidth={2.6} />}
             </IconButton></Appear>}
         </ChatComposer>}
-        {!!notice && <View><Hint error={notice !== '将在下一轮使用此模型。'}>{t(notice)}</Hint>{notice.includes('默认模型') && <Button label={t('打开模型设置')} onPress={openModelSettings} />}</View>}
+        {!!notice && <View style={composerStyles.note}><Hint error={notice !== '将在下一轮使用此模型。'}>{t(notice)}</Hint>{notice.includes('默认模型') && <Button label={t('打开模型设置')} onPress={openModelSettings} />}</View>}
       </View>}
     />}
     </View>
@@ -445,6 +445,8 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     return messages
   }, [state.messages, state.draft, unseen])
   const reduced = useReducedMotion()
+  // The height of what floats over the end of the chat. The first guess is a box of one line.
+  const [dock, setDock] = useState(54)
   const [foreground, setForeground] = useState(AppState.currentState === 'active')
   useEffect(() => {
     const listener = AppState.addEventListener('change', state => setForeground(state === 'active'))
@@ -509,7 +511,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     timings.look(id, () => ({ transcript: state, playback, queue, pending: unseen?.id, sign: signShown, emoji: sign?.tool === false, following: () => following.current, connecting }))
   })
   useLayoutEffect(() => () => timings.leave(id), [timings, id])
-  const opened = useOpened(api, id, panel, state.messages, places, inView && !loading && !error && !connecting)
+  const opened = useOpened(api, id, panel, state.messages, places, inView && !loading && !error && !connecting, dock)
 
   const above = topInset + 16 + (pinned.length ? pinnedHeight : 0)
   const [highlight, setHighlight] = useState<Reveal>()
@@ -525,6 +527,11 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     revealTaken()
   }, top => { end.jumped(top); lookAtEnd() })
   useEffect(() => { if (pending) { requests.release(); following.current = true; dragged.current = false; setAway(false); setReadingBack(false); scroll.current?.scrollToEnd({ animated: false }) } }, [pending, requests])
+  // The end moves with the box. The list takes the new height a moment later, and Android can then miss a jump made at once.
+  useEffect(() => {
+    const timer = setTimeout(() => { if (following.current && !requests.holdingPlace) scroll.current?.scrollToEnd({ animated: false }) }, 50)
+    return () => clearTimeout(timer)
+  }, [dock, loading, requests])
   // The message can be on an older page.
   useEffect(() => { if (reveal?.seq !== undefined && active && !loading && !older && !error && before !== null && reveal.seq < before) void loadOlder() }, [reveal, active, loading, older, error, before])
   // While a message is sought, the end of the chat is only passed by.
@@ -551,7 +558,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     </Button> }), [renderComposer, fresh, turn, question, api, id, t])
 
   return <>
-    <View ref={panel} collapsable={false} style={{ flex: 1 }} onLayout={opened.check}><VideoViewport active={active}><ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={[styles.thread, { paddingTop: topInset + 12 + (pinned.length ? pinnedHeight : 0) }]} keyboardShouldPersistTaps="handled"
+    <View ref={panel} collapsable={false} style={{ flex: 1 }} onLayout={opened.check}><VideoViewport active={active}><ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={[styles.thread, { paddingTop: topInset + 12 + (pinned.length ? pinnedHeight : 0), paddingBottom: 15 + dock }]} keyboardShouldPersistTaps="handled"
       maintainVisibleContentPosition={{ minIndexForVisible: Number(Boolean(lead)) + Number(before !== null) }} scrollEventThrottle={120}
       onScroll={({ nativeEvent: { layoutMeasurement, contentOffset, contentSize } }) => {
         notifyVideoViewport()
@@ -589,8 +596,11 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
       {signShown && <TypingBubble label={t('{name} is writing', { name: called })} emoji={sign?.emoji} active={active && foreground} />}
     </ScrollView></VideoViewport>
     {pinned.length > 0 && <PinnedApps apps={pinned} top={topInset} folded={readingBack} onOpen={openApp} />}
-    {away && <Appear as="pop" style={styles.latestButton}><IconButton label={t('回到最新消息')} style={styles.latestIcon}
-      onPress={() => { requests.release(); following.current = true; dragged.current = false; setAway(false); setReadingBack(false); setAtEnd(true); scroll.current?.scrollToEnd({ animated: !reduced }) }}><ChevronDown size={20} color={ink} /></IconButton></Appear>}</View>
+    {away && <Appear as="pop" style={[styles.latestButton, { bottom: dock + 8 }]}><IconButton label={t('回到最新消息')} style={styles.latestIcon}
+      onPress={() => { requests.release(); following.current = true; dragged.current = false; setAway(false); setReadingBack(false); setAtEnd(true); scroll.current?.scrollToEnd({ animated: !reduced }) }}><ChevronDown size={20} color={ink} /></IconButton></Appear>}
+    <View pointerEvents="box-none" style={styles.dock} onLayout={({ nativeEvent }) => { if (!loading) setDock(Math.ceil(nativeEvent.layout.height)) }}>
+    {/* The chat goes under the box, and is gone below it. */}
+    {!loading && !unavailable && <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', '#fff']} style={styles.dockFade} />}
     {queue.length > 0 && <View style={styles.queue}>
       {queue.map(item => <View key={item.id} style={s.row}>
         <Text numberOfLines={1} style={[s.caption, { flex: 1 }]}>{t(item.placement === 'steering' ? '引导中' : '排队中') + ' · '}{messageText(item) || t('附件')}</Text>
@@ -598,10 +608,11 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
         <IconButton label={t('删除排队消息')} onPress={() => action(() => api.updateQueue(id, item.id, false))}><X size={16} color={muted} /></IconButton>
       </View>)}
     </View>}
-    {reconnecting && <View style={{ paddingHorizontal: 20 }}><Hint>{t('正在重新连接…')}</Hint></View>}
-    {!!failed && <View style={{ paddingHorizontal: 20 }}><Hint error>{t(failed)}</Hint></View>}
+    {reconnecting && <View pointerEvents="none" style={[composerStyles.note, styles.dockNote]}><Hint>{t('正在重新连接…')}</Hint></View>}
+    {!!failed && <View style={[composerStyles.note, styles.dockNote]}><Hint error>{t(failed)}</Hint></View>}
     <AppChatBar chat={id} onOpen={openApp} />
     {!loading && !unavailable && composer}
+    </View></View>
     {question && active && !preview && question.callId !== closedQuestion && (question.approval
       ? <ApprovalSheet key={question.callId} item={question} close={() => hideQuestion(question.callId)}
         decide={decision => api.answer(id, question.callId, [{ id: 'approval', selected: [decision] }])} />
@@ -619,8 +630,11 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
 
 const styles = StyleSheet.create({
   // At the edge, where it covers no words.
-  latestButton: { position: 'absolute', bottom: 8, right: 12 },
+  latestButton: { position: 'absolute', right: 12 },
   latestIcon: { backgroundColor: '#f0f1f2', boxShadow: '0 4px 14px rgba(23,25,28,0.12)' },
+  dock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  dockFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 30 },
+  dockNote: { marginHorizontal: 14, marginBottom: 6 },
   headerLayer: { position: 'absolute', top: 0, left: 0, right: 0 },
   headerBar: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: '#fff' },
   preparation: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: '#f6f6f7', borderRadius: 14 },

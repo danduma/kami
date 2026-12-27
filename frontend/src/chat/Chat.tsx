@@ -418,6 +418,15 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
     if (panel && following.current) panel.scrollTop = panel.scrollHeight
   }, [])
 
+  // The chat ends above the message box, whatever its height is.
+  const dock = useCallback((box: HTMLDivElement | null) => {
+    if (!box) return
+    const measure = () => { box.parentElement?.style.setProperty('--dock', box.offsetHeight + 'px'); followEnd() }
+    const growth = new ResizeObserver(measure)
+    growth.observe(box); measure()
+    return () => growth.disconnect()
+  }, [followEnd])
+
   // Cards above it may still be loading, and would push it away until the person moves the chat.
   const heldInView = useRef<() => void>(undefined)
   useEffect(() => () => heldInView.current?.(), [])
@@ -513,7 +522,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
               </div>}
             </div>
           </div>
-          <div className="chat-input">
+          <div className="chat-input" ref={dock}>
             {app && <AppChatBar app={app} onOpen={onClosePanel ? undefined : openApp} />}
             {reconnecting && <p className="chat-status reconnecting" role="status">{t('Reconnecting…')}</p>}
             {failure && <p className="feedback" role="alert">{t(failure)}</p>}

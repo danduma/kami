@@ -154,6 +154,22 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><div classNam
       assert.equal(await page.evaluate(() => { const list = document.querySelector('.transcript-scroll'); return list.scrollWidth > list.clientWidth }), false)
       if (shots) await page.screenshot({ path: path.join(shots, name + '.png') })
     }
+    // The chat goes on under the message box, and still ends above it, also while the box grows.
+    for (let i = 0; i < 9; i++) add('user/message', { id: 'more' + i, source: 'user', blocks: [text('more' + i + '/0', 'Bring the red tent, the small stove and enough water for the whole weekend. '.repeat(3))] })
+    const last = page.locator('[data-place="more8"]'); await last.waitFor()
+    const edges = () => page.evaluate(() => {
+      const at = query => document.querySelector(query).getBoundingClientRect(), box = at('.composer')
+      return { list: at('.transcript-scroll').bottom, whole: at('.conversation').bottom, last: at('[data-place="more8"]').bottom, box: box.top }
+    })
+    const above = async what => { await page.waitForTimeout(350); const at = await edges(); assert.equal(at.list, at.whole, 'the chat goes to the lower edge, ' + what); assert.ok(at.last <= at.box, 'the last message is above the box, ' + what) }
+    await above('with an empty box')
+    await box.fill('One\nTwo\nThree\nFour\nFive'); await above('with five lines')
+    await page.locator('.transcript-scroll').evaluate(list => { list.scrollTop -= 150 }); await page.waitForTimeout(350)
+    if (shots) await page.screenshot({ path: path.join(shots, 'under-box.png') })
+    await box.fill(''); await page.locator('.transcript-scroll').evaluate(list => { list.scrollTop = list.scrollHeight; list.scrollTop -= 190 }); await page.waitForTimeout(350)
+    const under = await edges(); assert.ok(under.last > under.box, 'a message goes under the box')
+    if (shots) await page.screenshot({ path: path.join(shots, 'under-box-empty.png') })
+    await page.locator('.transcript-scroll').evaluate(list => { list.scrollTop = 0 }); await button('Back to latest').click(); await above('after going back to the latest')
     assert.deepEqual(problems, [])
     console.log('PASS messenger: reactions, choices, quotes and message box, live and after a restart')
   } finally {

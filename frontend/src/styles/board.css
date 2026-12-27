@@ -67,7 +67,7 @@
 .waveform { flex: 1; min-width: 0; height: 30px; color: var(--muted); mask-image: linear-gradient(90deg, transparent, #000 24px); }
 .waveform.still { opacity: .45; }
 .composer .voice-button { width: 32px; height: 32px; }
-.composer.recording .voice-button { flex: none; background: var(--surface-2); }
+.composer.recording .voice-button { flex: none; background: var(--surface-hover); }
 .voice-call .waveform { flex: none; width: min(320px, 80vw); height: 48px; }
 .voice-call { margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; background: var(--canvas); color: var(--ink); }
 .voice-call[open] { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 9dvh 24px 6dvh; }

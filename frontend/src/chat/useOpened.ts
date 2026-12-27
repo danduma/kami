@@ -38,7 +38,7 @@ export function useOpened(userId: string, id: string | undefined, panel: RefObje
         observer.unobserve(target)
         void opened.seen(id, place)
       }
-    }, { root, threshold: steps })
+    }, { root, rootMargin: `0px 0px -${parseFloat(getComputedStyle(root).scrollPaddingBottom) || 0}px`, threshold: steps }) // Not what lies under the message box.
     for (const element of root.querySelectorAll<HTMLElement>('[data-place]')) if (left.has(element.dataset.place!)) observer.observe(element)
     return () => observer.disconnect()
   }, [opened, id, panel, wanted, watching, focused])
