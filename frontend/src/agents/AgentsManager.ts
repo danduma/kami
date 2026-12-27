@@ -1,4 +1,6 @@
 import type { AgentAccount, AgentAccountInput, AgentCalls, AgentCLI, AgentLogin, AgentSignIn, AgentsSnapshot, AgentsVersion, AgentTask, AgentTaskDetail, AgentTaskList } from '../api/agentCalls.ts'
+import type { RouteCalls } from '../api/routeCalls.ts'
+import { RoutesManager } from './RoutesManager.ts'
 
 /** What lists need of an account and of a task. It changes less often than the rest. */
 export type AccountRow = { id: string; cli: string; source: string; ready: boolean; signInAt?: string }
@@ -100,9 +102,12 @@ export class AgentsManager {
   private visible: () => boolean
   private snapshots: Reader
   private lists: Reader
+  /** The harnesses of chats, when the client reads them. */
+  readonly routes?: RoutesManager
 
-  constructor(calls: AgentCalls, visible: () => boolean) {
+  constructor(calls: AgentCalls, visible: () => boolean, routes?: RouteCalls) {
     this.calls = calls; this.visible = visible
+    if (routes) this.routes = new RoutesManager(routes, visible)
     const problem = (error: unknown) => (error as { message?: string } | null)?.message === 'agents_unavailable' ? 'unavailable' as const : 'failed' as const
     this.snapshots = new Reader(async signal => {
       const read = ++this.reads, answer = await calls.snapshot(signal)
@@ -132,8 +137,10 @@ export class AgentsManager {
   start() {
     this.started = true
     void this.refresh()
+    const stopRoutes = this.routes?.start()
     return () => {
       this.started = false
+      stopRoutes?.()
       this.snapshots.stop(); this.lists.stop()
       for (const { reader } of this.open.values()) reader.stop()
     }
@@ -142,13 +149,16 @@ export class AgentsManager {
 
   /** The Host's stream has opened or was lost. What changed meanwhile is unknown. */
   connection(live: boolean) {
+    this.routes?.connection(live)
     if (!live || !this.started) return
     void this.snapshots.restart(); void this.lists.restart()
     for (const { reader } of this.open.values()) void reader.restart()
   }
-  /** An event of the Host whose name begins with agent. */
+  /** An event of the Host whose name begins with agent, or is about the routes and questions of chats. */
   received(type: string, data: unknown) {
     if (!this.started) return
+    this.routes?.received(type, data)
+    if (!type.startsWith('agent.')) return
     if (type.startsWith('agent.task.') || type.startsWith('agent.helper.') || type.startsWith('agent.peer.')) {
       if (!type.startsWith('agent.peer.')) void this.lists.read()
       void this.open.get((data as { task?: string }).task ?? '')?.reader.read()

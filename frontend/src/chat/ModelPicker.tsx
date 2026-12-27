@@ -3,6 +3,9 @@ import { modelProtocol, protocolNames } from '../settings/modelProtocol'
 import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '../locale'
 import { Check, ChevronDown, Cpu } from 'lucide-react'
+import { chatHarness, routeName } from '../agents/routes'
+import { useRoutes } from '../agents/useRoutes'
+import { ChatRouteChoice, ChatRouteState } from './ChatRoute'
 import { getModelSettings, getSessionModel, saveSessionModel, settingsApplyFailed, type ModelSelection, type ModelSettings, type SessionModel } from '../api/controller'
 
 export function ModelPicker({ userId, id, settingsVersion, onSettings, onSaving, generating }: {
@@ -21,6 +24,12 @@ export function ModelPicker({ userId, id, settingsVersion, onSettings, onSaving,
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [routeSaving, setRouteSaving] = useState(false)
+  const routes = useRoutes(id ?? '', Boolean(id)).view
+  // A chat that a coding agent answers has no use for Kami's models.
+  const harness = id ? chatHarness(routes) : undefined
+  const harnessName = harness && routes ? routeName(routes.options, harness, t) : ''
+  const canRoute = Boolean(id && routes?.options.some(option => option.engine === 'cli'))
 
   useEffect(() => {
     const controller = new AbortController()
@@ -79,7 +88,7 @@ export function ModelPicker({ userId, id, settingsVersion, onSettings, onSaving,
   const activeName = active && catalog?.endpoints[active.endpointId]?.name
   const effort = activeEffort(catalog, active)
   const choices = Object.entries(catalog?.endpoints ?? {})
-  const label = route?.status === 'unavailable' ? t('Model unavailable') : activeName && active
+  const label = harnessName ? harnessName : route?.status === 'unavailable' ? t('Model unavailable') : activeName && active
     ? activeName + ' / ' + active.modelId : id ? t('Choose model') : t('Configure model')
   return <div className="model-picker" ref={picker} onBlur={event => {
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
@@ -90,19 +99,21 @@ export function ModelPicker({ userId, id, settingsVersion, onSettings, onSaving,
       trigger.current?.focus()
     }
   }}>
-    <button ref={trigger} type="button" className="model-picker-trigger" title={label} aria-expanded={id && choices.length ? open : undefined}
-      disabled={busy} onClick={() => {
-        if (!id || !choices.length) onSettings()
+    <button ref={trigger} type="button" className="model-picker-trigger" title={label} aria-expanded={id && (choices.length || canRoute) ? open : undefined}
+      disabled={busy || routeSaving} onClick={() => {
+        if (!id || !choices.length && !canRoute) onSettings()
         else {
-          setEndpointID(active?.endpointId && catalog?.endpoints[active.endpointId] ? active.endpointId : defaultId || choices[0][0])
+          setEndpointID(active?.endpointId && catalog?.endpoints[active.endpointId] ? active.endpointId : defaultId || choices[0]?.[0] || '')
           setOpen(!open)
         }
       }}>
       <Cpu size={15} aria-hidden="true" />
-      <span className="model-picker-label">{activeName && active && route?.status !== 'unavailable'
-        ? <><small>{activeName}</small><strong>{active.modelId}{effort && ' · ' + t(effortNames[effort])}</strong></> : label}</span>{id && choices.length > 0 && <ChevronDown size={14} />}
+      <span className="model-picker-label">{harnessName ? <><small>{t('Harness')}</small><strong>{harnessName}</strong></> : activeName && active && route?.status !== 'unavailable'
+        ? <><small>{activeName}</small><strong>{active.modelId}{effort && ' · ' + t(effortNames[effort])}</strong></> : label}</span>{id && (choices.length > 0 || canRoute) && <ChevronDown size={14} />}
     </button>
     {open && catalog && <div className="model-picker-menu">
+      {id && canRoute && <ChatRouteChoice chat={id} busy={busy} onSaving={value => { setRouteSaving(value); onSaving(value) }} />}
+      {!harness && choices.length > 0 && <>
       <label>{t('Endpoint')}<select value={endpointId} onChange={event => setEndpointID(event.target.value)}>
         {choices.map(([id, endpoint]) => <option key={id} value={id}>{endpoint.name} · {protocolNames[modelProtocol(endpoint.protocol)]}</option>)}
       </select></label>
@@ -117,7 +128,9 @@ export function ModelPicker({ userId, id, settingsVersion, onSettings, onSaving,
         {efforts.map(value => <button type="button" key={value} disabled={busy} aria-pressed={effort === value}
           onClick={() => { void select({ ...active, reasoningEffort: value }, true) }}>{t(effortNames[value])}</button>)}
       </div></div>}
+      </>}
     </div>}
+    {id && <ChatRouteState chat={id} />}
     {notice && <small role="status">{t(notice)}</small>}
     {error && <small role="alert">{t(error)}</small>}
   </div>

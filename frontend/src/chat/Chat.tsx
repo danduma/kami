@@ -26,6 +26,7 @@ import { webCardCalls } from './cards/webCalls'
 import { Composer, drafts, messageIds, type ComposerHandle } from './Composer'
 import { ModelRequiredDialog } from './ModelRequiredDialog'
 import { ModelPicker } from './ModelPicker'
+import { RouteQuestions } from './ChatRoute'
 import { ChatOptions } from './ChatOptions'
 import { messagePlaces, offeredReplies, quoteOf, toggleReaction, type MessageQuote } from './marks'
 import type { MessageCalls } from './MessageParts'
@@ -533,6 +534,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
                 ? <ApprovalPanel key={item.callId} item={item} userId={userId} sessionId={id} />
                 : <QuestionPanel key={item.callId} item={item} userId={userId} sessionId={id} />)}
             </div>}
+            {id && <RouteQuestions chat={id} />}
             <Composer handle={composerText} input={composer} draftKey={draftKey} submitting={submitting} blocked={modelSaving || permissionSaving || loading || Boolean(historyError)}
               generating={activeTurn !== null} stopping={stopping} deliver={sendDraft} stop={stopReply} onProblem={setFailure} onResize={followEnd} />
           </div>

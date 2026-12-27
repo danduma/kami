@@ -44,6 +44,7 @@ import { AgentsContext } from './agents/useAgents'
 import { WaitingMenu, WorkingMenu } from './agents/HeaderMenus'
 import { WaitingList, type WaitingItem } from './agents/waiting'
 import { agentsAPI } from './api/agents'
+import { routesAPI } from './api/routes'
 import { memoryApi } from './memory/memory'
 import { MemoryManager } from './memory/MemoryManager'
 import { fetchPagesWhenIdle, Page, separate } from './layout/Page'
@@ -179,7 +180,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
     cache.onAttention = (id, kind) => platform.onAttention?.(id, kind, userId, savedAccounts().length > 1)
     return cache
   })
-  const [agents] = useState(() => new AgentsManager(agentsAPI(userId), () => !document.hidden))
+  const [agents] = useState(() => new AgentsManager(agentsAPI(userId), () => !document.hidden, routesAPI(userId)))
   const [waiting] = useState(() => new WaitingList(() => readWaiting(userId)))
   const [reveal, setReveal] = useState<Reveal>()
   const revealTaken = useCallback(() => setReveal(undefined), [])

@@ -10,6 +10,7 @@ import { Logo } from '../brands/Logo'
 import { useLocale } from '../locale'
 import { AgentSignInDialog, CLIChoices, useBeginSignIn } from './AgentSignIn'
 import { RemoveButton, Row, useChange } from './Connections'
+import { ChatHarness } from './Routes'
 import './connections.css'
 import './agents.css'
 
@@ -51,6 +52,7 @@ export function Agents({ focus }: { focus?: { id: string } }) {
           expanded={open === row.id} onToggle={() => setOpen(open === row.id ? undefined : row.id)} onStep={setStep} />)}</ul>
       </section>
     })}
+    <ChatHarness />
     {step && <AgentSignInDialog step={step} onStep={setStep} onClose={() => setStep(undefined)} />}
   </div>
 }
