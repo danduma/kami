@@ -97,6 +97,7 @@ async function main() {
       if (at === `/v1/sessions/${chat}/transcript`) return json({ events, before: null, throughSeq: seq, queue: [], questions: [] })
       if (at === `/v1/sessions/${chat}/messages`) { const messageId = url.searchParams.get('id'); add('user/message', { id: messageId, blocks: [{ id: messageId + '/t', type: 'text', text: body.content }] }); return json({ messageId }) }
       if (at === '/v1/sessions') return json({ sessions: [] })
+      if (at === '/v1/board/settings') return json({ name: 'Bit', introduced: true })
       if (at === '/v1/topics') return json({ topics: [] })
       if (at === '/v1/waiting') return json({ approvals: [], questions: [], signIns: [] })
       if (at === '/v1/settings/models') return json({ endpoints: {}, defaultEndpointId: '' })

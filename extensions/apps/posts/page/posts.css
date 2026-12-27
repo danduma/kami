@@ -1,7 +1,7 @@
 :root { color-scheme: var(--kami-scheme, light); --ink: var(--kami-ink, #1f1f23); --muted: var(--kami-muted, #71717a); --line: var(--kami-line, #e4e4e7); --paper: var(--kami-canvas, #fff); --soft: var(--kami-surface, #f7f7f8); --mark: #1d6fd8; }
 :root[data-kami-theme='dark'] { --mark: #6cb0ff; }
 * { box-sizing: border-box; }
-body { background: transparent; color: var(--ink); font: 400 .9375rem/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; overflow-wrap: anywhere; }
+body { background: var(--paper); color: var(--ink); font: 400 .9375rem/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; overflow-wrap: anywhere; }
 p, h1 { margin: 0; }
 button, textarea, input { font: inherit; color: inherit; }
 button { min-height: 2.125rem; padding: .25rem .8125rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--paper); font-size: .8125rem; font-weight: 550; cursor: pointer; }

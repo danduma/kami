@@ -2,7 +2,9 @@ import type { AppColors, AppEnvironment, AppStart } from '../../../build/apps/sd
 export type { AppColors, AppEnvironment, AppStart }
 
 /** From kami.json, read by the Host from the live build. */
-export type AppLook = { name?: string; icon?: string; accent?: string; titleBar?: 'standard' | 'accent' | 'floating'; widget?: { height?: number; example?: unknown } }
+export type AppLook = { name?: string; icon?: string; accent?: string; titleBar?: 'standard' | 'accent' | 'floating'; widget?: { height?: number; example?: unknown }
+  /** What of Kami's it can draw in place of a plain card. */
+  shows?: string[] }
 
 const channels = (hex: string) => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16))
 const hex = (values: number[]) => '#' + values.map(value => Math.round(value).toString(16).padStart(2, '0')).join('')

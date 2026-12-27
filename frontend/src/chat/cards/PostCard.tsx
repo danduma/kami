@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, ExternalLink, LoaderCircle, Pencil, Share2 } from 'lucide-react'
 import { fetchPicture } from '../../api/controller'
+import { AppWidget } from '../../apps/AppWidget'
 import { Logo } from '../../brands/Logo'
 import { useLocale } from '../../locale'
 import { CardFrame } from './CardView'
@@ -13,16 +14,19 @@ type Post = ReturnType<typeof usePost>
  *  Afterwards it shows what became of it on each network, until nothing is left to do. */
 export function PostCard({ post: sent, userId, calls }: { post: SavedPost; userId: string; calls: PostCalls }) {
   const { t } = useLocale()
-  const state = usePost(sent, calls), { post, form, busy, error } = state
+  const state = usePost(sent, calls), { post, form, busy, error, drawing, previews } = state
   const waiting = post.state === 'waiting'
   const title = waiting ? 'Ready to post' : post.state === 'posting' ? 'Posting…' : 'Not posted everywhere'
   return <div className="message" data-request={post.id} tabIndex={-1}><CardFrame icon={<Share2 size={17} />} title={t(title)}>
     {post.reason && <p className="chat-card-reason">{post.reason}</p>}
-    {form ? <Editor state={state} form={form} userId={userId} /> : <>
+    {drawing.app && <div className={previews ? 'post-previews' : 'post-previews post-previews-waiting'} aria-hidden={!previews}>
+      <AppWidget app={drawing.app} place={'post/' + post.id} input={drawing.input} flush onSaving={drawing.onSaving} onProblem={drawing.onProblem} /></div>}
+    {previews ? chosen(post).filter(target => target.problem).map(target => <small key={target.connection} className="post-problem">{target.network}: {t(target.problem!.text, target.problem!.values)}</small>) : form ? <Editor state={state} form={form} userId={userId} /> : <>
       {(post.targets.some(target => !target.own) || !post.targets.length) && post.text && <p className="post-text">{post.text}</p>}
       <Pictures post={post} userId={userId} />
       <ul className="post-networks">{post.targets.map(target => <Network key={target.connection} target={target} state={state} />)}</ul>
     </>}
+    {drawing.drawn && !form && <button type="button" className="text-button post-as-text" disabled={busy} onClick={() => drawing.showText(previews)}>{t(previews ? 'Show as text' : 'Show previews')}</button>}
     {waiting && <small>{t('Nothing is posted until you press Post.')}</small>}
     {error && <div role="alert" className="feedback">{t(error)}</div>}
     {waiting && <div className="chat-card-actions">
@@ -30,7 +34,7 @@ export function PostCard({ post: sent, userId, calls }: { post: SavedPost; userI
         ? <><button type="button" className="model-secondary" disabled={busy} onClick={state.cancel}>{t('Cancel')}</button>
           <button type="button" className="model-secondary" disabled={busy} onClick={state.save}>{t('Save')}</button></>
         : <><button type="button" className="model-secondary" disabled={busy} onClick={state.refuse}>{t('Don’t post')}</button>
-          <button type="button" className="model-secondary" disabled={busy} onClick={state.edit}><Pencil size={14} aria-hidden="true" /> {t('Edit')}</button></>}
+          {!previews && <button type="button" className="model-secondary" disabled={busy} onClick={state.edit}><Pencil size={14} aria-hidden="true" /> {t('Edit')}</button>}</>}
       <button type="button" className="primary-button" disabled={busy || !form && !canPost(post)} onClick={state.send}>{form ? t('Post') : postLabel(post, t)}</button>
     </div>}
   </CardFrame></div>

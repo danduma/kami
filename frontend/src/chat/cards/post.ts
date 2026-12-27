@@ -63,6 +63,7 @@ export function keepPost(id: string, form: PostForm | undefined) {
 }
 
 export const postChanged = 'Kami changed this post in the meantime. Save again to keep your text, or cancel to see what Kami wrote.'
+export const postChangedElsewhere = 'The post changed. Look at it again before you post it.'
 const failed = 'This could not be saved or sent. Try again.'
 
 /** Saves what is being written, and then sends the post if asked to. It returns the post as the Host
@@ -74,6 +75,17 @@ export async function savePost(post: SavedPost, form: PostForm, calls: PostCalls
     if (send && canPost(saved.post)) await calls.answer(post.id, saved.post.hash!, true)
     return { post: saved.post }
   } catch { return { form, error: failed } }
+}
+/** Sends a post that an App draws and saves. `saved` waits for what is being written there. The hash is read
+ *  then, as the Host's news of the last edit can come after the press. `edited`: the App changed the post. */
+export async function sendDrawnPost(post: SavedPost, calls: PostCalls, saved: () => Promise<boolean>, edited: () => boolean): Promise<{ post?: SavedPost; error?: string }> {
+  try {
+    if (!await saved()) return { error: failed }
+    const now = await calls.read(post.id)
+    if (now.hash !== post.hash && !edited()) return { post: now, error: postChangedElsewhere }
+    if (canPost(now)) await calls.answer(now.id, now.hash!, true)
+    return { post: now }
+  } catch { return { error: failed } }
 }
 export async function answerPost(post: SavedPost, calls: PostCalls, allow: boolean): Promise<{ error?: string }> {
   try { await calls.answer(post.id, post.hash!, allow); return {} } catch { return { error: failed } }

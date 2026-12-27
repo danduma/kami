@@ -4,6 +4,7 @@ import { Check, Pencil, Share2 } from 'lucide-react-native'
 import { canPost, chosen, postLabel, postPicture, type PostForm, type PostTarget, type SavedPost } from '../../../frontend/src/chat/cards/post'
 import { useFinishedPost, usePost } from '../../../frontend/src/chat/cards/usePost'
 import type { Controller } from '../api'
+import { AppWidget } from '../apps/AppWidget'
 import { useLocale } from '../locale'
 import { Logo } from '../Logo'
 import { accent, Button, danger, Field, Hint, line, muted, s } from '../ui'
@@ -15,16 +16,19 @@ type Post = ReturnType<typeof usePost>
  *  Afterwards it shows what became of it on each network, until nothing is left to do. */
 export function PostCard({ post: sent, api }: { post: SavedPost; api: Controller }) {
   const { t } = useLocale()
-  const state = usePost(sent, api.posts), { post, form, busy, error } = state
+  const state = usePost(sent, api.posts), { post, form, busy, error, drawing, previews } = state
   const waiting = post.state === 'waiting'
   return <CardFrame request={post.id} icon={Share2} title={t(waiting ? 'Ready to post' : post.state === 'posting' ? 'Posting…' : 'Not posted everywhere')}>
     {!!post.reason && <Text style={s.body}>{post.reason}</Text>}
-    {form ? <Editor state={state} form={form} api={api} /> : <>
+    {!!drawing.app && <View pointerEvents={previews ? 'auto' : 'none'} importantForAccessibility={previews ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!previews} style={previews ? styles.previews : styles.drawing}>
+      <AppWidget app={drawing.app} place={'post/' + post.id} input={drawing.input} flush onSaving={drawing.onSaving} onProblem={drawing.onProblem} /></View>}
+    {previews ? chosen(post).filter(target => target.problem).map(target => <Hint key={target.connection} error>{target.network}: {t(target.problem!.text, target.problem!.values)}</Hint>) : form ? <Editor state={state} form={form} api={api} /> : <>
       {post.targets.some(target => !target.own) && !!post.text && <Text selectable style={s.body}>{post.text}</Text>}
       {!!post.pictures.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {post.pictures.map(picture => <Picture key={picture.hash} id={pictureOf(post, picture.hash)} alt={picture.alt} api={api} />)}</ScrollView>}
       <View>{post.targets.map(target => <Network key={target.connection} target={target} state={state} />)}</View>
     </>}
+    {drawing.drawn && !form && <Small label={t(previews ? 'Show as text' : 'Show previews')} disabled={busy} onPress={() => drawing.showText(previews)} />}
     {waiting && <Hint>{t('Nothing is posted until you press Post.')}</Hint>}
     {!!error && <Hint error>{t(error)}</Hint>}
     {waiting && <View style={[s.row, { justifyContent: 'flex-end', flexWrap: 'wrap' }]}>
@@ -32,7 +36,7 @@ export function PostCard({ post: sent, api }: { post: SavedPost; api: Controller
         ? <><Button label={t('Cancel')} disabled={busy} onPress={state.cancel} />
           <Button label={t('Save')} disabled={busy} onPress={state.save} /></>
         : <><Button label={t('Don’t post')} disabled={busy} onPress={state.refuse} />
-          <Button label={t('Edit')} disabled={busy} onPress={state.edit}><Pencil size={15} color={accent} /></Button></>}
+          {!previews && <Button label={t('Edit')} disabled={busy} onPress={state.edit}><Pencil size={15} color={accent} /></Button>}</>}
       <Button primary label={form ? t('Post') : postLabel(post, t)} busy={busy} disabled={!form && !canPost(post)} onPress={state.send} />
     </View>}
   </CardFrame>
@@ -129,6 +133,9 @@ export function FinishedPost({ id }: { id: string }) {
 }
 
 const styles = StyleSheet.create({
+  previews: { marginHorizontal: -14, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: line },
+  // It draws out of sight, at its real width, until it says that it is done.
+  drawing: { position: 'absolute', left: 0, right: 0, opacity: 0 },
   network: { gap: 8, paddingVertical: 8, borderTopWidth: 1, borderColor: line },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34 },
   who: { flex: 1, minWidth: 0, minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 8 },
