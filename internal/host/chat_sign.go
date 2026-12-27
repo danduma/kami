@@ -17,7 +17,7 @@ import (
 )
 
 // signPatience is how long the side call may take. After it the dots stay.
-const signPatience = 2 * time.Second
+const signPatience = 4 * time.Second
 
 // signEmoji is all that a model can put in the typing bubble.
 var signEmoji = strings.Fields(`
@@ -247,6 +247,9 @@ func (m *hostModels) askSign(ctx context.Context, route agent.ModelRoute, text s
 	m.mu.RLock()
 	route.Model = fastestModel(m.snapshot.Catalog.Endpoints[route.Provider], route.Model)
 	route.ReasoningEffort = "low"
+	if modelNamed(route.Model, "luna") { // The others refuse to do without.
+		route.ReasoningEffort = "none"
+	}
 	model, err := m.selectedLocked(route)
 	m.mu.RUnlock()
 	if err != nil {
@@ -270,12 +273,8 @@ func (m *hostModels) askSign(ctx context.Context, route agent.ModelRoute, text s
 // fastestModel goes by the names that providers give their small models, the
 // smallest first. An endpoint without one has only the chat's own model to ask.
 func fastestModel(endpoint modelsettings.Endpoint, own string) string {
-	for _, small := range []string{"nano", "lite", "haiku", "instant", "mini", "flash", "small"} {
-		is := func(model string) bool {
-			// Whole words, or every Gemini would be a mini.
-			words := strings.FieldsFunc(strings.ToLower(model), func(r rune) bool { return strings.ContainsRune("-_./: ", r) })
-			return slices.Contains(words, small)
-		}
+	for _, small := range []string{"nano", "luna", "lite", "haiku", "instant", "mini", "flash", "small"} {
+		is := func(model string) bool { return modelNamed(model, small) }
 		if is(own) {
 			return own
 		}
@@ -284,6 +283,12 @@ func fastestModel(endpoint modelsettings.Endpoint, own string) string {
 		}
 	}
 	return own
+}
+
+// modelNamed goes by whole words, or every Gemini would be a mini.
+func modelNamed(model, word string) bool {
+	words := strings.FieldsFunc(strings.ToLower(model), func(r rune) bool { return strings.ContainsRune("-_./: ", r) })
+	return slices.Contains(words, word)
 }
 
 // toolSigns has no entry for tools that end at once or show something themselves.

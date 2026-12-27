@@ -387,6 +387,7 @@ func TestFastestModel(t *testing.T) {
 	}{
 		{[]string{"claude-opus-5-6", "claude-haiku-5-5", "claude-sonnet-5-6"}, "claude-opus-5-6", "claude-haiku-5-5"},
 		{[]string{"big", "big-mini", "big-nano"}, "big", "big-nano"},
+		{[]string{"gpt-6.1-sol", "gpt-6-luna"}, "gpt-6.1-sol", "gpt-6-luna"},
 		{[]string{"gemini-pro", "gemini-flash"}, "gemini-pro", "gemini-flash"}, // "gemini" is not a mini.
 		{[]string{"a-flash", "b-flash"}, "b-flash", "b-flash"},
 		{[]string{"first", "second"}, "second", "second"},
