@@ -228,6 +228,39 @@ the task when Kami starts it.
 - **Specialists become skills.** "Review this like a security expert" is a set
   of instructions given to an agent, not a person who has to exist.
 
+### Who runs a chat
+
+Agreed on 27 December 2026 and built by the
+selectable orchestrators plan. It
+changes the earlier choice that only Kami's native runtime talks with the owner.
+
+- **A chat has a harness, a task has a CLI.** The harness runs the chat's turns: Kami's native
+  runtime with a model of the model settings, or a signed-in CLI (Claude Code, Codex, OpenCode or
+  `agy`). A task is still separate work that a CLI leads, whichever harness started it.
+- **Kami keeps the chat.** The history, titles, search, memory, approvals, files, schedules and
+  tasks belong to Kami, whatever harness runs a turn. A CLI that runs a chat gets Kami's prompt and
+  Kami's tools over MCP, and its answer is Kami's answer. No second model repeats it.
+- **The owner chooses.** Settings hold the account default, which new chats inherit, and the
+  fallbacks in order. A chat can be switched on its own. Chats from before keep the native
+  runtime. A switch during a turn applies at the next turn.
+- **Switching keeps the conversation.** A harness that ran the chat before gets only what it
+  missed. A new one gets a handoff from Kami's history: the latest summary, the recent turns as they
+  were, running work and open questions. After something is forgotten, no harness resumes a
+  session that saw it.
+- **Work goes on when an account fails.** A used-up, signed-out or broken route moves the turn to
+  the next permitted one, and the chat says why. The preference stays, so the next turn tries it
+  first again. If nothing can work, the request waits and goes on after a sign-in, a quota reset or
+  a new choice. Kami warns ahead of time when a quota runs low.
+- **Questions do not hold a turn.** A CLI asks through Kami's question tool. The card shows on every
+  device, the turn ends, and the answer comes back as a message, even after a restart or a switch.
+- **Channels, duties and the background Agent** keep the native coordinator. When no native model
+  is set up, a one-off CLI session does their turn under the same grants.
+
+What is known of providers: the CLIs carry images, files, Kami's tools and their own resume. None
+of them asks a question in the middle of a turn through the bridge, which is why the question tool
+exists. Quotas are known for Claude Code and Codex; OpenCode and API keys are opaque, so Kami
+relies on their warnings and actual failures there.
+
 ### What happens to Teams
 
 Teams were group chats with a coordinator and permanent Bots with identities. Each
