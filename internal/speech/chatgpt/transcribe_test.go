@@ -3,7 +3,9 @@ package chatgpt
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -113,5 +115,22 @@ func TestALostAnswerIsAskedForAgain(t *testing.T) {
 	lost = 9
 	if err := transcriber.Transcribe(t.Context(), speech.Audio{}, emit); failure.Code(err, "") != failure.Network || asked.Load() != 2 {
 		t.Errorf("never answered: %v after %d tries", err, asked.Load())
+	}
+}
+
+func TestAConnectionIsTriedAgain(t *testing.T) {
+	tries, lost := 0, 2
+	connect := persistent(func(context.Context, string, string) (net.Conn, error) {
+		if tries++; tries <= lost {
+			return nil, errors.New("no answer")
+		}
+		return &net.TCPConn{}, nil
+	})
+	if connection, err := connect(t.Context(), "tcp", "x"); err != nil || connection == nil || tries != 3 {
+		t.Errorf("%v after %d tries", err, tries)
+	}
+	tries, lost = 0, 99
+	if _, err := connect(t.Context(), "tcp", "x"); err == nil || tries != 5 {
+		t.Errorf("never connected: %v after %d tries", err, tries)
 	}
 }

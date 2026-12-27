@@ -3,9 +3,11 @@ package chatgpt
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -27,6 +29,29 @@ func patience(wav []byte) time.Duration {
 	const second = 32000 // bytes of 16 kHz 16-bit sound
 	return 15*time.Second + time.Duration(len(wav))*time.Second/second/10
 }
+
+type dial = func(ctx context.Context, network, address string) (net.Conn, error)
+
+// persistent opens a connection in several short tries. On some networks a part of the tries is
+// never answered, while the next one takes milliseconds; the usual dialer waits 15 seconds.
+func persistent(once dial) dial {
+	return func(ctx context.Context, network, address string) (connection net.Conn, err error) {
+		for range 5 {
+			if connection, err = once(ctx, network, address); err == nil || ctx.Err() != nil {
+				return connection, err
+			}
+		}
+		return nil, err
+	}
+}
+
+var transport = func() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	// The time covers the handshake too, which can also be left without an answer.
+	t.DialTLSContext = persistent((&tls.Dialer{NetDialer: &net.Dialer{Timeout: 3 * time.Second},
+		Config: &tls.Config{NextProtos: []string{"h2", "http/1.1"}}}).DialContext)
+	return t
+}()
 
 // Transcriber gets its token from Token, which can ask for a new one. Login names the login
 // that is there now, so that the token of another one is not used again.
@@ -103,7 +128,7 @@ func (t *Transcriber) try(ctx context.Context, a speech.Audio, refresh bool) (st
 	if account := accountOf(token); account != "" {
 		request.Header.Set("ChatGPT-Account-Id", account)
 	}
-	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	response, err := client.Do(request)
 	if err != nil {
 		return 0, update, &failure.Error{Code: failure.Network, Err: err}
