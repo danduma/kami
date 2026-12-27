@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"kami/enginebridge"
 	"kami/harness/clock"
 	"kami/internal/cliagents/driver"
 )
@@ -90,11 +91,24 @@ func (m *Manager) Open(ctx context.Context, o OpenSession) (*Connection, error) 
 		mu.Unlock()
 		return driver.Lease{Environment: env, Done: use.Done, Outdated: func() bool { return logins() != before || use.Outdated() }}, nil
 	}
+	version := func() string {
+		mu.Lock()
+		defer mu.Unlock()
+		if latest == nil {
+			return ""
+		}
+		return latest.Version
+	}
+	cli, installs := o.Picked.Account.CLI, m.Accounts.Installs
 	conn, err := d.Open(ctx, driver.Options{Process: process, SessionID: o.SessionID, Workspace: o.Workspace, Context: o.Context, Model: o.Picked.Model, Effort: o.Effort, Tools: o.Tools})
 	if err != nil {
+		var failure *enginebridge.Error
+		if errors.As(err, &failure) {
+			installs.Suspect(cli, version(), failure)
+		}
 		return nil, err
 	}
-	return &Connection{Conn: conn, Completed: func() error {
+	return &Connection{Conn: watchRelease(conn, func(failure *enginebridge.Error) { installs.Suspect(cli, version(), failure) }), Completed: func() error {
 		mu.Lock()
 		use := latest
 		mu.Unlock()
@@ -104,3 +118,27 @@ func (m *Manager) Open(ctx context.Context, o OpenSession) (*Connection, error) 
 		return use.Completed()
 	}}, nil
 }
+
+// watchRelease tells suspect of each failed turn, so that a release that breaks
+// the protocol on ordinary runs is noticed. The events are passed on unchanged and
+// in order.
+func watchRelease(conn driver.Conn, suspect func(*enginebridge.Error)) driver.Conn {
+	w := &watched{Conn: conn, events: make(chan driver.Event)}
+	go func() {
+		defer close(w.events)
+		for event := range conn.Events() {
+			if event.Kind == driver.TurnEnded && event.Failure != nil {
+				suspect(event.Failure)
+			}
+			w.events <- event
+		}
+	}()
+	return w
+}
+
+type watched struct {
+	driver.Conn
+	events chan driver.Event
+}
+
+func (w *watched) Events() <-chan driver.Event { return w.events }

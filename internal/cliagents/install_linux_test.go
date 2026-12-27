@@ -11,6 +11,9 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"kami/enginebridge"
+	"kami/internal/cliagents/driver"
 )
 
 func (c *computer) put(path, content string, mode os.FileMode) {
@@ -86,6 +89,63 @@ func TestANewVersionIsTriedWithinBounds(t *testing.T) {
 	c.update(i, Codex, "1.3.0")
 	c.sealed(Codex)
 	c.workersMayOnlyRead(Codex, "1.3.0")
+}
+
+// TestInstallRollback goes the whole way with a CLI that starts but breaks the
+// protocol it must speak: as a candidate it is held before it is used; as a release
+// that breaks once in use it is rolled back in the background, while a running
+// session keeps its binary and an expired login rolls nothing back; and a repaired
+// release is put to use again. In the Host image it runs within the real bounds.
+func TestInstallRollback(t *testing.T) {
+	both(t, func(t *testing.T, c *computer, cli CLI, publish func(string, string), good string) {
+		broken := `read -r line; echo '{"id":1,"error":{"message":"unknown method"}}'; read -r end`
+		publish("1.0.0", good)
+		i := c.open()
+		c.install(i, cli, "1.0.0")
+		c.completed(i, cli)
+		c.names()
+
+		// A candidate that starts and says its version, but answers the handshake wrongly.
+		publish("1.1.0", broken)
+		if version, err := i.Update(t.Context(), cli); err == nil || version != "1.0.0" || !strings.Contains(err.Error(), "unknown method") {
+			t.Fatalf("%q %v", version, err)
+		}
+		same(t, "events of a broken candidate", c.names(), []string{"update.found 1.1.0", "update.started 1.1.0", "update.failed 1.1.0", "update.held 1.1.0"})
+		c.using(i, cli, "1.0.0")
+
+		// A release that passes its trial and breaks afterwards.
+		publish("1.2.0", breakable(good))
+		c.update(i, cli, "1.2.0")
+		healthy, err := i.Use(cli)
+		must(t, err)
+		c.names()
+		c.breakVersion(cli, "1.2.0")
+		expired := &enginebridge.Error{Code: driver.SignInNeeded, Message: "the login has expired"}
+		suspect(i, cli, "1.2.0", expired, expired, expired)
+		same(t, "after an expired login", c.installed(i, cli).Version, "1.2.0")
+		suspect(i, cli, "1.2.0", protocolError("unknown event"), protocolError("unknown event"))
+		same(t, "state", c.installed(i, cli), Installed{Version: "1.0.0", Previous: "1.2.0", Worked: "1.0.0", Held: []string{"1.1.0", "1.2.0"}})
+		same(t, "events", c.names(), []string{"update.held 1.2.0", "update.rolledback 1.2.0"})
+		// The healthy session still runs from its version.
+		if got := c.says(i, cli, healthy.Version); got != "1.2.0" {
+			t.Errorf("the leased version says %q", got)
+		}
+		healthy.Done()
+		i.working.Wait()
+
+		i.Close()
+		i = c.open()
+		c.using(i, cli, "1.0.0")
+		if record, found := i.LastRollback(cli); !found || record.Version != "1.2.0" || record.Restored != "1.0.0" {
+			t.Errorf("after a restart: %+v %t", record, found)
+		}
+		publish("1.3.0", good)
+		c.update(i, cli, "1.3.0")
+		c.using(i, cli, "1.3.0")
+		if c.real {
+			c.sealed(cli)
+		}
+	})
 }
 
 // sealed checks owners and modes of everything that is installed.

@@ -39,6 +39,11 @@ type Event struct {
 	Failure  string `json:"failure,omitempty"`  // in the words of the program that failed
 }
 
+// An automatic rollback says agent.update.held, which is the switch itself, and then
+// agent.update.rolledback with Version the bad build, Previous the restored one (empty
+// when there was none and the CLI is unavailable) and Failure the reason.
+const RolledBack = "agent.update.rolledback"
+
 // InstallOptions are what Installs needs from the Host.
 type InstallOptions struct {
 	Folders  Folders
@@ -61,6 +66,8 @@ type Installs struct {
 	jobs    map[CLI]*job
 	working sync.WaitGroup
 	pacing  map[CLI]pacing // of the update loop
+	// suspects counts protocol errors of ordinary runs, by the version they ran on.
+	suspects map[CLI]*suspicion
 
 	// trying lets one version be tried at a time. Each may take much memory.
 	trying sync.Mutex
@@ -120,7 +127,7 @@ func OpenInstalls(ctx context.Context, o InstallOptions) (*Installs, error) {
 		return nil
 	}
 	o.Client = &client
-	i := &Installs{InstallOptions: o, timing: usualTiming, jobs: map[CLI]*job{}, pacing: map[CLI]pacing{},
+	i := &Installs{InstallOptions: o, timing: usualTiming, jobs: map[CLI]*job{}, pacing: map[CLI]pacing{}, suspects: map[CLI]*suspicion{},
 		checks: map[CLI]func(context.Context, driver.Environment) error{
 			Codex: driver.CheckCodex, Claude: driver.CheckClaude, Agy: driver.CheckACP, OpenCode: driver.CheckOpenCode,
 		}}
@@ -239,7 +246,7 @@ func (i *Installs) install(ctx context.Context, spec Spec, asked bool) (string, 
 	}
 	// What a crash left, which also takes up room.
 	s := staging{new: filepath.Join(stage, "new"), work: filepath.Join(stage, "work"), old: filepath.Join(stage, "old")}
-	if err := errors.Join(os.RemoveAll(s.new), os.RemoveAll(s.work), os.RemoveAll(s.old), os.RemoveAll(filepath.Join(stage, "gone"))); err != nil {
+	if err := errors.Join(os.RemoveAll(s.new), os.RemoveAll(s.work), os.RemoveAll(s.old), os.RemoveAll(filepath.Join(stage, "gone")), os.RemoveAll(filepath.Join(stage, "probe"))); err != nil {
 		return installed.Version, err
 	}
 
@@ -385,6 +392,7 @@ func (i *Installs) adopt(spec Spec, version, before string) error {
 		return passing{err}
 	}
 	i.point(spec.ID, version)
+	i.forgetRollback(spec.ID)
 	return nil
 }
 
@@ -459,6 +467,7 @@ func (i *Installs) Release(cli CLI, version string) (string, error) {
 	now := state.Installed[cli].Version
 	if before != "" {
 		i.point(cli, now)
+		i.forgetRollback(cli)
 		i.report(Event{Name: "agent.update.completed", CLI: cli, Version: now, Previous: before})
 	}
 	return now, nil
