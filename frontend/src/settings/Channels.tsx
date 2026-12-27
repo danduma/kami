@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
-import { channelsAPI, connectionsAPI, memoryGrant, pairing, replyLabels, type Channel, type ChannelConnection, type ChannelMessage, type Channels as Data, type ChannelService, type Connection } from '../api/connections'
+import { accountGrant, channelsAPI, connectionsAPI, memoryGrant, pairing, replyLabels, ruleText, type Channel, type ChannelConnection, type ChannelMessage, type ChannelRule, type Channels as Data, type ChannelService, type Connection } from '../api/connections'
 import { useLocale } from '../locale'
 import { RemoveButton, Row, Steps, useChange, usePolled } from './Connections'
 
@@ -24,6 +24,7 @@ export function Channels({ userId }: { userId: string }) {
       {data.channels.connections.length > 0 && <ul className="provider-list" aria-label={t('Connected bots')}>
         {data.channels.connections.map(connection => <Bot key={connection.id} user={userId} data={data.channels} accounts={data.accounts} connection={connection} open={open} onToggle={toggle} reload={reload} />)}
       </ul>}
+      {data.channels.business && <Rules user={userId} rules={data.channels.rules ?? []} reload={reload} />}
       <h3 className="connection-heading">{t('Add a bot')}</h3>
       <ul className="provider-list">
         {data.channels.services.map(service => <li className="provider-row" key={service.id}>
@@ -33,6 +34,19 @@ export function Channels({ userId }: { userId: string }) {
       </ul>
     </>}
   </div>
+}
+
+function Rules({ user, rules, reload }: { user: string; rules: ChannelRule[]; reload: () => void }) {
+  const { t, language } = useLocale(), { busy, error, change } = useChange(reload)
+  return <section aria-labelledby="channel-rules">
+    <h3 className="connection-heading" id="channel-rules">{t('Who may do what')}</h3>
+    <p className="model-muted">{t('Tell Kami in your own chat, for example: “Bob can fully control accounting.” It asks you to confirm.')}</p>
+    {error && <p className="account-error" role="alert">{error}</p>}
+    {rules.length > 0 && <ul className="provider-list">{rules.map(rule => <li className="provider-row" key={rule.id}>
+      <p><strong>{rule.sentence}</strong><br /><span className="model-muted">{ruleText(rule, t, language)}</span></p>
+      <RemoveButton busy={busy} warning={t('This ends at once. What waits for this person’s approval then waits for you.')} onRemove={() => { void change(() => channelsAPI(user).endRule(rule.id)) }} />
+    </li>)}</ul>}
+  </section>
 }
 
 function AddBot({ user, service, reload, onAdded }: { user: string; service: ChannelService; reload: () => void; onAdded: () => void }) {
@@ -115,7 +129,7 @@ function Chat({ user, channel, business, accounts, expanded, onToggle, reload }:
         <label><input type="checkbox" checked={channel.grants.memory} onChange={() => { void update({ grants: { ...channel.grants, memory: !channel.grants.memory } }) }} /><span>{t(notes.label)}<small>{t(notes.help)}</small></span></label>
         <label><input type="checkbox" checked={channel.grants.computer} onChange={() => { void update({ grants: { ...channel.grants, computer: !channel.grants.computer } }) }} /><span>{t('Files and commands on the Host')}<small>{t('Commands can read everything on the Host, including your other data.')}</small></span></label>
         {accounts.map(account => <label key={account.id}><input type="checkbox" checked={granted.includes(account.id)} onChange={() => { void update({ grants: { ...channel.grants, connectors: granted.includes(account.id) ? granted.filter(id => id !== account.id) : [...granted, account.id] } }) }} />
-          <span>{account.name}{account.account && ' · ' + account.account}<small>{t('Only to look things up')}</small></span></label>)}
+          <span>{account.name}{account.account && ' · ' + account.account}<small>{t(accountGrant(business))}</small></span></label>)}
       </div>
       <details onToggle={event => { if (event.currentTarget.open) void api.messages(channel.id).then(page => setMessages(page.messages ?? []), () => setMessages([])) }}><summary>{t('Recent messages')}</summary>
         {messages && (messages.length ? <ul className="channel-messages">{messages.map(message => <li key={message.seq}><strong>{message.senderName}</strong><time dateTime={message.at}>{new Date(message.at).toLocaleString(language, { dateStyle: 'short', timeStyle: 'short' })}</time>{message.text}</li>)}</ul> : <p className="model-muted">{t('No messages yet.')}</p>)}

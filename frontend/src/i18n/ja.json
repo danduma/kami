@@ -1683,7 +1683,8 @@
   "This note has just changed. Look at it again before you delete it.": "このメモはたった今変更されました。削除する前にもう一度確認してください。",
   "Could not delete the note. Try again.": "メモを削除できませんでした。もう一度お試しください。",
   "Improve Kami": "Kami を改善",
-  "Review this chat and propose a fix here. Wait for my approval before making changes.": "このチャットを確認し、ここで改善案を提案してください。変更する前に私の承認を待ってください。",
+  "What would you change in the Kami app?": "Kami アプリのどこを変えたいですか？",
+  "Propose an app change in this chat. Keep it out of personal memory and wait for approval before making changes.": "このチャットでアプリの改善案を提案してください。個人メモリには保存せず、変更する前に私の承認を待ってください。",
   "Give feedback": "フィードバックを送る",
   "Stop messages like this": "このようなメッセージを送らない",
   "Not useful": "役に立たなかった",
@@ -1816,5 +1817,14 @@
   "Stop keeping private": "非公開をやめる",
   "Only you see this note. Kami does not use it in chats with other people.": "このメモはあなただけに表示されます。Kami はほかの人とのチャットでは使いません。",
   "Another note is in that place already. Ask Kami to merge the two.": "その場所にはすでに別のメモがあります。Kami に 2 つをまとめるよう頼んでください。",
-  "Said by {people}": "{people} の発言"
+  "Said by {people}": "{people} の発言",
+  "Who may do what": "だれが何をできるか",
+  "To change it, tell Kami in this chat.": "変更するには、このチャットで Kami に伝えてください。",
+  "Tell Kami in your own chat, for example: “Bob can fully control accounting.” It asks you to confirm.": "自分のチャットで Kami に伝えてください。例：「ボブは経理をすべて任されている」。Kami が確認を求めます。",
+  "This ends at once. What waits for this person’s approval then waits for you.": "すぐに終了します。この人の承認を待っているものは、あなたの承認待ちになります。",
+  "Starts when {name} writes to Kami": "{name} さんが Kami に書き込むと始まります",
+  "May approve what can’t be undone": "元に戻せないことも承認できます",
+  "You approve what can’t be undone": "元に戻せないことはあなたが承認します",
+  "Until {date}": "{date} まで",
+  "Everyone can look things up. Only you, and people you name, can have things changed.": "だれでも調べることができます。変更を頼めるのは、あなたと、あなたが指名した人だけです。"
 }

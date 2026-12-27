@@ -1683,7 +1683,8 @@
   "This note has just changed. Look at it again before you delete it.": "이 메모가 방금 변경되었어요. 삭제하기 전에 다시 확인하세요.",
   "Could not delete the note. Try again.": "메모를 삭제할 수 없어요. 다시 시도해 주세요.",
   "Improve Kami": "Kami 개선하기",
-  "Review this chat and propose a fix here. Wait for my approval before making changes.": "이 채팅을 검토하고 여기에 해결책을 제안해 주세요. 변경하기 전에 제 승인을 기다려 주세요.",
+  "What would you change in the Kami app?": "Kami 앱에서 무엇을 바꾸고 싶으세요?",
+  "Propose an app change in this chat. Keep it out of personal memory and wait for approval before making changes.": "이 채팅에서 앱 개선안을 제안해 주세요. 개인 메모리에 저장하지 말고 변경하기 전에 제 승인을 기다려 주세요.",
   "Give feedback": "피드백 보내기",
   "Stop messages like this": "이런 메시지 그만 받기",
   "Not useful": "도움이 안 됨",
@@ -1816,5 +1817,14 @@
   "Stop keeping private": "비공개 해제",
   "Only you see this note. Kami does not use it in chats with other people.": "이 메모는 나만 볼 수 있습니다. Kami는 다른 사람과의 채팅에서 사용하지 않습니다.",
   "Another note is in that place already. Ask Kami to merge the two.": "그 위치에 이미 다른 메모가 있습니다. Kami에게 두 메모를 합쳐 달라고 요청하세요.",
-  "Said by {people}": "{people}의 말"
+  "Said by {people}": "{people}의 말",
+  "Who may do what": "누가 무엇을 할 수 있는지",
+  "To change it, tell Kami in this chat.": "바꾸려면 이 채팅에서 Kami에게 말하세요.",
+  "Tell Kami in your own chat, for example: “Bob can fully control accounting.” It asks you to confirm.": "내 채팅에서 Kami에게 말하세요. 예: “Bob이 회계를 전부 관리할 수 있어.” Kami가 확인을 요청합니다.",
+  "This ends at once. What waits for this person’s approval then waits for you.": "즉시 종료됩니다. 이 사람의 승인을 기다리던 항목은 내 승인을 기다리게 됩니다.",
+  "Starts when {name} writes to Kami": "{name} 님이 Kami에게 메시지를 보내면 시작됩니다",
+  "May approve what can’t be undone": "되돌릴 수 없는 작업도 승인할 수 있음",
+  "You approve what can’t be undone": "되돌릴 수 없는 작업은 내가 승인",
+  "Until {date}": "{date}까지",
+  "Everyone can look things up. Only you, and people you name, can have things changed.": "누구나 조회할 수 있습니다. 변경은 나와 내가 지정한 사람만 요청할 수 있습니다."
 }

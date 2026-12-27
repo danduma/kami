@@ -11,6 +11,9 @@ export function approvalAnswer(request: SavedApproval, allow: boolean) {
   return { path: '/v1/approvals/' + encodeURIComponent(request.id), body: { allow, hash: request.hash } }
 }
 
+/** Asks whether a rule for another person holds from now on, not whether to do something once. */
+export const confirmsRule = (request: SavedApproval) => request.kind === 'channel.rule' || request.kind === 'channel.person'
+
 export function visibleApprovals(requests: SavedApproval[], drafts: readonly { id: string }[] = []) {
   const ids = new Set(drafts.map(draft => draft.id))
   return requests.filter(request => !ids.has(request.id))

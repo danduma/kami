@@ -230,5 +230,14 @@
   "Stop keeping private": "取消私密",
   "Only you see this note. Kami does not use it in chats with other people.": "只有你能看到这条笔记。Kami 不会在与其他人的聊天中使用它。",
   "Another note is in that place already. Ask Kami to merge the two.": "该位置已有另一条笔记。请让 Kami 合并这两条。",
-  "Said by {people}": "由 {people} 所说"
+  "Said by {people}": "由 {people} 所说",
+  "Who may do what": "谁可以做什么",
+  "To change it, tell Kami in this chat.": "如需更改，请在此聊天中告诉 Kami。",
+  "Tell Kami in your own chat, for example: “Bob can fully control accounting.” It asks you to confirm.": "在你自己的聊天中告诉 Kami，例如：“Bob 可以全权管理会计。”它会请你确认。",
+  "This ends at once. What waits for this person’s approval then waits for you.": "这会立即结束。等待此人批准的事项将改为等待你批准。",
+  "Starts when {name} writes to Kami": "{name} 给 Kami 发消息后开始生效",
+  "May approve what can’t be undone": "可以批准无法撤销的操作",
+  "You approve what can’t be undone": "无法撤销的操作由你批准",
+  "Until {date}": "直到 {date}",
+  "Everyone can look things up. Only you, and people you name, can have things changed.": "所有人都可以查询。只有你和你指定的人可以要求更改。"
 }

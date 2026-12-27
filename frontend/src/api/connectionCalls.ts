@@ -30,7 +30,24 @@ export type Channel = {
   id: string; connectionId: string; kind: 'private' | 'group'; name: string; about?: string; topic?: string; owner?: boolean; status: 'pending' | 'active' | 'muted'
   instructions: string; reply: 'mentions' | 'all' | 'owner'; grants: ChannelGrants; lastAt?: string
 }
-export type Channels = { services: ChannelService[]; connections: ChannelConnection[]; channels: Channel[]; business?: boolean }
+/** What the owner said that somebody may do. Without `members` it waits until that person has written. */
+export type ChannelRule = {
+  id: string; person: string; sentence: string; decides: boolean; lastDay?: string
+  members: { connection: string; sender: string; name: string }[]; accounts: { id: string; name: string; account?: string }[]
+}
+export type Channels = { services: ChannelService[]; connections: ChannelConnection[]; channels: Channel[]; business?: boolean; rules?: ChannelRule[] }
+/** One line about a rule: whom it is about, what it opens and who decides. */
+export function ruleText(rule: ChannelRule, t: (key: string, values?: Record<string, string>) => string, language: string) {
+  return [
+    rule.members.length ? [...new Set(rule.members.map(member => member.name))].join(', ') : t('Starts when {name} writes to Kami', { name: rule.person }),
+    ...rule.accounts.map(account => [account.name, account.account].filter(Boolean).join(' ')),
+    ...(rule.accounts.length ? [t(rule.decides ? 'May approve what can’t be undone' : 'You approve what can’t be undone')] : []),
+    // A date without a time is the same day in every time zone.
+    ...(rule.lastDay ? [t('Until {date}', { date: new Date(rule.lastDay).toLocaleDateString(language, { dateStyle: 'medium', timeZone: 'UTC' }) })] : []),
+  ].join(' · ')
+}
+/** What a connected account opens in a chat with other people. */
+export const accountGrant = (business?: boolean) => business ? 'Everyone can look things up. Only you, and people you name, can have things changed.' : 'Only to look things up'
 /** What the memory switch of a chat opens. */
 export const memoryGrant = (business?: boolean) => business
   ? { label: 'What it knows about the business', help: 'Never notes about you, private notes or your own chats.' }
@@ -55,6 +72,7 @@ export const channelCalls = (send: Send) => ({
   removeConnection: (id: string) => send<void>(`${channels}/connections/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   update: (id: string, input: Partial<Pick<Channel, 'instructions' | 'status' | 'reply' | 'grants'>>) => send<Channel>(`${channels}/${encodeURIComponent(id)}`, body('PATCH', input)),
   remove: (id: string) => send<void>(`${channels}/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  endRule: (id: string) => send<void>(`${channels}/rules/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   messages: (id: string, signal?: AbortSignal) => send<{ messages: ChannelMessage[] | null }>(`${channels}/${encodeURIComponent(id)}/messages`, { signal }),
 })
 

@@ -5,4 +5,4 @@ export type * from './connectionCalls.ts'
 
 export const connectionsAPI = (user: string) => connectionCalls((path, options) => request(path, options, user))
 export const channelsAPI = (user: string) => channelCalls((path, options) => request(path, options, user))
-export { accessLabels, memoryGrant, methodLabels, pairing, refusal, replyLabels } from './connectionCalls.ts'
+export { accessLabels, accountGrant, memoryGrant, methodLabels, pairing, refusal, replyLabels, ruleText } from './connectionCalls.ts'

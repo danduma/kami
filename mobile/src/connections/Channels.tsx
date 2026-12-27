@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Text, View } from 'react-native'
-import { channelCalls, connectionCalls, memoryGrant, pairing, replyLabels, type Channel, type ChannelConnection, type ChannelMessage, type ChannelService, type Channels as Data, type Connection } from '../../../frontend/src/api/connectionCalls'
+import { accountGrant, channelCalls, connectionCalls, memoryGrant, pairing, replyLabels, ruleText, type Channel, type ChannelConnection, type ChannelMessage, type ChannelRule, type ChannelService, type Channels as Data, type Connection } from '../../../frontend/src/api/connectionCalls'
 import type { Controller } from '../api'
 import { Choice } from '../extensions/Choice'
 import { Fold, TextAction, Toggle } from '../extensions/shared'
@@ -28,12 +28,27 @@ export function Channels({ api }: { api: Controller }) {
         {data.channels.channels.filter(channel => channel.connectionId === connection.id && !channel.owner).map(channel => <View key={channel.id} style={{ marginLeft: 16 }}>
           <Chat calls={calls} channel={channel} business={data.channels.business} accounts={data.accounts} open={open === channel.id} onToggle={() => toggle(channel.id)} reload={reload} /></View>)}
       </View>)}
+      {data.channels.business && <Rules calls={calls} rules={data.channels.rules ?? []} reload={reload} />}
       <Text accessibilityRole="header" style={[s.body, { fontWeight: '600', marginTop: 10 }]}>{t('Add a bot')}</Text>
       {data.channels.services.map(service => <Card key={service.id} title={service.name} text={t('Private chat with you, and groups you add it to')} open={open === 'add/' + service.id} onToggle={() => toggle('add/' + service.id)}>
         <AddBot calls={calls} service={service} reload={reload} onAdded={() => setOpen(undefined)} />
       </Card>)}
     </>}
   </SheetScroll>
+}
+
+function Rules({ calls, rules, reload }: { calls: Calls; rules: ChannelRule[]; reload: () => void }) {
+  const { t, language } = useLocale(), { busy, error, change } = useChange(reload)
+  return <View style={{ gap: 10 }}>
+    <Text accessibilityRole="header" style={[s.body, { fontWeight: '600', marginTop: 10 }]}>{t('Who may do what')}</Text>
+    <Hint>{t('Tell Kami in your own chat, for example: “Bob can fully control accounting.” It asks you to confirm.')}</Hint>
+    <Hint error>{error}</Hint>
+    {rules.map(rule => <Panel key={rule.id}>
+      <Text selectable style={[s.body, { fontWeight: '600' }]}>{rule.sentence}</Text>
+      <Text style={s.meta}>{ruleText(rule, t, language)}</Text>
+      <Remove busy={busy} warning="This ends at once. What waits for this person’s approval then waits for you." onRemove={() => { void change(() => calls.endRule(rule.id)) }} />
+    </Panel>)}
+  </View>
 }
 
 function Tokens({ service, tokens, onChange }: { service: ChannelService; tokens: Record<string, string>; onChange: (tokens: Record<string, string>) => void }) {
@@ -86,7 +101,7 @@ function Chat({ calls, channel, business, accounts, open, onToggle, reload }: { 
       <Toggle label="Files and commands on the Host" checked={channel.grants.computer} disabled={busy} onChange={computer => grant({ computer })} />
       <Text style={s.meta}>{t('Commands can read everything on the Host, including your other data.')}</Text>
       {accounts.map(account => <View key={account.id}><Toggle label={[account.name, account.account].filter(Boolean).join(' · ')} checked={granted.includes(account.id)} disabled={busy} onChange={on => grant({ connectors: on ? [...granted, account.id] : granted.filter(id => id !== account.id) })} />
-        <Text style={s.meta}>{t('Only to look things up')}</Text></View>)}
+        <Text style={s.meta}>{t(accountGrant(business))}</Text></View>)}
     </View>
     <Fold label="Recent messages"><Messages calls={calls} id={channel.id} /></Fold>
     {channel.status !== 'pending' && <TextAction label={channel.status === 'muted' ? 'Unmute' : 'Mute'} disabled={busy} onPress={() => { void update({ status: channel.status === 'muted' ? 'active' : 'muted' }) }} />}

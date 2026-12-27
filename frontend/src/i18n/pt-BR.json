@@ -1683,7 +1683,8 @@
   "This note has just changed. Look at it again before you delete it.": "Esta nota acabou de mudar. Veja-a de novo antes de excluir.",
   "Could not delete the note. Try again.": "Não foi possível excluir a nota. Tente novamente.",
   "Improve Kami": "Melhorar o Kami",
-  "Review this chat and propose a fix here. Wait for my approval before making changes.": "Analise esta conversa e proponha uma solução aqui. Aguarde minha aprovação antes de fazer alterações.",
+  "What would you change in the Kami app?": "O que você mudaria no aplicativo Kami?",
+  "Propose an app change in this chat. Keep it out of personal memory and wait for approval before making changes.": "Proponha uma alteração no aplicativo aqui. Não a salve na memória pessoal e aguarde minha aprovação antes de fazer alterações.",
   "Give feedback": "Dar feedback",
   "Stop messages like this": "Não enviar mais mensagens assim",
   "Not useful": "Não foi útil",
@@ -1816,5 +1817,14 @@
   "Stop keeping private": "Deixar de manter privada",
   "Only you see this note. Kami does not use it in chats with other people.": "Só você vê esta nota. O Kami não a usa em chats com outras pessoas.",
   "Another note is in that place already. Ask Kami to merge the two.": "Já existe outra nota nesse lugar. Peça ao Kami para juntar as duas.",
-  "Said by {people}": "Dito por {people}"
+  "Said by {people}": "Dito por {people}",
+  "Who may do what": "Quem pode fazer o quê",
+  "To change it, tell Kami in this chat.": "Para mudar isso, diga ao Kami nesta conversa.",
+  "Tell Kami in your own chat, for example: “Bob can fully control accounting.” It asks you to confirm.": "Diga ao Kami na sua própria conversa, por exemplo: “Bob pode controlar totalmente a contabilidade.” Ele pede que você confirme.",
+  "This ends at once. What waits for this person’s approval then waits for you.": "Isso termina imediatamente. O que aguarda a aprovação dessa pessoa passa a aguardar a sua.",
+  "Starts when {name} writes to Kami": "Começa quando {name} escrever para o Kami",
+  "May approve what can’t be undone": "Pode aprovar o que não pode ser desfeito",
+  "You approve what can’t be undone": "Você aprova o que não pode ser desfeito",
+  "Until {date}": "Até {date}",
+  "Everyone can look things up. Only you, and people you name, can have things changed.": "Todos podem consultar. Só você e as pessoas que você indicar podem pedir alterações."
 }
