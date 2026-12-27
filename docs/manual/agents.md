@@ -30,6 +30,8 @@ Open **Settings → AI → Agents** and press **Add account**.
 
 Kami shows a link to the provider's own sign-in page. It installs the agent and keeps it up to date.
 
+The first install can take a few minutes. You can close the page meanwhile: when the sign-in page is ready, your phone and the bell tell you. Opening **Agents** again takes you straight back to a sign-in you have not finished.
+
 ![Two agent accounts with how much of each is used](images/agent-accounts.png)
 
 You can add several accounts, also of the same kind. Kami tries them in the order of their numbers and goes on to the next when one is used up. The arrows change the order. Under **Details** you can note what an account is for, such as "Only for work", and Kami takes that into account.
