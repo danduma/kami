@@ -1682,6 +1682,8 @@
   "“{title}” leaves the memory for good. What was said in your chats stays there.": "« {title} » quitte la mémoire définitivement. Ce qui a été dit dans vos discussions y reste.",
   "This note has just changed. Look at it again before you delete it.": "Cette note vient de changer. Relisez-la avant de la supprimer.",
   "Could not delete the note. Try again.": "Impossible de supprimer la note. Réessayez.",
+  "Improve Kami": "Améliorer Kami",
+  "Review this chat and propose a fix here. Wait for my approval before making changes.": "Analyse cette discussion et propose une correction ici. Attends mon accord avant de modifier quoi que ce soit.",
   "Give feedback": "Donner un avis",
   "Stop messages like this": "Ne plus envoyer ce genre de message",
   "Not useful": "Pas utile",

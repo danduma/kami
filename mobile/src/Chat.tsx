@@ -31,7 +31,7 @@ import { activeEffort, effortNames } from '../../frontend/src/settings/effort'
 import { LibrarySheet, ModelSheet, QuestionSheet } from './ChatSheets'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { ChatMenu } from './ChatMenu'
+import { ChatMenu, ImproveKami } from './ChatMenu'
 import { HostFilesSheet } from './HostFilesSheet'
 import { ImageViewer } from './ImageViewer'
 import { addAttachments, pickPhotos, readLibrary, type LibraryEntry } from './library'
@@ -100,7 +100,7 @@ type Props = {
 // Unsent text and attachments stay with their chat until the app closes.
 const drafts = new Drafts<{ text: string; files: LibraryEntry[]; replyTo?: MessageQuote }>()
 const messageIds = new MessageIds()
-type Overlay = 'topic' | 'files' | 'model' | 'permission' | 'tools' | 'image' | 'file' | ''
+type Overlay = 'improve' | 'topic' | 'files' | 'model' | 'permission' | 'tools' | 'image' | 'file' | ''
 
 export function Chat({ browserEvents, api, cache, id, active, preparation, retryPreparation, resolving, lookupError, retryLookup, selectSession, onUnavailable, openModelSettings, openConnections, bottomInset, openPlugins, onOpenApp, onShow, onGoals, onTasks, onNote, outgoing, outgoingTaken, onNewcomer, reveal, revealTaken, headerStart }: Props) {
   const { t, language } = useLocale()
@@ -138,6 +138,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
       setReplyTo(drafts.get(draftKey)?.replyTo)
       setNotice('')
       setPending(undefined)
+      show(current => current === 'improve' ? '' : current)
       return
     }
     drafts.keep(draftKey, draft || attachments.length || replyTo ? { text: draft, files: attachments, ...(replyTo && { replyTo }) } : undefined)
@@ -319,7 +320,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
         {headerStart}
         <View pointerEvents="none" style={{ flex: 1 }} />
         {!!id && <IconButton label={t('Talk to {name}', { name: called })} onPress={() => { Keyboard.dismiss(); dictation.cancel(); setCalling(true) }}><Phone size={21} color={ink} strokeWidth={1.75} /></IconButton>}
-        <ChatMenu onFiles={() => show('files')} onModel={() => show('model')} onPermission={() => {
+        <ChatMenu onImprove={() => { setNotice(''); show('improve') }} onFiles={() => show('files')} onModel={() => show('model')} onPermission={() => {
           const mode = livePermission()
           if (mode) { setPermission({ id, mode }); show('permission') }
         }} choices={id ? () => ({ model: (selectedModel?.modelId || defaultModel || t('选择模型')) + (effort ? ' · ' + t(effortNames[effort]) : ''),
@@ -327,6 +328,8 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
       </View>
     </View>
     </View>
+    {overlay === 'improve' && !!id && <ImproveKami key={draftKey} close={() => show('')} sending={sending} notice={notice}
+      send={text => deliver(text, [], performance.now())} />}
     {overlay === 'topic' && topic && <TopicSheet api={api} topic={topic} chat={id} close={() => show('')} go={{ chat: onShow, goals: onGoals, tasks: onTasks, app: onOpenApp }} />}
     {overlay === 'permission' && permission?.id === id && <PermissionSheet mode={permission.mode} close={() => show('')}
       choose={async mode => { const state = await api.selectPermission(id, mode); if (scopedId.current === id) setPermission({ id, mode: state.mode }) }} />}

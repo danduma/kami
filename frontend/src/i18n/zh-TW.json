@@ -1682,6 +1682,8 @@
   "“{title}” leaves the memory for good. What was said in your chats stays there.": "「{title}」將從記憶中永久刪除。對話中說過的內容會保留。",
   "This note has just changed. Look at it again before you delete it.": "這則筆記剛剛有變動。刪除前請再看一次。",
   "Could not delete the note. Try again.": "無法刪除筆記，請再試一次。",
+  "Improve Kami": "改善 Kami",
+  "Review this chat and propose a fix here. Wait for my approval before making changes.": "請檢視這段對話，在這裡提出改善方案。等我批准後再做變更。",
   "Give feedback": "提供意見",
   "Stop messages like this": "不要再傳這類訊息",
   "Not useful": "沒有幫助",

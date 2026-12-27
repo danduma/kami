@@ -494,6 +494,8 @@ export const chinese: Readonly<Record<string, string>> = {
   "“{title}” leaves the memory for good. What was said in your chats stays there.": "“{title}”将从记忆中永久删除。会话中说过的内容会保留。",
   "This note has just changed. Look at it again before you delete it.": "这条笔记刚刚有改动。删除前请再看一遍。",
   "Could not delete the note. Try again.": "无法删除笔记，请重试。",
+  "Improve Kami": "改进 Kami",
+  "Review this chat and propose a fix here. Wait for my approval before making changes.": "请检查这段对话，在这里提出改进方案。等我批准后再做修改。",
   "Give feedback": "提供反馈",
   "Stop messages like this": "不要再发这类消息",
   "Not useful": "没有用",

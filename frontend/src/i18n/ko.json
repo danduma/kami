@@ -1682,6 +1682,8 @@
   "“{title}” leaves the memory for good. What was said in your chats stays there.": "“{title}” 메모가 기억에서 완전히 삭제돼요. 채팅에서 나눈 내용은 그대로 남아요.",
   "This note has just changed. Look at it again before you delete it.": "이 메모가 방금 변경되었어요. 삭제하기 전에 다시 확인하세요.",
   "Could not delete the note. Try again.": "메모를 삭제할 수 없어요. 다시 시도해 주세요.",
+  "Improve Kami": "Kami 개선하기",
+  "Review this chat and propose a fix here. Wait for my approval before making changes.": "이 채팅을 검토하고 여기에 해결책을 제안해 주세요. 변경하기 전에 제 승인을 기다려 주세요.",
   "Give feedback": "피드백 보내기",
   "Stop messages like this": "이런 메시지 그만 받기",
   "Not useful": "도움이 안 됨",

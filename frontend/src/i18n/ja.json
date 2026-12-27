@@ -1682,6 +1682,8 @@
   "“{title}” leaves the memory for good. What was said in your chats stays there.": "「{title}」はメモリから完全に削除されます。チャットで話した内容はそのまま残ります。",
   "This note has just changed. Look at it again before you delete it.": "このメモはたった今変更されました。削除する前にもう一度確認してください。",
   "Could not delete the note. Try again.": "メモを削除できませんでした。もう一度お試しください。",
+  "Improve Kami": "Kami を改善",
+  "Review this chat and propose a fix here. Wait for my approval before making changes.": "このチャットを確認し、ここで改善案を提案してください。変更する前に私の承認を待ってください。",
   "Give feedback": "フィードバックを送る",
   "Stop messages like this": "このようなメッセージを送らない",
   "Not useful": "役に立たなかった",
