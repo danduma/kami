@@ -1,0 +1,6 @@
+{
+  "name": "Posts",
+  "icon": "share",
+  "shows": ["post"],
+  "widget": { "height": 380, "example": { "example": true } }
+}

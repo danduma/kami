@@ -1938,5 +1938,8 @@
   "Add the permissions threads_basic, threads_content_publish and threads_read_replies, make a token with the user token generator, and enter it here. Kami renews it.": "新增權限 threads_basic、threads_content_publish 和 threads_read_replies，用使用者權杖產生器產生權杖並在此輸入。Kami 會自動續期。",
   "Create an app in the X developer console. X charges for each post and each read.": "在 X 開發者主控台建立應用程式。X 對每次發布和每次讀取收費。",
   "Under user authentication, choose Read and write and the type Native App, and enter the redirect address below.": "在 User authentication 下選擇 Read and write 和類型 Native App，並輸入下方的重新導向位址。",
-  "Enter the client ID here. No client secret is needed.": "在此輸入用戶端 ID，無需用戶端密鑰。"
+  "Enter the client ID here. No client secret is needed.": "在此輸入用戶端 ID，無需用戶端密鑰。",
+  "Show as text": "以文字顯示",
+  "Show previews": "顯示預覽",
+  "The post changed. Look at it again before you post it.": "貼文已更改。發布前請再看一次。"
 }

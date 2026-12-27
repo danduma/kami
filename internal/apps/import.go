@@ -14,7 +14,11 @@ import (
 // App that is marked as coming from the market.
 // The transport folders never become part of the source project. No package
 // code is executed and no private business data or uploads are imported.
-func (s *Store) Import(ctx context.Context, title, kind, project, app string, record func(App) error) (result App, err error) {
+func (s *Store) Import(ctx context.Context, title, kind, project, app string, record func(App) error) (App, error) {
+	return s.install(ctx, title, kind, project, app, true, record)
+}
+
+func (s *Store) install(ctx context.Context, title, kind, project, app string, market bool, record func(App) error) (result App, err error) {
 	s.filesMu.RLock()
 	defer s.filesMu.RUnlock()
 	title = strings.TrimSpace(title)
@@ -62,7 +66,7 @@ func (s *Store) Import(ctx context.Context, title, kind, project, app string, re
 	if _, err = s.goLive(ctx, v.ID, build, origin, recordSnapshot{Value: nil, UpdatedAt: v.UpdatedAt}); err != nil {
 		return result, err
 	}
-	result, err = s.create(ctx, v, true)
+	result, err = s.create(ctx, v, market)
 	if err != nil {
 		return result, err
 	}

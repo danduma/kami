@@ -234,5 +234,8 @@
   "Add the permissions threads_basic, threads_content_publish and threads_read_replies, make a token with the user token generator, and enter it here. Kami renews it.": "添加权限 threads_basic、threads_content_publish 和 threads_read_replies，用用户令牌生成器生成令牌并在此输入。Kami 会自动续期。",
   "Create an app in the X developer console. X charges for each post and each read.": "在 X 开发者控制台创建应用。X 对每次发布和每次读取收费。",
   "Under user authentication, choose Read and write and the type Native App, and enter the redirect address below.": "在 User authentication 下选择 Read and write 和类型 Native App，并输入下方的重定向地址。",
-  "Enter the client ID here. No client secret is needed.": "在此输入客户端 ID，无需客户端密钥。"
+  "Enter the client ID here. No client secret is needed.": "在此输入客户端 ID，无需客户端密钥。",
+  "Show as text": "以文字显示",
+  "Show previews": "显示预览",
+  "The post changed. Look at it again before you post it.": "帖子已更改。发布前请再看一遍。"
 }

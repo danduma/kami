@@ -91,11 +91,11 @@ type Connection struct {
 	CreatedAt time.Time `json:"createdAt"`
 
 	// The fields below describe the moment and are not stored.
-	Status  string    `json:"status,omitempty"`
-	Syncing bool      `json:"syncing,omitempty"`
-	Tools   int       `json:"tools,omitempty"`
+	Status  string `json:"status,omitempty"`
+	Syncing bool   `json:"syncing,omitempty"`
+	Tools   int    `json:"tools,omitempty"`
 	// Until is when a token ends that Kami cannot renew.
-	Until time.Time `json:"until,omitzero"`
+	Until   time.Time `json:"until,omitzero"`
 	Indexed []Indexed `json:"indexed,omitempty"`
 	// Permissions compares Parts with what the service allows.
 	Permissions []Permission `json:"permissions,omitempty"`

@@ -1938,5 +1938,8 @@
   "Add the permissions threads_basic, threads_content_publish and threads_read_replies, make a token with the user token generator, and enter it here. Kami renews it.": "権限 threads_basic、threads_content_publish、threads_read_replies を追加し、ユーザートークンジェネレーターでトークンを作成してここに入力します。更新は Kami が行います。",
   "Create an app in the X developer console. X charges for each post and each read.": "X の開発者コンソールでアプリを作成します。X は投稿と読み取りのたびに課金します。",
   "Under user authentication, choose Read and write and the type Native App, and enter the redirect address below.": "「User authentication」で Read and write とタイプ Native App を選び、下のリダイレクトアドレスを入力します。",
-  "Enter the client ID here. No client secret is needed.": "ここにクライアント ID を入力します。クライアントシークレットは不要です。"
+  "Enter the client ID here. No client secret is needed.": "ここにクライアント ID を入力します。クライアントシークレットは不要です。",
+  "Show as text": "テキストで表示",
+  "Show previews": "プレビューを表示",
+  "The post changed. Look at it again before you post it.": "投稿が変更されました。投稿する前にもう一度確認してください。"
 }

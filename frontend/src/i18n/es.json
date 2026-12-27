@@ -1938,5 +1938,8 @@
   "Add the permissions threads_basic, threads_content_publish and threads_read_replies, make a token with the user token generator, and enter it here. Kami renews it.": "Añade los permisos threads_basic, threads_content_publish y threads_read_replies, crea un token con el generador de tokens de usuario y escríbelo aquí. Kami lo renueva.",
   "Create an app in the X developer console. X charges for each post and each read.": "Crea una app en la consola de desarrolladores de X. X cobra por cada publicación y cada lectura.",
   "Under user authentication, choose Read and write and the type Native App, and enter the redirect address below.": "En User authentication, elige Read and write y el tipo Native App, y escribe la dirección de redirección de abajo.",
-  "Enter the client ID here. No client secret is needed.": "Escribe aquí el ID de cliente. No hace falta un secreto de cliente."
+  "Enter the client ID here. No client secret is needed.": "Escribe aquí el ID de cliente. No hace falta un secreto de cliente.",
+  "Show as text": "Mostrar como texto",
+  "Show previews": "Mostrar vista previa",
+  "The post changed. Look at it again before you post it.": "La publicación ha cambiado. Revísala antes de publicarla."
 }

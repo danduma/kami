@@ -1938,5 +1938,8 @@
   "Add the permissions threads_basic, threads_content_publish and threads_read_replies, make a token with the user token generator, and enter it here. Kami renews it.": "권한 threads_basic, threads_content_publish, threads_read_replies를 추가하고 사용자 토큰 생성기로 토큰을 만들어 여기에 입력하세요. 갱신은 Kami가 합니다.",
   "Create an app in the X developer console. X charges for each post and each read.": "X 개발자 콘솔에서 앱을 만드세요. X는 게시와 읽기마다 요금을 부과합니다.",
   "Under user authentication, choose Read and write and the type Native App, and enter the redirect address below.": "User authentication에서 Read and write와 유형 Native App을 선택하고 아래 리디렉션 주소를 입력하세요.",
-  "Enter the client ID here. No client secret is needed.": "여기에 클라이언트 ID를 입력하세요. 클라이언트 보안 비밀은 필요 없습니다."
+  "Enter the client ID here. No client secret is needed.": "여기에 클라이언트 ID를 입력하세요. 클라이언트 보안 비밀은 필요 없습니다.",
+  "Show as text": "텍스트로 보기",
+  "Show previews": "미리보기 표시",
+  "The post changed. Look at it again before you post it.": "게시물이 변경되었습니다. 게시하기 전에 다시 확인하세요."
 }
