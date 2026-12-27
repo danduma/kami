@@ -235,7 +235,8 @@ tokens or other secrets.
 
 | Method/path | Purpose |
 | --- | --- |
-| GET /v1/channels | Available services with setup steps, connected bots and known chats |
+| GET /v1/channels | Available services with setup steps, connected bots, known chats and, in a business account, the `rules` for people |
+| DELETE /v1/channels/rules/{id} | End what the owner lets somebody do. Rules are made in the owner's chat, with an approval |
 | POST /v1/channels/connections | Connect a bot with `{service, tokens}` |
 | PATCH /v1/channels/connections/{id} | Change `name`, `persona`, `enabled`, `guests` or `tokens`; `{"unpair":true}` issues a new pairing code |
 | DELETE /v1/channels/connections/{id} | Remove a bot with its chats and files |

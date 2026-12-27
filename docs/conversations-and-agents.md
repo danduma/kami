@@ -277,9 +277,9 @@ approve it.
   The work goes on with other things or waits, and the outcome arrives as a message.
 - **It happens once.** The Host makes the approved change itself. If it stops in the
   middle and cannot tell whether the change was made, it says so and does not try again.
-- Channels used by other people are read-only. Planned for business accounts: whoever the owner
-  named can make changes there, and what cannot be undone always waits for a button, even
-  on a connection set to "Make changes without asking".
+- Channels used by other people are read-only. In a business account, the owner and whoever they
+  named can [have changes made there](channels.md#who-may-do-what). What cannot be undone always
+  waits for a button, even on a connection set to "Make changes without asking".
 
 **What this lock does not cover.** The Host sees requests that go through Kami. It cannot
 judge a button pressed on a website where the owner signed Kami's browser in, a command

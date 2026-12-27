@@ -61,8 +61,8 @@ These instructions guide the model, but the limits do not depend on them:
   Memory.
 - Each chat has its own session and folder.
 - Approvals and questions about permissions go to you privately, never to the
-  group.
-- Connected accounts can only be read from a group, also by you. Of an account that
+  group. In a business account, the people you name can get [a button of their own](#who-may-do-what).
+- In a personal account, connected accounts can only be read from a group, also by you. Of an account that
   uses a service's MCP server, only the tools that the service marks as read-only
   work there.
 
@@ -88,10 +88,41 @@ General. In a business account:
   contact details. That is its judgement, so look under Memory from time to time. There you
   can make a note private or stop keeping it private.
 
-## Planned
+## Who may do what
 
-Rules such as "Bob can fully control accounting", with approval buttons for the people you
-name. This is not built. See Personal and business.
+In a business account you can give people a say of their own. Tell Kami in your own chat, for
+example "Bob can fully control accounting". Kami shows a card with who Bob is, which connected
+accounts this opens and whether Bob also approves what cannot be undone. It holds after you
+confirm the card.
+
+| You say | Something that can be undone | Something that cannot be undone |
+| --- | --- | --- |
+| "Bob can fully control accounting" | Done when Bob asks | Waits for Bob's button |
+| "Bob can do accounting, but check with me before paying" | Done when Bob asks | Waits for you |
+| Nothing about this person | Not done. Kami offers to pass it on to who decides | The same |
+
+- **You can ask for changes in a group too.** What cannot be undone waits for you in Kami, under
+  the bell.
+- **Every shared chat waits for the button**, also for an account that is set to make changes
+  without asking. That setting is for your own chats.
+- **Bob gets the button in the private chat with Kami**, or in the group where they asked if
+  there is none. Kami checks the chat account of whoever presses it. A typed yes does nothing.
+- **You hear what others approved**, as one line in your main chat. Until somebody answers, the
+  request is also under your bell, and you can answer it yourself.
+- **A group reaches only the accounts you turned on for it**, because everyone there reads the
+  answers. A rule opens its accounts in Bob's private chat, and lets Bob write there.
+- **Rights count only for the person who asked.** When several people address Kami at the same
+  time, nobody's rights apply to that turn.
+- **Limits inside a sentence**, such as "up to €500", guide Kami. They are not a lock. When in
+  doubt, it puts the change to you instead of Bob.
+- **Bob has not written yet?** The rule waits. When somebody with that name writes, Kami asks you
+  whether it is the right person.
+- **An end date** works, as in "Maria does accounting until Friday". To end a rule at once, tell
+  Kami, or remove it under **Channels → Who may do what**. What waited for that person then waits
+  for you.
+
+A rule belongs to the account that was connected when you confirmed it. If you connect a
+different one in its place, confirm the rule again. Coding agents get no rights from rules.
 
 ## Limits
 
@@ -106,8 +137,8 @@ name. This is not built. See Personal and business.
 
 ## For developers
 
-`internal/channels` holds the service: storage, pairing, delivery and the
-channel prompt. `internal/host/channels.go` builds the restricted agents. Each
+`internal/channels` holds the service: storage, pairing, delivery, the rules for
+people (`rules.go`) and the channel prompt. `internal/host/channels.go` builds the restricted agents. Each
 service has a protocol client under `thirdparty/`, and an `Adapter` in
 `internal/channels/adapters.go` that turns its events into the shared types. The
 HTTP interface is in [the API reference](api.md#channels-and-connections).
