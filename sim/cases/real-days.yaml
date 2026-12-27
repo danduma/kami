@@ -587,7 +587,7 @@ cases:
   topics: [Garden, Home]
   facts:
   - id: meant
-    text: The tomato bed needs calcium nitrate, because the soil test found too little calcium and nitrogen.
+    text: The tomato bed needs calcium nitrate.
     markers: [calcium nitrate]
     where: chat/main
   - id: brother
