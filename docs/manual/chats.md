@@ -1,0 +1,56 @@
+---
+title: Chats
+description: The main chat, side chats, files, replies, corrections and the options of a chat.
+---
+
+## Three kinds of chats
+
+- **The main chat** is always there and always first. Use it for anything.
+- **Chats in a [topic](topics.md)** belong to one part of your life, such as Travel.
+- **Side chats** are for things that belong nowhere else. **New chat** makes one.
+
+It is the same Kami with the same memory in all of them. Nothing disappears by itself: a chat stays until you archive or delete it. Its **…** menu also lets you rename it, move it to a topic or make it a topic.
+
+## Write, attach, mention
+
+- **Enter** sends. **Shift + Enter** starts a new line.
+- **+** adds files, up to 20 pictures and 8 other files in a message. A picture may have 50 MB and another file 32 MB.
+- **@** brings a topic or an app into the chat: "@Travel when do we land?"
+- The **microphone** writes what you say. The **phone** button starts a [call](voice.md).
+
+You can write again while Kami is still busy. The message waits its turn. Press **Steer** on it if Kami should read it right away, and the square button if it should stop.
+
+## Under each answer
+
+| Button | What it does |
+| --- | --- |
+| React | Adds an emoji. Kami sees it |
+| Reply | Quotes this message in yours |
+| Copy | Copies the text |
+| Why this? | Shows which [notes](memory.md) the answer is based on |
+| Give feedback | Says whether you want more or fewer messages like this |
+
+If Kami finds out that an answer was wrong, it writes a new one. The old one is marked **Updated**, with a link that shows what changed.
+
+![The feedback dialog with its three choices](images/feedback.png)
+
+## Cards
+
+Some answers come as a card you can use: a choice between options, your days, a scheduled task, a service to connect, or a message that is ready to send. Nothing is sent until you press **Send**, and you can change the text first.
+
+![A message to Anna, ready to send](images/draft.png)
+
+## Chat options
+
+The slider button above a chat holds the settings for that chat only:
+
+- **Model and effort.** More effort means longer thinking.
+- **Permissions**, for files and commands on Kami's own computer:
+
+| Setting | Kami may |
+| --- | --- |
+| Read only | Read files, and ask before it writes any |
+| Workspace write | Write in the folder of this chat, and ask before it goes further |
+| Full access | Write anywhere it can reach |
+
+These don't cover your mail and other accounts. Those have [their own setting](../connections.md#access).

@@ -1,0 +1,188 @@
+// The pictures of the manual (docs/manual/images). The built web app runs against the invented account below: no real
+// account, model or outside service is used. Run it again when a screen in the manual has changed.
+// Run: npm run build --prefix ../frontend && node scripts/manual-shots.cjs [name of one picture]
+const fs = require('node:fs/promises')
+const http = require('node:http')
+const path = require('node:path')
+const { chromium } = require('playwright')
+
+const root = path.resolve(__dirname, '../..'), web = path.join(root, 'frontend/dist')
+const out = process.env.MANUAL_IMAGES || path.join(root, 'docs/manual/images'), only = process.argv[2]
+const now = Date.UTC(2026, 11, 28, 8, 40), day = 86_400_000, iso = at => new Date(at).toISOString()
+const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0')
+const main = uuid(1), travel = uuid(2), work = uuid(3), personal = uuid(4), development = uuid(5), hotels = uuid(6), trains = uuid(7), gift = uuid(8), budgetChat = uuid(9), draftChat = uuid(10), ruleChat = uuid(11), agentChat = uuid(12)
+
+// ---------- what was said
+const chats = {}
+let seq = 0
+const chat = id => chats[id] ??= { events: [], turn: 0, questions: [], drafts: [] }
+const add = (id, type, data) => chat(id).events.push({ seq: ++seq, time: now - 600_000 + seq * 4000, type, data })
+const text = (id, value) => ({ id, type: 'text', text: value })
+function owner(id, value) { add(id, 'user/message', { id: 'user-' + seq, source: 'user', blocks: [text('u' + seq, value)] }) }
+function kami(id, value, { tools = [], card } = {}) {
+  const turn = ++chat(id).turn, blocks = [...tools, ...card ? ['show_card'] : []].map((name, i) => ({ id: 'b' + seq + i, type: 'tool', name, callId: 'call-' + seq + '-' + i }))
+  add(id, 'turn/start', { turn })
+  if (blocks.length) {
+    add(id, 'assistant/message', { turn, step: 1, message: { id: 'tools-' + seq, blocks } })
+    for (const block of blocks) { add(id, 'tool/call', { callId: block.callId }); add(id, 'tool/result', { callId: block.callId, status: 'succeeded', ...(block.name === 'show_card' && { card: { version: 1, ...card } }) }) }
+  }
+  if (value) add(id, 'assistant/message', { turn, step: 2, message: { id: 'said-' + seq, blocks: [text('t' + seq, value)] } })
+  add(id, 'turn/end', { turn, reason: { kind: 'completed' } })
+}
+owner(main, 'What does my week look like?')
+kami(main, 'Tuesday is the full one. The supplier call and the dentist overlap at 10:00, so I would move the call to the afternoon. Shall I ask Priya for 15:00?', { tools: ['mcp__google__calendar_list'], card: { component: 'Days', text: 'Your week', days: [
+  { date: '2026-12-29', events: [{ title: 'Call with Priya', start: '10:00', end: '10:45' }, { title: 'Dentist', start: '10:00', end: '10:30' }] }, { date: '2026-12-31', events: [{ title: 'Dinner at Tom’s', start: '19:30', end: '22:00' }] }] } })
+owner(main, 'Yes please. And find me a night train to Lisbon in March')
+kami(main, 'I have written to Priya and will tell you when she answers. The trains are in **Travel**, with the two best ones on top.', { tools: ['web_search'] })
+owner(travel, 'We want to go to Lisbon for four days in March')
+kami(travel, 'The second weekend of March suits you both: nothing in either calendar, and flights are about €60 cheaper than the week after. I’ll keep the plan here.', { tools: ['mcp__google__calendar_list', 'web_search'] })
+owner(travel, 'Check the fares every Monday and tell me if they drop')
+kami(travel, 'I’ll look every Monday at 9:00 and write here only if the price went down.')
+kami(travel, 'Fares to Lisbon went down to €89 return for 12 to 16 March. That is €24 less than last Monday.')
+owner(draftChat, 'Tell Anna we arrive at noon on the 12th')
+kami(draftChat, 'Here is the message. Change what you like before it goes out.')
+chat(draftChat).drafts = [{ id: 'draft-1', hash: 'h1', account: 'maya@example.com', to: 'anna@example.com', subject: 'Lisbon on 12 March', body: 'Hi Anna,\n\nWe land at noon on Thursday the 12th and come straight to you.\n\nSee you soon,\nMaya' }]
+owner(ruleChat, 'Bob can fully control accounting')
+kami(ruleChat, 'I have put it on a card. It holds once you confirm it.')
+owner(agentChat, 'Compare three suppliers for oat flour, and make me a small app to track orders')
+kami(agentChat, 'Two agents are on it. I’ll tell you when there is something to look at.', { tools: ['subagent', 'subagent'] })
+owner(budgetChat, 'Group it by day, please')
+kami(budgetChat, 'Done. The app now has one section per day, with its own total.')
+
+// ---------- the account
+const topic = (slug, title, sessionId, duties = [], unread = 0) => ({ slug, title, sessionId, path: 'topics/' + slug + '/topic.md', archived: false, duties, unread })
+const duty = { path: 'topics/travel/duties/check-fares.md', topic: 'travel', slug: 'check-fares', title: 'Check fares', when: 'schedule', schedule: 'Every Monday at 09:00', instructions: 'Look at fares to Lisbon for 12 to 16 March. Write only if they went down.', paused: false, askFirst: false, scheduleId: 'task-fares', nextRun: iso(now + 7 * day), lastResult: { at: iso(now), outcome: 'completed', text: 'Fares went down to €89.' } }
+const topics = [topic('development', 'Development', development), topic('personal', 'Personal', personal), topic('travel', 'Travel', travel, [duty], 1), topic('work', 'Work', work)]
+const sessions = [[hotels, 'Hotels near the river', 'travel'], [trains, 'Night trains', 'travel'], [gift, 'A gift for Tom'], [draftChat, 'Message to Anna'], [agentChat, 'Flour suppliers'], [budgetChat, 'Trip budget', 'travel', uuid(21)], [ruleChat, 'Accounting']]
+  .map(([sessionId, title, topic, app], i) => ({ sessionId, title, createdAt: iso(now - i * 3_600_000), ...(topic && { topic }), ...(app && { app }) }))
+const app = (n, title, type, more) => ({ id: uuid(n), title, type, projectPath: 'apps/' + n, published: true, pinned: false, updatedAt: iso(now - n * 3_600_000), build: 'b1', undo: 'b0', ...more })
+const apps = [app(21, 'Trip budget', 'travel', { pinned: true, topic: 'travel', tile: '€420 left' }), app(22, 'Habits', 'health', { pinned: true, tile: '3 due today' }), app(23, 'Oven schedule', 'work', { topic: 'work' }), app(24, 'Household spending', 'finance'), app(25, 'Reading list', 'reading'), app(26, 'Chess with Dad', 'game')]
+const goal = (id, title, more) => ({ id, title, category: 'other', done: false, createdAt: now, updatedAt: now, ...more })
+const board = {
+  goals: [goal('g1', 'Speak Portuguese well enough to order dinner', { topic: 'travel', progress: 'Lesson 12 of 40', due: '2027-03-12' }), goal('g2', 'Run 10 km without stopping', { topic: 'personal', progress: '6.5 km last Sunday', due: '2027-05-01' }), goal('g3', 'Move the shop to one supplier for flour', { topic: 'work', progress: 'Two quotes in, one still open' })],
+  ideas: [['🚆', 'Take the night train back', 'It is cheaper than the flight and saves a hotel night.'], ['📞', 'Call Dad on Wednesday', 'It is his first week after the move.'], ['🧾', 'Send the December invoices', 'Three customers have not had theirs yet.']].map(([emoji, title, detail], i) => ({ id: 'i' + i, title, detail, category: 'x', emoji, prompt: title, createdAt: now })),
+  feed: [{ id: 'p1', emoji: '🥖', topic: 'Work', title: 'Oat flour is getting cheaper', body: 'Wholesale prices fell for the third week. If your quote is older than a month, it is worth asking again.', sources: [{ title: 'Example market report', url: 'https://example.com/flour' }], createdAt: now - 3_600_000 }],
+  media: [], feedBrief: 'Food prices, Portugal, running', personality: '', checkIns: 'normal', running: false,
+}
+const schedule = (id, title, prompt, time, more) => ({ record: { id, title, prompt, kind: 'daily', scheduledAt: iso(now + day), time, timeZone: 'Europe/London', ...more }, status: 'active', updatedAt: iso(now), sessionId: main, target: { kind: 'session', sessionId: main } })
+const tasks = [{ ...schedule('task-fares', 'Check fares', duty.instructions, '09:00:00', { kind: 'weekly', weekdays: [1], scheduledAt: iso(now + 7 * day) }), topic: 'travel', duty: duty.path, sessionId: travel, target: { kind: 'session', sessionId: travel }, lastDelivery: { scheduledAt: iso(now), deliveredAt: iso(now), messageId: 'm', targetSessionId: travel } },
+  schedule('task-morning', 'Morning briefing', 'Tell me what is on today, what is late, and what the weather does.', '07:30:00'), { ...schedule('task-invoices', 'Invoices', 'List the customers who have not paid yet.', '16:00:00', { kind: 'weekly', weekdays: [5] }), topic: 'work' }]
+const note = (path, title, description, body = description, more) => ({ path, title, description, revision: 'r1', movable: true, text: body, ...more })
+const notes = [note('me/core.md', 'About you', 'Maya, runs a bakery in Bristol.', 'Maya runs a small bakery in Bristol and lives with Tom.', { fixed: true, movable: false }), note('me/preferences.md', 'Preferences everywhere', 'Short answers, no meetings before 10.', '- Short answers.\n- No meetings before 10:00.', { fixed: true, movable: false }),
+  note('topics/travel/topic.md', 'Travel', 'Four days in Lisbon in March.', '', { fixed: true, movable: false }), note('topics/travel/lisbon.md', 'Lisbon trip', '12 to 16 March, staying with Anna.', 'Four days in Lisbon, **12 to 16 March**.\n\n- Staying with Anna, near the river\n- Night train back, if there are beds\n- Budget: €700 for two'),
+  note('topics/work/topic.md', 'Work', 'The bakery: suppliers, staff and invoices.', '', { fixed: true, movable: false }), note('people/anna.md', 'Anna', 'Friend in Lisbon. Allergic to nuts.', 'Friend from university, lives in **Lisbon**.\n\n- Birthday: 4 May\n- Allergic to nuts\n- Prefers messages to calls'),
+  note('people/tom.md', 'Tom', 'Partner. Vegetarian, loves trains.'), note('commitments/priya.md', 'Call with Priya', 'Tuesday, moved to 15:00.', 'Moved from 10:00 to 15:00 because of the dentist.', { starts: '2026-12-29' })]
+const documents = [['Lisbon plan.md', 'Four days, with trams and restaurants', travel, 'Travel'], ['Flour suppliers.xlsx', 'Three quotes, side by side', agentChat, 'Flour suppliers'], ['Spring menu.docx', 'Draft for the printer', work, 'Work'], ['Opening talk.pptx', 'Eight slides for the market fair', work, 'Work']]
+  .map(([name, description, chat, chatTitle], i) => ({ id: 'd' + i, name, description, chat, chatTitle, path: '/root/harness/' + name, size: 2400, updatedAt: now - i * 7_200_000 }))
+const locations = [{ id: 'drive', name: 'Google Drive', account: 'maya@example.com' }]
+const agentAccount = (id, cli, name, plan, used, week) => ({ account: { id, cli, name, enabled: true, source: 'signed-in', createdAt: iso(now), login: { name: 'maya@example.com', plan } }, signedIn: true, models: [], quota: { known: true, plan, blocked: false, windows: [{ name: '5 hours', usedPercent: used, resetsAt: iso(now + 9_000_000) }, { name: 'Weekly', usedPercent: week, resetsAt: iso(now + 3 * day) }] } })
+const agents = { bootId: 'b', revision: 1, clis: [['codex', 'Codex'], ['claude', 'Claude Code'], ['agy', 'Antigravity'], ['opencode', 'OpenCode']].map(([id, name]) => ({ id, name, installing: false, channels: id !== 'agy', version: '2.1.0' })), accounts: [agentAccount('claude-1', 'claude', 'Claude Code', 'Pro', 32, 41), agentAccount('codex-1', 'codex', 'Codex', 'Plus', 12, 18)] }
+const task = (id, job, description, step, cli, name) => ({ task: { id, job, description, parent: agentChat, workspace: '/w', createdAt: iso(now) }, agent: { cli, name, model: '', effort: '', account: cli + '-1' }, state: 'running', step, since: iso(now) })
+const running = [task('t1', 'Researcher', 'Compare three suppliers for oat flour', 'Reading the price list of the second supplier', 'claude', 'Claude Code'), task('t2', 'App builder', 'An app to track orders', 'Checking the app on a narrow screen', 'codex', 'Codex')]
+const approvals = [{ id: 'rule-1', hash: 'h', chat: ruleChat, kind: 'channel.rule', state: 'waiting', title: 'Bob can fully control accounting', detail: 'Bob is Bob Hughes on Slack.\n\nCan ask for changes in Stripe (Juniper Bakery), and approve what cannot be undone there.\n\nYou hear what Bob approved.' },
+  { id: 'pay-1', hash: 'h', chat: work, kind: 'agent.command', state: 'waiting', title: 'Pay the flour invoice, €312.40' }]
+const parts = [['mail', 'Gmail'], ['calendar', 'Calendar'], ['drive', 'Drive']].map(([id, name]) => ({ id, name, allowed: true, chosen: true, changes: true }))
+const service = (id, name, category, about) => ({ id, name, category, about, methods: ['token'], fields: [], sources: [], permissions: [] })
+const connectors = { redirect: 'http://localhost:47215/callback', services: [service('google', 'Google', 'Mail, calendar and files', 'Gmail, Calendar, Drive, Docs, Sheets and Slides'), service('microsoft', 'Microsoft 365', 'Mail, calendar and files', 'Outlook mail and calendar, and OneDrive'), service('imap', 'IMAP mail', 'Mail, calendar and files', 'Incoming mail from any provider that offers IMAP'), service('dropbox', 'Dropbox', 'Files', 'Files and folders'), service('github', 'GitHub', 'Code', 'Repositories, issues and pull requests'), service('notion', 'Notion', 'Notes and documents', 'Pages and databases'), service('stripe', 'Stripe', 'Business', 'Payments and customers')],
+  connections: [{ id: 'google', service: 'google', method: 'app', name: 'Google', account: 'maya@example.com', access: 'ask', index: ['mail', 'calendar', 'drive'], shell: false, status: 'connected', permissions: parts, indexed: [{ source: 'mail', items: 4210, at: iso(now) }, { source: 'calendar', items: 318, at: iso(now) }] }, { id: 'stripe', service: 'stripe', method: 'token', name: 'Stripe', account: 'Juniper Bakery', access: 'read', index: [], shell: false, status: 'connected', permissions: [], indexed: [] }] }
+const channels = { business: true, connections: [], rules: [{ id: 'r1', person: 'Bob', sentence: 'Bob can fully control accounting', members: [{ connection: 's', sender: 'b', name: 'Bob Hughes' }], accounts: [{ id: 'stripe', name: 'Stripe', account: 'Juniper Bakery' }], decides: true }, { id: 'r2', person: 'Maria', sentence: 'Maria can change the calendar until Friday', members: [{ connection: 's', sender: 'm', name: 'Maria' }], accounts: [{ id: 'google', name: 'Google', account: 'maya@example.com' }], decides: false, lastDay: '2027-01-01' }], services: [['telegram', 'Telegram'], ['slack', 'Slack'], ['discord', 'Discord']].map(([id, name]) => ({ id, name, steps: [], tokens: [] })) }
+
+let introduced = true
+function answer(method, url) {
+  const at = url.pathname, id = Object.keys(chats).find(id => at.startsWith('/v1/sessions/' + id + '/'))
+  if (at === '/v1/session') return { userId: 'maya', appAccess: 'x' }
+  if (at === '/v1/capabilities') return { protocols: ['responses'] }
+  if (at === '/v1/host') return { status: 'running' }
+  if (at === '/v1/host/start') return { mainSessionId: main }
+  if (at === '/v1/sessions') return { sessions }
+  if (at === '/v1/topics') return { topics }
+  if (at === '/v1/board') return board
+  if (at === '/v1/board/settings') return { look: '', name: '', shifts: true, introduced, personality: '' }
+  if (at === '/v1/board/reminder') return { due: false }
+  if (at === '/v1/waiting') return { approvals, signIns: [], questions: [] }
+  if (at === '/v1/host/schedules') return { tasks }
+  if (at === '/v1/memory') return { notes }
+  if (at === '/v1/memory/notes') return notes.find(note => note.path === url.searchParams.get('path')) ?? [404, {}]
+  if (at === '/v1/memory/feedback') return { feedback: [] }
+  if (at === '/v1/documents') return { documents, locations }
+  if (at === '/v1/apps') return apps
+  if (at === '/v1/apps/market') return { apps: [], installed: [] }
+  if (at === '/v1/agents') return agents
+  if (at === '/v1/agents/tasks') return { bootId: 'b', revision: 1, tasks: running }
+  if (at === '/v1/connectors') return connectors
+  if (at === '/v1/channels') return channels
+  if (at === '/v1/settings/account') return { kind: 'business' }
+  if (at === '/v1/settings/proactive') return { enabled: true, phase: 'waiting', nextRunAt: now + 3_600_000, nextRunPurpose: 'See whether Priya has answered' }
+  if (at === '/v1/settings/models') return { endpoints: { one: { name: 'My provider', protocol: 'responses', baseUrl: 'https://api.example.com/v1', models: ['large-model', 'small-model'], hasApiKey: true } }, defaultEndpointId: 'one' }
+  if (at === '/v1/pairings') return { code: 'invented-code-for-the-manual', expiresAt: iso(now + 299_000) }
+  if (at === '/v1/host/mcp') return { status: { servers: [] } }
+  if (at.startsWith('/v1/host/extensions')) return []
+  if (id && at.endsWith('/transcript')) return introduced ?  { events: chats[id].events, before: null, throughSeq: seq, queue: [], questions: [], drafts: chats[id].drafts } : { events: [], before: null, throughSeq: 0, queue: [], questions: [], drafts: [] }
+  if (id && at.endsWith('/permissions')) return { mode: 'workspace-write', approval: 'ask' }
+  if (id && at.endsWith('/recall')) return [{ sequence: 1, turn: 1, owner: 'x', result: { notes: [{ path: 'topics/travel/lisbon.md', mode: 'silent', why: 'match' }, { path: 'me/core.md', mode: 'silent', why: 'always' }], always: '[me/core.md] About you', chosen: '[topics/travel/lisbon.md] Lisbon trip' }, read: [{ path: 'people/anna.md', title: 'Anna', how: 'read' }] }]
+  if (id && at.endsWith('/model')) return { selection: { endpointId: 'one', modelId: 'large-model' }, status: 'ready' }
+  return {}
+}
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' }
+const server = http.createServer(async (request, response) => {
+  const url = new URL(request.url, 'http://localhost')
+  if (!url.pathname.startsWith('/v1/')) {
+    const file = path.join(web, path.normalize(url.pathname)), found = path.extname(file) && await fs.readFile(file).catch(() => undefined)
+    response.setHeader('Content-Type', types[found ? path.extname(file) : '.html'] ?? 'application/octet-stream')
+    return response.end(found || await fs.readFile(path.join(web, 'index.html')))
+  }
+  if (url.pathname === '/v1/host/stream') {
+    response.writeHead(200, { 'Content-Type': 'text/event-stream' }); response.flushHeaders()
+    const send = data => response.write('event: host\ndata: ' + JSON.stringify(data) + '\n\n'), cursors = JSON.parse(url.searchParams.get('cursors') ?? '{}')
+    for (const id of Object.keys(chats)) { send({ sessionId: id, type: 'session.cursor', data: { cursor: seq } }); if (cursors[id] !== undefined) send({ sessionId: id, type: 'drafts.state', data: { drafts: chats[id].drafts } }) }
+    return
+  }
+  request.resume()
+  const result = answer(request.method, url), [status, value] = Array.isArray(result) && typeof result[0] === 'number' ? result : [200, result]
+  response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(value))
+})
+
+// ---------- the pictures: where to go, and what to do there first
+const button = (page, name) => page.getByRole('button', { name, exact: typeof name === 'string' }).first()
+const openChats = page => page.locator('.rail-links > button').first().click()
+const shots = {
+  chat: { at: '/chat/' + main, before: openChats },
+  topic: { at: '/chat/' + travel, before: page => button(page, /Topic: Travel/).click() },
+  draft: { at: '/chat/' + draftChat }, rule: { at: '/chat/' + ruleChat }, agents: { at: '/chat/' + agentChat },
+  bell: { at: '/chat/' + main, before: page => button(page, /Waiting for you/).click() },
+  today: { at: '/feed' }, plans: { at: '/goals' }, tasks: { at: '/tasks' }, documents: { at: '/documents' }, apps: { at: '/apps' },
+  memory: { at: '/memory', before: page => button(page, /Lisbon trip/).click() },
+  connections: { at: '/settings/connections' }, 'who-may-do-what': { at: '/settings/channels' }, 'agent-accounts': { at: '/settings/agents' },
+  proactive: { at: '/settings/proactive' }, personality: { at: '/settings/personality' }, look: { at: '/settings/companion' }, models: { at: '/settings/models' },
+  'welcome-look': { at: '/', fresh: true, before: page => button(page, 'Continue').click() },
+  feedback: { at: '/chat/' + main, before: page => page.getByRole('button', { name: 'Give feedback' }).last().click({ force: true }) },
+  'why-this': { at: '/chat/' + main, before: page => page.getByRole('button', { name: 'Why this?' }).last().click({ force: true }) },
+  phone: { at: '/settings/phone', before: async page => { await page.locator('.phone-pairing input').fill('http://my-computer.example.ts.net:8081'); await button(page, 'Create code').click(); await page.locator('.phone-pairing').evaluate(node => node.scrollIntoView()) } },
+  'phone-chat': { at: '/chat/' + main, phone: true },
+}
+;(async () => {
+  await fs.mkdir(out, { recursive: true })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const origin = 'http://127.0.0.1:' + server.address().port
+  const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) }), problems = []
+  try {
+    // One after the other, because a newcomer sees another start page.
+    for (const [name, { at, before, phone, fresh }] of Object.entries(shots)) {
+      if (only && only !== name) continue
+      introduced = !fresh
+      const context = await browser.newContext({ locale: 'en-GB', timezoneId: 'Europe/London', viewport: phone ? { width: 390, height: 780 } : { width: 1200, height: 760 }, deviceScaleFactor: 2, hasTouch: !!phone, reducedMotion: 'reduce' })
+      await context.addInitScript(() => localStorage.setItem('kami.web-account', JSON.stringify({ userId: 'maya', appAccess: 'x' })))
+      await context.route(url => url.origin !== origin, route => route.abort())
+      const page = await context.newPage(); page.setDefaultTimeout(6000)
+      await page.clock.setFixedTime(now)
+      page.on('pageerror', error => problems.push(name + ': ' + error.message))
+      try {
+        await page.goto(origin + at); await page.waitForTimeout(700)
+        await before?.(page); await page.waitForTimeout(450)
+        await page.screenshot({ path: path.join(out, name + '.png') })
+      } catch (error) { problems.push(name + ': ' + error.message.split('\n')[0]); await page.screenshot({ path: path.join(out, name + '.png') }).catch(() => {}) }
+      await context.close()
+    }
+  } finally { await browser.close(); server.closeAllConnections(); server.close() }
+  if (problems.length) { console.error(problems.join('\n')); process.exitCode = 1 } else console.log('Pictures are in ' + out)
+})()

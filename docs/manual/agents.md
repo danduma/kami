@@ -1,0 +1,39 @@
+---
+title: How bigger work gets done
+description: Kami hands work to coding agents, shows what they do and checks the result.
+---
+
+You talk to Kami. The work itself is done by agents: Claude Code, Codex, Antigravity or OpenCode. Kami picks one, tells it what to do, checks what comes back and reports to you. You can go on talking in the meantime.
+
+![Two agents at work in a chat](images/agents.png)
+
+## Follow the work
+
+Each agent appears in the chat where you asked, named after its job: Researcher, App builder, Writer. **Show the work** tells you what it is doing. The button with the number at the top lists everything that is running, in every chat.
+
+- **To change course, tell Kami:** "Look at Porto instead." It passes this on to the agent.
+- **Stop** ends the work.
+- **If an agent has a question**, it appears in the chat and under the bell.
+
+Most work needs one agent. For parts that can be done side by side, an agent can bring in helpers.
+
+## Add an account
+
+Open **Settings → AI → Agents** and press **Add account**.
+
+| Agent | Needs |
+| --- | --- |
+| Claude Code | A Claude subscription |
+| Codex | A ChatGPT subscription |
+| Antigravity | A Google account |
+| OpenCode | An API key, or an account of many other providers |
+
+Kami shows a link to the provider's own sign-in page. It installs the agent and keeps it up to date.
+
+![Two agent accounts with how much of each is used](images/agent-accounts.png)
+
+You can add several accounts, also of the same kind. Kami tries them in the order of their numbers and goes on to the next when one is used up. The arrows change the order. Under **Details** you can note what an account is for, such as "Only for work", and Kami takes that into account.
+
+If you saved an API key for [Kami's model](first-steps.md#give-it-a-model), OpenCode uses it too.
+
+[Everything about agents](../agents.md), for those who want to know exactly.

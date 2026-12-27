@@ -2,6 +2,13 @@
 
 [English README](../README.md) · [简体中文 README](../README.zh-CN.md)
 
+## Manual
+
+[The Kami manual](manual/index.md) shows what Kami does and how to use it. It is also at
+[heykami.com/docs](https://heykami.com/docs/), together with the guides below. When a
+feature changes, change its page too. The pictures come from
+`desktop/scripts/manual-shots.cjs`.
+
 ## User and developer guides
 
 | Guide | Contents |

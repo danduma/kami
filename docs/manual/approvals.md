@@ -1,0 +1,36 @@
+---
+title: What Kami asks you first
+description: Which actions wait for your button, where requests appear and what the lock does not cover.
+---
+
+Kami reads, searches, prepares and tidies up by itself. **What can't be undone and could do harm waits until you press a button.** This is not a promise by the AI. The program around it holds the request back, and nothing the AI writes can approve it.
+
+![The bell with two requests waiting](images/bell.png)
+
+| Waits for you | Goes ahead, if the account allows changes |
+| --- | --- |
+| Sending an email or a message | Writing a draft |
+| Inviting people, publishing, paying | Adding labels, archiving |
+| Deleting something in an account | Editing something that keeps its earlier version |
+| Deleting an app with what is in it | Undoing the last change to an app |
+
+New accounts can only be read. You decide [how far Kami may go](../connections.md#access) for each one.
+
+## Answer a request
+
+A request appears in the chat where the work began and under the **bell**, on all your devices. The card shows exactly what will happen, and the button does exactly that. You don't have to answer at once. A request waits for days if it has to, also when Kami restarts.
+
+If Kami can't tell whether an approved change went through, it says so and doesn't try again by itself.
+
+## What this does not cover
+
+The lock works for everything that goes through Kami's connections. In these cases Kami is only *told* to ask first:
+
+- buttons on websites where you signed in with Kami's browser
+- commands that use a sign-in you put on Kami's computer
+- a token for which you turned on **Share with command-line tools**
+- files on Kami's own computer, for which a chat has [its own setting](chats.md#chat-options)
+
+## In a team
+
+In a business account you can let other people approve things: "Bob can fully control accounting." [How this works](business.md#say-who-may-do-what)

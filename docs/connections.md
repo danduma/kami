@@ -5,6 +5,8 @@ Connections give Kami access to your accounts on other services. Add them under
 can use the service's API within the access you set. IMAP and POP3 mail can only be
 read.
 
+![The Connections page with Google and Stripe connected](manual/images/connections.png)
+
 ## Services
 
 | Service | Connect with | Kept searchable |
@@ -90,7 +92,7 @@ asks you to allow changes, and Kami still asks before what can't be undone.
 
 For Google and Microsoft 365 you tick what Kami may use: mail, calendar, files. Kami asks the
 service only for those. A Connect card ticks what the task needs, and you can tick
-more. Under **Settings → Connections** you can change this at any time:
+more. Under **Settings → Accounts → Connections** you can change this at any time:
 
 - **Add a part**: tick it and press **Allow**. Kami keeps using the others until you have signed in.
 - **Remove a part**: untick it. Kami stops using it at once and deletes its searchable
@@ -99,8 +101,7 @@ more. Under **Settings → Connections** you can change this at any time:
 - To remove the last part, remove the connection.
 
 If you leave out a part on the service's own page, or take it back there later,
-the rest keeps working and Settings shows what is missing. Connections from before
-this choice existed keep everything they had.
+the rest keeps working and Settings shows what is missing.
 
 The same setting covers the tools of a service connected through the browser or
 an MCP server. Kami treats every tool as a change unless the service marks it as
