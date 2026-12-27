@@ -1,5 +1,7 @@
 import { AccountsContext } from './Accounts'
-import { ChatComposer, DraftAttachments, AttachmentToolbarSheet, composerStyles } from './ChatComposer'
+import { ChatComposer, ChatRouteState, DraftAttachments, AttachmentToolbarSheet, composerStyles, RouteQuestionCards } from './ChatComposer'
+import { chatHarness, routeName } from '../../frontend/src/agents/routes'
+import { useRoutes } from '../../frontend/src/agents/useRoutes'
 import { MentionList, useMentions } from './MentionList'
 import { ChatEnd, nearEnd } from './topics/chatEnd'
 import { DraftTags } from './topics/DraftTags'
@@ -118,6 +120,9 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
   const [modelSettings, setModelSettings] = useState<ModelSettings>()
   const defaultModel = modelSettings?.endpoints[modelSettings.defaultEndpointId]?.models[0] ?? ''
   const effort = activeEffort(modelSettings, selectedModel ?? (defaultModel ? { endpointId: modelSettings!.defaultEndpointId, modelId: defaultModel } : undefined))
+  // A chat that a coding agent answers shows that agent in place of Kami's model.
+  const routes = useRoutes(id ?? '', Boolean(id)).view, harness = id ? chatHarness(routes) : undefined
+  const harnessName = harness && routes ? routeName(routes.options, harness, t) : ''
   const [permission, setPermission] = useState<{ id: string; mode: PermissionMode }>()
   const [overlay, show] = useState<Overlay>('')
   const [sendingTo, setSendingTo] = useState<ReadonlySet<string>>(new Set())
@@ -283,6 +288,8 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
       pending={pending?.session === id ? pending : undefined} sending={sending} onActivityChange={reportActivity}
       renderComposer={({ fresh, generation, cancel, questionButton }) => <View style={composerStyles.shell}>
         {questionButton}
+        {!!id && <RouteQuestionCards chat={id} />}
+        {!!id && <ChatRouteState chat={id} />}
         <DraftAttachments items={attachments} remove={id => setAttachments(previous => previous.filter(entry => entry.id !== id))} />
         {id === api.mainSessionId && fresh && <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 24, marginBottom: 10 }}>
           <Pressable onPress={openModelSettings}><Text style={[s.caption, { color: accent }]}>{t('配置模型')}</Text></Pressable>
@@ -323,7 +330,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
         <ChatMenu onImprove={() => { setNotice(''); show('improve') }} onFiles={() => show('files')} onModel={() => show('model')} onPermission={() => {
           const mode = livePermission()
           if (mode) { setPermission({ id, mode }); show('permission') }
-        }} choices={id ? () => ({ model: (selectedModel?.modelId || defaultModel || t('选择模型')) + (effort ? ' · ' + t(effortNames[effort]) : ''),
+        }} choices={id ? () => ({ model: harnessName || (selectedModel?.modelId || defaultModel || t('选择模型')) + (effort ? ' · ' + t(effortNames[effort]) : ''),
           permission: livePermission() ? t(permissionNames[livePermission()!]) : '', permissionDisabled: !isIdle() || sending || !livePermission() }) : undefined} />
       </View>
     </View>
@@ -340,7 +347,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
       <Button primary={modelRequired !== 'selection'} label={t('打开模型设置')} onPress={() => afterClose(() => { setModelRequired(undefined); openModelSettings() })} />
     </SheetScroll>}</Sheet>}
     {overlay === 'files' && <HostFilesSheet api={api} close={() => show('')} />}
-    {overlay === 'model' && <ModelSheet api={api} choice={selectedModel} choose={choose} close={() => show('')} settingsOpen={openModelSettings} />}
+    {overlay === 'model' && <ModelSheet api={api} chat={id} choice={selectedModel} choose={choose} close={() => show('')} settingsOpen={openModelSettings} />}
     {overlay === 'tools' && <AttachmentToolbarSheet close={() => show('')} photos={photos} images={() => {
       try { if (readLibrary('image').length) show('image'); else void photos() }
       catch { setNotice('无法读取本地图片。'); show('') }

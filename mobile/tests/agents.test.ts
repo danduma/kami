@@ -159,7 +159,7 @@ test('every text of the phone’s agent screens is there in all nine languages',
   assert.ok(keys.size > 40, 'the screens were read')
   assert.equal(locale.languages.length, 9)
   // Names and words that are the same in some languages.
-  const same = new Set(['Agents', 'API key', 'Version', 'Name', 'Details', 'Log', 'Stop'])
+  const same = new Set(['Agents', 'API key', 'Version', 'Name', 'Details', 'Log', 'Stop', 'Effort'])
   for (const { id } of locale.languages) for (const key of keys) {
     const text = translateMobile(id, key)
     assert.ok(text.trim())

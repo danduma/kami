@@ -1,10 +1,14 @@
-import type { ComponentRef, ReactNode, Ref } from 'react'
+import { useState, type ComponentRef, type ReactNode, type Ref } from 'react'
 import { Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
 import { FileText, ImagePlus, Images, X } from 'lucide-react-native'
+import type { ChatQuestion, Route } from '../../frontend/src/api/routeCalls'
+import { chatRouteState, defaultModel, healthText, nativeRoute, optionFor, routeOf, waitingText } from '../../frontend/src/agents/routes'
+import { useRoutes } from '../../frontend/src/agents/useRoutes'
+import { Choice } from './extensions/Choice'
 import { FileIcon } from './FileIcon'
 import type { LibraryEntry } from './library'
 import { useLocale } from './locale'
-import { accent, edge, glass, IconButton, ink, muted, Panel, s, Sheet, SheetScroll, TintIcon } from './ui'
+import { accent, Button, edge, glass, Hint, IconButton, ink, muted, Panel, s, Sheet, SheetScroll, TintIcon } from './ui'
 import { SideScroll } from './WorkspaceGestures'
 
 type Props = TextInputProps & { inputRef?: Ref<ComponentRef<typeof TextInput>>; children: ReactNode }
@@ -46,6 +50,73 @@ export function AttachmentToolbarSheet({ close, photos, images, files }: { close
       </Pressable>)}
     </Panel>
   </SheetScroll>}</Sheet>
+}
+
+/** Chooses the harness of one chat: Kami's own, Kami's automatic choice or a coding agent's account. */
+export function ChatRouteChoice({ chat }: { chat: string }) {
+  const { t, language } = useLocale(), { manager, view } = useRoutes(chat)
+  const [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const clis = view?.options.filter(option => option.engine === 'cli') ?? []
+  if (!manager || !view?.chat || !clis.length) return null
+  const preferred = view.chat.preferred, chosen = optionFor(view.options, preferred)
+  const model = chosen?.models?.find(item => item.id === preferred.model)
+  async function choose(route: Route) {
+    setBusy(true); setError('')
+    try { await manager!.saveChat(chat, route) }
+    catch { setError(t('Could not switch the harness. Try again.')) }
+    finally { setBusy(false) }
+  }
+  return <View style={{ gap: 10 }}>
+    <Choice label="Harness" value={preferred.engine === 'auto' ? 'auto' : chosen?.engine === 'cli' ? chosen.id : 'native'} disabled={busy} onChange={value => {
+      const option = clis.find(item => item.id === value)
+      void choose(value === 'auto' ? { engine: 'auto' } : option ? routeOf(option) : nativeRoute)
+    }} options={[{ value: 'native', label: 'Kami, with the chat’s model' }, { value: 'auto', label: 'Automatic' },
+      ...clis.map(option => ({ value: option.id, label: option.label + (option.health === 'ready' ? '' : ' · ' + healthText(option, t, language)) }))]} />
+    {chosen?.engine === 'cli' && !!chosen.models?.length && <Choice label="Model" value={preferred.model ?? ''} disabled={busy} onChange={value => { void choose(routeOf(chosen, value)) }}
+      options={[{ value: '', label: t('Default ({name})', { name: defaultModel(chosen)?.name || defaultModel(chosen)?.id || '' }) }, ...chosen.models.map(item => ({ value: item.id, label: item.name || item.id }))]} />}
+    {chosen?.engine === 'cli' && !!model?.efforts?.length && <Choice label="Effort" value={preferred.effort ?? ''} disabled={busy} onChange={value => { void choose(routeOf(chosen, model.id, value)) }}
+      options={[{ value: '', label: 'Default' }, ...model.efforts.map(effort => ({ value: effort, label: effort }))]} />}
+    <Hint error>{error}</Hint>
+  </View>
+}
+
+/** What answered the chat if it moved, a switch that waits for the running turn, and a chat that no harness can answer. */
+export function ChatRouteState({ chat }: { chat: string }) {
+  const { t, language } = useLocale(), { view, waiting } = useRoutes(chat), state = chatRouteState(view, t)
+  if (!state || !state.pending && !state.moved && !waiting) return null
+  return <View accessibilityLiveRegion="polite" style={{ gap: 2, paddingHorizontal: 10 }}>
+    {state.moved && <Text style={s.meta}>{t('Answered by {name}', { name: state.active })} · {state.reason}</Text>}
+    {!!state.pending && <Text style={s.meta}>{t('Switches to {name} after this turn', { name: state.pending })}</Text>}
+    {waiting && <Text style={s.meta}>{waitingText(waiting, t, language)}</Text>}
+  </View>
+}
+
+/** Questions that a chat's harness asks the owner. */
+export function RouteQuestionCards({ chat }: { chat: string }) {
+  const { view } = useRoutes(chat), questions = view?.chat?.questions ?? []
+  return <>{questions.map(question => <RouteQuestionCard key={question.id} chat={chat} question={question} />)}</>
+}
+
+function RouteQuestionCard({ chat, question }: { chat: string; question: ChatQuestion }) {
+  const { t } = useLocale(), { manager } = useRoutes(chat)
+  const [text, setText] = useState(''), [sending, setSending] = useState(false), [error, setError] = useState('')
+  async function answer(value: string) {
+    if (!value.trim() || sending || !manager) return
+    setSending(true); setError('')
+    try { await manager.answer(chat, question.id, value.trim()) }
+    catch { setError(t('The answer could not be sent. Try again.')); setSending(false) }
+  }
+  return <Panel style={{ gap: 8, padding: 12 }}>
+    <Text style={[s.body, { fontWeight: '600' }]}>{question.title}</Text>
+    {!!question.options?.length && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{question.options.map(option =>
+      <Button key={option} label={option} disabled={sending} onPress={() => { void answer(option) }} />)}</View>}
+    <View style={[s.row, { gap: 6 }]}>
+      <TextInput accessibilityLabel={t('Your answer')} placeholder={t('Your answer')} placeholderTextColor={muted} value={text} editable={!sending} maxLength={2000}
+        onChangeText={setText} onSubmitEditing={() => { void answer(text) }} style={[s.field, { flex: 1 }]} />
+      <Button label={t('Send')} disabled={sending || !text.trim()} onPress={() => { void answer(text) }} />
+    </View>
+    <Hint error>{error}</Hint>
+  </Panel>
 }
 
 export const composerStyles = StyleSheet.create({

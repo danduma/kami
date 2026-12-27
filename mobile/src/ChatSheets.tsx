@@ -1,6 +1,9 @@
 import { activeEffort, effortNames, efforts, type ReasoningEffort } from '../../frontend/src/settings/effort'
 import { modelProtocol, protocolNames } from '../../frontend/src/settings/modelProtocol'
 import { useLocale } from './locale'
+import { chatHarness } from '../../frontend/src/agents/routes'
+import { useRoutes } from '../../frontend/src/agents/useRoutes'
+import { ChatRouteChoice } from './ChatComposer'
 import { useEffect, useState } from 'react'
 import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Check, Plus, Share2, Trash2 } from 'lucide-react-native'
@@ -10,10 +13,12 @@ import { FileIcon } from './FileIcon'
 import { deleteLibrarySelection, formatSize, pickFiles, pickPhotos, readLibrary, shareLibrarySelection, subscribeLibrary, type Kind, type LibraryEntry } from './library'
 import { accent, Button, Field, edge, glass, Hint, IconButton, ink, muted, Panel, s, Sheet, SheetScroll, wash } from './ui'
 
-export function ModelSheet({ api, choice, close, choose, settingsOpen }: {
-  api: Controller; choice?: ModelSelection | null; close: () => void; choose: (choice: ModelSelection) => Promise<void>; settingsOpen: () => void
+export function ModelSheet({ api, chat, choice, close, choose, settingsOpen }: {
+  api: Controller; chat?: string; choice?: ModelSelection | null; close: () => void; choose: (choice: ModelSelection) => Promise<void>; settingsOpen: () => void
 }) {
   const { t } = useLocale()
+  // Kami's models do not matter to a chat that a coding agent answers.
+  const harness = Boolean(chat && chatHarness(useRoutes(chat, Boolean(chat)).view))
   const [data, setData] = useState<ModelSettings>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -30,13 +35,14 @@ export function ModelSheet({ api, choice, close, choose, settingsOpen }: {
     finally { setBusy(false) }
   }
   return <Sheet title={t('选择模型')} onClose={close}>{afterClose => <SheetScroll>
-    {effort && <View style={{ gap: 6 }}><Text style={s.caption}>{t('Effort')}</Text><View style={[s.row, { gap: 6 }]}>
+    {!!chat && <ChatRouteChoice chat={chat} />}
+    {!harness && effort && <View style={{ gap: 6 }}><Text style={s.caption}>{t('Effort')}</Text><View style={[s.row, { gap: 6 }]}>
       {efforts.map(value => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: value === effort }} disabled={busy} onPress={() => { void setEffort(value) }}
         style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: value === effort ? wash : glass }}>
         <Text numberOfLines={2} style={[s.meta, { textAlign: 'center', color: value === effort ? accent : ink }]}>{t(effortNames[value])}</Text></Pressable>)}
     </View></View>}
-    {data && !Object.keys(data.endpoints).length && <Hint>{t('请先添加端点并设置默认模型。')}</Hint>}
-    {Object.entries(data?.endpoints ?? {}).map(([endpointId, endpoint]) => <View key={endpointId} style={{ gap: 6 }}>
+    {!harness && data && !Object.keys(data.endpoints).length && <Hint>{t('请先添加端点并设置默认模型。')}</Hint>}
+    {!harness && Object.entries(data?.endpoints ?? {}).map(([endpointId, endpoint]) => <View key={endpointId} style={{ gap: 6 }}>
       <Text style={s.caption}>{endpoint.name} · {protocolNames[modelProtocol(endpoint.protocol)]}</Text>
       {endpoint.models.map(modelId => {
         const active = endpointId === selected.endpointId && modelId === selected.modelId

@@ -13,6 +13,7 @@ import { Fact, TextAction, Toolbar, x } from '../extensions/shared'
 import { useLocale } from '../locale'
 import { Logo } from '../Logo'
 import { accent, Button, danger, Field, Hint, ink, muted, Panel, s, SheetScroll, wash } from '../ui'
+import { ChatHarness } from './Routes'
 import { SignInSteps } from './SignInSteps'
 
 /** What the bell or a return from the browser leads to. It is a new object each time. */
@@ -59,6 +60,7 @@ export function Agents({ focus }: { focus?: AgentsFocus }) {
       </View>
     })}
     {own.length > 0 && <Button primary label={t('Add account')} onPress={() => setStep(addStep(manager))}><Plus size={18} color="#fff" /></Button>}
+    <ChatHarness />
   </SheetScroll>
 }
 

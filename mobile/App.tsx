@@ -54,6 +54,7 @@ import { AgentsManager } from '../frontend/src/agents/AgentsManager'
 import { AgentsContext } from '../frontend/src/agents/useAgents'
 import { WaitingList, type WaitingItem } from '../frontend/src/agents/waiting'
 import { agentCalls } from '../frontend/src/api/agentCalls'
+import { routeCalls } from '../frontend/src/api/routeCalls'
 import { useStable } from '../frontend/src/useStable'
 import type { AgentsFocus } from './src/agents/Agents'
 import { Bell, BellContext } from './src/agents/Bell'
@@ -370,7 +371,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   const [memory] = useState(() => new MemoryManager(memoryApi((path, options) => api.request(path, options)))), [memoryOpen, setMemoryOpen] = useState(false)
   useEffect(() => topics.start(transcriptCache), [topics, transcriptCache])
   const anyUnread = useSyncExternalStore(topics.subscribe, topics.anyUnread)
-  const [agents] = useState(() => new AgentsManager(agentCalls(sender(api)), () => AppState.currentState === 'active'))
+  const [agents] = useState(() => new AgentsManager(agentCalls(sender(api)), () => AppState.currentState === 'active', routeCalls(sender(api))))
   const [waiting] = useState(() => new WaitingList(() => api.waiting()))
   useEffect(() => agents.start(), [agents])
   useEffect(() => waiting.follow(transcriptCache), [waiting, transcriptCache])
