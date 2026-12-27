@@ -5,7 +5,7 @@ description: Kami is an assistant that remembers, prepares things and asks befor
 
 Kami is an assistant that lives on your own computer. You talk to it as you would to a person who works for you. It remembers what you tell it, keeps an eye on what matters to you, and gets work done. Before anything that can't be undone, it asks.
 
-![A chat with Kami about the week, with topics listed on the left](images/chat.png)
+![A chat with Kami about the week](images/chat.png)
 
 ## Things to ask for
 

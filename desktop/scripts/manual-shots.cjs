@@ -142,11 +142,12 @@ const server = http.createServer(async (request, response) => {
   response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(value))
 })
 
-// ---------- the pictures: where to go, and what to do there first
+// ---------- the pictures: where to go, and what to do there first. Each is taken twice: NAME.png, and NAME-phone.png,
+// which the website shows on small screens. `phone: true` means only on a phone.
 const button = (page, name) => page.getByRole('button', { name, exact: typeof name === 'string' }).first()
 const openChats = page => page.locator('.rail-links > button').first().click()
 const shots = {
-  chat: { at: '/chat/' + main, before: openChats },
+  chat: { at: '/chat/' + main, before: (page, small) => small || openChats(page) },
   topic: { at: '/chat/' + travel, before: page => button(page, /Topic: Travel/).click() },
   draft: { at: '/chat/' + draftChat }, rule: { at: '/chat/' + ruleChat }, agents: { at: '/chat/' + agentChat },
   bell: { at: '/chat/' + main, before: page => button(page, /Waiting for you/).click() },
@@ -167,7 +168,8 @@ const shots = {
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) }), problems = []
   try {
     // One after the other, because a newcomer sees another start page.
-    for (const [name, { at, before, phone, fresh }] of Object.entries(shots)) {
+    const all = Object.entries(shots).flatMap(([name, shot]) => shot.phone ? [[name, shot]] : [[name, shot], [name + '-phone', { ...shot, phone: true }]])
+    for (const [name, { at, before, phone, fresh }] of all) {
       if (only && only !== name) continue
       introduced = !fresh
       const context = await browser.newContext({ locale: 'en-GB', timezoneId: 'Europe/London', viewport: phone ? { width: 390, height: 780 } : { width: 1200, height: 760 }, deviceScaleFactor: 2, hasTouch: !!phone, reducedMotion: 'reduce' })
@@ -178,7 +180,7 @@ const shots = {
       page.on('pageerror', error => problems.push(name + ': ' + error.message))
       try {
         await page.goto(origin + at); await page.waitForTimeout(700)
-        await before?.(page); await page.waitForTimeout(450)
+        await before?.(page, phone); await page.waitForTimeout(450)
         await page.screenshot({ path: path.join(out, name + '.png') })
       } catch (error) { problems.push(name + ': ' + error.message.split('\n')[0]); await page.screenshot({ path: path.join(out, name + '.png') }).catch(() => {}) }
       await context.close()
