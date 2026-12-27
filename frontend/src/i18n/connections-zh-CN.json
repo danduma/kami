@@ -163,5 +163,7 @@
   "Plugin updated.": "插件已更新。",
   "Plugin uninstalled.": "插件已卸载。",
   "Install {name}": "安装 {name}",
-  "Details of {name}": "{name} 的详细信息"
+  "Details of {name}": "{name} 的详细信息",
+  "Check the addresses. One of them is not a mail address.": "请检查地址。其中一个不是邮箱地址。",
+  "This could not be saved or sent. Try again.": "无法保存或发送，请重试。"
 }

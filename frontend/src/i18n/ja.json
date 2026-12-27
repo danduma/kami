@@ -1868,5 +1868,7 @@
   "Plugin installed.": "プラグインをインストールしました。",
   "Plugin updated.": "プラグインを更新しました。",
   "Plugin uninstalled.": "プラグインをアンインストールしました。",
-  "Install {name}": "{name} をインストール"
+  "Install {name}": "{name} をインストール",
+  "Check the addresses. One of them is not a mail address.": "宛先を確認してください。メールアドレスではないものがあります。",
+  "This could not be saved or sent. Try again.": "保存または送信できませんでした。もう一度お試しください。"
 }

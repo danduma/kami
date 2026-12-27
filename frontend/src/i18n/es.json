@@ -1868,5 +1868,7 @@
   "Plugin installed.": "Plugin instalado.",
   "Plugin updated.": "Plugin actualizado.",
   "Plugin uninstalled.": "Plugin desinstalado.",
-  "Install {name}": "Instalar {name}"
+  "Install {name}": "Instalar {name}",
+  "Check the addresses. One of them is not a mail address.": "Revisa las direcciones. Una de ellas no es una dirección de correo.",
+  "This could not be saved or sent. Try again.": "No se pudo guardar ni enviar. Inténtalo de nuevo."
 }

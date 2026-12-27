@@ -4,85 +4,232 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net/mail"
 	"net/url"
 	"path"
+	"strings"
 
 	"kami/internal/approvals"
 	"kami/internal/cards"
 )
 
-// gmailSend is a held call that sends a mail through Gmail.
-type gmailSend struct {
-	held heldRequest
-	body map[string]json.RawMessage
-	mail []byte
+// heldDraft is a held call that sends a message: what the owner sees of it, and how
+// their text gets into its body.
+type heldDraft struct {
+	held  heldRequest
+	draft cards.Draft
+	write func(cards.DraftText) (body any, err error)
 }
 
-// readGmailSend reports false for every call with something that a draft card would
-// not show. Such a call keeps the ordinary card with the exact request.
-func readGmailSend(r approvals.Request) (gmailSend, bool) {
-	var s gmailSend
-	if r.Kind != requestKind || json.Unmarshal(r.Payload, &s.held) != nil {
-		return s, false
+// draftForms are the calls that send a message. Each reports false for a call with
+// something that a draft card would not show. Such a call keeps the ordinary card with
+// the exact request.
+var draftForms = []struct {
+	host, path string
+	read       func(d *heldDraft, body json.RawMessage) bool
+}{
+	{"gmail.googleapis.com", "/gmail/v1/users/*/messages/send", readGmailSend},
+	{"graph.microsoft.com", "/v1.0/me/sendMail", readOutlookSend},
+	{"graph.microsoft.com", "/v1.0/me/messages/*/reply", readOutlookReply},
+	{"slack.com", "/api/chat.postMessage", readSlackPost},
+}
+
+func readDraft(r approvals.Request) (heldDraft, bool) {
+	var d heldDraft
+	if r.Kind != requestKind || json.Unmarshal(r.Payload, &d.held) != nil {
+		return d, false
 	}
-	in := s.held.Request
+	in := d.held.Request
 	address, err := url.Parse(in.URL)
-	if err != nil || in.Method != "POST" || address.Host != "gmail.googleapis.com" || address.RawQuery != "" || len(in.Query) > 0 {
-		return s, false
+	if err != nil || in.Method != "POST" || address.RawQuery != "" || len(in.Query) > 0 {
+		return d, false
 	}
-	if ok, _ := path.Match("/gmail/v1/users/*/messages/send", address.Path); !ok || json.Unmarshal(in.Body, &s.body) != nil {
-		return s, false
-	}
-	// The thread is where the mail is filed. It changes nothing for who gets it.
-	for name := range s.body {
-		if name != "raw" && name != "threadId" {
-			return s, false
+	for _, form := range draftForms {
+		if ok, _ := path.Match(form.path, address.Path); ok && address.Host == form.host {
+			d.draft.Account = d.held.Account
+			if !form.read(&d, in.Body) {
+				return d, false
+			}
+			d.draft.ID, d.draft.Hash = r.ID, r.Hash
+			return d, true
 		}
 	}
-	var raw string
-	if json.Unmarshal(s.body["raw"], &raw) != nil {
-		return s, false
-	}
-	s.mail, err = decodeMail(raw)
-	return s, err == nil
+	return d, false
 }
 
-// WaitingDraft returns the mail that a request sends when it is allowed, if a draft
-// card can show all of it. r needs its Payload.
-func WaitingDraft(r approvals.Request) (cards.Draft, bool) {
-	call, ok := readGmailSend(r)
-	if !ok {
-		return cards.Draft{}, false
+func readGmailSend(d *heldDraft, data json.RawMessage) bool {
+	var body struct {
+		Raw string `json:"raw"`
+		// The thread is where the mail is filed. It changes nothing for who gets it.
+		Thread string `json:"threadId,omitempty"`
 	}
-	draft, ok := cards.ReadMail(call.mail)
-	if !ok {
-		return cards.Draft{}, false
+	if strict(data, &body) != nil {
+		return false
 	}
-	draft.ID, draft.Hash = r.ID, r.Hash
+	raw, err := decodeMail(body.Raw)
+	if err != nil {
+		return false
+	}
+	draft, ok := cards.ReadMail(raw)
 	if draft.Account == "" {
-		draft.Account = call.held.Account
+		draft.Account = d.draft.Account
 	}
-	return draft, true
+	d.draft = draft
+	d.write = func(text cards.DraftText) (any, error) {
+		edited, err := cards.EditMail(raw, text)
+		body.Raw = base64.URLEncoding.EncodeToString(edited)
+		return body, err
+	}
+	return ok
 }
 
-// editHeld writes the text that the owner sends into a held mail.
+type graphRecipient struct {
+	Address struct {
+		Address string `json:"address"`
+		Name    string `json:"name,omitempty"`
+	} `json:"emailAddress"`
+}
+
+type graphBody struct {
+	Type    string `json:"contentType,omitempty"`
+	Content string `json:"content"`
+}
+
+type graphMail struct {
+	Subject     string            `json:"subject,omitempty"`
+	Body        *graphBody        `json:"body,omitempty"`
+	To          []graphRecipient  `json:"toRecipients,omitempty"`
+	Cc          []graphRecipient  `json:"ccRecipients,omitempty"`
+	Bcc         []graphRecipient  `json:"bccRecipients,omitempty"`
+	Attachments []json.RawMessage `json:"attachments,omitempty"`
+}
+
+func graphRead(list []graphRecipient) string {
+	out := make([]*mail.Address, len(list))
+	for i, r := range list {
+		out[i] = &mail.Address{Name: r.Address.Name, Address: r.Address.Address}
+	}
+	return cards.Readable(out)
+}
+
+// show puts a mail into a draft. It reports false for a mail without a recipient or
+// with a file that has no name.
+func (m graphMail) show(d *cards.Draft) bool {
+	d.To, d.Cc, d.Bcc, d.Subject = graphRead(m.To), graphRead(m.Cc), graphRead(m.Bcc), m.Subject
+	for _, data := range m.Attachments {
+		var file struct {
+			Name string `json:"name"`
+		}
+		if json.Unmarshal(data, &file) != nil || file.Name == "" {
+			return false
+		}
+		d.Attachments = append(d.Attachments, file.Name)
+	}
+	return len(m.To) > 0
+}
+
+func (m *graphMail) edit(text cards.DraftText) error {
+	m.Subject = strings.Join(strings.Fields(text.Subject), " ")
+	for _, field := range []struct {
+		name, value string
+		into        *[]graphRecipient
+	}{{"To", text.To, &m.To}, {"Cc", text.Cc, &m.Cc}, {"Bcc", text.Bcc, &m.Bcc}} {
+		*field.into = nil
+		if strings.TrimSpace(field.value) == "" && field.name != "To" {
+			continue
+		}
+		list, err := cards.Recipients(field.name, field.value)
+		if err != nil {
+			return err
+		}
+		for _, address := range list {
+			var r graphRecipient
+			r.Address.Address, r.Address.Name = address.Address, address.Name
+			*field.into = append(*field.into, r)
+		}
+	}
+	return nil
+}
+
+func readOutlookSend(d *heldDraft, data json.RawMessage) bool {
+	var body struct {
+		Message graphMail `json:"message"`
+		Save    *bool     `json:"saveToSentItems,omitempty"`
+	}
+	if strict(data, &body) != nil || body.Message.Body == nil || !strings.EqualFold(body.Message.Body.Type, "text") || !body.Message.show(&d.draft) {
+		return false
+	}
+	d.draft.Body = body.Message.Body.Content
+	d.write = func(text cards.DraftText) (any, error) {
+		body.Message.Body.Content = text.Body
+		return body, body.Message.edit(text)
+	}
+	return true
+}
+
+// readOutlookReply reads an answer that names its recipients. Without them only
+// Outlook knows who gets it, so it stays an ordinary request.
+func readOutlookReply(d *heldDraft, data json.RawMessage) bool {
+	var body struct {
+		Message graphMail `json:"message"`
+		Comment string    `json:"comment"`
+	}
+	if strict(data, &body) != nil || body.Message.Body != nil || !body.Message.show(&d.draft) {
+		return false
+	}
+	d.draft.Body = body.Comment
+	d.write = func(text cards.DraftText) (any, error) {
+		body.Comment = text.Body
+		return body, body.Message.edit(text)
+	}
+	return true
+}
+
+func readSlackPost(d *heldDraft, data json.RawMessage) bool {
+	var body struct {
+		Channel string `json:"channel"`
+		Text    string `json:"text"`
+		Thread  string `json:"thread_ts,omitempty"`
+	}
+	if strict(data, &body) != nil || body.Channel == "" || body.Text == "" {
+		return false
+	}
+	d.draft.To, d.draft.Body, d.draft.Fixed = body.Channel, body.Text, []string{"to"}
+	d.write = func(text cards.DraftText) (any, error) {
+		body.Text = text.Body
+		return body, nil
+	}
+	return true
+}
+
+// WaitingDraft returns the message that a request sends when it is allowed, if a
+// draft card can show all of it. r needs its Payload.
+func WaitingDraft(r approvals.Request) (cards.Draft, bool) {
+	d, ok := readDraft(r)
+	if !ok {
+		return cards.Draft{}, false
+	}
+	if len(d.draft.Fixed) > 0 {
+		d.draft.Reason = r.Reason
+	}
+	return d.draft, true
+}
+
+// editHeld writes the text that the owner sends into a held message.
 func editHeld(r approvals.Request, text cards.DraftText) (approvals.Card, error) {
-	if _, ok := WaitingDraft(r); !ok {
+	d, ok := readDraft(r)
+	if !ok || strings.TrimSpace(text.Body) == "" && d.draft.Fixed != nil {
 		return approvals.Card{}, fmt.Errorf("%w: this change is not a draft", approvals.ErrInvalid)
 	}
-	call, _ := readGmailSend(r)
-	mail, err := cards.EditMail(call.mail, text)
+	body, err := d.write(text)
 	if err != nil {
 		return approvals.Card{}, err
 	}
-	if call.body["raw"], err = json.Marshal(base64.URLEncoding.EncodeToString(mail)); err != nil {
-		return approvals.Card{}, err
-	}
-	if call.held.Request.Body, err = json.Marshal(call.body); err != nil {
+	if d.held.Request.Body, err = json.Marshal(body); err != nil {
 		return approvals.Card{}, err
 	}
 	card := r.Card
-	card.Detail = requestDetail(apiArgs{}, call.held.Request)
-	card.Payload, err = json.Marshal(call.held)
+	card.Detail = requestDetail(apiArgs{}, d.held.Request)
+	card.Payload, err = json.Marshal(d.held)
 	return card, err
 }

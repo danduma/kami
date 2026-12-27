@@ -76,6 +76,10 @@ async function main() {
       return connectFlow
     }
     if (at === '/v1/connectors') return { services: [google], redirect: '', connections }
+    if (at === '/v1/approvals/request-1/draft') {
+      drafts = [{ ...drafts[0], ...body.draft, hash: drafts[0].hash + '+' }]; tell('drafts.state', { drafts })
+      return {}
+    }
     if (at === '/v1/approvals/request-1') {
       if (body.hash !== drafts[0]?.hash) return [409, { error: 'request_changed' }]
       drafts = []; tell('drafts.state', { drafts }); return { state: 'allowed' }
@@ -242,11 +246,21 @@ createRoot(document.getElementById('root')).render(<Journey/>);`)
 
     // Send approves the text on the screen; a version that changed meanwhile is not sent.
     const mail = card('Ready to send')
-    await mail.getByLabel('Message', { exact: true }).fill('See you at 10.')
-    drafts = [{ ...drafts[0], hash: 'h2' }]
+    await mail.getByText('See you at 9.').waitFor()
+    assert.equal(await mail.getByRole('textbox').count(), 0)
+    await button(mail, 'Edit').click()
+    if (shots) await mail.screenshot({ path: path.join(shots, 'draft-editing.png') })
+    await mail.getByLabel('Message', { exact: true }).fill('Never mind'); await button(mail, 'Cancel').click()
+    await mail.getByText('See you at 9.').waitFor()
+    // Save keeps it on the Host, and it still waits.
+    await button(mail, 'Edit').click(); await mail.getByLabel('Message', { exact: true }).fill('See you at 9.30.'); await button(mail, 'Save').click()
+    await mail.getByText('See you at 9.30.').waitFor(); await settled(async () => await mail.getByRole('textbox').count() === 0); assert.equal(drafts[0].body, 'See you at 9.30.')
+    await button(mail, 'Edit').click(); await mail.getByLabel('Message', { exact: true }).fill('See you at 10.')
+    drafts = [{ ...drafts[0], body: 'See you at 9.', hash: 'h2' }]
     await button(mail, /^Send$/).click(); await mail.getByRole('alert').waitFor()
     tell('drafts.state', { drafts })
-    await settled(async () => await mail.getByLabel('Message', { exact: true }).inputValue() === 'See you at 9.')
+    await mail.getByText('See you at 9.', { exact: true }).waitFor()
+    await button(mail, 'Edit').click()
     await mail.getByLabel('Message', { exact: true }).fill('See you at 11.')
     await button(mail, /^Send$/).click(); await settled(() => drafts.length === 0)
     assert.deepEqual(calls.at(-1), { method: 'POST', path: '/v1/approvals/request-1', from: null, body: { allow: true, hash: 'h2', draft: { to: 'ana@example.com', subject: 'Friday', body: 'See you at 11.' } } })

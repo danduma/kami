@@ -10,7 +10,7 @@ import type { ModelEndpoint, ModelSelection, ModelSettings, ProviderPage, Provid
 import type { Answer, FileRef } from '../../frontend/src/chat/transcript'
 import type { WaitingPage } from '../../frontend/src/agents/waiting'
 import { approvalAnswer, type SavedApproval } from '../../frontend/src/chat/cards/approval'
-import { draftAnswer, type DraftText, type SavedDraft } from '../../frontend/src/chat/cards/draft'
+import { draftAnswer, draftSave, type DraftText, type SavedDraft } from '../../frontend/src/chat/cards/draft'
 import { sendQuery } from '../../frontend/src/chat/marks'
 import type { Outcome } from '../../frontend/src/chat/opened'
 import type { Timing } from '../../frontend/src/chat/timing'
@@ -265,6 +265,10 @@ export class Controller {
   answerDraft(draft: SavedDraft, text?: DraftText) {
     const { path, body } = draftAnswer(draft, text)
     return this.request<unknown>(path, json('POST', body))
+  }
+  saveDraft(draft: SavedDraft, text: DraftText) {
+    const { path, body } = draftSave(draft, text)
+    return this.request<unknown>(path, json('PUT', body))
   }
   cancelQuestion(id: string, callId: string) {
     return this.request(session(id) + '/questions/' + part(callId) + '/cancel', { method: 'POST' })

@@ -1868,5 +1868,7 @@
   "Plugin installed.": "外掛已安裝。",
   "Plugin updated.": "外掛已更新。",
   "Plugin uninstalled.": "外掛已解除安裝。",
-  "Install {name}": "安裝 {name}"
+  "Install {name}": "安裝 {name}",
+  "Check the addresses. One of them is not a mail address.": "請檢查地址。其中一個不是電子郵件地址。",
+  "This could not be saved or sent. Try again.": "無法儲存或傳送，請再試一次。"
 }

@@ -295,6 +295,29 @@ func TestTheOwnersEditIsSavedAndAllowedInOneStep(t *testing.T) {
 	}
 }
 
+func TestASavedEditWaitsAsANewVersion(t *testing.T) {
+	d := newDesk(t, nil)
+	d.RegisterEdit("send", editMail)
+	r := d.ask(mail("travel", "Hello"))
+	saved, err := d.SaveEdited(r.ID, r.Hash, cards.DraftText{To: "bo@example.com", Body: "Hello, Bo"})
+	if err != nil || saved.State != Waiting || saved.Hash == r.Hash || !strings.Contains(saved.Detail, "Hello, Bo") {
+		t.Fatalf("%+v %v", saved, err)
+	}
+	if now, err := d.SaveEdited(r.ID, r.Hash, cards.DraftText{To: "bo@example.com", Body: "Late"}); !errors.Is(err, ErrChanged) || now.Hash != saved.Hash {
+		t.Fatalf("an edit of the older version: %+v %v", now, err)
+	}
+	if d.sent() != "" {
+		t.Fatalf("saving sent %q", d.sent())
+	}
+	if _, err := d.Answer(r.ID, saved.Hash, true); err != nil {
+		t.Fatal(err)
+	}
+	d.reported(Done)
+	if d.sent() != "Hello -> Hello, Bo" {
+		t.Fatalf("sent %q", d.sent())
+	}
+}
+
 func TestTwoDevicesSendDifferentEditsAndTheFirstCounts(t *testing.T) {
 	d := newDesk(t, nil)
 	d.RegisterEdit("send", editMail)

@@ -112,3 +112,50 @@ func TestWhatADraftCannotShowIsNotADraft(t *testing.T) {
 		t.Error("the call of a tool is a draft")
 	}
 }
+
+func TestMessagesOfOtherServicesAreDraftsToo(t *testing.T) {
+	const address = `{"emailAddress":{"address":"ana@example.com","name":"Ana Ruiz"}}`
+	for name, test := range map[string]struct {
+		url, body, sent string
+		want            cards.Draft
+		edit            cards.DraftText
+	}{
+		"Outlook": {"https://graph.microsoft.com/v1.0/me/sendMail",
+			`{"message":{"subject":"Friday","body":{"contentType":"Text","content":"At 9."},"toRecipients":[` + address + `],"attachments":[{"@odata.type":"#microsoft.graph.fileAttachment","name":"map.pdf","contentBytes":"AA=="}]}}`,
+			`{"message":{"subject":"Saturday","body":{"contentType":"Text","content":"At 10."},"toRecipients":[{"emailAddress":{"address":"bo@example.com"}}],"ccRecipients":[` + address + `],"attachments":[{"@odata.type":"#microsoft.graph.fileAttachment","name":"map.pdf","contentBytes":"AA=="}]}}`,
+			cards.Draft{Account: "me@example.com", DraftText: cards.DraftText{To: "Ana Ruiz <ana@example.com>", Subject: "Friday", Body: "At 9."}, Attachments: []string{"map.pdf"}},
+			cards.DraftText{To: "bo@example.com", Cc: "Ana Ruiz <ana@example.com>", Subject: "Saturday", Body: "At 10."}},
+		"an answer in Outlook": {"https://graph.microsoft.com/v1.0/me/messages/AAMk=/reply", `{"message":{"toRecipients":[` + address + `]},"comment":"Yes."}`, `{"message":{"toRecipients":[` + address + `]},"comment":"Yes, at 9."}`,
+			cards.Draft{Account: "me@example.com", DraftText: cards.DraftText{To: "Ana Ruiz <ana@example.com>", Body: "Yes."}},
+			cards.DraftText{To: "Ana Ruiz <ana@example.com>", Body: "Yes, at 9."}},
+		"Slack": {"https://slack.com/api/chat.postMessage", `{"channel":"C1","text":"Hello","thread_ts":"1.2"}`, `{"channel":"C1","text":"Hello, team","thread_ts":"1.2"}`,
+			cards.Draft{Account: "me@example.com", DraftText: cards.DraftText{To: "C1", Body: "Hello"}, Fixed: []string{"to"}, Reason: "They asked"},
+			cards.DraftText{To: "C1", Body: "Hello, team"}},
+	} {
+		payload, _ := json.Marshal(heldPost(test.url, test.body))
+		r := approvals.Request{Draft: approvals.Draft{Kind: requestKind, Card: approvals.Card{Title: "Send?", Reason: "They asked", Payload: payload}}}
+		if got, ok := WaitingDraft(r); !ok || !reflect.DeepEqual(got, test.want) {
+			t.Errorf("%s: %+v %v", name, got, ok)
+			continue
+		}
+		card, err := editHeld(r, test.edit)
+		var out heldRequest
+		if err = errors.Join(err, json.Unmarshal(card.Payload, &out)); err != nil || string(out.Request.Body) != test.sent {
+			t.Errorf("%s: sent %s %v", name, out.Request.Body, err)
+		}
+		if _, ok := WaitingDraft(approvals.Request{Draft: approvals.Draft{Kind: requestKind, Card: card}}); !ok {
+			t.Errorf("%s: no longer a draft after an edit", name)
+		}
+	}
+	for name, held := range map[string]heldRequest{
+		"HTML":                 heldPost("https://graph.microsoft.com/v1.0/me/sendMail", `{"message":{"body":{"contentType":"HTML","content":"<b>x</b>"},"toRecipients":[`+address+`]}}`),
+		"unknown recipients":   heldPost("https://graph.microsoft.com/v1.0/me/messages/A/reply", `{"comment":"Yes."}`),
+		"more than the text":   heldPost("https://slack.com/api/chat.postMessage", `{"channel":"C1","text":"Hello","blocks":[]}`),
+		"another Slack method": heldPost("https://slack.com/api/chat.delete", `{"channel":"C1","text":"Hello"}`),
+	} {
+		payload, _ := json.Marshal(held)
+		if draft, ok := WaitingDraft(approvals.Request{Draft: approvals.Draft{Kind: requestKind, Card: approvals.Card{Payload: payload}}}); ok {
+			t.Errorf("%s: %+v", name, draft)
+		}
+	}
+}

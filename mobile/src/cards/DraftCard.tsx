@@ -1,39 +1,56 @@
 import { useState } from 'react'
 import { Text, View } from 'react-native'
-import { MailCheck } from 'lucide-react-native'
-import { draftFields, editedDraft, keepDraft, type DraftText, type SavedDraft } from '../../../frontend/src/chat/cards/draft'
+import { MailCheck, Pencil } from 'lucide-react-native'
+import { canSend, draftFields, draftProblem, draftText, editableFields, editedDraft, hasEdits, keepDraft, type DraftText, type SavedDraft } from '../../../frontend/src/chat/cards/draft'
 import type { Controller } from '../api'
 import { useLocale } from '../locale'
-import { Button, Field, Hint, s } from '../ui'
+import { accent, Button, Field, Hint, line, s } from '../ui'
 import { CardFrame } from './CardView'
 
 const labels = { to: 'To', cc: 'Cc', bcc: 'Bcc', subject: 'Subject', body: 'Message' } as const
 
-/** A message the Host holds until the owner sends it. What the card shows is what goes out. */
+/** A message the Host holds until the owner sends it. What the card shows is what goes out.
+ *  The owner can edit it here, save it for later, or send it at once. */
 export function DraftCard({ draft, api }: { draft: SavedDraft; api: Controller }) {
   const { t } = useLocale()
-  const [text, setText] = useState(() => editedDraft(draft))
+  const [text, setText] = useState(() => editedDraft(draft)), [editing, setEditing] = useState(() => hasEdits(draft))
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
   function change(patch: Partial<DraftText>) {
     const next = { ...text, ...patch }
     setText(next); keepDraft(draft, next)
   }
-  async function decide(send: boolean) {
+  function edit(on: boolean) {
+    setEditing(on); setError('')
+    if (!on) { setText(draftText(draft)); keepDraft(draft, undefined) }
+  }
+  async function run(work: () => Promise<unknown>) {
     if (busy) return
     setBusy(true); setError('')
-    // The card goes when the Host no longer lists it.
-    try { await api.answerDraft(draft, send ? text : undefined); keepDraft(draft, undefined) }
-    catch { setError('The decision could not be sent. Try again.'); setBusy(false) }
+    // The Host then sends the list again: without this card, or with the saved text.
+    try { await work(); keepDraft(draft, undefined); setEditing(false) }
+    catch (cause) { setError(draftProblem(cause)) }
+    setBusy(false)
   }
   return <CardFrame request={draft.id} icon={MailCheck} title={t('Ready to send')} note={draft.account && t('From {account}', { account: draft.account })}>
-    {draftFields.filter(field => draft[field] !== undefined).map(field => <Field key={field} label={t(labels[field])} value={text[field] ?? ''} editable={!busy} multiline={field === 'body'}
-      autoCapitalize={field === 'body' || field === 'subject' ? 'sentences' : 'none'} autoCorrect={field === 'body' || field === 'subject'} onChangeText={value => change({ [field]: value })} />)}
+    {!!draft.reason && <Text style={s.body}>{draft.reason}</Text>}
+    {editing ? editableFields(draft).map(field => <Field key={field} label={t(labels[field])} value={text[field] ?? ''} editable={!busy} multiline={field === 'body'}
+      autoCapitalize={field === 'body' || field === 'subject' ? 'sentences' : 'none'} autoCorrect={field === 'body' || field === 'subject'} onChangeText={value => change({ [field]: value })} />)
+      : <View style={{ gap: 4 }}>
+        {draftFields.filter(field => field !== 'body' && text[field]).map(field => <View key={field} style={{ flexDirection: 'row', gap: 8 }}>
+          <Text style={[s.meta, { width: 62, lineHeight: 21 }]}>{t(labels[field])}</Text><Text selectable style={[s.body, { flex: 1 }]}>{text[field]}</Text></View>)}
+        <View style={{ height: 1, backgroundColor: line, marginVertical: 6 }} />
+        <Text selectable style={s.body}>{text.body}</Text>
+      </View>}
     {draft.attachments?.map((name, index) => <Text key={index} style={s.meta}>📎 {name}</Text>)}
     <Hint>{t('Nothing is sent until you press Send.')}</Hint>
     {!!error && <Hint error>{t(error)}</Hint>}
-    <View style={[s.row, { justifyContent: 'flex-end' }]}>
-      <Button label={t('Don’t send')} disabled={busy} onPress={() => void decide(false)} />
-      <Button primary label={t('Send')} busy={busy} disabled={!text.to.trim()} onPress={() => void decide(true)} />
+    <View style={[s.row, { justifyContent: 'flex-end', flexWrap: 'wrap' }]}>
+      {editing
+        ? <><Button label={t('Cancel')} disabled={busy} onPress={() => edit(false)} />
+          <Button label={t('Save')} disabled={busy || !canSend(draft, text)} onPress={() => void run(() => api.saveDraft(draft, text))} /></>
+        : <><Button label={t('Don’t send')} disabled={busy} onPress={() => void run(() => api.answerDraft(draft))} />
+          <Button label={t('Edit')} disabled={busy} onPress={() => edit(true)}><Pencil size={15} color={accent} /></Button></>}
+      <Button primary label={t('Send')} busy={busy} disabled={!canSend(draft, text)} onPress={() => void run(() => api.answerDraft(draft, text))} />
     </View>
   </CardFrame>
 }

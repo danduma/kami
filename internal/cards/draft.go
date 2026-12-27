@@ -9,6 +9,8 @@ type Draft struct {
 	Account string `json:"account,omitempty"`
 	DraftText
 	Attachments []string `json:"attachments,omitempty"` // File names.
+	Fixed       []string `json:"fixed,omitempty"`       // Fields that the owner cannot edit, such as the channel of a post.
+	Reason      string   `json:"reason,omitempty"`      // Why, in the words of the agent, where the text alone does not say it.
 }
 
 // DraftText is what the owner can edit before sending.

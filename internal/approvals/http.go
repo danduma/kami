@@ -15,7 +15,8 @@ const Path = "/v1/approvals"
 const maxAnswer = 16 << 20
 
 // Handler serves POST /v1/approvals/{id}, which answers one request. With a draft it
-// allows the request with that text. Mount it only behind the owner's own sign-in.
+// allows the request with that text. PUT /v1/approvals/{id}/draft saves the text and
+// leaves the request waiting. Mount it only behind the owner's own sign-in.
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+Path+"/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -37,24 +38,42 @@ func (s *Service) Handler() http.Handler {
 		} else {
 			request, err = s.Answer(r.PathValue("id"), in.Hash, *in.Allow)
 		}
-		switch {
-		case err == nil:
-			respond(w, 200, request)
-		case errors.Is(err, cards.ErrAddress):
-			respond(w, 400, map[string]any{"error": cards.ErrAddress.Error()})
-		case errors.Is(err, ErrInvalid):
-			respond(w, 400, map[string]any{"error": ErrInvalid.Error()})
-		case errors.Is(err, ErrNotFound):
-			respond(w, 404, map[string]any{"error": ErrNotFound.Error()})
-		case errors.Is(err, ErrAnswered), errors.Is(err, ErrChanged):
-			// The client replaces its card with the request as it is now.
-			respond(w, 409, map[string]any{"error": err.Error(), "request": request})
-		default:
-			s.options.Log.Error("answer a request", "error", err)
-			respond(w, 503, map[string]any{"error": "storage_unavailable"})
+		s.respondTo(w, request, err)
+	})
+	mux.HandleFunc("PUT "+Path+"/{id}/draft", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Hash  string           `json:"hash"`
+			Draft *cards.DraftText `json:"draft"`
 		}
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAnswer))
+		decoder.DisallowUnknownFields()
+		if decoder.Decode(&in) != nil || decoder.Decode(new(any)) != io.EOF || in.Hash == "" || in.Draft == nil {
+			respond(w, 400, map[string]any{"error": ErrInvalid.Error()})
+			return
+		}
+		request, err := s.SaveEdited(r.PathValue("id"), in.Hash, *in.Draft)
+		s.respondTo(w, request, err)
 	})
 	return mux
+}
+
+func (s *Service) respondTo(w http.ResponseWriter, request Request, err error) {
+	switch {
+	case err == nil:
+		respond(w, 200, request)
+	case errors.Is(err, cards.ErrAddress):
+		respond(w, 400, map[string]any{"error": cards.ErrAddress.Error()})
+	case errors.Is(err, ErrInvalid):
+		respond(w, 400, map[string]any{"error": ErrInvalid.Error()})
+	case errors.Is(err, ErrNotFound):
+		respond(w, 404, map[string]any{"error": ErrNotFound.Error()})
+	case errors.Is(err, ErrAnswered), errors.Is(err, ErrChanged):
+		// The client replaces its card with the request as it is now.
+		respond(w, 409, map[string]any{"error": err.Error(), "request": request})
+	default:
+		s.options.Log.Error("answer a request", "error", err)
+		respond(w, 503, map[string]any{"error": "storage_unavailable"})
+	}
 }
 
 func respond(w http.ResponseWriter, status int, value any) {

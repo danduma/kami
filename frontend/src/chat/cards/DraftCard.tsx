@@ -1,40 +1,56 @@
-import { useState } from 'react'
-import { MailCheck, Paperclip } from 'lucide-react'
-import { answerDraft } from '../../api/controller'
+import { useEffect, useRef, useState } from 'react'
+import { MailCheck, Paperclip, Pencil } from 'lucide-react'
+import { answerDraft, saveDraft } from '../../api/controller'
 import { useLocale } from '../../locale'
-import { draftFields, editedDraft, keepDraft, type DraftText, type SavedDraft } from './draft'
+import { canSend, draftFields, draftProblem, draftText, editableFields, editedDraft, hasEdits, keepDraft, type DraftText, type SavedDraft } from './draft'
 import { CardFrame } from './CardView'
 
 const labels = { to: 'To', cc: 'Cc', bcc: 'Bcc', subject: 'Subject', body: 'Message' } as const
 
-/** A message the Host holds until the owner sends it. What the card shows is what goes out. */
+/** A message the Host holds until the owner sends it. What the card shows is what goes out.
+ *  The owner can edit it here, save it for later, or send it at once. */
 export function DraftCard({ draft, userId }: { draft: SavedDraft; userId: string }) {
   const { t } = useLocale()
-  const [text, setText] = useState(() => editedDraft(draft))
+  const [text, setText] = useState(() => editedDraft(draft)), [editing, setEditing] = useState(() => hasEdits(draft))
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const message = useRef<HTMLTextAreaElement>(null), opened = useRef(false)
+  useEffect(() => { if (editing && opened.current) message.current?.focus() }, [editing])
   function change(patch: Partial<DraftText>) {
     const next = { ...text, ...patch }
     setText(next); keepDraft(draft, next)
   }
-  async function decide(send: boolean) {
+  function edit(on: boolean) {
+    opened.current = true; setEditing(on); setError('')
+    if (!on) { setText(draftText(draft)); keepDraft(draft, undefined) }
+  }
+  async function run(work: () => Promise<unknown>) {
     if (busy) return
     setBusy(true); setError('')
-    // The card goes when the Host no longer lists it.
-    try { await answerDraft(userId, draft, send ? text : undefined); keepDraft(draft, undefined) }
-    catch { setError('The decision could not be sent. Try again.'); setBusy(false) }
+    // The Host then sends the list again: without this card, or with the saved text.
+    try { await work(); keepDraft(draft, undefined); setEditing(false) }
+    catch (cause) { setError(draftProblem(cause)) }
+    setBusy(false)
   }
   return <div className="message" data-request={draft.id} tabIndex={-1}><CardFrame icon={<MailCheck size={17} />} title={t('Ready to send')} note={draft.account && t('From {account}', { account: draft.account })}>
-    <div className="draft-fields">
-      {draftFields.filter(field => draft[field] !== undefined).map(field => <label key={field}>{t(labels[field])}{field === 'body'
-        ? <textarea aria-label={t(labels[field])} rows={7} value={text.body} disabled={busy} onChange={event => change({ body: event.target.value })} />
+    {draft.reason && <p className="chat-card-reason">{draft.reason}</p>}
+    {editing ? <div className="draft-fields">
+      {editableFields(draft).map(field => <label key={field}>{t(labels[field])}{field === 'body'
+        ? <textarea ref={message} aria-label={t(labels[field])} rows={Math.min(18, Math.max(7, text.body.split('\n').length + 1))} value={text.body} disabled={busy} onChange={event => change({ body: event.target.value })} />
         : <input aria-label={t(labels[field])} value={text[field] ?? ''} disabled={busy} onChange={event => change({ [field]: event.target.value })} />}</label>)}
-      {draft.attachments?.map((name, index) => <small key={index}><Paperclip size={12} aria-hidden="true" /> {name}</small>)}
-    </div>
+    </div> : <div className="draft-text">
+      <dl>{draftFields.filter(field => field !== 'body' && text[field]).map(field => <div key={field}><dt>{t(labels[field])}</dt><dd>{text[field]}</dd></div>)}</dl>
+      <p>{text.body}</p>
+    </div>}
+    {!!draft.attachments?.length && <div>{draft.attachments.map((name, index) => <small key={index}><Paperclip size={12} aria-hidden="true" /> {name}</small>)}</div>}
     <small>{t('Nothing is sent until you press Send.')}</small>
     {error && <div role="alert" className="feedback">{t(error)}</div>}
     <div className="chat-card-actions">
-      <button type="button" className="model-secondary" disabled={busy} onClick={() => void decide(false)}>{t('Don’t send')}</button>
-      <button type="button" className="primary-button" disabled={busy || !text.to.trim()} onClick={() => void decide(true)}>{t('Send')}</button>
+      {editing
+        ? <><button type="button" className="model-secondary" disabled={busy} onClick={() => edit(false)}>{t('Cancel')}</button>
+          <button type="button" className="model-secondary" disabled={busy || !canSend(draft, text)} onClick={() => void run(() => saveDraft(userId, draft, text))}>{t('Save')}</button></>
+        : <><button type="button" className="model-secondary" disabled={busy} onClick={() => void run(() => answerDraft(userId, draft))}>{t('Don’t send')}</button>
+          <button type="button" className="model-secondary" disabled={busy} onClick={() => edit(true)}><Pencil size={14} aria-hidden="true" /> {t('Edit')}</button></>}
+      <button type="button" className="primary-button" disabled={busy || !canSend(draft, text)} onClick={() => void run(() => answerDraft(userId, draft, text))}>{t('Send')}</button>
     </div>
   </CardFrame></div>
 }

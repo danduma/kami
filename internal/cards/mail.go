@@ -60,9 +60,9 @@ func EditMail(raw []byte, text DraftText) ([]byte, error) {
 			delete(header, field.name)
 			continue
 		}
-		list, err := mail.ParseAddressList(field.value)
+		list, err := Recipients(field.name, field.value)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %s: %w", ErrAddress, field.name, err)
+			return nil, err
 		}
 		encoded := make([]string, len(list))
 		for i, address := range list {
@@ -115,6 +115,15 @@ func EditMail(raw []byte, text DraftText) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
+// Recipients reads the addresses that the owner wrote into a field.
+func Recipients(field, text string) ([]*mail.Address, error) {
+	list, err := mail.ParseAddressList(text)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s: %w", ErrAddress, field, err)
+	}
+	return list, nil
+}
+
 func writeText(out io.Writer, text string) error {
 	writer := quotedprintable.NewWriter(out)
 	if _, err := io.WriteString(writer, text); err != nil {
@@ -148,7 +157,7 @@ func parseMail(raw []byte) (parsedMail, bool) {
 			if err != nil {
 				return parsedMail{}, false
 			}
-			*field.into = readable(list)
+			*field.into = Readable(list)
 		}
 	}
 	if draft.Subject, err = new(mime.WordDecoder).DecodeHeader(message.Header.Get("Subject")); err != nil || draft.To == "" {
@@ -241,8 +250,8 @@ func mediaType(value string) (string, map[string]string, error) {
 	return mime.ParseMediaType(value)
 }
 
-// readable writes addresses as a person does. mail.ParseAddressList reads it back.
-func readable(list []*mail.Address) string {
+// Readable writes addresses as a person does. Recipients reads it back.
+func Readable(list []*mail.Address) string {
 	out := make([]string, len(list))
 	for i, address := range list {
 		out[i] = (&mail.Address{Address: address.Address}).String()

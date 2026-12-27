@@ -1868,5 +1868,7 @@
   "Plugin installed.": "플러그인을 설치했습니다.",
   "Plugin updated.": "플러그인을 업데이트했습니다.",
   "Plugin uninstalled.": "플러그인을 제거했습니다.",
-  "Install {name}": "{name} 설치"
+  "Install {name}": "{name} 설치",
+  "Check the addresses. One of them is not a mail address.": "주소를 확인하세요. 메일 주소가 아닌 것이 있습니다.",
+  "This could not be saved or sent. Try again.": "저장하거나 보내지 못했습니다. 다시 시도하세요."
 }

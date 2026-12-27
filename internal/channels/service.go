@@ -123,6 +123,7 @@ func Open(ctx context.Context, options Options) (*Service, error) {
 	s := &Service{options: options, store: store, ctx: ctx, cancel: cancel, links: map[string]*link{}, workers: map[string]*worker{}, stops: map[string]bool{}}
 	if options.Approvals != nil {
 		options.Approvals.Register(postKind, s.postHeld)
+		options.Approvals.RegisterEdit(postKind, s.editHeld)
 		options.Approvals.Register(ruleKind, s.ruleAllowed)
 		options.Approvals.Register(personKind, s.personAllowed)
 		options.Approvals.CheckPerson(s.MayDecide)

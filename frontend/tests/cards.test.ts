@@ -4,7 +4,7 @@ import { eventReplies, readCard } from '../src/chat/cards/card.ts'
 import locale from '../src/i18n/languages.cjs'
 import { translate } from '../src/i18n/translate.ts'
 import { cardReplies, chosenLabels, choiceText, eventReply } from '../src/chat/cards/replies.ts'
-import { draftAnswer, draftText, editedDraft, keepDraft } from '../src/chat/cards/draft.ts'
+import { draftAnswer, draftSave, draftText, editableFields, editedDraft, keepDraft } from '../src/chat/cards/draft.ts'
 import { applySessionEvent, applyStreamEvent, emptyTranscript, groupDisplayBlocks, textMessage, type Message, type Transcript } from '../src/chat/transcript.ts'
 import { cacheTranscript, prependTranscriptPage } from '../src/chat/transcriptCache.ts'
 import type { SessionEvent } from '../src/api/controller.ts'
@@ -148,6 +148,9 @@ test('the tap on Send carries exactly what is shown, and the version it was made
   assert.deepEqual(editedDraft({ ...draft, hash: 'h2' }), draftText(draft), 'a newer version from the Host shows as it is')
   assert.deepEqual(draftAnswer(draft, edited), { path: '/v1/approvals/r%2F1', body: { allow: true, hash: 'h1', draft: { to: 'ana@example.com', subject: 'Friday', body: 'See you at 10.' } } })
   assert.deepEqual(draftAnswer(draft).body, { allow: false, hash: 'h1' })
+  assert.deepEqual(draftSave(draft, edited), { path: '/v1/approvals/r%2F1/draft', body: { hash: 'h1', draft: { to: 'ana@example.com', subject: 'Friday', body: 'See you at 10.' } } })
+  assert.deepEqual(editableFields(draft), ['to', 'cc', 'subject', 'body'])
+  assert.deepEqual(editableFields({ ...draft, subject: undefined, fixed: ['to'] }), ['body'], 'a post stays in its channel')
 })
 
 test('cards speak the language of the app', () => {

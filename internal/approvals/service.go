@@ -398,28 +398,49 @@ func (s *Service) answer(id, hash string, allow bool, by string) (Request, error
 	return s.answered(id, allow)
 }
 
+// edited returns a waiting request of this version and its card with the owner's text.
+func (s *Service) edited(id, hash string, text cards.DraftText) (Request, Card, error) {
+	list, err := s.read("payload", "id=?", id)
+	if err != nil {
+		return Request{}, Card{}, err
+	}
+	if len(list) == 0 {
+		return Request{}, Card{}, ErrNotFound
+	}
+	r := list[0]
+	if r.State != Waiting || r.Hash != hash {
+		r, err = s.late(id)
+		return r, Card{}, err
+	}
+	edit := s.edit(r.Kind)
+	if edit == nil {
+		return Request{}, Card{}, fmt.Errorf("%w: this change cannot be edited", ErrInvalid)
+	}
+	card, err := edit(r, text)
+	return r, card, err
+}
+
+// SaveEdited keeps the text that the owner wrote into the card with this hash. The
+// request goes on waiting, as a new version. Its errors are those of Revise and Edit.
+func (s *Service) SaveEdited(id, hash string, text cards.DraftText) (Request, error) {
+	r, card, err := s.edited(id, hash, text)
+	if err != nil {
+		return r, err
+	}
+	return s.Revise(id, hash, card)
+}
+
 // AnswerEdited allows a request with the text that the owner sent, which was made
 // from the card with this hash. The edit and the answer are saved in one step, so
 // nothing else can be sent in between. Its errors are those of Answer and Edit.
 func (s *Service) AnswerEdited(id, hash string, text cards.DraftText) (Request, error) {
-	list, err := s.read("payload", "id=?", id)
-	if err != nil {
-		return Request{}, err
-	}
-	if len(list) == 0 {
-		return Request{}, ErrNotFound
-	}
-	r, sent := list[0], editedHash(hash, text)
-	if r.State != Waiting || r.Hash != hash {
+	r, card, err := s.edited(id, hash, text)
+	sent := editedHash(hash, text)
+	if errors.Is(err, ErrChanged) || errors.Is(err, ErrAnswered) {
 		return s.repeated(id, sent, true)
 	}
-	edit := s.edit(r.Kind)
-	if edit == nil {
-		return Request{}, fmt.Errorf("%w: this change cannot be edited", ErrInvalid)
-	}
-	card, err := edit(r, text)
 	if err != nil {
-		return Request{}, err
+		return r, err
 	}
 	card = card.clean()
 	changed, err := s.update("UPDATE requests SET title=?,reason=?,detail=?,payload=?,hash=?,state=?,answered_by=?,answered=? WHERE id=? AND state=? AND hash=?",

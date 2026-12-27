@@ -20,6 +20,12 @@
 .chat-card-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .chat-card-links :is(a, button) { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 4px 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--canvas); color: var(--ink); font-size: 12px; }
 .chat-card-links :is(a, button):hover:not(:disabled) { background: var(--surface-hover); }
+.draft-text { display: grid; gap: 10px; }
+.draft-text dl { display: grid; gap: 3px; margin: 0; }
+.draft-text dl > div { display: grid; grid-template-columns: 62px minmax(0,1fr); gap: 8px; }
+.draft-text dt { color: var(--muted); font-size: 12px; line-height: 20px; }
+.draft-text dd { margin: 0; }
+.draft-text > p { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); white-space: pre-wrap; }
 .draft-fields { display: grid; gap: 10px; }
 .draft-fields label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; }
 .draft-fields :is(input, textarea) { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); color: var(--ink); font-size: 13px; resize: vertical; }

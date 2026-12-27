@@ -293,7 +293,7 @@ func TestEveryDocumentedApprovalRouteExists(t *testing.T) {
 			}
 		}
 	}
-	if count != 4 {
-		t.Errorf("the reference documents %d operations; the handler serves 4", count)
+	if count != 5 {
+		t.Errorf("the reference documents %d operations; the handler serves 5", count)
 	}
 }

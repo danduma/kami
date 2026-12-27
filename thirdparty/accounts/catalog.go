@@ -191,7 +191,7 @@ var Catalog = []Service{
 			Read: []string{"openid", "email"}, Parts: googleParts,
 			Extra: map[string]string{"access_type": "offline", "prompt": "consent"}},
 		Hosts:   []string{"gmail.googleapis.com", "www.googleapis.com", "docs.googleapis.com", "sheets.googleapis.com", "slides.googleapis.com", "openidconnect.googleapis.com"},
-		Guide:   "Gmail https://gmail.googleapis.com/gmail/v1/users/me (send: POST /messages/send with {raw: base64url RFC 822}), Calendar https://www.googleapis.com/calendar/v3, Drive https://www.googleapis.com/drive/v3, Docs https://docs.googleapis.com/v1, Sheets https://sheets.googleapis.com/v4, Slides https://slides.googleapis.com/v1",
+		Guide:   "Gmail https://gmail.googleapis.com/gmail/v1/users/me (send: POST /messages/send with {raw: base64url RFC 822, threadId for an answer}; write text/plain, so that the user can edit the mail before it goes out), Calendar https://www.googleapis.com/calendar/v3, Drive https://www.googleapis.com/drive/v3, Docs https://docs.googleapis.com/v1, Sheets https://sheets.googleapis.com/v4, Slides https://slides.googleapis.com/v1",
 		Reads:   []string{"/calendar/v3/freeBusy"},
 		Sources: []Source{{"mail", "Gmail", listGmail}, {"calendar", "Calendar", listGoogleCalendar}, {"files", "Drive", listDrive}},
 		Undo:    googleChanges,
@@ -207,7 +207,7 @@ var Catalog = []Service{
 		OAuth: &OAuth{Authorize: "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize", Token: "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token", SecretOptional: true,
 			Read: []string{"offline_access", "User.Read"}, Parts: microsoftParts},
 		Hosts:   []string{"graph.microsoft.com"},
-		Guide:   "Microsoft Graph https://graph.microsoft.com/v1.0 (/me/messages, /me/sendMail, /me/events, /me/drive)",
+		Guide:   "Microsoft Graph https://graph.microsoft.com/v1.0 (/me/messages, /me/events, /me/drive). Send: POST /me/sendMail {message:{subject,body:{contentType:\"Text\",content},toRecipients:[{emailAddress:{address}}]}}. Answer: POST /me/messages/{id}/reply {message:{toRecipients:[…]},comment}, always with the recipients. With exactly these fields the user can edit the mail before it goes out",
 		Reads:   []string{"/v1.0/search/query", "/v1.0/me/calendar/getSchedule"},
 		Sources: []Source{{"mail", "Outlook mail", listOutlook}, {"calendar", "Outlook calendar", listOutlookCalendar}, {"files", "OneDrive", listOneDrive}},
 		Undo:    microsoftChanges,
@@ -375,7 +375,7 @@ var Catalog = []Service{
 		Steps:    []string{"Create a Slack app and add the user token scopes search:read, channels:history, channels:read, groups:history, groups:read, im:history, im:read and users:read.", "Install it to your workspace and copy the User OAuth Token, which starts with xoxp-."},
 		Hosts:    []string{"slack.com"},
 		SafeGets: []string{"/api/search.*", "/api/*.list", "/api/*.info", "/api/*.history", "/api/*.replies", "/api/*.members", "/api/*.get", "/api/users.lookupByEmail", "/api/auth.test"},
-		Guide:    "Slack Web API https://slack.com/api as the user (search: GET /search.messages?query=)",
+		Guide:    "Slack Web API https://slack.com/api as the user (search: GET /search.messages?query=). Write: POST /chat.postMessage {channel,text,thread_ts}; with exactly these fields the user can edit the text before it goes out",
 		Whoami: func(ctx context.Context, c *Client) (string, error) {
 			// Slack reports failures with status 200.
 			var out struct {

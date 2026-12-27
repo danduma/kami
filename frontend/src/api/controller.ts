@@ -10,7 +10,7 @@ import { EventSourceParserStream } from 'eventsource-parser/stream'
 import type { Answer, FileRef, PendingQuestion, QueueItem } from '../chat/transcript'
 import { approvalAnswer, type SavedApproval } from '../chat/cards/approval.ts'
 import type { WaitingPage } from '../agents/waiting.ts'
-import { draftAnswer, type DraftText, type SavedDraft } from '../chat/cards/draft.ts'
+import { draftAnswer, draftSave, type DraftText, type SavedDraft } from '../chat/cards/draft.ts'
 import { sendQuery, type ChatMarks } from '../chat/marks.ts'
 import type { Outcome } from '../chat/opened'
 import type { Timing } from '../chat/timing'
@@ -312,6 +312,11 @@ export function answerApproval(userId: string, approval: SavedApproval, allow: b
 export function answerDraft(userId: string, draft: SavedDraft, text?: DraftText) {
   const { path, body } = draftAnswer(draft, text)
   return request<unknown>(path, write('POST', body), userId)
+}
+
+export function saveDraft(userId: string, draft: SavedDraft, text: DraftText) {
+  const { path, body } = draftSave(draft, text)
+  return request<unknown>(path, write('PUT', body), userId)
 }
 
 export function stopTurn(userId: string, id: string, turn: number) {
