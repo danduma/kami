@@ -64,12 +64,15 @@ func (s Scope) origin(connection string) approvals.Origin {
 
 // hold saves a change for the owner to decide on.
 func (s *Service) hold(scope Scope, c Connection, kind, reason, detail string, payload any) error {
+	return s.holdAs(scope, c, kind, "Make a change in "+c.Name, reason, detail, payload)
+}
+
+func (s *Service) holdAs(scope Scope, c Connection, kind, title, reason, detail string, payload any) error {
 	data, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}
 	origin := scope.origin(c.ID)
-	title := "Make a change in " + c.Name
 	if c.Account != "" {
 		title += " (" + c.Account + ")"
 	}

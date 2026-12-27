@@ -143,6 +143,8 @@ type Options struct {
 	PostNews func(ctx context.Context, chat, id, text string) error
 	// MainChat is the chat that hears about a sign-in that will end.
 	MainChat func() string
+	// RemovePlugin takes a plugin away that did not come with Kami, after its accounts.
+	RemovePlugin func(id string) error
 	// Web replaces the public Internet in tests, for the previews of links.
 	Web http.RoundTripper
 }
@@ -232,6 +234,8 @@ CREATE TABLE IF NOT EXISTS removed_connections (id TEXT PRIMARY KEY);
 		options.Approvals.Register(postKind, s.carryPost)
 		options.Approvals.Resumes(postKind)
 		options.Approvals.RegisterEdit(requestKind, editHeld)
+		options.Approvals.Register(actionKind, s.actHeld)
+		options.Approvals.RegisterEdit(actionKind, editAction)
 		if caller, ok := options.MCP.(interface {
 			CallRegisteredTool(context.Context, string, string, string, json.RawMessage) (string, error)
 		}); ok {
@@ -666,6 +670,18 @@ func invalid(text string) error { return fmt.Errorf("%w: %s", ErrInvalid, text) 
 
 var siteName = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$`)
 
+// localServer reads the address of a server that may be in the owner's own network.
+func localServer(value string) (string, error) {
+	if !strings.Contains(value, "://") {
+		value = "https://" + value
+	}
+	u, err := url.Parse(value)
+	if err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Hostname() == "" || u.User != nil {
+		return "", invalid("enter the server as an address such as https://erp.example.com or http://192.168.1.20:8069")
+	}
+	return u.Scheme + "://" + strings.ToLower(u.Host), nil
+}
+
 // enter splits what the user typed into stored values and secrets.
 func enter(service accounts.Service, c *Connection, in map[string]string) (map[string]string, error) {
 	secrets := map[string]string{}
@@ -682,6 +698,14 @@ func enter(service accounts.Service, c *Connection, in map[string]string) (map[s
 			return nil, invalid(service.Fields[i].Label + " is not valid")
 		}
 		if id == "site" && value != "" {
+			if service.Local {
+				address, err := localServer(value)
+				if err != nil {
+					return nil, err
+				}
+				c.Values[id] = address
+				continue
+			}
 			value = strings.ToLower(strings.Trim(strings.TrimPrefix(strings.TrimPrefix(value, "https://"), "http://"), "/"))
 			value, _, _ = strings.Cut(value, "/")
 			if !siteName.MatchString(value) {

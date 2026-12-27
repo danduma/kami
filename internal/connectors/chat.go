@@ -50,6 +50,12 @@ type ChatFlow struct {
 	Permissions []Permission `json:"permissions,omitempty"`
 	Changes     bool         `json:"changes,omitempty"`
 	Access      string       `json:"access,omitempty"`
+	// Steps, Help and Trust are about a service from a plugin, before its key is entered.
+	Steps []string `json:"steps,omitempty"`
+	Help  string   `json:"help,omitempty"`
+	Trust []string `json:"trust,omitempty"`
+	// Acts says that Kami can change something there after the owner allows it.
+	Acts bool `json:"acts,omitempty"`
 }
 
 type chatPending struct {

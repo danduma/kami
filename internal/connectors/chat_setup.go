@@ -25,9 +25,18 @@ type ChatCheck struct {
 // ID and secret, so nobody has to copy them out.
 var desktopJSON = accounts.Field{ID: "desktopJSON", Label: "Downloaded Desktop client JSON", Secret: true}
 
+// acts reports whether a plugin is there to do things, not only to look them up. Then a
+// new connection asks the owner, instead of refusing.
+func acts(service accounts.Service) bool {
+	return service.Poster != nil || slices.ContainsFunc(service.Actions, func(a accounts.Action) bool { return !a.Reads })
+}
+
 func (s *Service) chatSetup(p chatPending, f *ChatFlow) error {
 	service, _ := accounts.Find(f.Service)
 	f.Step, f.Fields = "credentials", service.Fields
+	if service.Plugin != nil {
+		f.Steps, f.Help, f.Trust, f.Acts = service.Steps, service.Help, service.Plugin.Trust, acts(service)
+	}
 	if service.OAuth != nil {
 		f.Redirect = service.RedirectURI()
 	}
@@ -148,6 +157,10 @@ func (s *Service) CheckChat(ctx context.Context, session, call string, in ChatCh
 					changes = p.parts
 				}
 				add.Parts, add.Access, add.changes = &p.parts, &ask, &changes
+			}
+			if service, _ := accounts.Find(p.Service); acts(service) {
+				ask := Ask
+				add.Access = &ask
 			}
 			c, addErr := s.Add(ctx, add)
 			if addErr != nil {

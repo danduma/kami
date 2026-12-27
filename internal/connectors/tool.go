@@ -80,6 +80,9 @@ func (s *Service) Tools(scope Scope) []agent.Tool {
 		if len(withAPI(list)) > 0 {
 			out = append(out, apiTool{base})
 		}
+		if len(withActions(list)) > 0 {
+			out = append(out, actionTool{base})
+		}
 		if list, err := base.posters(); err == nil && len(list) > 0 {
 			out = append(out, postTool{base})
 		}

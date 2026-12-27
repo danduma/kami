@@ -205,6 +205,10 @@ func readSlackPost(d *heldDraft, data json.RawMessage) bool {
 // WaitingDraft returns the message that a request sends when it is allowed, if a
 // draft card can show all of it. r needs its Payload.
 func WaitingDraft(r approvals.Request) (cards.Draft, bool) {
+	if held, fields, ok := readActionDraft(r); ok {
+		text, _ := fields[held.Message.Text].(string)
+		return cards.Draft{ID: r.ID, Hash: r.Hash, Account: held.Account, DraftText: cards.DraftText{To: held.To, Body: text}, Fixed: []string{"to"}, Reason: r.Reason}, true
+	}
 	d, ok := readDraft(r)
 	if !ok {
 		return cards.Draft{}, false
