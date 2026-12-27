@@ -35,7 +35,18 @@
 .chat-options-panel .model-picker-label, .chat-options-panel .permission-trigger > span { flex: 1; max-width: 240px; text-align: left; }
 @media (hover: none) { .message-actions { opacity: 1; } .message-actions button { min-width: 40px; height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .message-actions { transition: none; } }
-.message.linked-message { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 12px; }
+/* Points at a message once: it swells a little, and takes a tint for a moment. */
+.message:focus { outline: none; }
+.linked-message > .message-blocks { animation: message-glow 1.3s 180ms ease-in-out, message-nudge 520ms 180ms var(--ease); transform-origin: left center; }
+.user-message.linked-message > .message-blocks { transform-origin: right center; }
+.assistant-message.linked-message > .message-blocks { border-radius: 4px; }
+/* As wide as its words, when there is nothing in it but words. */
+.assistant-message.linked-message > .message-blocks:not(:has(:not(div,p,strong,em,a,ul,ol,li,br,span,code,h1,h2,h3))) { width: fit-content; }
+@keyframes message-glow { 14%, 32% { background-color: color-mix(in srgb,var(--accent) 16%,var(--canvas)); box-shadow: 0 0 0 9px color-mix(in srgb,var(--accent) 16%,var(--canvas)); } }
+@keyframes message-nudge { 28% { transform: scale(1.025); } 62% { transform: scale(.996); } }
+.user-message.linked-message > .message-blocks { animation-name: bubble-glow, message-nudge; }
+@keyframes bubble-glow { 14%, 32% { background-color: color-mix(in srgb,var(--accent) 34%,var(--bubble)); } }
+@media (prefers-reduced-motion: reduce) { .linked-message > .message-blocks { animation-duration: 1.3s, 0s !important; animation-iteration-count: 1 !important; } }
 .message-fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 280ms var(--ease), margin 280ms var(--ease), opacity 180ms; }
 .message-fold > div { min-height: 0; overflow: hidden; }
 .message-fold[data-folded='true'] { grid-template-rows: 0fr; margin-bottom: -14px; opacity: 0; }

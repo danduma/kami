@@ -99,7 +99,12 @@ async function main() {
       assert.equal(await page.locator('.message-updated').count(), 1, 'only the first answer is marked')
       await updated.scrollIntoViewIfNeeded()
       if (shots) await page.screenshot({ path: path.join(shots, `updated-${width}.png`) })
-      await updated.click(); await shown('train-right')
+      const nudged = () => place('train-right').locator('> .message-blocks').evaluate(item => { const names = item.getAnimations().map(move => move.animationName).sort(); return { names, outline: getComputedStyle(item.parentElement).outlineStyle } })
+      const moves = { names: ['message-glow', 'message-nudge'], outline: 'none' }
+      await updated.click(); await place('train-right').and(page.locator('.linked-message')).waitFor()
+      assert.deepEqual(await nudged(), moves, 'the message moves, and nothing is drawn around it')
+      if (shots) for (const at of [330, 480]) { await place('train-right').locator('> .message-blocks').evaluate((item, at) => item.getAnimations().forEach(move => { move.pause(); move.currentTime = at }), at); await page.screenshot({ path: path.join(shots, `nudge-${width}-${at}.png`) }) }
+      await shown('train-right'); await place('train-right').and(page.locator('.linked-message')).waitFor({ state: 'detached' })
       await updated.click(); await shown('train-right') // It leads there every time.
 
       // A correction that comes while the chat is open marks its answer at once.

@@ -4,7 +4,7 @@ import { useLocale } from './locale'
 import { memo, useState, type ComponentRef, type ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { MarkdownText } from './MarkdownText'
-import { Appear, Fold } from './motion'
+import { Appear, BubbleGlow, Fold, Nudge } from './motion'
 import { hasPanel } from './markdownSource'
 import { useMentionable } from './topics/DraftTags'
 import { quoteOf, type ChatMark, type MessageLink as Link, type MessageQuote, type OfferedReplies } from '../../frontend/src/chat/marks'
@@ -19,13 +19,13 @@ import { groupDisplaySections, messageBlocksForDisplay, showsNothing, type Displ
 import { Controller } from './api'
 import { FileTile, Images, ImageTools, type Preview } from './MessageMedia'
 export type { Preview } from './MessageMedia'
-import { accent, edge, Hint, ink, muted, s, userBubble } from './messageTheme'
+import { edge, Hint, ink, muted, s, userBubble } from './messageTheme'
 import { chatCardSurface } from './chatAppearance'
 
 /** One bot answers in each chat, and the header shows it, so messages carry no picture or name. */
 export function MessageLayout({ user, wide, children }: { user?: boolean; wide?: boolean; children: ReactNode }) {
   return <View style={[styles.message, user && { alignItems: 'flex-end' }]}>
-    <View style={[styles.content, user && styles.bubble, user && wide && { width: styles.bubble.maxWidth }]}>{children}</View>
+    <View style={[styles.content, user && styles.bubble, user && wide && { width: styles.bubble.maxWidth }]}>{user && <BubbleGlow shape={styles.bubble} />}{children}</View>
   </View>
 }
 
@@ -59,13 +59,13 @@ export const MessageView = memo(function MessageView({ fresh, tasks, highlighted
   const emoji = user ? mark?.kami : mark?.user
   const open = place ? () => act(message, place) : undefined
   // Not one element for a screen reader, which would hide the links and buttons inside.
-  return <SwipeToReply onLayout={placed} reply={place ? () => reply(message, place) : undefined}><Appear still={!fresh}><Pressable ref={!user && place ? view => frame(place, view) : undefined} accessible={false} onLongPress={open} style={[{ gap: 6 }, highlighted && { backgroundColor: 'rgba(100, 150, 230, 0.15)', borderRadius: 12, outlineColor: accent, outlineWidth: 1, outlineOffset: 4 }]}>
-    <MessageLayout user={user} wide={user && message.blocks.some(block => block.type === 'text' && hasPanel(block.text))}>
+  return <SwipeToReply onLayout={placed} reply={place ? () => reply(message, place) : undefined}><Appear still={!fresh}><Pressable ref={!user && place ? view => frame(place, view) : undefined} accessible={false} onLongPress={open} style={{ gap: 6 }}>
+    <Nudge on={!!highlighted} side={user ? 'right' : 'left'}>    <MessageLayout user={user} wide={user && message.blocks.some(block => block.type === 'text' && hasPanel(block.text))}>
       <MessageContent {...props} folds={mark?.user ? undefined : props.folds} below={(mark?.link || offer) && <>
         {mark?.link && <MessageLink link={mark.link} open={openLink} />}
         {offer && <Replies offer={offer} disabled={busy} choose={text => choose(text, performance.now(), offer.apart && place ? quoteOf(message, place) : undefined)} />}
       </>} />
-    </MessageLayout>
+    </MessageLayout></Nudge>
     {mark?.updated && <UpdatedLink update={mark.updated} open={openUpdate} />}
     {(!!emoji || screenReader && open) && <View style={[styles.footer, user && { alignSelf: 'flex-end' }]}>
       {!!emoji && <Reaction emoji={emoji} remove={!user && place ? () => react(place, emoji) : undefined} />}
@@ -80,7 +80,7 @@ function MessageContent({ api, id, message, results, openImage, onOpenApp, inlin
   const parts: ReactNode[] = [], kami = message.role === 'assistant'
   let said: ReactNode[] = [], first = '', wide = false, folded = false
   const say = (key: string, node: ReactNode) => { if (!said.length) first = key; said.push(<View key={key}>{node}</View>) }
-  const flush = () => { if (said.length) parts.push(<Fold key={'said-' + first} folded={folded} gap={styles.content.gap} style={[styles.assistantBubble, wide && { width: styles.assistantBubble.maxWidth }]}>{said}</Fold>); said = []; wide = folded = false }
+  const flush = () => { if (said.length) parts.push(<Fold key={'said-' + first} folded={folded} gap={styles.content.gap} style={[styles.assistantBubble, wide && { width: styles.assistantBubble.maxWidth }]}><BubbleGlow shape={styles.assistantBubble} />{said}</Fold>); said = []; wide = folded = false }
   const quote = message.replyTo && <Quote key="quote" quote={message.replyTo} />
   if (quote && kami) say('quote', quote)
   else parts.push(quote)

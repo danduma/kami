@@ -517,7 +517,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const [highlight, setHighlight] = useState<Reveal>()
   useEffect(() => {
     if (!highlight) return
-    const timer = setTimeout(() => setHighlight(undefined), 2500)
+    const timer = setTimeout(() => setHighlight(undefined), 1800)
     return () => clearTimeout(timer)
   }, [highlight])
   const requests = useReveal(scroll, loading || !active ? undefined : reveal?.id, above, () => {
@@ -600,7 +600,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
       onPress={() => { requests.release(); following.current = true; dragged.current = false; setAway(false); setReadingBack(false); setAtEnd(true); scroll.current?.scrollToEnd({ animated: !reduced }) }}><ChevronDown size={20} color={ink} /></IconButton></Appear>}
     <View pointerEvents="box-none" style={styles.dock} onLayout={({ nativeEvent }) => { if (!loading) setDock(Math.ceil(nativeEvent.layout.height)) }}>
     {/* The chat goes under the box, and is gone below it. */}
-    {!loading && !unavailable && <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', '#fff']} style={styles.dockFade} />}
+    {!loading && !unavailable && <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', '#fff']} locations={[0, .7]} style={styles.dockFade} />}
     {queue.length > 0 && <View style={styles.queue}>
       {queue.map(item => <View key={item.id} style={s.row}>
         <Text numberOfLines={1} style={[s.caption, { flex: 1 }]}>{t(item.placement === 'steering' ? '引导中' : '排队中') + ' · '}{messageText(item) || t('附件')}</Text>

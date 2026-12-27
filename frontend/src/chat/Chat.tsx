@@ -432,10 +432,11 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   useEffect(() => () => heldInView.current?.(), [])
   function keepInView(item: HTMLElement) {
     heldInView.current?.()
-    if (item.dataset.place) item.classList.add('linked-message')
+    // Taken off and read in between, so that it also moves when it is sought again.
+    if (item.dataset.place) { item.classList.remove('linked-message'); void item.offsetWidth; item.classList.add('linked-message'); setTimeout(() => item.classList.remove('linked-message'), 1600) }
     const center = () => { if (item.isConnected) item.scrollIntoView({ block: 'center' }) }
     const moved = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
-    const growth = new ResizeObserver(center), end = () => { item.classList.remove('linked-message'); growth.disconnect(); clearTimeout(timer); moved.forEach(type => document.removeEventListener(type, end)) }
+    const growth = new ResizeObserver(center), end = () => { growth.disconnect(); clearTimeout(timer); moved.forEach(type => document.removeEventListener(type, end)) }
     const timer = setTimeout(end, 2000)
     moved.forEach(type => document.addEventListener(type, end, { passive: true }))
     if (item.parentElement) growth.observe(item.parentElement)

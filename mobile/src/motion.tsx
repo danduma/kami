@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Animated, Easing, type StyleProp, type ViewStyle } from 'react-native'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Animated, Easing, StyleSheet, type StyleProp, type ViewStyle } from 'react-native'
 import { useReducedMotion } from './ui'
 
 const out = Easing.out(Easing.cubic)
@@ -19,6 +19,35 @@ export function Appear({ as = 'rise', still = false, style, children }: { as?: k
   }, [moves, reduced, time, as])
   const { translateY, scale } = starts[as], to = (from: number, end: number) => time.interpolate({ inputRange: [0, 1], outputRange: [from, end] })
   return <Animated.View style={[style, moves && { opacity: time.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ translateY: to(translateY, 0) }, { scale: to(scale, 1) }] }]}>{children}</Animated.View>
+}
+
+const Glow = createContext<Animated.Value | undefined>(undefined)
+
+/** Points at a message once: it swells a little from its own side, and its bubbles take a tint for a moment. */
+export function Nudge({ on, side, children }: { on: boolean; side: 'left' | 'right'; children: ReactNode }) {
+  const reduced = useReducedMotion(), size = useRef(new Animated.Value(1)).current, glow = useRef(new Animated.Value(0)).current
+  useEffect(() => {
+    if (!on) return
+    const tint = Animated.sequence([
+      Animated.timing(glow, { toValue: 1, duration: 160, easing: out, useNativeDriver: true }),
+      Animated.timing(glow, { toValue: 0, duration: 900, delay: 220, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+    ])
+    const swell = Animated.sequence([
+      Animated.timing(size, { toValue: 1.03, duration: 150, easing: out, useNativeDriver: true }),
+      Animated.spring(size, { toValue: 1, speed: 12, bounciness: 13, useNativeDriver: true }),
+    ])
+    // The chat has just jumped here, so the eye needs a moment.
+    const animation = Animated.sequence([Animated.delay(180), reduced ? tint : Animated.parallel([tint, swell])])
+    animation.start()
+    return () => { animation.stop(); size.setValue(1); glow.setValue(0) }
+  }, [on, reduced, size, glow])
+  return <Glow.Provider value={on ? glow : undefined}><Animated.View style={{ transform: [{ scale: size }], transformOrigin: side + ' center' }}>{children}</Animated.View></Glow.Provider>
+}
+
+/** The tint of a bubble. It is the first thing in the bubble, so that it lies behind the words. */
+export function BubbleGlow({ shape }: { shape: ViewStyle }) {
+  const glow = useContext(Glow)
+  return glow ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: shape.borderRadius, borderBottomRightRadius: shape.borderBottomRightRadius, borderBottomLeftRadius: shape.borderBottomLeftRadius, backgroundColor: 'rgba(139,92,246,0.24)', opacity: glow }]} /> : null
 }
 
 /** A value that springs to 1 while `on`, and back to 0. It starts where it belongs. */
