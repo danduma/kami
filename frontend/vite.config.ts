@@ -5,6 +5,7 @@ export default defineConfig({
   build: {
     license: { fileName: 'assets/licenses.txt' },
     rolldownOptions: {
+      input: ['index.html', 'document-editor.html'],
       output: { postBanner: '/* Bundled dependency licenses at /assets/licenses.txt */' },
     },
   },

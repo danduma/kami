@@ -35,6 +35,7 @@ import { drafts } from './chat/Composer'
 import { TranscriptCache } from './chat/transcriptCache'
 import { HostConnection } from './chat/hostConnection'
 import { Sidebar } from './sessions/Sidebar'
+import { DocumentHost } from './documents/DocumentViewer'
 import { HostFiles } from './files/HostFiles'
 import { ExtensionDialogs } from './extensions/Dialogs'
 import { ModelRequiredDialog } from './chat/ModelRequiredDialog'
@@ -665,6 +666,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
       {meeting && <Introduction starters={meeting === 'first'} close={(prompt, app) => { setMeeting(undefined); if (prompt) app ? void askForApp(prompt) : ask(prompt) }} />}
       {hostReady && <Chat reveal={reveal} revealTaken={revealTaken} onNewcomer={greet} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} browserEvents={browserEvents} onOpenApp={showApps} onGoals={topic => showBoard('goals', topic)} onTasks={showTasks} onNote={showMemory} onShow={showRequest} onClosePanel={talking ? () => { setAppTalk(undefined); requestAnimationFrame(() => document.querySelector<HTMLElement>('.app-actions > summary')?.focus()) } : undefined} hidden={workspaceOpen && !talking} userId={userId} cache={transcriptCache} settingsVersion={settingsVersion} onSettings={showSettings} onConnections={() => openSettings('connections')} onMail={() => openSettings('connections', true)} onApp={prompt => void askForApp(prompt)} isMain={(talking ?? selected) === mainSessionId} drawerOpen={drawerOpen && small} filesOverlay={filesOverlay} headerActions={headerActions} key={talking ?? selected ?? 'welcome'} id={talking ?? selected}
         onOpenMenu={toggleChats} onAccepted={(id, text) => { markTitle(id, text); if (appId && id === talking) appCache.expectChange(appId) }} onUnavailable={unavailable} onTitleRefresh={topics.refresh} />}
+      {hostReady && <DocumentHost userId={userId} ask={text => ask(text)} />}
       {hostReady && <HostFiles userId={userId} open={filesOpen} overlay={filesOverlay} onClose={closeFiles} />}
     </div></AgentsContext.Provider></PlacesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider>
   )

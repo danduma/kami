@@ -14,6 +14,7 @@ export { MarkdownText } from './MarkdownText'
 import { fetchChatFile } from '../api/controller'
 import { FileIcon } from '../files/FileIcon'
 import { groupDisplaySections, messageBlocksForDisplay, messageText, showsNothing, type ChatImage, type FileRef, type Message, type ToolBlock, type Transcript } from './transcript'
+import { DocumentCard } from '../documents/DocumentCard'
 
 type SessionAddress = { userId: string; sessionId?: string; fileBase?: string }
 
@@ -54,7 +55,7 @@ export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInli
             case 'video':
               return block.file.source === 'presented' && <ChatVideo key={block.id} path={block.file.path} name={block.name} description={block.description} {...address} />
             case 'file':
-              return <FileBlock key={block.id} name={block.name} description={block.description} file={block.file} {...address} />
+              return block.file.source === 'presented' && block.file.document ? <DocumentCard key={block.id} userId={address.userId} document={{ id: block.file.document, name: block.name || t('Attachment'), path: block.file.path, file: () => fetchChatFile(address.userId, address.sessionId!, block.file, block.name, undefined, address.fileBase) }} description={block.description} /> : <FileBlock key={block.id} name={block.name} description={block.description} file={block.file} {...address} />
             case 'image-row':
               return <ImageStrip key={block.id}>
                 {block.images.map(image => <ImageBlock key={image.id} image={image} {...address} />)}

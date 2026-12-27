@@ -187,3 +187,12 @@ func TestWebControllerRoutesChatRequestsToFakeECIInstance(t *testing.T) {
 		t.Fatalf("requests routed to fake ECI: %v, created=%d", seen, len(driver.specs))
 	}
 }
+
+// The phone shows this page and gives it the text of a document.
+func TestThePageOfTheDocumentEditor(t *testing.T) {
+	files := fstest.MapFS{"index.html": {Data: []byte("app")}, "document-editor.html": {Data: []byte("editor")}}
+	w := httptest.NewRecorder()
+	if !serveWeb(w, httptest.NewRequest("GET", "/document-editor", nil), files) || w.Body.String() != "editor" || w.Header().Get("Content-Security-Policy") == "" {
+		t.Fatalf("%d %q", w.Code, w.Body)
+	}
+}

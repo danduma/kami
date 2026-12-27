@@ -53,7 +53,10 @@ func serveWeb(w http.ResponseWriter, r *http.Request, files fs.FS) bool {
 		http.FileServerFS(files).ServeHTTP(w, r)
 		return true
 	}
-	if !webPages[r.URL.Path] {
+	page := "index.html"
+	if r.URL.Path == "/document-editor" { // For the phone, which gives it the text.
+		page = "document-editor.html"
+	} else if !webPages[r.URL.Path] {
 		id, chat := strings.CutPrefix(r.URL.Path, "/chat/")
 		if appID, app := strings.CutPrefix(r.URL.Path, "/apps/"); app {
 			id, chat = appID, true
@@ -62,7 +65,7 @@ func serveWeb(w http.ResponseWriter, r *http.Request, files fs.FS) bool {
 			return false
 		}
 	}
-	data, err := fs.ReadFile(files, "index.html")
+	data, err := fs.ReadFile(files, page)
 	if err != nil {
 		http.Error(w, "Web UI assets unavailable", http.StatusServiceUnavailable)
 		return true
@@ -74,6 +77,6 @@ func serveWeb(w http.ResponseWriter, r *http.Request, files fs.FS) bool {
 	// Permit their local resources and execution here; frame isolation and the
 	// scoped SDK, rather than restrictions on in-memory buffers, contain apps.
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' data: blob:; style-src 'self' 'unsafe-inline'; frame-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob: data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
-	http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(data))
+	http.ServeContent(w, r, page, time.Time{}, bytes.NewReader(data))
 	return true
 }
