@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { AgentsManager } from '../src/agents/AgentsManager.ts'
+import { AgentsManager, unfinishedSignIn } from '../src/agents/AgentsManager.ts'
 import { agentCalls, type AgentAccount, type AgentsSnapshot, type AgentSignIn, type AgentTask, type AgentTaskDetail, type AgentTaskList } from '../src/api/agentCalls.ts'
 import { accountState, elapsed, resetTime, taskState, windowName } from '../src/agents/text.ts'
 import { placeCards } from '../src/agents/placeCards.ts'
@@ -163,6 +163,17 @@ test('an open attempt whose account went while the client was away has ended', a
   state.accounts = []
   manager.connection(false); manager.connection(true); await tick()
   assert.equal(manager.signIn('try')?.state, 'expired')
+  stop()
+})
+
+test('opening Agents finds the sign-in that is under way, of the account asked for or of any', async () => {
+  const { manager, state } = host()
+  state.accounts = [account('done', { signIn: attempt('old', 'done', { state: 'done' }) }), account('new', { signedIn: false, signIn: attempt('open', 'new', { state: 'installing', installed: true }) }), account('plain')]
+  const stop = manager.start(); await tick()
+  assert.equal(unfinishedSignIn(manager), 'open')
+  assert.equal(unfinishedSignIn(manager, 'new'), 'open')
+  assert.equal(unfinishedSignIn(manager, 'done'), undefined)
+  assert.equal(unfinishedSignIn(manager, 'plain'), undefined)
   stop()
 })
 

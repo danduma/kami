@@ -48,6 +48,9 @@ type SignInAttempt struct {
 	Reason    string      `json:"reason,omitempty"`
 	SameAs    string      `json:"sameAs,omitempty"`
 	AskedAt   time.Time   `json:"askedAt"` // finds the message of a chat that asked for it
+	// Installed tells that the CLI was installed for it first. People often leave meanwhile,
+	// so they are told when the page is ready.
+	Installed bool `json:"installed,omitempty"`
 }
 
 func (s SignInAttempt) ended() bool {
@@ -241,6 +244,11 @@ func (a *Accounts) signIn(ctx context.Context, t *attempt, account Account) {
 	}
 	if err == nil {
 		defer leave()
+		if installed, known := a.Installs.settled(account.CLI); known == nil && installed.Version == "" {
+			a.mu.Lock()
+			t.view.Installed = true
+			a.mu.Unlock()
+		}
 		_, err = a.Installs.Install(ctx, account.CLI)
 	}
 	if err == nil {

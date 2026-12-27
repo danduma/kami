@@ -80,9 +80,30 @@ func TestOnlyAgentsThatNeedTheOwnerWaitForASignIn(t *testing.T) {
 			status("given up", func(s *cliagents.AccountStatus) {
 				s.Account.Login, s.SignIn = nil, &cliagents.SignInAttempt{State: cliagents.SignInExpired}
 			}),
+			status("installing", func(s *cliagents.AccountStatus) {
+				s.Account.Login, s.SignIn = nil, &cliagents.SignInAttempt{State: cliagents.Installing, Installed: true}
+			}),
+			status("installed", func(s *cliagents.AccountStatus) {
+				s.Account.Login, s.SignIn = nil, &cliagents.SignInAttempt{State: cliagents.WaitingForYou, Installed: true}
+			}),
 		}, nil
 	}
-	sameList(t, "waiting", f.waitingNames(), []string{"agent:refused", "agent:never", "agent:given up"})
+	sameList(t, "waiting", f.waitingNames(), []string{"agent:refused", "agent:never", "agent:given up", "agent:installed"})
+}
+
+func TestTheOwnerIsToldWhenAnInstalledAgentCanBeSignedIn(t *testing.T) {
+	f := signInFixture(t)
+	attempt := &cliagents.SignInAttempt{State: cliagents.Installing, Installed: true}
+	f.agents = func() ([]cliagents.AccountStatus, error) {
+		return []cliagents.AccountStatus{{Account: cliagents.Account{ID: "a", Name: "Claude Code", CLI: cliagents.Claude, Enabled: true, Source: cliagents.SignedIn}, SignIn: attempt}}, nil
+	}
+	for _, state := range []cliagents.SignInState{cliagents.Installing, cliagents.WaitingForYou, cliagents.WaitingForYou} {
+		attempt.State = state
+		if err := f.announceSignIns(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sameList(t, "notices", f.noticeTexts(), []string{"Claude Code is installed. Sign in now."})
 }
 
 func TestAChatGPTModelWaitsUntilItIsSignedInAndNotAfterADisconnect(t *testing.T) {

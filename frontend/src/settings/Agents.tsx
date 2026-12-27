@@ -1,8 +1,8 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react'
 import { APIError } from '../api/controller'
 import type { AgentCLI, AgentQuota } from '../api/agentCalls'
-import { signInEnded } from '../agents/AgentsManager'
+import { signInEnded, unfinishedSignIn } from '../agents/AgentsManager'
 import { addStep, type SignInStep } from '../agents/signIn'
 import { accountState, cliNames, resetTime, windowName } from '../agents/text'
 import { useAccount, useAccounts, useAgents, useTasks } from '../agents/useAgents'
@@ -19,7 +19,15 @@ export function Agents({ focus }: { focus?: { id: string } }) {
   const { t } = useLocale(), manager = useAgents()!, { loaded, problem, clis, accounts } = useAccounts()
   const [open, setOpen] = useState(focus?.id), [step, setStep] = useState<SignInStep>()
   const begin = useBeginSignIn(setStep)
-  useEffect(() => { if (focus) setOpen(focus.id) }, [focus])
+  // Each opening, and each tap on the bell, leads to the sign-in that is under way, once the accounts are known.
+  const looked = useRef<{ id: string } | null | undefined>(null)
+  useEffect(() => {
+    if (looked.current === focus || !loaded) return
+    looked.current = focus
+    if (focus) setOpen(focus.id)
+    const id = unfinishedSignIn(manager, focus?.id)
+    if (id) setStep({ step: 'attempt', id })
+  }, [focus, loaded, manager])
   const groups = [...new Set([...clis.map(cli => cli.id), ...accounts.map(row => row.cli)])].filter(id => accounts.some(row => row.cli === id))
   const own = accounts.filter(row => row.source === 'signed-in')
   const keysReady = accounts.some(row => row.source === 'kami-settings' && row.ready)

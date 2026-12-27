@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'
 import { ChevronRight, Plus } from 'lucide-react-native'
-import { signInEnded } from '../../../frontend/src/agents/AgentsManager'
+import { signInEnded, unfinishedSignIn } from '../../../frontend/src/agents/AgentsManager'
 import { addStep, services, useBeginSignIn as useBegin, type SignInStep } from '../../../frontend/src/agents/signIn'
 import { accountState, cliMakers, cliNames, resetTime, windowName } from '../../../frontend/src/agents/text'
 import { useAccount, useAccounts, useAgents, useSignIn, useTasks } from '../../../frontend/src/agents/useAgents'
@@ -28,10 +28,15 @@ export function Agents({ focus }: { focus?: AgentsFocus }) {
   const { t } = useLocale(), manager = useAgents()!, { loaded, problem, clis, accounts } = useAccounts()
   const [open, setOpen] = useState<string>(), [step, setStep] = useState<SignInStep>()
   const begin = useBeginSignIn(setStep)
+  // Each opening, and each tap on the bell, leads to the sign-in that is under way, once the accounts are known.
+  const looked = useRef<AgentsFocus | null | undefined>(null)
   useEffect(() => {
+    if (looked.current === focus || !loaded && !focus?.attempt) return
+    looked.current = focus
     if (focus?.account) setOpen(focus.account)
-    setStep(focus?.attempt ? { step: 'attempt', id: focus.attempt } : undefined)
-  }, [focus])
+    const id = focus?.attempt ?? unfinishedSignIn(manager, focus?.account)
+    setStep(id ? { step: 'attempt', id } : undefined)
+  }, [focus, loaded, manager])
   if (step) return <SignInPage step={step} returned={step.step === 'attempt' && step.id === focus?.attempt} onStep={setStep} onClose={() => setStep(undefined)} />
   const groups = [...new Set([...clis.map(cli => cli.id), ...accounts.map(row => row.cli)])].filter(id => accounts.some(row => row.cli === id))
   const own = accounts.filter(row => row.source === 'signed-in')

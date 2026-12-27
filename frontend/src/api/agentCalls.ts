@@ -14,6 +14,8 @@ export type AgentSignIn = {
   url?: string; userCode?: string; needsCode: boolean; error?: string; reason?: string; sameAs?: string
   /** Another try by the owner keeps the time of the one that did not work. */
   askedAt: string
+  /** The CLI was installed for it first, so the Host tells the owner when its page is ready. */
+  installed?: boolean
 }
 export type AgentAccount = {
   account: {

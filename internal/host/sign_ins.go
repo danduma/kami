@@ -32,6 +32,7 @@ type waitingSignIn struct {
 type signInState struct {
 	waitingSignIn
 	needed, works bool
+	installed     bool // the CLI was installed just now, and its sign-in page is ready
 }
 
 func (s signInState) key() string { return s.Kind + ":" + s.ID }
@@ -45,12 +46,12 @@ func (d *approvalDesk) signIns() ([]signInState, error) {
 	for _, c := range list {
 		known[c.ID] = true
 		out = append(out, signInState{waitingSignIn{Kind: "connection", ID: c.ID, Name: c.Name, Service: c.Service, Account: c.Account, Error: c.Error},
-			c.Status == connectors.NeedsSignIn, c.Status == connectors.Connected})
+			c.Status == connectors.NeedsSignIn, c.Status == connectors.Connected, false})
 	}
 	for _, server := range d.servers() {
 		if !known[server.Name] {
 			out = append(out, signInState{waitingSignIn{Kind: "server", ID: server.Name, Name: server.Name},
-				server.Status.State == "waiting-authorization", server.Status.State == "connected"})
+				server.Status.State == "waiting-authorization", server.Status.State == "connected", false})
 		}
 	}
 	if d.agents != nil {
@@ -84,6 +85,9 @@ func agentSignIn(s cliagents.AccountStatus) signInState {
 	case s.SignedIn || !account.Enabled || account.Source != cliagents.SignedIn:
 	case account.Login != nil:
 		out.needed = !account.Login.Out // Otherwise the owner signed out.
+	case attempt == cliagents.WaitingForYou && s.SignIn.Installed:
+		// The owner was told that it may take a while and may have left, so they are told it is ready.
+		out.needed, out.installed = true, true
 	default: // The owner is not reminded of what they are just doing.
 		out.needed = attempt != cliagents.Installing && attempt != cliagents.WaitingForYou && attempt != cliagents.Checking
 	}
@@ -99,7 +103,7 @@ func modelSignIns(settings *accountsettings.Store, oauth *modelauth.Manager) []s
 		}
 		grant, _ := oauth.Grant(endpoint.CredentialKey) // One that cannot be read needs a sign-in.
 		works := endpoint.ConnectionStatus == "connected"
-		out = append(out, signInState{waitingSignIn{Kind: "model", ID: id, Name: endpoint.Name, Service: endpoint.Provider, Account: endpoint.AccountLabel}, !works && !grant.SignedOut, works})
+		out = append(out, signInState{waitingSignIn{Kind: "model", ID: id, Name: endpoint.Name, Service: endpoint.Provider, Account: endpoint.AccountLabel}, !works && !grant.SignedOut, works, false})
 	}
 	slices.SortFunc(out, func(a, b signInState) int { return strings.Compare(a.ID, b.ID) })
 	return out
@@ -165,7 +169,11 @@ func (d *approvalDesk) announceSignIns() error {
 		case s.works && told:
 			after = slices.DeleteFunc(after, func(key string) bool { return key == s.key() })
 		case s.needed && !told:
-			if err := d.pages.AddNotice(d.mainChat(), "Sign in to "+s.Name); err != nil {
+			text := "Sign in to " + s.Name
+			if s.installed {
+				text = s.Name + " is installed. Sign in now."
+			}
+			if err := d.pages.AddNotice(d.mainChat(), text); err != nil {
 				return err
 			}
 			after = append(after, s.key())

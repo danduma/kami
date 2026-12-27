@@ -12,6 +12,12 @@ export type AgentsOverview = Loaded & { clis: AgentCLI[]; accounts: AccountRow[]
 export type TasksOverview = Loaded & { rows: TaskRow[] }
 
 export const signInEnded = (attempt: AgentSignIn) => ['done', 'failed', 'expired'].includes(attempt.state)
+/** The unfinished sign-in of `account`, or else of any account. Opening Agents leads straight back to it,
+ *  so that nobody has to find a button to carry on with what they began. */
+export function unfinishedSignIn(manager: AgentsManager, account?: string) {
+  const ids = account ? [account] : manager.overview.accounts.map(row => row.id)
+  return ids.map(id => manager.account(id)?.signIn).find(attempt => attempt && !signInEnded(attempt))?.id
+}
 export const taskActive = (task: AgentTask) => ['queued', 'running', 'waiting'].includes(task.state)
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)

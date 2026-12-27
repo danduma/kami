@@ -169,6 +169,7 @@ func TestAnAccountIsAddedAndSignedIn(t *testing.T) {
 	same(t, "state at first", attempt.State, Installing) // Codex is not there yet.
 	waiting := p.reaches(attempt.ID, WaitingForYou)
 	same(t, "link and code", []string{waiting.URL, waiting.UserCode}, []string{"https://auth.openai.com/codex/device", "ABCD-EFGH"})
+	same(t, "installed for it", waiting.Installed, true)
 	if err := p.accounts.GiveCode(attempt.ID, "x"); !errors.Is(err, ErrNoCodeNow) {
 		t.Errorf("a code for a page that gives none: %v", err)
 	}
@@ -190,7 +191,11 @@ func TestAnAccountIsAddedAndSignedIn(t *testing.T) {
 		t.Errorf("sessions are left: %v %v", entries, err)
 	}
 
-	second := p.signedIn("", "b@example.com")
+	again := p.begin(SignInRequest{CLI: Codex})
+	same(t, "installed for the second", p.reaches(again.ID, WaitingForYou).Installed, false) // Codex is there now.
+	p.write(again.AccountID, "page", "b@example.com")
+	p.reaches(again.ID, SignInDone)
+	second := again.AccountID
 	accounts := p.saved()
 	same(t, "both", []string{accounts[0].ID, accounts[1].ID}, []string{id, second})
 	same(t, "the second one's name", accounts[1].Name, "Codex 2")
