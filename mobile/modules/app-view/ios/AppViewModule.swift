@@ -16,6 +16,7 @@ public final class AppViewModule: Module {
       Prop("allowed") { (view: AppView, value: [String]) in view.wanted.allowed = value }
       Prop("lockdown") { (view: AppView, value: Bool) in view.wanted.lockdown = value }
       Prop("paused") { (view: AppView, value: Bool) in view.paused = value }
+      Prop("embedded") { (view: AppView, value: Bool?) in view.embedded = value == true }
       Prop("startScript") { (view: AppView, value: String) in view.startScript = value }
       OnViewDidUpdateProps { (view: AppView) in view.show() }
       AsyncFunction("postMessage") { (view: AppView, appId: String, start: Int, text: String) in
@@ -35,6 +36,7 @@ final class AppView: ExpoView {
   // Not part of what is wanted: a new theme changes this script, and must not restart a running app.
   var startScript = ""
   var paused = false { didSet { MainActor.assumeIsolated { page?.isPaused = paused; tellApps() } } }
+  var embedded = false { didSet { MainActor.assumeIsolated { page?.isEmbedded = embedded } } }
   private var shown: Wanted?
   private(set) var page: AppPage?
   // One for all of Kami. The apps left open by the last run are read only once.
@@ -84,6 +86,7 @@ final class AppView: ExpoView {
     page.webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     addSubview(page.webView)
     page.isPaused = paused
+    page.isEmbedded = embedded
     self.page = page
     tellApps()
   }

@@ -11,6 +11,9 @@ import { useReading } from './topics/useReading'
 import { useTopics } from '../../frontend/src/topics/useTopics'
 import { PinnedApps, pinnedHeight } from './PinnedApps'
 import { useKnownApps, usePinnedApps } from '../../frontend/src/apps/placesContext'
+import { WidgetContext, type AppFrom } from '../../frontend/src/apps/widgetHost'
+import { WidgetFieldContext } from './apps/AppWidget'
+import { useWidgetField } from './apps/useWidgetField'
 import { chatThreadStyle } from './chatAppearance'
 import { useTransientFeedback } from '../../frontend/src/chat/useTransientFeedback'
 import { BrowserCard } from './BrowserCard'
@@ -77,7 +80,7 @@ import { phoneTimings } from './timing'
 /** A request, task or message to bring into view, from the bell, a link or a notification. With `seq` it is a message that can be on an older page. */
 export type Reveal = { chat: string; id: string; seq?: number }
 /** Text another page hands to a chat, as a draft or as a message. */
-export type Outgoing = { session: string; text: string; send: boolean; /** Suggestions that this text takes the place of, if untouched. */ others?: string[] }
+export type Outgoing = { session: string; text: string; send: boolean; /** Pressed in an app, not typed. */ card?: boolean; /** Suggestions that this text takes the place of, if untouched. */ others?: string[] }
 
 type Props = {
   reveal?: Reveal; revealTaken: () => void
@@ -90,7 +93,7 @@ type Props = {
   api: Controller; cache: TranscriptCache; id: string; active: boolean
   preparation: 'running' | 'failed' | ''; retryPreparation: () => void
   resolving: boolean; lookupError: boolean; retryLookup: () => void
-  onOpenApp: (id: string) => void
+  onOpenApp: (id: string, from?: AppFrom) => void
   /** Shows a chat, and there a message, request or task. */
   onShow: (chat: string, id?: string, seq?: number) => void
   /** Shows the goals or tasks of a topic. */
@@ -268,7 +271,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
   useEffect(() => {
     if (!outgoing || outgoing.session !== id) return
     outgoingTaken()
-    if (outgoing.send) void deliver(outgoing.text).then(sent => { if (!sent && scopedId.current === id) setDraft(current => current || outgoing.text) })
+    if (outgoing.send) void deliver(outgoing.text, [], undefined, outgoing.card).then(sent => { if (!sent && scopedId.current === id) setDraft(current => current || outgoing.text) })
     else setDraft(current => outgoing.others?.includes(current.trim()) ? outgoing.text : joinText(current, outgoing.text))
   }, [outgoing, id])
 
@@ -287,7 +290,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
       {!overlay && !!notice && <View style={styles.createError}><Hint error={notice !== '将在下一轮使用此模型。'}>{t(notice)}</Hint>
         {notice.includes('默认模型') && <Button label={t('打开模型设置')} onPress={openModelSettings} />}
       </View>}
-    </View> : <Conversation reveal={reveal?.chat === id ? reveal : undefined} revealTaken={revealTaken} onNewcomer={onNewcomer} browserEvents={browserEvents} onOpenApp={onOpenApp} onShow={onShow} onNote={onNote} key={id} api={api} cache={cache} id={id} topInset={headerHeight} pinned={pinned} lead={preparationNotice} active={active && !overlay} onUnavailable={onUnavailable} timings={timings} openConnections={openConnections} quote={setReplyTo} say={(text, tapped, fromCard, about) => deliver(text, [], tapped, fromCard, about)} calling={calling} endCall={() => setCalling(false)}
+    </View> : <Conversation reveal={reveal?.chat === id ? reveal : undefined} revealTaken={revealTaken} onNewcomer={onNewcomer} browserEvents={browserEvents} onOpenApp={onOpenApp} onShow={onShow} onNote={onNote} key={id} api={api} cache={cache} id={id} topInset={headerHeight} pinned={pinned} lead={preparationNotice} active={active && !overlay} onUnavailable={onUnavailable} timings={timings} openConnections={openConnections} quote={setReplyTo} say={(text, tapped, fromCard, about) => deliver(text, [], tapped, fromCard, about)} fill={text => setDraft(current => joinText(current, text))} calling={calling} endCall={() => setCalling(false)}
       pending={pending?.session === id ? pending : undefined} sending={sending} onActivityChange={reportActivity}
       renderComposer={({ fresh, generation, cancel, questionButton }) => <View pointerEvents="box-none" style={composerStyles.shell}>
         {questionButton}
@@ -338,7 +341,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
     </View>
     {overlay === 'improve' && !!id && <ImproveKami key={draftKey} close={() => show('')} sending={sending} notice={notice}
       send={text => deliver(text, [], performance.now())} />}
-    {overlay === 'topic' && topic && <TopicSheet api={api} topic={topic} chat={id} close={() => show('')} go={{ chat: onShow, goals: onGoals, tasks: onTasks, app: onOpenApp }} />}
+    {overlay === 'topic' && topic && <TopicSheet api={api} topic={topic} chat={id} close={() => show('')} go={{ chat: onShow, goals: onGoals, tasks: onTasks, app: id => onOpenApp(id) }} />}
     {overlay === 'permission' && permission?.id === id && <PermissionSheet mode={permission.mode} close={() => show('')}
       choose={async mode => { const state = await api.selectPermission(id, mode); if (scopedId.current === id) setPermission({ id, mode: state.mode }) }} />}
     {modelRequired && <Sheet title={t(modelRequired === 'selection' ? '选择模型' : '配置模型')} onClose={() => setModelRequired(undefined)}>{afterClose => <SheetScroll>
@@ -403,7 +406,7 @@ function FloatingLogo({ active, state, main, named, topic, onTopic }: { active: 
 }
 
 type Pending = { id: string; session: string; text: string; files: LibraryEntry[]; replyTo?: MessageQuote }
-function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents, api, cache, id, pending, active, sending, onUnavailable, onActivityChange, renderComposer, topInset, pinned, lead, onOpenApp, onShow, onNote, openConnections, say, quote, calling, endCall }: {
+function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents, api, cache, id, pending, active, sending, onUnavailable, onActivityChange, renderComposer, topInset, pinned, lead, onOpenApp, onShow, onNote, openConnections, say, fill, quote, calling, endCall }: {
   reveal?: Reveal; revealTaken: () => void
   onNewcomer: () => void
   timings: ChatTimings
@@ -413,7 +416,9 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   say: (text: string, tapped?: number, fromCard?: boolean, about?: MessageQuote) => Promise<boolean>; calling: boolean; endCall: () => void
   browserEvents: BrowserEvents; api: Controller; cache: TranscriptCache; id: string; pending?: Pending; active: boolean; sending: boolean
   onUnavailable: (id: string) => void; topInset: number; pinned: AppRow[]; lead?: React.ReactNode
-  onOpenApp: (id: string) => void; onShow: Props['onShow']; onNote: Props['onNote']
+  /** Writes into the message box, after what is there. */
+  fill: (text: string) => void
+  onOpenApp: Props['onOpenApp']; onShow: Props['onShow']; onNote: Props['onNote']
   onActivityChange: (state: BotState) => void
   renderComposer: (controls: { fresh: boolean; generation: boolean; cancel: () => void; questionButton?: React.ReactNode }) => React.ReactNode
 }) {
@@ -479,6 +484,8 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const cardsActive = active && foreground
   const cardHost = useMemo(() => ({ calls: cardCalls, replies: answered, active: cardsActive, busy: sending, send: sendReply, openConnections: showConnections }),
     [cardCalls, answered, cardsActive, sending, sendReply, showConnections])
+  const fillBox = useStable(fill)
+  const widgetHost = useMemo(() => ({ chat: id, active, open: openApp, grown: notifyVideoViewport, fill: fillBox, send: (text: string) => sendReply(text, performance.now()) }), [id, active, openApp, fillBox, sendReply])
   const idle = turn === null && !state.queue.length
   const generating = turn !== null || playback.pending
   const newcomer = id === api.mainSessionId && active && !loading && !connecting && !error && !unavailable && before === null && state.messages.length <= 1 && idle && !awaiting && !sending
@@ -527,11 +534,15 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     revealTaken()
   }, top => { end.jumped(top); lookAtEnd() })
   useEffect(() => { if (pending) { requests.release(); following.current = true; dragged.current = false; setAway(false); setReadingBack(false); scroll.current?.scrollToEnd({ animated: false }) } }, [pending, requests])
+  const field = useWidgetField(panel, above, offset => scroll.current?.scrollTo({ y: end.offset + offset, animated: false }))
+  const { writing } = field
+  /** Keeps what the reader is at: the field in a widget, or the end of the chat. */
+  const stay = useStable(() => { if (writing) field.show(); else if (following.current && !requests.holdingPlace) scroll.current?.scrollToEnd({ animated: false }) })
   // The end moves with the box. The list takes the new height a moment later, and Android can then miss a jump made at once.
   useEffect(() => {
-    const timer = setTimeout(() => { if (following.current && !requests.holdingPlace) scroll.current?.scrollToEnd({ animated: false }) }, 50)
+    const timer = setTimeout(stay, 50)
     return () => clearTimeout(timer)
-  }, [dock, loading, requests])
+  }, [dock, writing, loading, requests, stay])
   // The message can be on an older page.
   useEffect(() => { if (reveal?.seq !== undefined && active && !loading && !older && !error && before !== null && reveal.seq < before) void loadOlder() }, [reveal, active, loading, older, error, before])
   // While a message is sought, the end of the chat is only passed by.
@@ -572,8 +583,8 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
         lookAtEnd()
       }}
       onScrollBeginDrag={() => { dragged.current = true; requests.release() }}
-      onLayout={({ nativeEvent }) => { end.sized(nativeEvent.layout.height); lookAtEnd(); requestAnimationFrame(() => { if (following.current && !requests.holdingPlace) scroll.current?.scrollToEnd({ animated: false }) }) }}
-      onContentSizeChange={(_width, height) => { end.grew(height); lookAtEnd(); notifyVideoViewport(); opened.check(); if (requests.holdingPlace) requests.resized(); else if (following.current) scroll.current?.scrollToEnd({ animated: false }) }}>
+      onLayout={({ nativeEvent }) => { end.sized(nativeEvent.layout.height); lookAtEnd(); requestAnimationFrame(stay) }}
+      onContentSizeChange={(_width, height) => { end.grew(height); lookAtEnd(); notifyVideoViewport(); opened.check(); if (requests.holdingPlace) requests.resized(); else stay() }}>
       {lead}
       {before !== null && <Button label={t('加载更早的消息')} onPress={() => { following.current = false; void loadOlder() }} busy={older} />}
       {loading && <Hint>{t('正在读取会话…')}</Hint>}
@@ -583,11 +594,11 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
         <Text style={styles.welcomeTitle}>{t('今天想做什么？')}</Text>
       </View>}
       {renderBrowsers(null)}
-      <RequestPlaces value={requests}><CardContext.Provider value={cardHost}>{replies.map(item => <Fragment key={item.id}>{message(item)}{item.role !== 'assistant' && renderBrowsers(browserAnchor(item))}
+      <WidgetFieldContext.Provider value={field.changed}><WidgetContext.Provider value={widgetHost}><RequestPlaces value={requests}><CardContext.Provider value={cardHost}>{replies.map(item => <Fragment key={item.id}>{message(item)}{item.role !== 'assistant' && renderBrowsers(browserAnchor(item))}
         {work.signIns.get(item.id)?.map(account => <SignInCard key={account} account={account} />)}</Fragment>)}</CardContext.Provider>
       <WaitingApprovalCards chat={id} api={api} cache={cache} drafts={state.waitingDrafts} />
       {work.last.map(task => <TaskCard key={task} id={task} />)}
-      {state.waitingDrafts?.map(item => <DraftCard key={item.id + '/' + item.hash} draft={item} api={api} />)}</RequestPlaces>
+      {state.waitingDrafts?.map(item => <DraftCard key={item.id + '/' + item.hash} draft={item} api={api} />)}</RequestPlaces></WidgetContext.Provider></WidgetFieldContext.Provider>
       {!!unseen?.files.length && <MessageLayout user>
         {unseen.files.map(file => <Text key={file.id} numberOfLines={1} style={s.caption}>{file.name}</Text>)}
         {unseen.replyTo && <Quote quote={unseen.replyTo} />}
@@ -595,7 +606,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
       </MessageLayout>}
       {signShown && <TypingBubble label={t('{name} is writing', { name: called })} emoji={sign?.emoji} active={active && foreground} />}
     </ScrollView></VideoViewport>
-    {pinned.length > 0 && <PinnedApps apps={pinned} top={topInset} folded={readingBack} onOpen={openApp} />}
+    {pinned.length > 0 && <PinnedApps apps={pinned} top={topInset} folded={readingBack} onOpen={app => openApp(app)} />}
     {away && <Appear as="pop" style={[styles.latestButton, { bottom: dock + 8 }]}><IconButton label={t('回到最新消息')} style={styles.latestIcon}
       onPress={() => { requests.release(); following.current = true; dragged.current = false; setAway(false); setReadingBack(false); setAtEnd(true); scroll.current?.scrollToEnd({ animated: !reduced }) }}><ChevronDown size={20} color={ink} /></IconButton></Appear>}
     <View pointerEvents="box-none" style={styles.dock} onLayout={({ nativeEvent }) => { if (!loading) setDock(Math.ceil(nativeEvent.layout.height)) }}>
@@ -610,8 +621,9 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     </View>}
     {reconnecting && <View pointerEvents="none" style={[composerStyles.note, styles.dockNote]}><Hint>{t('正在重新连接…')}</Hint></View>}
     {!!failed && <View style={[composerStyles.note, styles.dockNote]}><Hint error>{t(failed)}</Hint></View>}
-    <AppChatBar chat={id} onOpen={openApp} />
-    {!loading && !unavailable && composer}
+    <AppChatBar chat={id} onOpen={app => openApp(app)} />
+    {/* The message box gives its room to a widget that is written in. */}
+    {!loading && !unavailable && !writing && composer}
     </View></View>
     {question && active && !preview && question.callId !== closedQuestion && (question.approval
       ? <ApprovalSheet key={question.callId} item={question} close={() => hideQuestion(question.callId)}

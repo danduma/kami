@@ -6,7 +6,7 @@ export const nearEnd = 92
 export class ChatEnd {
   private content = 0
   private view = 0
-  private offset = 0
+  offset = 0
   scrolled(content: number, view: number, offset: number) { this.content = content; this.view = view; this.offset = offset }
   grew(content: number) { this.content = content }
   sized(view: number) { this.view = view }

@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
@@ -179,6 +180,15 @@ class AppPage(context: Context, val address: AppAddress, folder: File, startScri
       if (value) webView.onPause() else webView.onResume()
       WebViewCompat.setAudioMuted(webView, value)
       setTimers(webView)
+    }
+
+  /** For a page as tall as its view, in something that scrolls. */
+  var isEmbedded = false
+    set(value) {
+      field = value
+      webView.isVerticalScrollBarEnabled = !value
+      webView.isHorizontalScrollBarEnabled = !value
+      webView.overScrollMode = if (value) View.OVER_SCROLL_NEVER else View.OVER_SCROLL_IF_CONTENT_SCROLLS
     }
 
   fun goBack(): Boolean {

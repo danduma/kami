@@ -1,14 +1,24 @@
 import { chatCardSurface } from './chatAppearance'
-import { useRef, useState, type ComponentRef } from 'react'
+import { useContext, useRef, useState, type ComponentRef } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { appIcon } from './appIcons'
 import type { AppPresentation } from '../../frontend/src/apps/bridge'
 import { useCachedApp, useAppCache } from '../../frontend/src/apps/cacheContext'
+import { WidgetContext } from '../../frontend/src/apps/widgetHost'
 import { AppDocument } from './AppDocument'
+import { AppWidget, widgetHeights } from './apps/AppWidget'
 import { useVideoVisibility } from './VideoViewport'
 import { useLocale } from './locale'
 import { useReducedMotion } from './ui'
-export function AppCard({ app, onOpen }: { app: AppPresentation; onOpen: (id: string) => void }) {
+type Props = { app: AppPresentation; /** Names this card among all. */ place: string; onOpen: (id: string) => void }
+/** An app in a chat: the page itself if the app says that it has a widget, and otherwise a picture that opens it. */
+export function AppCard(props: Props) {
+  const { app, place } = props, view = useCachedApp(app.id).view, host = useContext(WidgetContext)
+  // Before the page is read, a height from last time tells that it was a widget.
+  const widget = host && (view ? view.presentation?.widget : widgetHeights.get(place))
+  return widget ? <AppWidget app={app.id} input={app.input} place={place} /> : <AppPicture {...props} />
+}
+function AppPicture({ app, onOpen }: Props) {
   const { t } = useLocale(), reduced = useReducedMotion()
   const cache = useAppCache(), entry = useCachedApp(app.id), view = entry.view
   const root = useRef<ComponentRef<typeof View>>(null), visibility = useVideoVisibility(root)

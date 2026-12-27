@@ -26,6 +26,17 @@ test('the existing SDK talks to the native channel before author modules start',
   assert.deepEqual(JSON.parse(JSON.stringify(await reading)), [{ id: 'one', value: { count: 3 } }])
 })
 
+test('a page is told where it is shown and with what before its own code starts', async () => {
+  const environment = { dark: true, colors: {}, safeArea: { top: 0, right: 0, bottom: 0, left: 0 }, textScale: 1, language: 'en', reducedMotion: false } as any
+  const start = (place?: 'page' | 'chat', input?: unknown) => {
+    const window: any = { kamiNative: {} }
+    runInNewContext(nativeStartScript('<html><head></head></html>', environment, place && { place, input }), { window })
+    return JSON.parse(JSON.stringify(window.__kamiStart))
+  }
+  assert.deepEqual(start('chat', { day: 'Friday', note: '</script>' }), { place: 'chat', input: { day: 'Friday', note: '</script>' } })
+  assert.deepEqual(start(), { place: 'page' })
+})
+
 test('build status text is present in all nine languages', () => {
   for (const language of ['en', 'zh-CN', 'zh-TW', 'es', 'ja', 'pt-BR', 'fr', 'de', 'ko'] as const) {
     for (const key of ['downloading', 'closed', 'changePlaceholder', 'sendChange', 'changeSent', 'changeFailed'] as const) assert.ok(appBuildText(language, key).length)

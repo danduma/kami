@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { AppState, Text, View } from 'react-native'
 import { WebView } from 'react-native-webview'
 import { handleAppMessage, type AppRequest } from '../../frontend/src/apps/bridge'
@@ -13,9 +13,9 @@ import { usePhoneEnvironment } from './apps/environment'
 import { NativeDocument } from './apps/NativeDocument'
 import { useAppRecords } from './apps/useAppRecords'
 
-export function AppDocument({ folder, paused = false, title = '', shell, ...props }: { id: string; title?: string; look?: AppLook; shell?: AppShell; build?: string; html: string; request: AppRequest; readOnly?: boolean; folder?: string; paused?: boolean }) {
+export function AppDocument({ folder, paused = false, title = '', shell, place, input, height, onStopped, ...props }: Pick<ComponentProps<typeof NativeDocument>, 'place' | 'input' | 'height' | 'onStopped'> & { id: string; title?: string; look?: AppLook; shell?: AppShell; build?: string; html: string; request: AppRequest; readOnly?: boolean; folder?: string; paused?: boolean }) {
   const own = useMemo(() => new AppShell(), [])
-  return folder && !props.readOnly ? <NativeDocument {...props} build={props.build ?? ''} title={title} shell={shell ?? own} folder={folder} paused={paused} /> : <PreviewDocument {...props} />
+  return folder && !props.readOnly ? <NativeDocument {...props} build={props.build ?? ''} title={title} shell={shell ?? own} folder={folder} paused={paused} place={place} input={input} height={height} onStopped={onStopped} /> : <PreviewDocument {...props} />
 }
 
 function PreviewDocument({ id, build = '', html, request, readOnly = false, look }: { id: string; look?: AppLook; build?: string; html: string; request: AppRequest; readOnly?: boolean }) {

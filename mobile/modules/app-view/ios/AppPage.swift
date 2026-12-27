@@ -165,6 +165,16 @@ final class AppPage: NSObject {
     }
   }
 
+  /// For a page as tall as its view, in something that scrolls.
+  var isEmbedded = false {
+    didSet {
+      webView.allowsBackForwardNavigationGestures = !isEmbedded
+      #if os(iOS)
+      webView.scrollView.isScrollEnabled = !isEmbedded
+      #endif
+    }
+  }
+
   func goBack() -> Bool { webView.goBack() != nil }
 
   /// Deletes what an app kept in the web view. Fails while the app is still open, and on iOS 16.

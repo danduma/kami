@@ -101,7 +101,7 @@ function MessageContent({ api, id, message, results, openImage, onOpenApp, inlin
   return <>{parts}</>
 
   function show(block: DisplayBlock) {
-    if (block.type === 'app') return <AppCard key={block.id} app={block.app} onOpen={onOpenApp} />
+    if (block.type === 'app') return <AppCard key={block.id} app={block.app} place={id + '/' + block.id} onOpen={onOpenApp} />
     if (block.type === 'card') return <CardView key={block.id} callId={block.callId} card={block.card} api={api} />
     if (block.type === 'text') return <OwnText key={block.id} text={block.text} />
     if (block.type === 'video') return block.file.source === 'presented' && <ChatVideo key={block.id} api={api} sessionId={id} fileBase={fileBase} path={block.file.path} name={block.name} description={block.description} />

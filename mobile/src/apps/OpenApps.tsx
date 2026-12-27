@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { BackHandler, Keyboard, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ChevronLeft, Ellipsis } from 'lucide-react-native'
@@ -9,17 +9,19 @@ import { undoChange } from '../../../frontend/src/apps/useChange'
 import { AppShell } from '../../../frontend/src/apps/shell'
 import { AppActionsSheet } from '../AppActionsSheet'
 import { Bell, BellContext } from '../agents/Bell'
-import { AppDocument } from '../AppDocument'
 import { useLocale } from '../locale'
 import { Button, Hint, IconButton, ink } from '../ui'
-import type { MobileAppCache } from './cache'
+import { appChat, type WidgetHost } from '../../../frontend/src/apps/widgetHost'
+import { CachedDocument } from './CachedDocument'
 import { ChangeRequest } from './ChangeRequest'
 import { appBar, usePhoneEnvironment } from './environment'
 import { recentApps } from './recentApps'
 import { ShellButtons, useShell } from './ShellView'
 import { appBuildText } from './strings'
 
-type Props = { active: boolean; selectedId?: string; bottomInset: number; onExit: () => void; onChange: (id: string, text: string) => Promise<boolean> }
+/** The chat that the app was opened from, and with what. */
+export type OpenedFrom = { app: string; input?: unknown; chat: Pick<WidgetHost, 'chat' | 'send' | 'fill'> }
+type Props = { active: boolean; from?: OpenedFrom; selectedId?: string; bottomInset: number; onExit: () => void; onChange: (id: string, text: string) => Promise<boolean> }
 
 /** The selected app, with the ones used just before it kept out of sight, so that returning is immediate. */
 export function OpenApps({ selectedId, active, ...props }: Props) {
@@ -33,8 +35,8 @@ export function OpenApps({ selectedId, active, ...props }: Props) {
   </View>)}</>
 }
 
-function OpenApp({ id, visible, active, bottomInset, onExit, onChange }: Omit<Props, 'selectedId'> & { id: string; visible: boolean }) {
-  const cache = useAppCache() as MobileAppCache, entry = useCachedApp(id), list = useApps(), { t, language } = useLocale()
+function OpenApp({ id, visible, active, bottomInset, onExit, onChange, from: opened }: Omit<Props, 'selectedId'> & { id: string; visible: boolean }) {
+  const cache = useAppCache(), entry = useCachedApp(id), list = useApps(), { t, language } = useLocale()
   const live = list.rows?.find(row => row.id === id)
   const app: AppRow | undefined = entry.view?.app ?? live
   const inset = useSafeAreaInsets(), { width, height } = useWindowDimensions(), compact = width > height
@@ -43,6 +45,8 @@ function OpenApp({ id, visible, active, bottomInset, onExit, onChange }: Omit<Pr
   const say = (key: Parameters<typeof changeText>[1]) => shell.handle('ui.message', { text: changeText(language, key) })
   shell.fix = live?.chat ? () => { void onChange(id, changeText(language, 'fixRequest')).then(() => shell.clear('problem'), () => shell.handle('ui.message', { text: appBuildText(language, 'changeFailed') })) } : undefined
   shell.undo = live?.undo ? () => { void undoChange(cache, live).then(say) } : undefined
+  const from = opened?.app === id ? opened : undefined
+  shell.chat = from && appChat(from.chat, Boolean(app?.market))
   const look = entry.view?.presentation, { colors } = usePhoneEnvironment(look)
   const floating = look?.titleBar === 'floating', colored = look?.titleBar === 'accent'
   const color = colored ? colors.buttonText : ink, behind = floating ? '#fff' : undefined
@@ -73,30 +77,9 @@ function OpenApp({ id, visible, active, bottomInset, onExit, onChange }: Omit<Pr
       </Pressable>
     </View>
     {!app.published ? <Hint>{t('This app is waiting for its first publication.')}</Hint>
-      : <CachedDocument id={id} title={app.title} visible={visible} paused={!active} shell={shell} />}
+      : <CachedDocument id={id} title={app.title} held={visible} paused={!active} shell={shell} input={from?.input} />}
     <ChangeRequest send={text => onChange(id, text)} openChat={live?.chat ? () => waiting.onChat(live.chat!) : undefined} />
     {menu && <AppActionsSheet app={app} onClose={() => setMenu(false)} />}
-  </View>
-}
-
-function CachedDocument({ id, title, visible, paused, shell }: { id: string; title: string; visible: boolean; paused: boolean; shell: AppShell }) {
-  const cache = useAppCache() as MobileAppCache
-  const entry = useCachedApp(id), { t, language } = useLocale()
-  const subscribe = useCallback((fn: () => void) => cache.builds.subscribe(id, fn), [cache, id])
-  const local = useSyncExternalStore(subscribe, () => cache.builds.get(id))
-  // Only an app on the screen keeps its build. One that is out of sight takes the newest at once.
-  useEffect(() => {
-    if (!visible) return
-    void cache.visit(id).catch(() => {})
-    const releases = [cache.hold(id), cache.builds.hold(id)]
-    return () => releases.forEach(release => release())
-  }, [cache, id, visible])
-  const request = useMemo(() => cache.pageRequest(id), [cache, id, local.build])
-  return <View style={{ flex: 1 }}>
-    {local.progress && <Hint>{appBuildText(language, 'downloading') + ' ' + Math.min(100, Math.round(local.progress.loaded * 100 / Math.max(1, local.progress.total))) + '%'}</Hint>}
-    {local.ready && <Button label={changeText(language, 'ready')} onPress={() => void cache.builds.activate(id).catch(() => {})} />}
-    {local.folder && entry.view?.html ? <AppDocument key={id + ':' + local.build} id={id} title={title} build={local.build} folder={local.folder} paused={paused} html={entry.view.html} request={request} look={entry.view.presentation} shell={shell} />
-      : <View><Hint error={entry.error || local.error}>{t(entry.error || local.error ? 'Could not open app.' : 'Loading…')}</Hint>{(entry.error || local.error) && <Button label={t('Retry')} onPress={() => void cache.visit(id).catch(() => {})} />}</View>}
   </View>
 }
 

@@ -29,6 +29,7 @@ class AppViewModule : Module() {
       // Apple's Lockdown Mode. Android has nothing like it for one page.
       Prop("lockdown") { _: AppView, _: Boolean -> }
       Prop("paused") { view: AppView, value: Boolean -> view.paused = value }
+      Prop("embedded") { view: AppView, value: Boolean? -> view.embedded = value == true }
       Prop("startScript") { view: AppView, value: String -> view.startScript = value }
       OnViewDidUpdateProps { view: AppView -> view.show() }
       OnViewDestroys { view: AppView -> view.close() }
@@ -63,6 +64,11 @@ class AppView(context: Context, appContext: AppContext) : ExpoView(context, appC
   var wanted = Wanted()
   // Not part of what is wanted: a new theme changes this script, and must not restart a running app.
   var startScript = ""
+  var embedded = false
+    set(value) {
+      field = value
+      page?.isEmbedded = value
+    }
   var paused = false
     set(value) {
       field = value
@@ -97,6 +103,7 @@ class AppView(context: Context, appContext: AppContext) : ExpoView(context, appC
     val page = AppPage(context, address, folder, startScript, this)
     addView(page.webView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     page.isPaused = paused
+    page.isEmbedded = embedded
     this.page = page
     tellApps()
   }

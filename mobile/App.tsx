@@ -40,7 +40,8 @@ import { splitReplies } from '../frontend/src/chat/replies'
 import { dark } from './src/theme'
 import { AppMarket } from './src/AppMarket'
 import { Apps } from './src/Apps'
-import { OpenApps } from './src/apps/OpenApps'
+import { OpenApps, type OpenedFrom } from './src/apps/OpenApps'
+import type { AppFrom } from '../frontend/src/apps/widgetHost'
 import { WorkspaceSidebar } from './src/WorkspaceSidebar'
 import { WorkspaceMenuButton } from './src/WorkspaceMenuButton'
 import { useWorkspaceDrawer } from './src/useWorkspaceDrawer'
@@ -414,7 +415,12 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   const showPane = useCallback((pane: Pane = {}) => {
     setAppsOpen(!!pane.apps); setAppId(pane.app); setAppMarketOpen(!!pane.market); setBoard(pane.board); setTasksOpen(!!pane.tasks); setDocumentsOpen(!!pane.documents); setPlansTopic(pane.topic)
   }, [])
-  const openApp = useCallback((id: string) => { setAppId(id); void appCache.visit(id).catch(() => {}) }, [appCache])
+  const [appFrom, setAppFrom] = useState<OpenedFrom>()
+  const openApp = useCallback((id: string, from?: AppFrom) => {
+    // What an app says on the full screen is said in the chat that it was opened from.
+    const say = (send: boolean) => (text: string) => { setSession(from!.chat); setOutgoing({ session: from!.chat, text, send, card: send }); setAppId(undefined) }
+    setAppFrom(from && { app: id, input: from.input, chat: { chat: from.chat, send: async text => { say(true)(text); return true }, fill: say(false) } })
+    setAppId(id); void appCache.visit(id).catch(() => {}) }, [appCache])
   const closeApp = useCallback(() => setAppId(undefined), [])
   const closeApps = useCallback(() => setAppsOpen(false), [])
   // An open app fills the screen: its title bar has the way back.
@@ -605,8 +611,8 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
           chatTitle={id => id === api.mainSessionId ? chief.called : topics.titleOf(id)} />}
         {appMarketOpen && <AppMarket active={tab === 'chat' && !navigationVisible} bottomInset={bottomInset} onExit={() => setAppMarketOpen(false)} />}
         {appsOpen && !appId && !appMarketOpen && <Apps active={tab === 'chat' && !navigationVisible} bottomInset={bottomInset}
-          onExit={closeApps} onOpen={openApp} onMarket={() => setAppMarketOpen(true)} onAsk={text => void askForApp(text)} />}
-        <OpenApps active={tab === 'chat' && !navigationVisible} selectedId={appId} bottomInset={Math.max(inset.bottom, 8)} onExit={closeApp} onChange={requestAppChange} />
+          onExit={closeApps} onOpen={id => openApp(id)} onMarket={() => setAppMarketOpen(true)} onAsk={text => void askForApp(text)} />}
+        <OpenApps from={appFrom} active={tab === 'chat' && !navigationVisible} selectedId={appId} bottomInset={Math.max(inset.bottom, 8)} onExit={closeApp} onChange={requestAppChange} />
       </View>
       <View style={{ width, flexShrink: 0 }} pointerEvents={tab === 'me' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'me'} importantForAccessibility={tab === 'me' ? 'auto' : 'no-hide-descendants'}><Me agentsFocus={agentsFocus} meetKami={() => setMeeting(true)} showMemory={() => showMemory()} api={api} cache={transcriptCache} active={tab === 'me'} page={mePage} onPageChange={setMePage}
         section={section} open={next => { setAgentsFocus(undefined); setSection(next) }} close={() => setSection(null)} signOut={signOut} onStopped={onStopped} bottomInset={bottomInset}

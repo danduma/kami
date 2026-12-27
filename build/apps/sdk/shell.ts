@@ -43,8 +43,8 @@ function apply(){
  // It comes before the app's own styles, and :where() has no weight, so an app can change any of it.
  sheet.textContent=':root{'+values.join(';')+'}'
   +':where(html){-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:'+(inChat?'auto':'none')+';touch-action:manipulation'+(e.textScale===1?'':';font-size:'+e.textScale*100+'%')+'}'
-  // In a chat a page is as tall as what is in it, with the margins of the first and last element.
-  +(inChat?':where(html,body){height:auto;min-height:0}:where(body){margin:0;display:flow-root}':'')
+  // In a chat a page is as tall as what is in it, with the margins of the first and last element, and the chat scrolls it.
+  +(inChat?':where(html){overflow:hidden}:where(html,body){height:auto;min-height:0}:where(body){margin:0;display:flow-root}':'')
   +'@media (pointer:coarse){:where(input,select,textarea){font-size:max(16px,1em)}}';
  root.dataset.kamiTheme=e.dark?'dark':'light';
  root.dataset.kamiPlace=inChat?'chat':'page';

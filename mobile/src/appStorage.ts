@@ -30,6 +30,13 @@ export const chatTimingStore = {
   write: (text: string) => { timingFile.write(text) },
 }
 
+const widgetHeightFile = new File(Paths.document, 'widget-heights.json')
+/** How tall the apps in chats were. Another height only moves the chat once. */
+export const widgetHeightStore = {
+  read: () => widgetHeightFile.exists ? widgetHeightFile.textSync() : null,
+  write: (text: string) => { widgetHeightFile.write(text) },
+}
+
 /** Metadata and complete immutable builds live beside the existing page cache. */
 export function mobileBuildDisk(account: string): import('./apps/download').BuildDisk {
   const root = new Directory(Paths.document, 'app-builds', sha256(account))

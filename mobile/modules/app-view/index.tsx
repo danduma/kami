@@ -43,6 +43,8 @@ export type AppViewProps = {
    * last save, arrives. Nothing can be sent to it.
    */
   paused: boolean
+  /** The view stands inside something that scrolls: it has no scroll bars, no bounce and no swipe to the page before. */
+  embedded?: boolean
   /** Runs in the page before the app's own code, in a function of its own. A change is used at the next start and does not restart the app. */
   startScript: string
   /** A page starts, with this new number. What is sent before the app has set `kamiNative.onmessage` is lost, so let the app speak first. */

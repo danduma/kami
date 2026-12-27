@@ -65,7 +65,7 @@ export interface AppSDK {
  /** Says something in the chat as the owner. One message for each tap: without one, or without a chat, it is 'unavailable'. For an App from the market it is only put into the message box: 'filled'. */
  chat:{send(text:string):Promise<'sent'|'filled'|'unavailable'>}
  /** Kami's own tools and those of the connected accounts. `call` gives the tool's text, which is JSON for many tools, and throws if it failed. */
- tools:{list():Promise<{name:string;description:string;inputSchema:unknown}[]>;call(name:string,args?:Record<string,unknown>):Promise<string>}
+ tools:{list():Promise<{name:string;description:string;parameters:unknown}[]>;call(name:string,args?:Record<string,unknown>):Promise<string>}
  /** Uncaught errors are reported by themselves. */
  reportError(error:unknown,options?:{detail?:string}):void
  fetch(input:string|URL|Request,options?:FetchOptions):Promise<Response|FetchPending>

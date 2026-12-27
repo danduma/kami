@@ -1,11 +1,13 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
-import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { CalendarDays, Check, Ellipsis, Filter, Pencil, Plus, RefreshCw, Search, Settings, Share2 } from 'lucide-react-native'
+import type { AppStart } from '../../../build/apps/sdk/shell'
 import type { AppButtonIcon, AppDialog, AppShell } from '../../../frontend/src/apps/shell'
 import { changeText } from '../../../frontend/src/apps/changeText'
 import { shellText } from '../../../frontend/src/apps/shellText'
 import { useLocale } from '../locale'
-import { Button, IconButton, ink, muted, quiet, s } from '../ui'
+import { useBlockWorkspaceGestures } from '../WorkspaceGestures'
+import { Button, IconButton, ink, line, muted, quiet, s } from '../ui'
 
 const icons: Record<AppButtonIcon, typeof Plus> = { add: Plus, calendar: CalendarDays, check: Check, edit: Pencil, filter: Filter, more: Ellipsis, refresh: RefreshCw, search: Search, settings: Settings, share: Share2 }
 export const useShell = (shell: AppShell) => useSyncExternalStore(shell.subscribe, shell.get)
@@ -21,8 +23,11 @@ export function ShellButtons({ shell, color, background }: { shell: AppShell; co
   })}</>
 }
 
-/** What Kami draws over an app's page, and only over it. No system window, so Kami's Back button stays in reach. */
-export function ShellView({ shell, title, restart }: { shell: AppShell; title: string; restart: () => void }) {
+/**
+ * What Kami draws over an app's page, and only over it. No system window, so Kami's Back button stays in reach.
+ * A widget in a chat can be too small for it: its questions lie over the chat and its notices stand below it.
+ */
+export function ShellView({ shell, title, restart, place = 'page' }: { place?: AppStart['place']; shell: AppShell; title: string; restart: () => void }) {
   const { ready, dialog, message, problem, waiting } = useShell(shell), { language } = useLocale()
   const [details, setDetails] = useState(false)
   useEffect(() => {
@@ -31,14 +36,15 @@ export function ShellView({ shell, title, restart }: { shell: AppShell; title: s
     return () => clearTimeout(timer)
   }, [message, shell])
   useEffect(() => { setDetails(false) }, [problem])
+  const inChat = place === 'chat', notice = [styles.notice, inChat && styles.under]
   return <>
     {!ready && !problem && <View accessibilityLiveRegion="polite" style={[StyleSheet.absoluteFill, styles.launch]}>
-      <Text style={styles.launchTitle}>{title}</Text><Text style={styles.note}>{shellText(language, 'starting')}</Text>
+      {!inChat && <Text style={styles.launchTitle}>{title}</Text>}<Text style={styles.note}>{shellText(language, 'starting')}</Text>
     </View>}
-    <View pointerEvents="box-none" style={styles.notices}>
-      {message && <View key={message.id} accessibilityLiveRegion="polite" style={styles.notice}><Text style={styles.text}>{message.text}</Text></View>}
-      {waiting && <View accessibilityLiveRegion="polite" style={styles.notice}><Text style={styles.text}>{shellText(language, 'waiting')}</Text><Button label={shellText(language, 'close')} onPress={() => shell.clear('waiting')} /></View>}
-      {problem && <View accessibilityRole="alert" style={styles.notice}>
+    <View pointerEvents="box-none" style={!inChat && styles.notices}>
+      {message && <View key={message.id} accessibilityLiveRegion="polite" style={notice}><Text style={styles.text}>{message.text}</Text></View>}
+      {waiting && <View accessibilityLiveRegion="polite" style={notice}><Text style={styles.text}>{shellText(language, 'waiting')}</Text><Button label={shellText(language, 'close')} onPress={() => shell.clear('waiting')} /></View>}
+      {problem && <View accessibilityRole="alert" style={notice}>
         <Text style={styles.text}>{shellText(language, 'problem')}</Text>
         {details && <ScrollView style={{ maxHeight: 140 }}><Text selectable style={styles.note}>{problem.message}</Text></ScrollView>}
         <View style={styles.row}>
@@ -50,8 +56,16 @@ export function ShellView({ shell, title, restart }: { shell: AppShell; title: s
         </View>
       </View>}
     </View>
-    {dialog && <Dialog key={dialog.id} shell={shell} dialog={dialog} app={title} />}
+    {dialog && (inChat ? <OverChat key={dialog.id} close={() => shell.answer(dialog.id)}><Dialog shell={shell} dialog={dialog} app={title} /></OverChat>
+      : <Dialog key={dialog.id} shell={shell} dialog={dialog} app={title} />)}
   </>
+}
+
+function OverChat({ close, children }: { close: () => void; children: ReactNode }) {
+  useBlockWorkspaceGestures()
+  return <Modal transparent supportedOrientations={['portrait', 'landscape']} animationType="fade" onRequestClose={close}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>{children}</KeyboardAvoidingView>
+  </Modal>
 }
 
 function Dialog({ shell, dialog, app }: { shell: AppShell; dialog: AppDialog; app: string }) {
@@ -87,6 +101,7 @@ const styles = StyleSheet.create({
   launchTitle: { color: ink, fontSize: 19, fontWeight: '600', textAlign: 'center' },
   notices: { position: 'absolute', left: 14, right: 14, bottom: 14, gap: 8 },
   notice: { gap: 8, padding: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: '#e9eaec', backgroundColor: '#fff' },
+  under: { padding: 12, borderRadius: 0, borderWidth: 0, borderTopWidth: StyleSheet.hairlineWidth, borderColor: line },
   text: { color: ink, fontSize: 15, lineHeight: 21 },
   note: { color: muted, fontSize: 15, lineHeight: 22 },
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 },
