@@ -20,3 +20,6 @@ func (s *Service) pause() time.Duration { return s.options.Every }
 func (*Service) refused(context.Context, Connection, apiArgs, accounts.Request) {}
 
 func (*Service) syncAtArrival() bool { return false }
+
+// noAPI says whether an account exists only as a copy. Only a simulation has such accounts.
+func (*Service) noAPI(Connection) bool { return false }

@@ -22,6 +22,16 @@ type SimulatedAccount struct {
 
 const simulatedService = "google"
 
+// noAPI says whether an account exists only as a copy. Nobody can sign in to it
+// again, so Kami must not hear that this is needed, and tell the owner.
+func (s *Service) noAPI(c Connection) bool {
+	if s.inbox() != nil || c.Service != simulatedService || len(c.Values) > 0 {
+		return false
+	}
+	grant, err := s.grant(c.ID)
+	return err == nil && grant.Access == "" && grant.Refresh == ""
+}
+
 // AddSimulated stores items as a sync does that found them in addition to
 // those it had listed before. It returns the connection they belong to.
 func (s *Service) AddSimulated(account SimulatedAccount) (string, error) {

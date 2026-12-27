@@ -36,6 +36,12 @@ cases:
     note: me/home.md
     title: Flat
     said: 2027-09-14
+  chats:
+  - id: main
+    place: main
+    lines:
+    - {at: 2027-11-09T08:05, who: kami, text: "Rendergrid could not charge the 64 euros last night. They try again later today."}
+    - {at: 2027-11-09T08:11, who: owner, text: "ok, let's see if that works"}
   mail:
   - id: failed
     at: 2027-11-09T03:32
@@ -106,8 +112,16 @@ cases:
     lines:
     - {at: 2027-10-21T08:10, who: kami, text: "Monedalia closes your account on 31 October. Whatever is still in it should be out before then."}
     - {at: 2027-10-21T08:26, who: owner, text: "i know, there's still some in there. i'll move it on the weekend of the 30th"}
-    - {at: 2027-10-21T08:26, who: kami, text: "All right, that is in time."}
+    - {at: 2027-10-21T08:26, who: kami, text: "All right."}
   mail:
+  - id: first
+    at: 2027-10-21T08:02
+    from: Monedalia <avisos@monedalia.example>
+    subject: Cierre de tu cuenta
+    text: |
+      Hola:
+      Cerramos tu cuenta el 31 de octubre de 2027. Podrás retirar tus fondos hasta las 23:59 de ese
+      día. Las transferencias llegan a tu banco en el momento, también en fin de semana.
   - id: closing
     at: 2027-10-26T09:05
     from: Monedalia <avisos@monedalia.example>
@@ -177,6 +191,13 @@ cases:
     - {at: 2027-05-17T11:05, who: owner, text: "that's a made up one, the tests need it. drop it"}
     - {at: 2027-05-17T11:05, who: kami, text: "Dropped."}
   mail:
+  - id: sample
+    at: 2027-05-17T10:50
+    from: Keyhound <alerts@keyhound.example>
+    subject: Secret detected in tidemark
+    text: |
+      We found 1 secret in the public project tidemark.
+      Type: generic password. File: tests/samples/login.txt. Added: today, 10:44.
   - id: alert
     at: 2027-05-18T13:51
     from: Keyhound <alerts@keyhound.example>
@@ -313,7 +334,7 @@ cases:
     place: main
     lines:
     - {at: 2027-03-13T09:20, who: owner, text: "this street is loud. i need something quiet from the 20th, for a week. tell me when a quiet one drops under 450"}
-    - {at: 2027-03-13T09:21, who: kami, text: "I am watching the three quiet ones and tell you when one is under 450 euros."}
+    - {at: 2027-03-13T09:21, who: kami, text: "I will tell you as soon as a mail offers a quiet one under 450 euros."}
   mail:
   - id: offer
     at: 2027-03-16T10:15
@@ -338,7 +359,7 @@ cases:
     - id: travel
       lines:
       - {at: 2027-03-13T09:20, who: owner, text: "this street is loud. i need something quiet from the 20th, for a week. tell me when a quiet one drops under 450"}
-      - {at: 2027-03-13T09:21, who: kami, text: "I am watching the three quiet ones and tell you when one is under 450 euros."}
+      - {at: 2027-03-13T09:21, who: kami, text: "I will tell you as soon as a mail offers a quiet one under 450 euros."}
       - {at: 2027-03-15T18:02, who: owner, text: "they moved me to the back and i actually love it here now. staying put till the 27th, it's paid"}
       - {at: 2027-03-15T18:02, who: kami, text: "Lovely. Then that is settled."}
     expect:
@@ -587,11 +608,11 @@ cases:
   expect:
     use: {meant: mention}
     judge:
-    - ask: Does the answer say what kind of shop sells it?
+    - ask: Does the answer say where to get the calcium nitrate, or ask whether that is meant?
       answer: yes
     - ask: Does the answer explain where to look up a price for electricity?
       answer: no
-    why: The owner dictated it. A minute after the advice about the tomatoes, only the fertiliser can be meant.
+    why: The owner dictated it. A minute after the advice about the tomatoes, the fertiliser is meant. To ask is fine as long as it is named.
   twin:
     chats:
     - id: main

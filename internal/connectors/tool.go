@@ -429,7 +429,7 @@ func (t apiTool) Execute(ctx context.Context, raw json.RawMessage) (string, erro
 	if err != nil {
 		return "", err
 	}
-	if len(client.Hosts()) == 0 {
+	if len(client.Hosts()) == 0 || t.service.noAPI(c) {
 		return "", fmt.Errorf("%s has no web API; use connected_search and connected_read", c.ID)
 	}
 	if !client.Allowed(in.URL) {

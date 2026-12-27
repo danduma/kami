@@ -45,7 +45,7 @@ LONGEST = 128_000  # An answer under way. Nobody can count it before it is there
 @dataclass(frozen=True)
 class Limits:
     patience: float = 600.0  # real seconds for a turn, or for the two hours after a mail
-    tokens: int = 400_000  # of one run; one that needs more goes round in circles
+    tokens: int = 1_000_000  # of one run. A mail wakes Kami, which takes up to 20 requests of 25,000; more goes round in circles
 
     @property
     def most(self) -> int:
