@@ -13,6 +13,16 @@ Kami can build you an app: a budget, a habit tracker, a dashboard, a game for th
 
 An agent builds it and tries it out before you see it. It then appears in the chat and under **Apps**. If you ask in a topic, it belongs to that topic.
 
+## Use it in the chat
+
+Many apps work right in the conversation. Kami shows a small part of the app there: times to choose from, today's habits, a form. Tap and type in it as in any app.
+
+![A habit tracker that is used inside the chat](images/app-in-chat.png)
+
+> Show me my habits for today.
+
+What you choose can go to Kami as your message, so you don't have to write it. **⤢** opens the whole app, and closing it brings you back to the same place in the chat. If you want this for an app that shows only a picture, tell Kami: "Make this usable in the chat."
+
 ## Change it
 
 Every app has its own chat. Open the app, press **App chat** and say what should be different: "Group it by day." You can ask in any other chat too, with **@** and the app's name.
@@ -29,6 +39,6 @@ Every app has its own chat. Open the app, press **App chat** and say what should
 
 ## The app market
 
-**Apps → App market** has apps made by others. Such an app starts with nothing: it can't see your accounts, notes, chats or other apps. If it needs more, you decide under **… → Permissions**.
+**Apps → App market** has apps made by others. Such an app starts with nothing: it can't see your accounts, notes, chats or other apps. In a chat it can write a message for you, but only you can send it. If it needs more, you decide under **… → Permissions**.
 
 Deleting an app also deletes what you entered in it. This can't be undone, so Kami asks first.

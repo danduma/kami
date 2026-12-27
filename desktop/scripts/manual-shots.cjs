@@ -59,14 +59,14 @@ kami(budgetChat, 'Done. The app now has one section per day, with its own total.
 owner(habitsChat, 'Show me my habits for today')
 kami(habitsChat, 'Two are done already. Tap one when you have done it.', { app: { id: uuid(22), input: { day: 'Monday' } } })
 // The part of the Habits app that is used in a chat.
-const habitsPage = `<!doctype html><meta name="viewport" content="width=device-width"><style>
+const habitsPage = `<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>
 body{font:16px system-ui;padding:14px 16px 16px;color:var(--kami-ink)}.head{display:flex;justify-content:space-between;margin-bottom:6px;font-weight:600}.head span{color:var(--kami-muted);font-weight:400}
 button{display:flex;gap:12px;align-items:center;width:100%;min-height:46px;padding:0;border:0;border-top:1px solid var(--kami-line);background:none;color:inherit;font:inherit;text-align:left}
 i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--kami-line);box-sizing:border-box;color:transparent;font:700 13px system-ui}.done i{background:#2f7d5b;border-color:#2f7d5b;color:#fff}.done b{color:var(--kami-muted)}b{flex:1;font-weight:400}small{font-size:14px;color:var(--kami-muted)}
-</style><div class="head">Monday<span id="count"></span></div><div id="list"></div><script>
+</style></head><body><div class="head">Monday<span id="count"></span></div><div id="list"></div><script>
 const habits=[['Water, eight glasses','12 days',1],['Portuguese, one lesson','5 days',1],['Run or walk','3 days'],['Read before bed','21 days'],['No phone after ten','2 days']]
 const draw=()=>{count.textContent=habits.filter(h=>h[2]).length+' of '+habits.length;list.replaceChildren(...habits.map(h=>{const b=document.createElement('button');b.className=h[2]?'done':'';b.innerHTML='<i>\u2713</i><b>'+h[0]+'</b><small>'+h[1]+'</small>';b.onclick=()=>{h[2]=!h[2];draw()};return b}))};draw()
-</script>`
+</script></body></html>`
 
 // ---------- the account
 const topic = (slug, title, sessionId, duties = [], unread = 0) => ({ slug, title, sessionId, path: 'topics/' + slug + '/topic.md', archived: false, duties, unread })
@@ -115,7 +115,7 @@ let postsPage, habitsView
 async function readPostsPage() {
   const part = name => fs.readFile(path.join(root, 'extensions/apps/posts/page', name), 'utf8'), script = (code, type = '') => '<script' + type + '>' + code.replace(/<\//g, '<\\/') + '</script>'
   const runtime = (await fs.readFile(path.join(root, 'internal/apps/runtime.go'), 'utf8')).split('const bridgeJS = `')[1].split('`')[0] + await fs.readFile(path.join(root, 'internal/apps/media_runtime.js'), 'utf8')
-  habitsView = habitsPage.replace('<!doctype html>', () => '<!doctype html>' + script(runtime))
+  habitsView = habitsPage.replace('<head>', () => '<head>' + script(runtime))
   const code = (await part('texts.js')).replace('export const', 'const') + (await part('posts.js')).replace(/^import .*$/m, ''), style = await part('posts.css')
   postsPage = (await part('index.html')).replace('<head>', () => '<head>' + script(runtime)).replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + style + '</style>').replace(/<script type="module"[^>]*><\/script>/, () => script(code, ' type="module"'))
 }
@@ -194,7 +194,7 @@ const openChats = page => page.locator('.rail-links > button').first().click()
 const shots = {
   chat: { at: '/chat/' + main, before: (page, small) => small || openChats(page) },
   topic: { at: '/chat/' + travel, before: page => button(page, /Topic: Travel/).click() },
-  draft: { at: '/chat/' + draftChat }, post: { at: '/chat/' + postChat, before: page => page.locator('.post-previews:not(.post-previews-waiting)').waitFor() }, 'app-in-chat': { at: '/chat/' + habitsChat }, rule: { at: '/chat/' + ruleChat }, agents: { at: '/chat/' + agentChat },
+  draft: { at: '/chat/' + draftChat }, post: { at: '/chat/' + postChat, before: page => page.locator('.post-previews:not(.post-previews-waiting)').waitFor() }, 'app-in-chat': { at: '/chat/' + habitsChat, before: page => page.locator('.app-widget iframe').contentFrame().getByText('2 of 5').waitFor() }, rule: { at: '/chat/' + ruleChat }, agents: { at: '/chat/' + agentChat },
   bell: { at: '/chat/' + main, before: page => button(page, /Waiting for you/).click() },
   today: { at: '/feed' }, plans: { at: '/goals' }, tasks: { at: '/tasks' }, documents: { at: '/documents' }, apps: { at: '/apps' },
   memory: { at: '/memory', before: page => button(page, /Lisbon trip/).click() },
