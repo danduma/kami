@@ -59,6 +59,41 @@ func TestPoliciesAndSixTurnTags(t *testing.T) {
 	}
 }
 
+func TestFolderListsTheTitlesOfOtherNotes(t *testing.T) {
+	f := memory.NewFolder(t.TempDir())
+	if err := f.Prepare(); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []memory.Note{
+		{Path: "me/health.md", Type: "Note", Title: "Teeth", Description: "TEETH_DETAIL", Body: "TEETH_DETAIL"},
+		{Path: "private/people/ben.md", Type: "Person", Title: "Ben", Body: "BEN_DETAIL"},
+		{Path: "topics/travel/topic.md", Type: "Topic", Title: "Travel", Body: "TRAVEL_TOPIC"},
+	} {
+		if _, _, err := f.Save(t.Context(), n, memory.Source{By: "owner"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e := Engine{Folder: f}
+	got, err := e.Recall(t.Context(), "folder", Turn{Main: true, Message: "hello"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{got.Always, got.AlwaysNotes} {
+		if !strings.Contains(text, "[me/health.md] Teeth\n") || !strings.Contains(text, "[private/people/ben.md] Ben\n") {
+			t.Errorf("no title of a note that was not shown: %q", text)
+		}
+		if strings.Contains(text, "DETAIL") || strings.Count(text, "topics/travel/topic.md") != 1 {
+			t.Errorf("more than titles, or a topic twice: %q", text)
+		}
+	}
+	// In a chat with others, a title would give away as much as the note.
+	e.AllowNote = func(path string) bool { return !strings.HasPrefix(path, "private/") && !strings.HasPrefix(path, "me/") }
+	got, _ = e.Recall(t.Context(), "folder", Turn{Main: true, Message: "hello"})
+	if strings.Contains(got.Always, "Teeth") || strings.Contains(got.Always, "Ben") {
+		t.Errorf("titles of hidden notes: %q", got.Always)
+	}
+}
+
 func TestScoutRetriesAndFallsBack(t *testing.T) {
 	f := memory.NewFolder(t.TempDir())
 	if err := f.Prepare(); err != nil {
