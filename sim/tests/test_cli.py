@@ -20,10 +20,18 @@ from test_host import START
 
 mac = pytest.mark.skipif(sys.platform != "darwin", reason="only a Mac confines a Host whose model is real")
 BOTH = pytest.mark.parametrize("name", ["claude", "codex"])
+FREE = "nvidia/some/model"
+ALL = pytest.mark.parametrize("name", ["claude", "codex", "agy", f"opencode:{FREE}"])
 
 
 @pytest.fixture
 def programs(tmp_path, monkeypatch):
+    prices = tmp_path / "models.json"
+    provider, _, model = FREE.partition("/")
+    efforts = [{"type": "toggle"}, {"type": "effort", "values": ["none", "medium", "high"]}]
+    prices.write_text(json.dumps({provider: {"models": {model: {"cost": {"input": 0, "output": 0}, "reasoning_options": efforts}, "simple": {"cost": {"input": 0.0, "output": 0}},
+                                                        "paid": {"cost": {"input": 0, "output": 0.3}}, "unknown": {}}}}))
+    monkeypatch.setattr(cli.OpenCode, "PRICES", prices)  # An absolute path stays as it is.
     return Programs(tmp_path / "programs", monkeypatch)
 
 
@@ -37,12 +45,13 @@ def test_only_a_subscription_is_used(programs, name):
     assert programs.calls(kind="limits") and not programs.calls()
 
 
-@BOTH
+@ALL
 def test_no_key_of_this_shell_reaches_a_program(programs, name, monkeypatch):
-    for key in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "OPENAI_API_KEY", "CODEX_API_KEY", "CLAUDE_CODE_USE_BEDROCK"):
+    for key in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "OPENAI_API_KEY", "CODEX_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "CLAUDE_CODE_USE_BEDROCK"):
         monkeypatch.setenv(key, "a-key")
     complete("Hello", cli=name)
-    for call in programs.calls(name) + programs.calls(name, kind="limits"):
+    assert programs.calls()
+    for call in programs.calls() + programs.calls(kind="limits"):
         assert "a-key" not in call["environment"].values()
 
 
@@ -114,6 +123,75 @@ def test_codex_takes_over_when_claude_is_used_up(programs):
         complete("Say hello")
 
 
+def test_agy_keeps_a_part_of_its_plan(programs):
+    """Nothing says whether credits would pay for what comes after the limit."""
+    programs.says("agy", used=90)
+    with pytest.raises(Spent, match="90% of the plan of agy"):
+        complete("Hello", cli="agy")
+    with pytest.raises(Spent, match="100% of the plan"):  # The other models have a limit of their own.
+        complete("Hello", cli="agy:claude-opus-5-5")
+    cli._known.clear()
+    programs.says("agy", used=89)
+    assert complete("Hello", cli="agy") == "You wrote: Hello"
+    cli._known.clear()
+    programs.says("agy", unknown=True)
+    with pytest.raises(Unavailable, match="does not say"):
+        complete("Hello", cli="agy")
+    assert len(programs.calls("agy")) == 1
+
+
+@pytest.mark.parametrize("model, why", [("paid", "costs money"), ("unknown", "does not say what"), ("not-there", "does not say what")])
+def test_opencode_gets_only_free_models(programs, model, why):
+    with pytest.raises(Spent, match=why):
+        complete("Hello", cli=f"opencode:nvidia/{model}")
+    assert not programs.calls()
+
+
+def test_opencode_stops_when_a_call_has_cost_something(programs):
+    programs.says("opencode", cost=0.01)
+    complete("Hello", cli=f"opencode:{FREE}")
+    with pytest.raises(Spent, match="has cost money"):
+        complete("Hello", cli=f"opencode:{FREE}")
+    assert len(programs.calls()) == 1
+
+
+def test_agy_and_opencode_only_write(programs):
+    for name in ("agy", f"opencode:{FREE}"):
+        complete("Hello", cli=name)
+    one, two = programs.calls()
+    assert one["arguments"][one["arguments"].index("--model") + 1] == "gemini-4-neon-medium" and "tools: []\nskills: []\n" in one["head"]
+    assert two["arguments"][two["arguments"].index("--model") + 1] == f"{FREE}#medium" and (two["tools"], two["permission"]) == ({"*": False}, {"*": "deny"})
+    assert two["provider"] == {"nvidia": {"models": {"some/model": {"variants": {"medium": {"reasoningEffort": "medium"}}}}}}
+    assert [call["arguments"] for call in programs.calls(kind="tidy")] == [["conversations", "clean", "--yes", "one"]]
+    assert not os.path.exists(os.path.dirname(two["environment"]["OPENCODE_DB"]))  # The conversation went with its folder.
+    complete("Hello", cli="opencode:nvidia/simple")
+    assert "nvidia/simple" in programs.calls()[-1]["arguments"] and programs.calls()[-1]["provider"] is None  # It has no efforts.
+    cli._known.clear()
+    with pytest.raises(Spent, match="no effort low, only none, medium, high"):
+        cli.programs(f"opencode:{FREE}", "low")[0].ask("Hello", "")
+
+
+@pytest.mark.parametrize("name", ["agy", f"opencode:{FREE}"])
+def test_an_answer_with_an_action_of_the_program_is_not_used(programs, name):
+    program = name.partition(":")[0]
+    programs.says(program, acts=True)
+    with pytest.raises(Unavailable, match="gave no text"):
+        complete("Hello", cli=name)
+    programs.says(program, acts=False, refused=True)
+    with pytest.raises(Spent, match="[Ll]imit"):
+        complete("Hello", cli=name)
+
+
+@pytest.mark.parametrize("name", ["agy", f"opencode:{FREE}"])
+def test_a_slip_is_asked_again_once(programs, name):
+    """A model can call a tool of the Host as if it were one of the program."""
+    programs.says(name.partition(":")[0], slips=True)
+    schema = {"type": "object", "required": ["text", "calls"], "properties": {"text": {"type": "string"}, "calls": {"type": "array"}}}
+    said = cli.programs(name)[0].ask(json.dumps({"conversation": [{"role": "user", "text": "Hello"}]}), "", schema)
+    assert said.value == {"text": "You wrote: Hello", "calls": []} and len(programs.calls()) == 2
+    assert (said.context, said.tokens) == (1120, 2 * 1150)  # What Kami counts is one request.
+
+
 def test_the_programs_are_called_as_the_owner_wants(programs):
     complete("Hello", cli="claude")
     complete("Hello", cli="codex")
@@ -122,6 +200,8 @@ def test_the_programs_are_called_as_the_owner_wants(programs):
         assert (arguments[arguments.index("--model") + 1], arguments[arguments.index("--effort") + 1]) == (model, "medium")
     assert one[one.index("--tools") + 1] == "" and one[one.index("--setting-sources") + 1] == ""
     assert "--ignore-user-config" in two and two[two.index("--sandbox") + 1] == "read-only"
+    with pytest.raises(ValueError, match="needs a model"):
+        complete("Hello", cli="opencode")
     for wrong in ("gpt", "", "claude:"):
         with pytest.raises(ValueError, match="claude, codex"):
             complete("Hello", cli=wrong)
@@ -165,7 +245,7 @@ def _gone(pid):
 # ---- Kami's own turns
 
 @mac
-@BOTH
+@ALL
 def test_kami_talks_and_uses_its_tools(programs, name):
     model = CLIModel(name)
     try:
@@ -183,8 +263,8 @@ def test_kami_talks_and_uses_its_tools(programs, name):
             assert {(each["inputTokens"], each["cacheReadTokens"]) for each in usage if "inputTokens" in each} == {(120, 1000)}
     finally:
         model.close()
-    asked = [call for call in programs.calls(name) if "session_search" in call["system"]]
-    assert len(asked) == 4 and model.answered == {model.programs[0].name: len(programs.calls(name))}
+    asked = [call for call in programs.calls() if "session_search" in call["system"]]
+    assert len(asked) == 4 and model.answered == {model.programs[0].name: len(programs.calls())}
     after = json.loads(asked[2]["prompt"])["conversation"]
     assert [entry["role"] for entry in after[-2:]] == ["assistant", "tool"] and after[-2]["calls"][0]["id"] == after[-1]["id"]
     names = asked[0]["schema"]["properties"]["calls"]["items"]["properties"]["name"]["enum"]

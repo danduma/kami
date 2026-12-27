@@ -1,6 +1,6 @@
 """Stand-ins for the `claude` and the `codex` program, which run as programs of their own.
 
-They print what the real ones print (claude 2.1.357, codex 0.180.0), and write down how they were
+They print what the real ones print (claude 2.1.357, codex 0.180.0, agy 1.6.4, opencode 2.6.7), and write down how they were
 called. They think no more than a test needs: they call `session_search` when the owner says "look",
 ask with a form when it says "choose", and else repeat the last words. `Programs.says` changes what an account is like.
 """
@@ -17,7 +17,7 @@ class Programs:
         from kamisim import cli
         self.folder = folder
         folder.mkdir()
-        self._says = {"claude": {}, "codex": {}}
+        self._says = {"claude": {}, "codex": {}, "agy": {}, "opencode": {}}
         for name in self._says:
             path = folder / name
             path.write_text(f"#!{sys.executable}\nimport sys\nsys.path[:0] = {[str(Path(__file__).parent), str(Path(__file__).parents[1])]!r}\nimport stand_in\nstand_in.main({name!r}, {str(folder)!r})\n")
@@ -46,7 +46,7 @@ def main(name, folder):
         with open(Path(folder) / "calls.jsonl", "a") as file:
             file.write(json.dumps({"program": name, "kind": kind, "arguments": sys.argv[1:], "environment": dict(os.environ), "pid": os.getpid(), **more}) + "\n")
 
-    {"claude": _claude, "codex": _codex}[name](says, note)
+    {"claude": _claude, "codex": _codex, "agy": _agy, "opencode": _opencode}[name](says, note)
 
 
 def _print(*events):
@@ -148,6 +148,61 @@ def _codex(says, note):
     _print({"type": "thread.started"}, {"type": "error", "message": "Reconnecting... 1/5"},
            {"type": "item.completed", "item": {"type": "agent_message", "text": answer if isinstance(answer, str) else json.dumps(answer)}},
            {"type": "turn.completed", "usage": {"input_tokens": 1120, "cached_input_tokens": 1000, "output_tokens": 30}})
+
+
+def _agy(says, note):
+    if sys.argv[1] == "usage":
+        note("limits")
+        if not says.get("unknown"):
+            print(f"Gemini Models\tWeekly Limit Remaining\t{100 - says.get('used', 10)}%\t2027-01-01T00:00:00Z\nGemini Models\tFive Hour Limit Remaining\t100%\t2027-01-01T00:00:00Z\nClaude and GPT models\tWeekly Limit Remaining\t0%\t")
+        return
+    if sys.argv[1] == "conversations":
+        note("tidy")
+        return
+    prompt = json.loads(sys.stdin.read())["message"]["content"]
+    _, head, system = Path(".agents/agents", _argument("--agent"), "agent.md").read_text().split("---\n", 2)
+    prompt, schema = _form(prompt)
+    note("model", prompt=prompt, system=system, schema=schema, head=head)
+    _print({"event": "init", "conversation_id": "one", "init": {"model": _argument("--model")}})
+    if says.get("refused"):
+        _print({"event": "result", "result": {"status": "ERROR", "error": "Quota limit reached"}})
+        raise SystemExit(1)
+    if says.get("acts") or says.get("slips") and _first(note):
+        _print({"event": "step_update", "step_update": {"step_type": "run_command", "state": "DONE"}})
+    _print({"event": "step_update", "step_update": {"step_type": "user_input"}}, {"event": "step_update", "step_update": {"step_type": "agent_response"}},
+           {"event": "result", "result": {"status": "SUCCESS", "response": _fenced(prompt, schema), "usage": {"input_tokens": 120, "cache_read_tokens": 1000, "output_tokens": 30, "thinking_tokens": 10}}})
+
+
+def _opencode(says, note):
+    prompt = sys.stdin.read()
+    config = json.loads(Path(os.environ["XDG_CONFIG_HOME"], "opencode", "opencode.json").read_text())
+    agent = config["agent"][_argument("--agent")]
+    prompt, schema = _form(prompt)
+    note("model", prompt=prompt, system=agent["prompt"], schema=schema, tools=agent["tools"], permission=agent["permission"], provider=config.get("provider"))
+    if says.get("refused"):
+        _print({"type": "error", "error": {"type": "provider", "message": "You've hit your usage limit."}})
+        raise SystemExit(1)
+    if says.get("acts") or says.get("slips") and _first(note):
+        _print({"type": "tool_use", "part": {"tool": "bash"}})
+    _print({"type": "step_start", "part": {}}, {"type": "text", "part": {"text": _fenced(prompt, schema)}},
+           {"type": "step_finish", "part": {"reason": "stop", "cost": says.get("cost", 0), "tokens": {"input": 120, "output": 20, "reasoning": 10, "cache": {"read": 1000, "write": 0}}}})
+
+
+def _first(note):
+    """Whether this program has not been here before."""
+    here = Path(sys.argv[0] + ".slipped")
+    note("slip") if not here.exists() else None
+    return not here.exists() and here.touch() is None
+
+
+def _form(prompt):
+    prompt, asked, form = prompt.partition("\n\nAnswer with exactly one JSON object")
+    return prompt, json.loads(form.partition("\n")[2]) if asked else None
+
+
+def _fenced(prompt, schema):
+    answer = _answer(prompt, schema)
+    return f"```json\n{json.dumps(answer)}\n```" if schema else answer
 
 
 def _answer(prompt, schema):

@@ -8,8 +8,8 @@ runs/NAME/report.md. After a stop, the same command goes on where it was.
 `--practice` does everything with a model that only repeats what it is told. It costs nothing and
 shows whether the way through works. `report NAME` writes the report again.
 
-Kami's model and the judge are the `claude` and `codex` programs of this computer, on the owner's
-subscriptions (cli.py). There is no way to use a key or to pay for a call. When a plan is used up,
+Kami's model and the judge are the `claude`, `codex`, `agy` and `opencode` programs of this computer,
+on the owner's subscriptions, and with opencode only free models (cli.py). There is no way to pay for a call. When a plan is used up,
 the measurement stops and goes on later.
 
     uv run python -m kamisim exercise smoke --go
@@ -75,7 +75,7 @@ def _options(arguments):
     one.add_argument("--go", action="store_true", help="really do it")
     model = one.add_argument_group("the model that Kami uses")
     model.add_argument("--practice", action="store_true", help="no real model, and no cost")
-    model.add_argument("--cli", metavar="PROGRAM:MODEL", help="claude:claude-opus-5-6 or codex:gpt-6.1-sol, on the subscription that this computer is signed in with")
+    model.add_argument("--cli", metavar="PROGRAM:MODEL", help="such as claude:claude-opus-5-6, codex:gpt-6.1-sol, agy:gemini-4-neon or opencode:PROVIDER/MODEL, on the subscription that this computer is signed in with")
     model.add_argument("--effort", default=cli.EFFORT, help=f"{cli.EFFORT} if not given")
     size = one.add_argument_group("how much")
     size.add_argument("--limit-tokens", type=int, metavar="N", help="for all runs of this measurement together; it stops before it")

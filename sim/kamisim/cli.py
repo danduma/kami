@@ -1,13 +1,16 @@
-"""The real models of a simulation: the `claude` and the `codex` program of this computer.
+"""The real models of a simulation: the `claude`, `codex`, `agy` and `opencode` programs of this computer.
 
     complete("Write what Ana says next: …")          # a text; codex takes over if claude cannot
     CLIModel("claude:claude-opus-5-6")               # the model of a Host, with its tools
+    CLIModel("agy:gemini-4-neon")                    # a Gemini model
+    CLIModel("opencode:nvidia/z-ai/glm-5.3-flash")   # any model of opencode that is free
 
 They answer from the owner's subscriptions. No simulation uses an API key, a model's address or paid
 credits: a program gets nothing of this shell, and is asked how it is signed in, how much of the plan
 is used and whether credits can pay for more, before it gets any work. It gets none if they can
 (`Spent`), or if it does not know (`Unavailable`). That question costs nothing, because no model
-answers it.
+answers it. `agy` does not say whether credits can pay, so it stops well before its limit. `opencode`
+has keys of its own and no plan: it gets work only for a model whose price is nothing.
 
 A program is only made to write. It has no tools, files, settings or saved sessions. When Kami's
 model wants to use a tool, it says so in its answer, and the Host does it, as with any model.
@@ -21,6 +24,7 @@ Every call that belongs to a run is written down beside it, without its words (a
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import io
 import json
 import os
@@ -132,7 +136,8 @@ class Program:
                 place = Path(folder)
                 (place / "empty").mkdir()
                 (place / "system.txt").write_text(system)
-                ended, printed, complaint = self._run([*self.arguments(place, schema), *(self.live if hears else ())], prompt, place / "empty", hears)
+                ended, printed, complaint = self._run([*self.arguments(place, schema), *(self.live if hears else ())], self.given(prompt), place / "empty", hears)
+                self.tidy(printed, place)
             said = self.read(printed, schema is not None)
         except Spent as spent:
             _known[self.name] = time.monotonic() + LOOK_AGAIN, str(spent), spent.kind
@@ -268,6 +273,13 @@ class Program:
 
     def arguments(self, place: Path, schema: dict | None) -> list[str]:
         raise NotImplementedError
+
+    def given(self, prompt: str) -> str:
+        """The prompt as the program wants to read it."""
+        return prompt
+
+    def tidy(self, printed: str, place: Path):
+        """Removes what the program has kept of a call."""
 
     def read(self, printed: str, form: bool) -> Said | None:
         """The answer in what it printed. None if it did not get that far."""
@@ -488,7 +500,161 @@ class Codex(Program):
         return _plan([each.get("usedPercent") for each in (limits.get("primary"), limits.get("secondary")) if each], [credits.get("hasCredits"), credits.get("unlimited")])
 
 
-PROGRAMS = {"claude": (Claude, "claude-opus-5-6"), "codex": (Codex, "gpt-6.1-sol")}
+FORM = "\n\nAnswer with exactly one JSON object that fits the following JSON schema, and with nothing before or after it. Tools that it names are only used by writing them there; do not call one in another way.\n"
+
+
+def _formed(text) -> object:
+    """The JSON object of an answer that was only asked for one. None if there is none."""
+    try:
+        return json.loads(re.sub(r"^```(?:json)?\s*|\s*```$", "", str(text or "").strip()), strict=False)
+    except ValueError:
+        return None
+
+
+class OnlyAsked(Program):
+    """A program that can only be asked for a form, and not be held to it.
+
+    The form comes last, behind a long prompt. A model that calls a tool of the Host as if it were one of
+    the program, or forgets the form, has said nothing that can be used, and is asked once more."""
+
+    def _ask(self, prompt, system, schema, hear):
+        prompt += FORM + json.dumps(schema) if schema else ""
+        first = super()._ask(prompt, system, schema, hear)
+        if _usable(first.value, schema):
+            return first
+        again = super()._ask(prompt, system, schema, hear)
+        return dataclasses.replace(again, tokens=first.tokens + again.tokens)
+
+
+class Agy(OnlyAsked):
+    """Antigravity, with Google's models. The effort is a part of the model's name there."""
+
+    program = "agy"
+    a_call = 9_500
+    KEEP = 10  # Percent of the plan that stay unused. It does not say whether credits would pay for what comes after.
+    # Its own agent would come with tools and instructions for programming. One of our own has neither,
+    # but it still tells the real time and names the owner's skills.
+    NOTE = "\n\nThe time, the skills and the rules that this program adds are about other work on this computer. Take no notice of them, and use no tool of this program."
+    WRITES = {None, "agent_response", "user_input"}
+
+    def arguments(self, place, schema):
+        folder = place / "empty" / ".agents" / "agents" / "plain"
+        folder.mkdir(parents=True)
+        (folder / "agent.md").write_text(f"---\nname: plain\ndescription: Answers as told\ntools: []\nskills: []\n---\n{(place / 'system.txt').read_text()}{self.NOTE}\n")
+        # Its switch for a form needs a tool, and this agent has none.
+        return ["--agent", "plain", "--model", f"{self.model}-{self.effort}", "--no-server", "--sandbox", "--disable-slash-commands", "--input-format", "stream-json", "--output-format", "stream-json"]
+
+    def given(self, prompt):
+        return json.dumps({"event": "user", "message": {"role": "user", "content": prompt}}) + "\n"
+
+    def tidy(self, printed, place):
+        """It has no switch for keeping no conversation."""
+        if id := next((event["conversation_id"] for event in _events(printed.splitlines()) if event.get("conversation_id")), None):
+            with contextlib.suppress(Unavailable):
+                self._run(["conversations", "clean", "--yes", id], "", place / "empty")
+
+    def read(self, printed, form):
+        said, model, acted = None, "", False
+        for event in _events(printed.splitlines()):
+            if event.get("event") == "init":
+                model = (event.get("init") or {}).get("model") or ""
+            elif event.get("event") == "step_update":
+                acted = acted or (event.get("step_update") or {}).get("step_type") not in self.WRITES
+            elif event.get("event") == "result":
+                said = event.get("result") or {}
+        if said is None:
+            return None
+        if said.get("status") != "SUCCESS":
+            text = str(said.get("error") or said)[:300]
+            raise (Spent if _LIMIT.search(text) or "quota" in text.lower() else Unavailable)(f"agy: {text}")
+        text, used = None if acted else said.get("response"), said.get("usage") or {}
+        cached, out = _count(used, "cache_read_tokens"), _count(used, "output_tokens")
+        given = _count(used, "input_tokens") + cached
+        return Said(_formed(text) if form else text, context=given, cached=cached, out=out, tokens=given + out, model=model)
+
+    def plan(self):
+        with tempfile.TemporaryDirectory(prefix="kami-cli-") as folder:
+            _, printed, _ = self._run(["usage"], "", folder)
+        whose = "Gemini" if self.model.startswith("gemini") else "Claude and GPT"
+        left = [int(share) for share in re.findall(rf"^{whose} models\t.*?\t(\d+)%", printed, re.M | re.I)]
+        if not left:
+            return None
+        if min(left) <= self.KEEP:
+            raise Spent(f"{100 - min(left)}% of the plan of agy is used, and the rest is kept, because credits could pay for what comes after")
+        return Plan(100 - min(left), False)
+
+
+class OpenCode(OnlyAsked):
+    """opencode, with the models of many providers, as provider/model. It uses the keys that the owner has given it."""
+
+    program = "opencode"
+    a_call = 9_500
+    PRICES = Path(".cache/opencode/models.json")  # in the home folder; opencode keeps it up to date
+
+    def _known_as(self) -> dict | None:
+        """What opencode knows of the model. None if it does not know it."""
+        provider, _, model = self.model.partition("/")
+        try:
+            return json.loads((Path.home() / self.PRICES).read_text())[provider]["models"][model]
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def _efforts(self) -> list[str]:
+        return [value for option in (self._known_as() or {}).get("reasoning_options") or [] if option.get("type") == "effort" for value in option.get("values") or []]
+
+    def arguments(self, place, schema):
+        system = (place / "system.txt").read_text() + "\n\nThe folder and the date that this program adds are not those of the conversation. Take no notice of them."
+        agent = {"mode": "primary", "prompt": system, "tools": {"*": False}, "permission": {"*": "deny"}}
+        config = place / "config" / "opencode"
+        config.mkdir(parents=True)
+        settings = {"share": "disabled", "autoupdate": False, "agent": {"plain": agent}}
+        if self._efforts():  # It knows the efforts of a model, but not of every provider how to ask for one.
+            provider, _, model = self.model.partition("/")
+            how = {"reasoning": {"effort": self.effort}} if provider == "openrouter" else {"reasoningEffort": self.effort}
+            settings["provider"] = {provider: {"models": {model: {"variants": {self.effort: how}}}}}
+        (config / "opencode.json").write_text(json.dumps(settings))
+        return ["run", "--standalone", "--title", "kamisim", "--agent", "plain", "--model", self.model + (f"#{self.effort}" if self._efforts() else ""), "--format", "json"]
+
+    def _start(self, arguments, place, more=None):
+        # Neither the owner's settings and plugins, nor their conversations.
+        own = Path(place).parent
+        return super()._start(arguments, place, {"XDG_CONFIG_HOME": str(own / "config"), "OPENCODE_DB": str(own / "conversations.db"), **(more or {})})
+
+    def read(self, printed, form):
+        texts, used, acted, ended = [], Counter(), False, False
+        for event in _events(printed.splitlines()):
+            part = event.get("part") or {}
+            if event.get("type") == "error":
+                text = json.dumps(event.get("error"))[:300]
+                raise (Spent if _LIMIT.search(text) else Unavailable)(f"opencode: {text}")
+            if event.get("type") == "text":
+                texts.append(part.get("text") or "")
+            elif event.get("type") == "tool_use":
+                acted = True
+            elif event.get("type") == "step_finish":
+                tokens, ended = part.get("tokens") or {}, True
+                cache = tokens.get("cache") or {}
+                used.update(given=_count(tokens, "input") + _count(cache, "read", "write"), cached=_count(cache, "read"), out=_count(tokens, "output", "reasoning"))
+                if part.get("cost"):  # This answer is there already. There is no next one.
+                    _known[self.name] = time.monotonic() + LOOK_AGAIN, f"a call of {self.model} has cost money", Spent.kind
+        if not ended:
+            return None
+        text = None if acted else "".join(texts)
+        return Said(_formed(text) if form else text, context=used["given"], cached=used["cached"], out=used["out"], tokens=used["given"] + used["out"], model=self.model)
+
+    def plan(self):
+        known = self._known_as()
+        if known is None or not known.get("cost"):
+            raise Spent(f"opencode does not say what {self.model} costs, so a call could cost money", "price")
+        prices = json.dumps(known["cost"])
+        if re.search(r"[1-9]", prices):
+            raise Spent(f"{self.model} costs money", "price")
+        if (efforts := self._efforts()) and self.effort not in efforts:
+            raise Spent(f"{self.model} has no effort {self.effort}, only {', '.join(efforts)}", "effort")
+        return Plan(0, False)
+
+
+PROGRAMS = {"claude": (Claude, "claude-opus-5-6"), "codex": (Codex, "gpt-6.1-sol"), "agy": (Agy, "gemini-4-neon"), "opencode": (OpenCode, "")}  # It has no usual model.
 
 
 def programs(cli: str = "auto", effort: str = EFFORT) -> list[Program]:
@@ -499,6 +665,8 @@ def programs(cli: str = "auto", effort: str = EFFORT) -> list[Program]:
         if kind not in PROGRAMS or colon and not model:
             raise ValueError(f"{cli!r} is none of: {', '.join(PROGRAMS)}, one of them with a model as in claude:claude-opus-5-6, or auto")
         make, usual = PROGRAMS[kind]
+        if not (model or usual):
+            raise ValueError(f"{kind} needs a model, as in {kind}:PROVIDER/MODEL")
         found.append(make(model or usual, effort))
     return found
 
