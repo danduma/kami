@@ -263,7 +263,7 @@ func forgottenKind(eventType string, message json.RawMessage) (kind string, sent
 	switch value.Source.Kind {
 	case "compact-checkpoint":
 		return ForgottenSummary, true
-	case "memory-recall", "runtime-context", "time-context", "agent-instructions", "skill-catalog", "skill-invocation", "repeat-tool-reminder", ChatContextSource:
+	case "memory-recall", "runtime-context", "time-context", "agent-instructions", "skill-catalog", "skill-invocation", "repeat-tool-reminder", ChatContextSource, EmptyAnswerSource:
 		return ForgottenContext, true
 	}
 	return ForgottenMessage, false

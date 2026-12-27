@@ -612,7 +612,8 @@ func (a *NativeLoop) runClaimed(ctx context.Context, releaseAdmission func()) (a
 	stepOpen := false
 	maxTokensSeen := false
 	blocked := false
-	var said, worked, forUser bool
+	var said, worked, forUser, askedAgain bool
+	news := false // The turn began with what an agent reports.
 	// Claimed messages have left the inbox but are not in the conversation yet.
 	var unrecorded []json.RawMessage
 	defer func() {
@@ -758,6 +759,7 @@ func (a *NativeLoop) runClaimed(ctx context.Context, releaseAdmission func()) (a
 			a.repeatGuard.reset()
 		}
 		forUser = forUser || claimedDirectUser
+		news = news || slices.ContainsFunc(claimed, func(message json.RawMessage) bool { return nativeMessageSourceKind(message) == "agent-message" })
 		releaseClaim()
 		if err = a.maybeCompactNativePressure(ctx, turn); err != nil {
 			return "", err
@@ -807,11 +809,19 @@ func (a *NativeLoop) runClaimed(ctx context.Context, releaseAdmission func()) (a
 		toolCtx := context.WithValue(ctx, toolQuestionKey{}, sync.OnceValue(func() string {
 			return latestToolQuestion(a.session)
 		}))
-		budgetExceeded, concluded, toolErr := a.executeNativeStepTools(toolCtx, turn, step, response.ToolCalls, &toolCount)
+		budgetExceeded, concluded, shown, toolErr := a.executeNativeStepTools(toolCtx, turn, step, response.ToolCalls, &toolCount)
+		said = said || shown
 		toolErr = errors.Join(toolErr, a.releaseToolStep(ctx))
 		if toolErr != nil {
 			a.repeatReminders = nil
 			return "", toolErr
+		}
+		// Kami may end its own work without a word, but not when it did nothing.
+		empty := !said && !concluded && len(response.ToolCalls) == 0 && !maxTokensSeen && (forUser || !worked)
+		again := empty && !askedAgain && step < a.maxSteps
+		if again {
+			askedAgain = true
+			a.repeatReminders = append(a.repeatReminders, emptyAnswerReminder())
 		}
 		for _, reminder := range a.repeatReminders {
 			if _, err = a.append("user/message", reminder, json.RawMessage(`"append"`), nil); err != nil {
@@ -839,12 +849,12 @@ func (a *NativeLoop) runClaimed(ctx context.Context, releaseAdmission func()) (a
 		// one accepted afterward starts another turn when the worker wakes.
 		a.mu.Lock()
 		claimLocked = true
-		if (concluded || len(response.ToolCalls) == 0) && len(a.session.Inbox().NextStep) == 0 {
+		if !again && (concluded || len(response.ToolCalls) == 0) && len(a.session.Inbox().NextStep) == 0 {
 			switch {
 			case maxTokensSeen:
 				a.reportFailedTurn(ctx, errors.New("the model's answer was cut off at its token limit"))
-			case !said && !concluded && (forUser || !worked):
-				// Kami may end its own work without a word, but not when it did nothing.
+			case empty && (forUser || !news):
+				// Asked again, it may still have nothing to add to what an agent reports.
 				a.reportFailedTurn(ctx, errors.New("the model's answer was empty"))
 			}
 			return answer, nil

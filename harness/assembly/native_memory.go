@@ -15,7 +15,7 @@ import (
 )
 
 // fromTheHost are user messages in a journal that nobody has written.
-var fromTheHost = []string{"runtime-context", "time-context", "repeat-tool-reminder", sessionformat.ChatContextSource}
+var fromTheHost = []string{"runtime-context", "time-context", "repeat-tool-reminder", sessionformat.ChatContextSource, sessionformat.EmptyAnswerSource}
 
 // memorySource names the model, and the message that a note comes from: the last one
 // that somebody has written in this conversation. The zone is that of the owner's last

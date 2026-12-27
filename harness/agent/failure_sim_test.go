@@ -83,12 +83,14 @@ func TestAnAnswerThatIsNoneIsAFailure(t *testing.T) {
 		want    string
 	}{
 		"text":                               {answers: []session.AssistantMessage{text}},
-		"nothing":                            {answers: []session.AssistantMessage{{Content: " \n"}}, want: "empty"},
+		"nothing":                            {answers: []session.AssistantMessage{{Content: " \n"}, {}}, want: "empty"},
+		"nothing, and text when asked again": {answers: []session.AssistantMessage{{}, text}},
+		"news of an agent, and nothing":      {answers: []session.AssistantMessage{{}, {}}, source: "agent-message"},
 		"a cut-off text":                     {answers: []session.AssistantMessage{cut}, want: "cut off"},
-		"a tool and nothing":                 {answers: []session.AssistantMessage{tool, {}}, want: "empty"},
+		"a tool and nothing":                 {answers: []session.AssistantMessage{tool, {}, {}}, want: "empty"},
 		"words with a tool and nothing":      {answers: []session.AssistantMessage{both, {}}},
 		"own work, a tool and nothing":       {answers: []session.AssistantMessage{tool, {}}, source: "proactive-wake"},
-		"own work, and nothing at all":       {answers: []session.AssistantMessage{{}}, source: "proactive-wake", want: "empty"},
+		"own work, and nothing at all":       {answers: []session.AssistantMessage{{}, {}}, source: "proactive-wake", want: "empty"},
 		"a request that the provider denies": {want: "refused"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -109,6 +111,9 @@ func TestAnAnswerThatIsNoneIsAFailure(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, _, _ = loop.RunNext(t.Context())
+			if len(c.answers) > 0 && asked != len(c.answers) {
+				t.Errorf("asked %d times, want %d", asked, len(c.answers))
+			}
 			if got := failures(); (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
 				t.Errorf("%q, want %q", got, c.want)
 			}

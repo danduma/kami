@@ -18,6 +18,8 @@ const (
 	// ChatContextSource marks the note that tells the model about reactions and
 	// quotes. Chats do not show it.
 	ChatContextSource = "chat-context"
+	// EmptyAnswerSource asks the model once more after a turn that ended with nothing.
+	EmptyAnswerSource = "empty-answer-reminder"
 	// ChatMarksView is the key of ChatMarks in HistoryWindow.Views.
 	ChatMarksView = "chatMarks"
 

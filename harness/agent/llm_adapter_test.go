@@ -68,7 +68,7 @@ func TestLLMAdapterEmptyStreamAfterToolCompletesTurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if answer, err := loop.RunTextTurn(context.Background(), "show the result without extra text"); err != nil || answer != "" || len(requests) != 2 || tool.calls != 1 {
+	if answer, err := loop.RunTextTurn(context.Background(), "show the result without extra text"); err != nil || answer != "" || len(requests) != 3 || tool.calls != 1 {
 		t.Fatalf("empty stream after tool: answer=%q err=%v requests=%d tools=%d", answer, err, len(requests), tool.calls)
 	}
 	var completed, emptyAssistant bool

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"kami/harness/session"
@@ -13,7 +14,7 @@ import (
 // executeNativeStepTools owns the upstream ordered prepare / overlapping
 // dispatch / ordered complete contract. Completing in order includes policy
 // callbacks and final observers, not merely the journal append.
-func (a *NativeLoop) executeNativeStepTools(ctx context.Context, turn uint64, step int, calls []modeldata.ToolRequest, toolCount *int) (budgetExceeded, concluded bool, err error) {
+func (a *NativeLoop) executeNativeStepTools(ctx context.Context, turn uint64, step int, calls []modeldata.ToolRequest, toolCount *int) (budgetExceeded, concluded, shown bool, err error) {
 	sequences := make([]uint64, len(calls))
 	err = runToolBatch(calls, a.maxParallelToolCalls, batchCallbacks{
 		parallel: func(call modeldata.ToolRequest) bool { return a.nativeToolParallel(ctx, call) },
@@ -43,10 +44,21 @@ func (a *NativeLoop) executeNativeStepTools(ctx context.Context, turn uint64, st
 				return err
 			}
 			concluded = concluded || result.ConcludeTurn
+			shown = shown || !result.IsError && slices.Contains(shownToUser, calls[index].Name)
 			return nil
 		},
 	})
-	return budgetExceeded, concluded, err
+	return budgetExceeded, concluded, shown, err
+}
+
+// shownToUser are the tools that put something into the chat, which can be the whole answer.
+var shownToUser = []string{"show_card", "show_app", "present"}
+
+// emptyAnswerReminder asks once more: without it, a model that ends its turn with
+// nothing leaves the user in front of a silent chat.
+func emptyAnswerReminder() map[string]any {
+	text := "Your last answer was empty, so the user has seen nothing from you in this turn. If they wait for an answer, or should hear what came of the work, write it now. If there is really nothing to add, end without text."
+	return nativeTextMessage(uuid.NewString(), "user", map[string]any{"kind": sessionformat.EmptyAnswerSource, "form": "notice"}, text)
 }
 
 func (a *nativeTools) nativeToolParallel(ctx context.Context, call modeldata.ToolRequest) (safe bool) {

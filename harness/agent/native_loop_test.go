@@ -1198,7 +1198,7 @@ func (m *nativeEmptyThenAnswerModel) Complete(context.Context, []Message, []Tool
 	return session.AssistantMessage{Content: "not empty"}, nil
 }
 
-func TestNativeLoopCompletesEmptyResponseWithoutRetry(t *testing.T) {
+func TestNativeLoopAsksOnceMoreAfterAnEmptyResponse(t *testing.T) {
 	for _, usage := range []*session.ModelUsage{nil, {InputTokens: 100, OutputTokens: 4, TotalTokens: 104}} {
 		t.Run(fmt.Sprintf("usage=%v", usage != nil), func(t *testing.T) {
 			header := sessionformat.Header{Type: "session", Version: 4, ID: "native-empty", CreatedAt: 1}
@@ -1212,7 +1212,7 @@ func TestNativeLoopCompletesEmptyResponseWithoutRetry(t *testing.T) {
 				t.Fatal(err)
 			}
 			loop.retryPolicy.wait = func(context.Context, time.Duration) error { return nil }
-			if answer, err := loop.RunTextTurn(context.Background(), "no reply needed"); err != nil || answer != "" || model.calls != 1 {
+			if answer, err := loop.RunTextTurn(context.Background(), "no reply needed"); err != nil || answer != "not empty" || model.calls != 2 {
 				t.Fatalf("empty completion = %q, %v; calls=%d", answer, err, model.calls)
 			}
 			var assistants, ends int
@@ -1221,7 +1221,9 @@ func TestNativeLoopCompletesEmptyResponseWithoutRetry(t *testing.T) {
 				case "assistant/attempt", "llm/retry", "llm/retry-started":
 					t.Fatalf("successful empty completion produced %s", event.Type)
 				case "assistant/message":
-					assistants++
+					if assistants++; assistants == 2 {
+						continue
+					}
 					if !strings.Contains(string(event.Data), `"content":[]`) || !strings.Contains(string(event.Data), `"kind":"stop"`) {
 						t.Fatalf("empty completion was not preserved: %s", event.Data)
 					}
@@ -1235,7 +1237,7 @@ func TestNativeLoopCompletesEmptyResponseWithoutRetry(t *testing.T) {
 					}
 				}
 			}
-			if assistants != 1 || ends != 1 {
+			if assistants != 2 || ends != 1 {
 				t.Fatalf("empty completion history: assistants=%d ends=%d", assistants, ends)
 			}
 			messages, err := nativeModelMessages(s, nil)
@@ -1243,11 +1245,11 @@ func TestNativeLoopCompletesEmptyResponseWithoutRetry(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, message := range messages {
-				if message.Role == "assistant" {
+				if message.Role == "assistant" && message.Content != "not empty" {
 					t.Fatal("empty completion leaked into the next model request")
 				}
 			}
-			if answer, err := loop.RunTextTurn(context.Background(), "now answer"); err != nil || answer != "not empty" || model.calls != 2 {
+			if answer, err := loop.RunTextTurn(context.Background(), "now answer"); err != nil || answer != "not empty" || model.calls != 3 {
 				t.Fatalf("turn after empty completion = %q, %v; calls=%d", answer, err, model.calls)
 			}
 			if err := sessionformat.ValidateV4Relationships(s.Events()); err != nil {
@@ -1267,7 +1269,7 @@ func (m *nativeReasoningOnlyModel) Complete(context.Context, []Message, []ToolSp
 	return session.AssistantMessage{OutputBlocks: []session.AssistantOutputBlock{{Type: "reasoning", Text: "thinking only"}}}, nil
 }
 
-func TestNativeLoopReasoningOnlyCompletionDoesNotRetry(t *testing.T) {
+func TestNativeLoopReasoningOnlyCompletionDoesNotRetry(t *testing.T) { // It is asked once more, which is no retry of the request.
 	header := sessionformat.Header{Type: "session", Version: 4, ID: "native-reasoning-only", CreatedAt: 1}
 	journal := &nativeTestJournal{}
 	s, err := sessionformat.NewLiveSession(header, journal)
@@ -1284,7 +1286,7 @@ func TestNativeLoopReasoningOnlyCompletionDoesNotRetry(t *testing.T) {
 		return nil
 	}
 	answer, err := loop.RunTextTurn(context.Background(), "think")
-	if err != nil || answer != "" || model.calls != 1 {
+	if err != nil || answer != "" || model.calls != 2 {
 		t.Fatalf("reasoning-only turn = %q, %v; model calls=%d", answer, err, model.calls)
 	}
 	var assistants, attempts, retries int
@@ -1305,7 +1307,7 @@ func TestNativeLoopReasoningOnlyCompletionDoesNotRetry(t *testing.T) {
 			}
 		}
 	}
-	if assistants != 1 || attempts != 0 || retries != 0 {
+	if assistants != 2 || attempts != 0 || retries != 0 {
 		t.Fatalf("reasoning-only settlement: assistants=%d attempts=%d retries=%d", assistants, attempts, retries)
 	}
 	if err := sessionformat.ValidateV4Rows(s.Events()); err != nil {
