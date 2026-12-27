@@ -12,22 +12,30 @@ import (
 )
 
 // keepReady has the connection to the model provider open, and its sign-in renewed, before
-// a message needs them: when the owner opens an app, and as long as one is open.
+// a message needs them: at the start, when the owner opens an app, and as long as one is open.
 func (m *hostModels) keepReady(ctx context.Context, opened <-chan struct{}, watched func() bool) {
 	again := time.NewTicker(5 * time.Minute)
 	defer again.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-opened:
-		case <-again.C:
-			if !watched() {
-				continue
+	wait := func() bool {
+		for {
+			select {
+			case <-ctx.Done():
+				return false
+			case <-opened:
+				return true
+			case <-again.C:
+				if watched() {
+					return true
+				}
 			}
 		}
+	}
+	for {
 		if err := m.getReady(ctx); err != nil && ctx.Err() == nil {
 			slog.Debug("get the model provider ready", "error", err)
+		}
+		if !wait() {
+			return
 		}
 	}
 }
