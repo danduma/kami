@@ -18,7 +18,7 @@ New accounts can only be read. You decide [how far Kami may go](../connections.m
 
 ## Answer a request
 
-A request appears in the chat where the work began and under the **bell**, on all your devices. The card shows exactly what will happen, and the button does exactly that. You don't have to answer at once. A request waits for days if it has to, also when Kami restarts.
+A request appears in the chat where the work began and under the **bell**, which is there while something waits for you, on all your devices. The card shows exactly what will happen, and the button does exactly that. You don't have to answer at once. A request waits for days if it has to, also when Kami restarts.
 
 If Kami can't tell whether an approved change went through, it says so and doesn't try again by itself.
 

@@ -9,10 +9,10 @@ You talk to Kami. The work itself is done by agents: Claude Code, Codex, Antigra
 
 ## Follow the work
 
-Each agent appears in the chat where you asked, named after its job: Researcher, App builder, Writer. **Show the work** tells you what it is doing. The button with the number at the top lists everything that is running, in every chat.
+While an agent works, one line in the chat where you asked says what it is doing. When it is done, only its job is left above the answer: Researcher, App builder, Writer. **Tap the line** to see the result and every step. The button with the number at the top lists everything that is running, in every chat.
 
 - **To change course, tell Kami:** "Look at Porto instead." It passes this on to the agent.
-- **Stop** ends the work.
+- **The square** at the end of the line stops the work.
 - **If an agent has a question**, it appears in the chat and under the bell.
 
 Most work needs one agent. For parts that can be done side by side, an agent can bring in helpers.

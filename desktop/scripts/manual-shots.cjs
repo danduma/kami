@@ -108,6 +108,7 @@ function answer(method, url) {
   if (at === '/v1/apps') return apps
   if (at === '/v1/apps/market') return { apps: [], installed: [] }
   if (at === '/v1/agents') return agents
+  if (at === '/v1/agents/routes') return { default: { engine: 'native' }, automatic: false, fixed: false, alternatives: [], preferences: {}, options: [] }
   if (at === '/v1/agents/tasks') return { bootId: 'b', revision: 1, tasks: running }
   if (at === '/v1/connectors') return connectors
   if (at === '/v1/channels') return channels
