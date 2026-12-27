@@ -219,7 +219,7 @@ func TestAGuardCanAnswerInsteadOfTheTool(t *testing.T) {
 	}
 }
 
-func TestChangesOnServersTheOwnerAddedWaitForTheOwner(t *testing.T) {
+func TestChangesOnServersOfTheOwnerAndOfPluginsWaitForTheOwner(t *testing.T) {
 	reports := make(chan approvals.Request, 4)
 	held, err := approvals.Open(approvals.Options{Path: filepath.Join(t.TempDir(), "approvals.sqlite"), Report: func(_ context.Context, r approvals.Request) error {
 		reports <- r
@@ -240,6 +240,9 @@ func TestChangesOnServersTheOwnerAddedWaitForTheOwner(t *testing.T) {
 	}
 	apply(t, m, p.settings(""))
 	if err := m.Register(t.Context(), "plugin", "instance", p.settings("").Servers["pages"]); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Register(t.Context(), "account", ConnectionOwner, p.settings("").Servers["pages"]); err != nil {
 		t.Fatal(err)
 	}
 	origin := approvals.Origin{Chat: "chat", Task: "task"}
@@ -267,10 +270,10 @@ func TestChangesOnServersTheOwnerAddedWaitForTheOwner(t *testing.T) {
 		t.Fatalf("the other guard did not count: %v", err)
 	}
 	waiting(0)
-	// Servers of plugins and connections have their own rules, and a session
+	// Servers of connections have their own rules, and a session
 	// without a chat has nobody to ask.
-	if out, err := call(guard, "plugin", "create.page", `{"title":"Trip"}`); err != nil || out != "created" {
-		t.Fatalf("plugin: %q %v", out, err)
+	if out, err := call(guard, "account", "create.page", `{"title":"Trip"}`); err != nil || out != "created" {
+		t.Fatalf("account: %q %v", out, err)
 	}
 	if out, err := call(m.Guard(approvals.Origin{}, nil), "pages", "create.page", `{"title":"Trip"}`); err != nil || out != "created" {
 		t.Fatalf("no chat: %q %v", out, err)
@@ -280,13 +283,14 @@ func TestChangesOnServersTheOwnerAddedWaitForTheOwner(t *testing.T) {
 		t.Fatalf("changes=%d", n)
 	}
 
-	for _, allow := range []bool{true, false} {
+	for i, allow := range []bool{true, false, true} {
+		server := []string{"pages", "pages", "plugin"}[i]
 		before := p.changes.Load()
-		if out, err := call(guard, "pages", "create.page", `{"title":"Held"}`); err != nil || out != approvals.WaitText {
+		if out, err := call(guard, server, "create.page", `{"title":"Held"}`); err != nil || out != approvals.WaitText {
 			t.Fatalf("held: %q %v", out, err)
 		}
 		r := waiting(1)[0]
-		if r.Chat != "chat" || r.Task != "task" || r.Connection != "pages" || !strings.Contains(r.Title, "pages") || !strings.Contains(r.Detail, "create.page") || !strings.Contains(r.Detail, "Held") {
+		if r.Chat != "chat" || r.Task != "task" || r.Connection != server || !strings.Contains(r.Title, server) || !strings.Contains(r.Detail, "create.page") || !strings.Contains(r.Detail, "Held") {
 			t.Fatalf("card=%+v", r)
 		}
 		if p.changes.Load() != before {

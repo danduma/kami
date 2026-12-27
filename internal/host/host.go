@@ -288,7 +288,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	}
 	connectorService, err := connectors.Open(runCtx, connectors.Options{
 		Path: filepath.Join(dshHome, "connectors", "connectors.sqlite"), Credentials: credentialStore, Authorization: commonAuthorization, MCP: mcpManager, Changed: capabilitiesChanged, Transport: sim.google(),
-		Approvals: desk.Service, CallTool: mcpManager.CallTool, Chat: chatConnections, Notify: connectorNotify(backgroundRef.Load),
+		Approvals: desk.Service, CallTool: mcpManager.CallTool, Chat: chatConnections, Notify: connectorNotify(backgroundRef.Load), MainChat: func() string { return mainOrigin().Chat },
 		Removing: appStore.RemoveConnectionGrants,
 		PostChanged: func(chat string) {
 			if err := native.DraftsChanged(chat); err != nil {

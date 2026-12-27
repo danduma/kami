@@ -11,7 +11,7 @@ import (
 	"kami/internal/approvals"
 )
 
-// toolKind names changes on servers that the owner added. Connections register
+// toolKind names changes on servers that the owner or a plugin added. Connections register
 // their own kind, because each has its own access setting.
 const toolKind = "mcp.tool"
 
@@ -28,9 +28,9 @@ type heldCall struct{ text string }
 func (h heldCall) Error() string      { return h.text }
 func (h heldCall) ToolResult() string { return h.text }
 
-// Guard holds calls to servers that the owner added by hand, unless the server
-// calls the tool read-only. next, if any, decides first and covers the servers of
-// connections. Without a Chat in origin nothing is held.
+// Guard holds calls to servers that the owner added by hand and to those of plugins,
+// unless the server calls the tool read-only. next, if any, decides first and covers
+// the servers of connections. Without a Chat in origin nothing is held.
 func (m *Manager) Guard(origin approvals.Origin, next Guard) Guard {
 	return func(ctx context.Context, server string, tool ToolDefinition, args json.RawMessage) error {
 		if next != nil {
@@ -38,7 +38,7 @@ func (m *Manager) Guard(origin approvals.Origin, next Guard) Guard {
 				return err
 			}
 		}
-		if tool.ReadOnly || m.options.Approvals == nil || origin.Chat == "" || !m.addedByOwner(server) {
+		if tool.ReadOnly || m.options.Approvals == nil || origin.Chat == "" || !m.heldHere(server) {
 			return nil
 		}
 		payload, err := json.Marshal(heldTool{tool.RawName, args})
@@ -60,11 +60,14 @@ func (m *Manager) Guard(origin approvals.Origin, next Guard) Guard {
 	}
 }
 
-func (m *Manager) addedByOwner(server string) bool {
+// ConnectionOwner registers the servers of connections, which have an access setting.
+const ConnectionOwner = "connectors"
+
+func (m *Manager) heldHere(server string) bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	entry := m.entries[server]
-	return entry != nil && entry.owner == ""
+	return entry != nil && entry.owner != ConnectionOwner
 }
 
 // callHeld runs a tool that the owner allowed.

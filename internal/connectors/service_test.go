@@ -119,7 +119,7 @@ func newFixture(t *testing.T) *fixture {
 
 func (f *fixture) open(t *testing.T) {
 	t.Helper()
-	s, err := Open(context.Background(), Options{Path: filepath.Join(f.dir, "connectors.sqlite"), Credentials: f.credentials, Authorization: f.authorization, MCP: f.mcp, Transport: f.web, Every: time.Hour, Items: 50, Approvals: f.approvals, CallTool: f.callTool, PostNews: f.postNews, Web: f.web})
+	s, err := Open(context.Background(), Options{Path: filepath.Join(f.dir, "connectors.sqlite"), Credentials: f.credentials, Authorization: f.authorization, MCP: f.mcp, Transport: f.web, Every: time.Hour, Items: 50, Approvals: f.approvals, CallTool: f.callTool, PostNews: f.postNews, MainChat: func() string { return "main" }, Web: f.web})
 	if err != nil {
 		t.Fatal(err)
 	}

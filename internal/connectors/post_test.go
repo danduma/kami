@@ -344,3 +344,31 @@ func TestInstallingAndUninstallingAPlugin(t *testing.T) {
 		t.Fatal("a built-in service is no plugin", w.Code)
 	}
 }
+
+func TestASignInThatEndsIsAnnouncedOnce(t *testing.T) {
+	f := newFixture(t)
+	news := []string{}
+	f.options.PostNews = func(_ context.Context, chat, id, text string) error {
+		news = append(news, chat+" "+id+" "+text)
+		return nil
+	}
+	d := accounts.Description{Kami: 1, ID: "monthly", Name: "Monthly", Publisher: "Kami", About: "x", Hosts: []string{"monthly.example"},
+		Fields: []accounts.Field{{ID: "token", Label: "Token", Secret: true}}, Session: &accounts.SessionForm{Access: "access_token", Seconds: 100}}
+	if err := accounts.Plug(d.Service(nil)); err != nil {
+		t.Fatal(err)
+	}
+	c := Connection{ID: "monthly", Service: "monthly", Method: Token, Name: "Monthly", Access: Ask}
+	if err := f.store.add(c); err != nil {
+		t.Fatal(err)
+	}
+	for days, want := range map[int]int{30: 0, 9: 1, -1: 0} {
+		news = nil
+		grant := accounts.Grant{Access: "token", Expires: time.Now().Add(time.Duration(days) * 24 * time.Hour)}
+		if err := f.keepSession(t.Context(), c.ID, &grant); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.warnOfEnd(); err != nil || len(news) != want {
+			t.Errorf("%d days left: %q %v", days, news, err)
+		}
+	}
+}

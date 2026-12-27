@@ -29,6 +29,7 @@ import (
 	"kami/internal/approvals"
 	"kami/internal/authorization"
 	"kami/internal/credentials"
+	"kami/internal/mcpclient"
 	mcpconfig "kami/mcp"
 	"kami/thirdparty/accounts"
 
@@ -55,7 +56,7 @@ const (
 	Failed      = "failed"
 
 	custom = "custom"
-	owner  = "connectors"
+	owner  = mcpclient.ConnectionOwner
 )
 
 var (
@@ -140,6 +141,8 @@ type Options struct {
 	PostChanged func(chat string)
 	// PostNews tells a chat, once per id, what came of a post that it did not wait for.
 	PostNews func(ctx context.Context, chat, id, text string) error
+	// MainChat is the chat that hears about a sign-in that will end.
+	MainChat func() string
 	// Web replaces the public Internet in tests, for the previews of links.
 	Web http.RoundTripper
 }
@@ -256,7 +259,7 @@ func (s *Service) Start() error {
 	if err := s.resumePosts(); err != nil {
 		return err
 	}
-	s.wait.Go(s.tidyPosts)
+	s.wait.Go(s.daily)
 	if s.options.Chat != nil {
 		s.wait.Add(1)
 		go s.watchChats()

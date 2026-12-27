@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -197,12 +198,16 @@ func (s postSteps) Set(name, value string) error {
 }
 
 // tidyPosts looks once a day for pictures that no post needs.
-func (s *Service) tidyPosts() {
-	for {
+func (s *Service) daily() {
+	// Soon after the start, because Kami may never run for a whole day.
+	for wait := time.Minute; ; wait = 24 * time.Hour {
 		select {
 		case <-s.ctx.Done():
 			return
-		case <-time.After(24 * time.Hour):
+		case <-time.After(wait):
+		}
+		if err := s.warnOfEnd(); err != nil {
+			s.options.Log.Error("tell about sign-ins that end", "error", err)
 		}
 		waiting := []heldPost{}
 		if s.options.Approvals != nil {
@@ -222,6 +227,27 @@ func (s *Service) tidyPosts() {
 			s.options.Log.Error("delete the pictures of old posts", "error", err)
 		}
 	}
+}
+
+// warnOfEnd says once, ten days before, that the owner has to make a new token.
+func (s *Service) warnOfEnd() error {
+	if s.options.PostNews == nil || s.options.MainChat == nil || s.options.MainChat() == "" {
+		return nil
+	}
+	list, err := s.List()
+	if err != nil {
+		return err
+	}
+	for _, c := range list {
+		if left := c.Until.Sub(clock.Now()); c.Until.IsZero() || left <= 0 || left > 10*24*time.Hour {
+			continue
+		}
+		text := fmt.Sprintf("The sign-in of %s ends on %s, and %s does not let Kami renew it. Tell the user in one sentence, when it fits, that they can enter a new token under Settings, Accounts, Connectors.", c.Name, c.Until.Format("2 January 2006"), c.Name)
+		if err := s.options.PostNews(s.ctx, s.options.MainChat(), fmt.Sprintf("ends/%s/%d", c.ID, c.Until.Unix()), text); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // forgetOld deletes the pictures of posts that finished a week ago. in are those that
