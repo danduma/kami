@@ -3,6 +3,8 @@
 .app-widget > header { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 6px 4px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .app-widget > header > strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 550; }
 .app-widget > header > .app-icon { display: inline-flex; flex: none; width: auto; height: auto; background: none; color: var(--app-tint, var(--muted)); }
+/* The chat scrolls to its end as soon as the height is set, so nothing may delay it, also not the short times of reduced motion. */
+.app-widget-page, .app-widget-page > .app-frame { transition-property: none; }
 .app-widget-page { position: relative; min-height: var(--app-height); overflow: hidden; }
 .app-widget-page > .app-frame { display: block; width: 100%; height: var(--app-height); border: 0; background: #fff; }
 /* Under the page, which can be too small to have anything over it. */

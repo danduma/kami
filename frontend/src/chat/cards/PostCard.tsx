@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Check, ExternalLink, LoaderCircle, Pencil, Share2 } from 'lucide-react'
 import { fetchPicture } from '../../api/controller'
 import { AppWidget } from '../../apps/AppWidget'
+import { WidgetContext } from '../../apps/widgetHost'
 import { Logo } from '../../brands/Logo'
 import { useLocale } from '../../locale'
 import { CardFrame } from './CardView'
@@ -15,6 +16,9 @@ type Post = ReturnType<typeof usePost>
 export function PostCard({ post: sent, userId, calls }: { post: SavedPost; userId: string; calls: PostCalls }) {
   const { t } = useLocale()
   const state = usePost(sent, calls), { post, form, busy, error, drawing, previews } = state
+  // The previews are taller than the text they replace; a chat at its end stays there.
+  const grown = useContext(WidgetContext)?.grown
+  useLayoutEffect(() => { grown?.() }, [grown, previews])
   const waiting = post.state === 'waiting'
   const title = waiting ? 'Ready to post' : post.state === 'posting' ? 'Posting…' : 'Not posted everywhere'
   return <div className="message" data-request={post.id} tabIndex={-1}><CardFrame icon={<Share2 size={17} />} title={t(title)}>
