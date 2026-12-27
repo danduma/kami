@@ -45,6 +45,8 @@ export type AppViewProps = {
   paused: boolean
   /** The view stands inside something that scrolls: it has no scroll bars, no bounce and no swipe to the page before. */
   embedded?: boolean
+  /** React's own. True keeps a touch from whatever this stands in: Android would take the finger from the page as soon as it moves. */
+  onStartShouldSetResponder?(): boolean
   /** Runs in the page before the app's own code, in a function of its own. A change is used at the next start and does not restart the app. */
   startScript: string
   /** A page starts, with this new number. What is sent before the app has set `kamiNative.onmessage` is lost, so let the app speak first. */

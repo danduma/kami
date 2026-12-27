@@ -188,6 +188,8 @@ class AppPage(context: Context, val address: AppAddress, folder: File, startScri
       field = value
       webView.isVerticalScrollBarEnabled = !value
       webView.isHorizontalScrollBarEnabled = !value
+      // Without this the page also makes room for the keyboard, and moves inside its view.
+      webView.setOnApplyWindowInsetsListener(if (value) View.OnApplyWindowInsetsListener { _, insets -> insets } else null)
       webView.overScrollMode = if (value) View.OVER_SCROLL_NEVER else View.OVER_SCROLL_IF_CONTENT_SCROLLS
     }
 

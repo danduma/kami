@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, Text, View } from 'react-native'
+import { AppState, View } from 'react-native'
 import { AppView, type AppViewHandle, type AppStart } from '../../modules/app-view'
 import { appPath, handleAppMessage, type AppRequest } from '../../../frontend/src/apps/bridge'
 import { bareCanvas, type AppLook } from '../../../frontend/src/apps/environment'
@@ -7,7 +7,7 @@ import type { AppStart as PageStart } from '../../../build/apps/sdk/shell'
 import type { AppShell } from '../../../frontend/src/apps/shell'
 import { useAppCache } from '../../../frontend/src/apps/cacheContext'
 import { shellText } from '../../../frontend/src/apps/shellText'
-import { Button, Hint, s } from '../ui'
+import { Button, Hint } from '../ui'
 import { useLocale } from '../locale'
 import { usePhoneEnvironment } from './environment'
 import { ShellView, useShell } from './ShellView'
@@ -64,6 +64,7 @@ export function NativeDocument({ id, title, build, folder, html, request, paused
   return <View style={inChat ? undefined : { flex: 1, backgroundColor: bareCanvas }}>
     {/* The view stays while it is stopped, because only it can start again. */}
     <AppView ref={view} appId={id} folder={folder} allowed={[]} lockdown={false} paused={asleep} embedded={inChat} startScript={startScript}
+      onStartShouldSetResponder={() => inChat}
       style={inChat ? { height: stopped ? 0 : height, backgroundColor: bareCanvas } : { flex: 1 }}
       onReady={({ nativeEvent }) => {
         if (nativeEvent.appId !== id) return
@@ -86,8 +87,7 @@ export function NativeDocument({ id, title, build, folder, html, request, paused
       }} />
     {!stopped && <ShellView shell={shell} title={title} restart={restart} place={place} />}
     {recordStatus}
-    {stopped === 'closedKami' && inChat ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
-      <Text numberOfLines={1} style={[s.body, { flex: 1 }]}>{title}</Text>
+    {stopped === 'closedKami' && inChat ? <View style={{ alignItems: 'flex-start', padding: 12 }}>
       <Button label={shellText(language, 'open')} onPress={restart} />
     </View> : !!stopped && <View style={{ padding: 16 }}>
       <Hint error>{stopped === 'closedKami' ? appBuildText(language, 'closed') : t('Could not open app.')}</Hint>

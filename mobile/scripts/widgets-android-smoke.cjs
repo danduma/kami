@@ -30,7 +30,9 @@ async function find(what, also = () => true, patience = 40_000) {
 async function gone(what) { for (const end = Date.now() + 15_000; Date.now() < end; await wait(250)) if (!named(nodes(), what).some(seen)) return; throw Error('Still on the screen: ' + what) }
 /** Another person or agent may have taken the phone. This stops rather than touch their app. */
 const input = (...args) => { assert.match(adb('shell', 'dumpsys', 'activity', 'activities').match(/topResumedActivity=.*/)?.[0] ?? '', /com\.kami\.mobile\.qa\//, 'another app is in front'); adb('shell', 'input', ...args.map(String)) }
-const press = node => input('tap', ...middle(node)), tap = async (what, also) => press(await find(what, also))
+/** A finger is never quite still. A page that loses its touch as soon as that moves would pass with an exact tap. */
+const press = node => { const [x, y] = middle(node); input('swipe', x, y, x + 10, y + 5, 100) }
+const tap = async (what, also) => press(await find(what, also))
 const keyboard = () => /mInputShown=true/.test(adb('shell', 'dumpsys', 'input_method'))
 const open = async (theme, stop = true) => { if (stop) adb('shell', 'am', 'force-stop', app); if (theme) write('theme.txt', theme); adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.MainActivity') }
 const composer = /^Message /
@@ -71,7 +73,7 @@ async function run() {
     const last = list => list.at(-1), curry = last(named(nodes(), 'Curry').filter(seen)), [, y] = middle(curry), left = rect(curry)[0]
     swipe(.8, y, .3); await wait(900)
     const moved = last(named(nodes(), 'Curry').filter(node => Math.abs(middle(node)[1] - y) < 5))
-    assert.ok(!moved || rect(moved)[0] < left, 'a row in the page scrolls sideways'); assert.equal(named(nodes(), 'Remove quote').length, 0, 'and answers nothing')
+    assert.ok(moved && rect(moved)[0] < left - 60, 'a row in the page scrolls sideways'); assert.equal(named(nodes(), 'Remove quote').length, 0, 'and answers nothing')
     swipe(.3, y, .9); await wait(900); assert.equal(named(nodes(), /^side chats$/i).length, 0, 'and back does not open the list of chats')
     swipe(.3, y, .9); await wait(900); assert.equal(named(nodes(), /^side chats$/i).length, 0, 'nor does it at the end of the row'); shot('sideways')
     const header = last(named(nodes(), 'Open on the full screen').filter(seen)), [, beside] = middle(header)
@@ -89,11 +91,13 @@ async function run() {
     press(await lastOf('Start over')); await tap('Yes'); await find('Start over: true')
     passed('a question of the app lies over the chat, and Back closes it')
 
-    press(await lastOf('Anything else?')); await wait(1800); assert.ok(keyboard(), 'the keyboard opens'); shot('typing')
-    const field = await lastOf('Note'); assert.equal(named(nodes(), composer).filter(seen).length, 0, 'the message box gives way')
-    const top = Number(/mFrame=\[0,(\d+)\]/.exec(adb('shell', 'dumpsys', 'window', 'InputMethod'))?.[1] ?? height); console.log('  field', field.bounds, 'keyboard window', top)
+    // An empty field of a page has no name here.
+    const fieldIn = () => last(nodes().filter(node => node.class === 'android.widget.EditText' && !node['content-desc'] && seen(node)))
+    press(fieldIn()); await wait(1800); assert.ok(keyboard(), 'the keyboard opens'); shot('typing')
+    const field = fieldIn(); assert.equal(named(nodes(), composer).filter(seen).length, 0, 'the message box gives way')
+    const top = Number(/type=ITYPE_IME frame=\[0,(\d+)\]/.exec(adb('shell', 'dumpsys', 'window', 'displays'))[1]); assert.ok(rect(field)[3] <= top, `the field ${field.bounds} is above the keyboard at ${top}`)
     input('text', 'no%snuts'); await wait(500); await control('build'); await wait(2500)
-    assert.ok(named(nodes(), 'no nuts').some(seen), 'what was typed stays when a new build comes'); shot('typed')
+    assert.ok(named(nodes(), /^no nuts$/i).some(seen), 'what was typed stays when a new build comes'); shot('typed')
     input('keyevent', 'KEYCODE_BACK'); await wait(900); await find(composer); assert.ok(!keyboard())
     passed('a field is above the keyboard, and the message box is back afterwards')
 

@@ -542,15 +542,16 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     revealTaken()
   }, top => { end.jumped(top); lookAtEnd() })
   useEffect(() => { if (pending) { requests.release(); following.current = true; dragged.current = false; setAway(false); setReadingBack(false); scroll.current?.scrollToEnd({ animated: false }) } }, [pending, requests])
-  const field = useWidgetField(panel, above, offset => scroll.current?.scrollTo({ y: end.offset + offset, animated: false }))
+  const field = useWidgetField(panel, scroll, above)
   const { writing } = field
   /** Keeps what the reader is at: the field in a widget, or the end of the chat. */
   const stay = useStable(() => { if (writing) field.show(); else if (following.current && !requests.holdingPlace) scroll.current?.scrollToEnd({ animated: false }) })
-  // The end moves with the box. The list takes the new height a moment later, and Android can then miss a jump made at once.
-  useEffect(() => {
-    const timer = setTimeout(stay, 50)
-    return () => clearTimeout(timer)
-  }, [dock, writing, loading, requests, stay])
+  // The list takes a new height a moment later, and Android can then miss a jump made at once.
+  const again = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const stayLater = useStable(() => { clearTimeout(again.current); again.current = setTimeout(stay, 50) })
+  useEffect(() => () => clearTimeout(again.current), [])
+  // The end moves with the box.
+  useEffect(stayLater, [dock, writing, loading, requests, stayLater])
   // The message can be on an older page.
   useEffect(() => { if (reveal?.seq !== undefined && active && !loading && !older && !error && before !== null && reveal.seq < before) void loadOlder() }, [reveal, active, loading, older, error, before])
   // While a message is sought, the end of the chat is only passed by.
@@ -592,7 +593,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
       }}
       onScrollBeginDrag={() => { dragged.current = true; requests.release() }}
       onLayout={({ nativeEvent }) => { end.sized(nativeEvent.layout.height); lookAtEnd(); requestAnimationFrame(stay) }}
-      onContentSizeChange={(_width, height) => { end.grew(height); lookAtEnd(); notifyVideoViewport(); opened.check(); if (requests.holdingPlace) requests.resized(); else stay() }}>
+      onContentSizeChange={(_width, height) => { end.grew(height); lookAtEnd(); notifyVideoViewport(); opened.check(); if (requests.holdingPlace) requests.resized(); else { stay(); stayLater() } }}>
       {lead}
       {before !== null && <Button label={t('加载更早的消息')} onPress={() => { following.current = false; void loadOlder() }} busy={older} />}
       {loading && <Hint>{t('正在读取会话…')}</Hint>}
@@ -620,7 +621,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
       onPress={() => { requests.release(); following.current = true; dragged.current = false; setAway(false); setReadingBack(false); setAtEnd(true); scroll.current?.scrollToEnd({ animated: !reduced }) }}><ChevronDown size={20} color={ink} /></IconButton></Appear>}
     <View pointerEvents="box-none" style={styles.dock} onLayout={({ nativeEvent }) => { if (!loading) setDock(Math.ceil(nativeEvent.layout.height)) }}>
     {/* The chat goes under the box, and is gone below it. */}
-    {!loading && !unavailable && <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', '#fff']} locations={[0, .7]} style={styles.dockFade} />}
+    {!loading && !unavailable && !writing && <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', '#fff']} locations={[0, .7]} style={styles.dockFade} />}
     {queue.length > 0 && <View style={styles.queue}>
       {queue.map(item => <View key={item.id} style={s.row}>
         <Text numberOfLines={1} style={[s.caption, { flex: 1 }]}>{t(item.placement === 'steering' ? '引导中' : '排队中') + ' · '}{messageText(item) || t('附件')}</Text>

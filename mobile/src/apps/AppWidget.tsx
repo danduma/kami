@@ -21,8 +21,8 @@ export const widgetHeights = new WidgetHeights(widgetHeightStore.read(), widgetH
 
 /** The field in a widget that the owner writes in, from the top of the page, or nothing when they left it. */
 export type WidgetField = { page: ComponentRef<typeof View>; top: number; bottom: number }
-/** Tells the chat, which keeps the field above the keyboard. `widget` is the same object each time. */
-export const WidgetFieldContext = createContext<(widget: object, field?: WidgetField) => void>(() => {})
+/** Tells the chat, which keeps the field above the keyboard. `widget` is the page's shell, the same each time. */
+export const WidgetFieldContext = createContext<(widget: AppShell, field?: WidgetField) => void>(() => {})
 
 /** An app that runs inside a chat. Its card may be Kami's own, which then draws the frame around it: `flush`. */
 export function AppWidget({ app: id, input, chat, place, flush = false, onSaving, onProblem }: WidgetEvents & {

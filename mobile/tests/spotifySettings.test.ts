@@ -5,6 +5,7 @@ import test from 'node:test'
 import type * as ReactTypes from 'react'
 import ts from 'typescript'
 import { accessLabels, methodLabels, type ConnectionService } from '../../frontend/src/api/connectionCalls.ts'
+import { acts } from '../../frontend/src/connections/market.ts'
 import { dictionaries, translate, type Language } from '../../frontend/src/i18n/translate.ts'
 
 // Use one React instance with its matching server renderer.
@@ -39,7 +40,7 @@ function render(client: 'frontend' | 'mobile', service: ConnectionService, langu
   const result: { Form?: ReactTypes.ComponentType<Record<string, unknown>> } = {}
   const bindings = {
     useState: React.useState, useLocale: () => ({ t }), useChange: () => ({ busy: false, error: '', change: () => {} }),
-    accessLabels, accessOptions: Object.keys(accessLabels).map(value => ({ value, label: accessLabels[value as keyof typeof accessLabels] })), methodLabels, Steps, Text, Field, Hint: Text, Choice, Button, s: { meta: {} },
+    accessLabels, accessOptions: Object.keys(accessLabels).map(value => ({ value, label: accessLabels[value as keyof typeof accessLabels] })), methodLabels, acts, Steps, Trust: () => null, Text, Field, Hint: Text, Choice, Button, s: { meta: {} },
   }
   new Function('require', 'exports', ...Object.keys(bindings), code)(frontendRequire, result, ...Object.values(bindings))
   return renderToStaticMarkup(React.createElement(result.Form!, { service, redirect, reload() {}, onAdded() {}, user: 'synthetic', calls: {} }))

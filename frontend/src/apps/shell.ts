@@ -86,6 +86,8 @@ export class AppShell {
     this.state = empty
     this.listeners.forEach(tell => tell())
   }
+  /** The owner went on to a field of Kami's, which a page on a phone does not notice. */
+  left() { this.set({ focus: undefined }) }
   handle(method: string, args: Record<string, unknown>): unknown {
     switch (method) {
       case 'ui.ready': this.set({ ready: true }); return null
