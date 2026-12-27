@@ -114,4 +114,5 @@ const server = http.createServer(async (request, response) => {
   const result = fallback.answer(request.method, url, body)
   return Array.isArray(result) && typeof result[0] === 'number' ? json(result[1], result[0]) : json(result)
 })
+server.keepAliveTimeout = 120_000 // The journeys wait for the phone longer than the usual five seconds.
 server.listen(Number(process.env.PORT) || 0, '127.0.0.1', () => console.log('http://127.0.0.1:' + server.address().port))

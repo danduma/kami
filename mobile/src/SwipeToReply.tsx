@@ -17,7 +17,8 @@ export function SwipeToReply({ reply, onLayout, children }: { reply?: () => void
   const keep = useMemo(() => (event: GestureResponderEvent) => { intent.current.blocked = true; keepSwipe(event) }, [keepSwipe])
   const cover = useMemo(() => (change: number) => { covers.current += change; block(change) }, [block])
   const pan = useMemo(() => {
-    const back = () => Animated.timing(offset, { toValue: 0, duration: latest.current.reduced ? 0 : 180, easing: Easing.out(Easing.cubic), useNativeDriver: true })
+    // Not by the native driver: React Native would go on measuring the message where it was let go, and its buttons would miss every tap.
+    const back = () => Animated.timing(offset, { toValue: 0, duration: latest.current.reduced ? 0 : 180, easing: Easing.out(Easing.cubic), useNativeDriver: false })
       .start(({ finished }) => { if (finished) setPulled(false) })
     return PanResponder.create({
       onStartShouldSetPanResponderCapture: event => {
