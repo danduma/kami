@@ -8,6 +8,16 @@ including children and the background Agent, do not share their default browser
 directories. Ordinary Shell commands inherit the directory automatically.
 Restricted Shell commands retain their existing sandbox override.
 
+A task of a CLI agent has a browser of its own. Its directory is derived from the
+task, `owner.json` names the chat that the task works for, and
+`AGENT_BROWSER_SESSION` holds a name per task, so the chat shows several browsers
+side by side. A helper's browser belongs to the chat of its orchestrator. Tasks from
+channels with other people have none of this.
+
+Browsers open as wide as a phone (`AGENT_BROWSER_ARGS=--window-size=500,1000`), which
+keeps the page readable in a chat. An Agent that needs the desktop version of a site
+uses `agent-browser set viewport 1280 800`.
+
 The agent-browser plugin owns discovery, upstream daemon WebSockets, reconnection,
 and browser cleanup. It scans the owned directories for `.stream`/`.pid`, attaches
 the directory's Agent identity to observations and configures the daemon's native
@@ -68,20 +78,30 @@ create cards. Returning to a page or reconnecting does not restore cards from
 live instances or old history. Dismissal suppresses that operation's late result;
 a new operation can show the card again.
 
-State keeps only `latestOperation`; there is no operation history list. Results
+State keeps only `latestOperation` and the names of the elements that the last
+snapshots found; there is no operation history list. Results
 update their matching current operation and cannot overwrite a newer command.
 A result received as the first observed operation can still create a card.
 The tested upstream CLI 0.45.0 misreports `result.success` for successful actions,
-so cards show running/finished rather than inferring failure from that flag.
+so cards never infer failure from that flag.
 Original Shell tool records remain unchanged.
 
 ## Card and browser detail
 
-The chat card follows the App card: rounded gray shell, 8:5 live preview and
-bottom icon/title/status row. Its preferred width is 352px (App uses 304px),
-clamped to the conversation width. It shows the currently browsed page and only
-the latest operation. Browser identifiers, tab lists and histories do not occupy
-the conversation card.
+The card has the site's name, a sentence about the latest operation, the live page and
+an **Open browser** button. The page keeps its shape: a phone's page stands upright and
+is cut below, a desktop page lies and makes the card wider.
+
+`sentenceOf` in `frontend/src/browser/store.ts` writes the sentence from the command's
+`action` and `params`: “Opening example.com”, “Pressing ‘Reserve’”, “Reading the page”.
+The names behind references such as `@e12` come from `data.refs` of snapshot results.
+What an Agent types is never part of a sentence, because it can be a password; only the
+name of the field is. A sentence stays after its operation ended, and at least 0.7
+seconds, so that it can be read.
+
+`useBrowserFrames` keeps the old picture until the next one is drawn, so the page never
+flickers. The first picture of another page fades in, unless the owner prefers less
+motion.
 
 Clicking opens a browser detail view with every tab, the active URL and full live
 page. Selecting a tab really switches that browser, including pages that have

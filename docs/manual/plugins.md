@@ -9,7 +9,7 @@ Choose a service under **Settings → AI → Web search** and press **Use provid
 
 ## Use websites
 
-Kami has a browser of its own. It can open pages, fill in forms and take pictures of what it sees. A card in the chat shows the page while it works. Open it to watch.
+Kami has a browser of its own. It can open pages, fill in forms and take pictures of what it sees. While it works, a card in the chat shows the page and says what happens on it, such as "Pressing “Search”". What Kami types is never named. This works for the coding agents too that Kami sends out. Press **Open browser** to watch on the full screen.
 
 ## Plugins
 

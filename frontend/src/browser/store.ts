@@ -115,7 +115,7 @@ export class SessionBrowserState {
     }
     if (message.agentSessionId !== this.agentSessionId || typeof message.browserSession !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(message.browserSession)) return
     const key = `${instanceId}/${message.browserSession}`
-    const empty = (): BrowserSession => ({ key, agentSessionId: this.agentSessionId, browserSession: message.browserSession as string, instanceId, connected: false, width: 1280, height: 720, tabs: [], url: '', names: {} })
+    const empty = (): BrowserSession => ({ key, agentSessionId: this.agentSessionId, browserSession: message.browserSession as string, instanceId, connected: false, width: 500, height: 828, tabs: [], url: '', names: {} })
     if (message.type === 'session.added') {
       if (!this.sessions.has(key)) { this.sessions.set(key, empty()); this.changed() }
       return
