@@ -3,11 +3,15 @@ name: app-builder
 description: Build, edit and maintain Kami Apps, the user's personal apps. Use for requested dashboards, trackers, visualizations, games and other interactive apps, or changes to an existing App; ordinary downloadable documents do not need this skill.
 ---
 
+In the main chat or an App chat, use the app tool to find or create the project and give the work to `subagent` with projectPath as `cwd`. Each App keeps one lasting CLI agent. Further requests join its work. If no CLI can run, check `agents_status` and help connect an account.
+
+The steps below are for the CLI agent. For record work alone, use the app tool without rebuilding or publishing.
+
 Read [the platform reference](references/platform.md) for the available environment, SDK and publishing interface. Develop the application as an ordinary project under `/root/harness/workspaces/apps/`. Choose its file organization, libraries and build tools to suit the user's goal. App accepts a finished static output directory; it does not build the project or require a special project manifest.
 
 Prioritize the phone experience with one interface across clients. Design references are available at `/usr/share/kami/design/awesome-design-md/README.md` in the Host. Choose relevant guidance and verification methods for the user's goal; read reference documents only as needed.
 
-For an existing App, inspect its metadata and query its records, then use its independent projectPath. Each App has one chat of its own, which works in that folder and follows its `AGENTS.md`. If you have `subagent`, give work on the design and code to it with projectPath as `cwd`, for a new App too; each App keeps one lasting coding agent, and a further request joins what it is doing. If you are that agent, or no agent is available, do the work yourself as described here. Keep what the owner wants to hold for this App from now on in its `AGENTS.md`. Keep requested edits bounded and preserve its established visual style, business data and user content. export_app writes one ZIP with the source, records and uploads. For a new App, create it with a meaningful title and suitable business type. Use the returned stable ID and projectPath. Keep the project there; its organization is your choice. All projects share the parent apps/node_modules; local dependencies can override it.
+For an existing App, inspect its metadata and query its records, then use its independent projectPath. Each App has one chat of its own, which works in that folder and follows its `AGENTS.md`. Keep what the owner wants to hold for this App from now on in its `AGENTS.md`. Keep requested edits bounded and preserve its established visual style, business data and user content. export_app writes one ZIP with the source, records and uploads. For a new App, create it with a meaningful title and suitable business type. Use the returned stable ID and projectPath. Keep the project there; its organization is your choice. All projects share the parent apps/node_modules; local dependencies can override it.
 
 Build the interface from the shared controls in `@kami/apps/ui`, which match Kami in light and dark, unless the user wants a look of its own or it is a game. Use `app.ui` for the title bar, back, questions and outside links.
 

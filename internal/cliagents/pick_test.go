@@ -70,6 +70,7 @@ func TestPick(t *testing.T) {
 		request Request
 		want    string // the account and the model, or the code of the failure
 	}{
+		"only an OpenCode subscription":    {all{ready(OpenCode, "subscription")}, Request{}, "subscription "},
 		"the owner's order":                {all{claude, codex}, Request{}, "claude1 "},
 		"passes those that cannot work":    {all{off, out, full, nearly, key}, Request{}, "key1 "},
 		"just below the limit":             {all{ready(Codex, "a", window("5h", 94.9, 2)), claude}, Request{}, "a "},

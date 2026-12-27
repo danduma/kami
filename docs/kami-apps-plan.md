@@ -154,10 +154,9 @@ usable while the work runs, then switches to the new build.
   worker, the result and its Undo appear there, also when the owner asked somewhere else. The
   chat that asked gets one line from Kami with a link to the app's chat. A new app also comes back as a card to
   the chat that asked for it.
-- **Who does the work.** Kami changes records itself. Code changes go to a CLI
-  worker in the app's folder, and each app keeps one CLI session, so the worker
-  remembers the code. A second request joins the running one. Until CLI workers
-  exist, Kami builds apps itself, as it builds Spaces today.
+- **Who does the work.** Kami routes requests to the app's CLI agent. The agent
+  uses the app tool for records and builds and publishes code changes. Each app
+  keeps one CLI session, so a second request joins the running one.
 - **The app's own rules**, such as "always dark", are kept in `AGENTS.md` in its
   source folder, which every CLI reads. Kami adds that file to the app's conversation.
 - **Undo.** The Host keeps the last 10 builds, each with its source and a copy of

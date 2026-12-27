@@ -15,7 +15,9 @@ If the user only asks whether this is possible, answer from this page, in two or
 
 ## 2. Get the source
 
-Keep one copy in this chat's working folder:
+Use `subagent` to have a CLI agent prepare and inspect the source. Leave the choice of CLI open so OpenCode can also take the task. If none is available, check `agents_status` and help the user connect an account.
+
+Give the agent these instructions for working in the chat's folder.
 
     git clone https://github.com/danduma/kami.git kami-source
 
@@ -44,7 +46,7 @@ Tell the user in a few plain sentences what will be different, which parts it to
 
 ## 4. Have it made and tested
 
-Give the work to `subagent` with the copy as `cwd`. If no coding agent is available, do it yourself in the same way. Put this into the task:
+Continue with the same CLI agent using `send_message`, or start a new `subagent` with the copy as `cwd`. Put this into the task:
 
 - The change in the user's words, and what you agreed on.
 - Make this one change. If it needs more than that, stop and say what.
@@ -63,7 +65,7 @@ Read the diff and the test results yourself before you report.
 
 ## 5. Hand it over
 
-Write the change into a patch file in the working folder and give it to the user with `present`:
+Have the CLI agent write the patch in the working folder and deliver it with `present`.
 
     base=$(git merge-base origin/main HEAD)
     git diff --binary "$base" HEAD > ../my-kami-change.patch

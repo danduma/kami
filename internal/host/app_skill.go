@@ -2,14 +2,17 @@ package host
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 
 	"kami/harness/skills"
 	"kami/internal/durablefs"
+	"kami/internal/localstate"
 )
 
 //go:embed skills/app-builder
@@ -19,7 +22,44 @@ func seedAppBuilder(home, agents string) error {
 	if err := seedBundledAppSkill(home, agents, "app-builder", ".app-builder-initialized"); err != nil {
 		return err
 	}
-	return shareAppBuilder(home, agents)
+	if err := shareAppBuilder(home, agents); err != nil {
+		return err
+	}
+	// Existing installations copied the skill once. Replace only the exact
+	// bundle that told the main agent to take over when no CLI could run.
+	const oldBuilder = "c83b02a9266f49a94713851180d4771c8812a81637bc5bd578809798d59725e9"
+	for _, folder := range []string{home, agents} {
+		if folder == "" {
+			continue
+		}
+		file := filepath.Join(folder, "skills", "app-builder", "SKILL.md")
+		if err := refreshAppBuilder(file, oldBuilder); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func refreshAppBuilder(file, previous string) error {
+	info, err := os.Lstat(file)
+	if errors.Is(err, os.ErrNotExist) || err == nil && !info.Mode().IsRegular() {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	existing, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	if fmt.Sprintf("%x", sha256.Sum256(existing)) != previous {
+		return nil
+	}
+	updated, err := appBuilderFiles.ReadFile("skills/app-builder/SKILL.md")
+	if err != nil {
+		return err
+	}
+	return localstate.WritePrivate(file, updated)
 }
 
 // shareAppBuilder gives the CLI agents, which change the Apps, the skill that Kami has. They

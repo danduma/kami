@@ -168,8 +168,11 @@ changing the model.
 
 ## Agents doing the work
 
-Work is done by real CLIs (Codex, Claude Code, `agy`, OpenCode). The bots you see
-are drawings of them.
+Kami orchestrates the conversation. It answers questions, assigns even small execution
+tasks to CLI agents, checks their results and reports back. The first available CLI in
+the owner's order takes the task unless a particular one is needed. OpenCode can work
+with a connected subscription or the providers in model settings. If no CLI is ready,
+Kami helps connect one. The bots represent Codex, Claude Code, `agy` and OpenCode.
 
 ```text
 You  ->  Kami, in a chat  ->  Task  ->  Orchestrator, a CLI

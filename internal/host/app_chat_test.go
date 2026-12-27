@@ -137,7 +137,7 @@ func TestAnAppsChatFollowsItsAgentsFile(t *testing.T) {
 	if !strings.Contains(f.asked(), "Always use violet here.") {
 		t.Fatal("the App's AGENTS.md is not in its chat")
 	}
-	if sections := f.chats.section(t.Context(), app.Chat); len(sections) != 1 || !strings.Contains(sections[0].Text, app.ID) {
+	if sections := f.chats.section(t.Context(), app.Chat); len(sections) != 1 || !strings.Contains(sections[0].Text, app.ID) || !strings.Contains(sections[0].Text, "record work and code changes to subagent") {
 		t.Fatalf("%+v", sections)
 	}
 	if sections := f.chats.section(t.Context(), uuid.NewString()); sections != nil {

@@ -2,7 +2,9 @@ package host
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -115,5 +117,48 @@ func TestKamiDeveloperFollowsUpdatesUntilTheOwnerChangesIt(t *testing.T) {
 	start("six")
 	if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("a deleted skill came back", err)
+	}
+}
+
+func TestKamiOrchestratesThroughCLIs(t *testing.T) {
+	builder, err := appBuilderFiles.ReadFile("skills/app-builder/SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{
+		"chat": kamiPrompt, "preset": standardPresetDefinition().Persona.Suffix,
+		"developer": string(kamiDeveloper), "builder": string(builder),
+	} {
+		if !strings.Contains(text, "subagent") || !strings.Contains(text, "CLI") {
+			t.Errorf("%s does not delegate to CLI agents", name)
+		}
+		for _, old := range []string{"Do the work yourself", "Do small things yourself", "do it yourself", "do the work yourself", "records yourself"} {
+			if strings.Contains(text, old) {
+				t.Errorf("%s still tells Kami to execute work: %s", name, old)
+			}
+		}
+	}
+	for _, want := range []string{"orchestrator", "even for small tasks", "OpenCode", "agents_status"} {
+		if !strings.Contains(kamiPrompt, want) {
+			t.Errorf("missing routing instruction %q", want)
+		}
+	}
+}
+
+func TestAppBuilderRefreshPreservesCustomInstructions(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "SKILL.md")
+	old := "previous bundle"
+	digest := fmt.Sprintf("%x", sha256.Sum256([]byte(old)))
+	for _, text := range []string{old, "owner edits"} {
+		if err := os.WriteFile(file, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := refreshAppBuilder(file, digest); err != nil {
+			t.Fatal(err)
+		}
+		got, err := os.ReadFile(file)
+		if err != nil || (text == old && !strings.Contains(string(got), "subagent")) || (text != old && string(got) != text) {
+			t.Fatalf("refresh of %q: %s %v", text, got, err)
+		}
 	}
 }

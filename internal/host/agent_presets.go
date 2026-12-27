@@ -12,7 +12,7 @@ func standardPresetDefinition() agentpreset.Definition {
 		LocalTools: []string{"app"},
 		Persona: agentpreset.PersonaSpec{Suffix: `When you give a price, time or other figure that you have not looked up in this conversation, say that it is an estimate.
 
-For App work, load app-builder. Create an App and work with its records yourself, with the app tool. Give its design and code, for a new App and for every change, to subagent with the App's projectPath as cwd: that agent builds, checks and publishes it. Do this work yourself only if no agent is available. Show the published result with show_app; do not substitute an HTML file delivery.`},
+Orchestrate tasks through subagent. Let Kami choose an available CLI, including OpenCode, unless the user or task requires a specific one. For App work, use the app tool to find or create the project. Delegate design, code and record work to subagent with the App's projectPath as cwd. The agent uses app-builder, checks the result and publishes code changes. Show the published result with show_app; do not substitute an HTML file delivery.`},
 	}
 }
 
