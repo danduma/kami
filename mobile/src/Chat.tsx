@@ -63,6 +63,8 @@ import { CardContext } from '../../frontend/src/chat/cards/useCards'
 import { mobileCardCalls } from './cards/calls'
 import { WaitingApprovalCards } from './cards/ApprovalCard'
 import { DraftCard } from './cards/DraftCard'
+import { PostCard } from './cards/PostCard'
+import { PostContext } from '../../frontend/src/chat/cards/usePost'
 import { RequestPlaces, useReveal } from './cards/requests'
 import { useChatWork } from '../../frontend/src/agents/useChatWork'
 import { SignInCard } from './agents/SignInSteps'
@@ -482,6 +484,10 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const answered = useMemo(() => cardReplies(unseen ? [...state.messages, textMessage(unseen.id, unseen.text)] : state.messages, state.queue, state.toolResults, t, language),
     [state.messages, state.queue, state.toolResults, unseen, t, language])
   const cardsActive = active && foreground
+  const { waitingDrafts, openPosts } = state
+  const posts = useMemo(() => ({ calls: api.posts, open: openPosts ?? [] }), [api, openPosts])
+  // These have cards of their own.
+  const held = useMemo(() => [...waitingDrafts ?? [], ...openPosts ?? []], [waitingDrafts, openPosts])
   const cardHost = useMemo(() => ({ calls: cardCalls, replies: answered, active: cardsActive, busy: sending, send: sendReply, openConnections: showConnections }),
     [cardCalls, answered, cardsActive, sending, sendReply, showConnections])
   const fillBox = useStable(fill)
@@ -594,11 +600,12 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
         <Text style={styles.welcomeTitle}>{t('今天想做什么？')}</Text>
       </View>}
       {renderBrowsers(null)}
-      <WidgetFieldContext.Provider value={field.changed}><WidgetContext.Provider value={widgetHost}><RequestPlaces value={requests}><CardContext.Provider value={cardHost}>{replies.map(item => <Fragment key={item.id}>{message(item)}{item.role !== 'assistant' && renderBrowsers(browserAnchor(item))}
-        {work.signIns.get(item.id)?.map(account => <SignInCard key={account} account={account} />)}</Fragment>)}</CardContext.Provider>
-      <WaitingApprovalCards chat={id} api={api} cache={cache} drafts={state.waitingDrafts} />
+      <WidgetFieldContext.Provider value={field.changed}><WidgetContext.Provider value={widgetHost}><RequestPlaces value={requests}><CardContext.Provider value={cardHost}><PostContext.Provider value={posts}>{replies.map(item => <Fragment key={item.id}>{message(item)}{item.role !== 'assistant' && renderBrowsers(browserAnchor(item))}
+        {work.signIns.get(item.id)?.map(account => <SignInCard key={account} account={account} />)}</Fragment>)}</PostContext.Provider></CardContext.Provider>
+      <WaitingApprovalCards chat={id} api={api} cache={cache} drafts={held} />
       {work.last.map(task => <TaskCard key={task} id={task} />)}
-      {state.waitingDrafts?.map(item => <DraftCard key={item.id + '/' + item.hash} draft={item} api={api} />)}</RequestPlaces></WidgetContext.Provider></WidgetFieldContext.Provider>
+      {state.waitingDrafts?.map(item => <DraftCard key={item.id + '/' + item.hash} draft={item} api={api} />)}
+      {state.openPosts?.map(item => <PostCard key={item.id} post={item} api={api} />)}</RequestPlaces></WidgetContext.Provider></WidgetFieldContext.Provider>
       {!!unseen?.files.length && <MessageLayout user>
         {unseen.files.map(file => <Text key={file.id} numberOfLines={1} style={s.caption}>{file.name}</Text>)}
         {unseen.replyTo && <Quote quote={unseen.replyTo} />}

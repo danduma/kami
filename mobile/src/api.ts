@@ -11,6 +11,7 @@ import type { Answer, FileRef } from '../../frontend/src/chat/transcript'
 import type { WaitingPage } from '../../frontend/src/agents/waiting'
 import { approvalAnswer, type SavedApproval } from '../../frontend/src/chat/cards/approval'
 import { draftAnswer, draftSave, type DraftText, type SavedDraft } from '../../frontend/src/chat/cards/draft'
+import { postPath, type PostCalls, type SavedPost } from '../../frontend/src/chat/cards/post'
 import { sendQuery } from '../../frontend/src/chat/marks'
 import type { Outcome } from '../../frontend/src/chat/opened'
 import type { Timing } from '../../frontend/src/chat/timing'
@@ -269,6 +270,16 @@ export class Controller {
   saveDraft(draft: SavedDraft, text: DraftText) {
     const { path, body } = draftSave(draft, text)
     return this.request<unknown>(path, json('PUT', body))
+  }
+  /** What the cards of posts need. */
+  readonly posts: PostCalls = {
+    read: id => this.request<SavedPost>(postPath(id)),
+    edit: async (id, form) => {
+      try { return { post: await this.request<SavedPost>(postPath(id), json('PUT', form)), old: false } }
+      catch (error) { if (error instanceof ApiError && error.status === 409) return { post: await this.posts.read(id), old: true }; throw error }
+    },
+    answer: (id, hash, allow) => this.request<unknown>('/v1/approvals/' + part(id), json('POST', { allow, hash })),
+    settle: (id, connection, action) => this.request<unknown>(postPath(id) + '/targets/' + part(connection), json('POST', { action })),
   }
   cancelQuestion(id: string, callId: string) {
     return this.request(session(id) + '/questions/' + part(callId) + '/cancel', { method: 'POST' })

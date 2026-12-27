@@ -12,6 +12,7 @@ import { useLocale } from '../locale'
 import { CardBoundary } from '../../../frontend/src/chat/cards/CardBoundary'
 import { ScheduleEditor } from '../ScheduleEditor'
 import { accent, Button, edge, Hint, ink, muted, s, Sheet } from '../ui'
+import { FinishedPost } from './PostCard'
 import { useRequestPlace } from './requests'
 
 type Shown = { callId: string; card: ChatCard; api: Controller }
@@ -25,6 +26,7 @@ function Card({ callId, card, api }: Shown) {
     case 'Days': return <Days callId={callId} card={card} />
     case 'Schedule': return <ScheduledTask card={card} api={api} />
     case 'Connect': return <Connect callId={callId} card={card} />
+    case 'Post': return <FinishedPost id={card.post} />
     case 'Text': return plain(card.text)
   }
 }
