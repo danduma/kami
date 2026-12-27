@@ -31,13 +31,14 @@ type codexItem struct {
 	Error *struct{ Message string }
 
 	Query, Path, Prompt string
-	AgentsStates        json.RawMessage // what its helpers answered
+	Action              struct{ URL string } // the page that a web search opened
+	AgentsStates        json.RawMessage      // what its helpers answered
 }
 
 // details are what the conversation has of a tool besides its text and output. Some, such
 // as the query of a search, are known only at the end.
 func (i codexItem) details() json.RawMessage {
-	all := []any{i.Command, i.Changes, i.Arguments, i.Query, i.Path, i.Prompt, i.AgentsStates}
+	all := []any{i.Command, i.Changes, i.Arguments, i.Query, i.Action.URL, i.Path, i.Prompt, i.AgentsStates}
 	if i.Result != nil {
 		all = append(all, i.Result.StructuredContent)
 	}
@@ -81,7 +82,7 @@ func (i codexItem) tool() (rpcTool, bool) {
 	case "collabAgentToolCall":
 		tool.label, tool.text = i.Tool, i.Prompt
 	case "webSearch":
-		tool.text = i.Query
+		tool.text = firstOf(i.Query, i.Action.URL)
 	case "imageView", "imageGeneration":
 		tool.text = i.Path
 	default:
@@ -205,6 +206,9 @@ func (c *codex) step(item codexItem, turn string, ended bool) {
 	if tool, ok := item.tool(); ok {
 		if c.turnID() == turn {
 			c.startTool(item.ID, tool)
+			if ended {
+				c.nameTool(item.ID, tool)
+			}
 		}
 		if ended {
 			outcome := Completed

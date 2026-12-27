@@ -80,7 +80,7 @@ func TestToolEventsHaveWhatTheConversationKeeps(t *testing.T) {
 			}
 			calls, results := 1, 1
 			if name == "codex" {
-				calls, results = 4, 5
+				calls, results = 5, 5
 			}
 			if found[ToolStarted] != calls || found[ToolEnded] != results {
 				t.Errorf("the marker is in %v", found)

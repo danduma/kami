@@ -691,6 +691,20 @@ func (p *rpcProcess) startTool(id string, tool rpcTool) {
 	p.session.tell(p.session.secrets.ofTool(Event{Kind: ToolStarted, TurnID: tool.turn, ToolID: id, Label: tool.label}, tool.text, tool.more))
 }
 
+// nameTool reports a running tool once more when what it was asked is known only now.
+func (p *rpcProcess) nameTool(id string, tool rpcTool) {
+	if p.turn == nil {
+		return
+	}
+	known, found := p.turn.tools[id]
+	if !found || known.text != "" || tool.text == "" {
+		return
+	}
+	known.text, known.more = tool.text, tool.more
+	p.turn.tools[id] = known
+	p.session.tell(p.session.secrets.ofTool(Event{Kind: ToolStarted, TurnID: known.turn, ToolID: id, Label: known.label}, known.text, known.more))
+}
+
 func (p *rpcProcess) endTool(id, text string, outcome Outcome, more ...json.RawMessage) {
 	var tool rpcTool
 	found := false

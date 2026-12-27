@@ -232,6 +232,31 @@ func TestRecoveryStopsAfterTwoAttemptsWithoutProgress(t *testing.T) {
 		t.Fatal("progress did not reset recovery count")
 	}
 }
+func TestToolThatIsNamedLaterKeepsOneEntry(t *testing.T) {
+	e, _ := testEngine(t, t.TempDir())
+	e.pause = true
+	s := newSession(t, e).(*session)
+	ref, err := s.Submit(t.Context(), input("work"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, _ := s.find(ref)
+	r.Sent, r.Turn = true, "one"
+	before := len(s.data.Transcript)
+	for _, text := range []string{"", "train fares"} {
+		s.event(driver.Event{Kind: driver.ToolStarted, TurnID: "one", ToolID: "a", Label: "webSearch", Text: text})
+	}
+	s.event(driver.Event{Kind: driver.ToolEnded, TurnID: "one", ToolID: "a", Label: "webSearch"})
+	s.event(driver.Event{Kind: driver.ToolStarted, TurnID: "one", ToolID: "b", Label: "webSearch"})
+	if got := strings.Join(s.data.Transcript[before:], "|"); got != "Tool: webSearch train fares|Tool: webSearch " {
+		t.Fatalf("%q", got)
+	}
+	if got := strings.Join(r.Tools, "|"); got != "webSearch: train fares|webSearch: " {
+		t.Fatalf("%q", got)
+	}
+}
 func TestJournalHasWholeMessagesButNoDeltas(t *testing.T) {
 	e, _ := testEngine(t, t.TempDir())
 	e.pause = true

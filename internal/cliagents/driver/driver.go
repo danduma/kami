@@ -135,10 +135,11 @@ const (
 	// Refused means that the message is not in the conversation and will not be. If the CLI
 	// died before it had recorded a message that it was already working on, the event has
 	// the turn's id: tools may have run, so think before sending the message again.
-	Refused      Kind = "refused"
-	Text         Kind = "text"    // a piece of a message that is being written
-	Said         Kind = "message" // a whole message
-	Reasoning    Kind = "reasoning"
+	Refused   Kind = "refused"
+	Text      Kind = "text"    // a piece of a message that is being written
+	Said      Kind = "message" // a whole message
+	Reasoning Kind = "reasoning"
+	// ToolStarted can come twice for a tool: without a text, and again when that is known.
 	ToolStarted  Kind = "tool.started"
 	ToolEnded    Kind = "tool.ended"
 	Background   Kind = "background"

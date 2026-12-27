@@ -163,6 +163,7 @@ func (s *session) event(ev driver.Event) {
 		}
 		s.data.Transcript = append(s.data.Transcript, "Assistant: "+ev.Text)
 	case driver.ToolStarted, driver.ToolEnded:
+		again := ev.Kind == driver.ToolStarted && s.tools[ev.ToolID]
 		if ev.Kind == driver.ToolStarted {
 			if s.tools == nil {
 				s.tools = map[string]bool{}
@@ -175,7 +176,7 @@ func (s *session) event(ev driver.Event) {
 		for _, r := range s.data.Runs {
 			if !r.State.Terminal() && r.Sent && r.Turn == ev.TurnID {
 				if ev.Kind == driver.ToolStarted {
-					r.Tools = append(r.Tools, ev.Label+": "+ev.Text)
+					r.Tools = noteTool(r.Tools, ev.Label+": ", ev.Text, again)
 				} else {
 					r.Recoveries = 0
 				}
@@ -183,7 +184,7 @@ func (s *session) event(ev driver.Event) {
 			}
 		}
 		if ev.Kind == driver.ToolStarted {
-			s.data.Transcript = append(s.data.Transcript, "Tool: "+ev.Label+" "+ev.Text)
+			s.data.Transcript = noteTool(s.data.Transcript, "Tool: "+ev.Label+" ", ev.Text, again)
 		}
 	case driver.TurnEnded:
 		// An old turn never finishes a newer one (agy closes its older prompt when
@@ -217,6 +218,20 @@ func (s *session) event(ev driver.Event) {
 		}
 	}
 	_ = s.record(string(ev.Kind), &ev, ev.Kind == driver.Applied || ev.Kind == driver.TurnEnded || ev.Kind == driver.Background || ev.Kind == driver.Said)
+}
+
+// noteTool adds a tool to a list. One that is told of again gets its text in the entry that
+// it has without one.
+func noteTool(list []string, label, text string, again bool) []string {
+	if again {
+		for i := len(list) - 1; i >= 0; i-- {
+			if list[i] == label {
+				list[i] += text
+				return list
+			}
+		}
+	}
+	return append(list, label+text)
 }
 
 // unproven counts the messages that were sent and whose turn has not begun. One that
