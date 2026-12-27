@@ -18,6 +18,8 @@ type Presentation struct {
 	Accent   string  `json:"accent,omitempty"`   // #rrggbb
 	TitleBar string  `json:"titleBar,omitempty"` // standard, accent or floating
 	Widget   *Widget `json:"widget,omitempty"`
+	// Shows names what of Kami's the App can draw in place of a plain card: "post".
+	Shows []string `json:"shows,omitempty"`
 }
 
 // Widget says that the App's page can be used inside a chat, not only on the full screen.
@@ -71,6 +73,9 @@ func (s *Store) look(id string) (*Presentation, error) {
 		found.TitleBar = ""
 	}
 	found.Widget = widget(content["widget"])
+	if shows := []string{}; json.Unmarshal(content["shows"], &shows) == nil && slices.Contains(shows, "post") {
+		found.Shows = []string{"post"}
+	}
 	if reflect.ValueOf(found).IsZero() {
 		return nil, nil
 	}

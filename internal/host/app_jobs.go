@@ -165,10 +165,19 @@ func (j *appJobs) kamiTools(ctx context.Context, job apps.JobProcess) ([]agent.T
 		Token: job.Session, Session: enginebridge.SessionRef{Handle: handle}, FilesDir: job.Temporary,
 		Options: enginebridge.SessionOptions{Parent: parent, Workspace: job.Temporary, OneOff: true},
 	})
-	return slices.DeleteFunc(available, func(tool agent.Tool) bool {
+	available = slices.DeleteFunc(available, func(tool agent.Tool) bool {
 		name := tool.Spec().Name
 		return name == "app" || name == "show_app"
-	}), err
+	})
+	return append(available, j.postTools(job, connectors.Scope{All: true})...), err
+}
+
+// postTools are for pages alone, which show a waiting post and let the owner write in it.
+func (j *appJobs) postTools(job apps.JobProcess, scope connectors.Scope) []agent.Tool {
+	if j.connectors == nil || !strings.HasPrefix(job.Session, apps.PageSession(job.App, "")) {
+		return nil
+	}
+	return j.connectors.PostTools(scope)
 }
 
 // grantedTools are the tools of the connections that the owner granted an app from the
@@ -178,7 +187,7 @@ func (j *appJobs) grantedTools(ctx context.Context, job apps.JobProcess) ([]agen
 	if err != nil || len(scope.Connections) == 0 || j.connectors == nil {
 		return nil, err
 	}
-	available := j.connectors.Tools(scope)
+	available := append(j.connectors.Tools(scope), j.postTools(job, scope)...)
 	if j.mcp == nil {
 		return available, nil
 	}

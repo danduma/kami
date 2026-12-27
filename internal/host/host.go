@@ -270,7 +270,16 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	go models.keepReady(runCtx, opened, native.Watched)
 	modelSurface := authorization.NewScopedSurface(runCtx, commonAuthorization, func() { models.refresh() }, func(key string) bool { return strings.HasPrefix(key, "model/oauth-") })
 	defer modelSurface.Close()
-	capabilitiesChanged := func() { native.WakeSessions(); noteBackgroundChange(); desk.signInsChanged() }
+	wakeShipping := make(chan struct{}, 1)
+	capabilitiesChanged := func() {
+		native.WakeSessions()
+		noteBackgroundChange()
+		desk.signInsChanged()
+		select {
+		case wakeShipping <- struct{}{}:
+		default:
+		}
+	}
 	mcpManager := mcpclient.NewManager(runCtx, mcpclient.ManagerOptions{Authorization: commonAuthorization, Credentials: credentialStore, Images: images, CWD: root, Changed: capabilitiesChanged, Approvals: desk.Service, Connection: mcpclient.ConnectionOptions{Environment: homes.owner.environment}})
 	defer mcpManager.Close()
 	chatConnections := connectChatOptions(native, metadata)
@@ -1195,6 +1204,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	defer closeDesk() // Before the services that make the changes are closed.
 	if sim == nil {   // On the owner's computer there is no sandbox.
 		announceApps(appStore, native, jobs.Changed, jobHost.changed)
+		go shipApps(runCtx, appStore, connectorService, wakeShipping)
 		appStore.OnGrantsChanged = jobs.Replan // Not without a running service, which would hold the simulated clock.
 		stopJobs, err := jobHost.start(runCtx, jobs)
 		if err != nil {

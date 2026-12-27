@@ -168,3 +168,9 @@ func (s *Service) recentPosts() ([]cards.Post, error) {
 	}
 	return out, err
 }
+
+// CanPost tells whether an account is connected that takes posts.
+func (s *Service) CanPost() (bool, error) {
+	list, err := s.store.connections()
+	return slices.ContainsFunc(list, func(c Connection) bool { _, ok := poster(c); return ok }), err
+}
