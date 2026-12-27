@@ -1,14 +1,36 @@
 import { chatCardSurface } from './chatAppearance'
-import { useState, useSyncExternalStore } from 'react'
-import { Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Globe, X, ZoomIn, ZoomOut } from 'lucide-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { browserTitle, operationLabel, type BrowserSession, type SessionBrowserState } from '../../frontend/src/browser/store'
+import { browserTitle, siteOf, type BrowserSession, type SessionBrowserState } from '../../frontend/src/browser/store'
+import { browserShape, useBrowserFrames, useBrowserWords, type BrowserFrame } from '../../frontend/src/browser/useBrowserView'
 import { useLocale } from './locale'
-import { ink, muted, useReducedMotion } from './ui'
+import { Appear } from './motion'
+import { ink, line, muted, useReducedMotion } from './ui'
 import { useImagePreviewGesture } from './useImagePreviewGesture'
 import { useBlockWorkspaceGestures } from './WorkspaceGestures'
 
+/** The page as the Agent sees it. A new page fades in, and every other picture takes the place of the last one unseen. */
+function LivePage({ session }: { session: BrowserSession }) {
+  const { t } = useLocale(), { frames, settled } = useBrowserFrames(session)
+  return <View accessible accessibilityRole="image" accessibilityLabel={t('Live browser page')} style={StyleSheet.absoluteFill}>
+    {!frames.length && <View style={styles.placeholder}><Globe size={28} color={muted} strokeWidth={1.5} /><Text style={{ color: muted, fontSize: 12 }}>{t('Waiting for page…')}</Text></View>}
+    {frames.map(frame => <Frame key={frame.id} frame={frame} settled={settled} />)}
+  </View>
+}
+function Frame({ frame, settled }: { frame: BrowserFrame; settled: (id: number, ok?: boolean) => void }) {
+  const reduced = useReducedMotion(), seen = useRef(new Animated.Value(0)).current
+  const show = () => Animated.timing(seen, { toValue: 1, duration: frame.fresh && !reduced ? 300 : 0, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(({ finished }) => { if (finished) settled(frame.id) })
+  return <Animated.Image source={{ uri: frame.src }} fadeDuration={0} resizeMode="cover" onLoad={show} onError={() => settled(frame.id, false)} style={[StyleSheet.absoluteFill, { opacity: seen }]} />
+}
+/** What the Agent does on the page. New words come in from below. */
+function Sentence({ session }: { session: BrowserSession }) {
+  const { t } = useLocale(), { sentence } = useBrowserWords(session), first = useRef(true)
+  useEffect(() => { first.current = false }, [])
+  const text = t(sentence.text, sentence.name === undefined ? undefined : { name: sentence.name })
+  return <Appear key={text} as="step" still={first.current}><Text accessibilityLiveRegion="polite" numberOfLines={1} style={styles.subtitle}>{text}</Text></Appear>
+}
 function BrowserPage({ session, close }: { session: BrowserSession; close: () => void }) {
   const { t } = useLocale(), reduced = useReducedMotion()
   const [viewport, setViewport] = useState({ width: 1, height: 1 }), [scale, setScale] = useState(1)
@@ -18,9 +40,9 @@ function BrowserPage({ session, close }: { session: BrowserSession; close: () =>
   const zoom = (next: number) => { next = Math.max(1, Math.min(4, next)); setScale(next); gesture.setScale(next) }
   return <View style={{ flex: 1 }}>
     <View style={styles.viewport} onLayout={({ nativeEvent: { layout } }) => setViewport({ width: layout.width, height: layout.height })} {...gesture.panHandlers}>
-      {session.frame ? <Animated.View style={[size, { transform: [{ translateX: gesture.pan.x }, { translateY: gesture.pan.y }, { scale: gesture.zoom }] }]}><Image accessibilityLabel={t('Live browser page')} source={{ uri: session.frame }} resizeMode="contain" style={{ width: '100%', height: '100%' }} /></Animated.View> : <Text style={styles.placeholder}>{t('Waiting for page…')}</Text>}
+      <Animated.View style={[size, { transform: [{ translateX: gesture.pan.x }, { translateY: gesture.pan.y }, { scale: gesture.zoom }] }]}><LivePage session={session} /></Animated.View>
     </View>
-    <View style={styles.footer}><Text style={{ flex: 1, color: muted, fontSize: 12 }}>{t(operationLabel(session.latestOperation))}{session.latestOperation ? ` · ${session.latestOperation.action.replaceAll('_', ' ')}` : ''}</Text><Pressable onPress={() => zoom(scale - 1)} accessibilityRole="button" accessibilityLabel={t('Zoom out')} style={styles.icon}><ZoomOut size={20} color={ink}/></Pressable><Pressable onPress={() => zoom(scale + 1)} accessibilityRole="button" accessibilityLabel={t('Zoom in')} style={styles.icon}><ZoomIn size={20} color={ink}/></Pressable></View>
+    <View style={styles.footer}><View style={{ flex: 1 }}><Sentence session={session} /></View><Pressable onPress={() => zoom(scale - 1)} accessibilityRole="button" accessibilityLabel={t('Zoom out')} style={styles.icon}><ZoomOut size={20} color={ink}/></Pressable><Pressable onPress={() => zoom(scale + 1)} accessibilityRole="button" accessibilityLabel={t('Zoom in')} style={styles.icon}><ZoomIn size={20} color={ink}/></Pressable></View>
   </View>
 }
 function BrowserDetail({ session, store, close }: { session: BrowserSession; store: SessionBrowserState; close: () => void }) {
@@ -40,22 +62,25 @@ export function BrowserCard({ store, browserKey, onClose }: { store: SessionBrow
   const session = useSyncExternalStore(store.subscribe, () => store.get(browserKey))
   const [expanded, setExpanded] = useState(false), { t } = useLocale(), reduced = useReducedMotion()
   if (!session) return null
-  const title = browserTitle(session, t('Browser'))
-  return <View style={styles.card}>
-    <Pressable accessibilityRole="button" accessibilityLabel={t('Expand browser')} onPress={() => setExpanded(true)} style={({ pressed }) => [pressed && { opacity: .94, transform: [{ scale: reduced ? 1 : .985 }] }]}>
-      <View style={styles.preview} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{session.frame ? <Image source={{ uri: session.frame }} resizeMode="contain" style={{ width: '100%', height: '100%' }}/> : <View style={styles.placeholder}><Globe size={32} color="#8a9391"/><Text style={{ color: muted, fontSize: 12 }}>{t('Waiting for page…')}</Text></View>}</View>
-      <View style={styles.info}><Globe size={29} color="#626e6b" strokeWidth={1.65}/><View style={{ flex: 1, gap: 2 }}><Text numberOfLines={1} style={styles.cardTitle}>{title}</Text><Text numberOfLines={1} style={styles.subtitle}>{t(operationLabel(session.latestOperation))}{session.latestOperation ? ` · ${session.latestOperation.action.replaceAll('_', ' ')}` : ''}</Text></View></View>
-    </Pressable>
-    <Pressable onPress={onClose} hitSlop={8} style={styles.dismiss} accessibilityRole="button" accessibilityLabel={t('Close browser preview')}><X size={15} color="#626e6b"/></Pressable>
-    {expanded && <BrowserDetail session={session} store={store} close={() => setExpanded(false)}/>}
-  </View>
+  const shape = browserShape(session), open = () => setExpanded(true)
+  return <Appear style={[styles.card, { width: shape.wide ? 360 : 272 }]}>
+    <View style={styles.head}>
+      <View style={styles.tile}><Globe size={20} color="#2f7cf6" strokeWidth={1.7} /></View>
+      <View style={{ flex: 1 }}><Text numberOfLines={1} style={styles.cardTitle}>{siteOf(session.url) || t('Browser')}</Text><Sentence session={session} /></View>
+      <Pressable onPress={onClose} hitSlop={10} style={styles.dismiss} accessibilityRole="button" accessibilityLabel={t('Close browser preview')}><X size={16} color={muted} /></Pressable>
+    </View>
+    <Pressable onPress={open} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={({ pressed }) => [styles.preview, { aspectRatio: shape.shown }, pressed && { opacity: .94, transform: [{ scale: reduced ? 1 : .985 }] }]}><View style={{ width: '100%', aspectRatio: shape.page }}><LivePage session={session} /></View></Pressable>
+    <Pressable onPress={open} accessibilityRole="button" style={({ pressed }) => [styles.open, pressed && { opacity: .7 }]}><Text style={styles.openText}>{t('Open browser')}</Text></Pressable>
+    {expanded && <BrowserDetail session={session} store={store} close={() => setExpanded(false)} />}
+  </Appear>
 }
 const styles = StyleSheet.create({
-  card: { width: 352, maxWidth: '100%', padding: 8, alignSelf: 'flex-start', ...chatCardSurface, marginVertical: 8 },
-  preview: { width: '100%', aspectRatio: 8 / 5, overflow: 'hidden', borderRadius: 14, backgroundColor: '#f3f4f4' },
-  info: { flexDirection: 'row', alignItems: 'center', minHeight: 68, gap: 12, paddingVertical: 10, paddingHorizontal: 8 },
-  cardTitle: { fontSize: 15, fontWeight: '600', lineHeight: 20, color: '#272c2c' }, subtitle: { color: '#777e7b', fontSize: 13, lineHeight: 18 },
-  dismiss: { position: 'absolute', right: 13, top: 13, padding: 5, borderRadius: 20, backgroundColor: '#ffffffdd' },
+  card: { maxWidth: '100%', padding: 12, gap: 10, alignSelf: 'flex-start', ...chatCardSurface, marginVertical: 8 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10 }, tile: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(47,124,246,0.13)' },
+  cardTitle: { fontSize: 15, fontWeight: '600', lineHeight: 20, color: ink }, subtitle: { color: muted, fontSize: 13, lineHeight: 18 },
+  dismiss: { alignSelf: 'flex-start', padding: 4 },
+  preview: { width: '100%', overflow: 'hidden', borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: line, backgroundColor: '#f3f4f4' },
+  open: { height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: '#dcdfdf' }, openText: { color: ink, fontSize: 14, fontWeight: '600' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, gap: 10 }, title: { color: ink, fontSize: 15, fontWeight: '600' },
   tabs: { paddingHorizontal: 12, gap: 5 }, tab: { minWidth: 80, maxWidth: 220, padding: 10, borderTopLeftRadius: 8, borderTopRightRadius: 8, backgroundColor: '#f8f8fa' }, activeTab: { backgroundColor: '#e9ebeb' },
   address: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#e9ebeb', color: muted, fontSize: 12 }, error: { color: '#a54343', padding: 12 },

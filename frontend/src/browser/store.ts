@@ -1,14 +1,18 @@
 export type BrowserTab = { tabId: string; title: string; url: string; active: boolean; label?: string }
-export type BrowserOperation = { id: string; action: string; startedAt?: number; endedAt?: number; timestamp: number }
+/** Words for the owner: a message of the catalogue and what stands in it. */
+export type BrowserSentence = { text: string; name?: string }
+export type BrowserOperation = { id: string; action: string; sentence: BrowserSentence; startedAt?: number; endedAt?: number; timestamp: number }
 export type BrowserSession = {
   key: string; agentSessionId: string; browserSession: string; instanceId: string; connected: boolean
   frame?: string; width: number; height: number; tabs: BrowserTab[]; url: string; latestOperation?: BrowserOperation
+  /** The names of what the Agent last saw on the page, by its references. */
+  names: Record<string, string>
 }
 export type BrowserActivity = { key: string; id: string; type: 'command' | 'result' }
 export type BrowserRequest = { instanceId: string; channel: string; message: unknown }
 
 // Page activity is driven by structured browser operations, never Shell text.
-const browsing = new Set([
+export const browsing = new Set([
   'launch', 'navigate', 'back', 'forward', 'reload', 'pushstate',
   'click', 'dblclick', 'hover', 'focus', 'fill', 'type', 'press', 'keydown', 'keyup',
   'keyboard', 'keyboard_type', 'keyboard_inserttext', 'mouse', 'mousedown', 'mouseup', 'mousemove',
@@ -17,7 +21,7 @@ const browsing = new Set([
   'boundingbox', 'innertext', 'innerhtml', 'inputvalue', 'count', 'styles',
   'waitforurl', 'waitforloadstate', 'waitforfunction', 'waitfordownload', 'mainframe',
   'getbyrole', 'getbytext', 'getbylabel', 'getbyplaceholder', 'getbyalttext', 'getbytitle', 'getbytestid', 'nth', 'evalhandle', 'multiselect',
-  'snapshot', 'screenshot', 'title', 'url', 'content', 'evaluate', 'get', 'get_text', 'get_html',
+  'snapshot', 'screenshot', 'title', 'url', 'content', 'evaluate', 'get', 'get_text', 'gettext', 'get_html',
   'wait', 'wait_for', 'find', 'pdf', 'download', 'frame', 'tab_new', 'tab_switch', 'tab_list', 'tab_close', 'window_new',
 ])
 export function isBrowserActivity(event: Record<string, unknown>) {
@@ -25,6 +29,53 @@ export function isBrowserActivity(event: Record<string, unknown>) {
     typeof event.action === 'string' && browsing.has(event.action)
 }
 const object = (value: unknown): Record<string, unknown> | undefined => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
+
+const short = (value: unknown) => {
+  const text = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : ''
+  return text.length > 40 ? text.slice(0, 39).trimEnd() + '…' : text
+}
+/** What the Agent sees after it read the page: `e12` is the button “Search”. */
+function seen(names: Record<string, string>, event: Record<string, unknown>) {
+  const data = object(event.data), refs = object(data?.refs)
+  if (!refs) return names
+  const next = { ...names }
+  for (const ref of Array.isArray(data?.removedRefs) ? data.removedRefs : []) delete next[String(ref)]
+  for (const [ref, item] of Object.entries(refs)) next[ref] = short(object(item)?.name)
+  return next
+}
+export function siteOf(address: unknown) {
+  try { return new URL(String(address)).hostname.replace(/^www\./, '') } catch { return '' }
+}
+
+const actions: Record<string, string[]> = {
+  'Going back': ['back'], 'Going forward': ['forward'], 'Reloading the page': ['reload'], 'Opening the browser': ['launch'],
+  'Opening a new tab': ['tab_new', 'window_new'], 'Changing tabs': ['tab_switch'], 'Closing a tab': ['tab_close'],
+  'Scrolling': ['scroll', 'scrollintoview', 'wheel', 'swipe'], 'Taking a picture of the page': ['screenshot'],
+  'Choosing a file': ['upload'], 'Saving a file': ['download', 'pdf', 'waitfordownload'],
+  'Waiting for the page': ['wait', 'wait_for', 'waitforurl', 'waitforloadstate', 'waitforfunction'],
+  press: ['click', 'dblclick', 'tap'], choose: ['check', 'uncheck', 'select', 'multiselect'], look: ['hover', 'focus', 'highlight'],
+  type: ['fill', 'type', 'press', 'keydown', 'keyup', 'keyboard', 'keyboard_type', 'keyboard_inserttext', 'inserttext', 'setvalue', 'clear', 'input_keyboard'],
+  use: ['mouse', 'mousedown', 'mouseup', 'mousemove', 'drag', 'dispatch', 'selectall', 'input_mouse', 'input_touch', 'pushstate'],
+}
+const kinds = new Map(Object.entries(actions).flatMap(([kind, names]) => names.map(name => [name, kind])))
+const named: Record<string, [string, string]> = {
+  press: ['Pressing “{name}”', 'Using the page'], choose: ['Choosing “{name}”', 'Using the page'],
+  look: ['Looking at “{name}”', 'Using the page'], type: ['Typing in “{name}”', 'Typing on the page'],
+}
+/** Says what an operation does. What is typed never appears, because it can be a password: only the name of its field does. */
+function sentenceOf(action: string, params: Record<string, unknown> | undefined, names: Record<string, string>): BrowserSentence {
+  const site = action === 'navigate' && siteOf(params?.url)
+  if (site) return { text: 'Opening {name}', name: site }
+  const finds = /^getby/.test(action) || action === 'nth' || action === 'find'
+  const kind = action === 'navigate' ? 'Waiting for the page' : kinds.get(finds ? String(params?.subaction) : action) ?? (finds && params?.subaction ? 'use' : 'Reading the page')
+  if (kind === 'use') return { text: 'Using the page' }
+  if (!named[kind]) return { text: kind }
+  // Only what finds an element is a name on the page. In any other operation `text` is what is typed.
+  const found = finds ? params?.name ?? params?.text ?? params?.label ?? params?.placeholder ?? params?.title ?? params?.alt : undefined
+  const ref = /^(?:@|ref=)?(e\d+)$/.exec(String(params?.selector ?? params?.ref ?? ''))?.[1]
+  const name = short(found) || (ref && names[ref])
+  return name ? { text: named[kind][0], name } : { text: named[kind][1] }
+}
 
 /** Existing SSE transport fans out observations; it holds no browser records. */
 export class BrowserEvents {
@@ -64,7 +115,7 @@ export class SessionBrowserState {
     }
     if (message.agentSessionId !== this.agentSessionId || typeof message.browserSession !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(message.browserSession)) return
     const key = `${instanceId}/${message.browserSession}`
-    const empty = (): BrowserSession => ({ key, agentSessionId: this.agentSessionId, browserSession: message.browserSession as string, instanceId, connected: false, width: 1280, height: 720, tabs: [], url: '' })
+    const empty = (): BrowserSession => ({ key, agentSessionId: this.agentSessionId, browserSession: message.browserSession as string, instanceId, connected: false, width: 1280, height: 720, tabs: [], url: '', names: {} })
     if (message.type === 'session.added') {
       if (!this.sessions.has(key)) { this.sessions.set(key, empty()); this.changed() }
       return
@@ -95,9 +146,11 @@ export class SessionBrowserState {
       const prior = next.latestOperation, id = event.id as string
       // An older result cannot overwrite a newer command. No operation history is kept.
       if (event.type === 'result' && prior && prior.id !== id) return
+      if (event.type === 'result') next.names = seen(next.names, event)
       const timestamp = typeof event.timestamp === 'number' ? event.timestamp : Date.now()
       if (prior && prior.id !== id && timestamp < prior.timestamp) return
       next.latestOperation = { ...(prior?.id === id ? prior : {}), id, action: event.action as string, timestamp,
+        sentence: event.type === 'result' && prior?.id === id ? prior.sentence : sentenceOf(event.action as string, object(event.params), next.names),
         ...(event.type === 'command' ? { startedAt: timestamp } : { endedAt: timestamp }) }
     } else return
     this.sessions.set(key, next); this.changed()
@@ -109,8 +162,4 @@ export function browserTitle(session: BrowserSession, fallback: string) {
   const active = session.tabs.find(tab => tab.active)
   if (active?.title) return active.title
   try { return new URL(session.url).hostname || fallback } catch { return fallback }
-}
-export function operationLabel(operation?: BrowserOperation) {
-  if (!operation) return 'Waiting for page…'
-  return operation.endedAt === undefined ? 'Running' : 'Finished'
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BrowserEvents, SessionBrowserState, isBrowserActivity } from '../src/browser/store.ts'
+import { BrowserEvents, SessionBrowserState, isBrowserActivity, browsing } from '../src/browser/store.ts'
 import { groupDisplaySections, groupAssistantReplies, textMessage, type Message } from '../src/chat/transcript.ts'
 const packet = (message: unknown) => ({plugin:'agent-browser',instanceId:'browser',channel:'browser',message})
 const event = (event: unknown, agentSessionId='a') => packet({type:'session.event',agentSessionId,browserSession:'default',event})
@@ -68,4 +68,32 @@ test('switching tabs or navigating clears the old page image until a new frame a
  a.receive(tabs('t1'));a.receive(event({type:'frame',data:'aGVsbG8='}));assert.ok(a.get('browser/default')?.frame)
  a.receive(tabs('t2'));assert.equal(a.get('browser/default')?.frame,undefined)
  a.receive(event({type:'frame',data:'aGVsbG8='}));a.receive(event({type:'url',url:'https://example.org/next'}));assert.equal(a.get('browser/default')?.frame,undefined)
+})
+
+test('says what the Agent does with the names on the page, and never what it types',()=>{
+ const a=state();let id=0
+ const does=(action:string,params:object={})=>{a.receive(event({type:'command',id:String(++id),action,params:{action,...params},timestamp:id*10}));return a.get('browser/default')!.latestOperation!.sentence}
+ const done=(action:string,data:object)=>a.receive(event({type:'result',id:String(id),action,data,timestamp:id*10+5}))
+ assert.deepEqual(does('navigate',{url:'https://www.example.com/rooms/1?token=abc'}),{text:'Opening {name}',name:'example.com'})
+ done('navigate',{url:'https://www.example.com/rooms/1'});assert.equal(a.get('browser/default')!.latestOperation!.sentence.name,'example.com')
+ assert.deepEqual(does('snapshot',{interactive:true}),{text:'Reading the page'})
+ done('snapshot',{refs:{e1:{name:'Learn  more',role:'link'},e2:{name:'Password',role:'textbox'},e3:{name:'',role:'button'}}})
+ assert.deepEqual(does('click',{selector:'@e1'}),{text:'Pressing “{name}”',name:'Learn more'})
+ assert.deepEqual(does('click',{selector:'@e3'}),{text:'Using the page'})
+ assert.deepEqual(does('click',{selector:'#buy'}),{text:'Using the page'})
+ assert.deepEqual(does('fill',{selector:'@e2',value:'hunter2'}),{text:'Typing in “{name}”',name:'Password'})
+ for(const [action,params] of [['type',{selector:'input',text:'hunter2'}],['keyboard',{subaction:'type',text:'hunter2'}],['press',{key:'h'}],['getbylabel',{label:'Password',subaction:'fill',value:'hunter2'}],['find',{subaction:'fill',value:'hunter2'}]] as const)
+  assert.ok(!JSON.stringify(does(action,params)).includes('hunter2'),action)
+ assert.deepEqual(does('getbytext',{text:'Sign in',subaction:'click'}),{text:'Pressing “{name}”',name:'Sign in'})
+ assert.deepEqual(does('snapshot'),{text:'Reading the page'});done('snapshot',{refs:{},removedRefs:['e1']})
+ assert.deepEqual(does('click',{selector:'@e1'}),{text:'Using the page'})
+ assert.deepEqual(does('scroll'),{text:'Scrolling'});assert.deepEqual(does('back'),{text:'Going back'})
+})
+test('every sentence is in the catalogue',async()=>{
+ const {default:words}=await import('../src/i18n/en.json',{with:{type:'json'}}) as {default:Record<string,string>}
+ const a=state();let id=0
+ for(const action of browsing) for(const params of [{},{selector:'@e1'},{name:'Go',subaction:'click'},{url:'https://example.com'}]) {
+  a.receive(event({type:'command',id:String(++id),action,params,timestamp:id}))
+  assert.ok(words[a.get('browser/default')!.latestOperation!.sentence.text],action)
+ }
 })
