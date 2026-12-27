@@ -539,6 +539,8 @@ def test_a_script_that_fails_is_an_error_at_once():
         host.model.close()
 
 
+# What Kami says after an empty answer, from harness/agent/native_tool_scheduler.go.
+EMPTY = "Your last answer was empty, so the user has seen nothing from you in this turn. If they wait for an answer, or should hear what came of the work, write it now. If there is really nothing to add, end without text."
 NOTHING = Raw({"id": "resp", "status": "completed", "output": []})
 FAILED = Raw({"id": "resp", "status": "failed", "output": []})
 CUT_OFF = Raw({"id": "resp", "status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"},
@@ -565,6 +567,7 @@ def test_an_answer_that_kami_cannot_use_is_an_error(host, model, kind, answer, w
     work = f"502: .*{work.format(chat=chat)}"
     if kind in ("title", "Hello"):
         model.lines[kind] = lambda asked: answer
+        model.lines[EMPTY] = lambda asked: answer  # Kami asks once more.
         with pytest.raises(HostError, match=work):
             host.say(chat, "Hello")
     else:
