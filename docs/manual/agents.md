@@ -3,19 +3,19 @@ title: How bigger work gets done
 description: Kami hands work to coding agents, shows what they do and checks the result.
 ---
 
-You talk to Kami. The work itself is done by agents: Claude Code, Codex, Antigravity or OpenCode. Kami picks one, tells it what to do, checks what comes back and reports to you. You can go on talking in the meantime.
+You talk to Kami. The work itself is done by agents: Claude Code, Codex, Antigravity or OpenCode. Kami picks one, tells it what to do, checks what comes back and reports to you. For a wide search of the internet, such as a place to stay or a comparison of products, it sends all you have at once, because each finds different things, and makes one answer of what they bring back. You can go on talking in the meantime.
 
 ![Two agents at work in a chat](images/agents.png)
 
 ## Follow the work
 
-While an agent works, one line in the chat where you asked says what it is doing. When it is done, only its job is left above the answer: Researcher, App builder, Writer. **Tap the line** to see the result and every step. The button with the number at the top lists everything that is running, in every chat.
+While an agent works, one line in the chat where you asked says what it is doing. When it is done, only its job is left above the answer: Researcher, App builder, Writer. The small mark beside it shows which agent it is. **Tap the line** to see what it has done so far, such as which sites it looked on, and, once it is done, its full report. The button with the number at the top lists everything that is running, in every chat.
 
 - **To change course, tell Kami:** "Look at Porto instead." It passes this on to the agent.
 - **The square** at the end of the line stops the work.
 - **If an agent has a question**, it appears in the chat and under the bell.
 
-Most work needs one agent. For parts that can be done side by side, an agent can bring in helpers.
+For parts that can be done side by side, an agent can bring in helpers.
 
 ## Add an account
 

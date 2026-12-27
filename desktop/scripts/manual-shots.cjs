@@ -97,7 +97,7 @@ const locations = [{ id: 'drive', name: 'Google Drive', account: 'maya@example.c
 const agentAccount = (id, cli, name, plan, used, week) => ({ account: { id, cli, name, enabled: true, source: 'signed-in', createdAt: iso(now), login: { name: 'maya@example.com', plan } }, signedIn: true, models: [], quota: { known: true, plan, blocked: false, windows: [{ name: '5 hours', usedPercent: used, resetsAt: iso(now + 9_000_000) }, { name: 'Weekly', usedPercent: week, resetsAt: iso(now + 3 * day) }] } })
 const agents = { bootId: 'b', revision: 1, clis: [['codex', 'Codex'], ['claude', 'Claude Code'], ['agy', 'Antigravity'], ['opencode', 'OpenCode']].map(([id, name]) => ({ id, name, installing: false, channels: id !== 'agy', version: '2.1.0' })), accounts: [agentAccount('claude-1', 'claude', 'Claude Code', 'Pro', 32, 41), agentAccount('codex-1', 'codex', 'Codex', 'Plus', 12, 18)] }
 const task = (id, job, description, step, cli, name) => ({ task: { id, job, description, parent: agentChat, workspace: '/w', createdAt: iso(now) }, agent: { cli, name, model: '', effort: '', account: cli + '-1' }, state: 'running', step, since: iso(now) })
-const running = [task('t1', 'Researcher', 'Compare three suppliers for oat flour', 'Reading the price list of the second supplier', 'claude', 'Claude Code'), task('t2', 'App builder', 'An app to track orders', 'Checking the app on a narrow screen', 'codex', 'Codex')]
+const running = [task('t1', 'Researcher', 'Compare three suppliers for oat flour', 'webSearch: https://www.oatmill.example/prices', 'claude', 'Claude Code'), task('t2', 'App builder', 'An app to track orders', 'shell: npm test', 'codex', 'Codex')]
 const approvals = [{ id: 'rule-1', hash: 'h', chat: ruleChat, kind: 'channel.rule', state: 'waiting', title: 'Bob can fully control accounting', detail: 'Bob is Bob Hughes on Slack.\n\nCan ask for changes in Stripe (Juniper Bakery), and approve what cannot be undone there.\n\nYou hear what Bob approved.' },
   { id: 'pay-1', hash: 'h', chat: work, kind: 'agent.command', state: 'waiting', title: 'Pay the flour invoice, €312.40' }]
 const parts = [['mail', 'Gmail'], ['calendar', 'Calendar'], ['drive', 'Drive']].map(([id, name]) => ({ id, name, allowed: true, chosen: true, changes: true }))
@@ -146,6 +146,7 @@ function answer(method, url) {
   if (at === '/v1/agents') return agents
   if (at === '/v1/agents/routes') return { default: { engine: 'native' }, automatic: false, fixed: false, alternatives: [], preferences: {}, options: [] }
   if (at === '/v1/agents/tasks') return { bootId: 'b', revision: 1, tasks: running }
+  if (at === '/v1/agents/tasks/t1') return { bootId: 'b', revision: 1, ...running[0], found: 24, steps: ['WebSearch: oat flour wholesale Lisbon', 'WebSearch: oat flour supplier reviews', 'WebFetch: https://www.google.com/maps/place/mill', 'WebFetch: https://www.grainhouse.example/oats', running[0].step] }
   if (at === '/v1/connectors') return connectors
   if (at === '/v1/channels') return channels
   if (at === '/v1/settings/plugins') return plugins
@@ -194,7 +195,7 @@ const openChats = page => page.locator('.rail-links > button').first().click()
 const shots = {
   chat: { at: '/chat/' + main, before: (page, small) => small || openChats(page) },
   topic: { at: '/chat/' + travel, before: page => button(page, /Topic: Travel/).click() },
-  draft: { at: '/chat/' + draftChat }, post: { at: '/chat/' + postChat, before: page => page.locator('.post-previews:not(.post-previews-waiting)').waitFor() }, 'app-in-chat': { at: '/chat/' + habitsChat, before: page => page.locator('.app-widget iframe').contentFrame().getByText('2 of 5').waitFor() }, rule: { at: '/chat/' + ruleChat }, agents: { at: '/chat/' + agentChat },
+  draft: { at: '/chat/' + draftChat }, post: { at: '/chat/' + postChat, before: page => page.locator('.post-previews:not(.post-previews-waiting)').waitFor() }, 'app-in-chat': { at: '/chat/' + habitsChat, before: page => page.locator('.app-widget iframe').contentFrame().getByText('2 of 5').waitFor() }, rule: { at: '/chat/' + ruleChat }, agents: { at: '/chat/' + agentChat, before: page => page.locator('.agent-line-main').first().click() },
   bell: { at: '/chat/' + main, before: page => button(page, /Waiting for you/).click() },
   today: { at: '/feed' }, plans: { at: '/goals' }, tasks: { at: '/tasks' }, documents: { at: '/documents' }, apps: { at: '/apps' },
   memory: { at: '/memory', before: page => button(page, /Lisbon trip/).click() },
