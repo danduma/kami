@@ -264,7 +264,7 @@ func TestFilesystemMemoryReadsExpireAfterTheirTurn(t *testing.T) {
 			f, id, _ := presetFixture(t, agentpreset.Definition{ID: "file-recall"})
 			f.Memory = memory.NewFolder(t.TempDir())
 			f.RecallPolicy = "folder"
-			saveNote(t, f.Memory, memory.Note{Path: "people/onlyhere.md", Type: "Person", Title: "Only here", Description: "A person", Body: "FILE_READ_FACT"})
+			saveNote(t, f.Memory, memory.Note{Path: "people/onlyhere.md", Type: "Person", Title: "Only here", Description: "A person", Body: strings.Repeat("More about it. ", 20) + "FILE_READ_FACT"})
 			path := f.Memory.Root()
 			if name == "readfile" {
 				path = filepath.Join(path, "people", "onlyhere.md")

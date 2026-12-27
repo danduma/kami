@@ -18,7 +18,7 @@ func TestPoliciesAndSixTurnTags(t *testing.T) {
 		{Path: "topics/travel/topic.md", Type: "Topic", Title: "Travel", Body: "TRAVEL_TOPIC"},
 		{Path: "topics/travel/preferences.md", Type: "Preference", Title: "Travel rules", Body: "TRAVEL_RULE"},
 		{Path: "topics/company/topic.md", Type: "Topic", Title: "Company", Body: "COMPANY_TOPIC"},
-		{Path: "topics/travel/lisbon.md", Type: "Note", Title: "Lisbon", Description: "A city", Body: "LISBON_FACT"},
+		{Path: "topics/travel/lisbon.md", Type: "Note", Title: "Lisbon", Description: "A city", Body: strings.Repeat("More about it. ", 20) + "LISBON_FACT"},
 	} {
 		if _, _, err := f.Save(t.Context(), n, memory.Source{By: "owner"}); err != nil {
 			t.Fatal(err)
@@ -65,8 +65,8 @@ func TestFolderListsOneLineOfOtherNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, n := range []memory.Note{
-		{Path: "me/health.md", Type: "Note", Title: "Teeth", Description: "TEETH_LINE", Body: "TEETH_DETAIL"},
-		{Path: "private/people/ben.md", Type: "Person", Title: "Ben", Body: "BEN_LINE\n\nBEN_DETAIL"},
+		{Path: "me/health.md", Type: "Note", Title: "Teeth", Description: "TEETH_LINE", Body: strings.Repeat("More about it. ", 20) + "TEETH_DETAIL"},
+		{Path: "private/people/ben.md", Type: "Person", Title: "Ben", Description: "BEN_PART", Body: "BEN_PART. BEN_LINE"},
 		{Path: "topics/travel/topic.md", Type: "Topic", Title: "Travel", Body: "TRAVEL_TOPIC"},
 	} {
 		if _, _, err := f.Save(t.Context(), n, memory.Source{By: "owner"}); err != nil {
@@ -79,7 +79,7 @@ func TestFolderListsOneLineOfOtherNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, text := range []string{got.Always, got.AlwaysNotes} {
-		if !strings.Contains(text, "[me/health.md] Teeth: TEETH_LINE\n") || !strings.Contains(text, "[private/people/ben.md] Ben: BEN_LINE\n") {
+		if !strings.Contains(text, "[me/health.md] Teeth: TEETH_LINE\n") || !strings.Contains(text, "[private/people/ben.md] Ben: BEN_PART. BEN_LINE\n") {
 			t.Errorf("no line of a note that was not shown: %q", text)
 		}
 		if strings.Contains(text, "DETAIL") || strings.Count(text, "topics/travel/topic.md") != 1 {

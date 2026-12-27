@@ -187,7 +187,8 @@ func (e Engine) Recall(ctx context.Context, policy string, turn Turn) (Result, e
 		// It changes only with the notes, so the prompt stays stable.
 		var others strings.Builder
 		for _, n := range notes {
-			if !always[n.Path] && n.Type != "Topic" {
+			// The rules of a topic hold only there.
+			if !always[n.Path] && n.Type != "Topic" && path.Base(n.Path) != "preferences.md" {
 				fmt.Fprintf(&others, "[%s] %s\n", n.Path, strings.TrimSuffix(n.Title+": "+n.Summary(), ": "))
 			}
 		}

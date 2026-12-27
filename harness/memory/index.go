@@ -148,9 +148,13 @@ func (n Note) status() string {
 
 var labelEscapes = strings.NewReplacer("[", `\[`, "]", `\]`)
 
-// Summary is what a note says in one line, with its dates and state.
+// Summary is what a note says in one line, with its dates and state. A short note is
+// there whole: a description of one sentence may leave out the part that matters.
 func (n Note) Summary() string {
-	out := summary(cmp.Or(strings.TrimSpace(n.Description), n.Text()))
+	out := oneLine(n.Text())
+	if out == "" || len([]rune(out)) > summaryLength || strings.Contains(n.Text(), "#") {
+		out = summary(cmp.Or(strings.TrimSpace(n.Description), n.Text()))
+	}
 	if about := n.status(); about != "" {
 		out += " (" + about + ")"
 	}
