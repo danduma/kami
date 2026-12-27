@@ -6,15 +6,17 @@ import { useChief } from '../bots/chief'
 import { useLocale } from '../locale'
 import { Check, ChevronLeft, ChevronRight, CircleAlert, Download, Image as Picture, LoaderCircle, RotateCcw, X } from 'lucide-react'
 import { MarkdownText } from './MarkdownText'
+import { Roll } from './Roll'
 import { MessageFooter, MessageLink, OfferButtons, Quote, UpdatedLink, type MessageCalls } from './MessageParts'
 import { quoteOf, type ChatMark, type OfferedReplies } from './marks'
+import { useLanding } from './reaction'
 import { splitReplies } from './replies'
 import { ChatVideo } from './ChatVideo'
 export { MarkdownText } from './MarkdownText'
 import { fetchChatFile } from '../api/controller'
+import { DocumentCard } from '../documents/DocumentCard'
 import { FileIcon } from '../files/FileIcon'
 import { groupDisplaySections, messageBlocksForDisplay, messageText, showsNothing, type ChatImage, type FileRef, type Message, type ToolBlock, type Transcript } from './transcript'
-import { DocumentCard } from '../documents/DocumentCard'
 
 type SessionAddress = { userId: string; sessionId?: string; fileBase?: string }
 
@@ -24,6 +26,7 @@ type BubbleProps = MessageProps & { place?: string; mark?: ChatMark; offer?: Off
 /** One bot answers in each chat, so messages carry no picture or name. Screen readers still hear who speaks. */
 export const MessageBubble=memo(function MessageBubble({place,mark,offer,busy,calls,...props}:BubbleProps) {
  const {t}=useLocale();const {called}=useChief();const {message}=props;const {replyTo}=message
+ const lands=useLanding(mark?.kami)
  if(message.role==='notice')return <p className="chat-status">{t(messageText(message))}</p>
  const assistant=message.role==='assistant'
  if(!mark?.link&&!mark?.updated&&!offer&&showsNothing(message,props.tools,props.inlineAnchors))return null
@@ -36,7 +39,7 @@ export const MessageBubble=memo(function MessageBubble({place,mark,offer,busy,ca
  <MessageContent {...props} folds={folds}/>
  {mark?.updated&&<UpdatedLink update={mark.updated} open={calls.update}/>}
  {offer&&<OfferButtons offer={offer} busy={busy} choose={(text,tapped)=>calls.choose(text,tapped,offer.apart&&place?quoteOf(message,place):undefined)}/>}
- {place&&!quiet&&<MessageFooter message={message} place={place} mark={mark} calls={calls}/>}</article>
+ {place&&!quiet&&<MessageFooter message={message} place={place} mark={mark} lands={lands} calls={calls}/>}</article>
 })
 export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInline,folds,...address}:MessageProps){
  const {t}=useLocale();const isAssistant=message.role==='assistant'
@@ -47,9 +50,12 @@ export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInli
               return <AppCard key={block.id} app={block.app} place={address.sessionId + '/' + block.id} onOpen={onOpenApp} t={t} />
             case 'card':
               return <CardView key={block.id} callId={block.callId} card={block.card} userId={address.userId} />
-            case 'text':
-              if (isAssistant && folds?.has(block.id)) return <div key={block.id} className="message-fold" data-folded={folds.get(block.id)} inert={folds.get(block.id)}><div><MarkdownText text={splitReplies(block.text).text} /></div></div>
-              return isAssistant ? <MarkdownText key={block.id} text={splitReplies(block.text).text} /> : <div key={block.id}><MentionText text={block.text} /></div>
+            case 'text': {
+              if (!isAssistant) return <div key={block.id}><MentionText text={block.text} /></div>
+              const { text } = splitReplies(block.text)
+              // A text can start to fold later, so the elements are the same for each of them.
+              return text.trim() && <div key={block.id} className="message-fold" data-folded={folds?.get(block.id)} inert={folds?.get(block.id)}><div><Roll play={block.play}><MarkdownText text={text} /></Roll></div></div>
+            }
             case 'image-tools':
               return <ImageToolGroup key={block.id} blocks={block.tools} images={block.images} tools={tools} {...address} />
             case 'video':

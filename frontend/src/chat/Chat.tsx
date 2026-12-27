@@ -51,7 +51,7 @@ import { WidgetContext, type AppFrom } from '../apps/widgetHost'
 import { VoiceCall } from './VoiceCall'
 import { voiceAvailable } from './voice'
 import { useStable } from '../useStable'
-import { reconnectNoticeDelay, useDelayed } from '../useDelayed'
+import { reconnectNoticeDelay, useDelayed, useLingering } from '../useDelayed'
 import { usePlaybackPreference } from './usePlaybackPreference'
 import { WorkspaceHeader } from '../layout/WorkspaceHeader'
 import { attemptMessage, emptyTranscript, groupAssistantReplies, messageResults, messageText, textMessage, visibleQueue, type Message } from './transcript'
@@ -159,6 +159,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   const composerText = useRef<ComposerHandle>(null)
   const scroll = useRef<HTMLDivElement>(null)
   const following = useRef(true)
+  const scrolled = useRef({ top: 0, height: 0 })
   const mounted = useRef(false)
   const refresh = useRef(onTitleRefresh)
   refresh.current = onTitleRefresh
@@ -337,6 +338,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
 
   // What the person sees, for the timings only. The dots are the first sign that Kami is working.
   const signShown = !loading && !historyError && (waiting || generating)
+  const signStays = useLingering(signShown, 300)
   const sign = currentSign(transcript, pendingMessages.at(-1)?.id ?? awaitingMessage)
   const inView = !hidden && !drawerOpen && !filesOverlay && !calling && pageVisible
   useLayoutEffect(() => {
@@ -440,6 +442,14 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
     return () => growth.disconnect()
   }, [followEnd])
 
+  // Text rolls in between two renders.
+  const thread = useCallback((content: HTMLDivElement | null) => {
+    if (!content) return
+    const growth = new ResizeObserver(followEnd)
+    growth.observe(content)
+    return () => growth.disconnect()
+  }, [followEnd])
+
   // Cards above it may still be loading, and would push it away until the person moves the chat.
   const heldInView = useRef<() => void>(undefined)
   useEffect(() => () => heldInView.current?.(), [])
@@ -512,10 +522,13 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
           </div>
           <div className="transcript-scroll" ref={scroll} onScroll={event => {
             const panel = event.currentTarget
-            following.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 88
+            const { top, height } = scrolled.current, atEnd = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 88
+            // An answer that grows pulls the chat to its end. A small move up is enough to stop that.
+            following.current = atEnd && !(generating && panel.scrollHeight >= height && (panel.scrollTop < top || !following.current && panel.scrollTop === top))
+            scrolled.current = { top: panel.scrollTop, height: panel.scrollHeight }
             setAtBottom(following.current)
           }}>
-            <div className="transcript" aria-label={t('Conversation')}>
+            <div className="transcript" ref={thread} aria-label={t('Conversation')}>
               {loading && <p className="chat-status" role="status">{t('Loading chat…')}</p>}
               {historyError && <div className="chat-status" role="alert">{t(historyError)} <button type="button" className="text-button" onClick={() => setLoadAttempt(attempt => attempt + 1)}>{t('Retry')}</button></div>}
               {before !== null && <div className="history-actions">
@@ -532,10 +545,10 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
               {transcript.waitingDrafts?.map(item => <DraftCard key={item.id + '/' + item.hash} draft={item} userId={userId} />)}
               {transcript.openPosts?.map(item => <PostCard key={item.id} post={item} userId={userId} calls={posts.calls} />)}
               </PostContext.Provider></CardContext.Provider></WidgetContext.Provider>
-              {signShown && <div className={waiting ? 'generation-row' : 'generation-row generation-follow'} role="status">
+              {signStays && <div className="generation-fold" data-folded={signShown ? undefined : true}><div className={waiting ? 'generation-row' : 'generation-row generation-follow'} role="status">
                 <HarnessAvatar className="reply-mark" size={30} state={chiefState} shifts={isMain} />
                 <TypingBubble label={t('{name} is writing', { name: called })} emoji={sign?.emoji} />
-              </div>}
+              </div></div>}
             </div>
           </div>
           <div className="chat-input" ref={dock}>

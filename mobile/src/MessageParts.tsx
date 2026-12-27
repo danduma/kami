@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
+import * as Haptics from 'expo-haptics'
 import { ArrowUpRight, Copy, Hash, Info, MessageSquareHeart, PencilLine, Reply, X } from 'lucide-react-native'
 import Svg, { Path } from 'react-native-svg'
 import { copiedText, quickReactions, type ChatMark, type MessageLink as Link, type MessageQuote } from '../../frontend/src/chat/marks'
+import { CardContext } from '../../frontend/src/chat/cards/useCards'
+import { sparks } from '../../frontend/src/chat/reaction'
 import { plainText } from '../../frontend/src/chat/plainText'
 import { changeText } from '../../frontend/src/apps/changeText'
 import type { Message } from '../../frontend/src/chat/transcript'
@@ -12,7 +15,7 @@ import { chatCardSurface } from './chatAppearance'
 import { BubbleGlow, glowColour } from './motion'
 import { useLocale } from './locale'
 import { updatedText } from './topics/updatedText'
-import { edge, Hint, IconButton, ink, muted, s, Sheet, SheetScroll, userBubble } from './ui'
+import { edge, Hint, IconButton, ink, muted, s, Sheet, SheetScroll, useReducedMotion, userBubble } from './ui'
 
 /** The earlier message that one answers. In the message box it can be removed. */
 export function Quote({ quote, onRemove }: { quote: MessageQuote; onRemove?: () => void }) {
@@ -67,6 +70,31 @@ export function Reaction({ emoji, remove }: { emoji: string; remove?: () => void
     style={({ pressed }) => [styles.reaction, pressed && s.pressed]}><Text style={styles.emoji}>{emoji}</Text></Pressable>
 }
 
+/** The emoji that Kami puts on a message of the owner. It sits on the lower edge of the bubble, so that nothing below it
+ *  moves. One that has just come springs in with a few sparks and a light tap. */
+export function KamiReaction({ emoji, lands }: { emoji: string; lands: boolean }) {
+  const reduced = useReducedMotion(), seen = useContext(CardContext)?.active
+  const [moves] = useState(lands), size = useRef(new Animated.Value(moves ? 0 : 1)).current, time = useRef(new Animated.Value(moves ? 0 : 1)).current
+  useEffect(() => {
+    if (!moves) return
+    if (seen) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}) // Not every phone can.
+    if (reduced) { size.setValue(1); time.setValue(1); return }
+    const animation = Animated.parallel([
+      Animated.spring(size, { toValue: 1, speed: 11, bounciness: 17, useNativeDriver: true }),
+      Animated.timing(time, { toValue: 1, duration: 720, delay: 110, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+    ])
+    animation.start()
+    return () => animation.stop()
+  }, [moves, reduced])
+  const along = (outputRange: number[], inputRange = [0, 1]) => time.interpolate({ inputRange, outputRange })
+  return <View pointerEvents="none" accessible accessibilityRole="text" accessibilityLabel={emoji} style={styles.landing}>
+    <Animated.View style={[styles.reaction, styles.landed, { opacity: size.interpolate({ inputRange: [0, .3], outputRange: [0, 1], extrapolate: 'clamp' }),
+      transform: [{ scale: size }, { rotate: size.interpolate({ inputRange: [0, 1], outputRange: ['-24deg', '0deg'] }) }] }]}><Text style={styles.emoji}>{emoji}</Text></Animated.View>
+    {moves && !reduced && sparks.map((spark, index) => <Animated.Text key={index} style={[styles.spark, { opacity: along([0, .95, 0], [0, .25, 1]),
+      transform: [{ translateX: along([0, spark.x * 38]) }, { translateY: along([0, spark.y * 38]) }, { scale: along([.2, spark.size]) }] }]}>{emoji}</Animated.Text>)}
+  </View>
+}
+
 /** What a long press on a message offers. */
 export function MessageActionsSheet({ message, mark, react, reply, why, rate, close }: { message: Message; mark?: ChatMark; react: (emoji: string) => void; reply: () => void; /** Shows the notes that entered this reply. */ why?: () => void; /** Asks what the owner thinks of the message. */ rate?: () => void; close: () => void }) {
   const { t } = useLocale()
@@ -113,6 +141,9 @@ const styles = StyleSheet.create({
   author: { color: ink, fontSize: 13, fontWeight: '600' },
   reaction: { minWidth: 36, height: 28, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, borderRadius: 14, borderWidth: 1, borderColor: edge, backgroundColor: '#fff' },
   emoji: { fontSize: 15 },
+  landing: { position: 'absolute', right: 12, bottom: -15, alignItems: 'center', justifyContent: 'center' },
+  landed: { minWidth: 34, height: 26, paddingHorizontal: 6 },
+  spark: { position: 'absolute', fontSize: 17 },
   picker: { flexDirection: 'row', justifyContent: 'space-between' },
   pick: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 25 },
   picked: { backgroundColor: userBubble },

@@ -41,7 +41,7 @@ export const MarkdownText = memo(function MarkdownText({ text }: { text: string 
     const start = node?.position?.start.offset, end = node?.position?.end.offset
     return start !== undefined && end !== undefined ? text.slice(start, end) : ''
   }
-  return <div><ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml components={{
+  return <div className="markdown-text"><ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml components={{
     a: ({ children, href }) => href && /^(https?:|mailto:|#)/i.test(href) ? <a href={href} target="_blank" rel="noreferrer">{children}</a> : <span>{children}</span>,
     img: ({ node, alt }) => raw(node) || alt,
     table: ({ node, children }) => <MarkdownPanel kind="table" raw={raw(node)}><table>{children}</table></MarkdownPanel>,

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { TextPlayback } from '../src/chat/textPlayback.ts'
+import { settled, TextPlayback } from '../src/chat/textPlayback.ts'
+import { Glide, rollGoal } from '../src/chat/glide.ts'
 import { applySessionEvent, applyStreamEvent, emptyTranscript, attemptMessage, groupAssistantReplies, messageText, textMessage, type Message } from '../src/chat/transcript.ts'
 
 const assistant = (text: string, id = 'draft', step = 1): Message => ({ ...textMessage(id, text, 'assistant'), turn: 1, step })
@@ -15,17 +16,59 @@ function ready(history: Message[] = []) {
 }
 
 test('a later delta appends to the target without restarting the visible prefix', () => {
-  const player = ready()
-  const start = '这是一个连续展示的回答。'.repeat(8)
-  player.sync([assistant(start)], true, 0, 0)
+  const player = ready(), live = (text: string) => ({ ...assistant(text), streaming: true })
+  const start = 'The first words of an answer that goes'
+  player.sync([live(start)], true, 0, 0)
   tick(player, 0, 128)
-  const prefix = texts(player)[0]
-  assert.ok(prefix.length > 0 && prefix.length < start.length)
-  player.sync([assistant(start + '下一段增量。')], true, 0, 128)
-  assert.equal(texts(player)[0], prefix)
-  tick(player, 128, 5000)
-  assert.deepEqual(texts(player), [start + '下一段增量。'])
+  assert.deepEqual(texts(player), ['The first words of an answer that '])
+  assert.equal(player.view().messages[0].blocks[0].type === 'text' && player.view().messages[0].blocks[0].play, 'part')
+  player.sync([live(start + ' on for a')], true, 0, 128)
+  assert.deepEqual(texts(player), ['The first words of an answer that '], 'the next phrase waits for the beat')
+  tick(player, 128, 300)
+  assert.deepEqual(texts(player), ['The first words of an answer that goes on for '])
+  player.sync([assistant(start + ' on for a while.')], true, 0, 430)
+  tick(player, 430, 1000)
+  assert.deepEqual(texts(player), [start + ' on for a while.'])
+  assert.equal(player.view().messages[0].blocks[0].type === 'text' && player.view().messages[0].blocks[0].play, 'whole')
   assert.equal(player.pending, false)
+})
+
+test('a text that stops coming is shown to its end', () => {
+  const player = ready()
+  player.sync([{ ...assistant('Let me think'), streaming: true }], true, 0, 0)
+  tick(player, 0, 1100)
+  assert.deepEqual(texts(player), ['Let me '])
+  tick(player, 1100, 400)
+  assert.deepEqual(texts(player), ['Let me think'])
+  tick(player, 1500, 700)
+  assert.equal(player.pending, false)
+})
+
+test('Markdown that is half written stays back until its shape is known', () => {
+  const cases: [string, string][] = [
+    ['Take the **red', 'Take the '], ['Take the **red box** and', 'Take the **red box** '], ['Run `npm ru', 'Run '], ['Run `npm run', 'Run '],
+    ['See [the long page](https://exa', 'See '], ['See [the page](https://a.example) now', 'See [the page](https://a.example) '],
+    ['Some words\n-', 'Some words\n'], ['A list:\n- ', 'A list:\n'], ['A list:\n- one tw', 'A list:\n- one '], ['Text\n\n## ', 'Text\n\n'],
+    ['Prices\n\n| Item | Price |\n', 'Prices\n\n'], ['Prices\n\n| Item | Price |\n| --- |', 'Prices\n\n'], ['Prices\n\n| A | B |\n| - | - |\n| 1', 'Prices\n\n| A | B |\n| - | - |\n'],
+    ['So:\n```js\nlet a\nlet', 'So:\n```js\nlet a\n'], ['So:\n```js\nlet a\n```\nDone no', 'So:\n```js\nlet a\n```\nDone '], ['你好世界', '你好世'], ['an *important wor', 'an '], ['2 * 3 is', '2 * 3 '],
+  ]
+  for (const [text, shown] of cases) assert.equal(settled(text), shown.length, JSON.stringify(text) + ' shows ' + JSON.stringify(text.slice(0, settled(text))))
+  assert.ok(settled('**never closed ' + 'word '.repeat(100)) > 400, 'but not for ever')
+})
+
+test('the edge of a text glides, keeps moving when there is more, and stops at the end', () => {
+  const glide = new Glide(0), steps: number[] = []
+  const run = (goal: number, frames: number) => { for (let frame = 0; frame < frames; frame++) { const from = glide.at; glide.step(goal, 1 / 60); steps.push(glide.at - from) } }
+  run(120, 15); run(240, 200)
+  assert.equal(glide.at, 240)
+  assert.ok(steps.every(step => step >= 0), 'never back')
+  assert.ok(steps.slice(1).every((step, index) => Math.abs(step - steps[index]) < 2), 'and without a jolt')
+  const far = new Glide(0); far.step(1e5, 1 / 60)
+  assert.ok(far.at <= 1600 / 60 + 1e-6)
+  assert.equal(rollGoal(27, false, 28, 0), 0, 'one line that is still written waits')
+  assert.equal(rollGoal(81, false, 28, 0), 53)
+  assert.equal(rollGoal(54, false, 28, 53), 53, 'what is shown stays')
+  assert.equal(rollGoal(81, true, 28, 53), 81)
 })
 
 test('actual reducer draft → committed message → turn/end keeps the display position and stable keys', () => {
@@ -39,7 +82,7 @@ test('actual reducer draft → committed message → turn/end keeps the display 
     type: 'chunk', attemptId: 'attempt', index: 0, revision: 2, chunk: { type: 'text-delta', text: full },
   } })
   player.sync([attemptMessage(transcript.draft!)], true, 0, 0)
-  tick(player, 0, 128)
+  tick(player, 0, 400)
   const before = player.view()
   assert.ok(before.pending)
   transcript = applySessionEvent(transcript, { seq: 1, type: 'assistant/message', data: {
@@ -48,8 +91,8 @@ test('actual reducer draft → committed message → turn/end keeps the display 
   transcript = applySessionEvent(transcript, { seq: 2, type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } })
   player.sync(transcript.messages, true, 0, 128)
   assert.equal(transcript.activeTurn, null)
-  assert.deepEqual(player.view().messages.map(message => ({ id: message.id, blocks: message.blocks })),
-    before.messages.map(message => ({ id: message.id, blocks: message.blocks })))
+  const drawn = (view: typeof before) => view.messages.map(message => ({ id: message.id, blocks: message.blocks.map(block => ({ id: block.id, text: block.type === 'text' && block.text })) }))
+  assert.deepEqual(drawn(player.view()), drawn(before))
   assert.ok(player.pending)
   tick(player, 128, 5000)
   assert.equal(texts(player)[0], full)
@@ -130,29 +173,24 @@ test('non-prefix correction preserves only the already visible common prefix', (
   assert.deepEqual(texts(player), ['相同前缀，新的答案。'.repeat(10)])
 })
 
-test('Unicode clusters are not split, even when a delta completes a combined emoji', () => {
+test('a phrase never ends inside an emoji', () => {
   const player = ready()
-  const full = '👩🏽‍💻🇨🇳e\u0301你好'.repeat(20)
-  player.sync([assistant(full)], true, 0, 0)
-  const validEnds = new Set(Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(full), part => part.index + part.segment.length))
-  for (let at = 32; at < 3000; at += 32) {
-    player.advance(at)
-    const length = (texts(player)[0] ?? '').length
-    assert.ok(length === 0 || validEnds.has(length))
-  }
-  player.sync([assistant(full + '👩')], true, 0, 3000)
-  tick(player, 3000, 100)
-  player.sync([assistant(full + '👩‍💻')], true, 0, 3100)
-  assert.ok((texts(player)[0] ?? '').endsWith('👩‍💻'))
+  player.sync([{ ...assistant('Look: 👩'), streaming: true }], true, 0, 0)
+  tick(player, 0, 100)
+  assert.deepEqual(texts(player), ['Look: '])
+  player.sync([assistant('Look: 👩‍💻')], true, 0, 100)
+  tick(player, 100, 1000)
+  assert.deepEqual(texts(player), ['Look: 👩‍💻'])
 })
 
-test('large backlog accelerates but cannot turn a long frame suspension into an instant jump', () => {
+test('several texts that are there at once follow each other without a long wait', () => {
   const player = ready()
-  player.sync([assistant('字'.repeat(3000))], true, 0, 0)
-  player.advance(10000)
-  assert.ok(texts(player)[0].length > 0 && texts(player)[0].length <= 240)
-  tick(player, 10000, 960)
-  assert.ok(texts(player)[0].length > 2000)
+  player.sync([1, 2, 3, 4].map(step => assistant('Step ' + step, 'm' + step, step)), true, 0, 0)
+  tick(player, 0, 64)
+  assert.deepEqual(texts(player), ['Step 1'])
+  tick(player, 64, 1500)
+  assert.equal(texts(player).length, 4)
+  assert.equal(player.pending, false)
 })
 
 test('a typical reply is fully shown soon after it has arrived', () => {
@@ -196,14 +234,12 @@ test('finished replies keep their identity while a later one streams', () => {
   assert.deepEqual(after[0].blocks.map(block => block.type === 'text' && block.text), ['First answer', 'Second part'])
 })
 
-test('text that arrives in pieces keeps the same boundaries as text that arrives whole', () => {
+test('text that arrives in pieces ends as the text that arrives whole', () => {
   const full = 'Hi 👩‍💻, e\u0301te\u0301 🇪🇸🇫🇷🇩🇪! 字👍🏽 नमस्ते\r\nDone'
-  const whole = ready(), pieces = ready()
-  for (let end = 1; end <= full.length; end++) pieces.sync([assistant(full.slice(0, end))], true, 0, 0)
-  whole.sync([assistant(full)], true, 0, 0)
-  for (let at = 8; at < 2000; at += 8) {
-    assert.equal(pieces.advance(at), whole.advance(at))
-    assert.deepEqual(texts(pieces), texts(whole))
-  }
-  assert.deepEqual(texts(pieces), [full])
+  const player = ready()
+  let at = 0
+  for (let end = 1; end <= full.length; end++) { player.sync([{ ...assistant(full.slice(0, end)), streaming: true }], true, 0, at += 32); player.advance(at); assert.ok(full.startsWith(texts(player)[0] ?? '')) }
+  player.sync([assistant(full)], true, 0, at)
+  tick(player, at, 1000)
+  assert.deepEqual(texts(player), [full])
 })

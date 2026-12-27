@@ -1,4 +1,4 @@
-import { Appear } from './motion'
+import { Appear, Fold } from './motion'
 import { AccountsContext } from './Accounts'
 import { ChatComposer, ChatRouteState, DraftAttachments, AttachmentToolbarSheet, composerStyles, RouteQuestionCards } from './ChatComposer'
 import { chatHarness, routeName } from '../../frontend/src/agents/routes'
@@ -443,6 +443,8 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   // The keyboard and loading images also move the end of the chat. Only a drag
   // means that the reader wants to stop following it.
   const dragged = useRef(false)
+  // An answer that grows must not pull the chat out of the reader's hand.
+  const touching = useRef(false)
   const turn = state.activeTurn
   const question = state.questions[0]
   const unseen = pending && !state.messages.some(message => message.id === pending.id) ? pending : undefined
@@ -545,7 +547,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const field = useWidgetField(panel, scroll, above)
   const { writing } = field
   /** Keeps what the reader is at: the field in a widget, or the end of the chat. */
-  const stay = useStable(() => { if (writing) field.show(); else if (following.current && !requests.holdingPlace) scroll.current?.scrollToEnd({ animated: false }) })
+  const stay = useStable(() => { if (writing) field.show(); else if (following.current && !touching.current && !requests.holdingPlace) scroll.current?.scrollToEnd({ animated: false }) })
   // The list takes a new height a moment later, and Android can then miss a jump made at once.
   const again = useRef<ReturnType<typeof setTimeout>>(undefined)
   const stayLater = useStable(() => { clearTimeout(again.current); again.current = setTimeout(stay, 50) })
@@ -591,7 +593,8 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
         setReadingBack(!following.current)
         lookAtEnd()
       }}
-      onScrollBeginDrag={() => { dragged.current = true; requests.release() }}
+      onScrollBeginDrag={() => { dragged.current = touching.current = true; requests.release() }}
+      onScrollEndDrag={() => { touching.current = false }}
       onLayout={({ nativeEvent }) => { end.sized(nativeEvent.layout.height); lookAtEnd(); requestAnimationFrame(stay) }}
       onContentSizeChange={(_width, height) => { end.grew(height); lookAtEnd(); notifyVideoViewport(); opened.check(); if (requests.holdingPlace) requests.resized(); else { stay(); stayLater() } }}>
       {lead}
@@ -614,7 +617,8 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
         {unseen.replyTo && <Quote quote={unseen.replyTo} />}
         {!!unseen.text && <Text style={s.body}>{unseen.text}</Text>}
       </MessageLayout>}
-      {signShown && <TypingBubble label={t('{name} is writing', { name: called })} emoji={sign?.emoji} active={active && foreground} />}
+      {/* The dots close gently, so that the words above them do not drop. */}
+      <Fold folded={!signShown} gap={chatThreadStyle.gap as number}><TypingBubble label={t('{name} is writing', { name: called })} emoji={sign?.emoji} active={active && foreground && signShown} /></Fold>
     </ScrollView></VideoViewport>
     {pinned.length > 0 && <PinnedApps apps={pinned} top={topInset} folded={readingBack} onOpen={app => openApp(app)} />}
     {away && <Appear as="pop" style={[styles.latestButton, { bottom: dock + 8 }]}><IconButton label={t('回到最新消息')} style={styles.latestIcon}

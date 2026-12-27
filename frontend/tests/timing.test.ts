@@ -73,11 +73,11 @@ test('a mark is the time of the frame that shows it, not of the event', () => {
   assert.deepEqual(only(d.saved), { kind: 'plain', end: 'finished', bubble: 16, sign: 16, text: 216, finished: 333 })
 })
 
-test('text waits for its letters, and finished waits for the last one', () => {
+test('text waits for its first words, and finished waits for the last one', () => {
   const d = device()
   d.view.typing = true
   d.at(0).commit().tap('m').commit().paint(10)
-  d.at(20).start(1).message('m').stream(1, 'Hello').commit().paint(30)
+  d.at(20).start(1).message('m').stream(1, 'Hello, this is').commit().paint(30)
   assert.equal(d.timings.open, 1)
   d.type(40).commit().paint(50)
   d.at(60).answer(1, 'Hello, this is a longer answer than one frame can show.').end(1).commit().paint(70)
@@ -374,9 +374,9 @@ test('a message sent while the last answer is typed out is queued', () => {
   d.at(20).tap('m').commit().paint(30)
   for (let time = 40; time < 1000; time += 30) d.type(time)
   d.at(1000).start(2).message('m').answer(2, 'Hi').end(2).commit()
-  for (let time = 1010; time < 1500; time += 30) d.type(time)
-  d.commit().paint(1520)
-  assert.deepEqual(only(d.saved), { kind: 'queued', end: 'finished', bubble: 10, sign: 10, text: 1500, finished: 1500 })
+  for (let time = 1010; time < 1800; time += 30) d.type(time)
+  d.commit().paint(1820)
+  assert.deepEqual(only(d.saved), { kind: 'queued', end: 'finished', bubble: 10, sign: 10, text: 1800, finished: 1800 })
 })
 
 test('while files are sent, the dots of the last answer are not a sign', () => {

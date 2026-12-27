@@ -156,7 +156,7 @@ function fakeHost() {
   const hold = () => { approvals = [{ id: 'change-1', hash: 'v1', chat: main, kind: 'agent.command', state: 'waiting', title: 'Run a command', detail: 'npm publish --dry-run' }]; tell('approval.changed', approvals[0]) }
   /** A reply that goes on until something else ends it. */
   const begin = () => add(main, 'turn/start', { turn: ++chats[main].turn })
-  return { answer, stream, begin, hold, permit, wait, codes, accounts, tasks, signIn, update, ask, say: text => say(main, text), asked: () => asked }
+  return { answer, stream, tell, add, begin, hold, permit, wait, codes, accounts, tasks, signIn, update, ask, say: text => say(main, text), asked: () => asked }
 }
 
 async function run(browser, port, host, width, shots) {
@@ -226,7 +226,7 @@ async function run(browser, port, host, width, shots) {
     const order = (...texts) => settled(async () => { const all = await page.locator('.transcript').innerText(), places = texts.map(text => all.indexOf(text)); return places.every((place, i) => place >= 0 && (!i || place > places[i - 1])) }, texts + ' in this order')
     await order('I’ll look into both.', 'Searching the web', 'Changing files', 'Ask me anything meanwhile.')
     assert.doesNotMatch(await page.locator('.transcript').innerText(), /Codex|Data analyst|Show the/)
-    const firstWords = page.locator('.message-fold')
+    const firstWords = page.locator('.message-fold[data-folded]')
     assert.equal(await firstWords.getAttribute('data-folded'), 'false')
     await button('Working now: 2').waitFor()
     await fits('the chat'); await shot('tasks')
@@ -398,4 +398,4 @@ async function journey() {
 }
 // The phone's journey plays with the same Host.
 if (require.main === module) journey().catch(error => { console.error(error); process.exitCode = 1 })
-module.exports = { fakeHost, main }
+module.exports = { fakeHost, main, serve }

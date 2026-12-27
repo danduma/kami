@@ -7,6 +7,7 @@ export function partOpacity(panel: Element | null, part: Part): number | undefin
   // Text arrives at the end, also when another message splits an answer.
   let element = Array.from(panel?.querySelectorAll(selector) ?? []).at(-1) ?? null
   if (!element) return
+  if (part !== 'sign' && 'turn' in part && element.querySelector('.rolling') && !element.clientHeight) return 0 // Nothing has rolled in yet.
   let opacity = 1
   for (; element; element = element.parentElement) opacity *= Number(getComputedStyle(element).opacity)
   return opacity

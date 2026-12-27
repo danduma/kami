@@ -12,6 +12,10 @@
 .user-message > .message-footer { flex-direction: row-reverse; }
 .message:has(> .message-footer) { margin-bottom: 14px; }
 .message-reaction { display: inline-grid; place-items: center; min-width: 34px; height: 26px; padding: 0 7px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); font-size: 15px; line-height: 1; }
+.message-reaction.lands { position: relative; animation: reaction-lands 620ms cubic-bezier(.3,1.5,.5,1) both; }
+.message-reaction.lands > i { position: absolute; font-style: normal; opacity: 0; pointer-events: none; animation: reaction-spark 720ms 150ms cubic-bezier(.15,.7,.3,1); }
+@keyframes reaction-lands { from { opacity: 0; transform: translateY(8px) scale(.2) rotate(-24deg); } 45% { opacity: 1; transform: translateY(-3px) scale(1.28) rotate(9deg); } 72% { transform: scale(.94) rotate(-3deg); } to { transform: none; } }
+@keyframes reaction-spark { from { opacity: 0; transform: scale(.2); } 25% { opacity: .95; } to { opacity: 0; transform: translate(var(--x),var(--y)) scale(var(--size)); } }
 .message-actions { display: flex; align-items: center; gap: 2px; opacity: 0; transition: opacity 120ms; }
 .message:hover .message-actions, .message-actions:focus-within { opacity: 1; }
 .message-actions button { display: grid; place-items: center; min-width: 28px; height: 28px; border-radius: 7px; color: var(--muted); }
@@ -34,7 +38,7 @@
 .chat-options-panel .model-picker-trigger { width: 100%; }
 .chat-options-panel .model-picker-label, .chat-options-panel .permission-trigger > span { flex: 1; max-width: 240px; text-align: left; }
 @media (hover: none) { .message-actions { opacity: 1; } .message-actions button { min-width: 40px; height: 40px; } }
-@media (prefers-reduced-motion: reduce) { .message-actions { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .message-actions { transition: none; } .message-reaction.lands, .message-reaction.lands > i { animation: none; } }
 /* The topic that a message comes from. */
 .message-topic { position: relative; display: inline-flex; align-items: center; gap: 3px; max-width: 75%; margin-bottom: 3px; padding: 2px 0; color: var(--accent); font-size: 12px; font-weight: 500; line-height: 18px; }
 .message-topic::after { content: ''; position: absolute; inset: -11px -10px; }
@@ -54,9 +58,20 @@
 .user-message.linked-message > .message-blocks { animation-name: bubble-glow, message-nudge; }
 @keyframes bubble-glow { 14%, 32% { background-color: color-mix(in srgb,var(--accent) 34%,var(--bubble)); } }
 @media (prefers-reduced-motion: reduce) { .linked-message > .message-blocks { animation-duration: 1.3s, 0s !important; animation-iteration-count: 1 !important; } }
-.message-fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 280ms var(--ease), margin 280ms var(--ease), opacity 180ms; }
-.message-fold > div { min-height: 0; overflow: hidden; }
+.message-fold { display: grid; grid-template: 1fr / minmax(0,1fr); transition: grid-template-rows 280ms var(--ease), margin 280ms var(--ease), opacity 180ms; }
+.message-fold > div { min-width: 0; min-height: 0; }
+.message-fold[data-folded] > div { overflow: hidden; }
 .message-fold[data-folded='true'] { grid-template-rows: 0fr; margin-bottom: -14px; opacity: 0; }
+.message-fold .markdown-text { display: flow-root; }
+.message-fold .markdown-text > :first-child { margin-top: 0; }
+.message-fold .markdown-text > :last-child { margin-bottom: 0; }
+/* New text is uncovered from above, with a soft edge. */
+.roll.rolling { overflow: clip; mask-image: linear-gradient(to top, transparent, #000 var(--roll-edge)); }
 /* Only who did it is left, right above the answer. */
 .assistant-message.quiet { margin-bottom: 6px; transition: margin 280ms var(--ease); }
-@media (prefers-reduced-motion: reduce) { .message-fold { transition: none; } }
+/* The dots go gently too, so that the words above them do not drop. */
+.generation-fold { display: grid; grid-template-rows: 1fr; }
+.generation-fold > * { min-height: 0; }
+.generation-fold[data-folded] { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 280ms var(--ease), opacity 160ms; }
+.generation-fold[data-folded] > * { overflow: hidden; padding-bottom: 0; }
+@media (prefers-reduced-motion: reduce) { .message-fold, .generation-fold[data-folded] { transition: none; } }

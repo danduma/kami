@@ -4,19 +4,21 @@ import { useLocale } from './locale'
 import { memo, useState, type ComponentRef, type ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { MarkdownText } from './MarkdownText'
-import { Appear, BubbleGlow, Fold, Nudge } from './motion'
+import { Appear, BubbleGlow, Fold, Nudge, Roll } from './motion'
 import { hasPanel } from './markdownSource'
 import { useMentionable } from './topics/DraftTags'
 import { quoteOf, type ChatMark, type MessageLink as Link, type MessageQuote, type OfferedReplies } from '../../frontend/src/chat/marks'
-import { LinkRoom, MessageLink, Quote, Reaction, UpdatedLink, type MessageUpdate } from './MessageParts'
+import { KamiReaction, LinkRoom, MessageLink, Quote, Reaction, UpdatedLink, type MessageUpdate } from './MessageParts'
 import { useRequestPlace } from './cards/requests'
 import { Replies } from './Replies'
 import { SwipeToReply } from './SwipeToReply'
+import { useLanding } from '../../frontend/src/chat/reaction'
 import { splitReplies } from '../../frontend/src/chat/replies'
 import { ChatVideo } from './ChatVideo'
 import { Ellipsis } from 'lucide-react-native'
-import { groupDisplaySections, messageBlocksForDisplay, showsNothing, type DisplayBlock, type Message as Item, type Transcript } from '../../frontend/src/chat/transcript'
+import { groupDisplaySections, messageBlocksForDisplay, showsNothing, type DisplayBlock, type Message as Item, type Play, type Transcript } from '../../frontend/src/chat/transcript'
 import { Controller } from './api'
+import { DocumentCard } from './DocumentViewer'
 import { FileTile, Images, ImageTools, type Preview } from './MessageMedia'
 export type { Preview } from './MessageMedia'
 import { edge, Hint, ink, muted, s, userBubble } from './messageTheme'
@@ -53,19 +55,19 @@ type MessageViewProps = Omit<MessageContentProps, 'topic' | 'below'> & {
 }
 
 export const MessageView = memo(function MessageView({ fresh, tasks, highlighted, place, mark, offer, busy, screenReader, frame, react, act, reply, choose, openLink, openUpdate, ...props }: MessageViewProps) {
-  const { t } = useLocale(), placed = useRequestPlace(place, tasks)
+  const { t } = useLocale(), placed = useRequestPlace(place, tasks), lands = useLanding(mark?.kami)
   const { message } = props
   if (message.role === 'notice') return <View style={styles.notice}><Hint>{message.blocks.map(block => block.type === 'text' ? t(block.text) : '').join(' ')}</Hint></View>
   if (!mark?.link && !mark?.updated && !offer && showsNothing(message, props.results, props.inlineAnchors)) return null
   const user = message.role === 'user'
-  const emoji = user ? mark?.kami : mark?.user
+  const emoji = user ? undefined : mark?.user
   const open = place ? () => act(message, place) : undefined
   // Not one element for a screen reader, which would hide the links and buttons inside.
   return <SwipeToReply onLayout={placed} reply={place ? () => reply(message, place) : undefined}><Appear still={!fresh}><Pressable ref={!user && place ? view => frame(place, view) : undefined} accessible={false} onLongPress={open} style={{ gap: 6 }}>
     <Nudge on={!!highlighted} side={user ? 'right' : 'left'}>    <MessageLayout user={user} wide={user && message.blocks.some(block => block.type === 'text' && hasPanel(block.text))}>
       <MessageContent {...props} folds={mark?.user ? undefined : props.folds} topic={mark?.link && { link: mark.link, open: openLink }}
         below={offer && <Replies offer={offer} disabled={busy} choose={text => choose(text, performance.now(), offer.apart && place ? quoteOf(message, place) : undefined)} />} />
-    </MessageLayout></Nudge>
+    </MessageLayout>{user && !!mark?.kami && <KamiReaction key={mark.kami} emoji={mark.kami} lands={lands} />}</Nudge>
     {mark?.updated && <UpdatedLink update={mark.updated} open={openUpdate} />}
     {(!!emoji || screenReader && open) && <View style={[styles.footer, user && { alignSelf: 'flex-end' }]}>
       {!!emoji && <Reaction emoji={emoji} remove={!user && place ? () => react(place, emoji) : undefined} />}
@@ -78,9 +80,10 @@ export const MessageView = memo(function MessageView({ fresh, tasks, highlighted
 function MessageContent({ api, id, message, results, openImage, onOpenApp, inlineAnchors, renderInline, folds, fileBase, topic, below }: MessageContentProps) {
   const { t } = useLocale()
   const parts: ReactNode[] = [], kami = message.role === 'assistant'
-  let said: ReactNode[] = [], first = '', wide = false, folded = false, tabbed = false
+  let said: ReactNode[] = [], first = '', play: Play | undefined, wide = false, folded = false, tabbed = false
   const say = (key: string, node: ReactNode) => { if (!said.length) first = key; said.push(<View key={key}>{node}</View>) }
-  const flush = () => { const tab = topic && !parts.some(Boolean); if (said.length) { tabbed ||= !!tab; parts.push(<Fold key={'said-' + first} folded={folded} gap={styles.content.gap} style={[styles.assistantBubble, wide && { width: styles.assistantBubble.maxWidth }, tab && styles.tabbed]}><BubbleGlow shape={tab ? { ...styles.assistantBubble, ...styles.tabbed } : styles.assistantBubble} />{tab && <LinkRoom link={topic.link} />}{said}</Fold>) } said = []; wide = folded = false }
+  const flush = () => { const tab = topic && !parts.some(Boolean); if (said.length) { tabbed ||= !!tab; parts.push(<Fold key={'said-' + first} folded={folded} gap={styles.content.gap}>
+    <Roll play={play} wide={wide} surface={[styles.assistantBubble, tab && styles.tabbed]} inside={styles.words} fade={bubbleFade} back={<BubbleGlow shape={tab ? { ...styles.assistantBubble, ...styles.tabbed } : styles.assistantBubble} />}>{tab && <LinkRoom link={topic.link} />}{said}</Roll></Fold>) } said = []; play = undefined; wide = folded = false }
   const quote = message.replyTo && <Quote key="quote" quote={message.replyTo} />
   if (quote && kami) say('quote', quote)
   else parts.push(quote)
@@ -90,6 +93,7 @@ function MessageContent({ api, id, message, results, openImage, onOpenApp, inlin
       const { text } = splitReplies(block.text)
       if (!text.trim()) continue
       say(block.id, <MarkdownText text={text} />)
+      play = block.play
       wide ||= hasPanel(text)
       folded ||= !!folds?.get(block.id)
     }
@@ -109,6 +113,8 @@ function MessageContent({ api, id, message, results, openImage, onOpenApp, inlin
       const delivery = block.file.source === 'presented'
         ? { account: api.profile.account, path: block.file.path }
         : undefined
+      const file = { uri: api.fileURL(id, block.file, block.name, fileBase), headers: api.headers, name: block.name || t('附件') }
+      if (block.file.source === 'presented' && block.file.document) return <DocumentCard key={block.id} document={{ id: block.file.document, name: file.name, path: block.file.path }} file={file} description={block.description} />
       return <FileTile key={block.id} delivery={delivery} preview={{ uri: api.fileURL(id, block.file, block.name,fileBase), headers: api.headers, name: block.name || t('附件') }} />
     }
     if (block.type === 'image-tools') return <ImageTools fileBase={fileBase} key={block.id} tools={block.tools} images={block.images} results={results} api={api} sessionId={id} openImage={openImage} />
@@ -122,12 +128,16 @@ function OwnText({ text }: { text: string }) {
   return <MarkdownText text={text} mentions={text.includes('@') ? mentions : undefined} />
 }
 
+// The colour of `chatCardSurface`, clear and full.
+const bubbleFade: [string, string] = ['rgba(233,235,235,0)', '#e9ebeb']
+
 const styles = StyleSheet.create({
   notice: { alignItems: 'center', paddingVertical: 8 },
   message: { gap: 4 },
   content: { flexShrink: 1, minWidth: 0, gap: 8 },
   bubble: { maxWidth: '83%', borderRadius: 20, backgroundColor: userBubble, paddingHorizontal: 15, paddingVertical: 10 },
-  assistantBubble: { ...chatCardSurface, alignSelf: 'flex-start', maxWidth: '90%', paddingHorizontal: 15, paddingVertical: 10, gap: 12 },
+  assistantBubble: chatCardSurface,
+  words: { paddingHorizontal: 15, paddingVertical: 10, gap: 12 },
   tabbed: { borderTopLeftRadius: 0 },
   inline: { gap: 8 },
   below: { gap: 10, paddingBottom: 5 },
