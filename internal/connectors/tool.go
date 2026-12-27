@@ -33,6 +33,12 @@ type Scope struct {
 	Connections []string
 	// ReadOnly refuses every change, for sessions that other people take part in.
 	ReadOnly bool
+	// Changes names the connections in which ReadOnly does not hold, because of who asked
+	// in a chat with other people. true means that this person also decides on what cannot
+	// be undone.
+	Changes map[string]bool
+	// HoldAll puts every change to the owner, also one that can be undone.
+	HoldAll bool
 	// Unattended says that nobody is there to answer a question at once.
 	Unattended bool
 	// AskFirst asks before a change that cannot be undone also where the owner allows
@@ -47,6 +53,12 @@ type Scope struct {
 	Origin approvals.Origin
 	// Workspace is where files are saved and read. Empty means nowhere.
 	Workspace string
+}
+
+// readsOnly tells whether a session may change nothing in a connection.
+func (s Scope) readsOnly(connection string) bool {
+	_, may := s.Changes[connection]
+	return s.ReadOnly && !may
 }
 
 const (
@@ -334,7 +346,7 @@ func (t apiTool) Spec() agent.ToolSpec {
 	for _, c := range withAPI(list) {
 		service, _ := accounts.Find(c.Service)
 		access := map[string]string{ReadOnly: "read only", Ask: "changes that cannot be undone are put to the user", Write: "changes allowed"}[c.Access]
-		if t.scope.ReadOnly {
+		if t.scope.readsOnly(c.ID) {
 			access = "read only"
 		} else if t.scope.AskFirst && c.Access == Write {
 			access = "changes that cannot be undone are put to the user"
@@ -424,7 +436,7 @@ func (t apiTool) Execute(ctx context.Context, raw json.RawMessage) (string, erro
 		return "", fmt.Errorf("%s reaches only %s", c.ID, strings.Join(client.Hosts(), ", "))
 	}
 	change := !client.Service.ReadsOnly(in)
-	if err := t.service.reachable(c, client.Service, in.URL, change && !t.scope.ReadOnly); err != nil {
+	if err := t.service.reachable(c, client.Service, in.URL, change && !t.scope.readsOnly(c.ID)); err != nil {
 		if change {
 			t.service.refused(ctx, c, a, in)
 		}
@@ -448,7 +460,7 @@ func (t apiTool) Execute(ctx context.Context, raw json.RawMessage) (string, erro
 				if err := t.service.hold(t.scope, c, requestKind, a.Reason, requestDetail(a, in), heldRequest{c.Account, in, t.scope.Workspace, a.SaveAs}); err != nil {
 					return "", err
 				}
-				return approvals.WaitText, nil
+				return t.scope.origin(c.ID).WaitText(), nil
 			}
 			err = approve(ctx, c, t.scope, a.Reason, requestDetail(a, in))
 		}
@@ -496,14 +508,14 @@ func describe(out accounts.Response, workspace, saveAs string) (string, error) {
 // be asked first. Unless they have chosen otherwise for the connection, it may not.
 func permit(c Connection, scope Scope, reversible bool) (ask bool, err error) {
 	switch {
-	case scope.ReadOnly:
+	case scope.readsOnly(c.ID):
 		return false, errors.New("here you may only look things up. Your owner can make changes in their own chat with you")
-	case c.Access == Write && !scope.AskFirst:
+	case c.Access == Write && !scope.AskFirst && !scope.HoldAll:
 		return false, nil
 	case c.Access != Ask && c.Access != Write:
 		return false, errors.New("the user allows only reading in this connection. They can change that under Connections")
 	}
-	return !reversible, nil
+	return !reversible || scope.HoldAll, nil
 }
 
 // approve asks the user before something changes in their account.

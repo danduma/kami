@@ -23,10 +23,10 @@ type heldTool struct {
 }
 
 // heldCall is how a Guard says that the call waits for the owner.
-type heldCall struct{}
+type heldCall struct{ text string }
 
-func (heldCall) Error() string      { return approvals.WaitText }
-func (heldCall) ToolResult() string { return approvals.WaitText }
+func (h heldCall) Error() string      { return h.text }
+func (h heldCall) ToolResult() string { return h.text }
 
 // Guard holds calls to servers that the owner added by hand, unless the server
 // calls the tool read-only. next, if any, decides first and covers the servers of
@@ -52,11 +52,11 @@ func (m *Manager) Guard(origin approvals.Origin, next Guard) Guard {
 		from := origin
 		from.Connection = server
 		if _, err := m.options.Approvals.Create(approvals.Draft{Kind: toolKind, Origin: from, Card: approvals.Card{
-			Title: "Make a change in " + server + "?", Detail: tool.RawName + "\n\n" + shown.String(), Payload: payload,
+			Title: "Make a change in " + server + origin.For() + "?", Detail: tool.RawName + "\n\n" + shown.String(), Payload: payload,
 		}}); err != nil {
 			return err
 		}
-		return heldCall{}
+		return heldCall{origin.WaitText()}
 	}
 }
 

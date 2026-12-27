@@ -35,6 +35,7 @@ const (
 	roleMember = "member"
 	roleBot    = "bot"
 	roleSelf   = "self"
+	roleHost   = "host" // what came of a change; SenderID is who had asked for one that was made
 )
 
 var (
@@ -113,6 +114,17 @@ type run struct {
 	Asked []string `json:"asked,omitempty"`
 	// By names the other people whose messages started it.
 	By []string `json:"by,omitempty"`
+	// For is the one person who asked for this run. Without it several did, and the run
+	// has nobody's rights.
+	For *asker `json:"for,omitempty"`
+	// ToOwner puts every change of this run to the owner.
+	ToOwner bool `json:"toOwner,omitempty"`
+}
+
+type asker struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Owner bool   `json:"owner,omitempty"`
 }
 
 // Message is one stored chat message, in either direction.
@@ -147,11 +159,13 @@ type outgoing struct {
 	Notice bool `json:"notice,omitempty"`
 }
 
-// asks links a delivered question to the run that waits for its answer.
+// asks links a delivered question to the run that waits for its answer, or to a change
+// that waits for a person.
 type asks struct {
-	Channel     string `json:"channel"`
-	Interaction string `json:"interaction"`
-	Questions   []ask  `json:"questions"`
+	Channel     string   `json:"channel"`
+	Interaction string   `json:"interaction"`
+	Questions   []ask    `json:"questions"`
+	Request     *pressed `json:"request,omitempty"`
 }
 type ask struct {
 	ID       string   `json:"id"`

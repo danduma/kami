@@ -891,11 +891,19 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		Path: filepath.Join(dshHome, "channels", "channels.sqlite"), Credentials: credentialStore, Attachments: inputattachments.Store{Files: files, Images: images},
 		Open: channelAgents.Open, Forget: channelAgents.Forget, ReadFile: readChannelFile,
 		NotifyMain: notifyMain(native, func() string { return account.Snapshot().MainSessionID }), Approvals: desk.Service, CheckTopic: checkTopic, Business: business,
+		Origin: mainOrigin, Accounts: ruleAccounts(connectorService.List), Zone: func() *time.Location {
+			zone, err := time.LoadLocation(hostZone())
+			if err != nil {
+				return time.UTC
+			}
+			return zone
+		},
 	})
 	if err != nil {
 		return fmt.Errorf("open channels: %w", err)
 	}
-	channelAgents.service = channelService
+	channelAgents.service, desk.channels = channelService, channelService
+	desk.notifyMain = notifyMain(native, func() string { return mainOrigin().Chat })
 	kind := account.Snapshot().Kind
 	var kindMu sync.Mutex
 	defer account.Subscribe(func() {
@@ -917,11 +925,27 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		}
 		return scope
 	}
+	shared := func(ch channels.Channel, workspace string) (connectors.Scope, error) {
+		return sharedScope(channelService, ch.ID, workspace, mainOrigin)
+	}
 	channelAgents.tools = func(ch channels.Channel, workspace string) []agent.Tool {
-		return connectorService.Tools(ownScope(ch, workspace))
+		if ch.Owner {
+			return connectorService.Tools(ownScope(ch, workspace))
+		}
+		scope, err := shared(ch, workspace)
+		if err != nil {
+			slog.Error("read what a channel may use", "error", err)
+			return nil
+		}
+		return connectorService.Tools(scope)
 	}
 	channelAgents.calendar = func(ch channels.Channel) memory.Calendar { return connectorService.Calendar(channelScope(ch, "")) }
 	channelAgents.extensions = func(ch channels.Channel) assembly.NativeExtensionScope {
+		if !ch.Owner && channelService.Business() {
+			return mcpManager.NewGuardedScope(sharedGuard(func() (connectors.Scope, error) { return shared(ch, "") }, func(scope connectors.Scope) mcpclient.Guard {
+				return desk.guard(mcpManager, connectorService, func(context.Context) connectors.Scope { return scope })
+			}))
+		}
 		return mcpManager.NewGuardedScope(desk.guard(mcpManager, connectorService, func(context.Context) connectors.Scope { return ownScope(ch, "") }))
 	}
 	channelRef.Store(channelAgents)

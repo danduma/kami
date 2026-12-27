@@ -185,6 +185,9 @@ func (s *Service) RemoveConnection(ctx context.Context, id string) error {
 			return err
 		}
 	}
+	if err := s.store.tx(func(tx *sql.Tx) error { return s.forgetMembers(tx, id) }); err != nil {
+		return err
+	}
 	return s.store.deleteConnection(id)
 }
 
@@ -196,6 +199,9 @@ func (s *Service) forget(ctx context.Context, id string) error {
 	}
 	if s.options.Approvals != nil {
 		if err := s.options.Approvals.Withdraw(approvals.Origin{Connection: id}, "The channel was removed."); err != nil {
+			return err
+		}
+		if err := s.options.Approvals.Withdraw(approvals.Origin{Task: requestTask(id)}, "The channel was removed."); err != nil {
 			return err
 		}
 	}
@@ -281,8 +287,15 @@ func (s *Service) UpdateChannel(id string, in ChannelInput) (Channel, error) {
 	})
 }
 
-// Channel returns one channel, with its current grants.
-func (s *Service) Channel(id string) (Channel, error) { return s.store.channel(id) }
+// Channel returns one channel with what it may use now, which includes what rules open to
+// the person in a private chat.
+func (s *Service) Channel(id string) (Channel, error) {
+	ch, err := s.store.channel(id)
+	if err != nil {
+		return ch, err
+	}
+	return s.withRules(ch)
+}
 
 func (s *Service) Messages(id string, before int64, limit int) ([]Message, error) {
 	if _, err := s.store.channel(id); err != nil {

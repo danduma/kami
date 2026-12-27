@@ -28,6 +28,7 @@ import (
 	"kami/internal/engineadapters/nativehost"
 	"kami/internal/executor"
 	"kami/internal/hostruntime"
+	"kami/internal/mcpclient"
 	"kami/internal/sessionmeta"
 )
 
@@ -42,6 +43,50 @@ func channelScope(ch channels.Channel, workspace string) connectors.Scope {
 		scope.Workspace = workspace
 	}
 	return scope
+}
+
+// sharedScope is channelScope for a chat with other people, with what the person who asked
+// for its running turn may change. Whatever cannot be undone waits for a button, also in
+// a connection that is set to make changes without asking: the owner chose that for their
+// own chats.
+func sharedScope(service *channels.Service, id, workspace string, home func() approvals.Origin) (connectors.Scope, error) {
+	ch, err := service.Channel(id)
+	if err != nil {
+		return connectors.Scope{}, err
+	}
+	scope := channelScope(ch, workspace)
+	rights, err := service.Rights(id)
+	if err != nil || ch.Owner || rights.Shared == nil || home == nil {
+		return scope, err
+	}
+	origin := home()
+	if origin.Chat == "" { // The owner has no chat yet in which a change could wait.
+		return scope, nil
+	}
+	scope.Changes, scope.HoldAll, scope.AskFirst, scope.Origin = rights.Changes, rights.HoldAll, true, rights.Origin(origin)
+	return scope, nil
+}
+
+// sharedGuard decides about the tools of tool servers in a chat of a business with other
+// people. Only the servers in which the person who asked may change things can do more
+// than read.
+func sharedGuard(scope func() (connectors.Scope, error), next func(connectors.Scope) mcpclient.Guard) mcpclient.Guard {
+	return func(ctx context.Context, server string, tool mcpclient.ToolDefinition, args json.RawMessage) error {
+		scope, err := scope()
+		if err != nil {
+			return err
+		}
+		if !tool.ReadOnly {
+			decides, may := scope.Changes[server]
+			if !may {
+				return errors.New("here you may only look things up for whoever asked")
+			}
+			shared := *scope.Origin.Shared
+			shared.OwnerDecides = !decides
+			scope.Origin.Shared = &shared
+		}
+		return next(scope)(ctx, server, tool, args)
+	}
 }
 
 func channelPreset(id string) string { return "channel-" + id }
@@ -180,9 +225,18 @@ func (h *channelHosts) engine(id, workspace string) *nativehost.Engine {
 			r.Factory.MemoryPerson = func() string { return h.service.Asking(id) }
 		}
 		r.Factory.LocalToolSource = func(context.Context, string) ([]agent.Tool, error) {
-			tools := local()
-			if h.tools != nil {
-				tools = append(tools, h.tools(ch, workspace)...)
+			// Who asked, and what the rules allow, can change with every turn.
+			now := func() []agent.Tool {
+				if h.tools == nil {
+					return local()
+				}
+				return append(local(), h.tools(ch, workspace)...)
+			}
+			tools := now()
+			if !ch.Owner {
+				for i, tool := range tools {
+					tools[i] = toolAtCall{tool, now}
+				}
 			}
 			return tools, nil
 		}
@@ -330,5 +384,17 @@ func notifyMain(native *hostruntime.NativeHost, mainSession func() string) func(
 			return errors.New("the main chat does not exist yet")
 		}
 		return native.DeliverProactive(ctx, session, sender, id, text, nil)
+	}
+}
+
+// ruleAccounts lists the connected accounts that a rule about a person can open.
+func ruleAccounts(connections func() ([]connectors.Connection, error)) func() ([]channels.Account, error) {
+	return func() ([]channels.Account, error) {
+		list, err := connections()
+		out := []channels.Account{}
+		for _, c := range list {
+			out = append(out, channels.Account{ID: c.ID, Name: c.Name, Account: c.Account, ReadOnly: c.Access != connectors.Ask && c.Access != connectors.Write})
+		}
+		return out, err
 	}
 }

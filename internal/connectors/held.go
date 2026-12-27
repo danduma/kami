@@ -41,13 +41,25 @@ type heldTool struct {
 
 // heldCall tells the tool client that a call waits for the owner. A Guard can
 // only answer with an error, but ToolResult says that this one is a result.
-type heldCall struct{}
+type heldCall struct{ text string }
 
-func (heldCall) Error() string      { return approvals.WaitText }
-func (heldCall) ToolResult() string { return approvals.WaitText }
+func (h heldCall) Error() string      { return h.text }
+func (h heldCall) ToolResult() string { return h.text }
 
 func (s *Service) holds(scope Scope) bool {
 	return s.options.Approvals != nil && scope.Origin.Chat != ""
+}
+
+// origin is where the requests about one connection belong, and who decides on them.
+func (s Scope) origin(connection string) approvals.Origin {
+	origin := s.Origin
+	origin.Connection = connection
+	if origin.Shared != nil {
+		shared := *origin.Shared
+		shared.OwnerDecides = !s.Changes[connection]
+		origin.Shared = &shared
+	}
+	return origin
 }
 
 // hold saves a change for the owner to decide on.
@@ -56,14 +68,13 @@ func (s *Service) hold(scope Scope, c Connection, kind, reason, detail string, p
 	if err != nil {
 		return err
 	}
-	origin := scope.Origin
-	origin.Connection = c.ID
+	origin := scope.origin(c.ID)
 	title := "Make a change in " + c.Name
 	if c.Account != "" {
 		title += " (" + c.Account + ")"
 	}
 	_, err = s.options.Approvals.Create(approvals.Draft{Kind: kind, Origin: origin,
-		Card: approvals.Card{Title: title + "?", Reason: clip(strings.TrimSpace(reason), 500), Detail: detail, Payload: data}})
+		Card: approvals.Card{Title: title + origin.For() + "?", Reason: clip(strings.TrimSpace(reason), 500), Detail: detail, Payload: data}})
 	return err
 }
 
@@ -212,7 +223,7 @@ func (s *Service) Guard(scope Scope) mcpclient.Guard {
 			if err := s.hold(scope, c, toolKind, "", detail, heldTool{c.Account, tool.RawName, args}); err != nil {
 				return err
 			}
-			return heldCall{}
+			return heldCall{scope.origin(server).WaitText()}
 		}
 		return approve(ctx, c, scope, "", detail)
 	}

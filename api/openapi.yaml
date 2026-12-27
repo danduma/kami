@@ -1677,7 +1677,18 @@ paths:
           description: Services, bots and chats
           content:
             application/json:
-              schema: {type: object, required: [services, connections, channels], properties: {services: {type: array, items: {type: object, additionalProperties: true}}, connections: {type: array, items: {$ref: '#/components/schemas/ChannelConnection'}}, channels: {type: array, items: {$ref: '#/components/schemas/Channel'}}, business: {type: boolean, description: The account is that of a business.}}}
+              schema: {type: object, required: [services, connections, channels], properties: {services: {type: array, items: {type: object, additionalProperties: true}}, connections: {type: array, items: {$ref: '#/components/schemas/ChannelConnection'}}, channels: {type: array, items: {$ref: '#/components/schemas/Channel'}}, business: {type: boolean, description: The account is that of a business.}, rules: {type: array, description: What the owner lets other people do. Always empty in a personal account., items: {$ref: '#/components/schemas/ChannelRule'}}}}
+  /v1/channels/rules/{id}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: id, in: path, required: true, schema: {type: string}}
+    delete:
+      summary: End what the owner lets somebody do
+      operationId: endChannelRule
+      description: It takes effect at once. Changes that the person could have allowed wait for the owner. A rule is made in the owner's chat and confirmed there with an ordinary approval, so no request creates one.
+      responses:
+        '204': {description: Ended}
+        '404': {description: Not found}
   /v1/channels/connections:
     parameters:
     - $ref: '#/components/parameters/AccountName'
@@ -5539,7 +5550,19 @@ components:
           type: string
           enum: [waiting, allowed, refused, done, failed, unclear]
           description: 'allowed: being made. failed: nothing was changed. unclear: it may have been made and is not tried again.'
-        answeredBy: {type: string, enum: [button, typed, withdrawn]}
+        answeredBy: {type: string, enum: [button, person, typed, withdrawn], description: 'person: the one in shared, by a button in the chat service'}
+        shared:
+          type: object
+          description: Set when somebody asked for it in a chat with other people. That chat gets the outcome.
+          required: [channel, place, sender, person]
+          properties:
+            channel: {type: string}
+            place: {type: string, description: Name of the chat}
+            thread: {type: string}
+            sender: {type: string, description: Their account on the chat service}
+            person: {type: string}
+            owner: {type: boolean, description: The account owner asked for it there}
+            ownerDecides: {type: boolean, description: Only the owner may allow it}
         outcome: {type: string}
         createdAt: {type: integer, format: int64}
         shownAt: {type: integer, format: int64, description: When this version of the card appeared}
@@ -5586,6 +5609,20 @@ components:
         error: {type: string}
         username: {type: string}
         warning: {type: string}
+        createdAt: {type: string, format: date-time}
+    ChannelRule:
+      type: object
+      description: What the owner said that somebody may do. Kami follows the sentence; the Host checks who it is, which accounts they reach and whether they decide.
+      required: [id, person, sentence, members, accounts, decides, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        person: {type: string}
+        sentence: {type: string}
+        members: {type: array, description: The person's accounts on chat services. Empty until they have written and the owner has confirmed who they are., items: {type: object, required: [connection, sender, name], properties: {connection: {type: string}, sender: {type: string}, name: {type: string}}}}
+        accounts: {type: array, description: Connected accounts that they reach, items: {type: object, required: [id, name], properties: {id: {type: string}, name: {type: string}, account: {type: string}, readOnly: {type: boolean}}}}
+        decides: {type: boolean, description: They may also allow what cannot be undone}
+        lastDay: {type: string, format: date, description: The last day on which it holds}
+        until: {type: string, format: date-time, description: The moment after the last day}
         createdAt: {type: string, format: date-time}
     ChannelConnectionInput:
       type: object

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -79,9 +80,35 @@ type ownerArgs struct {
 	Topic        *string `json:"topic"`
 	Memory       *bool   `json:"memory"`
 	Before       int64   `json:"before"`
+
+	Person   string   `json:"person"`
+	Sentence string   `json:"sentence"`
+	People   []string `json:"people"`
+	Accounts []string `json:"accounts"`
+	Decides  *bool    `json:"decides"`
+	Until    string   `json:"until"`
+	Rule     string   `json:"rule"`
 }
 
-func (ownerTool) Spec() agent.ToolSpec {
+// rulesHelp is for the owner's chats with the Kami of a business.
+const rulesHelp = `
+propose_rule: the user says what somebody in the team may do, such as "Bob can fully control accounting". They get a card to confirm it, and it holds only after that, so do not say that it holds yet. sentence is what they said, in their words, with its limits and dates. person is the name. people are the ids of that person's chat accounts, from people in list; if several people fit, ask first, and leave it out if the person has not written yet. accounts are the ids of the connected accounts that belong to the area, from accounts in list; leave them out if the person may only ask. decides is true if the person may also approve what cannot be undone, as in "fully control", and false if the user wants to be asked, as in "but check with me before paying". until is the last day, if there is one. rule replaces an earlier rule.
+end_rule: end a rule at once, when the user says that it no longer holds.`
+
+func (t ownerTool) Spec() agent.ToolSpec {
+	spec := t.spec()
+	if !t.service.Business() {
+		return spec
+	}
+	spec.Description += rulesHelp
+	parameters := string(spec.Parameters)
+	parameters = strings.Replace(parameters, `"configure","post"]`, `"configure","post","propose_rule","end_rule"]`, 1)
+	parameters = strings.Replace(parameters, `"before":{`, `"person":{"type":"string"},"sentence":{"type":"string"},"people":{"type":"array","items":{"type":"string"}},"accounts":{"type":"array","items":{"type":"string"}},"decides":{"type":"boolean"},"until":{"type":"string","description":"YYYY-MM-DD"},"rule":{"type":"string","description":"Rule id from list"},"before":{`, 1)
+	spec.Parameters = json.RawMessage(parameters)
+	return spec
+}
+
+func (ownerTool) spec() agent.ToolSpec {
 	return agent.ToolSpec{Name: "channels", Description: `Manage the group chats on Telegram, Slack and Discord in which you represent the user.
 list: every connection and channel, with its status and instructions. A pending channel waits for the user to say what you should do there.
 read: recent messages of one channel, or those that contain text; before pages back by seq.
@@ -97,8 +124,16 @@ func (ownerTool) Validate(raw json.RawMessage) error {
 		return err
 	}
 	switch {
-	case !slices.Contains([]string{"list", "read", "configure", "post"}, a.Action):
+	case !slices.Contains([]string{"list", "read", "configure", "post", "propose_rule", "end_rule"}, a.Action):
 		return errors.New("unknown action")
+	case a.Action == "propose_rule":
+		if a.Person == "" || strings.TrimSpace(a.Sentence) == "" || a.Decides == nil {
+			return errors.New("propose_rule needs person, sentence and decides")
+		}
+	case a.Action == "end_rule":
+		if a.Rule == "" {
+			return errors.New("name the rule by its id")
+		}
 	case a.Action != "list" && a.Channel == "":
 		return errors.New("name the channel by its id")
 	case a.Action == "configure" && a.Instructions == nil && a.Reply == nil && a.Status == nil && a.Topic == nil && a.Memory == nil:
@@ -118,10 +153,25 @@ func (t ownerTool) Execute(_ context.Context, raw json.RawMessage) (string, erro
 	var a ownerArgs
 	_ = json.Unmarshal(raw, &a)
 	held := t.service.options.Approvals != nil && t.origin.Chat != ""
-	if t.unattended && (a.Action == "configure" || a.Action == "post" && !held) {
+	if t.unattended && (a.Action == "configure" || a.Action == "propose_rule" || a.Action == "end_rule" || a.Action == "post" && !held) {
 		return "", errors.New("background work cannot do this in channels; suggest it to the user instead")
 	}
 	switch a.Action {
+	case "propose_rule":
+		if err := t.service.propose(t.origin, proposal{a.Person, a.Sentence, a.People, a.Accounts, *a.Decides, a.Until, a.Rule}); err != nil {
+			return "", err
+		}
+		return approvals.WaitText, nil
+	case "end_rule":
+		left, err := t.service.EndRule(a.Rule)
+		if err != nil {
+			return "", err
+		}
+		out := "The rule has ended."
+		if left > 0 {
+			out += fmt.Sprintf(" Changes that this person could have allowed and that wait for the user now, under the bell: %d.", left)
+		}
+		return out, nil
 	case "read":
 		if _, err := t.service.store.channel(a.Channel); err != nil {
 			return "", err
@@ -159,7 +209,27 @@ func (t ownerTool) Execute(_ context.Context, raw json.RawMessage) (string, erro
 	for i := range view.Connections {
 		view.Connections[i].PairCode = ""
 	}
-	return marshal(view), nil
+	if !t.service.Business() {
+		return marshal(view), nil
+	}
+	rules, err := t.service.Rules()
+	if err != nil {
+		return "", err
+	}
+	people, err := t.service.everyone()
+	if err != nil {
+		return "", err
+	}
+	accounts, err := t.service.accounts()
+	if err != nil {
+		return "", err
+	}
+	return marshal(struct {
+		Overview
+		Rules    []Rule       `json:"rules"`
+		People   []seenPerson `json:"people"`
+		Accounts []Account    `json:"accounts"`
+	}{view, rules, people, accounts}), nil
 }
 
 // memberTool is what an agent inside a channel can do about that channel.
@@ -176,22 +246,49 @@ type memberArgs struct {
 	Instructions string `json:"instructions"`
 	Text         string `json:"text"`
 	Before       int64  `json:"before"`
+	To           string `json:"to"`
+	Request      string `json:"request"`
 }
 
-func (memberTool) Spec() agent.ToolSpec {
+// memberHelp is for the chats of a business with other people.
+const memberHelp = `
+leave_to_owner: from now on in this turn, every change you make waits for your owner. Call it before a change that goes beyond what the person may do, or when you are not sure.
+pass_on: put a request to somebody who may decide on it, in private. to is the id of a rule in your context, or owner. text says what is wanted, with everything needed to decide.
+answer_request: post the answer of the person here where a request was asked. request is its id in your context.`
+
+func (t memberTool) Spec() agent.ToolSpec {
+	spec := t.spec()
+	if !t.service.Business() {
+		return spec
+	}
+	spec.Description += memberHelp
+	parameters := string(spec.Parameters)
+	parameters = strings.Replace(parameters, `"set_instructions"]`, `"set_instructions","leave_to_owner","pass_on","answer_request"]`, 1)
+	parameters = strings.Replace(parameters, `"description":"Text to find"},`, `"description":"Text to find, to pass on or to answer"},"to":{"type":"string"},"request":{"type":"string"},`, 1)
+	spec.Parameters = json.RawMessage(parameters)
+	return spec
+}
+
+func (memberTool) spec() agent.ToolSpec {
 	return agent.ToolSpec{Name: "channel", Description: `Work with the channel you are in.
 history: earlier messages here, or those that contain text; before pages back by seq.
 set_instructions: save what your owner wants you to do here, replacing earlier instructions. It works only while you answer your owner.`,
 		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["action"],"properties":{"action":{"type":"string","enum":["history","set_instructions"]},"instructions":{"type":"string"},"text":{"type":"string","description":"Text to find"},"before":{"type":"integer","minimum":1}}}`)}
 }
 
-func (memberTool) Validate(raw json.RawMessage) error {
+func (t memberTool) Validate(raw json.RawMessage) error {
 	var a memberArgs
 	if err := strict(raw, &a); err != nil {
 		return err
 	}
-	if a.Action != "history" && a.Action != "set_instructions" {
+	if a.Action != "history" && a.Action != "set_instructions" && (!t.service.Business() || !slices.Contains([]string{"leave_to_owner", "pass_on", "answer_request"}, a.Action)) {
 		return errors.New("unknown action")
+	}
+	if a.Action == "pass_on" && (a.To == "" || strings.TrimSpace(a.Text) == "") {
+		return errors.New("pass_on needs to and text")
+	}
+	if a.Action == "answer_request" && (a.Request == "" || strings.TrimSpace(a.Text) == "") {
+		return errors.New("answer_request needs request and text")
 	}
 	if a.Action == "set_instructions" && strings.TrimSpace(a.Instructions) == "" {
 		return errors.New("write the instructions")
@@ -208,6 +305,20 @@ func (t memberTool) Execute(_ context.Context, raw json.RawMessage) (string, err
 	ch, err := t.service.store.channel(t.channel)
 	if err != nil {
 		return "", err
+	}
+	switch a.Action {
+	case "leave_to_owner":
+		if err := t.service.leaveToOwner(ch); err != nil {
+			return "", err
+		}
+		return "From now on in this turn, your owner decides on every change.", nil
+	case "pass_on":
+		return t.service.passOn(ch, a.To, a.Text)
+	case "answer_request":
+		if err := t.service.answerPassed(ch, a.Request, a.Text); err != nil {
+			return "", err
+		}
+		return "Posted where it was asked.", nil
 	}
 	if a.Action == "set_instructions" {
 		if ch.run == nil || !ch.run.Owner {

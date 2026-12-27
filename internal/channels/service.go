@@ -45,6 +45,12 @@ type Options struct {
 	// Business tells whether the account is that of a business. Its groups may use the
 	// notes from the start.
 	Business func() bool
+	// Accounts lists the connected accounts, for rules about people.
+	Accounts func() ([]Account, error)
+	// Origin is where requests to the owner belong that no chat of theirs asked for.
+	Origin func() approvals.Origin
+	// Zone is the owner's time zone. Nil means UTC.
+	Zone func() *time.Location
 	// CheckTopic says why a channel cannot be put in one of the owner's topics.
 	CheckTopic func(slug string) error
 	// ReadFile returns a file that the agent presented.
@@ -117,6 +123,9 @@ func Open(ctx context.Context, options Options) (*Service, error) {
 	s := &Service{options: options, store: store, ctx: ctx, cancel: cancel, links: map[string]*link{}, workers: map[string]*worker{}, stops: map[string]bool{}}
 	if options.Approvals != nil {
 		options.Approvals.Register(postKind, s.postHeld)
+		options.Approvals.Register(ruleKind, s.ruleAllowed)
+		options.Approvals.Register(personKind, s.personAllowed)
+		options.Approvals.CheckPerson(s.MayDecide)
 	}
 	return s, nil
 }
@@ -369,8 +378,18 @@ func (s *Service) receive(ctx context.Context, l *link, in Incoming) error {
 		if !owner && pairs(c, in.Text) {
 			return s.pair(c, in)
 		}
-		if !owner && !c.Guests {
-			return s.turnAway(ctx, l, c, in)
+	}
+	asked := false // whether the owner was asked who this is
+	if !owner {
+		if asked, err = s.recognise(c, in); err != nil {
+			return err
+		}
+	}
+	if in.Chat.Private && !owner && !c.Guests {
+		if known, err := s.known(c.ID, in.From.ID); err != nil {
+			return err
+		} else if !known && !s.pressable(c.ID, in) {
+			return s.turnAway(ctx, l, c, in, asked)
 		}
 	}
 	if s.limits(l.id).Everywhere && !in.Chat.Private && !in.ToMe && !in.Joined {
@@ -633,6 +652,9 @@ func (s *Service) startsWithMemory(ch Channel, person string) (bool, error) {
 	if ch.Kind == group {
 		return true, nil
 	}
+	if known, err := s.known(ch.ConnectionID, person); known || err != nil {
+		return known, err
+	}
 	channels, err := s.store.channels(ch.ConnectionID)
 	if err != nil {
 		return false, err
@@ -687,12 +709,28 @@ func (s *Service) move(c Connection, from, to string) error {
 	return err
 }
 
-func (s *Service) turnAway(ctx context.Context, l *link, c Connection, in Incoming) error {
+// pressable lets the button under an earlier message be pressed after a rule has ended, so
+// that the person learns who decides now.
+func (s *Service) pressable(connection string, in Incoming) bool {
+	if in.Choice == nil {
+		return false
+	}
+	_, err := s.store.channelFor(connection, in.Chat.ID)
+	return err == nil
+}
+
+func (s *Service) turnAway(ctx context.Context, l *link, c Connection, in Incoming, asked bool) error {
 	key := "turned-away:" + in.Chat.ID
+	if asked {
+		key = "asked-who:" + in.Chat.ID
+	}
 	if seen, err := s.store.cursor(c.ID, key); err != nil || seen != "" && c.OwnerID != "" {
 		return err
 	}
 	text := "Hi, I'm " + c.Name + ". I only talk privately with my owner."
+	if asked {
+		text = "Hi, I'm " + c.Name + ". I've asked " + possessive(c) + " permission to help you here. Please write to me again a little later."
+	}
 	if c.OwnerID == "" {
 		text = "Hi, I'm " + c.Name + ". If I'm yours, send me the pairing code from Channels in Kami, like this: pair CODE"
 	}
@@ -890,7 +928,14 @@ func (l *link) deliver(ctx context.Context, row outgoing) error {
 	if err != nil && !(errors.As(err, &failure) && failure.Permanent) {
 		return err
 	}
-	if err != nil && row.Asks != nil {
+	if err != nil && row.Asks != nil && row.Asks.Request != nil {
+		// It still waits under the owner's bell. Tell them, since nobody else can see it.
+		if s.options.NotifyMain != nil {
+			if e := s.options.NotifyMain(ctx, uuid.NewString(), "[Channels] A change waits for approval, and the person who may allow it could not be shown the button. It waits for the user under the bell now. Tell them."); e != nil {
+				s.options.Log.Error("Could not tell the owner about a waiting change", "error", e)
+			}
+		}
+	} else if err != nil && row.Asks != nil {
 		// Nobody will see the question, so the run must not wait for an answer.
 		s.decline(ctx, *row.Asks)
 	}

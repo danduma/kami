@@ -108,7 +108,22 @@ func (s *Service) open(ch Channel) (enginebridge.Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.options.Open(s.ctx, ch, ch.session, enginebridge.SessionContext{Text: situation(c, ch, id, limits, people, s.Business())})
+	if ch, err = s.withRules(ch); err != nil {
+		return nil, err
+	}
+	text := situation(c, ch, id, limits, people, s.Business())
+	if s.Business() && !ch.Owner {
+		rules, err := s.Rules()
+		if err != nil {
+			return nil, err
+		}
+		waiting, err := s.waitingFor(ch.ID)
+		if err != nil {
+			return nil, err
+		}
+		text += whoMay(c, ch, rules, people, waiting)
+	}
+	return s.options.Open(s.ctx, ch, ch.session, enginebridge.SessionContext{Text: text})
 }
 
 // begin hands every new message to the agent if one of them is addressed to it.
@@ -136,7 +151,7 @@ func (s *Service) begin(ch Channel) (bool, error) {
 	}
 	current := &run{Thread: rows[first].replyThread, Owner: true}
 	batch, skipped := []Message{}, []Message{}
-	quiet := 0
+	quiet, mixed := 0, false
 	for i := len(rows) - 1; i >= 0; i-- {
 		m := rows[i]
 		switch {
@@ -144,10 +159,18 @@ func (s *Service) begin(ch Channel) (bool, error) {
 			continue // Another thread gets its own turn and its own answer.
 		case m.addressed:
 			current.Owner = current.Owner && m.Role == roleOwner
-			if who := m.SenderName + " (" + c.Service + " " + m.SenderID + ")"; m.Role != roleOwner && !slices.Contains(current.By, who) {
+			asked := asker{ID: m.SenderID, Name: m.SenderName, Owner: m.Role == roleOwner || c.OwnerID != "" && m.SenderID == c.OwnerID}
+			if m.Role == roleHost && m.SenderID != "" {
+				asked.Name = s.nameOf(ch.ID, m.SenderID)
+			}
+			if current.For == nil {
+				current.For = &asked
+			}
+			mixed = mixed || current.For.ID != asked.ID || current.For.Owner != asked.Owner || asked.ID == ""
+			if who := asked.Name + " (" + c.Service + " " + m.SenderID + ")"; !asked.Owner && asked.ID != "" && !slices.Contains(current.By, who) {
 				current.By = append(current.By, who)
 			}
-			if current.ReplyTo == "" {
+			if current.ReplyTo == "" && m.Role != roleHost {
 				current.ReplyTo = m.External
 			}
 		default:
@@ -159,7 +182,18 @@ func (s *Service) begin(ch Channel) (bool, error) {
 		batch = append(batch, m)
 	}
 	slices.Reverse(batch)
-	if ch.reset {
+	if mixed {
+		current.For = nil
+	}
+	reach, err := s.reach(ch)
+	if err != nil {
+		return true, err
+	}
+	before, err := s.store.cursor(ch.ConnectionID, reachKey(ch.ID))
+	if err != nil {
+		return true, err
+	}
+	if ch.reset || reach != before { // What the agent has read stays in its session.
 		ch.session = nil
 	}
 	if ch.session == nil {
@@ -180,6 +214,11 @@ func (s *Service) begin(ch Channel) (bool, error) {
 		c.run, c.session = current, &ref
 		if c.reset == ch.reset {
 			c.reset = false
+		}
+		if reach != before {
+			if _, err := tx.Exec("INSERT INTO cursors VALUES(?,?,?) ON CONFLICT(connection,key) DO UPDATE SET value=excluded.value", ch.ConnectionID, reachKey(ch.ID), reach); err != nil {
+				return err
+			}
 		}
 		for _, m := range append(batch, skipped...) {
 			if _, err := tx.Exec("UPDATE messages SET known=1 WHERE seq=?", m.Seq); err != nil {
@@ -238,6 +277,8 @@ func observation(m Message, thread string) enginebridge.Observation {
 		author.Kind = "bot"
 	case roleSelf:
 		author = enginebridge.Author{Kind: "assistant", Label: "You (Kami)", Role: roleSelf}
+	case roleHost:
+		author = enginebridge.Author{Kind: "user", Label: "Kami", Role: roleHost}
 	}
 	o := enginebridge.Observation{SourceRef: "message " + strconv.FormatInt(m.Seq, 10), At: m.At.Format(time.RFC3339), Author: author, Content: []enginebridge.ContentBlock{}}
 	text := m.Text
@@ -550,9 +591,15 @@ func (s *Service) answer(ctx context.Context, ch Channel, in Incoming, owner boo
 			return false, err
 		}
 	}
+	if asked != nil && asked.Request != nil {
+		if in.Choice == nil {
+			return false, nil // An ordinary message. Only the button counts.
+		}
+		return true, s.press(ch, in, *asked.Request)
+	}
 	if asked == nil && in.Choice == nil && ch.Kind == private && in.Text != "" {
 		// An open question in a private chat takes the next message.
-		err := s.store.db.QueryRow("SELECT external FROM messages WHERE channel=? AND asks!='' ORDER BY seq DESC LIMIT 1", ch.ID).Scan(&external)
+		err := s.store.db.QueryRow("SELECT external FROM messages WHERE channel=? AND asks!='' AND json_extract(asks,'$.request') IS NULL ORDER BY seq DESC LIMIT 1", ch.ID).Scan(&external)
 		if errors.Is(err, sql.ErrNoRows) {
 			return false, nil
 		}

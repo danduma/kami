@@ -14,7 +14,12 @@ func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+Path, func(w http.ResponseWriter, _ *http.Request) {
 		view, err := s.Overview()
-		respond(w, 200, map[string]any{"services": Services(), "connections": view.Connections, "channels": view.Channels, "business": s.Business()}, err)
+		rules, failed := s.Rules()
+		respond(w, 200, map[string]any{"services": Services(), "connections": view.Connections, "channels": view.Channels, "business": s.Business(), "rules": rules}, errors.Join(err, failed))
+	})
+	mux.HandleFunc("DELETE "+Path+"/rules/{id}", func(w http.ResponseWriter, r *http.Request) {
+		_, err := s.EndRule(r.PathValue("id"))
+		respond(w, 204, nil, err)
 	})
 	mux.HandleFunc("POST "+Path+"/connections", func(w http.ResponseWriter, r *http.Request) {
 		var in ConnectionInput

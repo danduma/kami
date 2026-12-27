@@ -11,6 +11,8 @@
 //   - The owner answers through Handler, or AnswerTyped when that is switched on.
 //     Only the owner's own client may reach these two and SetTypedYes. Never offer
 //     them to agents, plugins, channels or app pages.
+//   - Where a rule of the owner lets somebody else decide, AnswerByPerson records it.
+//     Only the code that has checked who pressed the button may call it.
 //   - Stopping a task, deleting a chat and switching a connection back to "Only
 //     read" call Withdraw.
 package approvals
@@ -48,6 +50,7 @@ const (
 // What answered a request.
 const (
 	ByButton     = "button"
+	ByPerson     = "person" // the one in Shared, by a button in a chat service
 	ByTyping     = "typed"
 	ByWithdrawal = "withdrawn"
 )
@@ -76,6 +79,37 @@ type Origin struct {
 	// Duties are all duties behind this work, with their notes' paths. Duty is the one
 	// that the owner is told of.
 	Duties []string `json:"-"`
+	// Shared is set when the change was asked for in a chat with other people.
+	Shared *Shared `json:"shared,omitempty"`
+}
+
+// Shared says who asked for a change, and in which chat. The outcome goes there.
+type Shared struct {
+	Channel string `json:"channel"`
+	Place   string `json:"place"` // the name of the chat
+	Thread  string `json:"thread,omitempty"`
+	// Sender is the person's account on the chat service, and Person their name.
+	Sender string `json:"sender"`
+	Person string `json:"person"`
+	Owner  bool   `json:"owner,omitempty"`
+	// OwnerDecides says that the person may not allow it themselves.
+	OwnerDecides bool `json:"ownerDecides,omitempty"`
+}
+
+// WaitText says for whom a change of this origin waits.
+func (o Origin) WaitText() string {
+	if o.Shared == nil || o.Shared.OwnerDecides {
+		return WaitText
+	}
+	return "Waiting for " + o.Shared.Person + ", who was sent a button to allow it; the outcome will arrive as a message"
+}
+
+// For names the person of a shared chat in the title of a request.
+func (o Origin) For() string {
+	if o.Shared == nil || o.Shared.Owner {
+		return ""
+	}
+	return " for " + o.Shared.Person
 }
 
 // Card is one version of what the owner is asked.
@@ -143,6 +177,7 @@ type Service struct {
 	actions map[string]Action
 	edits   map[string]Edit
 	private map[string]bool
+	check   func(Request) error
 	started bool
 	closed  bool
 	work    sync.WaitGroup
@@ -193,6 +228,31 @@ func (s *Service) RegisterPrivate(kind string, action Action) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.private[kind] = true
+}
+
+// CheckPerson names what looks again, just before a change that a person allowed,
+// whether they still may. Do this before Start.
+func (s *Service) CheckPerson(check func(Request) error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.check = check
+}
+
+func (s *Service) stillAllowed(r Request) error {
+	s.mu.Lock()
+	check := s.check
+	s.mu.Unlock()
+	if r.AnsweredBy != ByPerson {
+		return nil
+	}
+	err := errors.New("nobody can tell whether this person may still allow it")
+	if check != nil {
+		err = check(r)
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrNotMade, err)
+	}
+	return nil
 }
 
 func (s *Service) isPrivate(kind string) bool {
@@ -306,6 +366,19 @@ func (s *Service) Revise(id, hash string, card Card) (Request, error) {
 // ErrAnswered and ErrChanged it also returns the request as it is now.
 func (s *Service) Answer(id, hash string, allow bool) (Request, error) {
 	return s.answer(id, hash, allow, ByButton)
+}
+
+// AnswerByPerson is Answer for the person in Shared. The caller has checked that this
+// person pressed the button and that a rule of the owner lets them decide.
+func (s *Service) AnswerByPerson(id, hash string, allow bool) (Request, error) {
+	r, err := s.Get(id)
+	if err != nil {
+		return r, err
+	}
+	if r.Shared == nil || r.Shared.OwnerDecides {
+		return r, fmt.Errorf("%w: only the owner decides on this", ErrInvalid)
+	}
+	return s.answer(id, hash, allow, ByPerson)
 }
 
 func (s *Service) answer(id, hash string, allow bool, by string) (Request, error) {
@@ -450,7 +523,9 @@ func (s *Service) carryOut(id string) {
 	}
 	outcome, err := "", fmt.Errorf("%w: this part of Kami is no longer there", ErrNotMade)
 	if action := s.action(r.Kind); action != nil {
-		outcome, err = action(s.ctx, r)
+		if err = s.stillAllowed(r); err == nil {
+			outcome, err = action(s.ctx, r)
+		}
 	}
 	r.State, r.Outcome, r.FinishedAt, r.Payload = Done, outcome, clock.Now().UnixMilli(), nil
 	if err != nil {
@@ -494,7 +569,8 @@ func (s *Service) report() {
 
 // AnswerTyped allows the only request waiting in a chat when the owner typed just
 // "yes" after it appeared, and the owner has switched this on. It reports whether
-// that happened; if not, the text is an ordinary message.
+// that happened; if not, the text is an ordinary message. Requests from chats with
+// other people do not count, because the owner was not talking about them here.
 //
 // The caller passes only what the owner typed in a Kami app, with the time the Host
 // received it: nothing from channels, and nothing an agent wrote.
@@ -505,7 +581,7 @@ func (s *Service) AnswerTyped(chat, text string, at time.Time) (Request, bool, e
 	if on, err := s.TypedYes(); err != nil || !on {
 		return Request{}, false, err
 	}
-	list, err := s.list("state=? AND chat=?", Waiting, chat)
+	list, err := s.list("state=? AND chat=? AND id NOT IN (SELECT request FROM shared)", Waiting, chat)
 	if err != nil || len(list) != 1 || at.UnixMilli() < list[0].ShownAt {
 		return Request{}, false, err
 	}

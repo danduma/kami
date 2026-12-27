@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS messages(seq INTEGER PRIMARY KEY AUTOINCREMENT, id TE
  addressed INTEGER NOT NULL, known INTEGER NOT NULL DEFAULT 0, asks TEXT NOT NULL DEFAULT '', UNIQUE(channel, external));
 CREATE INDEX IF NOT EXISTS messages_channel ON messages(channel, seq);
 CREATE TABLE IF NOT EXISTS outbox(seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, connection TEXT NOT NULL, channel TEXT NOT NULL, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS rules(id TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS passed(id TEXT PRIMARY KEY, data TEXT NOT NULL);
 `
 
 type store struct{ db *sql.DB }
@@ -206,7 +208,8 @@ func (s *store) updateChannel(id string, fn func(*sql.Tx, *Channel) error) (Chan
 
 func (s *store) deleteChannel(id string) error {
 	return s.tx(func(tx *sql.Tx) error {
-		for _, statement := range []string{"DELETE FROM messages WHERE channel=?", "DELETE FROM outbox WHERE channel=?", "DELETE FROM channels WHERE id=?"} {
+		for _, statement := range []string{"DELETE FROM messages WHERE channel=?", "DELETE FROM outbox WHERE channel=?", "DELETE FROM channels WHERE id=?",
+			"DELETE FROM passed WHERE ? IN (json_extract(data,'$.from'), json_extract(data,'$.to'))"} {
 			if _, err := tx.Exec(statement, id); err != nil {
 				return err
 			}
