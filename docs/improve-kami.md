@@ -1,10 +1,15 @@
 # Improve Kami
 
-The mobile conversation menu opens a feedback form. Send posts the visible
+Use **Give feedback** on a reply to teach Kami which messages are useful,
+how to respond and when to reach out. Review ratings under **Proactive
+assistance** and edit learned preferences in **Memory**.
+
+Use **Improve Kami** in the mobile conversation menu to propose a product
+change, such as a new widget, a clearer menu or a missing integration. Send posts the visible
 request and the owner's note as a normal message in the current chat. The
 assistant can use the conversation to diagnose the issue and suggest a fix.
 Android uses the same background reply notifications as other messages.
-The request to wait for approval is an instruction to the assistant. The
+The requests to keep this out of personal memory and wait for approval are instructions to the assistant. The
 chat retains its existing permissions.
 
 ## Proposed first coding pilot

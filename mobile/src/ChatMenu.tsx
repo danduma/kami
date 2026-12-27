@@ -53,10 +53,10 @@ export function ImproveKami({ close, send, sending, notice }: {
  const { t } = useLocale()
  const [note, write] = useState('')
  const title = t('Improve Kami')
- const request = t('Review this chat and propose a fix here. Wait for my approval before making changes.')
+ const request = t('Propose an app change in this chat. Keep it out of personal memory and wait for approval before making changes.')
  return <Sheet title={title} onClose={close}>{afterClose => <SheetScroll>
   <Hint>{request}</Hint>
-  <Field label={t('What should Kami do here?')} multiline autoFocus editable={!sending} value={note} onChangeText={write} />
+  <Field label={t('What would you change in the Kami app?')} multiline autoFocus editable={!sending} value={note} onChangeText={write} />
   {!!notice && <Hint error>{t(notice)}</Hint>}
   <Button primary label={t('Send')} busy={sending} disabled={!note.trim()} onPress={async () => {
    if (await send([title, request, note.trim()].join('\n\n'))) afterClose(() => {})
