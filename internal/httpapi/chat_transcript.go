@@ -22,6 +22,7 @@ import (
 	"kami/harness/session"
 	"kami/internal/apps"
 	"kami/internal/cards"
+	"kami/internal/documents"
 	"kami/internal/hostruntime"
 	"kami/thirdparty/llm"
 )
@@ -49,6 +50,7 @@ type chatFile struct {
 	Source       string `json:"source"`
 	AttachmentID string `json:"attachmentId,omitempty"`
 	Path         string `json:"path,omitempty"`
+	Document     string `json:"document,omitempty"` // Its id in /v1/documents.
 }
 
 type chatApp struct {
@@ -214,7 +216,7 @@ func publicChatEvent(event sessionformat.Event) (sessionformat.Event, bool) {
 			message.Blocks = append(message.Blocks, chatBlock{
 				ID:   fmt.Sprintf("file/%d/%x", row.Turn, sha256.Sum256([]byte(path))),
 				Type: "file", Name: filepath.Base(path), Description: file.Description,
-				File: &chatFile{Source: "presented", Path: path},
+				File: &chatFile{Source: "presented", Path: path, Document: documents.ID(path)},
 			})
 		}
 		if len(message.Blocks) == 0 {

@@ -9,10 +9,11 @@ import { splitReplies } from './replies.ts'
 import { mergeMarks, type ChatMarks, type MessageQuote } from './marks.ts'
 
 export type AttachmentRef = { attachmentId: string; name?: string; mediaType?: string; width?: number; height?: number }
-export type FileRef = { source: 'attachment'; attachmentId: string } | { source: 'presented'; path: string }
+export type FileRef = { source: 'attachment'; attachmentId: string } | { source: 'presented'; path: string; document?: string }
 type ImageBlock = { id: string; type: 'image'; attachment: AttachmentRef }
+export type Play = 'part' | 'whole'
 export type Block =
-  | { id: string; type: 'text'; text: string }
+  | { id: string; type: 'text'; text: string; /** Comes in while the chat is open, and whether all of it is there. Only `TextPlayback` sets it. */ play?: Play }
   | ImageBlock
   | { id: string; type: 'file'; name?: string; description?: string; file: FileRef }
   | { id: string; type: 'tool'; name: string; callId: string }

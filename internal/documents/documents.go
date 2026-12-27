@@ -10,12 +10,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"kami/harness/clock"
 	sessionformat "kami/harness/session"
@@ -27,7 +29,14 @@ import (
 // maxDocuments bounds the list. The oldest leave it first; their files stay.
 const maxDocuments = 5000
 
-var ErrNotFound = errors.New("not_found")
+// MaxText is the size of the largest text that can be written in.
+const MaxText = 2 << 20
+
+var (
+	ErrNotFound    = errors.New("not_found")
+	ErrChanged     = errors.New("document_changed")
+	ErrNotEditable = errors.New("document_not_editable")
+)
 
 type record struct {
 	ID          string `json:"id"`
@@ -78,9 +87,10 @@ type Connected interface {
 }
 
 type Store struct {
-	mu    sync.Mutex
-	path  string
-	state state
+	mu      sync.Mutex
+	path    string
+	state   state
+	writing sync.Mutex
 }
 
 func Open(path string) (*Store, error) {
@@ -96,6 +106,12 @@ func Open(path string) (*Store, error) {
 		return nil, fmt.Errorf("read the documents: %w", err)
 	}
 	return s, nil
+}
+
+// ID is that of the document at this full path.
+func ID(path string) string {
+	digest := sha256.Sum256([]byte(path))
+	return hex.EncodeToString(digest[:16])
 }
 
 // Delivery is one time that files were handed over.
@@ -133,8 +149,7 @@ func (s *Store) add(collected bool, deliveries []Delivery) error {
 			if err != nil {
 				continue
 			}
-			digest := sha256.Sum256([]byte(path))
-			row := record{ID: hex.EncodeToString(digest[:16]), Folder: folder, Path: relative, Chat: delivery.Chat,
+			row := record{ID: ID(path), Folder: folder, Path: relative, Chat: delivery.Chat,
 				Description: strings.TrimSpace(file.Description), At: cmp.Or(delivery.At, clock.Now().UnixMilli())}
 			if i, known := at[row.ID]; !known {
 				at[row.ID] = len(next.Documents)
@@ -182,16 +197,76 @@ func (s *Store) Recent() []Document {
 	return recent
 }
 
-func (s *Store) open(id string) (*os.File, os.FileInfo, error) {
+func (s *Store) find(id string) (record, error) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	at := slices.IndexFunc(s.state.Documents, func(row record) bool { return row.ID == id })
-	var row record
-	if at >= 0 {
-		row = s.state.Documents[at]
-	}
-	s.mu.Unlock()
 	if at < 0 {
-		return nil, nil, ErrNotFound
+		return record{}, ErrNotFound
+	}
+	return s.state.Documents[at], nil
+}
+
+func (s *Store) open(id string) (*os.File, os.FileInfo, error) {
+	row, err := s.find(id)
+	if err != nil {
+		return nil, nil, err
 	}
 	return agentfs.OpenPresented(row.Folder, row.Path)
+}
+
+// Editable tells whether the owner can write in a file of this name.
+func Editable(name string) bool {
+	extension := strings.ToLower(filepath.Ext(name))
+	return extension == ".md" || extension == ".markdown"
+}
+
+// read returns a text that can be written in, and its version.
+func (s *Store) read(id string) ([]byte, string, error) {
+	file, info, err := s.open(id)
+	if err != nil {
+		return nil, "", err
+	}
+	defer file.Close()
+	if !Editable(info.Name()) || info.Size() > MaxText {
+		return nil, "", ErrNotEditable
+	}
+	data, err := io.ReadAll(io.LimitReader(file, MaxText+1))
+	if err == nil && !utf8.Valid(data) {
+		err = ErrNotEditable
+	}
+	return data, version(data), err
+}
+
+func version(data []byte) string {
+	digest := sha256.Sum256(data)
+	return hex.EncodeToString(digest[:16])
+}
+
+// Write puts what the owner wrote into the file, if that still is what they began
+// with: an agent can have changed it meanwhile. It returns the new version.
+func (s *Store) Write(id, began string, data []byte) (string, error) {
+	if len(data) > MaxText || !utf8.Valid(data) {
+		return "", ErrNotEditable
+	}
+	s.writing.Lock()
+	defer s.writing.Unlock()
+	_, current, err := s.read(id)
+	if err != nil {
+		return "", err
+	}
+	if current == version(data) {
+		return current, nil // An answer got lost, and the client sends it again.
+	}
+	if current != began {
+		return "", ErrChanged
+	}
+	row, err := s.find(id)
+	if err != nil {
+		return "", err
+	}
+	if err := agentfs.ReplacePresented(row.Folder, row.Path, data); err != nil {
+		return "", err
+	}
+	return version(data), nil
 }

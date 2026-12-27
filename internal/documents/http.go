@@ -3,9 +3,11 @@ package documents
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"mime"
 	"net/http"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,6 +32,11 @@ func reply(w http.ResponseWriter, code int, value any) {
 }
 
 func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	id, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, Path+"/"), "/")
+	if rest == "text" {
+		h.text(w, r, id)
+		return
+	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		reply(w, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
 		return
@@ -38,7 +45,6 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.list(w, r)
 		return
 	}
-	id, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, Path+"/"), "/")
 	if rest != "content" {
 		http.NotFound(w, r)
 		return
@@ -54,6 +60,52 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+}
+
+// text reads and writes a document that is a text. The version tells whether somebody
+// else changed it.
+func (h Handler) text(w http.ResponseWriter, r *http.Request, id string) {
+	var result struct {
+		Version string  `json:"version"`
+		Text    *string `json:"text,omitempty"`
+	}
+	var err error
+	switch r.Method {
+	case http.MethodGet:
+		var data []byte
+		if data, result.Version, err = h.Store.read(id); err == nil && result.Version != r.URL.Query().Get("known") {
+			text := string(data)
+			result.Text = &text
+		}
+	case http.MethodPut:
+		var input struct {
+			Version string `json:"version"`
+			Text    string `json:"text"`
+		}
+		// JSON writes some characters as six.
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 6*MaxText+1024)).Decode(&input) != nil {
+			reply(w, http.StatusBadRequest, map[string]string{"error": "invalid_document"})
+			return
+		}
+		result.Version, err = h.Store.Write(id, input.Version, []byte(input.Text))
+	default:
+		reply(w, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
+		return
+	}
+	switch {
+	case err == nil:
+		w.Header().Set("Cache-Control", "private, no-store")
+		reply(w, http.StatusOK, result)
+	case errors.Is(err, ErrNotFound), errors.Is(err, os.ErrNotExist):
+		reply(w, http.StatusNotFound, map[string]string{"error": ErrNotFound.Error()})
+	case errors.Is(err, ErrChanged):
+		reply(w, http.StatusConflict, map[string]string{"error": ErrChanged.Error()})
+	case errors.Is(err, ErrNotEditable):
+		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": ErrNotEditable.Error()})
+	default:
+		slog.Error("open a document", "error", err)
+		reply(w, http.StatusInternalServerError, map[string]string{"error": "document_unavailable"})
+	}
 }
 
 func (h Handler) list(w http.ResponseWriter, r *http.Request) {

@@ -1,6 +1,7 @@
 package agentfs
 
 import (
+	"crypto/rand"
 	"errors"
 	"os"
 	"path/filepath"
@@ -43,4 +44,41 @@ func OpenPresented(workspace, rel string) (*os.File, os.FileInfo, error) {
 		return nil, nil, err
 	}
 	return file, info, nil
+}
+
+// ReplacePresented writes a presented file anew, in one step and with the rights and the
+// owner that it had, so that whoever made it can go on with it.
+func ReplacePresented(workspace, rel string, data []byte) error {
+	old, info, err := OpenPresented(workspace, rel)
+	if err != nil {
+		return err
+	}
+	old.Close()
+	root, err := os.OpenRoot(workspace)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	next := filepath.Join(filepath.Dir(rel), ".kami-"+rand.Text())
+	file, err := root.OpenFile(next, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0600)
+	if err != nil {
+		return err
+	}
+	_, err = file.Write(data)
+	if owner, ok := info.Sys().(*syscall.Stat_t); ok && err == nil && os.Geteuid() == 0 {
+		err = file.Chown(int(owner.Uid), int(owner.Gid))
+	}
+	if err == nil {
+		err = file.Chmod(info.Mode().Perm())
+	}
+	if err == nil {
+		err = file.Sync()
+	}
+	if err = errors.Join(err, file.Close()); err == nil {
+		err = root.Rename(next, rel)
+	}
+	if err != nil {
+		_ = root.Remove(next)
+	}
+	return err
 }

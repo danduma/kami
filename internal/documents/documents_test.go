@@ -182,3 +182,78 @@ func TestConnectedFilesStandAmongTheDocuments(t *testing.T) {
 		t.Errorf("looked for %d chats, want 2", placed)
 	}
 }
+
+// The owner writes in a document while an agent can change it too. Neither loses anything.
+func TestTheOwnerWritesInADocument(t *testing.T) {
+	folder := t.TempDir()
+	s, err := Open(filepath.Join(t.TempDir(), "documents.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(folder, "plan.md")
+	write(t, path, "# Plan\n", 1)
+	if err := os.Chmod(path, 0640); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(folder, "table.xlsx"), "PK", 1)
+	write(t, filepath.Join(folder, "old.md"), "caf\xe9", 1)
+	if err := s.Add(Delivery{Folder: folder, Files: files("plan.md", "table.xlsx", "old.md")}); err != nil {
+		t.Fatal(err)
+	}
+	type answer struct {
+		Version string
+		Text    *string
+		Error   string
+	}
+	call := func(method, id, query, body string, code int) (out answer) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		Handler{Store: s}.ServeHTTP(w, httptest.NewRequest(method, Path+"/"+id+"/text"+query, strings.NewReader(body)))
+		if w.Code != code {
+			t.Fatalf("%s %s: %d %s, want %d", method, id, w.Code, w.Body, code)
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	put := func(version, text string) string {
+		data, _ := json.Marshal(map[string]string{"version": version, "text": text})
+		return string(data)
+	}
+	id := ID(path)
+	first := call("GET", id, "", "", 200)
+	if first.Text == nil || *first.Text != "# Plan\n" {
+		t.Fatalf("%+v", first)
+	}
+	if same := call("GET", id, "?known="+first.Version, "", 200); same.Text != nil {
+		t.Fatal("sent a text that the client has")
+	}
+	second := call("PUT", id, "", put(first.Version, "# My plan\n"), 200)
+	if again := call("PUT", id, "", put(first.Version, "# My plan\n"), 200); again.Version != second.Version {
+		t.Fatal("the same text twice is no conflict")
+	}
+	if err := os.WriteFile(path, []byte("# Kami's plan\n"), 0640); err != nil {
+		t.Fatal(err)
+	}
+	if refused := call("PUT", id, "", put(second.Version, "# Mine\n"), 409); refused.Error != "document_changed" {
+		t.Fatalf("%+v", refused)
+	}
+	data, err := os.ReadFile(path)
+	info, _ := os.Stat(path)
+	if err != nil || string(data) != "# Kami's plan\n" || info.Mode().Perm() != 0640 {
+		t.Fatalf("%q %v %v", data, info.Mode(), err)
+	}
+	if left, _ := os.ReadDir(folder); len(left) != 3 {
+		t.Fatalf("left files behind: %v", left)
+	}
+	call("GET", ID(filepath.Join(folder, "table.xlsx")), "", "", 422)
+	call("GET", ID(filepath.Join(folder, "old.md")), "", "", 422)
+	call("PUT", ID(filepath.Join(folder, "table.xlsx")), "", put("", "x"), 422)
+	call("GET", "unknown", "", "", 404)
+	call("PUT", id, "", "{", 400)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	call("PUT", id, "", put(second.Version, "x"), 404)
+}
