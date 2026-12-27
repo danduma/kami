@@ -1,11 +1,17 @@
-# Connections
+# Connectors
 
-Connections give Kami access to your accounts on other services. Add them under
-**Settings → Accounts → Connections**. Kami keeps a searchable copy of what you choose, and
+Connectors give Kami access to your accounts on other services. They are all under
+**Settings → Accounts → Connectors**. Search there for a service, or look through the list.
+Beside each name you see where it comes from:
+
+- **Built in**: it is part of Kami. Press **Set up**. This page is about these.
+- **Plugin by** someone: press **Install** first. [More about plugins](manual/plugins.md#plugins)
+
+Kami keeps a searchable copy of what you choose, and
 can use the service's API within the access you set. IMAP and POP3 mail can only be
 read.
 
-![The Connections page with Google and Stripe connected](manual/images/connections.png)
+![The Connectors page with Google and Stripe connected](manual/images/connections.png)
 
 ## Services
 
@@ -120,7 +126,7 @@ asks you to allow changes, and Kami still asks before what can't be undone.
 
 For Google and Microsoft 365 you tick what Kami may use: mail, calendar, files. Kami asks the
 service only for those. A Connect card ticks what the task needs, and you can tick
-more. Under **Settings → Accounts → Connections** you can change this at any time:
+more. Under **Settings → Accounts → Connectors** you can change this at any time:
 
 - **Add a part**: tick it and press **Allow**. Kami keeps using the others until you have signed in.
 - **Remove a part**: untick it. Kami stops using it at once and deletes its searchable

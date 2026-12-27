@@ -18,7 +18,7 @@ Kami makes and changes real files. Ask for "a one-page brief as a Word document"
 
 Kami can make and change pictures. For this it needs one of two things:
 
-- the **Gemini API CLI** plugin with a key from Google, from **Settings → Accounts → Plugins**. [Set it up](../plugin-account-setup.md#gemini-api-cli)
+- the **Gemini API CLI** plugin with a key from Google, from **Settings → Accounts → Connectors**. [Set it up](../plugin-account-setup.md#gemini-api-cli)
 - a Codex sign-in on your computer, through a small helper program. [Set it up](../providers.md#with-the-codex-cli)
 
 Describe what you want, and attach pictures that it should start from.

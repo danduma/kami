@@ -8,7 +8,7 @@ import { initial } from '../../frontend/src/layout/initial'
 import { languages, useLocale } from './locale'
 import { useEffect, useMemo, useState, type RefObject } from 'react'
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native'
-import { AudioLines, Bot, Briefcase, ArrowLeft, Brain, Camera, ChevronRight, Images, Image as Drawing, Languages, Layers2, LogOut, MessagesSquare, MonitorSmartphone, Moon, Pencil, Plug, Power, Puzzle, Search, Server, Sparkles, SquareTerminal, UserRoundPen } from 'lucide-react-native'
+import { AudioLines, Bot, Briefcase, ArrowLeft, Brain, Camera, ChevronRight, Images, Image as Drawing, Languages, Layers2, LogOut, MessagesSquare, MonitorSmartphone, Moon, Pencil, Plug, Power, Search, Server, Sparkles, SquareTerminal, UserRoundPen } from 'lucide-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { TranscriptCache } from '../../frontend/src/chat/transcriptCache'
 import { Devices } from './Devices'
@@ -17,7 +17,6 @@ import { Connections } from './connections/Connections'
 import { Agents, type AgentsFocus } from './agents/Agents'
 import { Bell } from './agents/Bell'
 import { AccountButton } from './Accounts'
-import { Plugins } from './extensions/Plugins'
 import { SpeechSettings } from './SpeechSettings'
 import { Proactive } from './Proactive'
 import { Controller, problem, type ModelSettings, type ProviderPage, type ProviderSettings } from './api'
@@ -32,36 +31,26 @@ const providerLabels = { 'web-search': '网页搜索', 'image-generation': '图�
 const themes = { system: 'System', light: 'Light', dark: 'Dark' } as const
 export type Section = 'models' | ProviderPage | 'proactive' | 'connections' | 'agents' | 'channels' | 'speech'
 
-export type MePage = 'settings' | 'plugins' | 'devices'
-export type LeaveGuard = (proceed: () => void) => void
+export type MePage = 'settings' | 'devices'
 /** The same five groups as on the Web. */
 const groups = [
   { title: 'Assistant', items: [['companion', 'Name and look', Bot], ['personality', 'Personality', UserRoundPen], ['proactive', 'Proactive assistance', Sparkles]] },
   { title: 'Memory', items: [['memory', 'Memory', Brain]] },
-  { title: 'Accounts', items: [['connections', 'Connections', Plug], ['channels', 'Channels', MessagesSquare], ['plugins', 'Plugins', Puzzle]] },
+  { title: 'Accounts', items: [['connections', 'Connectors', Plug], ['channels', 'Channels', MessagesSquare]] },
   { title: 'AI', items: [['models', '模型', Layers2], ['agents', 'Agents', SquareTerminal], ['web-search', '网页搜索', Search], ['image-generation', '图片生成', Drawing], ['speech', 'Speech', AudioLines]] },
   { title: 'General', items: [['language', '语言', Languages], ['appearance', 'Appearance', Moon], ['devices', '设备', MonitorSmartphone], ['kind', 'Personal or business', Briefcase], ['server', '服务器地址', Server]] },
 ] as const
 
-export function Me({ agentsFocus, api, cache, active, page, onPageChange, section, open, close, signOut, onStopped, bottomInset, openChat, returnToChat, leaveGuard, meetKami, showMemory }: {
+export function Me({ agentsFocus, api, cache, active, page, onPageChange, section, open, close, signOut, onStopped, bottomInset, openChat, returnToChat, meetKami, showMemory }: {
   agentsFocus?: AgentsFocus
   meetKami: () => void; showMemory: () => void
   api: Controller; cache: TranscriptCache; active: boolean; page: MePage; onPageChange: (page: MePage) => void
   section: Section | null; open: (section: Section) => void; close: () => void; signOut: () => void; onStopped: () => void
-  bottomInset: number; openChat: (id: string) => void; returnToChat?: () => void; leaveGuard: RefObject<LeaveGuard | undefined>
+  bottomInset: number; openChat: (id: string) => void; returnToChat?: () => void
 }) {
   const { t } = useLocale(), inset = useSafeAreaInsets(), account = api.profile.account
   const [avatar, setAvatar] = useState<string | undefined>(() => getAvatar(account))
   const [avatarMenu, setAvatarMenu] = useState(false), [avatarError, setAvatarError] = useState('')
-  const [dirty, setDirty] = useState(false), [pluginKey, setPluginKey] = useState(0)
-  function leave(proceed: () => void) {
-    if (!dirty) { proceed(); return }
-    Alert.alert(t('放弃未保存的修改？'), undefined, [
-      { text: t('取消'), style: 'cancel' },
-      { text: t('放弃修改'), style: 'destructive', onPress: () => { setDirty(false); setPluginKey(value => value + 1); proceed() } },
-    ])
-  }
-  useEffect(() => { leaveGuard.current = leave; return () => { leaveGuard.current = undefined } }, [dirty])
   async function changeAvatar(camera: boolean) {
     setAvatarError('')
     try { const uri = await pickAvatar(account, camera); if (uri) setAvatar(uri) }
@@ -78,11 +67,10 @@ export function Me({ agentsFocus, api, cache, active, page, onPageChange, sectio
     {!!avatarError && <Hint error>{t(avatarError)}</Hint>}
   </View>
   const chrome = { header, bottomInset }
-  const show = (next: MePage) => leave(() => { close(); onPageChange(next) })
+  const show = (next: MePage) => { close(); onPageChange(next) }
   const inside = { header: <View style={me.back}><IconButton label={t('返回')} onPress={() => show('settings')}><ArrowLeft size={21} color={ink} /></IconButton><Bell /></View>, bottomInset }
   return <View style={{ flex: 1, paddingTop: inset.top, backgroundColor: '#fff' }}>
     <View style={page === 'settings' ? me.page : me.hidden}><Settings agentsFocus={agentsFocus} meetKami={meetKami} showMemory={showMemory} api={api} cache={cache} section={section} open={open} close={close} signOut={signOut} onStopped={onStopped} show={show} chrome={chrome} /></View>
-    <View style={page === 'plugins' ? me.page : me.hidden}><Plugins key={pluginKey} api={api} cache={cache} active={active && page === 'plugins'} embedded {...inside} onDirtyChange={setDirty} onBusyChange={ignoreBusy} onExit={() => show('settings')} /></View>
     <View style={page === 'devices' ? me.page : me.hidden}><Devices api={api} active={active && page === 'devices'} {...inside} /></View>
     {avatarMenu && <Sheet title={t('更换头像')} onClose={() => setAvatarMenu(false)}>{afterClose => <SheetScroll>
       <Button label={t('从图库选择')} onPress={() => afterClose(() => changeAvatar(false))}><Images size={20} color={ink} /></Button>
@@ -90,8 +78,6 @@ export function Me({ agentsFocus, api, cache, active, page, onPageChange, sectio
     </SheetScroll>}</Sheet>}
   </View>
 }
-function ignoreBusy(_busy: boolean) {}
-
 const me = StyleSheet.create({
   page: { flex: 1 }, hidden: { display: 'none' },
   profile: { alignItems: 'center', paddingTop: 29, paddingBottom: 35, paddingHorizontal: 24, gap: 16 },
@@ -143,7 +129,7 @@ function Settings({ agentsFocus, api, cache, section, open, close, signOut, onSt
         <Panel style={{ gap: 0, paddingVertical: 4 }}>
           {group.items.filter(([id]) => (id !== 'image-generation' || imageGenerationSettingsEnabled) && (id !== 'kind' || kind)).map(([id, label, Icon], index) => <Pressable accessibilityRole="button" key={id}
             onPress={() => id === 'kind' ? setKindOpen(true) : id === 'language' ? setLanguageOpen(true) : id === 'companion' ? setChiefOpen(true) : id === 'appearance' ? setAppearanceOpen(true) : id === 'personality' ? setPersonalityOpen(true)
-              : id === 'memory' ? showMemory() : id === 'server' ? setServerOpen(true) : id === 'plugins' || id === 'devices' ? show(id) : open(id)}
+              : id === 'memory' ? showMemory() : id === 'server' ? setServerOpen(true) : id === 'devices' ? show(id) : open(id)}
             style={[s.row, { minHeight: 56, gap: 14 }, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: edge }]}>
             <Icon size={20} color={muted} strokeWidth={1.7} />
             <Text style={[s.body, { flex: id === 'server' ? undefined : 1 }]}>{t(label)}</Text>
@@ -190,7 +176,7 @@ function Settings({ agentsFocus, api, cache, section, open, close, signOut, onSt
     }}><Models api={api} onDirtyChange={setModelDirty} /></Sheet>}
     {section === 'speech' && <Sheet title={t('Speech')} onClose={close}>{afterClose => <SpeechSettings api={api} onSignIn={() => afterClose(() => open('agents'))} />}</Sheet>}
     {section === 'proactive' && <Sheet title={t('Proactive assistance')} onClose={close}>{afterClose => <Proactive api={api} onModels={() => afterClose(() => open('models'))} />}</Sheet>}
-    {section === 'connections' && <Sheet title={t('Connections')} onClose={close}><Connections api={api} cache={cache} /></Sheet>}
+    {section === 'connections' && <Connections api={api} cache={cache} onClose={close} />}
     {section === 'agents' && <Sheet title={t('Agents')} onClose={close}><Agents focus={agentsFocus} /></Sheet>}
     {section === 'channels' && <Sheet title={t('Channels')} onClose={close}><Channels api={api} /></Sheet>}
     {section && section !== 'models' && section !== 'speech' && section !== 'proactive' && section !== 'connections' && section !== 'agents' && section !== 'channels' && (section !== 'image-generation' || imageGenerationSettingsEnabled) && <Sheet title={t(providerLabels[section])} onClose={close}><Providers key={section} api={api} page={section} /></Sheet>}

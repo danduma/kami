@@ -11,9 +11,8 @@ Press your initial and choose **Settings**. There are five groups.
 | | Personality | [How it talks and how often it checks in](make-it-yours.md#personality) |
 | | Proactive assistance | [Work in the background](proactive.md), and your feedback |
 | Memory | Memory | [What Kami knows](memory.md) |
-| Accounts | Connections | [Mail, calendar, files and other services](../connections.md) |
+| Accounts | Connectors | [Mail, calendar, files and other services](../connections.md), and [plugins](plugins.md#plugins) |
 | | Channels | [Telegram, Slack and Discord](../channels.md), and [who may do what](business.md#say-who-may-do-what) |
-| | Plugins | [More abilities](plugins.md#plugins) |
 | AI | Models | [What Kami thinks with](first-steps.md#give-it-a-model) |
 | | Agents | [Who does the bigger work](agents.md) |
 | | Web search | [How it searches](plugins.md#search-the-web) |

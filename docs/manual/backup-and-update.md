@@ -44,4 +44,4 @@ docker compose exec controller controller host delete --env-file /config/deploym
 
 Then open Kami and sign in. The last command replaces only the program. Your data is in the volume and stays. Programs that you installed on Kami's computer outside its data folder have to be installed again.
 
-Coding agents update themselves. Plugins show **Update available** under **Settings → Accounts → Plugins**.
+Coding agents update themselves. Plugins show **Update available** under **Settings → Accounts → Connectors**.

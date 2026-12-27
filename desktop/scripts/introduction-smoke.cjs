@@ -146,7 +146,7 @@ async function run() {
     assert.deepEqual(changes.at(-1), { service: 'imap', method: 'token', values: { host: 'imap.example.com', username: 'me@example.com', password: 'right' } })
     await page.getByRole('button', { name: 'Edit IMAP mail', exact: true }).click(); await page.getByText('Keep searchable', { exact: true }).waitFor()
     assert.equal(await page.getByText('Share with command-line tools').count() + await page.getByLabel('What Kami may do').count(), 0); await shot('mail-connected')
-    await page.getByRole('button', { name: 'Show all connections', exact: true }).click(); await page.getByRole('button', { name: 'Set up Dropbox', exact: true }).waitFor(); assert.equal(new URL(page.url()).search, '')
+    await page.getByRole('button', { name: 'Show all connectors', exact: true }).click(); await page.getByRole('button', { name: 'Set up Dropbox', exact: true }).waitFor(); assert.equal(new URL(page.url()).search, '')
     await page.getByRole('button', { name: 'Back to chats', exact: true }).click(); await actions().waitFor()
 
     await page.reload(); await actions().waitFor(); await page.waitForTimeout(1500); assert.equal(await intro().count(), 0, 'it greets once')

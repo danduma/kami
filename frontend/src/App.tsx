@@ -65,7 +65,6 @@ const ToolProviders = separate(() => import('./settings/ToolProviders').then(mod
 const Connections = separate(() => import('./settings/Connections').then(module => module.Connections))
 const Agents = separate(() => import('./settings/Agents').then(module => module.Agents))
 const Channels = separate(() => import('./settings/Channels').then(module => module.Channels))
-const Plugins = separate(() => import('./extensions/Plugins').then(module => module.Plugins))
 const MemoryPage = separate(() => import('./memory/MemoryPage').then(module => module.MemoryPage))
 const DocumentsView = separate(() => import('./documents/DocumentsView').then(module => module.DocumentsView))
 const Tasks = separate(() => import('./tasks/Tasks').then(module => module.Tasks))
@@ -189,7 +188,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
   const [route, setRoute] = useState(currentRoute)
   const section = route.section
   const settingsTab = route.section === 'settings' ? route.tab : undefined
-  /** The page of the settings on the screen. Memory and the plugins are among them. */
+  /** The page of the settings on the screen. Memory is among them. */
   const settings = settingsPage(route)
   const mailOnly = route.section === 'settings' && Boolean(route.mail)
   const appId = route.section === 'apps' ? route.id : undefined
@@ -209,7 +208,6 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
     if (!chief.introduced) setMeeting(newcomer.starters ? 'first' : 'again')
   }, [newcomer, chief.account, chief.introduced])
   const [outgoing, setOutgoing] = useState<Outgoing>()
-  const [selectedPlugin, setSelectedPlugin] = useState<string>()
   const workspaceOpen = section !== 'chats'
   const [settingsVersion, setSettingsVersion] = useState(0)
   const [hostReady, setHostReady] = useState(false)
@@ -396,21 +394,10 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
   function showRequest(chat: string, id?: string, seq?: number) { setReveal(id ? { chat, id, seq } : undefined); if (chat !== talking && (workspaceOpen || selected !== chat)) choose(chat) }
   function openWaiting({ chat, request, signIn }: WaitingItem) {
     if (!signIn) { showRequest(chat, request); return }
-    if (signIn.kind === 'server') { showPlugins(); return }
     if (signIn.kind === 'agent') setAgentAccount({ id: signIn.id })
-    openTab(signIn.kind === 'agent' ? 'agents' : signIn.kind === 'connection' ? 'connections' : 'models')
+    openTab(signIn.kind === 'agent' ? 'agents' : signIn.kind === 'connection' || signIn.kind === 'server' ? 'connections' : 'models')
   }
   const chatTitle = (id: string) => id === mainSessionId ? chief.called : topics.titleOf(id)
-
-  function showPlugins() {
-    const complete = () => {
-      window.history.pushState({ returnTo: settings ? returnTo() : address() }, '', '/plugins')
-      setRoute({ section: 'plugins' })
-      setDrawerOpen(false)
-    }
-    if (section === 'plugins') { setSelectedPlugin(undefined); setDrawerOpen(false); return }
-    if (settingsNavigationAllowed(complete)) complete()
-  }
 
   function showTasks(topic?: string) {
     const complete = () => {
@@ -495,8 +482,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
   function selectSettings(page: SettingsPage) {
     if (page === settings && !mailOnly) return
     const complete = () => {
-      const next: AppRoute = page === 'memory' || page === 'plugins' ? { section: page } : { section: 'settings', tab: page }
-      setSelectedPlugin(undefined)
+      const next: AppRoute = page === 'memory' ? { section: page } : { section: 'settings', tab: page }
       window.history.replaceState(window.history.state, '', routePath(next))
       setRoute(next)
     }
@@ -504,7 +490,6 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
   }
 
   function closeSettings() {
-    if (section === 'plugins' && selectedPlugin) { setSelectedPlugin(undefined); return }
     const complete = () => {
       const target = returnTo()
       window.history.replaceState(null, '', target)
@@ -629,14 +614,14 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
         : <div key="settings" className={'model-settings-panel page-enter' + (section === 'memory' ? ' memory-settings-panel' : '')}>
           <header className="settings-header">
             <div className="settings-header-actions">
-              <button type="button" className="settings-back" onClick={closeSettings}><ArrowLeft size={17} /> {t(section === 'plugins' && selectedPlugin ? 'Plugins' : parseRoute(returnTo()).section !== 'chats' ? 'Back' : 'Back to chats')}</button>
+              <button type="button" className="settings-back" onClick={closeSettings}><ArrowLeft size={17} /> {t(parseRoute(returnTo()).section !== 'chats' ? 'Back' : 'Back to chats')}</button>
             </div>
-            {!(section === 'plugins' && selectedPlugin) && <h1>{t('Settings')}</h1>}
+            <h1>{t('Settings')}</h1>
           </header>
-          {!(section === 'plugins' && selectedPlugin) && <SettingsNav page={settings} onOpen={selectSettings} />}
+          <SettingsNav page={settings} onOpen={selectSettings} />
           <div className="settings-content">
             <Page name={settingsTab === 'phone' ? 'language' : settings}>{section === 'memory' ? hostReady && <MemoryPage manager={memory} path={route.section === 'memory' ? route.note : undefined} onOpen={showMemory} />
-              : settingsTab === 'models' ? <Models userId={userId} /> : section === 'plugins' ? <Plugins userId={userId} cache={transcriptCache} selected={selectedPlugin} onSelect={setSelectedPlugin} />
+              : settingsTab === 'models' ? <Models userId={userId} />
               : settingsTab === 'personality' ? hostReady && <Personality calls={board.calls} />
               : settingsTab === 'companion' ? <DesignKami t={t} onIntroduction={() => setMeeting('again')} />
               : settingsTab === 'language' || settingsTab === 'phone' ? <General userId={userId} phone={settingsTab === 'phone'} account={{ ready: hostReady, stopping: stoppingHost, error: stopHostError, onSignOut, onStop: () => void exitHost() }} />
@@ -653,10 +638,10 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
         <span>{t('Could not open the Development topic. Try again.')}</span>
         <button type="button" className="text-button" onClick={() => void askForApp(appRequestFailed)}>{t('Retry')}</button>
         <button type="button" className="icon-button" aria-label={t('Dismiss')} title={t('Dismiss')} onClick={() => setAppRequestFailed(undefined)}><X size={16} /></button>
-      </div> : hostReady && ((preparingPlugins && section === 'plugins') || prepareError) && <div className="preparation-banner" role="status">
+      </div> : hostReady && ((preparingPlugins && settingsTab === 'connections') || prepareError) && <div className="preparation-banner" role="status">
         <span>{t(preparingPlugins ? 'Preparing browser and Office capabilities…' : 'Some plugins could not be prepared.')}</span>
         {prepareError && <button className="text-button" onClick={() => void prepare()}>{t('Retry')}</button>}
-        {section !== 'plugins' && <button className="text-button" onClick={showPlugins}>{t('View plugins')}</button>}
+        {settingsTab !== 'connections' && <button className="text-button" onClick={() => openTab('connections')}>{t('View plugins')}</button>}
         {prepareError && <button className="icon-button" aria-label={t('Dismiss')} title={t('Dismiss')} onClick={() => setPrepareError(false)}><X size={16} /></button>}
       </div>}
       {modelRequired && <ModelRequiredDialog onClose={() => setModelRequired(false)} onSettings={() => { setModelRequired(false); showSettings() }} />}

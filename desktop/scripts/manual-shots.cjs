@@ -85,6 +85,10 @@ const parts = [['mail', 'Gmail'], ['calendar', 'Calendar'], ['drive', 'Drive']].
 const service = (id, name, category, about) => ({ id, name, category, about, methods: ['token'], fields: [], sources: [], permissions: [] })
 const connectors = { redirect: 'http://localhost:47215/callback', services: [service('google', 'Google', 'Mail, calendar and files', 'Gmail, Calendar, Drive, Docs, Sheets and Slides'), service('microsoft', 'Microsoft 365', 'Mail, calendar and files', 'Outlook mail and calendar, and OneDrive'), service('imap', 'IMAP mail', 'Mail, calendar and files', 'Incoming mail from any provider that offers IMAP'), service('dropbox', 'Dropbox', 'Files', 'Files and folders'), service('github', 'GitHub', 'Code', 'Repositories, issues and pull requests'), service('notion', 'Notion', 'Notes and documents', 'Pages and databases'), service('stripe', 'Stripe', 'Business', 'Payments and customers')],
   connections: [{ id: 'google', service: 'google', method: 'app', name: 'Google', account: 'maya@example.com', access: 'ask', index: ['mail', 'calendar', 'drive'], shell: false, status: 'connected', permissions: parts, indexed: [{ source: 'mail', items: 4210, at: iso(now) }, { source: 'calendar', items: 318, at: iso(now) }] }, { id: 'stripe', service: 'stripe', method: 'token', name: 'Stripe', account: 'Juniper Bakery', access: 'read', index: [], shell: false, status: 'connected', permissions: [], indexed: [] }] }
+const plugin = (pluginId, name, description, icon) => ({ pluginId, name, package: '@kami/' + pluginId, version: '1.0.0', maintainer: 'Kami', license: 'MIT', icon: '/assets/plugins/' + pluginId + '/' + icon, description: { en: description } })
+const plugins = { catalog: [plugin('x', 'X', 'Read, search and write posts on X.', 'icon.png'), plugin('officecli', 'OfficeCLI', 'Create and change Word, Excel and PowerPoint files.', 'icon.png'), plugin('agent-browser', 'agent-browser', 'Open websites, fill in forms and take pictures of pages.', 'icon.png')],
+  settings: { packages: { '@kami/officecli': { catalogId: 'officecli', version: '1.0.0', enabled: true }, '@kami/agent-browser': { catalogId: 'agent-browser', version: '1.0.0', enabled: true } } },
+  status: { runtime: 'running', packages: ['officecli', 'agent-browser'].map(id => ({ name: '@kami/' + id, version: '1.0.0', present: true })), instances: ['officecli', 'agent-browser'].map(id => ({ id, package: '@kami/' + id, state: 'ready' })) } }
 const channels = { business: true, connections: [], rules: [{ id: 'r1', person: 'Bob', sentence: 'Bob can fully control accounting', members: [{ connection: 's', sender: 'b', name: 'Bob Hughes' }], accounts: [{ id: 'stripe', name: 'Stripe', account: 'Juniper Bakery' }], decides: true }, { id: 'r2', person: 'Maria', sentence: 'Maria can change the calendar until Friday', members: [{ connection: 's', sender: 'm', name: 'Maria' }], accounts: [{ id: 'google', name: 'Google', account: 'maya@example.com' }], decides: false, lastDay: '2027-01-01' }], services: [['telegram', 'Telegram'], ['slack', 'Slack'], ['discord', 'Discord']].map(([id, name]) => ({ id, name, steps: [], tokens: [] })) }
 
 let introduced = true
@@ -112,6 +116,7 @@ function answer(method, url) {
   if (at === '/v1/agents/tasks') return { bootId: 'b', revision: 1, tasks: running }
   if (at === '/v1/connectors') return connectors
   if (at === '/v1/channels') return channels
+  if (at === '/v1/settings/plugins') return plugins
   if (at === '/v1/settings/account') return { kind: 'business' }
   if (at === '/v1/settings/proactive') return { enabled: true, phase: 'waiting', nextRunAt: now + 3_600_000, nextRunPurpose: 'See whether Priya has answered' }
   if (at === '/v1/settings/models') return { endpoints: { one: { name: 'My provider', protocol: 'responses', baseUrl: 'https://api.example.com/v1', models: ['large-model', 'small-model'], hasApiKey: true } }, defaultEndpointId: 'one' }
@@ -128,7 +133,9 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, 'http://localhost')
   if (!url.pathname.startsWith('/v1/')) {
-    const file = path.join(web, path.normalize(url.pathname)), found = path.extname(file) && await fs.readFile(file).catch(() => undefined)
+    // The plugins' own icons are in their repository, which stands beside this one.
+    const icon = /^\/assets\/plugins\/([\w-]+)\/(icon\.\w+)$/.exec(url.pathname)
+    const file = icon ? path.join(root, '../kami-plugins/plugins', icon[1], 'assets', icon[2]) : path.join(web, path.normalize(url.pathname)), found = path.extname(file) && await fs.readFile(file).catch(() => undefined)
     response.setHeader('Content-Type', types[found ? path.extname(file) : '.html'] ?? 'application/octet-stream')
     return response.end(found || await fs.readFile(path.join(web, 'index.html')))
   }

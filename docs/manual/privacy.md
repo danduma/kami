@@ -35,5 +35,5 @@ Enter them only where Kami asks for them in Settings, never in a chat. Kami keep
 | --- | --- |
 | Something Kami knows | Delete the note under [Memory](memory.md), or tell Kami to forget it |
 | A chat | **… → Delete chat** |
-| The copy of an account | Remove it under **Connections**. The account itself stays as it is |
+| The copy of an account | Remove it under **Connectors**. The account itself stays as it is |
 | A bot and its chats | Remove it under **Channels** |

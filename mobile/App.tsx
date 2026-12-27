@@ -46,7 +46,7 @@ import { WorkspaceMenuButton } from './src/WorkspaceMenuButton'
 import { useWorkspaceDrawer } from './src/useWorkspaceDrawer'
 import { KeepSwipeContext, WorkspaceGestureBlockContext } from './src/WorkspaceGestures'
 import { LanguageSheet } from './src/LanguageSheet'
-import { Me, type LeaveGuard, type MePage, type Section } from './src/Me'
+import { Me, type MePage, type Section } from './src/Me'
 import { TranscriptCache } from '../frontend/src/chat/transcriptCache'
 import { HostConnection } from '../frontend/src/chat/hostConnection'
 import { messageText } from '../frontend/src/chat/transcript'
@@ -433,7 +433,6 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
 
   const [mePage, setMePage] = useState<MePage>('settings')
   const [returnToChat, setReturnToChat] = useState(false)
-  const leaveGuard = useRef<LeaveGuard | undefined>(undefined)
   const [keyboard, setKeyboard] = useState(false)
   useEffect(() => {
     const shown = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboard(true))
@@ -458,16 +457,13 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     return () => animation.stop()
   }, [tab, reduced, pagePosition])
 
-  /** Asks first if something on the page is not saved. */
-  function leaveTo(show: () => void) { if (leaveGuard.current) leaveGuard.current(show); else show() }
-  function showChat(id: string) { leaveTo(() => { setSection(null); setTab('chat'); showPane(); setSession(id) }) }
+  function showChat(id: string) { setSection(null); setTab('chat'); showPane(); setSession(id) }
   function showSettings(next: Section, focus?: AgentsFocus) {
-    leaveTo(() => { Keyboard.dismiss(); setTab('me'); setMePage('settings'); setAgentsFocus(focus); setSection(next); setReturnToChat(true) })
+    Keyboard.dismiss(); setTab('me'); setMePage('settings'); setAgentsFocus(focus); setSection(next); setReturnToChat(true)
   }
   function showRequest(chat: string, id?: string, seq?: number) { setReveal(id ? { chat, id, seq } : undefined); showChat(chat) }
   function showSignIn({ kind, id }: Pick<NonNullable<WaitingItem['signIn']>, 'kind' | 'id'>) {
-    if (kind === 'server') openPlugins()
-    else showSettings(kind === 'agent' ? 'agents' : kind === 'connection' ? 'connections' : 'models', kind === 'agent' ? { account: id } : undefined)
+    showSettings(kind === 'agent' ? 'agents' : kind === 'connection' || kind === 'server' ? 'connections' : 'models', kind === 'agent' ? { account: id } : undefined)
   }
   const openWaiting = (item: WaitingItem) => item.signIn ? showSignIn(item.signIn) : showRequest(item.chat, item.request)
   const looking = useRef<() => void>(undefined)
@@ -536,15 +532,11 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   function activate(next: Tab) {
     if (next === tab) return
     Keyboard.dismiss()
-    const change = () => {
-      setSection(null)
-      setTab(next)
-    }
-    if (tab === 'me' && leaveGuard.current) leaveGuard.current(change)
-    else change()
+    setSection(null)
+    setTab(next)
   }
   useEffect(() => {
-    if (tab !== 'me' || mePage === 'plugins') return
+    if (tab !== 'me') return
     const listener = BackHandler.addEventListener('hardwareBackPress', () => { if (mePage === 'settings') activate('chat'); else setMePage('settings'); return true })
     return () => listener.remove()
   }, [tab, mePage])
@@ -557,8 +549,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     const change = () => showPane(id === 'chat' ? {} : id === 'apps' ? { apps: true } : id === 'documents' ? { documents: true } : { board: id })
     setReturnToChat(false)
     if (tab === 'chat') { Keyboard.dismiss(); change(); return }
-    if (leaveGuard.current) leaveGuard.current(() => { setSection(null); setTab('chat'); change() })
-    else { setSection(null); setTab('chat'); change() }
+    setSection(null); setTab('chat'); change()
   }
   function ask(text: string, send = false, chat = api.mainSessionId, others?: string[]) {
     setSession(chat)
@@ -590,7 +581,6 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   const showTasks = (topic?: string) => showPane({ tasks: true, topic })
   function openModelSettings() { activate('me'); setMePage('settings'); setSection('models'); setReturnToChat(true) }
   function openConnections() { activate('me'); setMePage('settings'); setSection('connections'); setReturnToChat(true) }
-  function openPlugins() { activate('me'); setSection(null); setMePage('plugins'); setReturnToChat(true) }
   const bottomInset = keyboard ? Platform.OS === 'ios' ? Math.max(inset.bottom, 8) : 8 : Math.max(inset.bottom, 12) + 76
 
   return <WorkspaceGestureBlockContext.Provider value={blockWorkspaceGestures}><KeepSwipeContext.Provider value={keepSwipe}><AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><BellContext.Provider value={{ api, list: waiting, onOpen: openWaiting, onTask: showRequest, onChat: showChat }}>{meeting && <Introduction close={(prompt, app) => { setMeeting(false); if (prompt) { activate('chat'); if (app) void askForApp(prompt); else ask(prompt) } }} />}{memoryOpen && <MemorySheet manager={memory} close={() => setMemoryOpen(false)} />}<KeyboardAvoidingView {...panHandlers} style={[styles.app, { overflow: 'hidden', backgroundColor: '#fafafa' }]} behavior="padding">
@@ -605,7 +595,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     <View style={{ flex: 1, borderTopLeftRadius: navigationVisible ? 24 : 0, borderBottomLeftRadius: navigationVisible ? 24 : 0, overflow: 'hidden' }}>
     <View collapsable={false} style={styles.pages} accessibilityElementsHidden={navigationVisible} importantForAccessibility={navigationVisible ? 'no-hide-descendants' : 'auto'}>
     <Animated.View style={{ flex: 1, flexDirection: 'row', width: width * 2, transform: [{ translateX: Animated.multiply(pagePosition, -width) }] }}>
-      <View style={{ width, flexShrink: 0 }} pointerEvents={tab === 'chat' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'chat'} importantForAccessibility={tab === 'chat' ? 'auto' : 'no-hide-descendants'}><View style={{ flex: 1, display: page === 'chat' ? 'flex' : 'none' }}><Chat reveal={reveal} revealTaken={revealTaken} headerStart={<Bell chat={session} />} onNewcomer={greet} browserEvents={browserEvents} onOpenApp={openApp} onShow={showRequest} onGoals={topic => showPane({ board: 'goals', topic })} onTasks={showTasks} onNote={showMemory} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} api={api} cache={transcriptCache} id={session ?? ''} active={tab === 'chat' && !appId && !appMarketOpen && !board && !documentsOpen && !navigationVisible && !memoryOpen} bottomInset={bottomInset} openPlugins={openPlugins}
+      <View style={{ width, flexShrink: 0 }} pointerEvents={tab === 'chat' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'chat'} importantForAccessibility={tab === 'chat' ? 'auto' : 'no-hide-descendants'}><View style={{ flex: 1, display: page === 'chat' ? 'flex' : 'none' }}><Chat reveal={reveal} revealTaken={revealTaken} headerStart={<Bell chat={session} />} onNewcomer={greet} browserEvents={browserEvents} onOpenApp={openApp} onShow={showRequest} onGoals={topic => showPane({ board: 'goals', topic })} onTasks={showTasks} onNote={showMemory} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} api={api} cache={transcriptCache} id={session ?? ''} active={tab === 'chat' && !appId && !appMarketOpen && !board && !documentsOpen && !navigationVisible && !memoryOpen} bottomInset={bottomInset}
         preparation={preparation} retryPreparation={() => void prepare()} resolving={session === undefined} lookupError={lookupError} retryLookup={() => setLookupAttempt(value => value + 1)}
         selectSession={setSession} onUnavailable={unavailable} openModelSettings={openModelSettings} openConnections={openConnections} /></View>
         {board && <BoardScreen key={board} api={api} page={board} active={tab === 'chat' && !navigationVisible} topInset={inset.top} bottomInset={bottomInset} ask={(text, send, topic) => ask(text, send, topicChat(topic))} topic={plansTopic} onTopic={setPlansTopic} onTasks={() => showTasks(plansTopic)} />}
@@ -619,7 +609,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
         <OpenApps active={tab === 'chat' && !navigationVisible} selectedId={appId} bottomInset={Math.max(inset.bottom, 8)} onExit={closeApp} onChange={requestAppChange} />
       </View>
       <View style={{ width, flexShrink: 0 }} pointerEvents={tab === 'me' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'me'} importantForAccessibility={tab === 'me' ? 'auto' : 'no-hide-descendants'}><Me agentsFocus={agentsFocus} meetKami={() => setMeeting(true)} showMemory={() => showMemory()} api={api} cache={transcriptCache} active={tab === 'me'} page={mePage} onPageChange={setMePage}
-        section={section} open={next => { setAgentsFocus(undefined); setSection(next) }} close={() => setSection(null)} signOut={signOut} onStopped={onStopped} bottomInset={bottomInset} leaveGuard={leaveGuard}
+        section={section} open={next => { setAgentsFocus(undefined); setSection(next) }} close={() => setSection(null)} signOut={signOut} onStopped={onStopped} bottomInset={bottomInset}
         openChat={id => { showPane(); setSession(id); activate('chat'); setReturnToChat(false) }} returnToChat={returnToChat ? () => { activate('chat'); setReturnToChat(false) } : undefined} /></View>
     </Animated.View>
     </View>

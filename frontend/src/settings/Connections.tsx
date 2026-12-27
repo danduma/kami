@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronDown, ExternalLink, RefreshCw } from 'lucide-react'
+import { Check, ChevronDown, ExternalLink, RefreshCw, Search } from 'lucide-react'
 import { accessLabels, connectionsAPI, methodLabels, type Connection, type ConnectionAccess, type ConnectionField, type ConnectionInput, type ConnectionMethod, type Connections as Data, type ConnectionService } from '../api/connections'
 import { authorizationAPI, mcpAuthorizationAPI } from '../api/extensions'
 import type { TranscriptCache } from '../chat/transcriptCache'
 import { AuthorizationDialog } from '../extensions/Authorizations'
+import { offered } from '../extensions/catalog'
+import { PluginRow, usePlugins } from '../extensions/PluginRow'
+import { ExtensionFeedback } from '../extensions/shared'
 import { Logo } from '../brands/Logo'
 import { authorizationURL, useAuthorization } from '../extensions/useAuthorization'
 import { accountName, permissionHints, toggled } from '../connections/permissions'
 import { permissionText } from '../connections/permissionText'
+import { matches, offers, search } from '../connections/market'
 import { useLocale } from '../locale'
 import { reason } from './reason'
 import './connections.css'
@@ -68,13 +72,15 @@ export function RemoveButton({ busy, warning, onRemove }: { busy: boolean; warni
 /** The services that have a mailbox, under the name people look for. */
 const mailServices: Record<string, string> = { google: 'Gmail', microsoft: 'Outlook', imap: '', pop3: '' }
 
-/** With `mail` only the mailboxes are shown, and `onAll` leads to the rest. */
+/** The page Connectors: everything that connects Kami to something else, built in or a plugin.
+ *  With `mail` only the mailboxes are shown, and `onAll` leads to the rest. */
 export function Connections({ userId, cache, mail = false, onAll }: { userId: string; cache: TranscriptCache; mail?: boolean; onAll?: () => void }) {
-  const { t } = useLocale()
+  const { t, language } = useLocale()
   const api = useMemo(() => connectionsAPI(userId), [userId])
   const { data, failed, reload } = usePolled(useCallback((signal: AbortSignal) => api.list(signal), [api]))
   const authorization = useAuthorization(useMemo(() => authorizationAPI(userId), [userId]), cache)
-  const [open, setOpen] = useState<string>(), [adding, setAdding] = useState<string>()
+  const [open, setOpen] = useState<string>(), [adding, setAdding] = useState<string>(), [query, setQuery] = useState('')
+  const plugins = usePlugins(userId, cache), view = plugins.view
   // An unfinished sign-in is continued, because only one can run for each account.
   const signIn = (id: string) => {
     const entry = authorization.entries.find(entry => entry.key === 'connector/' + id)
@@ -83,59 +89,66 @@ export function Connections({ userId, cache, mail = false, onAll }: { userId: st
   const signedIn = authorization.attempt?.status === 'authorized'
   useEffect(() => { if (signedIn) reload() }, [signedIn, reload])
 
-  const connected = data?.connections.filter(connection => !mail || connection.service in mailServices) ?? []
-  const list = (services: ConnectionService[]) => <ul className="provider-list">
-    {services.map(service => {
-      const name = mail && mailServices[service.id] || t(service.name)
-      return <li className="provider-row" key={service.id}>
-        <Row title={name} text={t(service.about)} icon={<Logo id={service.id} mail={mail} />} expanded={adding === service.id} label={t('Set up {name}', { name })} action={t('Set up')} onToggle={() => setAdding(adding === service.id ? undefined : service.id)} />
-        {adding === service.id && <AddService user={userId} service={service} redirect={data!.redirect} reload={reload} onAdded={connection => {
-          setAdding(undefined); setOpen(connection.method === 'signin' ? connection.id : undefined)
-          if (connection.method === 'app') signIn(connection.id)
-        }} />}
-      </li>
-    })}
-  </ul>
+  const connected = data?.connections.filter(connection => mail ? connection.service in mailServices : matches(query, connection.name, connection.account) || search(offers(data.services.filter(service => service.id === connection.service), []), query, language, t).length > 0) ?? []
+  const packages = view?.settings.packages ?? {}, catalog = view ? offered(view.catalog, packages) : []
+  const installed = Object.keys(packages).sort().filter(name => { const entry = catalog.find(entry => entry.package === name); return entry ? search(offers([], [entry]), query, language, t).length > 0 : matches(query, name) })
+  const found = search(offers(data?.services ?? [], catalog.filter(entry => !(entry.package in packages))), query, language, t)
+  // The plugins are there even when the accounts cannot be read.
+  const ready = !!data || failed
+  const service = (service: ConnectionService) => {
+    const name = mail && mailServices[service.id] || t(service.name)
+    return <li className="provider-row" key={service.id}>
+      <Row title={name} tag={mail ? undefined : t('Built in')} text={t(service.about)} icon={<Logo id={service.id} mail={mail} />} expanded={adding === service.id} label={t('Set up {name}', { name })} action={t('Set up')} onToggle={() => setAdding(adding === service.id ? undefined : service.id)} />
+      {adding === service.id && <AddService user={userId} service={service} redirect={data!.redirect} reload={reload} onAdded={connection => {
+        setAdding(undefined); setOpen(connection.method === 'signin' ? connection.id : undefined)
+        if (connection.method === 'app') signIn(connection.id)
+      }} />}
+    </li>
+  }
+  const plugin = (name: string) => <PluginRow key={name} userId={userId} cache={cache} plugins={plugins} name={name} entry={catalog.find(entry => entry.package === name)}
+    expanded={open === name} onToggle={shown => setOpen(shown ? name : undefined)} />
 
   return <div className="provider-settings">
     <div className="provider-settings-intro">
-      <h2 className="settings-section-title">{t(mail ? 'Connect your email' : 'Connections')}</h2>
-      <p className="model-muted">{t(mail ? 'Choose where your mail is. Kami can then search it, and only reads it unless you allow more.' : 'Connect your mail, calendars, files, tasks and code. Kami keeps a private copy on this Host so it can search them, and uses each account only as you allow here.')}</p>
+      <h2 className="settings-section-title">{t(mail ? 'Connect your email' : 'Connectors')}</h2>
+      <p className="model-muted">{t(mail ? 'Choose where your mail is. Kami can then search it, and only reads it unless you allow more.' : 'Connect your accounts, or install a plugin for more. Kami keeps a private copy of the accounts you connect so it can search them, and uses each one only as you allow here.')}</p>
     </div>
     {failed && <p className="account-error" role="alert">{t('Could not load connections.')}</p>}
     {authorization.error && !authorization.attempt && <p className="account-error" role="alert">{t(authorization.error)}</p>}
+    {!mail && <>
+      <label className="connector-search"><Search size={16} aria-hidden="true" /><input type="search" aria-label={t('Search connectors')} placeholder={t('Search connectors')} value={query} onChange={event => setQuery(event.target.value)} /></label>
+      {!(plugins.touched && view) && <ExtensionFeedback error={plugins.error} notice="" />}
+      {view?.catalogError && <p className="account-error" role="alert">{t('The list of plugins could not be loaded.')} <button type="button" className="text-button" onClick={plugins.refresh}>{t('Retry')}</button></p>}
+    </>}
     {!data && !failed && <p role="status">{t('Loading connections…')}</p>}
-    {data && <>
-      {connected.length > 0 && <ul className="provider-list" aria-label={t('Connected accounts')}>
-        {connected.map(connection => <Account key={connection.id} user={userId} data={data} connection={connection} expanded={open === connection.id}
-          onToggle={() => setOpen(open === connection.id ? undefined : connection.id)} reload={reload} signingIn={authorization.busy}
-          onSignIn={() => signIn(connection.id)} />)}
-      </ul>}
-      {mail ? <>
-        {list(Object.keys(mailServices).flatMap(id => data.services.find(service => service.id === id) ?? []))}
-        <button type="button" className="text-button" onClick={onAll}>{t('Show all connections')}</button>
-      </> : <>
-      <h3 className="connection-heading">{t('Add a connection')}</h3>
-      {[...new Set(data.services.map(service => service.category))].map(category => <section key={category}>
-        <h4 className="connection-category">{t(category)}</h4>
-        {list(data.services.filter(service => service.category === category))}
-      </section>)}
-      <section>
-        <h4 className="connection-category">{t('Anything else')}</h4>
-        <ul className="provider-list"><li className="provider-row">
-          <Row title={t('MCP server')} text={t('Any other service that has an MCP server')} icon={<Logo id="mcp" />} expanded={adding === 'custom'} label={t('Set up {name}', { name: t('MCP server') })} action={t('Set up')} onToggle={() => setAdding(adding === 'custom' ? undefined : 'custom')} />
+    {ready && (connected.length > 0 || !mail && installed.length > 0) && <ul className="provider-list" aria-label={t('Your connectors')}>
+      {connected.map(connection => <Account key={connection.id} user={userId} data={data!} connection={connection} expanded={open === connection.id}
+        onToggle={() => setOpen(open === connection.id ? undefined : connection.id)} reload={reload} signingIn={authorization.busy}
+        onSignIn={() => signIn(connection.id)} />)}
+      {!mail && installed.map(plugin)}
+    </ul>}
+    {data && mail && <>
+      <ul className="provider-list">{Object.keys(mailServices).flatMap(id => data.services.find(service => service.id === id) ?? []).map(service)}</ul>
+      <button type="button" className="text-button" onClick={onAll}>{t('Show all connectors')}</button>
+    </>}
+    {ready && !mail && <>
+      <h3 className="connection-heading">{t('Add a connector')}</h3>
+      {data && !found.length && <p className="model-muted">{t('Nothing here fits your search. A service that has an MCP server can still be connected.')}</p>}
+      <ul className="provider-list" aria-label={t('Add a connector')}>
+        {found.map(offer => offer.kind === 'service' ? service(offer.service) : plugin(offer.plugin.package))}
+        {data && (!found.length || matches(query, 'MCP server', t('MCP server'))) && <li className="provider-row">
+          <Row title={t('MCP server')} tag={t('Built in')} text={t('Any other service that has an MCP server')} icon={<Logo id="mcp" />} expanded={adding === 'custom'} label={t('Set up {name}', { name: t('MCP server') })} action={t('Set up')} onToggle={() => setAdding(adding === 'custom' ? undefined : 'custom')} />
           {adding === 'custom' && <AddServer user={userId} reload={reload} onAdded={connection => { setAdding(undefined); setOpen(connection.id) }} />}
-        </li></ul>
-      </section>
-      </>}
+        </li>}
+      </ul>
     </>}
     {authorization.attempt && <AuthorizationDialog state={authorization} connection />}
   </div>
 }
 
-/** `icon` is the service's logo, which people look for before its name. */
-export function Row({ title, text, icon, expanded, label, action, onToggle, children }: { title: string; text: ReactNode; icon?: ReactNode; expanded: boolean; label: string; action: string; onToggle: () => void; children?: ReactNode }) {
-  const identity = <div className="provider-row-identity"><h3>{title}</h3><p>{text}</p></div>
+/** `icon` is the service's logo, which people look for before its name. `tag` says where it comes from. */
+export function Row({ title, tag, text, icon, expanded, label, action, onToggle, children }: { title: string; tag?: string; text: ReactNode; icon?: ReactNode; expanded: boolean; label: string; action: string; onToggle: () => void; children?: ReactNode }) {
+  const identity = <div className="provider-row-identity">{tag ? <div className="provider-row-name"><h3>{title}</h3><span className="connector-origin">{tag}</span></div> : <h3>{title}</h3>}<p>{text}</p></div>
   return <div className="provider-row-main">
     {icon ? <div className="provider-row-lead"><span className="provider-row-logo">{icon}</span>{identity}</div> : identity}
     <div className="provider-row-actions">{children}
@@ -160,7 +173,7 @@ function Account({ user, data, connection, expanded, onToggle, onSignIn, signing
   const browse = () => change(async () => { setLink(authorizationURL((await mcpAuthorizationAPI(user).start(connection.id)).url)) })
   useEffect(() => { if (connection.status === 'connected') setLink(undefined) }, [connection.status])
   return <li className="provider-row">
-    <Row title={name} text={<>{connection.account && <>{connection.account} · </>}{status}</>} icon={<Logo id={connection.service === 'custom' ? 'mcp' : connection.service} />} expanded={expanded} label={t('Edit {name}', { name })} action={t('Edit')} onToggle={onToggle}>
+    <Row title={name} tag={t('Built in')} text={<>{connection.account && <>{connection.account} · </>}{status}</>} icon={<Logo id={connection.service === 'custom' ? 'mcp' : connection.service} />} expanded={expanded} label={t('Edit {name}', { name })} action={t('Edit')} onToggle={onToggle}>
       {connection.status === 'connected' && <Check size={15} className="connection-ok" aria-hidden="true" />}
       {connection.status === 'signin' && !link && <button type="button" className="model-secondary" disabled={busy || signingIn} onClick={connection.method === 'app' ? onSignIn : () => { void browse() }}>{t('Sign in')}</button>}
       {link && <a className="model-secondary" href={link} target="_blank" rel="noopener noreferrer">{t('Continue in browser')}<ExternalLink size={14} /></a>}

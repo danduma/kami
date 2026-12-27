@@ -42,7 +42,7 @@ final class OAuthLoopbackUITests: XCTestCase {
     app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     app.launch()
     tap("Me")
-    tap("Plugin market")
+    tap("Connectors")
     tap("OAuth receiver test")
     tap("Accounts and authorization")
     tap("Connect account")

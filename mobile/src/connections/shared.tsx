@@ -46,14 +46,17 @@ export function useChange(reload: () => void) {
   return { busy, error, change }
 }
 
-/** `icon` is the service's logo, which people look for before its name. */
-export function Card({ title, text, icon, open, onToggle, children, below }: { title: string; text: string; icon?: ReactNode; open: boolean; onToggle: () => void; children: ReactNode; below?: ReactNode }) {
+/** `icon` is the service's logo, which people look for before its name. `tag` says where it comes from, and `action` stands beside it. */
+export function Card({ title, tag, text, icon, open, onToggle, children, below, action }: { title: string; tag?: string; action?: ReactNode; text: string; icon?: ReactNode; open: boolean; onToggle: () => void; children: ReactNode; below?: ReactNode }) {
   return <Panel>
-    <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={text} accessibilityState={{ expanded: open }} onPress={onToggle} style={({ pressed }) => [s.row, { minHeight: 44 }, pressed && s.pressed]}>
+    <View style={s.row}>
+    <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={tag ? tag + '. ' + text : text} accessibilityState={{ expanded: open }} onPress={onToggle} style={({ pressed }) => [s.row, { flex: 1, minHeight: 44 }, pressed && s.pressed]}>
       {icon && <View style={c.logo}>{icon}</View>}
-      <View style={x.identity}><Text style={x.title}>{title}</Text><Text style={s.meta}>{text}</Text></View>
+      <View style={x.identity}><View style={c.name}><Text style={x.title}>{title}</Text>{!!tag && <Text style={c.tag}>{tag}</Text>}</View><Text style={s.meta}>{text}</Text></View>
       <ChevronDown size={16} color={muted} style={open ? { transform: [{ rotate: '180deg' }] } : undefined} />
     </Pressable>
+    {action}
+    </View>
     {below}
     {open && <View style={c.open}>{children}</View>}
   </Panel>
@@ -75,4 +78,4 @@ export function Remove({ warning, busy, onRemove }: { warning: string; busy: boo
 }
 
 
-const c = StyleSheet.create({ logo: { width: 36, height: 36, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: edge, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }, open: { gap: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: edge } })
+const c = StyleSheet.create({ name: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 2 }, tag: { color: muted, fontSize: 11, lineHeight: 16, paddingHorizontal: 7, borderWidth: StyleSheet.hairlineWidth, borderColor: edge, borderRadius: 9 }, logo: { width: 36, height: 36, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: edge, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }, open: { gap: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: edge } })

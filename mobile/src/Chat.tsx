@@ -97,7 +97,7 @@ type Props = {
   onGoals: (topic: string) => void; onTasks: (topic: string) => void
   /** Shows a note of the memory. */
   onNote: (path: string) => void
-  bottomInset: number; openPlugins: () => void
+  bottomInset: number
   selectSession: (id: string) => void; onUnavailable: (id: string) => void; openModelSettings: () => void; openConnections: () => void
 }
 // Unsent text and attachments stay with their chat until the app closes.
@@ -105,7 +105,7 @@ const drafts = new Drafts<{ text: string; files: LibraryEntry[]; replyTo?: Messa
 const messageIds = new MessageIds()
 type Overlay = 'improve' | 'topic' | 'files' | 'model' | 'permission' | 'tools' | 'image' | 'file' | ''
 
-export function Chat({ browserEvents, api, cache, id, active, preparation, retryPreparation, resolving, lookupError, retryLookup, selectSession, onUnavailable, openModelSettings, openConnections, bottomInset, openPlugins, onOpenApp, onShow, onGoals, onTasks, onNote, outgoing, outgoingTaken, onNewcomer, reveal, revealTaken, headerStart }: Props) {
+export function Chat({ browserEvents, api, cache, id, active, preparation, retryPreparation, resolving, lookupError, retryLookup, selectSession, onUnavailable, openModelSettings, openConnections, bottomInset, onOpenApp, onShow, onGoals, onTasks, onNote, outgoing, outgoingTaken, onNewcomer, reveal, revealTaken, headerStart }: Props) {
   const { t, language } = useLocale()
   const { called } = useChief()
   const topics = useTopics(), knownApps = useKnownApps(), main = id === api.mainSessionId
@@ -296,7 +296,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
         <DraftAttachments items={attachments} remove={id => setAttachments(previous => previous.filter(entry => entry.id !== id))} />
         {id === api.mainSessionId && fresh && <View pointerEvents="box-none" style={{ flexDirection: 'row', justifyContent: 'center', gap: 24, marginBottom: 10 }}>
           <Pressable onPress={openModelSettings}><Text style={[s.caption, { color: accent }]}>{t('配置模型')}</Text></Pressable>
-          <Pressable onPress={openPlugins}><Text style={[s.caption, { color: accent }]}>{t('查看插件')}</Text></Pressable>
+          <Pressable onPress={openConnections}><Text style={[s.caption, { color: accent }]}>{t('Connectors')}</Text></Pressable>
         </View>}
         {replyTo && <View style={styles.composerQuote}><Quote quote={replyTo} onRemove={() => setReplyTo(undefined)} /></View>}
         <MentionList mentions={mentions} />

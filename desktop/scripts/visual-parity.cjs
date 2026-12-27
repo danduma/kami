@@ -56,7 +56,7 @@ async function run() {
       await page.getByRole('button', { name: 'File system', exact: true }).first().click()
       await page.getByRole('button', { name: 'Plans', exact: true }).click(); await page.getByRole('button', { name: 'Scheduled tasks', exact: true }).click()
       await page.getByText('Review desktop implementation', { exact: true }).first().waitFor(); await capture('tasks')
-      await openSettings(page, 'plug', 'Plugins')
+      await openSettings(page, 'plug', 'Connectors')
       await page.getByText('Office tools', { exact: true }).waitFor(); await capture('plugins')
       await openSettings(page, 'cpu')
       await page.getByRole('heading', { name: 'Models', exact: true }).waitFor(); await capture('settings')

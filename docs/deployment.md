@@ -203,7 +203,7 @@ storage on NAS. The driver mounts it at
 `/root/harness`. Session journals live at
 `<nasPath>/.dsh/sessions/<project-key>/<session-id>/session.v4.jsonl`.
 Schedules, attachments and user skills share that account's NAS directory.
-OfficeCLI and agent-browser are optional plugins installed from the plugin market.
+OfficeCLI and agent-browser are optional plugins installed under **Settings → Accounts → Connectors**.
 Their original Skills are contributed from the installed plugin packages; the Host
 no longer copies a first-start skill seed into user directories.
 ECI container storage uses the writable layer for the lifetime of the instance.

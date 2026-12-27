@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { AlertCircle, LoaderCircle, RefreshCw } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { AlertCircle, LoaderCircle } from 'lucide-react'
 import { APIError, settingsApplyFailed } from '../api/controller'
 import { useLocale } from '../locale'
 import type { TranscriptCache } from '../chat/transcriptCache'
@@ -74,12 +74,6 @@ export function ExtensionFeedback({ error, notice }: { error: string; notice: st
   return <>{error && <p className="extension-feedback extension-error" role="alert"><AlertCircle size={17} />{t(error)}</p>}
     {notice && <p className="extension-feedback" role="status">{t(notice)}</p>}</>
 }
-export function ExtensionHeader({ title, description, busy, onRefresh, children }: { title: string; description: string; busy: boolean; onRefresh: () => void; children?: ReactNode }) {
-  const { t } = useLocale()
-  return <header className="extension-header"><div>{title && <h2 className="settings-section-title">{t(title)}</h2>}<p className="model-muted">{t(description)}</p></div>
-    <div className="extension-header-actions"><button type="button" className="extension-icon" disabled={busy} onClick={onRefresh} aria-label={t('Refresh extensions')}><RefreshCw size={17} /></button>{children}</div></header>
-}
-export function ExtensionLoading() { return <div className="extension-skeleton" aria-busy="true"><span /><span /><span /></div> }
 
 export function parseObject(value: string): Record<string, unknown> {
   const parsed: unknown = JSON.parse(value)

@@ -1,25 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Text, View } from 'react-native'
+import { StyleSheet, Text, TextInput, View } from 'react-native'
+import { Search } from 'lucide-react-native'
 import { accessLabels, connectionCalls, methodLabels, type Connection, type ConnectionAccess, type ConnectionField, type ConnectionInput, type ConnectionMethod, type ConnectionService, type Connections as Data } from '../../../frontend/src/api/connectionCalls'
 import type { TranscriptCache } from '../../../frontend/src/chat/transcriptCache'
 import { permissionHints, accountName, toggled } from '../../../frontend/src/connections/permissions'
 import { permissionText } from '../../../frontend/src/connections/permissionText'
+import { matches, offers, search } from '../../../frontend/src/connections/market'
+import { offered } from '../../../frontend/src/extensions/catalog'
 import { authorizationURL, useAuthorization } from '../../../frontend/src/extensions/useAuthorization'
 import type { Controller } from '../api'
 import { authorizationAPI, mcpAuthorizationAPI } from '../extensions/api'
-import { AuthorizationProgress } from '../extensions/Authorizations'
+import { AuthorizationProgress, Authorizations, usePluginAuthorizations } from '../extensions/Authorizations'
 import { Choice } from '../extensions/Choice'
+import { PluginCard, usePlugins } from '../extensions/PluginCard'
 import { Fold, TextAction, Toggle, Toolbar } from '../extensions/shared'
 import { useLocale } from '../locale'
 import { Logo } from '../Logo'
-import { Button, Field, Hint, s, SheetScroll } from '../ui'
+import { Button, Field, Hint, ink, muted, s, Sheet, SheetScroll } from '../ui'
 import { Card, Link, Remove, sender, Steps, useChange, usePolled } from './shared'
 
 type Calls = ReturnType<typeof connectionCalls>
 const accessOptions = (Object.keys(accessLabels) as ConnectionAccess[]).map(value => ({ value, label: accessLabels[value] }))
 
-export function Connections({ api, cache }: { api: Controller; cache: TranscriptCache }) {
-  const { t } = useLocale(), calls = useMemo(() => connectionCalls(sender(api)), [api])
+/** The page Connectors: everything that connects Kami to something else, built in or a plugin. */
+export function Connections({ api, cache, onClose }: { api: Controller; cache: TranscriptCache; onClose: () => void }) {
+  const { t, language } = useLocale(), calls = useMemo(() => connectionCalls(sender(api)), [api])
   const { data, failed, reload } = usePolled(useCallback((signal: AbortSignal) => calls.list(signal), [calls]))
   const authorization = useAuthorization(useMemo(() => authorizationAPI(api), [api]), cache)
   const [open, setOpen] = useState<string>(), signedIn = authorization.attempt?.status === 'authorized'
@@ -30,24 +35,44 @@ export function Connections({ api, cache }: { api: Controller; cache: Transcript
     const entry = authorization.entries.find(entry => entry.key === 'connector/' + connection.id)
     void (entry?.inFlight && entry.attemptId ? authorization.open(entry.attemptId) : authorization.start('connector/' + connection.id, 'browser'))
   }
-  if (authorization.attempt) return <SheetScroll><Toolbar title={authorization.attempt.label} onBack={authorization.close} /><AuthorizationProgress state={authorization} connection /><Hint error>{authorization.error ? t(authorization.error) : undefined}</Hint></SheetScroll>
-  return <SheetScroll>
-    <Hint>{t('Connect your mail, calendars, files, tasks and code. Kami keeps a private copy on this Host so it can search them, and uses each account only as you allow here.')}</Hint>
-    <Hint error>{failed ? t('Could not load connections.') : authorization.error ? t(authorization.error) : undefined}</Hint>
-    {!data && !failed && <Hint>{t('Loading connections…')}</Hint>}
-    {data && <>
-      {data.connections.map(connection => <Account key={connection.id} api={api} calls={calls} data={data} connection={connection} open={open === connection.id} onToggle={() => toggle(connection.id)} reload={reload} signingIn={authorization.busy} onSignIn={() => signIn(connection)} />)}
-      <Text accessibilityRole="header" style={[s.body, { fontWeight: '600', marginTop: 10 }]}>{t('Add a connection')}</Text>
-      {[...new Set(data.services.map(service => service.category))].map(category => <View key={category} style={{ gap: 10 }}><Text style={s.caption}>{t(category)}</Text>
-        {data.services.filter(service => service.category === category).map(service => <Card key={service.id} title={service.name} text={t(service.about)} icon={<Logo id={service.id} />} open={open === 'add/' + service.id} onToggle={() => toggle('add/' + service.id)}>
-          <AddService calls={calls} service={service} redirect={data.redirect} reload={reload} onAdded={connection => { setOpen(connection.method === 'signin' ? connection.id : undefined); if (connection.method === 'app') signIn(connection) }} />
-        </Card>)}
-      </View>)}
-      <Text style={s.caption}>{t('Anything else')}</Text>
-      <Card title={t('MCP server')} text={t('Any other service that has an MCP server')} icon={<Logo id="mcp" />} open={open === 'add/custom'} onToggle={() => toggle('add/custom')}><AddServer calls={calls} reload={reload} onAdded={connection => setOpen(connection.id)} /></Card>
-    </>}
-  </SheetScroll>
+  const [query, setQuery] = useState(''), [accountsOpen, setAccountsOpen] = useState(false)
+  const plugins = usePlugins({ api, cache }), view = plugins.view, instance = view?.status.instances.find(row => row.package === open)
+  const accounts = usePluginAuthorizations({ api, cache }, instance?.state === 'ready' && view?.settings.packages[instance.package]?.enabled ? [instance.id] : [])
+  const leaveAccounts = () => { if (accounts.state.attempt) accounts.state.close(); else if (accounts.mcp.attempt) accounts.mcp.close(); else setAccountsOpen(false) }
+  const packages = view?.settings.packages ?? {}, catalog = view ? offered(view.catalog, packages) : []
+  const entryOf = (name: string) => catalog.find(entry => entry.package === name)
+  const connected = data?.connections.filter(connection => matches(query, connection.name, connection.account) || search(offers(data.services.filter(service => service.id === connection.service), []), query, language, t).length > 0) ?? []
+  const installed = Object.keys(packages).sort().filter(name => { const entry = entryOf(name); return entry ? search(offers([], [entry]), query, language, t).length > 0 : matches(query, name) })
+  const found = search(offers(data?.services ?? [], catalog.filter(entry => !(entry.package in packages))), query, language, t)
+  const plugin = (name: string) => <PluginCard key={name} api={api} plugins={plugins} name={name} entry={entryOf(name)} open={open === name} onToggle={shown => setOpen(shown ? name : undefined)} accounts={accounts} onAccounts={() => setAccountsOpen(true)} />
+  return <Sheet title={t('Connectors')} onClose={onClose} onBack={authorization.attempt ? authorization.close : accountsOpen ? leaveAccounts : undefined}>
+    {authorization.attempt ? <SheetScroll><Toolbar title={authorization.attempt.label} onBack={authorization.close} /><AuthorizationProgress state={authorization} connection /><Hint error>{authorization.error ? t(authorization.error) : undefined}</Hint></SheetScroll>
+      : accountsOpen ? <SheetScroll><Authorizations connections={accounts} onBack={leaveAccounts} /></SheetScroll>
+      : <SheetScroll>
+        <Hint>{t('Connect your accounts, or install a plugin for more. Kami keeps a private copy of the accounts you connect so it can search them, and uses each one only as you allow here.')}</Hint>
+        <View style={c.search}><Search size={18} color={muted} />
+          <TextInput value={query} onChangeText={setQuery} placeholder={t('Search connectors')} accessibilityLabel={t('Search connectors')} placeholderTextColor={muted} autoCorrect={false} autoCapitalize="none" returnKeyType="search" clearButtonMode="while-editing" style={c.query} /></View>
+        <Hint error>{failed ? t('Could not load connections.') : authorization.error ? t(authorization.error) : !view && plugins.error ? t(plugins.error) : undefined}</Hint>
+        {view?.catalogError && <View><Hint error>{t('The list of plugins could not be loaded.')}</Hint><TextAction label="Retry" onPress={plugins.refresh} /></View>}
+        {!data && !failed && <Hint>{t('Loading connections…')}</Hint>}
+        {/* The plugins are there even when the accounts cannot be read. */}
+        {(data || failed) && <>
+          {connected.map(connection => <Account key={connection.id} api={api} calls={calls} data={data!} connection={connection} open={open === connection.id} onToggle={() => toggle(connection.id)} reload={reload} signingIn={authorization.busy} onSignIn={() => signIn(connection)} />)}
+          {installed.map(plugin)}
+          <Text accessibilityRole="header" style={[s.body, { fontWeight: '600', marginTop: 10 }]}>{t('Add a connector')}</Text>
+          {data && !found.length && <Hint>{t('Nothing here fits your search. A service that has an MCP server can still be connected.')}</Hint>}
+          {found.map(offer => offer.kind === 'plugin' ? plugin(offer.plugin.package) : <Card key={offer.id} title={t(offer.service.name)} tag={t('Built in')} text={t(offer.service.about)} icon={<Logo id={offer.id} />} open={open === 'add/' + offer.id} onToggle={() => toggle('add/' + offer.id)}>
+            <AddService calls={calls} service={offer.service} redirect={data!.redirect} reload={reload} onAdded={connection => { setOpen(connection.method === 'signin' ? connection.id : undefined); if (connection.method === 'app') signIn(connection) }} />
+          </Card>)}
+          {data && (!found.length || matches(query, 'MCP server', t('MCP server'))) && <Card title={t('MCP server')} tag={t('Built in')} text={t('Any other service that has an MCP server')} icon={<Logo id="mcp" />} open={open === 'add/custom'} onToggle={() => toggle('add/custom')}><AddServer calls={calls} reload={reload} onAdded={connection => setOpen(connection.id)} /></Card>}
+        </>}
+      </SheetScroll>}
+  </Sheet>
 }
+const c = StyleSheet.create({
+  search: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, paddingHorizontal: 14, borderRadius: 16, backgroundColor: '#f1f2f3' },
+  query: { flex: 1, minHeight: 46, paddingVertical: 0, color: ink, fontSize: 16 },
+})
 
 function Account({ api, calls, data, connection, open, onToggle, reload, signingIn, onSignIn }: { api: Controller; calls: Calls; data: Data; connection: Connection; open: boolean; onToggle: () => void; reload: () => void; signingIn: boolean; onSignIn: () => void }) {
   const { t, language } = useLocale(), { busy, error, change } = useChange(reload)
@@ -60,7 +85,7 @@ function Account({ api, calls, data, connection, open, onToggle, reload, signing
     : connection.index.length ? t('Connected') + ' · ' + t('{count} items searchable', { count: number(items) }) : t('Connected')
   useEffect(() => { if (connection.status === 'connected') setLink(undefined) }, [connection.status])
   const browse = () => change(async () => { setLink(authorizationURL((await mcpAuthorizationAPI(api).start(connection.id)).url)) })
-  return <Card title={connection.name} text={[connection.account, status].filter(Boolean).join(' · ')} icon={<Logo id={connection.service === 'custom' ? 'mcp' : connection.service} />} open={open} onToggle={onToggle} below={<>
+  return <Card title={connection.name} tag={t('Built in')} text={[connection.account, status].filter(Boolean).join(' · ')} icon={<Logo id={connection.service === 'custom' ? 'mcp' : connection.service} />} open={open} onToggle={onToggle} below={<>
     <Hint error>{error || (connection.error ? connection.error === 'Sign in again to allow what you chose.' ? permissionText(language, connection.error) : t(connection.error) : undefined)}</Hint>
     {connection.status === 'signin' && !link && <Button label={t('Sign in')} busy={busy || signingIn} onPress={connection.method === 'app' ? onSignIn : () => { void browse() }} />}
     {link && <Link label="Continue in browser" url={link} />}

@@ -7,7 +7,7 @@ import { ApiError, type Controller } from '../api'
 import { useLocale } from '../locale'
 import { accent, Button, danger, edge, Field, glass, Hint, IconButton, ink, muted, Panel, s, success } from '../ui'
 
-export type ScreenProps = { api: Controller; cache: TranscriptCache; active?: boolean; onDirtyChange: (value: boolean) => void; onBusyChange: (value: boolean) => void }
+export type ScreenProps = { api: Controller; cache: TranscriptCache; active?: boolean }
 export function useManagement<T>({ api, cache, active = true }: ScreenProps, load: (api: Controller, signal?: AbortSignal, refresh?: boolean) => Promise<T>) {
   const [view, setView] = useState<T>(), [loading, setLoading] = useState(true), [version, setVersion] = useState(0)
   const operations = extensionOperations(cache)
@@ -50,11 +50,6 @@ export function TextAction({ label, onPress, disabled, destructive = false }: { 
   return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [x.textAction, pressed && s.pressed, disabled && s.disabled]}><Text style={[x.actionText, destructive && { color: danger }]}>{t(label)}</Text></Pressable>
 }
 export function Feedback({ error, notice }: { error: string; notice: string }) { const { t } = useLocale(); return <><Hint error>{t(error)}</Hint><Hint>{t(notice)}</Hint></> }
-export function Empty({ title, text, children }: { title: string; text: string; children: ReactNode }) {
-  const { t } = useLocale()
-  return <View style={x.empty}>{children}<Text style={x.heading}>{t(title)}</Text><Text style={[s.hint, { textAlign: 'center', maxWidth: 300 }]}>{t(text)}</Text></View>
-}
-export function Loading() { return <View accessibilityLabel="Loading" style={{ gap: 14 }}>{[0, 1, 2].map(i => <View key={i} style={{ height: 66, borderRadius: 17, backgroundColor: '#f1f2f3' }} />)}</View> }
 export function Fact({ label, value }: { label: string; value: string | number }) { const { t } = useLocale(); return <View style={x.fact}><Text style={[s.caption, { width: 98 }]}>{t(label)}</Text><Text selectable style={[s.meta, { flex: 1, color: ink }]}>{value}</Text></View> }
 export function JSONField({ label, value, onChange, editable = true }: { label: string; value: string; onChange: (text: string) => void; editable?: boolean }) {
   const { t } = useLocale()
@@ -71,7 +66,6 @@ export function Fold({ label, children }: { label: string; children: ReactNode }
 export function confirmChange(message: string, t: (key: string) => string): Promise<boolean> {
   return new Promise(resolve => Alert.alert(t('Confirm change'), t(message), [{ text: t('取消'), style: 'cancel', onPress: () => resolve(false) }, { text: t('Confirm'), style: 'destructive', onPress: () => resolve(true) }], { cancelable: true, onDismiss: () => resolve(false) }))
 }
-export function useDirty(dirty: boolean, onDirty: (value: boolean) => void) { useEffect(() => { onDirty(dirty); return () => onDirty(false) }, [dirty, onDirty]) }
 export function objectJSON(value: string): Record<string, unknown> { const data: unknown = JSON.parse(value); if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Enter a JSON object.'); return data as Record<string, unknown> }
 export function stringsJSON(value: string) { const data = objectJSON(value); if (Object.values(data).some(item => typeof item !== 'string')) throw new Error('Use string values for environment variables and headers.'); if (Object.values(data).some(item => String(item).includes('[redacted]'))) throw new Error('Replace redacted values with credential references before saving.'); return data as Record<string, string> }
 

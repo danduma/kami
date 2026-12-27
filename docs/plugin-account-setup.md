@@ -10,7 +10,7 @@ Go credentials. Do not put user credentials in chat, deployment `.env` or Git.
 ## Gemini API CLI
 
 1. Create your own Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey).
-2. Install and enable **Gemini API CLI** in the plugin market.
+2. Install **Gemini API CLI** under **Settings → Accounts → Connectors**.
 3. Open **Accounts and authorization → Configure API Key**. Enter the key in the
    protected field. A live `models list` request checks access without generating content.
 4. Return to chat. The Agent uses the official CLI and existing image/file delivery.
@@ -52,7 +52,7 @@ those products, not addresses to use with Kami.
    **Website URL** is the application's homepage, for example
    `https://github.com/danduma/kami`. It introduces the app; it is not the
    Controller address or OAuth callback and does not need another deployed server.
-3. Install and enable X in the plugin market. Open **Accounts and authorization** and
+3. Install X under **Settings → Accounts → Connectors**. Open **Accounts and authorization** and
    use the authorization-method selector. Keep the default **Native App (no Client
    Secret)** and authorize: first connection asks only for the Client ID. For a
    confidential application, select **Web App / confidential client** instead;

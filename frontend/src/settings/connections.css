@@ -25,3 +25,15 @@
 .channel-messages li { white-space: pre-wrap; overflow-wrap: anywhere; }
 .channel-messages strong { font-weight: 550; margin-right: 6px; }
 .channel-messages time { color: var(--muted); font-size: 10px; margin-right: 6px; }
+.connector-search { display: flex; align-items: center; gap: 9px; min-height: 42px; margin: 0 0 24px; padding: 0 14px; border-radius: 21px; background: var(--surface-2); color: var(--muted); }
+.connector-search:focus-within { box-shadow: 0 0 0 2px var(--accent-soft); }
+.connector-search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--ink); font: inherit; font-size: 14px; }
+.provider-row-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 5px; }
+.provider-row-identity .provider-row-name h3 { margin: 0; }
+.connector-origin { padding: 1px 7px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: 10px; line-height: 1.6; }
+.provider-row .plugin-mark { width: 32px; height: 32px; border-color: var(--line); border-radius: 8px; }
+.provider-row .plugin-mark svg { width: 18px; height: 18px; }
+.provider-row-main .model-secondary { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.provider-row-main .provider-edit { white-space: nowrap; }
+.plugin-details { padding: 4px 0 0 44px; }
+@media (max-width: 700px) { .plugin-details { padding-left: 0; } .provider-row:has(.plugin-mark) .provider-row-main { flex-wrap: wrap; } .provider-row:has(.plugin-mark) .provider-row-actions { margin-left: auto; } }

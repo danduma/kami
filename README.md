@@ -191,11 +191,11 @@ AMD64 and ARM64, selected automatically by Docker. [Source development](docs/dep
    opens your main chat, with a welcome message.
 2. In **Model settings**, choose **OpenAI Responses** or **Anthropic Messages** in the protocol dropdown, then add the endpoint URL, API key,
    and at least one model ID. Return to the main chat and send a message; **New chat** creates a separate conversation.
-3. For web search, save a key for DeepSeek, Zhipu, Doubao, Tavily, Brave Search, Firecrawl, or SpecStream under **Settings → AI → Web search**, then choose **Use provider**. Keenable needs no key: choose **Use provider** directly. For image generation and other Gemini media capabilities, install and enable **Gemini API CLI** in the plugin market and configure its API key. [Provider setup](docs/providers.md) · [Plugin connection](docs/plugin-account-setup.md#gemini-api-cli)
+3. For web search, save a key for DeepSeek, Zhipu, Doubao, Tavily, Brave Search, Firecrawl, or SpecStream under **Settings → AI → Web search**, then choose **Use provider**. Keenable needs no key: choose **Use provider** directly. For image generation and other Gemini media capabilities, install **Gemini API CLI** under **Settings → Accounts → Connectors** and configure its API key. [Provider setup](docs/providers.md) · [Plugin connection](docs/plugin-account-setup.md#gemini-api-cli)
 
 Choose English, Simplified or Traditional Chinese, Spanish, Japanese, Brazilian Portuguese, French, German or Korean on the account page or in **Settings → General**. Web, desktop and mobile share these languages and remember your choice. On first launch, the interface follows the first supported system/browser language, falling back to English.
 
-New accounts automatically install and enable **agent-browser** and **OfficeCLI**. First installation downloads their official CLI dependencies while you can configure your model. Later logins reuse the installation and respect plugins you disable or uninstall. Manage them in **Settings → Accounts → Plugins**. Plugin packages, original Skills, icons and tutorials are published in the independent [plugin repository](https://github.com/danduma/kami-plugins). Refresh the market to discover newly published releases without rebuilding the Host image.
+New accounts automatically install and enable **agent-browser** and **OfficeCLI**. First installation downloads their official CLI dependencies while you can configure your model. Later logins reuse the installation and respect plugins you disable or uninstall. Manage them in **Settings → Accounts → Connectors**. Plugin packages, original Skills, icons and tutorials are published in the independent [plugin repository](https://github.com/danduma/kami-plugins). Refresh the market to discover newly published releases without rebuilding the Host image.
 
 Proactive assistance is off by default. After configuring a usable model, turn it on in **Settings → Assistant → Proactive assistance**. It follows conversations and external events, advances useful work, maintains apps and other content, and shares important updates in your main chat, using your model and connected service credits. The settings page also shows its next background progress time. [How it works](docs/configuration.md#proactive-assistance)
 
@@ -255,7 +255,7 @@ assistant, and [connect to your accounts](docs/connections.md) such as Google,
 Microsoft 365, Dropbox, GitHub, Linear, Trello and Notion. Set up both in
 **Settings → Accounts**.
 
-**Gemini API CLI** is also available in the plugin market. Install and enable it,
+**Gemini API CLI** is a plugin under **Settings → Accounts → Connectors**. Install it,
 then choose **Accounts and authorization → Configure API Key** and enter a key from
 [Google AI Studio](https://aistudio.google.com/apikey). The Agent can use the
 official `gemini-api` commands for media generation, file analysis and research.
@@ -405,7 +405,7 @@ Compose runs Redis and the published Controller with its embedded frontend. Pyth
 Node.js, Chromium and the general document environment are included in the Host
 image. New accounts automatically install and enable agent-browser and OfficeCLI,
 including their official CLI dependencies and Skills; first-time installation
-requires network access. Manage them later through the plugin market.
+requires network access. Manage them later under **Settings → Accounts → Connectors**.
 
 ## Plugins
 
@@ -414,7 +414,7 @@ It contains plugin packages, display resources, upstream Skills and a complete
 market catalog in each batch Release. Hosts read the latest catalog and cache
 bundled display resources in disposable container storage. Plugin releases are independent of Controller and Host images.
 Browse integrations such as agent-browser, OfficeCLI, Google Workspace, X and
-Gemini API CLI, then install and enable them from **Plugin market** in Kami.
+Gemini API CLI, then install them from **Settings → Accounts → Connectors** in Kami.
 
 To add an integration or improve an existing plugin, submit your pull request to
 the plugin repository. The [plugin contribution guide](CONTRIBUTING.md#contributing-plugins)

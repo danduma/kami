@@ -13,7 +13,7 @@ Use **New chat** to create a session. Right-click a row in **Chats** to delete
 it from the list. The Host archives the session and retains its data on disk.
 On touch screens, the row menu offers the same action.
 
-The narrow left rail switches between **Chats**, **Tasks**, **Plugin market**,
+The narrow left rail switches between **Chats**, **Tasks**,
 and **Settings**. Click **Chats** to expand its conversation list. Open the
 account menu at the bottom for **Stop Host**. Use **File system** to browse the account's Host data at
 `/root/harness`. Expand directories to see their contents, select an entry to
