@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { beginDrawerGesture, captureDrawerGesture, keepContentGesture } from '../src/workspaceDrawerGesture.ts'
+import { beginDrawerGesture, captureDrawerGesture, captureReplyGesture, keepContentGesture, repliesAt, replyLimit, replyOffset } from '../src/workspaceDrawerGesture.ts'
 
 const right = { dx: 90, dy: 2, numberActiveTouches: 1 }
 const left = { ...right, dx: -90 }
@@ -72,4 +72,26 @@ test('a swipe in the wrong direction cannot reverse into a drawer gesture', () =
   const closing = beginDrawerGesture(360, 312, true, 1, 'anywhere')
   assert.equal(captureDrawerGesture(closing, right), false)
   assert.equal(captureDrawerGesture(closing, left), false)
+})
+
+test('a left swipe answers a message, and a right one or a scroll never does', () => {
+  assert.equal(captureReplyGesture({ blocked: false }, left), true)
+  assert.equal(captureReplyGesture({ blocked: true }, left), false)
+  assert.equal(captureReplyGesture({ blocked: false }, { ...left, numberActiveTouches: 2 }), false)
+  for (const before of [right, { dx: -4, dy: 40, numberActiveTouches: 1 }]) {
+    const intent = { blocked: false }
+    assert.equal(captureReplyGesture(intent, before), false)
+    assert.equal(captureReplyGesture(intent, left), false)
+  }
+  const small = { blocked: false }
+  assert.equal(captureReplyGesture(small, { ...left, dx: -8 }), false)
+  assert.equal(captureReplyGesture(small, left), true)
+})
+
+test('a message follows the finger to a limit, and is answered only when it is let go far enough', () => {
+  assert.equal(Math.abs(replyOffset(30)), 0)
+  assert.equal(replyOffset(-40), -40)
+  assert.equal(replyOffset(-900), -replyLimit)
+  assert.equal(repliesAt(-55), false)
+  assert.equal(repliesAt(-56), true)
 })

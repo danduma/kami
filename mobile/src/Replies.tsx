@@ -15,7 +15,7 @@ export function Replies({ offer: { options, chosen }, choose, disabled }: { offe
   })}</View>
 }
 const styles = StyleSheet.create({
-  reply: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: '#92969d' },
+  reply: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: '#92969d' },
   chosen: { borderStyle: 'solid', borderColor: accent, backgroundColor: wash },
   label: { flex: 1, color: ink, fontSize: 16, lineHeight: 22 },
 })

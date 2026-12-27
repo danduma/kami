@@ -25,3 +25,6 @@ export function placeKeys<T extends Node>(nodes: T[], parent = ''): T[] {
   })
   return nodes
 }
+
+/** Whether a text has a table or a code block. They scroll sideways, so they need a bubble with a width of its own. */
+export const hasPanel = (text: string) => /^[\s>*+\-\d.)]*(?:```|~~~)|^(?: {4}|\t)\s*\S|^(?=.*\|)(?=.*-)[\s>|:-]+$/m.test(text)

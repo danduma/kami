@@ -32,7 +32,7 @@ export function TypingBubble({ label, emoji, active }: { label: string; emoji?: 
 }
 
 const styles = StyleSheet.create({
-  bubble: { ...chatCardSurface, alignSelf: 'flex-start', width: 58, height: 36, justifyContent: 'center' },
+  bubble: { ...chatCardSurface, alignSelf: 'flex-start', width: 62, height: 44, justifyContent: 'center' },
   inside: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: muted },
   emoji: { fontSize: 19, lineHeight: 25 },

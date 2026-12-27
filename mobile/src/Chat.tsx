@@ -484,6 +484,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const [rating, setRating] = useState<string>()
   const [why, setWhy] = useState<{ turn: number; quote: MessageQuote }>()
   const act = useStable((message: Message, place: string) => { Keyboard.dismiss(); setActing({ message, place }) })
+  const reply = useStable((message: Message, place: string) => quote(quoteOf(message, place)))
   const react = useStable((place: string, emoji: string) => {
     void toggleReaction(cache, id, place, emoji, next => api.react(id, place, next)).catch(() => setFailed('The reaction could not be saved. Try again.'))
   })
@@ -530,7 +531,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   }
   function message(item: Message) {
     const place = places.get(item.id), offer = offers.get(item.id)
-    return <MessageView highlighted={!!place && highlight?.id === place} place={place} mark={place === undefined ? undefined : state.marks?.[place]} offer={offer} busy={offer && sending} screenReader={screenReader} frame={opened.frame} react={react} act={act} choose={choose} openLink={openLink} openUpdate={openUpdate} inlineAnchors={item.role === 'assistant' ? anchors : undefined} renderInline={item.role === 'assistant' ? renderBrowsers : undefined} onOpenApp={openApp} api={api} id={id} key={item.id} message={item} results={messageResults(item, state.toolResults)} openImage={setPreview} />
+    return <MessageView highlighted={!!place && highlight?.id === place} place={place} mark={place === undefined ? undefined : state.marks?.[place]} offer={offer} busy={offer && sending} screenReader={screenReader} frame={opened.frame} react={react} act={act} reply={reply} choose={choose} openLink={openLink} openUpdate={openUpdate} inlineAnchors={item.role === 'assistant' ? anchors : undefined} renderInline={item.role === 'assistant' ? renderBrowsers : undefined} onOpenApp={openApp} api={api} id={id} key={item.id} message={item} results={messageResults(item, state.toolResults)} openImage={setPreview} />
   }
 
   // A streamed reply renders many times a second; the composer only when its own state changes.
@@ -572,7 +573,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
       <WaitingApprovalCards chat={id} api={api} cache={cache} drafts={state.waitingDrafts} />
       {work.last.map(task => <TaskCard key={task} id={task} />)}
       {state.waitingDrafts?.map(item => <DraftCard key={item.id + '/' + item.hash} draft={item} api={api} />)}</RequestPlaces>
-      {!!unseen?.files.length && <MessageLayout user bubble>
+      {!!unseen?.files.length && <MessageLayout user>
         {unseen.files.map(file => <Text key={file.id} numberOfLines={1} style={s.caption}>{file.name}</Text>)}
         {unseen.replyTo && <Quote quote={unseen.replyTo} />}
         {!!unseen.text && <Text style={s.body}>{unseen.text}</Text>}
@@ -599,7 +600,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
       : <QuestionSheet key={question.callId} pending={question} close={() => hideQuestion(question.callId)}
         submit={answers => api.answer(id, question.callId, answers)} cancel={() => api.cancelQuestion(id, question.callId)} />)}
     {acting && <MessageActionsSheet message={acting.message} mark={state.marks?.[acting.place]} react={emoji => react(acting.place, emoji)}
-      reply={() => quote(quoteOf(acting.message, acting.place))} why={acting.message.role === 'assistant' && acting.message.turn !== undefined ? () => setWhy({ turn: acting.message.turn!, quote: quoteOf(acting.message, acting.place) }) : undefined}
+      reply={() => reply(acting.message, acting.place)} why={acting.message.role === 'assistant' && acting.message.turn !== undefined ? () => setWhy({ turn: acting.message.turn!, quote: quoteOf(acting.message, acting.place) }) : undefined}
       rate={acting.message.role === 'assistant' ? () => setRating(acting.place) : undefined} close={() => setActing(undefined)} />}
     {rating && <FeedbackSheet api={api} chat={id} message={rating} close={() => setRating(undefined)} />}
     {why && <WhyThis api={api} chat={id} turn={why.turn} close={() => setWhy(undefined)} onNote={onNote} tell={(text, tapped) => say(text, tapped, true, why.quote)} />}

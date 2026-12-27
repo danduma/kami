@@ -21,7 +21,7 @@ export type ChatImage = { id: string; file: FileRef; name?: string; mediaType?: 
 type ImageRow = { id: string; type: 'image-row'; images: ChatImage[] }
 type ImageTools = { id: string; type: 'image-tools'; name: string; tools: ToolBlock[]; images: ChatImage[] }
 type VideoBlock = Omit<Extract<Block, { type: 'file' }>, 'type'> & { type: 'video' }
-type DisplayBlock = Exclude<Block, ImageBlock> | ToolGroup | ImageRow | ImageTools | VideoBlock | { id: string; type: 'app'; app: AppPresentation }
+export type DisplayBlock = Exclude<Block, ImageBlock> | ToolGroup | ImageRow | ImageTools | VideoBlock | { id: string; type: 'app'; app: AppPresentation }
   | { id: string; type: 'card'; callId: string; card: ChatCard }
 
 function attachmentImage(block: ImageBlock): ChatImage {

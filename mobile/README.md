@@ -137,3 +137,6 @@ that app in `mobile/android` with
 `./gradlew :app:assembleDebug --init-script ../scripts/agents-native-qa.gradle -PreactNativeArchitectures=arm64-v8a`,
 install it on the phone for tests, and run
 `AGENTS_ANDROID_SERIAL=<serial> node mobile/scripts/agents-android-smoke.cjs`.
+
+In the same app, `MESSAGES_ANDROID_SERIAL=<serial> node mobile/scripts/messages-android-smoke.cjs` checks how
+messages look and what a swipe over one does.

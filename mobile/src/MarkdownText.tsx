@@ -112,8 +112,8 @@ const styles = StyleSheet.create({
   headerCell: { backgroundColor: '#f4f5f8' },
 })
 const markdown = StyleSheet.create({
-  body: { color: ink, fontSize: 16, lineHeight: 27 },
-  paragraph: { marginTop: 0, marginBottom: 16 },
+  body: { color: ink, fontSize: 16, lineHeight: 24 },
+  paragraph: { marginTop: 0, marginBottom: 12 },
   heading1: { fontSize: 25, lineHeight: 33, fontWeight: '700', marginTop: 24, marginBottom: 14 },
   heading2: { fontSize: 22, lineHeight: 30, fontWeight: '700', marginTop: 22, marginBottom: 12 },
   heading3: { fontSize: 19, lineHeight: 27, fontWeight: '600', marginTop: 20, marginBottom: 12 },
@@ -123,6 +123,8 @@ const markdown = StyleSheet.create({
   strong: { fontWeight: '600' },
   bullet_list: { marginBottom: 12 }, ordered_list: { marginBottom: 12 },
   list_item: { marginBottom: 6 },
+  // The library gives these no width of their own, which would cut them off in a bubble that fits its words.
+  bullet_list_content: { flex: 0, flexGrow: 1, flexShrink: 1, flexBasis: 'auto' }, ordered_list_content: { flex: 0, flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
   link: { color: accent, textDecorationLine: 'underline' },
   code_inline: { fontFamily: mono, fontSize: 14, fontWeight: '400', color: '#3f414a', backgroundColor: '#f1f2f5', borderWidth: 0, padding: 0, borderRadius: 0 },
   blockquote: { marginTop: 6, marginBottom: 18, paddingHorizontal: 15, paddingTop: 12, paddingBottom: 0, borderLeftWidth: 3, borderColor: '#d4d7e0', backgroundColor: '#f5f6f980' },
@@ -131,5 +133,5 @@ const markdown = StyleSheet.create({
   th: { fontSize: 14, lineHeight: 22, fontWeight: '600' },
   td: { fontSize: 14, lineHeight: 22 },
   text: { color: ink },
-  hr: { height: StyleSheet.hairlineWidth, backgroundColor: border, marginVertical: 22 },
+  hr: { height: StyleSheet.hairlineWidth, backgroundColor: '#c3c7ce', marginVertical: 22 },
 })

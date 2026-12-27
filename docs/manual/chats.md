@@ -25,7 +25,7 @@ You can write again while Kami is still busy. The message waits its turn. Press 
 | Button | What it does |
 | --- | --- |
 | React | Adds an emoji. Kami sees it |
-| Reply | Quotes this message in yours |
+| Reply | Quotes this message in yours. On the phone, you can also swipe the message to the left |
 | Copy | Copies the text |
 | Why this? | Shows which [notes](memory.md) the answer is based on |
 | Give feedback | Says whether you want more or fewer messages like this |

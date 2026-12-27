@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { keepSource, placeKeys } from '../src/markdownSource.ts'
+import { keepSource, placeKeys, hasPanel } from '../src/markdownSource.ts'
 
 type Token = { type: string; content: string; meta?: { markdownSource?: string } | null; children?: Token[] | null }
 // react-native-markdown-display imports this parser and reads its tokens.
@@ -36,4 +36,10 @@ test('text that arrives later leaves the keys of earlier nodes alone', () => {
   assert.equal(long[1][0], short[1][0])
   assert.equal(long[1][1][0], short[1][1][0])
   assert.equal(new Set(long.flat(2)).size, 6)
+})
+
+test('a table or a code block asks for a wide bubble, and plain words and lists do not', () => {
+  for (const text of ['| a | b |\n| --- | --- |\n| 1 | 2 |', 'a | b\n--- | ---\n1 | 2', 'See:\n\n```sh\nls\n```', '- x\n\n  ```\n  ls\n  ```', 'a\n\n    code'])
+    assert.equal(hasPanel(text), true, text)
+  for (const text of ['Hello.', 'One\n\n---\n\nTwo', '- one\n- two', 'yes | no', 'a `b` c']) assert.equal(hasPanel(text), false, text)
 })
