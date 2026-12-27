@@ -86,11 +86,10 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><div classNam
     const reply = page.locator('[data-place="first"]'), box = page.getByLabel('Message', { exact: true })
     await open()
 
-    // Kami's reaction, and one plain line for what it did. The steps open on request.
+    // Kami's reaction and its answer. The steps behind it are not shown.
     await page.locator('[data-place="ask"] .message-reaction', { hasText: '🎉' }).waitFor()
-    const line = page.getByText('Searched the web · Worked with your calendar')
-    assert.equal(await reply.getByText('Search the web', { exact: true }).isVisible(), false)
-    await line.click(); await reply.getByText('Search the web', { exact: true }).waitFor(); await line.click()
+    await reply.getByText('How do we celebrate?').waitFor()
+    assert.doesNotMatch(await page.locator('.transcript').innerText(), /Search|calendar/i)
 
     // The message box: attach, text and microphone. Send comes with the first word.
     assert.ok(await button('Dictate').isVisible())
@@ -156,7 +155,7 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><div classNam
       if (shots) await page.screenshot({ path: path.join(shots, name + '.png') })
     }
     assert.deepEqual(problems, [])
-    console.log('PASS messenger: reactions, choices, quotes, activity line and message box, live and after a restart')
+    console.log('PASS messenger: reactions, choices, quotes and message box, live and after a restart')
   } finally {
     await browser?.close(); streams.forEach(stream => stream.end()); server?.close()
     await fs.rm(work, { recursive: true, force: true })

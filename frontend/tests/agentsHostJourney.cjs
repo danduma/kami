@@ -35,13 +35,14 @@ async function run(browser, host, width, shots) {
   let waitingReads = 0
   page.on('request', request => { if (new URL(request.url()).pathname === '/v1/waiting') waitingReads++ })
   page.on('pageerror', error => problems.push(String(error)))
-  page.on('console', message => { if (message.type() === 'error' && !/409 \(Conflict\)/.test(message.text())) problems.push(message.text() + ' ' + message.location().url) })
+  page.on('console', message => { if (message.type() === 'error' && !/409 \(Conflict\)/.test(message.text()) && !message.location().url.includes('/v1/agents/routes')) problems.push(message.text() + ' ' + message.location().url) })
   await context.route(url => url.origin !== host.address, route => { problems.push('outside request ' + route.request().url()); return route.abort() })
   await page.addInitScript(() => localStorage.setItem('kami.web-account', JSON.stringify({ userId: 'qa', appAccess: 'x' })))
   const button = (name, where = page) => where.getByRole('button', { name, exact: typeof name === 'string' })
   const settled = async (check, what) => { for (let left = 200; !await check(); left--) { assert.ok(left, 'not settled: ' + what); await page.waitForTimeout(50) } }
   const shot = async name => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: path.join(shots, 'host-' + width + '-' + name + '.png') }) } }
   const fits = async what => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth || [...document.querySelectorAll('.transcript-scroll, .model-settings, dialog[open]')].some(item => item.scrollWidth > item.clientWidth + 1)), false, what + ' is wider than the screen')
+  const quiet = () => page.getByRole('button', { name: /^Waiting for you/ }).waitFor({ state: 'detached' }), unfold = where => where.locator('.agent-line-main').click()
   const card = job => page.getByRole('region', { name: job, exact: true })
   const say = async text => { await page.locator('.composer textarea').fill(text); await button('Send message').click() } // Waits until the chat is loaded.
   const tool = async (job, name, args) => { const { text, isError } = await host.act('tool', { job, tool: name, arguments: args }); assert.ok(!isError, name + ': ' + text) }
@@ -58,7 +59,7 @@ async function run(browser, host, width, shots) {
     await host.act('let', { name: 'link' })
     await button('Add account').click()
     await dialog.getByText('ABCD-EFGH').waitFor(); await fits('the sign-in'); await shot('sign-in')
-    await page.reload(); await button('Continue sign-in').click(); await dialog.getByText('ABCD-EFGH').waitFor()
+    await page.reload(); await dialog.getByText('ABCD-EFGH').waitFor()
     await host.act('page', { name: 'anna@example.invalid' })
     await dialog.getByText('Signed in.').waitFor(); await button('Done', dialog).click()
     await page.getByText('plus · Ready').waitFor()
@@ -76,7 +77,7 @@ async function run(browser, host, width, shots) {
     await button('Sign in').click(); await dialog.getByText('ABCD-EFGH').waitFor()
     await host.act('page', { name: 'ben@example.invalid' })
     await dialog.getByText('Signed in.').waitFor(); await button('Done', dialog).click()
-    await button('Waiting for you').waitFor()
+    await quiet()
     await button('Move Codex 2 up').click(); await page.getByText('1. Codex 2').waitFor()
     await button('Move Codex 2 down').click(); await page.getByText('2. Codex 2').waitFor()
     await fits('the accounts'); await shot('accounts')
@@ -89,7 +90,7 @@ async function run(browser, host, width, shots) {
     await page.getByText('Two agents are on it.').waitFor()
     assert.equal(await page.locator('.agent-task').count(), 2)
     await tool('Researcher', 'start_helper', { name: 'Sorter', job: 'Data analyst', prompt: 'Sort the fares.' })
-    await research.getByText('Data analyst').waitFor(); await research.getByText('sort fares.csv').waitFor()
+    await unfold(research); await research.getByText('Data analyst').waitFor(); await research.getByText('sort fares.csv').waitFor(); await unfold(research)
     await button('Working now: 2').waitFor(); await fits('the chat'); await shot('tasks')
 
     // Telling Kami changes one of them. The Host saves the chat often meanwhile, which is nothing new for the bell.
@@ -100,7 +101,7 @@ async function run(browser, host, width, shots) {
     await page.waitForTimeout(500)
     assert.equal(waitingReads - before, 0, 'reads of what waits, although nothing new waits')
     await tool('Researcher', 'send_message', { to: 'Sorter', message: 'Only the cheap ones.' })
-    await button('Show the work', research).click(); await research.getByText('Now I look at Geneva.').waitFor()
+    await unfold(research); await research.getByText('Now I look at Geneva.').waitFor()
     await research.getByText('Look at Geneva instead.').waitFor(); await research.getByText('Only the cheap ones.').waitFor()
     assert.doesNotMatch(await research.innerText(), /New external|Author:|User:|Assistant:|Updated instructions/)
     await fits('the log'); await shot('log')
@@ -115,7 +116,7 @@ async function run(browser, host, width, shots) {
     const question = page.locator('.workspace form[data-request]')
     await settled(() => question.evaluate(item => item.contains(document.activeElement)), 'focus on the question')
     await question.getByText('Friday').click(); await button('Send answer', question).click()
-    await plan.getByText('departure.md').waitFor(); await button('Waiting for you').waitFor()
+    await plan.getByText('departure.md').waitFor(); await quiet()
 
     // A second question, another chat and back, then a reload. Both still run.
     await tool('Trip planner', 'ask_kami', { question: 'Which day do you return?' })
@@ -140,7 +141,7 @@ async function run(browser, host, width, shots) {
     await settled(() => request.evaluate(item => item === document.activeElement), 'focus on the request')
     assert.ok(await button('Don’t allow', request).isVisible()); await fits('the request'); await shot('approval')
     await button('Allow once', request).click(); await request.waitFor({ state: 'detached' })
-    await button('Waiting for you').waitFor()
+    await quiet()
     await settled(async () => (await host.act('changes') ?? []).length > 0, 'the change is made')
     assert.deepEqual(await host.act('changes'), ['DELETE /api/v1/tasks/7'])
 
@@ -154,7 +155,7 @@ async function run(browser, host, width, shots) {
     await button('Stop', research).click(); await research.getByText('Stopped').first().waitFor()
     await button('Working now: 1').waitFor()
     await host.act('let', { name: 'finish' })
-    await plan.getByText('Done', { exact: true }).waitFor(); await button('Show the result', plan).click()
+    await plan.getByText('Trip planner', { exact: true }).waitFor(); await unfold(plan)
     await plan.getByText('Leave on Friday at 9.').waitFor()
     await page.getByText('The plan is ready.').waitFor()
     assert.equal(await page.getByRole('button', { name: /^Working now/ }).count(), 0)

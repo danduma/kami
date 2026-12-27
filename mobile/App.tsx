@@ -13,7 +13,7 @@ import { TopicsContext } from '../frontend/src/topics/useTopics'
 import { PlacesContext } from '../frontend/src/apps/placesContext'
 import { MessageIds } from '../frontend/src/chat/drafts'
 import { languages, LocaleProvider, useLocale } from './src/locale'
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Alert, AppState, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, BackHandler } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { File, Paths } from 'expo-file-system'
@@ -445,18 +445,8 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   const [lookupError, setLookupError] = useState(false)
   const [lookupAttempt, setLookupAttempt] = useState(0)
   const pagePosition = useRef(new Animated.Value(0)).current
-  const barWidth = Math.min(width - 32, 400)
-  const itemWidth = (barWidth - 12) / tabs.length
   const page = appId || appMarketOpen || appsOpen ? 'apps' : documentsOpen ? 'documents' : tasksOpen ? 'goals' : board ?? 'chat'
   const selected = tab === 'me' ? undefined : page
-  const selectedIndex = tabs.findIndex(item => item.id === selected)
-  const pillPosition = useRef(new Animated.Value(0)).current
-  useEffect(() => {
-    if (selectedIndex < 0) return
-    const animation = Animated.timing(pillPosition, { toValue: selectedIndex, duration: reduced ? 0 : 220, easing: Easing.out(Easing.cubic), useNativeDriver: true })
-    animation.start()
-    return () => animation.stop()
-  }, [selectedIndex, reduced, pillPosition])
   useEffect(() => {
     const animation = Animated.timing(pagePosition, {
       toValue: tab === 'me' ? 1 : 0,
@@ -615,7 +605,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     <View style={{ flex: 1, borderTopLeftRadius: navigationVisible ? 24 : 0, borderBottomLeftRadius: navigationVisible ? 24 : 0, overflow: 'hidden' }}>
     <View collapsable={false} style={styles.pages} accessibilityElementsHidden={navigationVisible} importantForAccessibility={navigationVisible ? 'no-hide-descendants' : 'auto'}>
     <Animated.View style={{ flex: 1, flexDirection: 'row', width: width * 2, transform: [{ translateX: Animated.multiply(pagePosition, -width) }] }}>
-      <View style={{ width, flexShrink: 0 }} pointerEvents={tab === 'chat' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'chat'} importantForAccessibility={tab === 'chat' ? 'auto' : 'no-hide-descendants'}><View style={{ flex: 1, display: page === 'chat' ? 'flex' : 'none' }}><Chat reveal={reveal} revealTaken={revealTaken} headerStart={<Bell />} onNewcomer={greet} browserEvents={browserEvents} onOpenApp={openApp} onShow={showRequest} onGoals={topic => showPane({ board: 'goals', topic })} onTasks={showTasks} onNote={showMemory} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} api={api} cache={transcriptCache} id={session ?? ''} active={tab === 'chat' && !appId && !appMarketOpen && !board && !documentsOpen && !navigationVisible && !memoryOpen} bottomInset={bottomInset} openPlugins={openPlugins}
+      <View style={{ width, flexShrink: 0 }} pointerEvents={tab === 'chat' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'chat'} importantForAccessibility={tab === 'chat' ? 'auto' : 'no-hide-descendants'}><View style={{ flex: 1, display: page === 'chat' ? 'flex' : 'none' }}><Chat reveal={reveal} revealTaken={revealTaken} headerStart={<Bell chat={session} />} onNewcomer={greet} browserEvents={browserEvents} onOpenApp={openApp} onShow={showRequest} onGoals={topic => showPane({ board: 'goals', topic })} onTasks={showTasks} onNote={showMemory} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} api={api} cache={transcriptCache} id={session ?? ''} active={tab === 'chat' && !appId && !appMarketOpen && !board && !documentsOpen && !navigationVisible && !memoryOpen} bottomInset={bottomInset} openPlugins={openPlugins}
         preparation={preparation} retryPreparation={() => void prepare()} resolving={session === undefined} lookupError={lookupError} retryLookup={() => setLookupAttempt(value => value + 1)}
         selectSession={setSession} onUnavailable={unavailable} openModelSettings={openModelSettings} openConnections={openConnections} /></View>
         {board && <BoardScreen key={board} api={api} page={board} active={tab === 'chat' && !navigationVisible} topInset={inset.top} bottomInset={bottomInset} ask={(text, send, topic) => ask(text, send, topicChat(topic))} topic={plansTopic} onTopic={setPlansTopic} onTasks={() => showTasks(plansTopic)} />}
@@ -633,14 +623,13 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
         openChat={id => { showPane(); setSession(id); activate('chat'); setReturnToChat(false) }} returnToChat={returnToChat ? () => { activate('chat'); setReturnToChat(false) } : undefined} /></View>
     </Animated.View>
     </View>
-    {!keyboard && !appOnScreen && <View accessibilityRole="tablist" accessibilityElementsHidden={navigationVisible} importantForAccessibility={navigationVisible ? 'no-hide-descendants' : 'auto'} style={[styles.navDock, { bottom: Math.max(inset.bottom, 12), width: barWidth }]}>
-      {selectedIndex >= 0 && <Animated.View pointerEvents="none" style={[styles.pill, { width: itemWidth, transform: [{ translateX: Animated.multiply(pillPosition, itemWidth) }] }]} />}
+    {!keyboard && !appOnScreen && <View accessibilityRole="tablist" accessibilityElementsHidden={navigationVisible} importantForAccessibility={navigationVisible ? 'no-hide-descendants' : 'auto'} style={[styles.navDock, { paddingBottom: Math.max(inset.bottom, 12) }]}><View style={styles.tabs}>
       {tabs.map(({ id, label, Icon }) => <Pressable accessibilityRole="tab" accessibilityLabel={t(label)} accessibilityState={{ selected: selected === id }} key={id}
         onPress={() => choosePage(id)} style={({ pressed }) => [styles.tab, pressed && s.pressed]}>
-        <Icon size={21} color={selected === id ? ink : muted} strokeWidth={1.9} />
+        <TabIcon on={selected === id}><Icon size={22} color={selected === id ? ink : muted} strokeWidth={1.9} /></TabIcon>
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} maxFontSizeMultiplier={1.15} style={[styles.tabLabel, selected === id && { color: ink }]}>{t(label)}</Text>
       </Pressable>)}
-    </View>}
+    </View></View>}
     {navigationVisible && <View style={StyleSheet.absoluteFill}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', opacity: navigationMotion.interpolate({ inputRange: [0, 1], outputRange: [0, .62] }) }]} />
       <Pressable accessibilityRole="button" accessibilityLabel={t('收起会话列表')} onPress={() => closeNavigation()} style={StyleSheet.absoluteFill} />
@@ -651,6 +640,16 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     </View>
     </Animated.View>
   </KeyboardAvoidingView><AppMediaViewer media={appCache.media as MobileAppMedia} /></BellContext.Provider></AgentsContext.Provider></PlacesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider></KeepSwipeContext.Provider></WorkspaceGestureBlockContext.Provider>
+}
+
+/** The icon of the place that was just opened gives a small hop. */
+function TabIcon({ on, children }: { on: boolean; children: ReactNode }) {
+  const reduced = useReducedMotion(), hop = useRef(new Animated.Value(1)).current, before = useRef(on)
+  useEffect(() => {
+    if (on && !before.current && !reduced) { hop.setValue(.8); Animated.spring(hop, { toValue: 1, speed: 18, bounciness: 14, useNativeDriver: true }).start() }
+    before.current = on
+  }, [on, reduced, hop])
+  return <Animated.View style={{ transform: [{ scale: hop }] }}>{children}</Animated.View>
 }
 
 const styles = StyleSheet.create({
@@ -667,9 +666,9 @@ const styles = StyleSheet.create({
   serverChange: { color: muted, fontSize: 14, textDecorationLine: 'underline' },
   languageButton: { flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 4 },
   reveal: { position: 'absolute', right: 4, bottom: 2, width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
-  navDock: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 32, padding: 5,
-    boxShadow: '0 4px 22px rgba(23,25,28,0.07)', borderWidth: StyleSheet.hairlineWidth, borderColor: '#eceef0' },
+  // Solid, so that a page never shows through the names.
+  navDock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 6, alignItems: 'center', backgroundColor: '#fff' },
+  tabs: { flexDirection: 'row', width: '100%', maxWidth: 440, paddingHorizontal: 12 },
   tab: { flex: 1, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', gap: 2 },
   tabLabel: { color: muted, fontSize: 11, lineHeight: 14, fontWeight: '600' },
-  pill: { position: 'absolute', left: 5, top: 5, bottom: 5, borderRadius: 23, backgroundColor: '#f0f1f2' },
 })

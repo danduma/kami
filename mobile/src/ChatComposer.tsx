@@ -11,9 +11,12 @@ import { useLocale } from './locale'
 import { accent, Button, edge, glass, Hint, IconButton, ink, muted, Panel, s, Sheet, SheetScroll, TintIcon } from './ui'
 import { SideScroll } from './WorkspaceGestures'
 
-type Props = TextInputProps & { inputRef?: Ref<ComponentRef<typeof TextInput>>; children: ReactNode }
+type Props = TextInputProps & { inputRef?: Ref<ComponentRef<typeof TextInput>>; children: ReactNode; /** Stands before the text, and makes the box one row with everything in it. */ start?: ReactNode }
 
-export function ChatComposer({ inputRef, children, style, ...input }: Props) {
+export function ChatComposer({ inputRef, start, children, style, ...input }: Props) {
+  if (start) return <View style={[composerStyles.composer, composerStyles.row]}>
+    {start}<TextInput ref={inputRef} multiline placeholderTextColor={muted} {...input} style={[composerStyles.input, composerStyles.words, style]} />{children}
+  </View>
   return <View style={composerStyles.composer}>
     <TextInput ref={inputRef} multiline placeholderTextColor={muted} {...input} style={[composerStyles.input, style]} />
     <View style={composerStyles.toolbar}>{children}</View>
@@ -123,6 +126,8 @@ export const composerStyles = StyleSheet.create({
   shell: { gap: 7, paddingHorizontal: 14, paddingBottom: 1, alignSelf: 'center', width: '100%', maxWidth: 760 },
   composer: { backgroundColor: glass, borderRadius: 26, padding: 8, gap: 3, borderWidth: StyleSheet.hairlineWidth, borderColor: '#d1d4d8', boxShadow: '0 4px 18px rgba(23,25,28,0.045)' },
   input: { minHeight: 42, maxHeight: 124, fontSize: 16, lineHeight: 22, color: ink, paddingHorizontal: 10, paddingVertical: 8 },
+  // The controls stay at the last line while the text grows.
+  row: { flexDirection: 'row', alignItems: 'flex-end', padding: 4, gap: 2, borderRadius: 27 }, words: { flex: 1, minHeight: 44, paddingVertical: 11, paddingHorizontal: 6 },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   toolButton: { backgroundColor: 'rgba(255,255,255,0.69)' },
   send: { backgroundColor: accent },

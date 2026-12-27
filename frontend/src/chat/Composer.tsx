@@ -90,6 +90,12 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
   const written = Boolean(input.trim() || files.length)
   const levels = dictation.levels, recording = Boolean(levels)
   useLayoutEffect(onResize, [files.length, replyTo, recording, onResize])
+  // Browsers that cannot size the box by its text yet.
+  useLayoutEffect(() => {
+    const field = box.current
+    if (!field || CSS.supports('field-sizing', 'content')) return
+    field.style.height = 'auto'; field.style.height = field.scrollHeight + 'px'
+  }, [input, recording, box])
   // The box can be hidden during a recording, and takes the focus back after it.
   const wasRecording = useRef(false)
   useEffect(() => { if (wasRecording.current && !recording) box.current?.focus({ preventScroll: true }); wasRecording.current = recording }, [recording])
@@ -125,7 +131,7 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
       <DraftTags text={input} />
       <MentionList mentions={mentions} />
       <label className="sr-only" htmlFor="message">{t('Message')}</label>
-      <textarea id="message" ref={box} value={input} hidden={recording && !input} readOnly={recording} rows={2} placeholder={t(dictation.working ? 'Transcribing…' : dictation.listening ? 'Listening…' : 'Ask anything…')}
+      <textarea id="message" ref={box} value={input} hidden={recording && !input} readOnly={recording} rows={1} placeholder={t(dictation.working ? 'Transcribing…' : dictation.listening ? 'Listening…' : 'Message {name}', { name: called })}
         onChange={event => { setInput(event.target.value); mentions.follow(event.target) }} onSelect={event => mentions.follow(event.currentTarget)} onBlur={mentions.close} {...mentions.field}
         onKeyDown={event => {
           if (!event.nativeEvent.isComposing && event.keyCode !== 229 && mentions.key(event.key, event.shiftKey)) { event.preventDefault(); event.stopPropagation(); return }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applySessionEvent, applyStreamEvent, attemptMessage, emptyTranscript, groupAssistantReplies, messageResults, groupDisplayBlocks, messageBlocksForDisplay, messageText, textMessage, visibleQueue, turnEndNotice } from '../src/chat/transcript.ts'
+import { applySessionEvent, applyStreamEvent, attemptMessage, emptyTranscript, groupAssistantReplies, messageResults, groupDisplayBlocks, showsNothing, messageBlocksForDisplay, messageText, textMessage, visibleQueue, turnEndNotice } from '../src/chat/transcript.ts'
 
 test('replays history and replaces the in-flight text once its durable event arrives', () => {
   let state = applySessionEvent(emptyTranscript(), {
@@ -81,16 +81,18 @@ test('groups assistant steps and live text under one reply until a turn boundary
   ])
 })
 
-test('groups consecutive tool calls and keeps intervening text in place', () => {
-  const tool = (id: string) => ({ id, type: 'tool' as const, name: 'tool', callId: id })
+test('the steps behind an answer are not shown, and a message of steps only shows nothing', () => {
+  const tool = (id: string, name = 'tool') => ({ id, type: 'tool' as const, name, callId: id })
   const text = textMessage('text', 'Between tools').blocks[0]
-  const groups = groupDisplayBlocks([tool('a'), tool('b'), tool('c'), text, tool('d')], {})
-  assert.deepEqual(groups.map(block => block.type === 'tool-group' ? block.tools.map(tool => tool.id) : block.id), [
-    ['a', 'b', 'c'], 'text/0', 'd',
-  ])
+  assert.deepEqual(groupDisplayBlocks([tool('a'), tool('b'), text, tool('c'), tool('app', 'show_app'), tool('card', 'show_card')], { a: { status: 'failed' }, app: { status: 'failed' }, card: { status: 'failed' } }).map(block => block.id), ['text/0'])
+  const steps: Message = { id: 'steps', role: 'assistant', blocks: [tool('a'), { ...text, text: ' ' }] }
+  assert.equal(showsNothing(steps, {}), true)
+  assert.equal(showsNothing(steps, {}, new Set(['a'])), false) // Something stands after that step.
+  assert.equal(showsNothing(steps, { a: { images: [{ id: 'i', type: 'image', attachment: { attachmentId: 'i' } }] } }), false)
+  assert.equal(showsNothing({ ...steps, blocks: [tool('a'), text] }, {}), false)
 })
 
-test('tool images follow their calls and split adjacent tool groups in live and replayed chat', () => {
+test('tool images follow their calls in live and replayed chat', () => {
   const image = (id: string) => ({ id, type: 'image', attachment: { attachmentId: id } })
   const assistant = { seq: 1, type: 'assistant/message', data: { turn: 1, step: 1, message: {
     id: 'reply', blocks: ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, type: 'tool', name: 'tool', callId: id })),
@@ -105,10 +107,9 @@ test('tool images follow their calls and split adjacent tool groups in live and 
   assert.deepEqual(live, history)
   assert.equal(applyStreamEvent(live, 'session', read), live)
   assert.deepEqual(groupDisplayBlocks(live.messages[0].blocks, live.toolResults).map(block => {
-    if (block.type === 'tool-group') return block.tools.map(tool => tool.id)
     if (block.type === 'image-row') return block.images.map(image => image.id)
     return block.id
-  }), [['a', 'b'], ['first', 'second'], ['c', 'd'], ['generated'], 'e'])
+  }), [['first', 'second', 'generated']])
 })
 test('renders a delivered file immediately and updates a repeated declaration', () => {
   const start = { seq: 1, type: 'turn/start', data: { turn: 1 } }
@@ -151,7 +152,7 @@ test('consecutive image tools form their own group and preserve call order as re
   assert.equal(blocks.length, 4)
 })
 
-test('other tools break image tool groups; only explicit presented raster files get image previews', () => {
+test('other tools do not break image tool groups; only explicit presented raster files get image previews', () => {
   const read = (id: string) => ({ id, type: 'tool' as const, name: 'readimage', callId: id })
   const file = (name: string) => ({ id: name, type: 'file' as const, name, file: { source: 'presented' as const, path: '/root/harness/' + name } })
   const grouped = groupDisplayBlocks([
@@ -159,11 +160,11 @@ test('other tools break image tool groups; only explicit presented raster files 
     file('first.PNG'), file('second.jpg'), file('report.docx'), file('third.webp'), file('vector.svg'),
     { id: 'upload', type: 'file', name: 'upload.png', file: { source: 'attachment', attachmentId: 'upload' } },
   ], {})
-  assert.deepEqual(grouped.map(block => block.type), ['image-tools', 'tool', 'image-tools', 'image-row', 'file', 'image-row', 'file', 'file'])
-  assert.equal(grouped[3].type, 'image-row')
-  if (grouped[3].type !== 'image-row') throw new Error('missing delivered images')
-  assert.deepEqual(grouped[3].images.map(image => image.name), ['first.PNG', 'second.jpg'])
-  assert.deepEqual(grouped[3].images[0].file, { source: 'presented', path: '/root/harness/first.PNG' })
+  assert.deepEqual(grouped.map(block => block.type), ['image-tools', 'image-row', 'file', 'image-row', 'file', 'file'])
+  assert.equal(grouped[1].type, 'image-row')
+  if (grouped[1].type !== 'image-row') throw new Error('missing delivered images')
+  assert.deepEqual(grouped[1].images.map(image => image.name), ['first.PNG', 'second.jpg'])
+  assert.deepEqual(grouped[1].images[0].file, { source: 'presented', path: '/root/harness/first.PNG' })
 })
 
 test('user attachments retain mixed upload order before text; assistant interleaving is unchanged', () => {
@@ -253,10 +254,10 @@ test('show_app restores a single card from durable tool metadata without a secon
   assert.equal(groupDisplayBlocks(replay.messages[0].blocks, {}).filter(b => b.type === 'app').length, 0)
 })
 
-test('show_app has no pending tool tile; failed calls remain visible', () => {
+test('show_app has no tile while it is pending or when it failed', () => {
   const block = { id: 'show', type: 'tool' as const, name: 'show_app', callId: 'call' }
   assert.deepEqual(groupDisplayBlocks([block], {}), [])
-  assert.deepEqual(groupDisplayBlocks([block], { call: { status: 'failed' } }), [block])
+  assert.deepEqual(groupDisplayBlocks([block], { call: { status: 'failed' } }), [])
 })
 
 test('a tool that finishes changes only the results of its own message', () => {

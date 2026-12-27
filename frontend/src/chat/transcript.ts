@@ -4,6 +4,7 @@ import type { SessionEvent } from '../api/controller.ts'
 import { addSign, type Sign } from './sign.ts'
 import { readCard, type ChatCard } from './cards/card.ts'
 import type { SavedDraft } from './cards/draft.ts'
+import { splitReplies } from './replies.ts'
 import { mergeMarks, type ChatMarks, type MessageQuote } from './marks.ts'
 
 export type AttachmentRef = { attachmentId: string; name?: string; mediaType?: string; width?: number; height?: number }
@@ -16,12 +17,11 @@ export type Block =
   | { id: string; type: 'tool'; name: string; callId: string }
 
 export type ToolBlock = Extract<Block, { type: 'tool' }>
-type ToolGroup = { id: string; type: 'tool-group'; tools: ToolBlock[] }
 export type ChatImage = { id: string; file: FileRef; name?: string; mediaType?: string; width?: number; height?: number }
 type ImageRow = { id: string; type: 'image-row'; images: ChatImage[] }
 type ImageTools = { id: string; type: 'image-tools'; name: string; tools: ToolBlock[]; images: ChatImage[] }
 type VideoBlock = Omit<Extract<Block, { type: 'file' }>, 'type'> & { type: 'video' }
-export type DisplayBlock = Exclude<Block, ImageBlock> | ToolGroup | ImageRow | ImageTools | VideoBlock | { id: string; type: 'app'; app: AppPresentation }
+export type DisplayBlock = Exclude<Block, ImageBlock | ToolBlock> | ImageRow | ImageTools | VideoBlock | { id: string; type: 'app'; app: AppPresentation }
   | { id: string; type: 'card'; callId: string; card: ChatCard }
 
 function attachmentImage(block: ImageBlock): ChatImage {
@@ -39,6 +39,7 @@ export function isPresentedVideo(file: FileRef) {
   return file.source === 'presented' && /\.(mp4|webm|mov|m4v)$/i.test(file.path)
 }
 
+/** What a message shows. The steps behind it are not shown: the sign of typing covers the wait, and the answer the rest. */
 export function groupDisplayBlocks(blocks: Block[], toolResults: Transcript['toolResults']): DisplayBlock[] {
   const groups: DisplayBlock[] = []
   const image = (item: ChatImage) => {
@@ -51,11 +52,9 @@ export function groupDisplayBlocks(blocks: Block[], toolResults: Transcript['too
     if (block.type === 'tool' && block.name === 'show_app') {
       const result = toolResults[block.callId]
       if (result?.app) groups.push({ id: block.id + '/app', type: 'app', app: result.app })
-      else if (result?.status === 'failed' || result?.status === 'cancelled') groups.push(block)
     } else if (block.type === 'tool' && block.name === 'show_card') {
       const result = toolResults[block.callId]
       if (result?.card) groups.push({ id: block.id + '/card', type: 'card', callId: block.callId, card: result.card })
-      else if (result?.status) groups.push(block)
     } else if (block.type === 'tool' && (block.name === 'readimage' || block.name === 'generateimage')) {
       const images = (toolResults[block.callId]?.images ?? []).map(attachmentImage)
       if (previous?.type === 'image-tools' && previous.name === block.name) {
@@ -67,13 +66,9 @@ export function groupDisplayBlocks(blocks: Block[], toolResults: Transcript['too
       image({ id: block.id, file: block.file, name: block.name })
     } else if (block.type === 'file' && isPresentedVideo(block.file)) {
       groups.push({ ...block, type: 'video' })
-    } else {
-      if (block.type === 'tool' && previous?.type === 'tool-group') previous.tools.push(block)
-      else if (block.type === 'tool' && previous?.type === 'tool') {
-        groups[groups.length - 1] = { id: previous.id, type: 'tool-group', tools: [previous, block] }
-      } else groups.push(block)
-      if (block.type === 'tool') for (const result of toolResults[block.callId]?.images ?? []) image(attachmentImage(result))
-    }
+    } else if (block.type === 'tool') {
+      for (const result of toolResults[block.callId]?.images ?? []) image(attachmentImage(result))
+    } else groups.push(block)
   }
   return groups
 }
@@ -190,6 +185,12 @@ export function groupAssistantReplies(messages: Message[]): Message[] {
     replyGroups.set(first, { parts, reply })
     return reply
   })
+}
+
+/** A step that only used tools has nothing to show, and leaves no gap in the chat. `anchors` have something after them. */
+export function showsNothing(message: Message, results: Transcript['toolResults'], anchors?: ReadonlySet<string>) {
+  return message.role === 'assistant' && !message.replyTo && !message.blocks.some(block => anchors?.has(block.id))
+    && groupDisplayBlocks(message.blocks, results).every(block => block.type === 'text' && !splitReplies(block.text).text.trim())
 }
 
 const noResults: Transcript['toolResults'] = {}

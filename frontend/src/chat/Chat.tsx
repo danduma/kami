@@ -236,6 +236,9 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   const { cards, store: browsers, dismiss: dismissBrowser, anchors } = browserCards
   const renderBrowsers = useCallback((after: string | null) => cards.filter(card => card.after === after).map(card => <BrowserCard key={card.key} store={browsers} browserKey={card.key} onClose={() => dismissBrowser(card.key)} t={t} />), [cards, browsers, dismissBrowser, t])
   const agentCards = useAgentCards(id ?? '', replies, transcript.toolResults, activeTurn)
+  // An agent stands where Kami called it, between what was said before and the answer.
+  const inlineAnchors = useMemo(() => new Set([...anchors, ...agentCards.at.keys()]), [anchors, agentCards])
+  const renderInline = useCallback((after: string) => [...(agentCards.at.get(after) ?? []).map(agentCards.card), ...renderBrowsers(after)], [agentCards, renderBrowsers])
   const hasReply = activeTurn !== null && replies.some(message => message.role === 'assistant' && message.turn === activeTurn)
   const awaiting = useAwaited(transcript, awaitingMessage, connecting)
   const waiting = activeTurn !== null ? !hasReply && transcript.questions.length === 0
@@ -499,7 +502,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
                 {olderError && <p className="feedback" role="alert">{t(olderError)}</p>}
               </div>}
               {renderBrowsers(null)}
-              <CardContext.Provider value={cardHost}>{replies.map(message => <Fragment key={message.id}><MessageBubble inlineAnchors={message.role === 'assistant' ? anchors : undefined} renderInline={message.role === 'assistant' ? renderBrowsers : undefined} message={message} place={places.get(message.id)} mark={transcript.marks?.[places.get(message.id) ?? '']} offer={offers.get(message.id)} busy={offers.has(message.id) && submitting} calls={messageCalls} onOpenApp={openApp} tools={messageResults(message, transcript.toolResults)} userId={userId} sessionId={id} />{message.role !== 'assistant' && renderBrowsers(browserAnchor(message))}{agentCards.after(message.id)}</Fragment>)}</CardContext.Provider>
+              <CardContext.Provider value={cardHost}>{replies.map(message => <Fragment key={message.id}><MessageBubble inlineAnchors={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? inlineAnchors : anchors} renderInline={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? renderInline : renderBrowsers} folds={agentCards.inside(message.id) ? agentCards.folds : undefined} message={message} place={places.get(message.id)} mark={transcript.marks?.[places.get(message.id) ?? '']} offer={offers.get(message.id)} busy={offers.has(message.id) && submitting} calls={messageCalls} onOpenApp={openApp} tools={messageResults(message, transcript.toolResults)} userId={userId} sessionId={id} />{message.role !== 'assistant' && renderBrowsers(browserAnchor(message))}{agentCards.after(message.id)}</Fragment>)}</CardContext.Provider>
               {starters && <FirstActions onMail={onMail} onApp={onApp} onDraft={(prompt, others) => { composerText.current?.suggest(prompt, others); composer.current?.focus() }} />}
               {id && <WaitingApprovalCards chat={id} userId={userId} cache={cache} drafts={transcript.waitingDrafts} onChange={approvalsChanged} />}
               {agentCards.last}

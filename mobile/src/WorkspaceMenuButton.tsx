@@ -14,7 +14,7 @@ export function WorkspaceMenuButton({ onPress, expanded = false, unread = false 
 }
 
 const styles = StyleSheet.create({
-  button: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', borderWidth: StyleSheet.hairlineWidth, borderColor: '#e7e7e7', alignItems: 'center', justifyContent: 'center' },
+  button: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   unread: { position: 'absolute', top: 9, right: 9, width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: '#fff', backgroundColor: accent },
   pressed: { backgroundColor: '#f1f1f1' },
 })

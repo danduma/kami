@@ -56,6 +56,19 @@ export function taskFailure({ failure }: AgentTask, t: T, language: string) {
 }
 export const workerText = (worker: AgentWorker) => [...new Set([cliNames[worker.cli] ?? worker.cli, worker.name]), [worker.model, worker.effort].filter(Boolean).join(' ')].filter(Boolean).join(' · ')
 
+/** One line for a task: the step while it works, and its job when it is over. */
+export function taskLine(task: AgentTask, step: string, t: T) {
+  if (taskActive(task)) return task.state === 'running' && step || taskState(task, t)
+  return [t(task.task.job), task.state !== 'completed' && taskState(task, t)].filter(Boolean).join(' · ')
+}
+/** How long it has been at it, in whole minutes, so that nothing on the screen ticks. */
+export function taskMinutes(task: AgentTask, now: number, language: string) {
+  const minutes = taskActive(task) && task.since ? Math.floor((now - Date.parse(task.since)) / 60_000) : 0
+  if (minutes < 1) return ''
+  try { return new Intl.NumberFormat(language, { style: 'unit', unit: 'minute', unitDisplay: 'short' }).format(minutes) }
+  catch { return minutes + ' min' } // Not every phone knows units.
+}
+
 export function elapsed(milliseconds: number) {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000)), two = (value: number) => String(value).padStart(2, '0')
   const minutes = Math.floor(seconds / 60), hours = Math.floor(minutes / 60)

@@ -1,15 +1,14 @@
-import { memo, useEffect, useRef, useState } from 'react'
-import { AppWindow, Bot, Brain, CalendarDays, ChevronDown, FileText, Globe, Image as Picture, ListChecks, Mail, Plug, Square, Terminal, type LucideIcon } from 'lucide-react'
+import { memo, useEffect, useId, useRef, useState } from 'react'
+import { AppWindow, Bot, Brain, CalendarDays, ChevronRight, FileText, Globe, Image as Picture, ListChecks, Mail, Plug, Square, Terminal, type LucideIcon } from 'lucide-react'
 import { Bit } from '../bots/Bit'
 import { useChief } from '../bots/chief'
 import type { Character } from '../bots/bits'
-import { CardFrame } from '../chat/cards/CardView'
 import { MarkdownText } from '../chat/MarkdownText'
 import { useLocale } from '../locale'
 import { reason } from '../settings/reason'
 import type { AgentTask, AgentTaskDetail } from '../api/agentCalls'
 import { taskActive } from './AgentsManager'
-import { elapsed, taskFailure, taskPose, taskState, workerText } from './text'
+import { elapsed, taskFailure, taskLine, taskMinutes, taskPose, taskState, workerText } from './text'
 import { taskLog, taskResult } from './taskLog'
 import { currentStep, worded, type StepGroup, type StepIcon } from './toolSteps'
 import { useAgents, useNow, useTask, useTaskDetail, useTeam } from './useAgents'
@@ -21,38 +20,44 @@ export function TaskStatus({ task }: { task: AgentTask }) {
   return <span className="agent-task-status">{taskState(task, t)}{active && task.since && <> · <time>{elapsed(now - Date.parse(task.since))}</time></>}</span>
 }
 
-/** One task of the coding agents and its helpers. The owner tells Kami what should change. */
-export const TaskCard = memo(function TaskCard({ id }: { id: string }) {
+/** One task of the coding agents: one line in the chat, and everything about it on request. The owner
+ *  tells Kami what should change. `said` are the words that announced it, once the answer has taken their place. */
+export const TaskCard = memo(function TaskCard({ id, said }: { id: string; said?: string }) {
   const { t, language } = useLocale(), manager = useAgents(), task = useTask(id), looks = useTeam(task)
   const [open, setOpen] = useState(false), [stopping, setStopping] = useState(false), [error, setError] = useState('')
-  const alive = useRef(true)
+  const alive = useRef(true), detail = useId(), active = !!task && taskActive(task), now = useNow(active)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   if (!task) return null
-  const active = taskActive(task), failure = taskFailure(task, t, language)
+  const failure = taskFailure(task, t, language), job = t(task.task.job), line = taskLine(task, task.step ? currentStep(task.step, t) : '', t), minutes = taskMinutes(task, now, language)
   async function stop() {
     setStopping(true); setError('')
     try { await manager!.stopTask(id) }
     catch (failure) { if (alive.current) setError(reason(failure, t('The task could not be stopped. Try again.'))) }
     finally { if (alive.current) setStopping(false) }
   }
-  return <div className="message agent-task" data-request={id} tabIndex={-1}><CardFrame icon={<Bit look={looks[0]} state={taskPose[task.state]} size={34} still={!active} />} title={t(task.task.job)} note={task.task.description}>
-    <div className="agent-task-now">
-      <TaskStatus task={task} />
-      {active && task.step && <span className="agent-task-step">{currentStep(task.step, t)}</span>}
-      {task.questions?.map(question => <p key={question.id}>{question.title}</p>)}
-      {failure && <p>{failure}</p>}
+  return <section className={active ? 'agent-task working' : 'agent-task'} data-request={id} tabIndex={-1} aria-label={job}>
+    <div className="agent-line">
+      <button type="button" className="agent-line-main" aria-expanded={open} aria-controls={detail} title={t(open ? 'Hide the work' : task.state === 'completed' ? 'Show the result' : 'Show the work')} onClick={() => setOpen(!open)}>
+        <span className="agent-line-bit"><Bit look={looks[0]} state={taskPose[task.state]} size={30} still={!active} /></span>
+        {active && <span className="sr-only">{job}: </span>}
+        <span key={line} className="agent-line-text">{line}</span>
+        {minutes && <time>{minutes}</time>}
+        <ChevronRight size={14} aria-hidden="true" />
+      </button>
+      {active && <button type="button" className="agent-line-stop" aria-label={t(stopping ? 'Stopping…' : 'Stop')} title={t(stopping ? 'Stopping…' : 'Stop')} disabled={stopping} onClick={() => { void stop() }}><Square size={11} fill="currentColor" aria-hidden="true" /></button>}
     </div>
-    {!!task.helpers?.length && <ul className="agent-helpers" aria-label={t('Helpers')}>
-      {task.helpers.map((helper, index) => <Helper key={helper.task.id} task={helper} look={looks[index + 1]} />)}
-    </ul>}
-    {task.agent && <small>{workerText(task.agent)}</small>}
+    {task.questions?.map(question => <p key={question.id}>{question.title}</p>)}
+    {failure && <p>{failure}</p>}
     {error && <p role="alert" className="feedback">{error}</p>}
-    {open && <TaskLog id={id} />}
-    <div className="chat-card-actions">
-      <button type="button" className="text-button agent-task-more" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? 'Hide the work' : task.state === 'completed' ? 'Show the result' : 'Show the work')} <ChevronDown size={14} aria-hidden="true" /></button>
-      {active && <button type="button" className="model-secondary" disabled={stopping} onClick={() => { void stop() }}><Square size={12} aria-hidden="true" /> {t(stopping ? 'Stopping…' : 'Stop')}</button>}
-    </div>
-  </CardFrame></div>
+    <div id={detail} hidden={!open}>{open && <div className="agent-detail">
+      <div className="agent-about"><strong>{task.task.description}</strong><small><TaskStatus task={task} />{task.agent && <> · {workerText(task.agent)}</>}</small></div>
+      {said && <p>{said}</p>}
+      {!!task.helpers?.length && <ul className="agent-helpers" aria-label={t('Helpers')}>
+        {task.helpers.map((helper, index) => <Helper key={helper.task.id} task={helper} look={looks[index + 1]} />)}
+      </ul>}
+      <TaskLog id={id} />
+    </div>}</div>
+  </section>
 })
 
 function Helper({ task, look }: { task: AgentTask; look: Character }) {

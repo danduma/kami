@@ -67,14 +67,13 @@ test('a card is in the same place live and after a restart, without a second too
   const blocks = live.messages[0].blocks
   assert.deepEqual(groupDisplayBlocks(blocks, live.toolResults), [{ id: 'c1/tool/card', type: 'card', callId: 'c1', card: readCard(seat) }])
   assert.deepEqual(groupDisplayBlocks(blocks, {}), [])
-  // A failed call, or a Host that sends no card, does not vanish.
-  assert.deepEqual(groupDisplayBlocks(blocks, { c1: { status: 'failed' } }), blocks)
-  assert.deepEqual(groupDisplayBlocks(blocks, { c1: { status: 'succeeded' } }), blocks)
+  // Of a failed call Kami speaks itself.
+  assert.deepEqual(groupDisplayBlocks(blocks, { c1: { status: 'failed' } }), [])
 })
 
 test('only show_card can put a card in the chat', () => {
   const block = { id: 'b', type: 'tool' as const, name: 'shell', callId: 'c1' }
-  assert.deepEqual(groupDisplayBlocks([block], { c1: { status: 'succeeded', card: readCard(seat) } }), [block])
+  assert.deepEqual(groupDisplayBlocks([block], { c1: { status: 'succeeded', card: readCard(seat) } }), [])
 })
 
 test('a card is a complete reply', () => {

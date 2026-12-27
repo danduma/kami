@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { AgentsManager, unfinishedSignIn } from '../src/agents/AgentsManager.ts'
 import { agentCalls, type AgentAccount, type AgentsSnapshot, type AgentSignIn, type AgentTask, type AgentTaskDetail, type AgentTaskList } from '../src/api/agentCalls.ts'
-import { accountState, elapsed, resetTime, taskState, windowName } from '../src/agents/text.ts'
-import { placeCards } from '../src/agents/placeCards.ts'
+import { accountState, elapsed, resetTime, taskLine, taskMinutes, taskState, windowName } from '../src/agents/text.ts'
+import { foldWords, placeCards } from '../src/agents/placeCards.ts'
 import { taskLog } from '../src/agents/taskLog.ts'
 import { WaitingList, type WaitingQuestion } from '../src/agents/waiting.ts'
 import { TranscriptCache } from '../src/chat/transcriptCache.ts'
@@ -243,11 +243,41 @@ test('cards stand after the reply whose tool made them; unfinished ones without 
   const reply = (id: string, turn: number, callId: string): Message => ({ ...textMessage(id, 'ok', 'assistant'), turn, blocks: [{ id: id + '/t', type: 'tool', name: 'subagent', callId }] })
   const messages = [reply('first', 1, 'c1'), textMessage('user', 'more'), reply('second', 2, 'c2'), reply('lost', 3, 'c3')]
   const results = { c1: { startedAt: at(0), endedAt: at(1) }, c2: { startedAt: at(5) }, c3: { startedAt: at(2) } }
-  const { after, last } = placeCards([{ id: 'a', createdAt: made(0.5) }, { id: 'b', createdAt: made(0.6) }, { id: 'c', createdAt: made(6) }, { id: 'd', createdAt: made(3) }], messages, results, 2)
+  const { after, at: calls, last } = placeCards([{ id: 'a', createdAt: made(0.5) }, { id: 'b', createdAt: made(0.6) }, { id: 'c', createdAt: made(6) }, { id: 'd', createdAt: made(3) }], messages, results, 2)
   assert.deepEqual([...after], [['first', ['a', 'b']], ['second', ['c']]])
+  assert.deepEqual([...calls], [['first/t', ['a', 'b']], ['second/t', ['c']]])
   assert.deepEqual(last, ['d'])
   // A sign-in belongs to one kind of tool only.
   assert.deepEqual(placeCards([{ id: 'a', createdAt: made(0.5) }], messages, results, 2, 'agent_account').last, ['a'])
+})
+
+test('the words that announce a task fold away when the task is over and its answer is there', () => {
+  const call = { id: 'call', type: 'tool' as const, name: 'subagent', callId: 'c' }, at = new Map([['call', ['a', 'b']]]), none = new Set<string>()
+  const says = (id: string, text: string) => textMessage(id, text, 'assistant'), first = says('first', 'I’ll look through your mail.')
+  const ack = { ...first, blocks: [...first.blocks, call] }, answer = says('answer', 'It is Ana.')
+  const folds = (replies: Message[], active = none) => [...foldWords(replies, at, active).folds]
+  assert.deepEqual(folds([ack]), [['first/0', false]])
+  assert.deepEqual(folds([ack, answer], new Set(['b'])), [['first/0', false]])
+  assert.deepEqual(folds([ack, textMessage('user', 'And?')]), [['first/0', false]])
+  assert.deepEqual(folds([ack, answer]), [['first/0', true]])
+  assert.deepEqual([...foldWords([ack, answer], at, none).said], [['a', 'I’ll look through your mail.']])
+  // The answer can be in the same reply.
+  assert.deepEqual(folds([{ ...ack, blocks: [...ack.blocks, ...answer.blocks] }]), [['first/0', true]])
+  // Only one short line: more can hold something that the answer does not repeat.
+  for (const text of ['One.\n\nTwo.', 'long '.repeat(60)]) assert.deepEqual(folds([{ ...ack, blocks: [...says('first', text).blocks, call] }, answer]), [])
+  assert.deepEqual(folds([{ ...ack, blocks: [...first.blocks, ...says('more', 'It is urgent.').blocks, call] }, answer]), [])
+})
+
+test('a task is one line: its step and whole minutes while it works, then its job', () => {
+  const t = (key: string) => key, now = Date.parse('2026-12-26T10:02:50Z'), since = '2026-12-26T10:00:00Z'
+  assert.equal(taskLine(task('a'), 'Searching Gmail', t), 'Searching Gmail')
+  assert.equal(taskLine(task('a'), '', t), 'Working')
+  assert.equal(taskLine(task('a', { state: 'waiting', questions: [{ id: 'q', kind: 'question', title: 'Which?' }] }), 'Searching Gmail', t), 'Waiting for an answer')
+  assert.equal(taskLine(task('a', { state: 'completed' }), '', t), 'Researcher')
+  assert.equal(taskLine(task('a', { state: 'failed' }), '', t), 'Researcher · Failed')
+  assert.equal(taskMinutes(task('a', { since }), now, 'en'), '2 min')
+  assert.equal(taskMinutes(task('a', { since }), now - 120_000, 'en'), '')
+  assert.equal(taskMinutes(task('a', { since, state: 'completed' }), now, 'en'), '')
 })
 
 test('signing an existing account in again has a place in the chat, which another try keeps', () => {

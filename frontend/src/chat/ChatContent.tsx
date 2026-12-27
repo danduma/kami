@@ -4,9 +4,8 @@ import { CardView } from './cards/CardView'
 import { Fragment, memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useChief } from '../bots/chief'
 import { useLocale } from '../locale'
-import { Check, ChevronLeft, ChevronRight, CircleAlert, Download, Image as Picture, LoaderCircle, RotateCcw, Terminal, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, CircleAlert, Download, Image as Picture, LoaderCircle, RotateCcw, X } from 'lucide-react'
 import { MarkdownText } from './MarkdownText'
-import { activityLine } from './activity'
 import { MessageFooter, MessageLink, OfferButtons, Quote, UpdatedLink, type MessageCalls } from './MessageParts'
 import { quoteOf, type ChatMark, type OfferedReplies } from './marks'
 import { splitReplies } from './replies'
@@ -14,11 +13,11 @@ import { ChatVideo } from './ChatVideo'
 export { MarkdownText } from './MarkdownText'
 import { fetchChatFile } from '../api/controller'
 import { FileIcon } from '../files/FileIcon'
-import { groupDisplaySections, messageBlocksForDisplay, messageText, type ChatImage, type FileRef, type Message, type ToolBlock, type Transcript } from './transcript'
+import { groupDisplaySections, messageBlocksForDisplay, messageText, showsNothing, type ChatImage, type FileRef, type Message, type ToolBlock, type Transcript } from './transcript'
 
 type SessionAddress = { userId: string; sessionId?: string; fileBase?: string }
 
-type MessageProps = SessionAddress & { message: Message; inlineAnchors?: ReadonlySet<string>; renderInline?: (after: string) => ReactNode; tools: Transcript['toolResults']; onOpenApp: (id: string) => void }
+type MessageProps = SessionAddress & { message: Message; inlineAnchors?: ReadonlySet<string>; renderInline?: (after: string) => ReactNode; /** Texts that fold away once they say nothing new, and whether they do now. */ folds?: ReadonlyMap<string, boolean>; tools: Transcript['toolResults']; onOpenApp: (id: string) => void }
 /** `place` is the saved ID of a message. One that is still arriving has none, and nothing can be put on it. */
 type BubbleProps = MessageProps & { place?: string; mark?: ChatMark; offer?: OfferedReplies; busy?: boolean; calls: MessageCalls }
 /** One bot answers in each chat, so messages carry no picture or name. Screen readers still hear who speaks. */
@@ -26,15 +25,19 @@ export const MessageBubble=memo(function MessageBubble({place,mark,offer,busy,ca
  const {t}=useLocale();const {called}=useChief();const {message}=props;const {replyTo}=message
  if(message.role==='notice')return <p className="chat-status">{t(messageText(message))}</p>
  const assistant=message.role==='assistant'
- return <article className={'message '+(assistant?'assistant-message':'user-message')} aria-label={assistant?called:undefined} data-message={message.id} data-place={place} data-turn={message.turn}>
+ if(!mark?.link&&!mark?.updated&&!offer&&showsNothing(message,props.tools,props.inlineAnchors))return null
+ // What somebody reacted to stays.
+ const folds=mark?.user?undefined:props.folds
+ const quiet=assistant&&!!folds&&message.blocks.every(block=>block.type==='tool'||folds.get(block.id))
+ return <article className={'message '+(assistant?'assistant-message':'user-message')+(quiet?' quiet':'')} aria-label={assistant?called:undefined} data-message={message.id} data-place={place} data-turn={message.turn}>
  {replyTo&&<Quote quote={replyTo} onShow={()=>calls.show(replyTo.messageId)}/>}
- <MessageContent {...props}/>
+ <MessageContent {...props} folds={folds}/>
  {mark?.link&&<MessageLink link={mark.link} open={calls.open}/>}
  {mark?.updated&&<UpdatedLink update={mark.updated} open={calls.update}/>}
  {offer&&<OfferButtons offer={offer} busy={busy} choose={(text,tapped)=>calls.choose(text,tapped,offer.apart&&place?quoteOf(message,place):undefined)}/>}
- {place&&<MessageFooter message={message} place={place} mark={mark} calls={calls}/>}</article>
+ {place&&!quiet&&<MessageFooter message={message} place={place} mark={mark} calls={calls}/>}</article>
 })
-export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInline,...address}:MessageProps){
+export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInline,folds,...address}:MessageProps){
  const {t}=useLocale();const isAssistant=message.role==='assistant'
  return <div className={isAssistant?'message-blocks markdown':'message-blocks'}>
         {groupDisplaySections(messageBlocksForDisplay(message), tools, inlineAnchors).map(section => <Fragment key={section.key}>{section.blocks.map(block => {
@@ -44,11 +47,8 @@ export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInli
             case 'card':
               return <CardView key={block.id} callId={block.callId} card={block.card} userId={address.userId} />
             case 'text':
+              if (isAssistant && folds?.has(block.id)) return <div key={block.id} className="message-fold" data-folded={folds.get(block.id)} inert={folds.get(block.id)}><div><MarkdownText text={splitReplies(block.text).text} /></div></div>
               return isAssistant ? <MarkdownText key={block.id} text={splitReplies(block.text).text} /> : <div key={block.id}><MentionText text={block.text} /></div>
-            case 'tool':
-              return <Activity key={block.id} blocks={[block]} tools={tools} />
-            case 'tool-group':
-              return <Activity key={block.id} blocks={block.tools} tools={tools} />
             case 'image-tools':
               return <ImageToolGroup key={block.id} blocks={block.tools} images={block.images} tools={tools} {...address} />
             case 'video':
@@ -65,53 +65,6 @@ export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInli
 }
 export function AttachmentContent({file,kind,name,...address}:SessionAddress & {file:FileRef;kind:'image'|'file';name?:string}){
  return kind==='image'?<ImageStrip><ImageBlock image={{id:name??'image',file,name}} {...address}/></ImageStrip>:<FileBlock name={name} file={file} {...address}/>
-}
-
-const toolLabels: Record<string, string> = {
-  exit_plan_mode: 'Review the plan',
-  read_file: 'Read file', write_file: 'Write file', edit_file: 'Edit file',
-  readimage: 'View images', generateimage: 'Generate image',
-  bash: 'Run command', shell: 'Run command', shellexecute: 'Run command',
-  web_search: 'Search the web', web_fetch: 'Open web page',
-  show_app: 'Show app', show_card: 'Show card', present: 'Present files', skill: 'Load skill',
-  schedule_create: 'Create scheduled task', schedule_list: 'List scheduled tasks',
-  schedule_view: 'View scheduled task', schedule_edit: 'Edit scheduled task',
-}
-
-/** One plain line for what Kami does. The steps behind it open on request. */
-function Activity({ blocks, tools }: { blocks: ToolBlock[]; tools: Transcript['toolResults'] }) {
-  const { t } = useLocale()
-  const { text, running, issues } = activityLine(blocks, tools, t)
-  return <details className="activity">
-    <summary>
-      {running && <LoaderCircle size={14} className="spinner" aria-hidden="true" />}
-      <span>{text}</span>
-      {!running && issues > 0 && <CircleAlert size={14} aria-label={t('{count} interrupted', { count: issues })} />}
-      <ChevronRight size={14} className="tool-chevron" aria-hidden="true" />
-    </summary>
-    <div className="tool-group-items">
-      {blocks.map(block => <ToolCard key={block.id} block={block} progress={tools[block.callId]} />)}
-    </div>
-  </details>
-}
-
-function ToolCard({ block, progress }: { block: ToolBlock; progress?: Transcript['toolResults'][string] }) {
-  const { t } = useLocale()
-  const label = toolLabels[block.name] ?? block.name.replace(/[_-]+/g, ' ')
-  const status = progress?.status
-  const outcome = status === 'succeeded' ? 'Done' : status === 'failed' ? 'Failed' : status === 'cancelled' ? 'Stopped' : 'Running'
-  const duration = progress?.startedAt !== undefined && progress.endedAt !== undefined
-    ? Math.max(0, progress.endedAt - progress.startedAt) : undefined
-  const timing = duration === undefined ? '' : duration < 1000 ? duration + ' ms' : (duration / 1000).toFixed(1) + ' s'
-  const row = <><Terminal size={14} aria-hidden="true" /><span>{t(label)}</span>
-    {status === 'succeeded' ? <Check size={14} className="tool-state done" aria-label={t(outcome)} />
-      : status ? <CircleAlert size={14} className="tool-state issue" aria-label={t(outcome)} />
-        : <LoaderCircle size={14} className="tool-state spinner" aria-label={t(outcome)} />}</>
-  if (!timing && !progress?.code) return <div className="tool-card"><div className="tool-summary">{row}</div></div>
-  return <details className="tool-card">
-    <summary>{row}<ChevronRight size={14} className="tool-chevron" aria-hidden="true" /></summary>
-    <div className="tool-detail">{[timing && t('Duration {time}', { time: timing }), progress?.code?.replaceAll('_', ' ').toLowerCase()].filter(Boolean).join(' · ')}</div>
-  </details>
 }
 
 function FileBlock({ name, description, file, userId, sessionId, fileBase }: SessionAddress & { name?: string; description?: string; file: FileRef }) {

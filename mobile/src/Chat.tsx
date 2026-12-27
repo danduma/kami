@@ -1,3 +1,4 @@
+import { Appear } from './motion'
 import { AccountsContext } from './Accounts'
 import { ChatComposer, ChatRouteState, DraftAttachments, AttachmentToolbarSheet, composerStyles, RouteQuestionCards } from './ChatComposer'
 import { chatHarness, routeName } from '../../frontend/src/agents/routes'
@@ -110,7 +111,9 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
   const topics = useTopics(), knownApps = useKnownApps(), main = id === api.mainSessionId
   const slug = main || knownApps.some(app => app.chat === id) ? '' : topics.topicOf(id), topic = slug ? topics.topics.find(item => item.slug === slug) : undefined
   const inset = useSafeAreaInsets()
-  const headerHeight = inset.top + 80
+  // The face needs no name in the chat that is Kami's own. Other chats say where they belong.
+  const { others: accounts } = useContext(AccountsContext), named = !main || accounts.length > 0
+  const headerHeight = inset.top + (named ? 80 : 62)
   const draftKey = api.profile.server + '/' + api.profile.account + '/' + id
   const [draft, setDraft] = useState(() => drafts.get(draftKey)?.text ?? '')
   const [attachments, setAttachments] = useState<LibraryEntry[]>(() => drafts.get(draftKey)?.files ?? [])
@@ -300,18 +303,16 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
         <DraftTags text={draft} />
         {dictation.levels ? <DictationBar levels={dictation.levels} working={dictation.working} text={draft} sending={sending} stop={dictation.stop}
           cancel={() => { dictation.cancel(); setDraft(beforeDictation.current) }} send={() => { sendWhenHeard.current = true; dictation.stop() }} />
-        : <ChatComposer {...mentions.field} accessibilityLabel={t('消息')} placeholder={t(dictation.working ? 'Transcribing…' : dictation.listening ? 'Listening…' : '问点什么，或交给我一项任务…')} value={draft}
-          onChangeText={setDraft}>
-            <IconButton label={t('工具栏')} disabled={picking || sending} style={composerStyles.toolButton} onPress={() => { Keyboard.dismiss(); show('tools') }}><Plus size={23} color={ink} /></IconButton>
-            <View style={{ flex: 1 }} />
+        : <ChatComposer {...mentions.field} accessibilityLabel={t('消息')} placeholder={t(dictation.working ? 'Transcribing…' : dictation.listening ? 'Listening…' : 'Message {name}', { name: called })} value={draft} onChangeText={setDraft}
+          start={<IconButton label={t('工具栏')} disabled={picking || sending} style={composerStyles.toolButton} onPress={() => { Keyboard.dismiss(); show('tools') }}><Plus size={23} color={ink} /></IconButton>}>
             {generation && <IconButton label={t('停止生成')} onPress={cancel} style={composerStyles.toolButton}><Square fill={accent} size={15} color={accent} /></IconButton>}
             {/* The send button takes the place of the microphone when there is something to send. */}
             {(!written && !sending || dictation.listening || dictation.working) && <IconButton label={t(dictation.listening ? 'Stop dictation' : 'Dictate')} accessibilityState={{ selected: dictation.listening }} disabled={sending || dictation.working} style={[composerStyles.toolButton, dictation.listening && { backgroundColor: userBubble }]}
               onPress={() => { if (dictation.listening) dictation.stop(); else dictate() }}>{dictation.working ? <ActivityIndicator color={ink} /> : <Mic size={21} color={ink} />}</IconButton>}
             {/* Sending while speech is not in the box yet would lose it. */}
-            {(written || sending) && <IconButton label={t('发送消息')} disabled={sending || !written || dictation.silent || dictation.working} style={composerStyles.send} onPress={() => { const tapped = performance.now(); Keyboard.dismiss(); void send(tapped) }}>
+            {(written || sending) && <Appear as="pop"><IconButton label={t('发送消息')} disabled={sending || !written || dictation.silent || dictation.working} style={composerStyles.send} onPress={() => { const tapped = performance.now(); Keyboard.dismiss(); void send(tapped) }}>
               {sending ? <ActivityIndicator color="white" /> : <ArrowUp size={21} color="#fff" strokeWidth={2.6} />}
-            </IconButton>}
+            </IconButton></Appear>}
         </ChatComposer>}
         {!!notice && <View><Hint error={notice !== '将在下一轮使用此模型。'}>{t(notice)}</Hint>{notice.includes('默认模型') && <Button label={t('打开模型设置')} onPress={openModelSettings} />}</View>}
       </View>}
@@ -322,7 +323,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
       <View pointerEvents="none" style={[styles.headerBar, { height: headerHeight }]} />
       <LinearGradient pointerEvents="none" colors={['#fff', 'rgba(255,255,255,0)']} style={{ position: 'absolute', left: 0, right: 0, top: headerHeight, height: 16 }} />
       <View pointerEvents="box-none" style={[styles.head, { marginTop: inset.top }]}>
-        {!!id && <View style={styles.brandPosition} pointerEvents="box-none"><FloatingLogo active={active} main={main} topic={topic?.title} onTopic={() => { Keyboard.dismiss(); show('topic') }} state={activity.id === id ? activity.state : 'idle'} /></View>}
+        {!!id && <View style={[styles.brandPosition, !named && { top: 9 }]} pointerEvents="box-none"><FloatingLogo active={active} main={main} named={named} topic={topic?.title} onTopic={() => { Keyboard.dismiss(); show('topic') }} state={activity.id === id ? activity.state : 'idle'} /></View>}
         <View style={{ width: 44, height: 44 }} />
         {headerStart}
         <View pointerEvents="none" style={{ flex: 1 }} />
@@ -358,7 +359,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
 }
 
 /** Kami above the chat, in the same look everywhere. In a topic's chats the plate names the topic and opens what belongs to it. */
-function FloatingLogo({ active, state, main, topic, onTopic }: { active: boolean; state: BotState; main: boolean; topic?: string; onTopic: () => void }) {
+function FloatingLogo({ active, state, main, named, topic, onTopic }: { active: boolean; state: BotState; main: boolean; named: boolean; topic?: string; onTopic: () => void }) {
   const { t } = useLocale(), { width } = useWindowDimensions()
   const { called } = useChief()
   // With several accounts the chat says whose it is.
@@ -397,7 +398,7 @@ function FloatingLogo({ active, state, main, topic, onTopic }: { active: boolean
     <View pointerEvents="none" style={styles.brandAvatar}><ChiefBit state={state} shifts={main} still={!active} size={48} /></View>
     {topic ? <Pressable testID="topic-button" accessibilityRole="button" accessibilityLabel={[t('Topic: {name}', { name: topic }), label !== topic && label].filter(Boolean).join(', ')} hitSlop={8} onPress={onTopic}
       // The buttons of the header stand on both sides.
-      style={({ pressed }) => [styles.brandNamePlate, { maxWidth: Math.max(96, width - 228) }, pressed && s.pressed]}>{plate}</Pressable> : <View style={[styles.brandNamePlate, { maxWidth: Math.max(96, width - 228) }]}>{plate}</View>}
+      style={({ pressed }) => [styles.brandNamePlate, { maxWidth: Math.max(96, width - 228) }, pressed && s.pressed]}>{plate}</Pressable> : named && <View style={[styles.brandNamePlate, { maxWidth: Math.max(96, width - 228) }]}>{plate}</View>}
   </Animated.View>
 }
 
@@ -459,6 +460,12 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const { cards, store: browsers, dismiss: dismissBrowser, anchors } = browserCards
   const renderBrowsers = useCallback((after: string | null) => cards.filter(card => card.after === after).map(card => <BrowserCard key={card.key} store={browsers} browserKey={card.key} onClose={() => dismissBrowser(card.key)} />), [cards, browsers, dismissBrowser])
   const work = useChatWork(id, replies, state.toolResults, turn)
+  // An agent stands where Kami called it, between what was said before and the answer.
+  const inlineAnchors = useMemo(() => new Set([...anchors, ...work.at.keys()]), [anchors, work])
+  const renderInline = useCallback((after: string) => [...(work.at.get(after) ?? []).map(task => <TaskCard key={task} inside id={task} said={work.said.get(task)} />), ...renderBrowsers(after)], [work, renderBrowsers])
+  // Only what comes while the chat is open moves in, and only at its end: older pages are simply there.
+  const settled = useRef(false)
+  useEffect(() => { if (!loading) settled.current = true }, [loading])
   const openApp = useStable(onOpenApp)
   const openLink = useStable((link: MessageLink) => onShow(link.sessionId, link.messageId, link.seq))
   const openUpdate = useStable((update: MessageUpdate) => onShow(id, update.messageId, update.seq))
@@ -531,7 +538,8 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   }
   function message(item: Message) {
     const place = places.get(item.id), offer = offers.get(item.id)
-    return <MessageView highlighted={!!place && highlight?.id === place} place={place} mark={place === undefined ? undefined : state.marks?.[place]} offer={offer} busy={offer && sending} screenReader={screenReader} frame={opened.frame} react={react} act={act} reply={reply} choose={choose} openLink={openLink} openUpdate={openUpdate} inlineAnchors={item.role === 'assistant' ? anchors : undefined} renderInline={item.role === 'assistant' ? renderBrowsers : undefined} onOpenApp={openApp} api={api} id={id} key={item.id} message={item} results={messageResults(item, state.toolResults)} openImage={setPreview} />
+    const tasks = work.tasks.get(item.id)
+    return <MessageView fresh={settled.current && replies.indexOf(item) >= replies.length - 2} tasks={tasks?.join(' ')} folds={tasks && work.folds} highlighted={!!place && highlight?.id === place} place={place} mark={place === undefined ? undefined : state.marks?.[place]} offer={offer} busy={offer && sending} screenReader={screenReader} frame={opened.frame} react={react} act={act} reply={reply} choose={choose} openLink={openLink} openUpdate={openUpdate} inlineAnchors={item.role !== 'assistant' ? undefined : tasks ? inlineAnchors : anchors} renderInline={item.role !== 'assistant' ? undefined : tasks ? renderInline : renderBrowsers} onOpenApp={openApp} api={api} id={id} key={item.id} message={item} results={messageResults(item, state.toolResults)} openImage={setPreview} />
   }
 
   // A streamed reply renders many times a second; the composer only when its own state changes.
@@ -569,7 +577,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
       </View>}
       {renderBrowsers(null)}
       <RequestPlaces value={requests}><CardContext.Provider value={cardHost}>{replies.map(item => <Fragment key={item.id}>{message(item)}{item.role !== 'assistant' && renderBrowsers(browserAnchor(item))}
-        {work.signIns.get(item.id)?.map(account => <SignInCard key={account} account={account} />)}{work.tasks.get(item.id)?.map(task => <TaskCard key={task} id={task} />)}</Fragment>)}</CardContext.Provider>
+        {work.signIns.get(item.id)?.map(account => <SignInCard key={account} account={account} />)}</Fragment>)}</CardContext.Provider>
       <WaitingApprovalCards chat={id} api={api} cache={cache} drafts={state.waitingDrafts} />
       {work.last.map(task => <TaskCard key={task} id={task} />)}
       {state.waitingDrafts?.map(item => <DraftCard key={item.id + '/' + item.hash} draft={item} api={api} />)}</RequestPlaces>
@@ -581,8 +589,8 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
       {signShown && <TypingBubble label={t('{name} is writing', { name: called })} emoji={sign?.emoji} active={active && foreground} />}
     </ScrollView></VideoViewport>
     {pinned.length > 0 && <PinnedApps apps={pinned} top={topInset} folded={readingBack} onOpen={openApp} />}
-    {away && <IconButton label={t('回到最新消息')} style={styles.latestButton}
-      onPress={() => { requests.release(); following.current = true; dragged.current = false; setAway(false); setReadingBack(false); setAtEnd(true); scroll.current?.scrollToEnd({ animated: !reduced }) }}><ChevronDown size={21} color={ink} /></IconButton>}</View>
+    {away && <Appear as="pop" style={styles.latestButton}><IconButton label={t('回到最新消息')} style={styles.latestIcon}
+      onPress={() => { requests.release(); following.current = true; dragged.current = false; setAway(false); setReadingBack(false); setAtEnd(true); scroll.current?.scrollToEnd({ animated: !reduced }) }}><ChevronDown size={20} color={ink} /></IconButton></Appear>}</View>
     {queue.length > 0 && <View style={styles.queue}>
       {queue.map(item => <View key={item.id} style={s.row}>
         <Text numberOfLines={1} style={[s.caption, { flex: 1 }]}>{t(item.placement === 'steering' ? '引导中' : '排队中') + ' · '}{messageText(item) || t('附件')}</Text>
@@ -610,7 +618,9 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
 }
 
 const styles = StyleSheet.create({
-  latestButton: { position: 'absolute', bottom: 10, alignSelf: 'center', elevation: 4, backgroundColor: '#fff', boxShadow: '0 4px 14px rgba(23,25,28,0.12)' },
+  // At the edge, where it covers no words.
+  latestButton: { position: 'absolute', bottom: 8, right: 12 },
+  latestIcon: { backgroundColor: '#f0f1f2', boxShadow: '0 4px 14px rgba(23,25,28,0.12)' },
   headerLayer: { position: 'absolute', top: 0, left: 0, right: 0 },
   headerBar: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: '#fff' },
   preparation: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: '#f6f6f7', borderRadius: 14 },

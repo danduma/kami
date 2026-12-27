@@ -8,7 +8,7 @@ import { useTask, useTasks, useTeam } from './useAgents'
 import type { WaitingItem, WaitingList } from './waiting'
 import './agents.css'
 
-export function HeaderMenu({ icon, label, title, count, children }: { icon: ReactNode; label: string; title: string; count: number; children: (close: () => void) => ReactNode }) {
+export function HeaderMenu({ icon, label, title, count, quiet, children }: { /** Hides the button while its panel is closed. */ quiet?: boolean; icon: ReactNode; label: string; title: string; count: number; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false), root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null), panel = useId()
   useEffect(() => {
     if (!open) return
@@ -16,6 +16,7 @@ export function HeaderMenu({ icon, label, title, count, children }: { icon: Reac
     document.addEventListener('pointerdown', outside)
     return () => document.removeEventListener('pointerdown', outside)
   }, [open])
+  if (quiet && !open) return null
   return <div className="header-menu" ref={root} onKeyDown={event => { if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); trigger.current?.focus() } }}>
     <button ref={trigger} type="button" className="icon-button" aria-label={label} title={label} aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}>{icon}{count > 0 && <span className="header-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>}</button>
     <div id={panel} className="header-menu-panel" role="region" aria-label={title} hidden={!open}>{open && <><h2>{title}</h2>{children(() => setOpen(false))}</>}</div>
@@ -42,7 +43,8 @@ const kinds = { approval: 'Approval needed', question: 'Answer needed', 'sign-in
 /** What waits for the owner, in every chat. */
 export function WaitingMenu({ list, chatTitle, onOpen }: { list: WaitingList; chatTitle: (id: string) => string; onOpen: (item: WaitingItem) => void }) {
   const { t } = useLocale(), { items, error } = useSyncExternalStore(list.subscribe, list.get)
-  return <HeaderMenu icon={<Bell size={18} />} label={items.length ? t('Waiting for you: {count}', { count: items.length }) : t('Waiting for you')} title={t('Waiting for you')} count={items.length}>{close => <>
+  // The bell comes when it has something to say, and stays while its list is read.
+  return <HeaderMenu quiet={!items.length && !error} icon={<Bell size={18} />} label={items.length ? t('Waiting for you: {count}', { count: items.length }) : t('Waiting for you')} title={t('Waiting for you')} count={items.length}>{close => <>
     {error && <p role="alert">{t('This list could not be updated.')} <button type="button" className="text-button" onClick={() => { void list.refresh() }}>{t('Retry')}</button></p>}
     {!items.length && !error && <p>{t('Nothing is waiting for you.')}</p>}
     <ul>{items.map(item => {

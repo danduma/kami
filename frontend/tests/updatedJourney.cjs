@@ -48,6 +48,7 @@ async function main() {
     if (at === '/v1/waiting') return { approvals: [] }
     if (at.endsWith('/transcript')) return transcript(url.searchParams.has('before') ? Number(url.searchParams.get('before')) : null)
     if (at.endsWith('/permissions')) return { mode: 'read-only', approval: 'ask' }
+    if (at === '/v1/agents/routes') return { default: { engine: 'native' }, automatic: false, fixed: false, alternatives: [], preferences: {}, options: [] }
     if (at === '/v1/settings/models') return { endpoints: {}, defaultEndpointId: '' }
     if (at === '/v1/board/settings') return { name: 'Bit', introduced: true }
     return {}

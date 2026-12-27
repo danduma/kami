@@ -2,11 +2,11 @@ import { AppCard } from './AppCard'
 import { CardView } from './cards/CardView'
 import { useLocale } from './locale'
 import { memo, useState, type ComponentRef, type ReactNode } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { MarkdownText } from './MarkdownText'
+import { Appear, Fold } from './motion'
 import { hasPanel } from './markdownSource'
 import { useMentionable } from './topics/DraftTags'
-import { activityLine } from '../../frontend/src/chat/activity'
 import { quoteOf, type ChatMark, type MessageLink as Link, type MessageQuote, type OfferedReplies } from '../../frontend/src/chat/marks'
 import { MessageLink, Quote, Reaction, UpdatedLink, type MessageUpdate } from './MessageParts'
 import { useRequestPlace } from './cards/requests'
@@ -14,8 +14,8 @@ import { Replies } from './Replies'
 import { SwipeToReply } from './SwipeToReply'
 import { splitReplies } from '../../frontend/src/chat/replies'
 import { ChatVideo } from './ChatVideo'
-import { ChevronDown, CircleAlert, CircleCheck, CircleX, Ellipsis } from 'lucide-react-native'
-import { groupDisplaySections, messageBlocksForDisplay, type DisplayBlock, type Message as Item, type ToolBlock, type Transcript } from '../../frontend/src/chat/transcript'
+import { Ellipsis } from 'lucide-react-native'
+import { groupDisplaySections, messageBlocksForDisplay, showsNothing, type DisplayBlock, type Message as Item, type Transcript } from '../../frontend/src/chat/transcript'
 import { Controller } from './api'
 import { FileTile, Images, ImageTools, type Preview } from './MessageMedia'
 export type { Preview } from './MessageMedia'
@@ -30,11 +30,17 @@ export function MessageLayout({ user, wide, children }: { user?: boolean; wide?:
 }
 
 type MessageContentProps = { api: Controller; fileBase?: string; id: string; message: Item; results: Transcript['toolResults']; openImage: (image: Preview) => void; inlineAnchors?: ReadonlySet<string>; renderInline?: (after: string) => ReactNode; onOpenApp: (id: string) => void
+  /** Texts that fold away once they say nothing new, and whether they do now. */
+  folds?: ReadonlyMap<string, boolean>
   /** Stands at the end of the last bubble of Kami. */
   below?: ReactNode }
 
 /** `place` is the saved ID of a message. One that is still arriving has none, and nothing can be put on it. */
 type MessageViewProps = Omit<MessageContentProps, 'below'> & {
+  /** Came while the chat was open. */
+  fresh?: boolean
+  /** The tasks that stand in the message, with spaces between them. */
+  tasks?: string
   highlighted?: boolean; place?: string; mark?: ChatMark & { updated?: MessageUpdate }; offer?: OfferedReplies; busy?: boolean; screenReader: boolean
   frame: (messageId: string, view: ComponentRef<typeof View> | null) => void
   react: (messageId: string, emoji: string) => void; act: (message: Item, messageId: string) => void; reply: (message: Item, messageId: string) => void; choose: (text: string, tapped: number, quote?: MessageQuote) => void
@@ -44,17 +50,18 @@ type MessageViewProps = Omit<MessageContentProps, 'below'> & {
   openUpdate: (update: MessageUpdate) => void
 }
 
-export const MessageView = memo(function MessageView({ highlighted, place, mark, offer, busy, screenReader, frame, react, act, reply, choose, openLink, openUpdate, ...props }: MessageViewProps) {
-  const { t } = useLocale(), placed = useRequestPlace(place)
+export const MessageView = memo(function MessageView({ fresh, tasks, highlighted, place, mark, offer, busy, screenReader, frame, react, act, reply, choose, openLink, openUpdate, ...props }: MessageViewProps) {
+  const { t } = useLocale(), placed = useRequestPlace(place, tasks)
   const { message } = props
   if (message.role === 'notice') return <View style={styles.notice}><Hint>{message.blocks.map(block => block.type === 'text' ? t(block.text) : '').join(' ')}</Hint></View>
+  if (!mark?.link && !mark?.updated && !offer && showsNothing(message, props.results, props.inlineAnchors)) return null
   const user = message.role === 'user'
   const emoji = user ? mark?.kami : mark?.user
   const open = place ? () => act(message, place) : undefined
   // Not one element for a screen reader, which would hide the links and buttons inside.
-  return <SwipeToReply reply={place ? () => reply(message, place) : undefined}><Pressable ref={!user && place ? view => frame(place, view) : undefined} onLayout={placed} accessible={false} onLongPress={open} style={[{ gap: 6 }, highlighted && { backgroundColor: 'rgba(100, 150, 230, 0.15)', borderRadius: 12, outlineColor: accent, outlineWidth: 1, outlineOffset: 4 }]}>
+  return <SwipeToReply onLayout={placed} reply={place ? () => reply(message, place) : undefined}><Appear still={!fresh}><Pressable ref={!user && place ? view => frame(place, view) : undefined} accessible={false} onLongPress={open} style={[{ gap: 6 }, highlighted && { backgroundColor: 'rgba(100, 150, 230, 0.15)', borderRadius: 12, outlineColor: accent, outlineWidth: 1, outlineOffset: 4 }]}>
     <MessageLayout user={user} wide={user && message.blocks.some(block => block.type === 'text' && hasPanel(block.text))}>
-      <MessageContent {...props} below={(mark?.link || offer) && <>
+      <MessageContent {...props} folds={mark?.user ? undefined : props.folds} below={(mark?.link || offer) && <>
         {mark?.link && <MessageLink link={mark.link} open={openLink} />}
         {offer && <Replies offer={offer} disabled={busy} choose={text => choose(text, performance.now(), offer.apart && place ? quoteOf(message, place) : undefined)} />}
       </>} />
@@ -64,16 +71,16 @@ export const MessageView = memo(function MessageView({ highlighted, place, mark,
       {!!emoji && <Reaction emoji={emoji} remove={!user && place ? () => react(place, emoji) : undefined} />}
       {screenReader && open && <Pressable accessibilityRole="button" accessibilityLabel={t('Message actions')} onPress={open} style={styles.more}><Ellipsis size={18} color={muted} /></Pressable>}
     </View>}
-  </Pressable></SwipeToReply>
+  </Pressable></Appear></SwipeToReply>
 })
 
 /** What Kami says stands in bubbles. Cards, media and tools have a look of their own and stand between them. */
-function MessageContent({ api, id, message, results, openImage, onOpenApp, inlineAnchors, renderInline, fileBase, below }: MessageContentProps) {
+function MessageContent({ api, id, message, results, openImage, onOpenApp, inlineAnchors, renderInline, folds, fileBase, below }: MessageContentProps) {
   const { t } = useLocale()
   const parts: ReactNode[] = [], kami = message.role === 'assistant'
-  let said: ReactNode[] = [], first = '', wide = false
+  let said: ReactNode[] = [], first = '', wide = false, folded = false
   const say = (key: string, node: ReactNode) => { if (!said.length) first = key; said.push(<View key={key}>{node}</View>) }
-  const flush = () => { if (said.length) parts.push(<View key={'said-' + first} style={[styles.assistantBubble, wide && { width: styles.assistantBubble.maxWidth }]}>{said}</View>); said = []; wide = false }
+  const flush = () => { if (said.length) parts.push(<Fold key={'said-' + first} folded={folded} gap={styles.content.gap} style={[styles.assistantBubble, wide && { width: styles.assistantBubble.maxWidth }]}>{said}</Fold>); said = []; wide = folded = false }
   const quote = message.replyTo && <Quote key="quote" quote={message.replyTo} />
   if (quote && kami) say('quote', quote)
   else parts.push(quote)
@@ -84,6 +91,7 @@ function MessageContent({ api, id, message, results, openImage, onOpenApp, inlin
       if (!text.trim()) continue
       say(block.id, <MarkdownText text={text} />)
       wide ||= hasPanel(text)
+      folded ||= !!folds?.get(block.id)
     }
     const inline = renderInline?.(section.after)
     if (Array.isArray(inline) ? inline.length : inline) { flush(); parts.push(<View key={'inline-' + section.key} style={styles.inline}>{inline}</View>) }
@@ -103,8 +111,6 @@ function MessageContent({ api, id, message, results, openImage, onOpenApp, inlin
         : undefined
       return <FileTile key={block.id} delivery={delivery} preview={{ uri: api.fileURL(id, block.file, block.name,fileBase), headers: api.headers, name: block.name || t('附件') }} />
     }
-    if (block.type === 'tool') return <Tools key={block.id} tools={[block]} results={results} />
-    if (block.type === 'tool-group') return <Tools key={block.id} tools={block.tools} results={results} />
     if (block.type === 'image-tools') return <ImageTools fileBase={fileBase} key={block.id} tools={block.tools} images={block.images} results={results} api={api} sessionId={id} openImage={openImage} />
     return <Images fileBase={fileBase} key={block.id} images={block.images} api={api} sessionId={id} openImage={openImage} />
   }
@@ -114,27 +120,6 @@ function MessageContent({ api, id, message, results, openImage, onOpenApp, inlin
 function OwnText({ text }: { text: string }) {
   const mentions = useMentionable()
   return <MarkdownText text={text} mentions={text.includes('@') ? mentions : undefined} />
-}
-
-function Tools({ tools, results }: { tools: ToolBlock[]; results: Transcript['toolResults'] }) {
-  const { t } = useLocale()
-  const [expanded, setExpanded] = useState(false)
-  const { text, running, issues } = activityLine(tools, results, t)
-  return <View style={styles.tools}>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded }} style={styles.toolHeader} onPress={() => setExpanded(old => !old)}>
-      {running && <ActivityIndicator size="small" color={muted} />}
-      <Text numberOfLines={1} style={[s.meta, { flexShrink: 1 }]}>{text}</Text>
-      {!running && issues > 0 && <CircleAlert accessibilityLabel={t('{count} interrupted', { count: issues })} color="#9d5e5b" size={15} />}
-      <ChevronDown color={muted} size={16} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
-    </Pressable>
-    {expanded && tools.map(tool => {
-      const result = results[tool.callId]
-      return <View key={tool.id} style={styles.toolRow}>
-        {result?.status === 'succeeded' ? <CircleCheck size={15} color={accent} /> : result?.status ? <CircleX size={15} color="#9d5e5b" /> : <ActivityIndicator size="small" color={accent} />}
-        <Text selectable style={[s.caption, { flex: 1 }]}>{tool.name}{result?.code ? ' · ' + result.code : ''}</Text>
-      </View>
-    })}
-  </View>
 }
 
 const styles = StyleSheet.create({

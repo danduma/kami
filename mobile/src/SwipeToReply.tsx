@@ -1,5 +1,5 @@
 import { useContext, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Animated, Easing, PanResponder, StyleSheet, TextInput, type GestureResponderEvent } from 'react-native'
+import { Animated, Easing, PanResponder, StyleSheet, TextInput, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native'
 import { Reply } from 'lucide-react-native'
 import { ink } from './messageTheme'
 import { useReducedMotion } from './ui'
@@ -7,7 +7,7 @@ import { KeepSwipeContext, WorkspaceGestureBlockContext } from './WorkspaceGestu
 import { captureReplyGesture, repliesAt, replyOffset, replyPull } from './workspaceDrawerGesture'
 
 /** A swipe to the left answers the message in it. Without `reply` it stays where it is. */
-export function SwipeToReply({ reply, children }: { reply?: () => void; children: ReactNode }) {
+export function SwipeToReply({ reply, onLayout, children }: { reply?: () => void; /** Where it stands in the chat. */ onLayout?: (event: LayoutChangeEvent) => void; children: ReactNode }) {
   const reduced = useReducedMotion(), [pulled, setPulled] = useState(false)
   const offset = useRef(new Animated.Value(0)).current
   const latest = useRef({ reply, reduced }), intent = useRef({ blocked: true }), covers = useRef(0)
@@ -34,7 +34,7 @@ export function SwipeToReply({ reply, children }: { reply?: () => void; children
     })
   }, [offset])
   return <KeepSwipeContext.Provider value={keep}><WorkspaceGestureBlockContext.Provider value={cover}>
-    <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: offset }] }}>
+    <Animated.View {...pan.panHandlers} onLayout={onLayout} style={{ transform: [{ translateX: offset }] }}>
       {children}
       {pulled && <Animated.View pointerEvents="none" style={[styles.sign, {
         opacity: offset.interpolate({ inputRange: [-replyPull, -replyPull + 1, -16, 0], outputRange: [1, .45, 0, 0], extrapolate: 'clamp' }),

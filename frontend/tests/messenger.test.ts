@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import source from '../src/i18n/en.json' with { type: 'json' }
 import type { SessionEvent, TranscriptPage } from '../src/api/controller.ts'
-import { activityLine, activityTexts } from '../src/chat/activity.ts'
 import { Drafts, MessageIds } from '../src/chat/drafts.ts'
 import { copiedText, messagePlaces, offeredReplies, quoteOf, sendQuery, toggleReaction } from '../src/chat/marks.ts'
 import { TextPlayback } from '../src/chat/textPlayback.ts'
@@ -129,17 +128,4 @@ test('a quote leaves and returns with its message', () => {
   assert.notEqual(ids.next('a', 'Sure?', []), first)
   ids.failed('a', first, 'Sure?', [], 'a1')
   assert.equal(ids.next('a', 'Sure?', [], 'a1'), first)
-})
-
-test('one plain line says what Kami does, and then what it did', () => {
-  const t = (key: string) => key
-  const tools = [tool('1'), tool('2'), tool('3', 'mcp__google__calendar_list'), tool('4', 'brand_new_tool')].filter(block => block.type === 'tool')
-  const done = { status: 'succeeded' as const }
-  assert.deepEqual(activityLine(tools, { 1: done, 2: {}, 3: done, 4: done }, t), { text: 'Searching the web…', running: true, issues: 0 })
-  assert.deepEqual(activityLine(tools, { 1: done, 2: { status: 'failed' }, 3: done, 4: done }, t),
-    { text: 'Searched the web · Worked with your calendar · Worked on it', running: false, issues: 1 })
-})
-
-test('every activity line is in the catalogue', () => {
-  assert.deepEqual(activityTexts.filter(key => !Object.hasOwn(source, key)), [])
 })

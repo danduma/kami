@@ -62,15 +62,18 @@ async function run() {
   const origin = await new Promise((resolve, reject) => { lines.once('line', resolve); host.once('exit', () => reject(Error('The test Host did not start.'))) })
   const port = 'tcp:' + new URL(origin).port
   const control = (type, more) => new Promise(resolve => { host.once('message', ({ result }) => resolve(result)); host.send({ type, ...more }) })
+  const motion = 'transition_animation_scale', moving = adb('shell', 'settings', 'get', 'global', motion).trim()
   const checks = [], passed = text => { checks.push(text); console.log('✓ ' + text) }
   try {
     adb('reverse', port, port)
     adb('shell', 'pm', 'clear', app)
+    // Kami's picture moves all the time otherwise, and a screen that moves cannot be read.
+    adb('shell', 'settings', 'put', 'global', motion, '0')
     try { adb('shell', 'pm', 'grant', app, 'android.permission.POST_NOTIFICATIONS') } catch { /* Older Android needs none. */ }
     write('controller-profile.json', JSON.stringify({ server: origin, account: 'marlo', autoConnect: false })); write('ui-language.txt', 'en')
     adb('logcat', '-c'); open()
     await tap('Password', node => node.class === 'android.widget.EditText'); type('synthetic'); adb('shell', 'input', 'keyevent', '66')
-    await find('Waiting for you')
+    await find('Open chat list'); assert.ok(!nodes().some(node => says(node, /^Waiting for you/)), 'no bell while nothing waits')
 
     await tap('Open chat list'); await tap('Settings'); await reach(/^Agents/); await tap(/^Agents/)
     await find('Kami needs at least one agent to do bigger work'); screenshot('empty')
@@ -95,10 +98,11 @@ async function run() {
     await control('signedIn', { id: 'chat-attempt' }); await find('Signed in.')
     passed('on return from the browser the code field has the keyboard, and Paste fills it')
 
-    await say('Do two things'); await find(/Tasks running: 2/)
-    await tap(/Tasks running: 2/); await tap(/Compare train fares to Lyon/); await find('Searching the web'); screenshot('task')
-    await tap('Show the work'); await find('I am starting.')
-    passed('the bell lists running tasks and opens the card of one')
+    await say('Do two things'); await find(/^Researcher, Searching the web/); await find(/^Writer of the trip plan, Writing plan.md, 2 min/); await wait(800); screenshot('task')
+    await tap(/^Researcher, Searching the web/); await find('I am starting.'); screenshot('work'); await tap(/^Researcher, Searching the web/); await gone('I am starting.')
+    passed('each task is one line, which opens to the work')
+    await control('finish'); await find('Researcher'); await gone('I’ll look into both.'); await wait(800); screenshot('answer')
+    passed('with the answer there, only who did it is left above it')
 
     await control('hold'); await find(/Waiting for you: 1/); await tap(/Waiting for you: 1/); await tap(/^Run a command/); await find('npm publish --dry-run'); screenshot('approval')
     await tap('Allow once'); await gone(/Waiting for you: 1/)
@@ -115,7 +119,7 @@ async function run() {
     fs.writeFileSync(path.join(out, 'checks.json'), JSON.stringify({ checks, model: adb('shell', 'getprop', 'ro.product.model').trim() }, null, 2))
   } catch (error) { try { screenshot('failed') } catch { /* The first error says more. */ } throw error }
   finally {
-    for (const undo of [['shell', 'am', 'force-stop', app], ['reverse', '--remove', port], ['shell', 'rm', '-f', dump]]) try { adb(...undo) } catch { /* The phone may be gone. */ }
+    for (const undo of [['shell', 'settings', ...(moving === 'null' ? ['delete', 'global', motion] : ['put', 'global', motion, moving])], ['shell', 'am', 'force-stop', app], ['reverse', '--remove', port], ['shell', 'rm', '-f', dump]]) try { adb(...undo) } catch { /* The phone may be gone. */ }
     lines.close(); host.kill('SIGTERM')
   }
 }

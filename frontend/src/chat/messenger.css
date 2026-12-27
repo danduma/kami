@@ -3,7 +3,7 @@
 .message-quote strong { display: block; font-weight: 550; }
 .message-quote span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .user-message > .message-quote { margin-bottom: 6px; }
-.composer > .message-quote { max-width: none; margin-bottom: 6px; }
+.composer > .message-quote { flex-basis: calc(100% - 20px); max-width: none; margin: 5px 10px 0; }
 .message-updated { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0; color: var(--muted); font-size: 13px; text-decoration: underline; }
 .message-updated:hover { color: inherit; }
 @media (max-width: 760px) { .message-updated { min-height: 44px; } }
@@ -28,14 +28,6 @@
 .quick-replies { margin-top: 12px; }
 .quick-replies button { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .quick-replies button[aria-pressed='true'] { border: 1px solid var(--accent); background: var(--accent-soft); opacity: 1; }
-.activity { width: min(100%,560px); color: var(--muted); font-size: 13px; line-height: 1.6; }
-.activity > summary { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; padding: 4px 0; cursor: pointer; list-style: none; }
-.activity > summary::-webkit-details-marker { display: none; }
-.activity > summary > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.activity > summary > svg { flex: none; }
-.activity > summary:hover { color: var(--ink); }
-.activity[open] > summary > .tool-chevron { transform: rotate(90deg); }
-.activity > .tool-group-items { border: 1px solid var(--line); border-radius: 9px; }
 .chat-options { position: relative; }
 .chat-options-panel { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; display: grid; gap: 8px; min-width: 230px; padding: 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--canvas); box-shadow: var(--shadow); }
 .chat-options-panel[hidden] { display: none; }
@@ -44,3 +36,9 @@
 @media (hover: none) { .message-actions { opacity: 1; } .message-actions button { min-width: 40px; height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .message-actions { transition: none; } }
 .message.linked-message { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 12px; }
+.message-fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 280ms var(--ease), margin 280ms var(--ease), opacity 180ms; }
+.message-fold > div { min-height: 0; overflow: hidden; }
+.message-fold[data-folded='true'] { grid-template-rows: 0fr; margin-bottom: -14px; opacity: 0; }
+/* Only who did it is left, right above the answer. */
+.assistant-message.quiet { margin-bottom: 6px; transition: margin 280ms var(--ease); }
+@media (prefers-reduced-motion: reduce) { .message-fold { transition: none; } }

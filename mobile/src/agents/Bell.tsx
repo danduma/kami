@@ -7,6 +7,7 @@ import type { WaitingItem, WaitingList } from '../../../frontend/src/agents/wait
 import { usePlaces } from '../../../frontend/src/apps/placesContext'
 import type { Controller } from '../api'
 import { Bit, useChief } from '../Bit'
+import { Appear } from '../motion'
 import { x } from '../extensions/shared'
 import { useLocale } from '../locale'
 import { accent, Button, Hint, IconButton, ink, muted, s, Sheet, SheetScroll } from '../ui'
@@ -16,15 +17,17 @@ type Waiting = { api: Controller; list: WaitingList; onOpen: (item: WaitingItem)
 /** What the bell of every screen shows, and where it leads. */
 export const BellContext = createContext<Waiting | undefined>(undefined)
 
-/** What waits for the owner, and the tasks at work, in the header of every screen. A phone has room for one button. */
-export function Bell({ color = ink, background }: { color?: string; background?: string }) {
+/** What waits for the owner, and the tasks at work, in the header of every screen. A phone has room for one button.
+ *  It comes when it has something to say. The tasks of the open `chat` are in sight there already. */
+export function Bell({ color = ink, background, chat }: { color?: string; background?: string; chat?: string }) {
   const waiting = useContext(BellContext)!
-  const { t } = useLocale(), { items } = useSyncExternalStore(waiting.list.subscribe, waiting.list.get), running = useTasks().rows.filter(row => row.active).length
-  const [open, setOpen] = useState(false)
+  const { t } = useLocale(), { items, error } = useSyncExternalStore(waiting.list.subscribe, waiting.list.get), active = useTasks().rows.filter(row => row.active)
+  const running = active.length, [open, setOpen] = useState(false)
   const label = [items.length ? t('Waiting for you: {count}', { count: items.length }) : t('Waiting for you'), running > 0 && t('Tasks running: {count}', { count: running })].filter(Boolean).join(', ')
+  if (!open && !error && !items.length && active.every(row => chat && row.chats.includes(chat))) return null
   return <>
-    <View><IconButton label={label} accessibilityState={{ expanded: open }} style={{ backgroundColor: background }} onPress={() => setOpen(true)}><BellIcon size={21} color={color} strokeWidth={1.75} /></IconButton>
-      {items.length > 0 && <Count value={items.length} />}{running > 0 && <Count value={running} work />}</View>
+    <Appear as="pop"><IconButton label={label} accessibilityState={{ expanded: open }} style={{ backgroundColor: background }} onPress={() => setOpen(true)}><BellIcon size={21} color={color} strokeWidth={1.75} /></IconButton>
+      {items.length > 0 && <Count value={items.length} />}{running > 0 && <Count value={running} work />}</Appear>
     {open && <BellSheet {...waiting} running={running} onClose={() => setOpen(false)} />}
   </>
 }

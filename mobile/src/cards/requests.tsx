@@ -6,11 +6,12 @@ import { RequestFinder } from './requestFinder'
 const Requests = createContext<RequestFinder | undefined>(undefined)
 export const RequestPlaces = Requests.Provider
 
-/** Tells the chat where the card of this request is. The card must stand directly in the thread. */
-export function useRequestPlace(id?: string) {
-  const finder = useContext(Requests)
-  useEffect(() => id ? () => finder?.gone(id) : undefined, [finder, id])
-  return id && finder ? (event: LayoutChangeEvent) => finder.placed(id, event.nativeEvent.layout.y) : undefined
+/** Tells the chat where the card of this request is. The card must stand directly in the thread.
+ *  A message also stands for the `inner` requests in it, given with spaces between them. */
+export function useRequestPlace(id?: string, inner = '') {
+  const finder = useContext(Requests), all = [id, ...inner.split(' ')].filter(Boolean).join(' ')
+  useEffect(() => all ? () => all.split(' ').forEach(id => finder?.gone(id)) : undefined, [finder, all])
+  return all && finder ? (event: LayoutChangeEvent) => { const { y } = event.nativeEvent.layout; all.split(' ').forEach(id => finder.placed(id, y)) } : undefined
 }
 
 /** `above` is the height of what floats over the top of the chat. `jumped` hears where the chat was moved to. */

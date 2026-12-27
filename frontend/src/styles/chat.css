@@ -38,18 +38,25 @@
 .markdown del { color: var(--muted); }
 .markdown .footnotes { margin-top: 24px; color: var(--muted); font-size: 12px; }
 .chat-input { flex: none; padding: 12px 30px 24px; width: min(var(--content-width),100%); margin: 0 auto; }
-.composer { border: 1px solid var(--line-strong); border-radius: 12px; background: var(--canvas); padding: 9px 11px 9px; box-shadow: var(--shadow); transition: border-color 150ms, box-shadow 150ms; }
+.composer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 7px; border: 1px solid var(--line-strong); border-radius: 23px; background: var(--canvas); padding: 7px; box-shadow: var(--shadow); transition: border-color 150ms, box-shadow 150ms; }
 .composer:focus-within { border-color: color-mix(in srgb,var(--accent) 50%,var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb,var(--accent) 5%,transparent), var(--shadow); }
-.composer textarea { resize: none; display: block; width: 100%; min-height: 50px; max-height: 220px; border: 0; background: transparent; outline: none; padding: 7px 4px; font-size: 14px; line-height: 1.65; }
+.composer textarea { resize: none; display: block; order: 2; flex: 1 1 0; min-width: 0; min-height: 32px; max-height: 220px; field-sizing: content; border: 0; background: transparent; outline: none; padding: 5px 4px; font-size: 14px; line-height: 22px; }
+.composer textarea[hidden] { display: none; }
+/* One row: attach, words, microphone. What belongs to the message stands above it. */
+.composer > * { flex: 0 0 100%; }
+.composer:not(.recording) > .composer-actions { display: contents; }
+.composer .composer-tools { order: 1; flex: none; }
+.composer .composer-submit { order: 3; flex: none; }
+.composer.recording textarea { flex-basis: 100%; order: 0; }
 .composer textarea:focus-visible { outline: none; }
 .composer textarea::placeholder { color: var(--quiet); }
 .composer-actions, .composer-tools, .composer-submit { display: flex; align-items: center; gap: 7px; }
 .composer-actions { justify-content: space-between; }
 .composer-tools { min-width: 0; }
-.attachment-button { width: 30px; height: 30px; display: grid; place-items: center; flex: none; padding: 0; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); }
+.attachment-button { width: 32px; height: 32px; display: grid; place-items: center; flex: none; padding: 0; border-radius: 50%; color: var(--muted); }
 .attachment-button:hover { background: var(--surface-2); color: var(--ink); }
-.send-button, .stop-generation { width: 32px; height: 32px; display: grid; place-items: center; flex: none; padding: 0; border-radius: 8px; }
-.send-button { background: var(--button-ink); color: var(--button-text); }
+.send-button, .stop-generation { width: 32px; height: 32px; display: grid; place-items: center; flex: none; padding: 0; border-radius: 50%; }
+.send-button { animation: control-pop 200ms var(--ease); background: var(--button-ink); color: var(--button-text); }
 .send-button:hover { opacity: .82; }
 .send-button:disabled { opacity: .28; }
 .stop-generation { background: var(--surface-2); color: var(--ink); }
@@ -96,22 +103,6 @@
 .chat-status { color: var(--muted); font-size: 12px; line-height: 1.7; margin: 12px 0; }
 .history-actions { margin-bottom: 22px; display: grid; justify-items: center; }
 .reconnecting { padding: 0 4px; margin: 0 0 10px; }
-.tool-card { color: var(--muted); width: min(100%,560px); border: 1px solid var(--line); border-radius: 9px; background: var(--surface); font-size: 12px; line-height: 1.6; }
-.tool-card summary, .tool-summary { display: flex; align-items: center; gap: 9px; padding: 11px 13px; }
-.tool-card summary { cursor: pointer; list-style: none; }
-.tool-summary > span { flex: 1; }
-.tool-card summary::-webkit-details-marker { display: none; }
-.tool-card summary > span { flex: 1; }
-.tool-card summary small { font-size: 10px; color: var(--quiet); }
-.tool-card summary:hover { background: var(--surface-2); border-radius: inherit; }
-.tool-chevron { transition: transform 180ms var(--ease); }
-.tool-card[open] > summary > .tool-chevron { transform: rotate(90deg); }
-.tool-group-items { border-top: 1px solid var(--line); padding: 2px 12px 7px; }
-.tool-group-items .tool-card { border: 0; border-radius: 0; background: transparent; }
-.tool-group-items .tool-card + .tool-card { border-top: 1px solid var(--line); }
-.tool-group-items .tool-card summary { padding: 9px 2px; }
-.tool-card > p, .tool-detail { padding: 0 13px 10px; margin: 0; }
-.tool-state.done { color: #5b9277; }.tool-state.issue { color: var(--danger); }
 .image-tool-group { width: min(100%,560px); min-width: 0; }
 .image-tool-header { border:0; background:transparent; cursor:pointer; width: 100%; min-height: 40px; padding: 0; border: 0; background: transparent; cursor: pointer; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; text-align: left; }
 .image-tool-header:hover { color: var(--ink); }
@@ -185,6 +176,7 @@
 .image-preview-actions .icon-button { color: #ddd; width: 38px; height: 38px; }
 .image-preview-actions .icon-button:hover { background: #fff2; }
 @keyframes typing-pulse { 50% { transform: scale(1.14); } }
+@keyframes control-pop { from { opacity: 0; transform: scale(.7); } }
 @keyframes dot-breathe { 0%,80%,100% { opacity: .4; } 40% { opacity: 1; } }
 @keyframes message-arrive { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 760px) {
@@ -196,7 +188,8 @@
   .model-picker-menu { position: fixed; top: 62px; left: 12px; right: 12px; width: auto; max-height: calc(100dvh - 140px); overflow: auto; font-size: 13px; }
   .model-picker-options > button, .model-picker-effort button, .model-picker-menu select { min-height: 44px; font-size: 13px; }
   .model-picker-options strong { font-size: 14px; }.model-picker-options small { font-size: 12px; }
-  .composer textarea { font-size: 16px; }
+  .composer textarea { min-height: 44px; padding: 11px 4px; font-size: 16px; }
+  .composer { padding: 3px; border-radius: 26px; }
   .composer-actions button { min-width: 44px; min-height: 44px; }
   .welcome-copy .welcome-avatar { width: 112px; height: 112px; }
   .welcome-copy h1 { font-size: 28px; }.welcome-copy p { font-size: 18px; }
@@ -212,7 +205,7 @@
 }
 
 /* Image tools use a light disclosure row; previews stay separate from tool cards. */
-@media (prefers-reduced-motion: reduce) { .image-tool-chevron { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .image-tool-chevron { transition: none; } .send-button { animation: none; } }
 
 /* Keep actions stationary while wide Markdown scrolls inside the message. */
 .markdown-panel { width: 100%; min-width: 0; margin: 18px 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--canvas); }

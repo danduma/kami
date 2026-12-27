@@ -1,9 +1,39 @@
-.agent-task:focus, [data-request]:focus { outline: none; }
-.agent-task:focus-visible > .chat-card, .message[data-request]:focus > .chat-card { border-color: var(--accent); }
-.agent-task .chat-card-icon { background: none; }
-.agent-task .chat-card > header small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.agent-task-now { display: grid; gap: 3px; }
-.agent-task-now p { margin: 0; }
+[data-request]:focus { outline: none; }
+.message[data-request]:focus > .chat-card { border-color: var(--accent); }
+.agent-task { width: min(100%,560px); min-width: 0; border-radius: 12px; font-size: 14px; line-height: 1.5; }
+.agent-task:focus { box-shadow: 0 0 0 2px var(--accent); }
+.transcript > .agent-task { margin: 0 0 24px; animation: message-arrive 280ms var(--ease); }
+.agent-task + .agent-task { margin-top: -12px; }
+.agent-task p { margin: 2px 0 6px 40px; overflow-wrap: anywhere; }
+.agent-line { display: flex; align-items: center; gap: 6px; min-height: 36px; }
+.agent-line-main { display: flex; align-items: center; gap: 0; min-width: 0; min-height: 36px; padding: 0 6px 0 0; border-radius: 10px; color: var(--muted); font-size: 13px; text-align: left; transition: color 150ms; }
+.agent-line-main:hover, .working .agent-line-main { color: var(--ink); }
+.working .agent-line-main { flex: 1; font-size: 14px; }
+/* The agent is large while it works, and settles into the line when it is done. */
+.agent-line-bit { display: grid; place-items: center; flex: none; width: 30px; height: 30px; margin: 0 2px 0 -5px; transform: scale(.68); transition: transform 420ms cubic-bezier(.34,1.56,.64,1), margin 280ms var(--ease); }
+.working .agent-line-bit { margin: 0 10px 0 0; transform: none; }
+.agent-line-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: line-change 220ms var(--ease); }
+.agent-line-main time { flex: none; margin-left: 9px; color: var(--muted); font-size: 13px; }
+.agent-line-main > svg { flex: none; margin-left: 5px; color: var(--muted); transition: transform 180ms var(--ease), opacity 150ms; }
+.working .agent-line-main:not(:hover, :focus-visible, [aria-expanded='true']) > svg { opacity: 0; }
+.agent-line-main[aria-expanded='true'] > svg { transform: rotate(90deg); }
+.agent-line-stop { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; color: var(--muted); }
+.agent-line-stop:hover { background: var(--surface-2); color: var(--ink); }
+.agent-detail { display: grid; gap: 12px; margin: 6px 0 4px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); font-size: 13px; animation: message-arrive 220ms var(--ease); }
+.agent-detail > p { margin: 0; }
+.agent-about { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.agent-about strong { font-weight: 550; }
+.agent-about small { color: var(--muted); font-size: 12px; }
+.agent-about .agent-task-status { font-weight: 400; }
+/* It can stand inside an answer, whose headings and lists look different. */
+.agent-task .agent-detail h4 { margin: 0 0 6px; color: var(--muted); font-size: 11px; font-weight: 500; }
+.agent-task .agent-detail :is(.agent-helpers, .agent-talk, .agent-files) { margin: 0; padding-left: 0; list-style: none; }
+.agent-task .agent-detail :is(.agent-helpers, .agent-talk, .agent-files) > li { margin: 0; padding: 0; }
+.agent-task .agent-detail .agent-log p { margin: 0 0 8px; }
+.agent-task .agent-detail .agent-helpers small { color: var(--muted); }
+@keyframes line-change { from { opacity: 0; transform: translateY(4px); } }
+@media (max-width: 760px) { .agent-line, .agent-line-main { min-height: 44px; } .agent-line-stop { width: 44px; height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .agent-task, .agent-detail, .agent-line-text { animation: none !important; } .agent-line-bit, .agent-line-main > svg { transition: none; } }
 .agent-task-status { font-weight: 550; font-variant-numeric: tabular-nums; }
 .agent-task-step { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .agent-helpers { display: grid; grid-template-columns: repeat(auto-fit,minmax(170px,1fr)); gap: 10px; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--line); list-style: none; }
@@ -13,8 +43,6 @@
 .agent-helpers .agent-task-status { font-weight: 400; }
 .agent-helpers small { font-size: 11px; }
 .agent-helpers .bit-icon, .header-menu-panel .bit-icon { flex: none; }
-.chat-card-actions .agent-task-more { margin-right: auto; }
-.agent-task-more[aria-expanded='true'] svg { transform: rotate(180deg); }
 .agent-log { display: grid; gap: 15px; min-width: 0; max-height: 420px; padding: 13px 0 0; border-top: 1px solid var(--line); overflow: auto; }
 .agent-log section { min-width: 0; }
 .agent-log h4 { margin: 0 0 6px; color: var(--muted); font-size: 11px; font-weight: 500; }
