@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -258,8 +259,17 @@ func (e *Engine) enqueue(s *session, order uint64) *ticket {
 }
 func (e *Engine) dispatch() {
 	for !e.closed && !e.pause && e.active < e.TurnLimit && len(e.queue) > 0 {
-		t := e.queue[0]
-		e.queue = e.queue[1:]
+		at := 0
+		if e.active == e.TurnLimit-1 && e.TurnLimit > 1 {
+			// The last slot is kept for a chat that the owner is waiting on, so that
+			// helpers and background work cannot hold every slot.
+			at = slices.IndexFunc(e.queue, func(t *ticket) bool { return !t.cancelled && t.session.interactive() })
+			if at < 0 {
+				break
+			}
+		}
+		t := e.queue[at]
+		e.queue = slices.Delete(e.queue, at, at+1)
 		if t.cancelled {
 			continue
 		}
@@ -331,9 +341,19 @@ func (e *Engine) DeleteScope(ctx context.Context, scope string) error {
 	if scope == "" || scope == "personal" {
 		return enginebridge.NewError("invalid_input", "an application-owned scope is required")
 	}
+	return e.deleteWhere(ctx, func(s *session) bool { return s.data.Options.Scope == scope })
+}
+
+// DeleteSession stops and removes one session, as when a chat's harness must not resume
+// what it saw before. One that is not there is no error.
+func (e *Engine) DeleteSession(ctx context.Context, ref enginebridge.SessionRef) error {
+	return e.deleteWhere(ctx, func(s *session) bool { return s.ref.Handle == ref.Handle })
+}
+
+func (e *Engine) deleteWhere(ctx context.Context, match func(*session) bool) error {
 	for _, s := range e.list() {
 		s.mu.Lock()
-		if s.data.Options.Scope != scope {
+		if !match(s) {
 			s.mu.Unlock()
 			continue
 		}
@@ -429,3 +449,7 @@ func (e *Engine) poolState(id string, c *cliagents.Connection, idle bool, backgr
 }
 func (e *Engine) unreserve(id string)     { e.poolMu.Lock(); delete(e.pool, id); e.poolMu.Unlock() }
 func (e *Engine) folder(id string) string { return filepath.Join(e.Root, id) }
+
+// interactive tells whether the owner waits on this session: it runs a chat's turns.
+// The session's options do not change after it was created.
+func (s *session) interactive() bool { return s.data.Options.Chat != "" && !s.data.Options.OneOff }

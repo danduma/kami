@@ -115,6 +115,9 @@ type SessionOptions struct {
 	// Parent is the chat that is told about the questions and outcomes of the
 	// session. Empty means that the caller reads them itself, as a workflow does.
 	Parent string `json:"parent,omitempty"`
+	// Chat is set for a session that runs the turns of this chat itself, rather than a
+	// task for it. Its tools are scoped to the chat, and its answers are the chat's.
+	Chat string `json:"chat,omitempty"`
 	// Task file bounds are enforced by the CLI process environment.
 	Channel   string      `json:"channel,omitempty"`
 	AlsoWrite []string    `json:"alsoWrite,omitempty"`
