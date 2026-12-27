@@ -10,6 +10,7 @@ import { COLOURS } from './bots/bits'
 import { useChief } from './bots/ChiefContext'
 import { ThemeToggle } from './layout/Theme'
 import { platform } from './platform'
+import { ServerChoice } from './ServerChoice'
 import './styles/account.css'
 
 /** The first account is created on the server's web page. The desktop app creates more once it is signed in to one.
@@ -45,7 +46,7 @@ export function AccountEntry({ saved, lastName, onBack, onOpen }: { saved: Saved
       <div className="account-kami"><ChiefBit state={mood} size={190} /></div>
       <form className="account-card" onSubmit={submit}>
         <h1>{create ? t('Create an account') : t('Sign in to Kami')}</h1>
-        <p className="account-server"><Server size={15} aria-hidden="true" /><span>{t('Server')}</span><strong>{new URL(platform.origin()).host}</strong></p>
+        <div className="account-server"><Server size={15} aria-hidden="true" /><span>{t('Server')}</span><ServerChoice /></div>
         {resume ? saved.map((account, index) => <button key={account.userId} className={index ? 'account-submit account-more' : 'account-submit'} type="button" onClick={() => onOpen(account)}>{t('Continue as {name}', { name: account.userId })}</button>)
           : <fieldset disabled={busy}>
             <label>{t('Account name')}

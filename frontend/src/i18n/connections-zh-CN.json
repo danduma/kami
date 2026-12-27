@@ -195,5 +195,9 @@
   "{count} characters too many": "超出 {count} 个字符",
   "{network} needs a picture.": "{network} 需要图片。",
   "At most {count} pictures": "最多 {count} 张图片",
-  "{network} needs a public address for pictures. Open Kami through its public address, or connect Dropbox with changes allowed.": "{network} 需要图片的公开地址。请通过公开地址打开 Kami，或连接 Dropbox 并允许更改。"
+  "{network} needs a public address for pictures. Open Kami through its public address, or connect Dropbox with changes allowed.": "{network} 需要图片的公开地址。请通过公开地址打开 Kami，或连接 Dropbox 并允许更改。",
+  "Works until {date}": "有效期至 {date}",
+  "Uninstall this plugin? Kami then also forgets the accounts that are connected with it. Nothing changes in the accounts themselves.": "要卸载此插件吗？Kami 也会忘记通过它连接的账号。账号本身不会有任何改变。",
+  "Enter the full address of the server, such as https://kami.example.com.": "请输入服务器的完整地址，例如 https://kami.example.com。",
+  "No Kami answers at this address. Check it and your connection.": "此地址没有 Kami 响应。请检查地址和网络连接。"
 }

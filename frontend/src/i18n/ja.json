@@ -1899,5 +1899,9 @@
   "{count} characters too many": "{count} 文字超過",
   "{network} needs a picture.": "{network} には画像が必要です。",
   "At most {count} pictures": "画像は {count} 枚まで",
-  "{network} needs a public address for pictures. Open Kami through its public address, or connect Dropbox with changes allowed.": "{network} の画像には公開アドレスが必要です。公開アドレスで Kami を開くか、変更を許可して Dropbox を接続してください。"
+  "{network} needs a public address for pictures. Open Kami through its public address, or connect Dropbox with changes allowed.": "{network} の画像には公開アドレスが必要です。公開アドレスで Kami を開くか、変更を許可して Dropbox を接続してください。",
+  "Works until {date}": "{date} まで有効",
+  "Uninstall this plugin? Kami then also forgets the accounts that are connected with it. Nothing changes in the accounts themselves.": "このプラグインをアンインストールしますか？接続したアカウントも Kami から削除されます。アカウント自体は変わりません。",
+  "Enter the full address of the server, such as https://kami.example.com.": "https://kami.example.com のように、サーバーの完全なアドレスを入力してください。",
+  "No Kami answers at this address. Check it and your connection.": "このアドレスの Kami から応答がありません。アドレスと接続を確認してください。"
 }

@@ -35,7 +35,8 @@ test('renderer request cancellation reaches an upstream request still opening', 
 test('Controller configuration accepts an origin and rejects credentials, remote cleartext and path ambiguity', () => {
   assert.equal(controllerURL(' http://127.0.0.1:8080/ '), 'http://127.0.0.1:8080')
   assert.equal(controllerURL('https://bot.example.com/'), 'https://bot.example.com')
-  for (const value of ['http://remote.example.com', 'https://alice:secret@example.com', 'https://example.com/v1', 'https://example.com/?key=secret', 'https://example.com/#a', 'file:///tmp/a', 'javascript:alert(1)']) assert.throws(() => controllerURL(value))
+  for (const value of ['http://192.168.1.20:8080', 'http://100.101.102.103:8081', 'http://studio.tail1234.ts.net:8081', 'http://studio.local:8080']) assert.equal(controllerURL(value), value)
+  for (const value of ['http://remote.example.com', 'http://100.1.2.3', 'http://172.32.0.1', 'http://10.example.com', 'https://alice:secret@example.com', 'https://example.com/v1', 'https://example.com/?key=secret', 'https://example.com/#a', 'file:///tmp/a', 'javascript:alert(1)']) assert.throws(() => controllerURL(value))
 })
 
 test('external navigation permits only browser links, never file or application protocols', () => {

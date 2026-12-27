@@ -1899,5 +1899,9 @@
   "{count} characters too many": "{count} caracteres a mais",
   "{network} needs a picture.": "{network} precisa de uma imagem.",
   "At most {count} pictures": "No máximo {count} imagens",
-  "{network} needs a public address for pictures. Open Kami through its public address, or connect Dropbox with changes allowed.": "{network} precisa de um endereço público para imagens. Abra o Kami pelo endereço público ou conecte o Dropbox permitindo alterações."
+  "{network} needs a public address for pictures. Open Kami through its public address, or connect Dropbox with changes allowed.": "{network} precisa de um endereço público para imagens. Abra o Kami pelo endereço público ou conecte o Dropbox permitindo alterações.",
+  "Works until {date}": "Válido até {date}",
+  "Uninstall this plugin? Kami then also forgets the accounts that are connected with it. Nothing changes in the accounts themselves.": "Desinstalar este plugin? O Kami também esquecerá as contas conectadas com ele. Nada muda nas próprias contas.",
+  "Enter the full address of the server, such as https://kami.example.com.": "Digite o endereço completo do servidor, como https://kami.example.com.",
+  "No Kami answers at this address. Check it and your connection.": "Nenhum Kami responde neste endereço. Verifique-o e a sua conexão."
 }

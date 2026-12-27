@@ -1899,5 +1899,9 @@
   "{count} characters too many": "{count}자 초과",
   "{network} needs a picture.": "{network}에는 사진이 필요합니다.",
   "At most {count} pictures": "사진은 최대 {count}장",
-  "{network} needs a public address for pictures. Open Kami through its public address, or connect Dropbox with changes allowed.": "{network}은(는) 사진에 공개 주소가 필요합니다. 공개 주소로 Kami를 열거나, 변경을 허용해 Dropbox를 연결하세요."
+  "{network} needs a public address for pictures. Open Kami through its public address, or connect Dropbox with changes allowed.": "{network}은(는) 사진에 공개 주소가 필요합니다. 공개 주소로 Kami를 열거나, 변경을 허용해 Dropbox를 연결하세요.",
+  "Works until {date}": "{date}까지 사용 가능",
+  "Uninstall this plugin? Kami then also forgets the accounts that are connected with it. Nothing changes in the accounts themselves.": "이 플러그인을 제거할까요? 연결된 계정도 Kami에서 삭제됩니다. 계정 자체는 바뀌지 않습니다.",
+  "Enter the full address of the server, such as https://kami.example.com.": "https://kami.example.com처럼 서버의 전체 주소를 입력하세요.",
+  "No Kami answers at this address. Check it and your connection.": "이 주소에서 Kami가 응답하지 않습니다. 주소와 연결을 확인하세요."
 }

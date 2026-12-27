@@ -6,12 +6,18 @@ const APP_ORIGIN = 'kami://desktop'
 // policy. Permit local app resources without exposing any native capability.
 const CSP = "default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' data: blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob: data:; object-src 'none'; frame-src 'self'; base-uri 'self'; form-action 'self'"
 
+// Addresses that only this computer, the home network or a tailnet can reach.
+function nearby(host) {
+  if (['localhost', '[::1]'].includes(host) || /\.(local|ts\.net)$/.test(host) || !host.includes('.') && !host.startsWith('[')) return true
+  const [a, b, c, d] = host.split('.').map(Number)
+  return [a, b, c, d].every(Number.isInteger) && (a === 127 || a === 10 || a === 192 && b === 168 || a === 172 && b >= 16 && b < 32 || a === 100 && b >= 64 && b < 128)
+}
+
 function controllerURL(value) {
   if (typeof value !== 'string' || value.length > 2048) throw new Error('Enter a Controller URL.')
   let url
   try { url = new URL(value.trim()) } catch { throw new Error('Enter a valid Controller URL.') }
-  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) throw new Error('Use HTTPS, or HTTP on localhost.')
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && nearby(url.hostname))) throw new Error('Use HTTPS, or HTTP in your own network.')
   if (url.username || url.password || url.search || url.hash || url.pathname !== '/') throw new Error('Use the Controller origin without a path, credentials, query or fragment.')
   return url.origin
 }

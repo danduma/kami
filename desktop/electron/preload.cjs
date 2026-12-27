@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('desktop', {
   platform: process.platform,
   oauth: { open: (id, value) => ipcRenderer.invoke('desktop:oauth-open', id, value), cancel: id => ipcRenderer.invoke('desktop:oauth-cancel', id) },
   setLanguage: value => ipcRenderer.invoke('desktop:language', value),
+  setServer: value => ipcRenderer.invoke('desktop:server', value),
   configuration: () => ipcRenderer.invoke('desktop:configuration'),
   notify: value => ipcRenderer.invoke('desktop:notify', value),
   onCommand: listener => {

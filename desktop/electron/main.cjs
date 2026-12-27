@@ -15,13 +15,14 @@ let win, windowContents, tray, config = {}, quitting = false
 let identity
 let language = 'en'
 const { menuTemplate, trayTemplate } = require('./menus.cjs')
-let controller = 'http://127.0.0.1:8080'
+const localServer = 'http://127.0.0.1:8080'
+let controller = localServer
 const configFile = () => path.join(app.getPath('userData'), 'desktop.json')
 async function loadConfig() {
   try { config = JSON.parse(fs.readFileSync(configFile(), 'utf8')) } catch { config = {} }
-  // The installed client always targets the local Controller; the environment
-  // override is used by isolated native integration tests. Old preferences expire.
-  controller = controllerURL(process.env.KAMI_DESKTOP_CONTROLLER || 'http://127.0.0.1:8080')
+  // Kami on this computer, unless the user chose another server. The environment
+  // override is used by isolated native integration tests.
+  try { controller = controllerURL(process.env.KAMI_DESKTOP_CONTROLLER || config.server || localServer) } catch { controller = localServer }
   delete config.controller
   delete config.keepInTray
   const { computerName, desktopIdentity } = require('./client-identity.cjs')
@@ -68,6 +69,19 @@ function setupIPC() {
     if (value !== language) { language = value; config.language = value; persist(); updateMenus() }
   })
   handle('desktop:configuration', () => ({ controller, version: app.getVersion(), identity, language }))
+  // Changes to a server that answers, and starts the interface anew there. It returns what is wrong, if anything.
+  handle('desktop:server', async value => {
+    let next
+    try { next = controllerURL(/^[a-z]+:\/\//i.test(String(value).trim()) ? value : 'https://' + String(value).trim()) } catch { return 'invalid' }
+    const answer = await net.fetch(next + '/readyz', { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(8000) }).catch(() => undefined)
+    if (answer?.status !== 200) return 'unreachable'
+    void oauth.cancel()
+    controller = next
+    if (next === localServer) delete config.server
+    else config.server = next
+    persist()
+    win.webContents.reload()
+  })
   const notifications = new Map()
   handle('desktop:notify', value => {
     if (!Notification.isSupported() || win.isFocused()) return false
@@ -125,7 +139,7 @@ else {
     const ses = session.defaultSession
     ses.setPermissionRequestHandler((contents, permission, callback, details) => callback(permission === 'clipboard-sanitized-write' || microphonePermission(contents, win?.webContents, permission, details, details.isMainFrame)))
     ses.setPermissionCheckHandler((contents, permission, origin, details) => permission === 'clipboard-sanitized-write' || microphonePermission(contents, win?.webContents, permission, { ...details, securityOrigin: origin }, details.isMainFrame))
-    // All remote data passes through the fixed Controller gateway. Remote HTML never executes.
+    // All remote data passes through the gateway to the chosen Controller. Remote HTML never executes.
     // Write a new sign-in to disk at once; a crash must not sign the user out.
     ses.cookies.on('changed', () => { void ses.cookies.flushStore().catch(console.error) })
     ses.webRequest.onBeforeRequest((details, callback) => {

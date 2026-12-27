@@ -4,6 +4,8 @@ import { ThemeChoice } from '../layout/Theme'
 import { accountKindApi, kindHelp, kindLabels, type AccountKind } from '../accounts/kind'
 import { request } from '../api/controller'
 import { useLocale } from '../locale'
+import { platform } from '../platform'
+import { ServerChoice } from '../ServerChoice'
 import { Language } from './Language'
 import { PhonePairing } from './PhonePairing'
 
@@ -16,6 +18,7 @@ export function General({ userId, phone, account }: { userId: string; /** Opens 
     <Language />
     <section><h2 className="settings-section-title">{t('Appearance')}</h2><ThemeChoice /></section>
     <div ref={pairing}><PhonePairing userId={userId} /></div>
+    {platform.changeServer && <section><h2 className="settings-section-title">{t('Server')}</h2><div className="settings-server"><ServerChoice /></div></section>}
     <section><h2 className="settings-section-title">{t('Account')}</h2>
       <p className="model-muted">{userId}</p>
       {account.ready && <Kind userId={userId} />}

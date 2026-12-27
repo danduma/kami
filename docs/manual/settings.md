@@ -18,6 +18,7 @@ Press your initial and choose **Settings**. There are five groups.
 | | Web search | [How it searches](plugins.md#search-the-web) |
 | | Speech | [How your voice is understood](voice.md#who-listens) |
 | General | General | Language, light or dark, personal or business, sign out, stop Kami |
+| | Server | In the Mac and Windows app: which Kami it uses. **Change server** is also on the sign-in page |
 | | Connect phone | [A code for your phone](phone.md#3-sign-in-with-a-code) |
 
 Some settings are not here because they belong to one chat, app or topic:

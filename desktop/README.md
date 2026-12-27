@@ -28,8 +28,9 @@ at that address in a browser, then sign in here with its name and password. The
 app reopens that account. The account menu adds further accounts, existing or new, and
 switches between them. `node scripts/accounts-smoke.cjs` checks this in Chrome, and with
 `ACCOUNTS_DESKTOP=1` in Electron.
-There is no connection-address setting. Existing saved server addresses and
-optional tray preferences are discarded on upgrade.
+To use Kami on another server, press **Change server** on the sign-in page or under
+Settings → General. The app first checks that a Kami answers there. The choice is kept in
+`desktop.json` as `server`. `node scripts/server-smoke.cjs` checks this in Electron.
 
 Model/provider keys continue to be managed by Controller/Host. The desktop app
 does not start Redis, Docker, Controller or an Agent automatically.
@@ -68,7 +69,7 @@ does not start Redis, Docker, Controller or an Agent automatically.
   failures reconnect using existing cursors; waking the machine restarts that
   connection without resending messages or approval decisions.
 - Theme/language persist under desktop-specific keys. Window
-  preferences are stored in Electron's per-user `desktop.json`. The Controller address is fixed to local port 8080.
+  preferences are stored in Electron's per-user `desktop.json`. The Controller is the one on this computer, `http://127.0.0.1:8080`, until the user chooses another server on the sign-in page or under Settings → General. Plain HTTP works only in the user's own network or tailnet.
 
 ## Verify
 

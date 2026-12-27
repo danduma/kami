@@ -1899,5 +1899,9 @@
   "{count} characters too many": "超出 {count} 個字元",
   "{network} needs a picture.": "{network} 需要圖片。",
   "At most {count} pictures": "最多 {count} 張圖片",
-  "{network} needs a public address for pictures. Open Kami through its public address, or connect Dropbox with changes allowed.": "{network} 需要圖片的公開位址。請透過公開位址開啟 Kami，或連接 Dropbox 並允許變更。"
+  "{network} needs a public address for pictures. Open Kami through its public address, or connect Dropbox with changes allowed.": "{network} 需要圖片的公開位址。請透過公開位址開啟 Kami，或連接 Dropbox 並允許變更。",
+  "Works until {date}": "有效期至 {date}",
+  "Uninstall this plugin? Kami then also forgets the accounts that are connected with it. Nothing changes in the accounts themselves.": "要解除安裝此外掛嗎？Kami 也會忘記透過它連接的帳號。帳號本身不會有任何改變。",
+  "Enter the full address of the server, such as https://kami.example.com.": "請輸入伺服器的完整位址，例如 https://kami.example.com。",
+  "No Kami answers at this address. Check it and your connection.": "此位址沒有 Kami 回應。請檢查位址和網路連線。"
 }
