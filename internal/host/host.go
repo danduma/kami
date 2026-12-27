@@ -179,6 +179,9 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	if err := seedAppBuilder(dshHome, where.agentsHome); err != nil {
 		return err
 	}
+	if err := seedPluginBuilder(dshHome, where.agentsHome); err != nil {
+		return fmt.Errorf("initialize plugin-builder: %w", err)
+	}
 	if err := seedKamiDeveloper(dshHome, where.agentsHome); err != nil {
 		return fmt.Errorf("initialize kami-developer: %w", err)
 	}
@@ -283,13 +286,14 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	mcpManager := mcpclient.NewManager(runCtx, mcpclient.ManagerOptions{Authorization: commonAuthorization, Credentials: credentialStore, Images: images, CWD: root, Changed: capabilitiesChanged, Approvals: desk.Service, Connection: mcpclient.ConnectionOptions{Environment: homes.owner.environment}})
 	defer mcpManager.Close()
 	chatConnections := connectChatOptions(native, metadata)
-	if err := accountplugins.Load(accountplugins.Options{Shipped: accountfiles.Files, Folder: filepath.Join(dshHome, "connectors", "plugins"), Node: "/usr/local/bin/node", Private: dshHome, Programs: builder}); err != nil {
-		slog.Error("load the plugins for accounts", "error", err)
+	connectorPlugins, err := accountplugins.Load(accountplugins.Options{Shipped: accountfiles.Files, Folder: filepath.Join(dshHome, "connectors", "plugins"), Projects: filepath.Join(root, "workspaces", "plugins"), Node: "/usr/local/bin/node", Private: dshHome, Programs: builder})
+	if err != nil {
+		return fmt.Errorf("load the plugins for accounts: %w", err)
 	}
 	connectorService, err := connectors.Open(runCtx, connectors.Options{
 		Path: filepath.Join(dshHome, "connectors", "connectors.sqlite"), Credentials: credentialStore, Authorization: commonAuthorization, MCP: mcpManager, Changed: capabilitiesChanged, Transport: sim.google(),
 		Approvals: desk.Service, CallTool: mcpManager.CallTool, Chat: chatConnections, Notify: connectorNotify(backgroundRef.Load), MainChat: func() string { return mainOrigin().Chat },
-		Removing: appStore.RemoveConnectionGrants,
+		Removing: appStore.RemoveConnectionGrants, RemovePlugin: connectorPlugins.Remove,
 		PostChanged: func(chat string) {
 			if err := native.DraftsChanged(chat); err != nil {
 				slog.Error("tell the chat about its posts", "session", chat, "error", err)
@@ -305,6 +309,8 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	connectorRef.Store(connectorService)
 	defer connectorService.Close()
 	desk.posts = connectorService
+	pluginMaking := &pluginMaker{Plugins: connectorPlugins, connectors: connectorService, approvals: desk.Service}
+	pluginMaking.register()
 	desk.connections, desk.servers = connectorService.List, mcpManager.ListViews
 	desk.models = func() []signInState { return modelSignIns(account, modelOAuth) }
 	desk.mainChat = func() string { return mainOrigin().Chat }
@@ -660,7 +666,11 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				}, ResolveSelectedModel: models.selected,
 				PresetToolProviders: map[string]assembly.NativePresetToolProvider{
 					"app": func(ctx context.Context, identity assembly.NativeRuntimeIdentity, session *sessionformat.LiveSession, resources assembly.Resources) ([]agent.Tool, error) {
-						return newAppToolProvider(appStore, func() approvals.Origin { return scope(ctx).Origin })(ctx, identity, session, resources)
+						tools, err := newAppToolProvider(appStore, func() approvals.Origin { return scope(ctx).Origin })(ctx, identity, session, resources)
+						if personal {
+							tools = append(tools, pluginTool{maker: pluginMaking, scope: scope})
+						}
+						return tools, err
 					},
 				},
 				ToolSource: extensions.Tools, PromptSource: extensions.AssemblePrompt, ToolInvocationSource: extensions.ToolInvocations,
@@ -1026,7 +1036,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	}()
 	defer func() { cancel(); <-reminderDone }()
 	toolSource := &cliToolSource{root: root, channels: channelService, connectors: connectorService,
-		apps: appStore, memory: accountMemory, forget: forget.ask, history: history, schedule: native.Schedule, presets: presets,
+		apps: appStore, making: pluginMaking, memory: accountMemory, forget: forget.ask, history: history, schedule: native.Schedule, presets: presets,
 		plugins: extensions.Tools, mcp: mcpManager, search: builder.WebSearcher, fetch: builder.WebFetcher,
 		background: background.owns, mainOrigin: mainOrigin, approvals: taskApproval, presented: presented,
 		chatTurn: func(chat string) uint64 {
