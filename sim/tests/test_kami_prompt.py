@@ -43,6 +43,7 @@ def test_kami_knows_in_every_chat_that_it_can_change_itself(host):
     assert (host.data / ".dsh/skills/kami-developer/SKILL.md").is_file()
     # It promises no way that Kami does not have, and speaks of nobody else's product.
     tools = {tool["name"] for tool in host.requests(purpose="chat", chat=chat)[-1]["body"]["tools"]}
+    tools |= set(re.findall(r"^- (\w+): ", told.partition("# More tools")[2], re.MULTILINE))  # Those that it loads when it needs them.
     skills = {path.parent.name for path in (host.data / ".dsh/skills").glob("*/SKILL.md")}
     named = set(re.findall(r"`([^`]+)`", (REPOSITORY / "internal/host/prompts/kami.md").read_text()))
     named = {name for name in named if name.split()[0] != "rtk"}  # A program for the shell, which condenses output.
