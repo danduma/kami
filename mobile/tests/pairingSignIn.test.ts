@@ -37,9 +37,10 @@ function evaluate(code: string, result: string, bindings: Values) {
   return exports.result
 }
 
+const zone = { timeZoneHeader: 'X-Client-Time-Zone', timeZone: () => 'Asia/Shanghai' }
 // The app's own request code, over real HTTP.
 const api = evaluate(declared('src/api.ts', 'ApiError', 'normalizeProfile', 'normalizeServer', 'askServer', 'json', 'Controller'), '{ ApiError, normalizeProfile, normalizeServer, askServer, Controller }', {
-  fetch, certificateProblem, SignInProblem: strings.SignInProblem, Platform: { OS: 'android' }, requestDeadline: () => 5000,
+  fetch, certificateProblem, SignInProblem: strings.SignInProblem, Platform: { OS: 'android' }, requestDeadline: () => 5000, ...zone,
 })
 type Request = { method?: string; path?: string; headers: IncomingHttpHeaders; body: string }
 async function server(context: TestContext, redeem: { status: number; body: unknown }) {
@@ -89,7 +90,7 @@ test('a code signs in, and its session is saved and opened like any other', asyn
 test('the manual form signs in to an existing account, and a bare public address uses HTTPS', async () => {
   const requests: Values[] = [], state: Values = {}, opened: Values[] = []
   const { Controller, ...rest } = evaluate(declared('src/api.ts', 'ApiError', 'normalizeProfile', 'normalizeServer', 'askServer', 'json', 'Controller'), '{ ApiError, normalizeProfile, normalizeServer, askServer, Controller }', {
-    certificateProblem, SignInProblem: strings.SignInProblem, Platform: { OS: 'android' }, requestDeadline: () => 5000,
+    certificateProblem, SignInProblem: strings.SignInProblem, Platform: { OS: 'android' }, requestDeadline: () => 5000, ...zone,
     fetch: async (url: string, init: Values) => { requests.push({ url, method: init.method, body: init.body }); return Response.json(session) },
   })
   const connect = evaluate(declared('App.tsx', 'connectionError', 'failed', 'keep', 'connect'), 'connect', {
@@ -242,11 +243,11 @@ test('every sign-in text is there in all nine languages', () => {
 })
 
 test('a saved sign-in opens at once, and its requests wait for one start of the Host', async context => {
-  const paths: string[] = []
+  const paths: string[] = [], zones = new Set<unknown>()
   let up = false, release = () => {}
   const started = new Promise<void>(resolve => { release = resolve })
   const http = createServer(async (request, response) => {
-    paths.push(request.url!)
+    paths.push(request.url!); zones.add(request.headers['x-client-time-zone'])
     if (!up) { response.writeHead(503).end(); return }
     if (request.url === '/v1/host/start') await started
     response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(request.url === '/v1/host/start' ? { mainSessionId: 'main' } : { status: 'running', sessions: [] }))
@@ -269,6 +270,7 @@ test('a saved sign-in opens at once, and its requests wait for one start of the 
   release()
   await both
   assert.deepEqual(paths.slice(3).sort(), ['/v1/sessions?limit=30', '/v1/waiting'])
+  assert.ok(zones.has('Asia/Shanghai'), 'Kami hears in which time zone the phone is')
   await controller.waiting()
   assert.equal(paths.filter(path => path === '/v1/host/start').length, 1)
   assert.deepEqual([(done[0] as { status: number }).status, done[1], done.length], [503, undefined, 2])
