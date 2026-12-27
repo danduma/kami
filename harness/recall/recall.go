@@ -183,16 +183,16 @@ func (e Engine) Recall(ctx context.Context, policy string, turn Turn) (Result, e
 		}
 	}
 	if policy == "folder" {
-		// Only what the notes are called. Without it, nothing tells the model that there is
-		// something to look up. It changes only with the notes, so the prompt stays stable.
+		// One line of each. A model that is not told what there is does not always search.
+		// It changes only with the notes, so the prompt stays stable.
 		var others strings.Builder
 		for _, n := range notes {
 			if !always[n.Path] && n.Type != "Topic" {
-				fmt.Fprintf(&others, "[%s] %s\n", n.Path, n.Title)
+				fmt.Fprintf(&others, "[%s] %s\n", n.Path, strings.TrimSuffix(n.Title+": "+n.Summary(), ": "))
 			}
 		}
 		if others.Len() > 0 {
-			list := "\nOther notes, by title only:\n" + others.String()
+			list := "\nOther notes, one line of each:\n" + others.String()
 			out.Always += list
 			out.AlwaysNotes += list
 		}

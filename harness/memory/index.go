@@ -148,6 +148,15 @@ func (n Note) status() string {
 
 var labelEscapes = strings.NewReplacer("[", `\[`, "]", `\]`)
 
+// Summary is what a note says in one line, with its dates and state.
+func (n Note) Summary() string {
+	out := summary(cmp.Or(strings.TrimSpace(n.Description), n.Text()))
+	if about := n.status(); about != "" {
+		out += " (" + about + ")"
+	}
+	return strings.TrimSpace(out)
+}
+
 func oneLine(text string) string {
 	return labelEscapes.Replace(strings.Join(strings.Fields(text), " "))
 }
