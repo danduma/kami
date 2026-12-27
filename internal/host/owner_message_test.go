@@ -317,7 +317,10 @@ func TestAStoppedDeliveryEndsWithOneMessageInEach(t *testing.T) {
 				body, _ := io.ReadAll(r.Body)
 				turn, text := topicTurn, "KM-41 is cancelled. The next one leaves at nine."
 				if strings.Contains(string(body), "already written to the user in the topic") {
-					turn, text = mainTurn, "Your flight is cancelled."
+					if !strings.Contains(string(body), "what happened and why it matters") || !strings.Contains(string(body), "KM-41 is cancelled.") {
+						t.Error("main chat needs the event and instructions to explain its impact")
+					}
+					turn, text = mainTurn, "KM-41 is cancelled, so you need another flight."
 				}
 				if turn == stop && !stopped.Load() {
 					reached <- struct{}{}

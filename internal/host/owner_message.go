@@ -174,7 +174,7 @@ func (b *backgroundService) deliverOwnerMessage(ctx context.Context, state proac
 	case inTopic:
 		chat, text, delivery.Quiet = m.Chat, topicDeliveryInstruction+m.Text, true
 	case m.Reply != nil:
-		text = fmt.Sprintf("The following is already written to the user in the topic %q, and Kami links to it below your message. Tell them here in one short line what it is about, and nothing else: no details and no link of your own. If they answer here, act on it and save what they decide in the notes of topics/%s.\n\n%s", m.Reply.Title, m.Reply.Topic, m.Text)
+		text = fmt.Sprintf("The following is already written to the user in the topic %q, and Kami links to it below your message. Write one self-contained sentence leading with what happened and why it matters to the user. Include any key action or deadline if given. Skip announcements about updates, the topic name and links. The user should only need to open the topic for supporting details. If they answer here, act on it and save what they decide in the notes of topics/%s.\n\n%s", m.Reply.Title, m.Reply.Topic, m.Text)
 	}
 	id := m.RelayID()
 	var rests time.Time
