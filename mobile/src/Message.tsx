@@ -31,7 +31,7 @@ type MessageContentProps = { api: Controller; fileBase?: string; id: string; mes
 
 /** `place` is the saved ID of a message. One that is still arriving has none, and nothing can be put on it. */
 type MessageViewProps = MessageContentProps & {
-  place?: string; mark?: ChatMark & { updated?: MessageUpdate }; offer?: OfferedReplies; busy?: boolean; screenReader: boolean
+  highlighted?: boolean; place?: string; mark?: ChatMark & { updated?: MessageUpdate }; offer?: OfferedReplies; busy?: boolean; screenReader: boolean
   frame: (messageId: string, view: ComponentRef<typeof View> | null) => void
   react: (messageId: string, emoji: string) => void; act: (message: Item, messageId: string) => void; choose: (text: string, tapped: number) => void
   /** Opens the chat that a message is about. */
@@ -40,7 +40,7 @@ type MessageViewProps = MessageContentProps & {
   openUpdate: (update: MessageUpdate) => void
 }
 
-export const MessageView = memo(function MessageView({ place, mark, offer, busy, screenReader, frame, react, act, choose, openLink, openUpdate, ...props }: MessageViewProps) {
+export const MessageView = memo(function MessageView({ highlighted, place, mark, offer, busy, screenReader, frame, react, act, choose, openLink, openUpdate, ...props }: MessageViewProps) {
   const { t } = useLocale(), placed = useRequestPlace(place)
   const { message } = props
   if (message.role === 'notice') return <View style={styles.notice}><Hint>{message.blocks.map(block => block.type === 'text' ? t(block.text) : '').join(' ')}</Hint></View>
@@ -48,7 +48,7 @@ export const MessageView = memo(function MessageView({ place, mark, offer, busy,
   const emoji = user ? mark?.kami : mark?.user
   const open = place ? () => act(message, place) : undefined
   // Not one element for a screen reader, which would hide the links and buttons inside.
-  return <Pressable ref={!user && place ? view => frame(place, view) : undefined} onLayout={placed} accessible={false} onLongPress={open} style={{ gap: 6 }}>
+  return <Pressable ref={!user && place ? view => frame(place, view) : undefined} onLayout={placed} accessible={false} onLongPress={open} style={[{ gap: 6 }, highlighted && { backgroundColor: 'rgba(100, 150, 230, 0.15)', borderRadius: 12, outlineColor: accent, outlineWidth: 1, outlineOffset: 4 }]}>
     <MessageLayout user={user}>
       {message.replyTo && <Quote quote={message.replyTo} />}
       <MessageContent {...props} />

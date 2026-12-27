@@ -3,6 +3,7 @@ import test from 'node:test'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createServer, type ServerResponse } from 'node:http'
+import { changeText } from '../../frontend/src/apps/changeText.ts'
 import { AgentsManager } from '../../frontend/src/agents/AgentsManager.ts'
 import { WaitingList, type WaitingPage } from '../../frontend/src/agents/waiting.ts'
 import { agentCalls, type AgentAccount, type AgentSignIn } from '../../frontend/src/api/agentCalls.ts'
@@ -164,4 +165,26 @@ test('every text of the phone’s agent screens is there in all nine languages',
     assert.ok(text.trim())
     if (id !== 'en' && !same.has(key)) assert.notEqual(text, key, `${id}: ${key}`)
   }
+})
+
+test('a linked message stays in view when the thread grows after the first scroll', () => {
+  let now = 0
+  const jumps: number[] = []
+  const finder = new RequestFinder(y => jumps.push(y), () => {}, () => now)
+  finder.want('payment')
+  finder.placed('newer', 500)
+  finder.placed('payment', 120)
+  finder.want(undefined)
+  finder.resized()
+  assert.equal(finder.holdingPlace, true)
+  assert.deepEqual(jumps, [120, 120])
+  now = 3000
+  finder.resized()
+  assert.equal(finder.holdingPlace, false)
+  assert.equal(jumps.length, 2)
+})
+
+test('the link names the destination topic or chat', () => {
+  assert.equal(changeText('en', 'link', 'Personal'), 'See in Personal')
+  assert.equal(changeText('en', 'link', 'Trip planning'), 'See in Trip planning')
 })

@@ -27,7 +27,7 @@ const copy: Record<Language, Record<ChangeKey, string>> = {
     ready: 'Update ready',
     fix: 'Fix it',
     fixRequest: 'Something went wrong in this app. Look at its latest errors and fix it.',
-    link: 'Open {title}',
+    link: 'See in {title}',
     chatOf: 'Chat of {title}',
   },
   'zh-CN': {
@@ -55,7 +55,7 @@ const copy: Record<Language, Record<ChangeKey, string>> = {
     ready: '更新已就绪',
     fix: '修复',
     fixRequest: '这个应用出了问题。请查看最近的错误并修复。',
-    link: '打开 {title}',
+    link: '在 {title} 中查看',
     chatOf: '{title} 的会话',
   },
   'zh-TW': {
@@ -83,7 +83,7 @@ const copy: Record<Language, Record<ChangeKey, string>> = {
     ready: '更新已就緒',
     fix: '修復',
     fixRequest: '這個應用程式出了問題。請查看最近的錯誤並修復。',
-    link: '開啟 {title}',
+    link: '在 {title} 中查看',
     chatOf: '{title} 的對話',
   },
   es: {
@@ -111,7 +111,7 @@ const copy: Record<Language, Record<ChangeKey, string>> = {
     ready: 'Actualización lista',
     fix: 'Arreglar',
     fixRequest: 'Algo ha fallado en esta app. Mira sus últimos errores y arréglalo.',
-    link: 'Abrir {title}',
+    link: 'Ver en {title}',
     chatOf: 'Chat de {title}',
   },
   ja: {
@@ -139,7 +139,7 @@ const copy: Record<Language, Record<ChangeKey, string>> = {
     ready: '更新の準備ができました',
     fix: '修正する',
     fixRequest: 'このアプリで問題が起きました。最近のエラーを確認して直してください。',
-    link: '{title} を開く',
+    link: '{title} で見る',
     chatOf: '{title} のチャット',
   },
   'pt-BR': {
@@ -167,7 +167,7 @@ const copy: Record<Language, Record<ChangeKey, string>> = {
     ready: 'Atualização pronta',
     fix: 'Corrigir',
     fixRequest: 'Algo deu errado neste app. Veja os erros mais recentes e corrija.',
-    link: 'Abrir {title}',
+    link: 'Ver em {title}',
     chatOf: 'Chat de {title}',
   },
   fr: {
@@ -195,7 +195,7 @@ const copy: Record<Language, Record<ChangeKey, string>> = {
     ready: 'Mise à jour prête',
     fix: 'Corriger',
     fixRequest: 'Un problème est survenu dans cette app. Regardez ses dernières erreurs et corrigez-le.',
-    link: 'Ouvrir {title}',
+    link: 'Voir dans {title}',
     chatOf: 'Conversation de {title}',
   },
   de: {
@@ -223,7 +223,7 @@ const copy: Record<Language, Record<ChangeKey, string>> = {
     ready: 'Update bereit',
     fix: 'Beheben',
     fixRequest: 'In dieser App ist etwas schiefgegangen. Sieh dir die letzten Fehler an und behebe es.',
-    link: '{title} öffnen',
+    link: 'In {title} ansehen',
     chatOf: 'Chat von {title}',
   },
   ko: {
@@ -251,7 +251,7 @@ const copy: Record<Language, Record<ChangeKey, string>> = {
     ready: '업데이트 준비 완료',
     fix: '고치기',
     fixRequest: '이 앱에 문제가 생겼습니다. 최근 오류를 확인하고 고쳐 주세요.',
-    link: '{title} 열기',
+    link: '{title}에서 보기',
     chatOf: '{title}의 채팅',
   },
 }

@@ -426,7 +426,6 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   // The keyboard and loading images also move the end of the chat. Only a drag
   // means that the reader wants to stop following it.
   const dragged = useRef(false)
-  useEffect(() => { if (pending) { following.current = true; dragged.current = false; setAway(false); setReadingBack(false); scroll.current?.scrollToEnd({ animated: false }) } }, [pending])
   const turn = state.activeTurn
   const question = state.questions[0]
   const unseen = pending && !state.messages.some(message => message.id === pending.id) ? pending : undefined
@@ -498,7 +497,19 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const opened = useOpened(api, id, panel, state.messages, places, inView && !loading && !error && !connecting)
 
   const above = topInset + 16 + (pinned.length ? pinnedHeight : 0)
-  const requests = useReveal(scroll, loading ? undefined : reveal?.id, above, () => { following.current = false; setReadingBack(true); revealTaken() }, top => { end.jumped(top); lookAtEnd() })
+  const [highlight, setHighlight] = useState<Reveal>()
+  useEffect(() => {
+    if (!highlight) return
+    const timer = setTimeout(() => setHighlight(undefined), 2500)
+    return () => clearTimeout(timer)
+  }, [highlight])
+  const requests = useReveal(scroll, loading || !active ? undefined : reveal?.id, above, () => {
+    following.current = false
+    setReadingBack(true)
+    setHighlight(reveal)
+    revealTaken()
+  }, top => { end.jumped(top); lookAtEnd() })
+  useEffect(() => { if (pending) { requests.release(); following.current = true; dragged.current = false; setAway(false); setReadingBack(false); scroll.current?.scrollToEnd({ animated: false }) } }, [pending, requests])
   // The message can be on an older page.
   useEffect(() => { if (reveal?.seq !== undefined && active && !loading && !older && !error && before !== null && reveal.seq < before) void loadOlder() }, [reveal, active, loading, older, error, before])
   // While a message is sought, the end of the chat is only passed by.
@@ -512,7 +523,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   }
   function message(item: Message) {
     const place = places.get(item.id), offer = offers.get(item.id)
-    return <MessageView place={place} mark={place === undefined ? undefined : state.marks?.[place]} offer={offer} busy={offer && sending} screenReader={screenReader} frame={opened.frame} react={react} act={act} choose={choose} openLink={openLink} openUpdate={openUpdate} inlineAnchors={item.role === 'assistant' ? anchors : undefined} renderInline={item.role === 'assistant' ? renderBrowsers : undefined} onOpenApp={openApp} api={api} id={id} key={item.id} message={item} results={messageResults(item, state.toolResults)} openImage={setPreview} />
+    return <MessageView highlighted={!!place && highlight?.id === place} place={place} mark={place === undefined ? undefined : state.marks?.[place]} offer={offer} busy={offer && sending} screenReader={screenReader} frame={opened.frame} react={react} act={act} choose={choose} openLink={openLink} openUpdate={openUpdate} inlineAnchors={item.role === 'assistant' ? anchors : undefined} renderInline={item.role === 'assistant' ? renderBrowsers : undefined} onOpenApp={openApp} api={api} id={id} key={item.id} message={item} results={messageResults(item, state.toolResults)} openImage={setPreview} />
   }
 
   // A streamed reply renders many times a second; the composer only when its own state changes.
@@ -531,15 +542,15 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
         opened.check()
         end.scrolled(contentSize.height, layoutMeasurement.height, contentOffset.y)
         const { below } = end
-        if (below < nearEnd) { following.current = true; dragged.current = false }
+        if (below < nearEnd && !requests.holdingPlace) { following.current = true; dragged.current = false }
         else if (dragged.current) following.current = false
         setAway(!following.current && below > 400)
         setReadingBack(!following.current)
         lookAtEnd()
       }}
       onScrollBeginDrag={() => { dragged.current = true; requests.release() }}
-      onLayout={({ nativeEvent }) => { end.sized(nativeEvent.layout.height); lookAtEnd(); if (following.current) requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: false })) }}
-      onContentSizeChange={(_width, height) => { end.grew(height); lookAtEnd(); notifyVideoViewport(); opened.check(); if (following.current) scroll.current?.scrollToEnd({ animated: false }) }}>
+      onLayout={({ nativeEvent }) => { end.sized(nativeEvent.layout.height); lookAtEnd(); requestAnimationFrame(() => { if (following.current && !requests.holdingPlace) scroll.current?.scrollToEnd({ animated: false }) }) }}
+      onContentSizeChange={(_width, height) => { end.grew(height); lookAtEnd(); notifyVideoViewport(); opened.check(); if (requests.holdingPlace) requests.resized(); else if (following.current) scroll.current?.scrollToEnd({ animated: false }) }}>
       {lead}
       {before !== null && <Button label={t('加载更早的消息')} onPress={() => { following.current = false; void loadOlder() }} busy={older} />}
       {loading && <Hint>{t('正在读取会话…')}</Hint>}
@@ -563,7 +574,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     </ScrollView></VideoViewport>
     {pinned.length > 0 && <PinnedApps apps={pinned} top={topInset} folded={readingBack} onOpen={openApp} />}
     {away && <IconButton label={t('回到最新消息')} style={styles.latestButton}
-      onPress={() => { following.current = true; dragged.current = false; setAway(false); setReadingBack(false); setAtEnd(true); scroll.current?.scrollToEnd({ animated: !reduced }) }}><ChevronDown size={21} color={ink} /></IconButton>}</View>
+      onPress={() => { requests.release(); following.current = true; dragged.current = false; setAway(false); setReadingBack(false); setAtEnd(true); scroll.current?.scrollToEnd({ animated: !reduced }) }}><ChevronDown size={21} color={ink} /></IconButton>}</View>
     {queue.length > 0 && <View style={styles.queue}>
       {queue.map(item => <View key={item.id} style={s.row}>
         <Text numberOfLines={1} style={[s.caption, { flex: 1 }]}>{t(item.placement === 'steering' ? '引导中' : '排队中') + ' · '}{messageText(item) || t('附件')}</Text>

@@ -43,3 +43,4 @@
 .chat-options-panel .model-picker-label, .chat-options-panel .permission-trigger > span { flex: 1; max-width: 240px; text-align: left; }
 @media (hover: none) { .message-actions { opacity: 1; } .message-actions button { min-width: 40px; height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .message-actions { transition: none; } }
+.message.linked-message { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 12px; }
