@@ -3,11 +3,14 @@
 set -euo pipefail
 
 directory=kami
+update=false
 while (($#)); do
   case "$1" in
     --dir) directory="${2:?missing installation directory}"; shift 2 ;;
+    --update) update=true; shift ;;
     -h|--help)
-      echo 'Usage: install.sh [--dir PATH]'
+      echo 'Usage: install.sh [--dir PATH] [--update]'
+      echo '  --update  bring new deployment files to an installation; keeps .env and your settings'
       echo 'Prepare local Docker images and deployment files; start with docker compose up -d.'
       exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
@@ -16,6 +19,14 @@ done
 for command in curl docker; do
   command -v "$command" >/dev/null || { echo "Install $command first." >&2; exit 1; }
 done
+# In an installation, the script means that one.
+if $update && [[ "$directory" == kami && ! -d kami ]]; then
+  directory="$(dirname "${BASH_SOURCE[0]:-.}")"
+fi
+if $update && [[ ! -f "$directory/compose.yaml" || ! -f "$directory/.env" ]]; then
+  echo "$directory has no installation to update." >&2
+  exit 1
+fi
 docker compose version >/dev/null
 docker info >/dev/null
 mkdir -p "$directory"
@@ -25,24 +36,32 @@ trap 'rm -rf "$temporary"' EXIT
 # The override is useful for mirrors and testing a branch before it reaches main.
 source_url="${KAMI_INSTALL_SOURCE:-https://raw.githubusercontent.com/danduma/kami/main}"
 mkdir -p "$temporary/configs" "$directory/configs"
-for file in compose.yaml .env.example configs/default.yaml scripts/install.sh; do
+for file in compose.yaml .env.example configs/default.yaml scripts/install.sh scripts/recover.sh; do
   mkdir -p "$temporary/$(dirname "$file")"
   curl --fail --silent --show-error --location --retry 3 \
     "$source_url/$file" --output "$temporary/$file"
   [[ -s "$temporary/$file" ]] || { echo "Downloaded file is empty: $file" >&2; exit 1; }
 done
-for file in compose.yaml .env.example configs/default.yaml install.sh; do
+# An owner's own changes to Compose are in another file, so this one can be replaced. The
+# tuning file is theirs.
+replaced=" "
+had_keeper=false
+if $update; then
+  replaced=" compose.yaml .env.example install.sh recover.sh "
+  if grep -q '^  keeper:' "$directory/compose.yaml"; then had_keeper=true; fi
+  cp "$directory/compose.yaml" "$directory/compose.yaml.before"
+fi
+for file in compose.yaml .env.example configs/default.yaml install.sh recover.sh; do
   target="$directory/$file"
   if [[ -L "$target" || ( -e "$target" && ! -f "$target" ) ]]; then
     echo "Expected a regular deployment file: $target" >&2
     exit 1
   fi
-  if [[ ! -f "$target" ]]; then
-    from="$file"
-    [[ "$file" != install.sh ]] || from=scripts/install.sh
-    mv "$temporary/$from" "$target"
-    chmod 644 "$target"
-    [[ "$file" != install.sh ]] || chmod 755 "$target"
+  if [[ ! -f "$target" || "$replaced" == *" $file "* ]]; then
+    from="$file" mode=644
+    if [[ "$file" == *.sh ]]; then from="scripts/$file" mode=755; fi
+    chmod "$mode" "$temporary/$from"
+    mv "$temporary/$from" "$target" # As a whole: this script itself may be one of them.
   else
     echo "Kept $target"
   fi
@@ -66,6 +85,14 @@ controller_image="$("${compose[@]}" config controller | awk '
   selected && $1 == "image:" { print $2; exit }
 ')"
 [[ -n "$controller_image" ]] || { echo 'Compose must define a Controller image.' >&2; exit 1; }
+if $had_keeper; then
+  # Pulling the others would replace the version that runs, which the owner may have changed.
+  # The recovery service updates those, and never itself.
+  docker pull "$("${compose[@]}" config --images keeper | grep kami-keeper)"
+  echo "Updated $directory"
+  printf 'Continue with:\n  cd %q\n  docker compose up -d keeper\nThen look for updates in Kami under Settings, General.\n' "$directory"
+  exit 0
+fi
 while IFS= read -r image; do
   docker pull "$image"
 done < <("${compose[@]}" config --images)
@@ -79,3 +106,6 @@ fi
 docker pull "${runtime_info#*$'\n'}"
 echo "Prepared $directory"
 printf 'Start with:\n  cd %q\n  docker compose up -d\nThen open http://localhost:8080\n' "$directory"
+if grep -q '^  keeper:' compose.yaml; then
+  printf 'If Kami ever does not open, http://127.0.0.1:8081 brings it back. Its code:\n  docker compose exec keeper keeper code\n'
+fi

@@ -29,7 +29,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="install-test-", dir=work) as directory:
         stage = Path(directory)
         source = stage / "source"
-        for name in ("compose.yaml", ".env.example", "configs/default.yaml", "scripts/install.sh", "scripts/start.sh"):
+        for name in ("compose.yaml", ".env.example", "configs/default.yaml", "scripts/install.sh", "scripts/recover.sh", "scripts/start.sh"):
             target = source / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, target)
@@ -91,6 +91,28 @@ def main():
             run(ROOT / "scripts/install.sh", "--dir", str(installed), overrides={"CONTROLLER_LISTEN": "127.0.0.1:8099"})
             assert profile.read_text() == text, "installation persisted a process override"
             assert "fixture$literal #value=1" in profile.read_text()
+
+            # An update brings new files and keeps what is the owner's.
+            assert (installed / "recover.sh").stat().st_mode & 0o111
+            released = (source / "compose.yaml").read_bytes()
+            with_keeper = subprocess.check_output(
+                [real_docker, "compose", "--env-file", "/dev/null", "-f", str(ROOT / "compose.yaml"), "-f", str(ROOT / "compose.keeper.yaml"),
+                 "config", "--no-interpolate", "--no-path-resolution"], text=True, env=env)
+            (source / "compose.yaml").write_text(with_keeper)
+            (installed / "recover.sh").unlink()
+            log.write_text("")
+            result = run(installed / "install.sh", "--update", "--dir", str(installed))
+            assert (installed / "compose.yaml").read_text() == with_keeper and (installed / "recover.sh").is_file()
+            assert (installed / "compose.yaml.before").read_bytes() == released
+            assert profile.read_text() == text and tuning.read_bytes() == saved_tuning
+            assert len(log.read_text().splitlines()) == 4 and "keeper code" in result.stdout
+            # With a recovery service, the Controller and the Host can be the owner's own.
+            log.write_text("")
+            run(installed / "install.sh", "--update", "--dir", str(installed))
+            assert [image.split(":")[0].split("/")[-1] for image in log.read_text().splitlines()] == ["kami-keeper"]
+            run(ROOT / "scripts/install.sh", "--update", "--dir", str(stage / "nothing"), expected=1)
+            (source / "compose.yaml").write_bytes(released)
+            (installed / "compose.yaml").write_bytes(released)
 
             broken = stage / "incomplete"
             run(ROOT / "scripts/install.sh", "--dir", str(broken), expected=1,
