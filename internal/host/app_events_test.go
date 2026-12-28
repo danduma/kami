@@ -3,6 +3,7 @@ package host
 import (
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"kami/internal/apps"
@@ -36,6 +37,10 @@ func TestAppChangesByTheAgentReachTheHostStream(t *testing.T) {
 	if err != nil || json.Unmarshal([]byte(raw), &app) != nil {
 		t.Fatal(raw, err)
 	}
+	text, meta, err := appTool{store: store}.ExecutePresented(t.Context(), json.RawMessage(`{"operation":"list"}`))
+	if err != nil || meta != nil || !strings.Contains(text, app.ID) {
+		t.Fatal(text, string(meta), err) // Only a new App has a card.
+	}
 	if got, want := next(), `{"type":"apps.changed","data":{"app":"`+app.ID+`","position":0}}`; got != want {
 		t.Fatalf("got %s, want %s", got, want)
 	}
@@ -44,5 +49,22 @@ func TestAppChangesByTheAgentReachTheHostStream(t *testing.T) {
 	}
 	if got, want := next(), `{"type":"apps.changed","data":{"app":"`+app.ID+`","position":1}}`; got != want {
 		t.Fatalf("got %s, want %s", got, want)
+	}
+}
+
+func TestNewAppHasACardAtOnce(t *testing.T) {
+	root := t.TempDir()
+	store, err := apps.Open(filepath.Join(root, "apps.sqlite"), filepath.Join(root, "projects"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	text, meta, err := appTool{store: store}.ExecutePresented(t.Context(), json.RawMessage(`{"operation":"create","title":"Trip"}`))
+	var app apps.App
+	if err != nil || json.Unmarshal([]byte(text), &app) != nil {
+		t.Fatal(text, err)
+	}
+	if want := `{"app":{"id":"` + app.ID + `"}}`; string(meta) != want {
+		t.Fatalf("got %s, want %s", meta, want)
 	}
 }

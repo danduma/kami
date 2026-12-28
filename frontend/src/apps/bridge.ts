@@ -137,5 +137,5 @@ export function frameDocument(html: string, config?: AppMediaConfig, environment
   return { document, dispose: () => {} }
 }
 
-/** An app as `show_app` put it into a chat. */
+/** An app as `show_app` put it into a chat, or `app` when it was created there. */
 export type AppPresentation = { id: string; input?: unknown }

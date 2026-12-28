@@ -7,7 +7,7 @@ export const appChinese: Readonly<Record<string, string>> = {
   'Install': '安装', 'Installed': '已安装', 'Downloading…': '下载中…', 'Installing…': '安装中…', 'Download size': '下载大小', 'Source': '源码', 'Maintainer': '维护者', 'License': '许可证',
   'Could not load the app market. Please retry.': '无法加载应用市场，请重试。', 'Could not start installation. Please retry.': '无法开始安装，请重试。', 'App installation failed. Please retry.': '应用安装失败，请重试。',
   'The app catalog is temporarily unavailable. Your installed apps are still available.': '应用市场暂时不可用，已安装的应用仍可正常使用。', 'More apps are on the way.': '更多应用即将上线。',
-  'App': '应用', 'Open app: {title}': '打开应用：{title}', 'Preview unavailable': '预览暂不可用', 'Show app': '展示应用',
+  'App': '应用', 'Being made': '正在制作', 'Not ready yet': '尚未完成', 'Open app: {title}': '打开应用：{title}', 'Preview unavailable': '预览暂不可用', 'Show app': '展示应用',
   'Search apps': '搜索应用', 'No matching apps.': '没有匹配的应用。',
   'A place for your everyday things': '把日常所需，放在这里', 'Create in chat': '在会话中创建',
   'App actions': '应用操作', 'Hidden': '已隐藏', 'Pinned': '已置顶',

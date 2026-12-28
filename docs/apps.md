@@ -179,6 +179,9 @@ An app whose `kami.json` has `"widget": {"height": 260, "example": {…}}` runs
 inside the conversation when Kami calls `show_app`. Without it the card is a
 picture that opens the app.
 
+- `app create` puts a card of the new App into the chat at once. It says that the
+  App is being made, and turns into the widget or the picture when the first
+  build is published, without another `show_app`.
 - The widget is the same published build. The page reads `app.place`
   (`chat` or `page`) and `app.input`, the JSON of at most 16 KB that Kami gave
   to `show_app` and that stays with that card.

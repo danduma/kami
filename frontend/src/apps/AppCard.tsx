@@ -6,6 +6,7 @@ import { useCachedApp, useAppCache } from './cacheContext'
 import { AppDocument } from './AppDocument'
 import { AppWidget, widgetHeights } from './AppWidget'
 import { WidgetContext } from './widgetHost'
+import { useMaking } from './useMaking'
 import './app-card.css'
 
 const icons = { book: BookOpen, cart: ShoppingCart, dashboard: LayoutDashboard, layers: Layers2, map: Map, chess: ChessKnight, briefcase: Briefcase, wallet: Wallet, heart: HeartPulse }
@@ -23,6 +24,11 @@ export function AppCard(props: Props) {
   const widget = host && (view ? view.presentation?.widget : widgetHeights.get(place))
   return widget ? <AppWidget app={app.id} input={app.input} place={place} /> : <AppPicture {...props} />
 }
+/** A sketch of an app, whose parts take turns while an agent works on it. */
+const sketch = ['title', 'tile', 'tile', 'row', 'row', 'row'] as const
+function AppSketch() {
+  return <span className="chat-app-sketch">{sketch.map((part, index) => <span key={index} className={'sketch-' + part} style={{ animationDelay: index * 220 + 'ms' }} />)}</span>
+}
 function AppPicture({ app, onOpen, t }: Props) {
   const cache = useAppCache(), entry = useCachedApp(app.id)
   const preview = useRef<HTMLSpanElement>(null)
@@ -35,14 +41,16 @@ function AppPicture({ app, onOpen, t }: Props) {
     resize.observe(node); observer.observe(node)
     return () => { resize.disconnect(); observer.disconnect() }
   }, [])
-  const view = entry.view, title = view?.app.title ?? t('App')
+  const making = useMaking(entry.view?.app), made = useRef(false)
+  if (making) made.current = true // Seen as it was made, the app comes in with a little motion.
+  const view = entry.view, state = making && t(making === 'making' ? 'Being made' : 'Not ready yet'), title = view?.app.title ?? t('App')
   const Icon = icons[appIconName(view?.app.type)]
-  return <button type="button" className="chat-app-card" onClick={() => onOpen(app.id)} aria-label={t('Open app: {title}', { title })}>
+  return <button type="button" className="chat-app-card" data-making={making} onClick={() => onOpen(app.id)} aria-label={t('Open app: {title}', { title }) + (state ? '. ' + state : '')}>
     <span ref={preview} className="chat-app-preview" aria-hidden="true" inert>
-      {view?.html && near ? <span className="chat-app-document" style={{ transform: `scale(${width / 390})` }}>
+      {making ? <AppSketch /> : view?.html && near ? <span className={'chat-app-document' + (made.current ? ' made' : '')} style={{ transform: `scale(${width / 390})` }}>
         <AppDocument key={entry.generation + ":" + view.app.position} id={app.id} title={title} build={view.app.build} html={view.html} request={cache.previewRequest} look={view.presentation} readOnly />
       </span> : <span className="chat-app-placeholder"><Icon size={32} strokeWidth={1.35} />{entry.error && <span>{t('Preview unavailable')}</span>}</span>}
     </span>
-    <span className="chat-app-info"><Icon size={29} strokeWidth={1.65} aria-hidden="true" /><span className="chat-app-label"><strong>{title}</strong><span>{t('App')}</span></span></span>
+    <span className="chat-app-info"><Icon size={29} strokeWidth={1.65} aria-hidden="true" /><span className="chat-app-label"><strong>{title}</strong><span key={state}>{state ?? t('App')}</span></span></span>
   </button>
 }

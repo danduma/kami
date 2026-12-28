@@ -52,23 +52,23 @@ async function main() {
     const runtime = (await fs.readFile(root + '/internal/apps/runtime.go', 'utf8')).split('const bridgeJS = `')[1].split('`')[0] + await fs.readFile(root + '/internal/apps/media_runtime.js', 'utf8')
     const inject = html => html.replace('<head>', () => '<head><script>' + runtime.replace(/<\//g, '<\\/') + '</script>')
 
-    let events, seq, builds, deleted, calls
+    let events, seq, builds, deleted, calls, drafts, tasks
     const streams = new Set(), tell = (type, data, sessionId = chat) => streams.forEach(stream => stream.write('event: host\ndata: ' + JSON.stringify({ sessionId, type, data }) + '\n\n'))
     const add = (type, data) => { const event = { seq: ++seq, time: Date.now(), type, data }; events.push(event); tell('session', event) }
     const text = (role, id, words) => ({ turn: 1, step: seq, id, message: { id, blocks: [{ id: id + '/t', type: 'text', text: words }] } })
-    const show = (id, app, input) => {
-      add('assistant/message', { turn: 1, step: seq, message: { id, blocks: [{ id: id + '/a', type: 'tool', name: 'show_app', callId: id + '/c' }] } })
+    const show = (id, app, input, name = 'show_app') => {
+      add('assistant/message', { turn: 1, step: seq, message: { id, blocks: [{ id: id + '/a', type: 'tool', name, callId: id + '/c' }] } })
       add('tool/result', { callId: id + '/c', status: 'succeeded', app: { id: app, ...(input && { input }) } })
     }
     const says = (id, words) => add('assistant/message', text('assistant', id, words))
     const start = shows => {
-      events = []; seq = 0; builds = {}; deleted = new Set(); calls = []
+      events = []; seq = 0; builds = {}; deleted = new Set(); calls = []; drafts = {}
       add('user/message', { id: 'u1', blocks: [{ id: 'u1/t', type: 'text', text: 'Let me pick dinner for Friday.' }] })
       add('turn/start', { turn: 1 })
       shows()
       add('turn/end', { turn: 1, reason: { kind: 'completed' } })
     }
-    const row = id => ({ id, title: pages[id].title, type: 'other', published: true, pinned: false, position: 0, market: pages[id].market, build: builds[id] ?? 'b1', updatedAt: 'now', projectPath: '' })
+    const row = id => ({ id, title: pages[id].title, type: 'other', published: !drafts[id], pinned: false, position: 0, market: pages[id].market, build: drafts[id] ? undefined : builds[id] ?? 'b1', updatedAt: drafts[id] ?? 'now', projectPath: '' })
     server = http.createServer(async (request, response) => {
       const url = new URL(request.url, 'http://127.0.0.1'), at = url.pathname
       if (!at.startsWith('/v1/')) {
@@ -91,11 +91,12 @@ async function main() {
       if (at === '/v1/apps') return json(live.map(row))
       const [, id, rest] = /^\/v1\/apps\/([^/]+)\/(.*)$/.exec(at) ?? []
       if (id && !live.includes(id)) return json({ error: 'app_not_found' }, 404)
-      if (rest === 'view') return json({ app: row(id), html: inject(pages[id].html ?? dinner(builds[id])), presentation: pages[id].widget && { widget: pages[id].widget } })
+      if (rest === 'view') return json({ app: row(id), html: drafts[id] ? '' : inject(pages[id].html ?? dinner(builds[id])), presentation: !drafts[id] && pages[id].widget && { widget: pages[id].widget } })
       if (rest === 'tools/call') return json({ text: 'Dentist on Monday' })
       if (rest === 'records/changes') return json({ changes: [], position: 0, more: false })
       if (at === `/v1/sessions/${chat}/transcript`) return json({ events, before: null, throughSeq: seq, queue: [], questions: [] })
       if (at === `/v1/sessions/${chat}/messages`) { const messageId = url.searchParams.get('id'); add('user/message', { id: messageId, blocks: [{ id: messageId + '/t', type: 'text', text: body.content }] }); return json({ messageId }) }
+      if (at === '/v1/agents/tasks' && tasks) return json(tasks)
       if (at === '/v1/sessions') return json({ sessions: [] })
       if (at === '/v1/board/settings') return json({ name: 'Bit', introduced: true })
       if (at === '/v1/topics') return json({ topics: [] })
@@ -207,6 +208,36 @@ async function main() {
       // The heights of last time are there from the start.
       await page.reload(); await card('Everything').waitFor(); assert.equal(await tall(card('Everything')), most)
       await context.close()
+    }
+    // A new app is in the chat from its creation on, and turns into its widget or its picture when it is published.
+    for (const width of [390, 1280]) for (const theme of ['light', 'dark']) {
+      start(() => says('n0', Array.from({ length: 14 }, () => 'Some words from earlier in this chat.').join('\n\n')))
+      const { context, page, errors, shot } = await open(width, theme)
+      await page.getByText('Some words').first().waitFor(); await page.waitForTimeout(500)
+      drafts = { dinner: new Date().toISOString(), plain: new Date().toISOString() }
+      add('turn/start', { turn: 1 }); show('n1', 'dinner', undefined, 'app'); show('n2', 'plain', undefined, 'app'); says('n3', 'Both are on their way.')
+      add('turn/end', { turn: 1, reason: { kind: 'completed' } })
+      const made = name => page.locator('.chat-app-card', { hasText: name })
+      await made('Dinner').getByText('Being made').waitFor(); await made('Budget').getByText('Being made').waitFor()
+      assert.equal(await page.locator('.app-frame').count(), 0)
+      const atEnd = () => page.locator('.transcript-scroll').evaluate(node => node.scrollHeight - node.scrollTop - node.clientHeight < 3)
+      await settled(atEnd, true, 'the chat follows the new cards'); await page.waitForTimeout(400); await shot('making')
+      const before = await made('Budget').boundingBox()
+      drafts = { dinner: drafts.dinner }; tell('apps.changed', { app: 'plain', build: 'b1', position: 0 }, '')
+      await made('Budget').locator('.chat-app-document.made').waitFor(); await made('Budget').getByText('App', { exact: true }).waitFor()
+      const after = await made('Budget').boundingBox(); assert.equal(after.height, before.height, 'the picture has the size of the sketch')
+      drafts = {}; tell('apps.changed', { app: 'dinner', build: 'b1', position: 0 }, '')
+      const widget = page.locator('.app-widget')
+      await inside(widget).getByText('What shall we cook on any day?').waitFor()
+      assert.equal(await inside(widget).locator('html').getAttribute('data-kami-opens'), '', 'it comes in as something new')
+      await settled(() => made('Dinner').count(), 0); await settled(atEnd, true, 'the chat stays at its end'); await shot('made')
+      await page.reload(); await inside(widget).getByText('What shall we cook on any day?').waitFor()
+      assert.equal(await inside(widget).locator('html').getAttribute('data-kami-opens'), null, 'and is simply there the next time')
+      assert.deepEqual(errors, []); await context.close()
+      // Nobody is at it any more.
+      start(() => show('r1', 'dinner', undefined, 'app')); drafts = { dinner: '2026-01-01T00:00:00Z' }; tasks = { bootId: 'b', revision: 1, tasks: [] }
+      const rest = await open(width, theme); await rest.page.locator('.chat-app-card').getByText('Not ready yet').waitFor()
+      assert.equal(await rest.page.locator('.sketch-row').first().evaluate(node => node.getAnimations().length), 0); await rest.shot('resting'); await rest.context.close(); tasks = undefined
     }
     console.log('PASS: widgets are used, grow, are cut, expand and come back, send, ask, follow a new build and stop, at 390 and 1280 in light and dark')
   } finally {

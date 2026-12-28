@@ -254,6 +254,12 @@ test('show_app restores a single card from durable tool metadata without a secon
   assert.equal(groupDisplayBlocks(replay.messages[0].blocks, {}).filter(b => b.type === 'app').length, 0)
 })
 
+test('a new app has its card from its creation on, and other work on apps has none', () => {
+  const block = { id: 'make', type: 'tool' as const, name: 'app', callId: 'call' }
+  assert.deepEqual(groupDisplayBlocks([block], { call: { status: 'succeeded', app: { id: 'app-id' } } }), [{ id: 'make/app', type: 'app', app: { id: 'app-id' } }])
+  assert.deepEqual(groupDisplayBlocks([block], { call: { status: 'succeeded' } }), [])
+})
+
 test('show_app has no tile while it is pending or when it failed', () => {
   const block = { id: 'show', type: 'tool' as const, name: 'show_app', callId: 'call' }
   assert.deepEqual(groupDisplayBlocks([block], {}), [])

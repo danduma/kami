@@ -11,7 +11,7 @@ Kami can build you an app: a budget, a habit tracker, a dashboard, a game for th
 
 > Make me an app for the Lisbon budget. I want to enter what we spend and see what is left.
 
-An agent builds it and tries it out before you see it. It then appears in the chat and under **Apps**. If you ask in a topic, it belongs to that topic.
+A card for the app appears in the chat right away and says **Being made**. An agent builds the app and tries it out. When it is ready, the card turns into the app. You also find it under **Apps**. If you ask in a topic, it belongs to that topic.
 
 ## Use it in the chat
 
