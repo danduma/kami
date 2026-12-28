@@ -13,6 +13,8 @@ import urllib.error
 import urllib.request
 import uuid
 
+from leftovers import forget_images
+
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ""
@@ -347,6 +349,7 @@ def main():
             for account in (alice, bob):
                 subprocess.run(["docker", "volume", "rm", f"kami-{account}-data"], capture_output=True, check=False)
             compose("down", "--volumes", "--remove-orphans")
+            forget_images(PROJECT)
             market.shutdown()
             market.server_close()
 

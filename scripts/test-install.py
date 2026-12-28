@@ -16,6 +16,8 @@ import threading
 import urllib.request
 import uuid
 
+from leftovers import forget_images
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -184,6 +186,7 @@ def main():
                 finally:
                     subprocess.run([*compose, "down", "--volumes", "--remove-orphans"],
                                    env=launch_env, check=True, stdout=subprocess.DEVNULL)
+                    forget_images(project, real_docker)
             assert log.read_text() == before, "startup unexpectedly pulled an image"
             print("Install/start checks passed: shared files, read-only profile, in-memory overrides, narrow mounts, literal values, repeat install, missing image and interrupted download.")
         finally:
