@@ -9,6 +9,7 @@ import { commonmark, imageSchema, removeLinkCommand, setLinkCommand, toggleBlock
 import { getGfmFormat, gfm, taskCheckboxPlugin, toggleTaskListCommand, type GfmFormat } from '@milkdown/kit/preset/gfm'
 import { $view, setMarkdown } from '@milkdown/kit/utils'
 import type { EditorView } from '@milkdown/kit/prose/view'
+import { blocksOf, changedBlocks, changesPlugin, markChanges } from './changes'
 import type { EditorWords } from './words'
 import './editor.css'
 
@@ -26,18 +27,25 @@ const address = (value: string) => { const text = value.trim(); return !text || 
 const safe = (href: string) => /^(https?:|mailto:)/i.test(href)
 
 /** A Markdown text, shown as it reads and written in directly. `load` rises when `text` is to replace what is here. */
-export function MarkdownEditor({ ref, text, load, words, onChange, onOpenLink }: {
+export function MarkdownEditor({ ref, text, load, words, onChange, onOpenLink, showChanges, passage }: {
+  /** Marks what the last `load` changed. */ showChanges?: boolean; /** A button beside the selected text, which gives it. */ passage?: { label: string; onAsk: (quote: string) => void }
   ref?: Ref<MarkdownEditorHandle>; text: string; load: number; words: EditorWords
   onChange: (text: string) => void; onOpenLink: (href: string) => void
 }) {
   const root = useRef<HTMLDivElement>(null), editor = useRef<Editor>(undefined)
   const [format, setFormat] = useState<GfmFormat>(), [focused, setFocused] = useState(false), [empty, setEmpty] = useState(false)
-  const [linking, setLinking] = useState<string>()
-  const current = useRef({ onChange, onOpenLink }), first = useRef({ text, load }), latest = useRef(text)
-  current.current = { onChange, onOpenLink }; latest.current = text
+  const [linking, setLinking] = useState<string>(), [picked, setPicked] = useState<{ text: string; left: number; top: number }>()
+  const current = useRef({ onChange, onOpenLink, passage }), first = useRef({ text, load }), latest = useRef(text)
+  current.current = { onChange, onOpenLink, passage }; latest.current = text
 
   useEffect(() => {
     let gone = false
+    const pick = (view: EditorView) => {
+      const { selection, doc } = view.state, text = selection.empty || !current.current.passage ? '' : doc.textBetween(selection.from, selection.to, '\n').trim()
+      if (!text) { setPicked(undefined); return }
+      const place = root.current!.parentElement!, page = place.getBoundingClientRect(), start = view.coordsAtPos(selection.from), end = view.coordsAtPos(selection.to)
+      setPicked({ text, left: Math.max(0, Math.min((start.top === end.top ? (start.left + end.left) / 2 : end.left) - page.left - 48, page.width - 130)), top: end.bottom - page.top + place.scrollTop + 6 })
+    }
     const look = (view: EditorView) => setEmpty(!view.state.doc.textContent.trim() && view.state.doc.childCount <= 1)
     const making = Editor.make().config(ctx => {
       ctx.set(rootCtx, root.current!)
@@ -63,10 +71,10 @@ export function MarkdownEditor({ ref, text, load, words, onChange, onOpenLink }:
       } }))
       ctx.get(listenerCtx)
         .markdownUpdated((_, markdown) => current.current.onChange(markdown))
-        .stateUpdated((inner, state) => { setFormat(getGfmFormat(inner, state)); look(inner.get(editorViewCtx)) })
+        .stateUpdated((inner, state) => { setFormat(getGfmFormat(inner, state)); look(inner.get(editorViewCtx)); pick(inner.get(editorViewCtx)) })
         .focus(() => setFocused(true)).blur(() => setFocused(false))
         .mounted(inner => { const view = inner.get(editorViewCtx); setFormat(getGfmFormat(inner, view.state)); look(view) })
-    }).use(commonmark).use(gfm).use(frontmatter).use(taskCheckboxPlugin).use(pictureName).use(history).use(clipboard).use(listener).create()
+    }).use(commonmark).use(gfm).use(frontmatter).use(taskCheckboxPlugin).use(pictureName).use(changesPlugin).use(history).use(clipboard).use(listener).create()
     void making.then(made => {
       if (gone) return
       editor.current = made
@@ -75,7 +83,17 @@ export function MarkdownEditor({ ref, text, load, words, onChange, onOpenLink }:
     })
     return () => { gone = true; editor.current = undefined; void making.then(made => made.destroy()) }
   }, [])
-  useEffect(() => { if (load !== first.current.load) { first.current.load = load; editor.current?.action(setMarkdown(latest.current, { addToHistory: false })) } }, [load])
+  const marking = useRef(showChanges); marking.current = showChanges
+  useEffect(() => {
+    if (load === first.current.load) return
+    first.current.load = load
+    editor.current?.action(ctx => {
+      const view = ctx.get(editorViewCtx), before = blocksOf(view.state.doc)
+      setMarkdown(latest.current, { addToHistory: false })(ctx)
+      markChanges(view, marking.current ? changedBlocks(before, blocksOf(view.state.doc)) : [])
+    })
+  }, [load])
+  useEffect(() => { if (!showChanges) editor.current?.action(ctx => markChanges(ctx.get(editorViewCtx), [])) }, [showChanges])
   useImperativeHandle(ref, () => ({ flush: () => editor.current?.action(ctx => ctx.get(listenerCtx).flush()) }), [])
 
   const run = <T,>(key: CmdKey<T>, payload?: T) => editor.current?.action(ctx => { ctx.get(commandsCtx).call(key, payload); ctx.get(editorViewCtx).focus() })
@@ -93,7 +111,8 @@ export function MarkdownEditor({ ref, text, load, words, onChange, onOpenLink }:
     <button type="button" aria-label={words[label]} title={words[label]} aria-pressed={on === undefined ? undefined : on && focused} onPointerDown={event => event.preventDefault()} onMouseDown={event => event.preventDefault()} onClick={press}>{icon}</button>
   const link = format?.link?.href
   return <div className="editor" data-focused={focused || linking !== undefined}>
-    <div className="editor-page"><div ref={root} data-placeholder={empty ? words['Write something…'] : undefined} /></div>
+    <div className="editor-page"><div ref={root} data-placeholder={empty ? words['Write something…'] : undefined} />
+      {passage && picked && linking === undefined && <button type="button" className="editor-ask" style={{ left: picked.left, top: picked.top }} onMouseDown={event => event.preventDefault()} onClick={() => { passage.onAsk(picked.text); setPicked(undefined) }}>{passage.label}</button>}</div>
     <div className="editor-bar" role="toolbar" aria-label={words.Formatting}>
       {linking !== undefined ? <form className="editor-link" onSubmit={event => { event.preventDefault(); applyLink() }}>
         <input autoFocus type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" aria-label={words.Address} placeholder="https://" value={linking} onChange={event => setLinking(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setLinking(undefined) } }} />

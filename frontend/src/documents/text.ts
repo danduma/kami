@@ -6,7 +6,8 @@ export type SavedText = { version: string; text?: string }
 /** Reads (`known` is the version that is here) or writes. A failure has the `status` of its answer. */
 export type TextRequest = (path: string, body?: { version: string; text: string }) => Promise<SavedText>
 /** `changed`: an agent changed what the owner is writing in. `failed`: it is not saved yet, and tried again. */
-export type TextState = { phase: 'loading' | 'open' | 'missing'; saving: 'saved' | 'waiting' | 'saving' | 'failed' | 'changed'; text: string; /** Rises when the text came from the Host. */ load: number }
+export type TextState = { phase: 'loading' | 'open' | 'missing'; saving: 'saved' | 'waiting' | 'saving' | 'failed' | 'changed'; text: string; /** Rises when the text came from the Host. */ load: number
+  /** The text from before somebody else changed it, until the owner keeps the change, undoes it or writes on. */ before?: string }
 
 const status = (error: unknown) => (error as { status?: number } | null)?.status
 export class DocumentText {
@@ -35,7 +36,7 @@ export class DocumentText {
       // The owner began to write while this was on its way: saving finds out.
       if (this.closed || this.state.saving !== 'saved' || before !== this.state.text) return
       this.version = version
-      if (text !== undefined) this.set({ phase: 'open', text, load: this.state.load + 1 })
+      if (text !== undefined) this.set({ phase: 'open', text, load: this.state.load + 1, before: this.state.phase === 'open' && text !== before ? this.state.before ?? before : undefined })
     } catch (error) { if (this.state.phase === 'loading' || status(error) === 404) this.set({ phase: 'missing' }) }
   }
   retry = () => { this.set({ phase: 'loading' }); this.version = ''; return this.read() }
@@ -44,9 +45,18 @@ export class DocumentText {
   write = (text: string) => {
     if (this.state.phase !== 'open' || text === this.state.text) return
     if (this.state.saving === 'changed') { this.set({ text }); return }
-    this.set({ text, saving: 'waiting' })
+    this.set({ text, saving: 'waiting', before: undefined })
     clearTimeout(this.timer)
     this.timer = setTimeout(() => void this.save(), this.pause)
+  }
+  /** Takes the change of somebody else as it is. */
+  accept = () => this.set({ before: undefined })
+  /** Puts back the text from before that change. */
+  undo = () => {
+    const { before } = this.state
+    if (before === undefined || this.state.saving === 'changed') return
+    this.set({ text: before, saving: 'waiting', load: this.state.load + 1, before: undefined })
+    void this.save()
   }
   /** Saves at once. True if nothing is left that is only here. */
   save = async (): Promise<boolean> => {

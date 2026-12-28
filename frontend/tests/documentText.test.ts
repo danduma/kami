@@ -42,6 +42,14 @@ test('both changed it: the owner chooses, and nothing is lost before', async () 
     assert.equal(there.text, whose === 'mine' ? 'owner 2' : 'agent'); assert.equal(here.state.text, there.text); assert.equal(here.state.saving, 'saved'); here.close()
   }
 })
+test('the text from before somebody else changed it can come back', async () => {
+  const there = host('a'), here = new DocumentText('a', there.request, 5)
+  await here.read(); assert.equal(here.state.before, undefined)
+  there.agent('b'); await here.read(); there.agent('c'); await here.read(); assert.equal(here.state.before, 'a', 'two changes are undone together')
+  here.undo(); assert.equal(here.state.text, 'a'); assert.equal(await here.save(), true); assert.equal(there.text, 'a'); assert.equal(here.state.before, undefined)
+  there.agent('d'); await here.read(); here.accept(); assert.equal(here.state.before, undefined); here.undo(); assert.equal(here.state.text, 'd')
+  there.agent('e'); await here.read(); here.write('e, and mine'); assert.equal(here.state.before, undefined, 'writing on keeps the change'); here.close()
+})
 test('without a connection it stays, and is saved later', async () => {
   const there = host('a'), here = new DocumentText('a', there.request, 5)
   await here.read(); there.offline = true; here.write('b')

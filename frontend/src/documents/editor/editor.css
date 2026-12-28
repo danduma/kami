@@ -39,3 +39,7 @@
 .editor-bar .editor-done { padding: 0 16px; background: var(--button-ink); color: var(--button-text); }
 @media (max-width: 640px) { .editor-page { padding: 16px 20px 48px; } }
 @media (prefers-reduced-motion: reduce) { .editor-bar button { transition: none; } .editor-bar button:active { transform: none; } }
+.editor-page { position: relative; }
+.editor-ask { position: absolute; z-index: 5; height: 32px; padding: 0 13px; border: 0; border-radius: 9px; background: var(--button-ink); color: var(--button-text); font: inherit; font-size: 13px; font-weight: 550; box-shadow: var(--popover-shadow); cursor: pointer; animation: editor-ask .14s var(--ease, ease); }
+@keyframes editor-ask { from { opacity: 0; translate: 0 4px; } }
+.editor-changed { border-radius: 6px; background: color-mix(in srgb,var(--accent-soft) 70%,transparent); box-shadow: 0 0 0 4px color-mix(in srgb,var(--accent-soft) 70%,transparent); transition: background .4s, box-shadow .4s; }
