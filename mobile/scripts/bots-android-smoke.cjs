@@ -58,7 +58,7 @@ async function run() {
       try { adb('shell', 'pm', 'grant', 'com.kami.mobile', permission) } catch {}
     }
     adb('logcat', '-c')
-    adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.MainActivity')
+    adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.KamiActivity')
     await find('floating-bit-idle')
     const idleBounds = rect(await find('Kami'))
     screenshot('android-main-idle')
@@ -87,7 +87,7 @@ async function run() {
     checks.push('Native settings change the shape and colour of the chief of staff on this device')
     await tap('Close')
     adb('shell', 'am', 'force-stop', 'com.kami.mobile')
-    adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.MainActivity')
+    adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.KamiActivity')
     await find('floating-bit-idle')
     assert.equal(chosen(), 'bit:star.dot.sort.coral')
     screenshot('android-selection-restored')
@@ -99,7 +99,7 @@ async function run() {
     checks.push('Ordinary chat floating avatar stays at rest during an active turn')
     adb('shell', 'am', 'force-stop', 'com.kami.mobile')
     writeLocal('ui-language.txt', 'zh-CN')
-    adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.MainActivity')
+    adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.KamiActivity')
     await find('floating-bit-idle')
     await tap('我的'); await tap('设置'); await tap('设计你的 Kami')
     await tap('工作中'); await find('工作中', n => n.selected === 'true'); await wait(600)

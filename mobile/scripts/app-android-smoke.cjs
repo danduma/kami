@@ -65,7 +65,7 @@ async function main() {
     })) {
       execFileSync(adbPath, ['-s',serial,'shell','run-as','com.kami.mobile','sh','-c',"'cat > files/"+name+"'"],{input:contents,timeout:10000})
     }
-    adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.MainActivity')
+    adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.KamiActivity')
     await wait(1500)
     for (let i = 0; i < 3; i++) {
       const permission = nodes().find((n) => n['resource-id']?.includes('permission_allow') && n.clickable === 'true')
@@ -75,7 +75,7 @@ async function main() {
       await wait(500)
     }
     adb('shell', 'am', 'force-stop', 'com.kami.mobile')
-    adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.MainActivity')
+    adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.KamiActivity')
     await find(['Open chats','Open chat list','workspace-menu-button'],120000)
     await tap('Open chats','Open chat list','workspace-menu-button')
     console.log('Android: connected to isolated fixture')

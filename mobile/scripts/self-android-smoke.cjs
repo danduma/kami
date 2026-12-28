@@ -47,7 +47,7 @@ async function reach(what, left = 8) {
   }
   throw Error('Not on the page: ' + what)
 }
-const open = () => adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.MainActivity')
+const open = () => adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.KamiActivity')
 const screenshot = name => fs.writeFileSync(path.join(out, name + '.png'), execFileSync(adbPath, ['-s', serial, 'exec-out', 'screencap', '-p'], { timeout: 20000 }))
 const write = (name, text) => execFileSync(adbPath, ['-s', serial, 'shell', 'run-as', app, 'sh', '-c', `'mkdir -p files && cat > files/${name}'`], { input: text, timeout: 20000 })
 

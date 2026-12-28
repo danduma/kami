@@ -56,7 +56,7 @@ async function run(){
  assert.ok(serial.startsWith('emulator-'),'use a QA emulator, never a personal phone')
  await fetch('http://127.0.0.1:8094/__test/reset')
  adb('shell','pm','clear','com.kami.mobile')
- adb('shell','am','start','-n','com.kami.mobile/.MainActivity')
+ adb('shell','am','start','-n','com.kami.mobile/.KamiActivity')
  await find(['Connect','连接'])
  const fields=nodes().filter(n=>n.class==='android.widget.EditText')
  assert.equal(fields.length,2)

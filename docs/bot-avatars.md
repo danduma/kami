@@ -14,6 +14,24 @@ Name and look**. A saved value that is not a known `bit:` look gives the default
 `CAST` in `bits.ts` has 32 designed looks for kinds of work, and `makeBot` makes one
 from a job title. The introduction uses them now.
 
+## The app icon on Android
+
+The icon of the Android app is the user's own Kami, at rest and looking straight ahead, in the
+launcher's circle. Android has no call to set an icon: it shows only icons that were built into the
+app. So `mobile/modules/app-icon` has a launcher entry (`activity-alias`) with an icon for each
+shape, colour and antenna tip, and turns one of them on.
+
+- `android/looks.mjs` draws them from `bits.ts` in every Gradle build, with a one-colour version for
+  tinted icons. A new shape or colour needs nothing else.
+- `mobile/src/appIcon.ts` follows `ChiefStore`. The icon changes when the app goes to the background,
+  because home screens redraw on every change. The app keeps running.
+- The activity is `.KamiActivity`. `.MainActivity` is the entry of the default look, so that icons already
+  on home screens stay valid after an update. Start the app with `.KamiActivity` in scripts: the other
+  one is off while another look is on.
+- If an update lacks the look that was on, `UpdateReceiver` turns the default entry on.
+
+Before Android 8, and on iPhone, Mac, Windows and the Web, the icon is the default Kami.
+
 ## Its name
 
 The app is always called Kami. The name the user gives belongs to who they talk to: the main

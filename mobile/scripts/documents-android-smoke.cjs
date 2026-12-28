@@ -31,7 +31,7 @@ const input = (...args) => { assert.match(adb('shell', 'dumpsys', 'activity', 'a
 const press = node => { const [left, top, right, bottom] = rect(node); input('tap', (left + right) >> 1, (top + bottom) >> 1) }
 const tap = async (what, also) => press(await find(what, also))
 const keyboard = () => /mInputShown=true/.test(adb('shell', 'dumpsys', 'input_method'))
-const open = async (theme, stop = true) => { if (stop) adb('shell', 'am', 'force-stop', app); if (theme) write('theme.txt', theme); adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.MainActivity') }
+const open = async (theme, stop = true) => { if (stop) adb('shell', 'am', 'force-stop', app); if (theme) write('theme.txt', theme); adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.KamiActivity') }
 
 async function run() {
   assert.ok(serial && process.env.WEB_BUILD, 'Set DOCUMENTS_ANDROID_SERIAL to the phone for tests and WEB_BUILD to a web build.')

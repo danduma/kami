@@ -7,6 +7,8 @@ description: Name, look, personality and feedback, and changing Kami itself.
 
 Under **Settings → Assistant → Name and look** you choose the name, a color, a shape, an antenna and a signature move. **Surprise me** picks for you. It looks the same on all your devices.
 
+On an Android phone, the app icon is your Kami too. It changes when you leave the app after choosing another look.
+
 ![Name and look, with colors and shapes](images/look.png)
 
 ## Personality

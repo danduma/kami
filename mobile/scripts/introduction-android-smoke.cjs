@@ -63,7 +63,7 @@ async function run() {
   try {
     adb('shell', 'pm', 'clear', 'com.kami.mobile'); adb('logcat', '-c')
     adb('reverse', 'tcp:8081', 'tcp:8093'); adb('reverse', 'tcp:' + port, 'tcp:' + port)
-    adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.MainActivity')
+    adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.KamiActivity')
     await wait(2500); started = true
     await find('Manual', undefined, 90); await tap('Manual')
     await find('Server address')
@@ -85,7 +85,7 @@ async function run() {
     assert.deepEqual([name, look, introduced], ['Luna', 'bit:capsule.dot.sort.teal', true]); assert.match(personality, /^Be playful/)
     await tap('Open chat list'); await find('Luna', n => n.clickable === 'true'); await wait(400); shot('sidebar')
 
-    started = false; adb('shell', 'am', 'force-stop', 'com.kami.mobile'); adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.MainActivity'); await wait(2500); started = true
+    started = false; adb('shell', 'am', 'force-stop', 'com.kami.mobile'); adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.KamiActivity'); await wait(2500); started = true
     await find('floating-bit-idle', undefined, 60); await wait(1500)
     assert.ok(!nodes().some(n => n['resource-id'] === 'introduction'), 'it asks once'); await find('Luna')
     const errors = adb('logcat', '-d', '-s', 'ReactNativeJS:E', 'AndroidRuntime:E')

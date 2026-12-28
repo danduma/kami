@@ -44,7 +44,7 @@ async function type(label, text) {
   throw Error('Cannot type into ' + label)
 }
 const screenshot = name => fs.writeFileSync(path.join(out, name + '.png'), execFileSync(adbPath, ['-s', serial, 'exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }))
-const start = () => adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.MainActivity')
+const start = () => adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.KamiActivity')
 const drawer = async () => { await tap('workspace-menu-button'); return find('account-button') }
 
 async function run() {
@@ -96,7 +96,7 @@ async function run() {
     await find('workspace-menu-button')
     for (let tries = 0; !/Kami · daily/.test(await adb('shell', 'dumpsys', 'notification', '--noredact')); tries++) { assert.ok(tries < 16, 'the other account was not announced'); await wait(500) }
     // What a tap on the notification sends. The list itself belongs to the phone's other apps too.
-    await adb('shell', `am start -n ${app}/com.kami.mobile.MainActivity -f 0x30000000 --es com.kami.notify.key 'chat:${kami.hosts.daily.id}#assistant-1#3' --es com.kami.notify.account ${server}/daily`)
+    await adb('shell', `am start -n ${app}/com.kami.mobile.KamiActivity -f 0x30000000 --es com.kami.notify.key 'chat:${kami.hosts.daily.id}#assistant-1#3' --es com.kami.notify.account ${server}/daily`)
     await wait(1500)
     assert.match((await drawer())['content-desc'], /^daily/); await find('Garden notes')
     console.log('a notification opens its own account')

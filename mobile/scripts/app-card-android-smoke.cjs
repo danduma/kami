@@ -50,7 +50,7 @@ async function run() {
     execFileSync(adbPath, ['-s', serial, 'shell', 'run-as', 'com.kami.mobile', 'sh', '-c', "'cat > files/controller-profile.json'"], { input: JSON.stringify({ server: origin.replace('127.0.0.1', '10.0.2.2'), account: 'desktop-fixture', autoConnect: true }) })
     execFileSync(adbPath, ['-s', serial, 'shell', 'run-as', 'com.kami.mobile', 'sh', '-c', "'cat > files/ui-language.txt'"], { input: 'en' })
     adb('logcat', '-c')
-    adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.MainActivity')
+    adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.KamiActivity')
     const card = await find(matches(['Open app: Travel checklist']), 60000)
     await wait(1200); screenshot('conversation')
     for (let attempt = 0; await count() < 1; attempt++) { assert.ok(attempt < 100); await wait(200) }
@@ -66,7 +66,7 @@ async function run() {
     checks.push('card opens the actual App using the cached page without refetching it')
     adb('shell', 'input', 'keyevent', '4')
     await find(matches(['Open app: Travel checklist']))
-    adb('shell', 'am', 'force-stop', 'com.kami.mobile'); adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.MainActivity')
+    adb('shell', 'am', 'force-stop', 'com.kami.mobile'); adb('shell', 'am', 'start', '-n', 'com.kami.mobile/.KamiActivity')
     await find(matches(['Open app: Travel checklist'])); await wait(600)
     assert.equal(await count(), 1)
     checks.push('app restart restores file-backed App cache without repeated history requests')

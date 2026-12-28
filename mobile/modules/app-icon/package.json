@@ -1,0 +1,7 @@
+{
+  "name": "kami-app-icon",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The user's own Kami as the app icon on Android",
+  "license": "AGPL-3.0-or-later"
+}

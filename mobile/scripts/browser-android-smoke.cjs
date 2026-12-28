@@ -72,7 +72,7 @@ const press = node => { const [left, top, right, bottom] = rect(node); input('ta
 
 /** Starts the app again in one theme. */
 async function open(theme) {
-  adb('shell', 'am', 'force-stop', app); write('theme.txt', theme); adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.MainActivity')
+  adb('shell', 'am', 'force-stop', app); write('theme.txt', theme); adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.KamiActivity')
 }
 
 async function run() {
@@ -111,7 +111,7 @@ async function run() {
     press(await find('Tab')); press(await find('Delete the last letter')); assert.deepEqual(keys(await asked()), ['Tab', 'Backspace'])
     assert.ok(!named(nodes(), /horse/).length, 'what is typed is only on the page')
     passed('the owner uses the page: presses, scrolls and types')
-    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME'); await wait(1500); adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.MainActivity'); await find('Give back'); assert.ok(!(await asked()).includes('release'), 'the app behind another one keeps the browser')
+    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME'); await wait(1500); adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.KamiActivity'); await find('Give back'); assert.ok(!(await asked()).includes('release'), 'the app behind another one keeps the browser')
     press(await find('Give back')); await find('Take over'); assert.deepEqual(await asked(), ['release'])
     press(await find('Take over')); await find('Give back'); await asked(); press(await find('Collapse browser')); await find('Open browser'); assert.deepEqual(await asked(), ['release'])
     passed('Give back and closing the view return it, another app in front does not')

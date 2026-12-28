@@ -58,7 +58,7 @@ async function reachUp(what) {
 const type = text => adb('shell', 'input', 'text', text.replaceAll(' ', '%s'))
 const front = () => /mCurrentFocus=.*?\s([\w.]+)\//.exec(adb('shell', 'dumpsys', 'window'))?.[1]
 async function inFront(own, what) { for (const end = Date.now() + 15_000; (front() === app) !== own; await wait(250)) assert.ok(Date.now() < end, what) }
-const open = () => adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.MainActivity')
+const open = () => adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.KamiActivity')
 const screenshot = name => fs.writeFileSync(path.join(out, name + '.png'), execFileSync(adbPath, ['-s', serial, 'exec-out', 'screencap', '-p'], { timeout: 20000 }))
 const write = (name, text) => execFileSync(adbPath, ['-s', serial, 'shell', 'run-as', app, 'sh', '-c', `'mkdir -p files && cat > files/${name}'`], { input: text, timeout: 20000 })
 async function say(text) { await tap('Message', node => node.class === 'android.widget.EditText'); type(text); await tap('Send message') }

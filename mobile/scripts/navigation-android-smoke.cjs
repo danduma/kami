@@ -63,7 +63,7 @@ async function run() {
     adb('shell', 'pm', 'clear', app); adb('logcat', '-c'); setMotion('0'); turn(['0', '1'])
     for (const permission of ['POST_NOTIFICATIONS', 'BLUETOOTH_CONNECT']) { try { adb('shell', 'pm', 'grant', app, 'android.permission.' + permission) } catch {} }
     adb('reverse', 'tcp:' + port, 'tcp:' + port)
-    adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.MainActivity'); await wait(2500); started = true
+    adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.KamiActivity'); await wait(2500); started = true
     await find('Manual', undefined, 90); await tap('Manual')
     for (const [label, text] of [['Server address', 'http://127.0.0.1:' + port], ['Account', 'marlo'], ['Password', 'fixture-password']]) {
       await press(await find(label, n => n.class === 'android.widget.EditText')); input('text', text); await wait(200)

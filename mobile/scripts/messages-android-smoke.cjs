@@ -66,7 +66,7 @@ const press = node => { const [left, top, right, bottom] = rect(node); input('ta
 
 /** Starts the app again in one theme. */
 async function open(theme) {
-  adb('shell', 'am', 'force-stop', app); write('theme.txt', theme); adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.MainActivity')
+  adb('shell', 'am', 'force-stop', app); write('theme.txt', theme); adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.KamiActivity')
 }
 
 async function run() {

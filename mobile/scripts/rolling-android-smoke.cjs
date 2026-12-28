@@ -59,7 +59,7 @@ async function run() {
     adb('reverse', port, port); adb('shell', 'pm', 'clear', app); adb('logcat', '-c')
     for (const permission of ['POST_NOTIFICATIONS', 'BLUETOOTH_CONNECT']) { try { adb('shell', 'pm', 'grant', app, 'android.permission.' + permission) } catch { /* Older Android needs none. */ } }
     write('controller-profile.json', JSON.stringify({ server: 'http://127.0.0.1:' + server.address().port, account: 'marlo', autoConnect: false })); write('ui-language.txt', 'en'); write('theme.txt', process.env.ROLLING_THEME || 'light')
-    adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.MainActivity')
+    adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.KamiActivity')
     const [left, top, right, bottom] = (await find('Password', node => node.class === 'android.widget.EditText')).bounds.match(/\d+/g).map(Number)
     input('tap', (left + right) >> 1, (top + bottom) >> 1); input('text', 'synthetic'); input('keyevent', '66')
     // Kami's picture moves all the time, so the screen can never be read for sure. Some time is enough.

@@ -47,8 +47,8 @@ async function reach(what, left = 8) {
   }
   throw Error('Not on the page: ' + what)
 }
-const open = () => adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.MainActivity')
-const screenshot = name => fs.writeFileSync(path.join(out, name + '.png'), execFileSync(adbPath, ['-s', serial, 'exec-out', 'screencap', '-p'], { timeout: 20000 }))
+const open = () => adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.KamiActivity')
+const screenshot = name => fs.writeFileSync(path.join(out, name + '.png'), execFileSync(adbPath, ['-s', serial, 'exec-out', 'screencap', '-p'], { timeout: 20000, maxBuffer: 1 << 26 }))
 const write = (name, text) => execFileSync(adbPath, ['-s', serial, 'shell', 'run-as', app, 'sh', '-c', `'mkdir -p files && cat > files/${name}'`], { input: text, timeout: 20000 })
 
 async function run() {
@@ -111,6 +111,17 @@ async function run() {
     await start(); await find('The seeds are in the shed.'); await wait(800); screenshot('accent-chat')
     assert.equal(JSON.parse(adb('shell', 'run-as', app, 'cat', 'files/chief.txt')).accent, 'mint')
     passed('an accent colour is chosen, and the app starts again with it')
+
+    const entry = () => adb('shell', `cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER ${app}`).match(/\/(\S+)/g)
+    await tap(/^Kami: what it did and may do/); await tap('Name and look'); await tap('Teal'); await reach('Star'); await tap('Star'); await wait(500); screenshot('look')
+    assert.deepEqual(entry(), ['/com.kami.mobile.MainActivity'], 'the icon waits until the app is left')
+    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME'); await wait(3000); screenshot('look-icon')
+    assert.deepEqual(entry(), ['/com.kami.look.star_teal_dot'])
+    adb('shell', 'monkey', '-p', app, '-c', 'android.intent.category.LAUNCHER', '1'); await find('Teal')
+    passed('another look gives the app another icon, and the app goes on where it was')
+    for (let i = 0; i < 3; i++) adb('shell', 'input', 'swipe', '540', '1300', '540', '1900', '200') // Back to the top of the choices.
+    await tap('Reset to default'); adb('shell', 'input', 'keyevent', 'KEYCODE_HOME'); await wait(3000)
+    assert.deepEqual(entry(), ['/com.kami.mobile.MainActivity']); open(); await tap('Close'); await gone('Name and look')
 
     adb('shell', 'settings', 'put', 'system', 'font_scale', '1.3'); await wait(1500); await start(); await tap(/^Kami: what it did and may do/); await find('You refused this'); await wait(500); screenshot('large-text')
     passed('large text')

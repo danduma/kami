@@ -7,6 +7,7 @@ import { Actor, COLOURS, FRAME, STATES, VIEW, encode, tipColour, type BotState, 
 import { CHIEF, bodyIds, bodyNames, colourIds, colourNames, stateNames, surprise, tipIds, tipNames, verbIds, verbNames } from '../../frontend/src/bots/looks'
 import { ChiefStoreContext, useChief } from '../../frontend/src/bots/chief'
 import { ChiefStore } from '../../frontend/src/bots/chiefStore'
+import { followLook } from './appIcon'
 import { useLocale } from './locale'
 import { accentText, ACCENTS, type Accent } from '../../frontend/src/bots/accent'
 import { applyAccent, dark } from './theme'
@@ -27,6 +28,7 @@ function keep(text: string, account: string) {
 export function ChiefProvider({ children }: { children: ReactNode }) {
   const [store, setStore] = useState<ChiefStore>()
   useEffect(() => { preference.text().then(text => text, () => null).then(saved => setStore(new ChiefStore(saved, keep, chiefCopy))) }, [])
+  useEffect(() => store && followLook(store), [store])
   // The account that was opened may have another colour, chosen on another device.
   useEffect(() => {
     if (!store) return
