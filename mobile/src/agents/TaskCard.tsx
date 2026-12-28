@@ -15,7 +15,7 @@ import { x } from '../extensions/shared'
 import { useLocale } from '../locale'
 import { MarkdownText } from '../MarkdownText'
 import { Appear, useSpring } from '../motion'
-import { Hint, IconButton, ink, muted, s } from '../ui'
+import { Hint, IconButton, ink, muted, s, useReducedMotion } from '../ui'
 
 /** What a task does now and for how long it has been at it. */
 export function TaskStatus({ task }: { task: AgentTask }) {
@@ -26,11 +26,12 @@ export function TaskStatus({ task }: { task: AgentTask }) {
 }
 /** Something is going on. It takes the place of an icon of 15. */
 function Turning() {
-  const turn = useRef(new Animated.Value(0)).current
+  const turn = useRef(new Animated.Value(0)).current, reduced = useReducedMotion()
   useEffect(() => {
+    if (reduced) return
     const round = Animated.loop(Animated.timing(turn, { toValue: 1, duration: 1000, easing: Easing.linear, useNativeDriver: true }))
     round.start(); return () => round.stop()
-  }, [turn])
+  }, [turn, reduced])
   return <Animated.View style={{ transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}><LoaderCircle size={15} color={muted} /></Animated.View>
 }
 
