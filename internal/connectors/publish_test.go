@@ -13,19 +13,19 @@ import (
 	"testing"
 	"time"
 
-	"kami/internal/accountplugins"
+	"kami/internal/publication"
 )
 
 func TestPublishFromTheGitHubAccount(t *testing.T) {
 	f := newFixture(t)
-	private := []accountplugins.Private{}
-	f.options.Publication = func(_ context.Context, id, publisher string, own []accountplugins.Private) (accountplugins.Publication, error) {
+	private := []publication.Private{}
+	f.options.Publication = func(_ context.Context, id, publisher string, own []publication.Private) (publication.Publication, error) {
 		if id != "ledger" {
-			return accountplugins.Publication{}, accountplugins.ErrNone
+			return publication.Publication{}, publication.ErrNone
 		}
 		private = own
-		return accountplugins.Publication{ID: id, Name: "Ledger", Version: "1.0.0", Publisher: publisher, Digest: "d1",
-			Files: []accountplugins.PublishedFile{{Name: "connector.json", Data: []byte("{}")}, {Name: "main.mjs", Data: []byte("x")}}}, nil
+		return publication.Publication{ID: id, Name: "Ledger", Version: "1.0.0", Publisher: publisher, Digest: "d1",
+			Files: []publication.File{{Name: "connector.json", Data: []byte("{}")}, {Name: "main.mjs", Data: []byte("x")}}}, nil
 	}
 	forkPause = time.Millisecond
 	t.Cleanup(func() { forkPause = 2 * time.Second })
@@ -98,7 +98,7 @@ func TestPublishFromTheGitHubAccount(t *testing.T) {
 	if w := call("GET", "ledger/publication", ""); !strings.Contains(w.Body.String(), `"account":"mia"`) || strings.Contains(w.Body.String(), "ghp_secret") {
 		t.Errorf("with GitHub: %s", w.Body)
 	}
-	if !slices.Contains(private, accountplugins.Private{Secret: true, Value: "ghp_secret"}) || !slices.Contains(private, accountplugins.Private{Value: "mia"}) {
+	if !slices.Contains(private, publication.Private{Secret: true, Value: "ghp_secret"}) || !slices.Contains(private, publication.Private{Value: "mia"}) {
 		t.Errorf("looked for %v", private)
 	}
 	if w := call("POST", "ledger/publication", `{"publisher":"Mia","digest":"d0"}`); w.Code != 400 {

@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"kami/internal/publication"
 	"kami/thirdparty/accounts"
 )
 
@@ -31,7 +32,7 @@ const (
 )
 
 // ErrNone says that there is no such plugin of the owner.
-var ErrNone = errors.New("there is no plugin of yours with this id")
+var ErrNone = publication.ErrNone
 
 // Plugin is a plugin of the owner.
 type Plugin struct {

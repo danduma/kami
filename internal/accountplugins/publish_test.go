@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"kami/internal/publication"
 	"kami/thirdparty/accounts"
 )
 
@@ -19,7 +20,7 @@ func TestPublication(t *testing.T) {
 		t.Fatalf("a plugin that is not installed: %v", err)
 	}
 	copied := install(t, p, "ledger")
-	private := []Private{{Secret: true, Value: "tk-9f8e7d6c5b"}, {Value: "Mia Berg"}, {Value: "It"}}
+	private := []publication.Private{{Secret: true, Value: "tk-9f8e7d6c5b"}, {Value: "Mia Berg"}, {Value: "It"}}
 	out, err := p.Publication(t.Context(), "ledger", "", private)
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +45,7 @@ func TestPublication(t *testing.T) {
 	if out, err = p.Publication(t.Context(), "ledger", "Mia & Co", private); err != nil {
 		t.Fatal(err)
 	}
-	want := []Finding{{"main.mjs", 2, "key", "tk-9…"}, {"main.mjs", 2, "mine", "Mia Berg"}, {"main.mjs", 2, "email", "mia@berg.se"}, {"main.mjs", 2, "server", "192.168.1.4:8069"}}
+	want := []publication.Finding{{File: "main.mjs", Line: 2, Kind: "key", Text: "tk-9…"}, {File: "main.mjs", Line: 2, Kind: "mine", Text: "Mia Berg"}, {File: "main.mjs", Line: 2, Kind: "email", Text: "mia@berg.se"}, {File: "main.mjs", Line: 2, Kind: "server", Text: "192.168.1.4:8069"}}
 	if !slices.Equal(out.Findings, want) {
 		t.Errorf("findings %v", out.Findings)
 	}
@@ -70,7 +71,7 @@ func TestKeysAreFound(t *testing.T) {
 		`{ "id": "token", "label": "API key", "secret": true }`: false,
 		`const token = await signIn(values)`:                    false,
 	} {
-		if got := len(scan(PublishedFile{Text: text}, nil)) > 0; got != found {
+		if got := len(scan(publication.File{Text: text}, nil)) > 0; got != found {
 			t.Errorf("%s: found %v", text, got)
 		}
 	}

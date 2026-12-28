@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"kami/internal/accountplugins"
+	"kami/internal/publication"
 	"kami/thirdparty/accounts"
 )
 
@@ -30,7 +30,7 @@ const (
 
 // PublicationView is what the owner looks at before they press.
 type PublicationView struct {
-	accountplugins.Publication
+	publication.Publication
 	// Account is the GitHub account that would make the request.
 	Account string `json:"account,omitempty"`
 	// Page is where the owner makes the request without one.
@@ -46,7 +46,7 @@ func (s *Service) Publication(ctx context.Context, id, publisher string) (Public
 		return PublicationView{}, err
 	}
 	p, err := s.options.Publication(ctx, id, publisher, private)
-	if errors.Is(err, accountplugins.ErrNone) {
+	if errors.Is(err, publication.ErrNone) {
 		return PublicationView{}, ErrNotFound
 	}
 	if err != nil {
@@ -67,14 +67,14 @@ func (s *Service) Publication(ctx context.Context, id, publisher string) (Public
 }
 
 // private collects what the owner's connections say about them, to look for it in a plugin.
-func (s *Service) private() ([]accountplugins.Private, error) {
+func (s *Service) private() ([]publication.Private, error) {
 	list, err := s.store.connections()
 	if err != nil {
 		return nil, err
 	}
-	out := []accountplugins.Private{}
+	out := []publication.Private{}
 	for _, c := range list {
-		out = append(out, accountplugins.Private{Value: strings.TrimPrefix(c.Account, "@")})
+		out = append(out, publication.Private{Value: strings.TrimPrefix(c.Account, "@")})
 		service, found := accounts.Find(c.Service)
 		if !found || c.Method == SignIn {
 			continue
@@ -85,7 +85,7 @@ func (s *Service) private() ([]accountplugins.Private, error) {
 		}
 		for _, field := range service.Fields {
 			if value := values[field.ID]; value != field.Default {
-				out = append(out, accountplugins.Private{Secret: field.Secret, Value: value})
+				out = append(out, publication.Private{Secret: field.Secret, Value: value})
 			}
 		}
 	}
@@ -104,13 +104,13 @@ func (s *Service) publishes() (Connection, bool, error) {
 	return list[i], true, nil
 }
 
-func requestTitle(p accountplugins.Publication) string {
+func requestTitle(p publication.Publication) string {
 	return "Plugin " + p.Name + " " + p.Version
 }
 
-func archiveName(p accountplugins.Publication) string { return p.ID + "-" + p.Version + ".zip" }
+func archiveName(p publication.Publication) string { return p.ID + "-" + p.Version + ".zip" }
 
-func archive(p accountplugins.Publication) ([]byte, error) {
+func archive(p publication.Publication) ([]byte, error) {
 	var out bytes.Buffer
 	z := zip.NewWriter(&out)
 	for _, file := range p.Files {
@@ -221,7 +221,7 @@ type object struct {
 	Tree   struct{ SHA string } `json:"tree"`
 }
 
-func (g *pullRequest) make(p accountplugins.Publication) (string, error) {
+func (g *pullRequest) make(p publication.Publication) (string, error) {
 	var who struct {
 		Login string `json:"login"`
 		ID    int64  `json:"id"`

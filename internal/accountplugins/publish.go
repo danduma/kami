@@ -16,55 +16,17 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"kami/internal/publication"
 )
 
 // Publishing gives a plugin of the owner to everybody. What goes out is the copy that
 // runs, because agents cannot change that one between the look at it and the press.
 
-// Private is something of the owner that should not stand in a published file.
-type Private struct {
-	// Secret values are searched for but never shown.
-	Secret bool
-	Value  string
-}
-
-// Finding is a place that the owner should look at before publishing.
-type Finding struct {
-	File string `json:"file"`
-	Line int    `json:"line"`
-	// Kind is key, mine, email or server.
-	Kind string `json:"kind"`
-	Text string `json:"text"`
-}
-
-type PublishedFile struct {
-	Name string `json:"name"`
-	Size int    `json:"size"`
-	// Text is empty for a file that is no text.
-	Text string `json:"text,omitempty"`
-	Data []byte `json:"-"`
-}
-
-// Publication is all that goes out.
-type Publication struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	About   string `json:"about"`
-	Version string `json:"version"`
-	// Publisher is empty while the owner has not given a name.
-	Publisher string `json:"publisher"`
-	// Digest is that of the copy that runs, whatever the publisher is called.
-	Digest   string          `json:"digest"`
-	Files    []PublishedFile `json:"files"`
-	Findings []Finding       `json:"findings"`
-	// Problem is what the examples of the plugin say is wrong.
-	Problem string `json:"problem,omitempty"`
-}
-
 // Publication collects the files of an installed plugin and what in them looks private.
-func (p *Plugins) Publication(ctx context.Context, id, publisher string, private []Private) (Publication, error) {
+func (p *Plugins) Publication(ctx context.Context, id, publisher string, private []publication.Private) (publication.Publication, error) {
 	if err := p.free(id); err != nil {
-		return Publication{}, err
+		return publication.Publication{}, err
 	}
 	out, err := p.collect(id, strings.TrimSpace(publisher))
 	if err != nil {
@@ -87,18 +49,18 @@ func (p *Plugins) Publication(ctx context.Context, id, publisher string, private
 	return out, nil
 }
 
-func (p *Plugins) collect(id, publisher string) (Publication, error) {
+func (p *Plugins) collect(id, publisher string) (publication.Publication, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	folder := p.own(id)
 	if _, err := os.Stat(folder); err != nil {
-		return Publication{}, ErrNone
+		return publication.Publication{}, ErrNone
 	}
 	description, err := describe(folder, id)
 	if err != nil {
-		return Publication{}, err
+		return publication.Publication{}, err
 	}
-	out := Publication{ID: id, Name: description.Name, About: description.About, Version: description.Version, Publisher: publisher, Findings: []Finding{}}
+	out := publication.Publication{ID: id, Name: description.Name, About: description.About, Version: description.Version, Publisher: publisher, Findings: []publication.Finding{}}
 	// The project begins with this word, which means nobody to others.
 	if out.Publisher == "" && description.Publisher != "You" {
 		out.Publisher = description.Publisher
@@ -148,8 +110,8 @@ func (p *Plugins) collect(id, publisher string) (Publication, error) {
 	return out, err
 }
 
-func published(name string, data []byte) PublishedFile {
-	file := PublishedFile{Name: name, Size: len(data), Data: data}
+func published(name string, data []byte) publication.File {
+	file := publication.File{Name: name, Size: len(data), Data: data}
 	if utf8.Valid(data) && !bytes.ContainsRune(data, 0) {
 		file.Text = string(data)
 	}
@@ -194,11 +156,11 @@ var (
 	invented = regexp.MustCompile(`(?i)(?:^|[.@])(?:example\.(?:com|net|org)|example|test|invalid)$`)
 )
 
-func scan(file PublishedFile, private []Private) []Finding {
-	out := []Finding{}
+func scan(file publication.File, private []publication.Private) []publication.Finding {
+	out := []publication.Finding{}
 	for i, line := range strings.Split(file.Text, "\n") {
 		add := func(kind, text string) {
-			f := Finding{File: file.Name, Line: i + 1, Kind: kind, Text: text}
+			f := publication.Finding{File: file.Name, Line: i + 1, Kind: kind, Text: text}
 			if !slices.Contains(out, f) {
 				out = append(out, f)
 			}
