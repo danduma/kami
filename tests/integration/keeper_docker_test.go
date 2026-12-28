@@ -152,10 +152,11 @@ func newSite(t *testing.T) *site {
 		if t.Failed() {
 			t.Log(run("logs", "--tail", "40", s.project+"-keeper-1"))
 		}
-		_ = run(append(s.compose, "down", "--volumes", "--timeout", "5")...)
+		_ = run(append(s.compose, "down", "--timeout", "5")...) // It would start the Host again.
 		for _, id := range strings.Fields(run("ps", "--all", "--quiet", "--filter", "label=io.kami.deployment-id="+s.project, "--filter", "volume=kami-"+s.project+"-data")) {
 			_ = run("rm", "--force", id)
 		}
+		_ = run(append(s.compose, "down", "--volumes")...) // The Host had one of them.
 		_ = run("volume", "rm", "kami-"+s.project+"-data")
 		for _, tag := range strings.Fields(run("images", "--format", "{{.Repository}}:{{.Tag}}")) {
 			if strings.HasPrefix(tag, s.project+":") || strings.HasPrefix(tag, "kami-version/") && strings.Contains(tag, ":"+s.project+"-") || strings.HasPrefix(tag, "kami-") && strings.HasSuffix(tag, "/host:"+s.project) || tag == "kami-last/controller:"+s.project {
