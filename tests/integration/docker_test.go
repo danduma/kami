@@ -253,7 +253,7 @@ p.write_text('---\nname: creator-smoke\ndescription: Creator smoke fixture\nuser
 	afterStart, e := manager.Store.Get(ctx, manager.account)
 	restarted := manager.Instance(ctx)
 	if e != nil || restarted == nil || afterStart.HostEndpoint != restarted.Endpoint ||
-		afterStart.HostID != beforeStop.HostID || restarted.Ref != instance.Ref {
+		afterStart.HostID != beforeStop.HostID || restarted.Ref == instance.Ref { // A stopped Host starts in a new container.
 		t.Fatalf("restarted Host did not persist its current route and identity: %v", e)
 	}
 	status, b = call("GET", "/v1/sessions", "")
@@ -273,7 +273,7 @@ p.write_text('---\nname: creator-smoke\ndescription: Creator smoke fixture\nuser
 	}
 	manager.Exec(t, ctx, "sh", "-ec", `test ! -e .dsh/skills/deleted-user-skill/SKILL.md; test ! -e .dsh/skills/skill-creator; test -f .agents/skills/manual/SKILL.md`)
 
-	oldImageID, e := docker.Run(ctx, nil, "container", "inspect", "--format", "{{.Image}}", instance.Ref.ID)
+	oldImageID, e := docker.Run(ctx, nil, "container", "inspect", "--format", "{{.Image}}", restarted.Ref.ID)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -292,7 +292,7 @@ p.write_text('---\nname: creator-smoke\ndescription: Creator smoke fixture\nuser
 		t.Fatalf("create replacement Host: %d %s", status, body)
 	}
 	replacement := manager.Instance(ctx)
-	if replacement == nil || replacement.Ref == instance.Ref || replacement.RunID == beforeStop.HostID {
+	if replacement == nil || replacement.Ref == restarted.Ref || replacement.RunID == beforeStop.HostID {
 		t.Fatal("deletion did not create a new Host")
 	}
 	newImageID, e := docker.Run(ctx, nil, "container", "inspect", "--format", "{{.Image}}", replacement.Ref.ID)

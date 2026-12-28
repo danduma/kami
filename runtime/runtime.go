@@ -38,7 +38,7 @@ type Spec struct {
 }
 type Capabilities struct {
 	StorageTypes []string
-	// RestartStopped preserves the same compute instance when Ensure restarts it.
+	// RestartStopped means that Ensure starts a stopped Host again under the same run.
 	RestartStopped bool
 	// NativeStop allows Stop after Host shutdown (or if Host is unreachable).
 	// Otherwise controller waits for the Host process to exit on its own.

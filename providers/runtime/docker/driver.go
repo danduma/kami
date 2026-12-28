@@ -122,14 +122,22 @@ func (d *Driver) Ensure(ctx context.Context, s runtime.Spec) (runtime.Instance, 
 		if current.DeploymentID != s.DeploymentID || current.RunID != s.RunID {
 			return current, errors.New("existing Docker Host belongs to a different deployment or run")
 		}
-		if current.State != "running" {
+		if current.State == "running" {
+			return current, nil
+		}
+		// Whatever was changed in the container's own files ends with it: a chat with full
+		// access can write in the system folders that the Host uses. Its data is on the volume.
+		if _, missing := d.Client.Run(ctx, nil, "image", "inspect", s.Image); missing != nil {
+			// Nothing to make a new one from, and an old Host is better than none.
 			if _, err = d.Client.Run(ctx, nil, "start", current.Ref.ID); err != nil {
 				return current, err
 			}
+			return d.Inspect(ctx, current.Ref)
 		}
-		return d.Inspect(ctx, current.Ref)
-	}
-	if !errors.Is(err, runtime.ErrNotFound) {
+		if err := d.Delete(ctx, current.Ref); err != nil {
+			return current, err
+		}
+	} else if !errors.Is(err, runtime.ErrNotFound) {
 		return current, err
 	}
 	endpointHost := s.Docker.EndpointHost

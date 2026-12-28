@@ -1,4 +1,7 @@
 # syntax=docker/dockerfile:1.7
+# The system that Kami works in. The recovery service names a published kami-computer image
+# here, so that a change to Kami's own program needs no Debian packages.
+ARG COMPUTER=computer
 FROM node:24.22.3-trixie-slim AS node
 # Node aborts under emulation, so everything npm does runs on the build machine
 # and asks for the target's packages instead.
@@ -84,39 +87,43 @@ COPY --from=rtk /opt/rtk/LICENSE /usr/share/doc/rtk/LICENSE
 # emulated build machine may lack instructions that a real one has.
 ENV RTK_TELEMETRY_DISABLED=1 RTK_SUPPRESS_HOOK_WARNING=1
 
-FROM computer AS host
+FROM ${COMPUTER} AS host
 
 # Plugin runtime dependencies are shared; business modules load only after activation.
-COPY --from=cordis /opt/cordis/ /usr/share/kami/cordis/
-COPY --from=cordis /opt/apps/ /usr/share/kami/apps/
-COPY --from=cordis /opt/speech/ /usr/share/kami/speech/
-COPY --from=cordis /opt/sdk/ /usr/share/kami/sdk/
-COPY --from=design-references /awesome-design-md/README.md /awesome-design-md/LICENSE /usr/share/kami/design/awesome-design-md/
-COPY --from=design-references /awesome-design-md/design-md/ /usr/share/kami/design/awesome-design-md/design-md/
+COPY --from=cordis /opt/cordis/ /kami/cordis/
+COPY --from=cordis /opt/apps/ /kami/apps/
+COPY --from=cordis /opt/speech/ /kami/speech/
+COPY --from=cordis /opt/sdk/ /kami/sdk/
+COPY --from=design-references /awesome-design-md/README.md /awesome-design-md/LICENSE /kami/design/awesome-design-md/
+COPY --from=design-references /awesome-design-md/design-md/ /kami/design/awesome-design-md/design-md/
 COPY --from=cordis /usr/local/lib/node_modules/pnpm /usr/local/lib/node_modules/pnpm
 RUN ln -s "../lib/node_modules/pnpm/$(python3 -c 'import json; print(json.load(open("/usr/local/lib/node_modules/pnpm/package.json"))["bin"]["pnpm"])')" /usr/local/bin/pnpm \
     && test -x /usr/local/bin/pnpm
 
-ENV KAMI_DEV_NODE_MODULES=/usr/share/kami/apps/node_modules PATH="/usr/share/kami/apps/node_modules/.bin:${PATH}" \
+ENV KAMI_DEV_NODE_MODULES=/kami/apps/node_modules PATH="/kami/apps/node_modules/.bin:${PATH}" \
     NODE_PATH=/usr/local/lib/node_modules GIN_MODE=release DSH_HOME=/root/harness/.dsh DSH_AGENTS_HOME=/root/harness/.agents \
     AGENT_BROWSER_EXECUTABLE_PATH=/usr/bin/chromium
 # What is installed later belongs on the data volume; see build/apt.
-COPY build/apt/record-packages /usr/share/kami/apt/record-packages
+COPY build/apt/record-packages /kami/apt/record-packages
 COPY build/apt/90kami /etc/apt/apt.conf.d/90kami
 COPY build/apt/dpkg-90kami /etc/dpkg/dpkg.cfg.d/90kami
-RUN apt-mark showmanual > /usr/share/kami/apt/image-packages.txt && test -s /usr/share/kami/apt/image-packages.txt
+RUN apt-mark showmanual > /kami/apt/image-packages.txt && test -s /kami/apt/image-packages.txt
 # What works for other people runs as this user; see SharedUser in internal/executor.
 # ssh, Node and others refuse to work for a user without a name.
 RUN echo 'kami-shared:x:60600:' >> /etc/group \
     && echo 'kami-shared:x:60600:60600:Work for other people:/root/harness/home-restricted:/bin/bash' >> /etc/passwd
 # The Host sets the same for itself and adds Python; this is for `docker exec`.
 ENV HOME=/root/harness/home NPM_CONFIG_PREFIX=/root/harness/home/.local PATH="/root/harness/home/.local/bin:${PATH}"
-COPY build/host-launcher /usr/local/bin/host
-COPY --from=compile /out/host /usr/local/lib/kami/host
+COPY build/host-launcher /kami/launcher
+COPY --from=compile /out/host /kami/host
 # CLI workers start this by name for Kami's tools.
-COPY --from=compile /out/kami /usr/local/bin/kami
+COPY --from=compile /out/kami /kami/bin/kami
+# No chat can change /kami; see ProgramFolder in internal/executor. The names from before
+# stay for the ECI start command, skills and folders on the volume that link to them.
+RUN ln -s /kami /usr/share/kami && ln -s /kami /usr/local/lib/kami \
+    && ln -s /kami/launcher /usr/local/bin/host && ln -s /kami/bin/kami /usr/local/bin/kami
 COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/doc/kami/
 COPY build/web-markdown/NOTICES /usr/share/doc/kami/web-markdown-NOTICES
 WORKDIR /root/harness
 EXPOSE 8080
-ENTRYPOINT ["/usr/local/bin/host"]
+ENTRYPOINT ["/kami/launcher"]

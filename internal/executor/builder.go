@@ -115,14 +115,14 @@ func (b Builder) build(ctx context.Context, userID, sessionID, cwd string) (asse
 		bounds = b.Bounds(sessionID)
 	}
 	// A simulation has its own limit, and no shell.
-	limit, search := b.Limit, tools.SearchCommand(nil)
+	limit, change, search := b.Limit, b.Limit, tools.SearchCommand(nil)
 	var private *privateData
 	if limit == nil {
-		private = &privateData{folder: skills.UserDSHHome}
-		limit, search = private.limit, private.command
+		private = &privateData{folder: skills.UserDSHHome, program: ProgramFolder}
+		limit, change, search = private.limit, private.change, private.command
 	}
 	resources := assembly.Resources{
-		Files:           agentfs.ContainerView{DefaultWorkdir: cwd, Limit: limit},
+		Files:           agentfs.ContainerView{DefaultWorkdir: cwd, Limit: limit, Change: change},
 		ConfineMutation: confineMutation,
 		ProbeSandbox:    probeSandbox,
 		Shell:           Executor{verified: true, home: home, environment: environment, bounds: bounds, private: private},

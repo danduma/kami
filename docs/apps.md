@@ -106,7 +106,7 @@ implemented steps **APP 0–6** on top of that foundation:
 - **Source & publishing:** Each app's source project lives on the Host under
   `/root/harness/workspaces/apps/<app-id>`, with shared dependencies (React,
   Three.js, Vite, TypeScript, `@kami/apps`) available from
-  `/usr/share/kami/apps/node_modules`. Publishing copies the built output
+  `/kami/apps/node_modules`. Publishing copies the built output
   directory (must contain `index.html`, up to 512 MiB and 4,096 files), verifies
   it in headless Chromium at phone size in light and dark modes, and records an
   immutable content-addressed build. The Host retains the last 10 builds along

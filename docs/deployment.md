@@ -108,8 +108,9 @@ loopback port for each Host.
 
 Hosts remain running after a client disconnects. Use **Stop Host** or the
 Controller stop API to stop an account's Host. Docker keeps its stopped
-container. ECI releases its instance. Opening the account again resumes
-Docker or creates a new ECI instance. Use the stop API again if a request
+container for its logs. ECI releases its instance. Opening the account again
+creates a new container or ECI instance with the same data. Packages that were
+installed with `apt` or `pip` come back by themselves. Use the stop API again if a request
 returns an error and you still want to stop the Host.
 
 ## ECI image cache

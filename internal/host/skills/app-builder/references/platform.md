@@ -4,7 +4,7 @@ Build an ordinary browser app in its projectPath under `/root/harness/workspaces
 
 ## Development environment
 
-Host has shared dependencies under `/usr/share/kami/apps/node_modules`: React/ReactDOM 19.3.1, Three.js 0.187.0 (r187), Vite, TypeScript, corresponding type declarations, and @kami/apps. They are available through the ordinary ancestor node_modules in `/root/harness/workspaces/apps/`, so all App projects can import react, three and @kami/apps without installing them again. Vite/tsc binaries are on PATH. Declare project dependencies normally; local node_modules naturally overrides the shared installation. Other libraries can be installed with ordinary package tools. This is an available environment, not a required framework or template.
+Host has shared dependencies under `/kami/apps/node_modules`: React/ReactDOM 19.3.1, Three.js 0.187.0 (r187), Vite, TypeScript, corresponding type declarations, and @kami/apps. They are available through the ordinary ancestor node_modules in `/root/harness/workspaces/apps/`, so all App projects can import react, three and @kami/apps without installing them again. Vite/tsc binaries are on PATH. Declare project dependencies normally; local node_modules naturally overrides the shared installation. Other libraries can be installed with ordinary package tools. This is an available environment, not a required framework or template.
 
 The deployed app runs under its own URL prefix. Produce relative asset URLs (for Vite, `vite build --base=./`) so modules, CSS, fonts, videos and model sidecars stay within the app. Include resources addressed by dynamically constructed paths with the build tool's normal copy/public-file mechanism. Runtime code cannot read the Host workspace or load external scripts.
 

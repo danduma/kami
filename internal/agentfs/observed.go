@@ -117,7 +117,7 @@ func (v *ObservedContainerView) WriteFileContext(ctx context.Context, path strin
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	path, err := v.path(path)
+	path, err := v.changing(path)
 	if err != nil {
 		return "", err
 	}
@@ -177,7 +177,7 @@ func (v *ObservedContainerView) EditFileContext(ctx context.Context, path, oldTe
 	if maxBytes <= 0 {
 		return "", errors.New("positive edit limit required")
 	}
-	path, err := v.path(path)
+	path, err := v.changing(path)
 	if err != nil {
 		return "", err
 	}

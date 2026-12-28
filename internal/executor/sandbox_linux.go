@@ -61,6 +61,10 @@ func shellLimits(scope permission.Scope, temp string, private *privateData) (con
 		} else {
 			limits.Read = append(limits.Read, private.paths(privateEditable)...)
 		}
+		if _, err := os.Lstat(private.program); err == nil {
+			limits.Hidden = append(limits.Hidden, private.program)
+			limits.Read = append(limits.Read, private.program)
+		}
 	}
 	if scope.Mode != permission.WorkspaceWrite {
 		return limits, nil

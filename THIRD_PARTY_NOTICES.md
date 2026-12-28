@@ -257,7 +257,7 @@ The Host image fetches original Markdown design references from
 [VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md),
 using its main branch at image build time, under MIT. The original README,
 DESIGN.md documents and LICENSE are included at
-`/usr/share/kami/design/awesome-design-md/` in the image. These documents are
+`/kami/design/awesome-design-md/` in the image. These documents are
 not vendored in this repository or embedded in the Go binary. The Agent
 receives them as ordinary workspace files, without a design Skill wrapper.
 No proprietary brand fonts or logos are bundled by this integration.

@@ -178,7 +178,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	appStore.UseKeys(credentialStore)
 	appStore.LegacyMarket = func(id string) bool { return installedEarlier(account, id) }
 	if sim == nil { // On the owner's computer there is no sandbox.
-		appStore.Look = appCheck{private: dshHome, node: "/usr/local/bin/node", sdk: "/usr/share/kami/apps/sdk", browser: hostBrowser(), programs: builder}.look
+		appStore.Look = appCheck{private: dshHome, node: "/usr/local/bin/node", sdk: "/kami/apps/sdk", browser: hostBrowser(), programs: builder}.look
 	}
 	appMarket := appmarket.New(ctx, appStore, account, os.Getenv("KAMI_APP_CATALOG_URL"))
 	defer appMarket.Close()
@@ -332,7 +332,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	// Plugins run on the image's Node and pnpm, whatever the owner installs.
 	extensions, err := plugins.NewManager(runCtx, plugins.ManagerConfig{
 		Directory: filepath.Join(dshHome, "plugins"),
-		Runtime: plugins.RuntimeConfig{Streams: pluginStreams, UserID: c.Host.AccountID, HostID: c.Host.RunID, Authorization: commonAuthorization, Credentials: credentialStore, Node: "/usr/local/bin/node", Main: "/usr/share/kami/cordis/src/main.mjs", Environment: homes.owner.environment, DSHHome: dshHome, MCP: mcpManager, Skills: builder.Skills, Workspace: root,
+		Runtime: plugins.RuntimeConfig{Streams: pluginStreams, UserID: c.Host.AccountID, HostID: c.Host.RunID, Authorization: commonAuthorization, Credentials: credentialStore, Node: "/usr/local/bin/node", Main: "/kami/cordis/src/main.mjs", Environment: homes.owner.environment, DSHHome: dshHome, MCP: mcpManager, Skills: builder.Skills, Workspace: root,
 			ProactiveChanged: func() error {
 				if background := backgroundRef.Load(); background != nil {
 					return background.changed()
@@ -345,7 +345,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				}
 				return proactive.EventReceipt{Reason: "not-ready"}, nil
 			}},
-		PackageMain: "/usr/share/kami/cordis/src/package-main.mjs", PNPM: "/usr/local/bin/pnpm", Changed: capabilitiesChanged,
+		PackageMain: "/kami/cordis/src/package-main.mjs", PNPM: "/usr/local/bin/pnpm", Changed: capabilitiesChanged,
 	})
 	if err != nil {
 		return err
@@ -1286,6 +1286,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				return
 			}
 			if err := accountPlugins.restore(r.Context()); err != nil {
+				slog.Warn("prepare plugins", "error", accountPlugins.runtime.RedactError(err))
 				settingsError(w, 422, "plugin_operation_failed")
 				return
 			}

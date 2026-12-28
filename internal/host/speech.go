@@ -22,7 +22,7 @@ import (
 )
 
 // recogniser comes with the image; see build/speech.
-const recogniser = "/usr/share/kami/speech/recognize.mjs"
+const recogniser = "/kami/speech/recognize.mjs"
 
 const codexTime = 30 * time.Second // to start and give a token
 

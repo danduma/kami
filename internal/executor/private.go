@@ -23,7 +23,16 @@ var hostSecrets = []string{
 // approvals and chats. Kami's commands and file tools reach only the entries named
 // below, in every permission mode. Otherwise a command could take a saved sign-in and
 // make a change that waits for the owner.
-type privateData struct{ folder string }
+type privateData struct {
+	folder string
+	// program is the folder with Kami's own program, which everybody may read and run and
+	// nobody may change: a changed one would start with all of the owner's records open.
+	program string
+}
+
+// ProgramFolder is where the image has the Host and all that it runs of its own. It lies at
+// the top, because no command can make an entry right beside a folder that it cannot change.
+const ProgramFolder = "/kami"
 
 // The entries that commands work with. Commands may change the first ones when their
 // permission mode lets them.
@@ -46,6 +55,26 @@ func (p *privateData) paths(names []string) []string {
 }
 
 var errPrivate = errors.New("this path holds Kami's own records or the variables of a process, which commands and tools cannot open")
+
+var errProgram = errors.New("this path holds Kami's own program or what Kami keeps for it, which commands and tools can read and not change")
+
+// change is for the tools that write files in the Host's own process.
+func (p *privateData) change(path string) (string, error) {
+	path, err := p.limit(path)
+	if err != nil {
+		return "", err
+	}
+	closed := p.paths(privateReadable)
+	if p.program != "" {
+		closed = append(closed, p.program)
+	}
+	for _, folder := range closed {
+		if _, err := agentfs.Inside(folder, path); err == nil {
+			return "", errProgram
+		}
+	}
+	return path, nil
+}
 
 // limit is for the tools that open files in the Host's own process.
 func (p *privateData) limit(path string) (string, error) {

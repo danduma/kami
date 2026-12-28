@@ -242,7 +242,7 @@ func TestDockerHostStopsCleanlyUnderTini(t *testing.T) {
 				t.Fatal(err)
 			}
 			processes := string(raw)
-			if !strings.Contains(processes, "/usr/bin/tini -s -- /usr/local/lib/kami/host") || strings.Contains("\n"+processes, "\nZ ") {
+			if !strings.Contains(processes, "/usr/bin/tini -s -- /kami/host") || strings.Contains("\n"+processes, "\nZ ") {
 				t.Fatalf("processes:\n%s", processes)
 			}
 			started := time.Now()

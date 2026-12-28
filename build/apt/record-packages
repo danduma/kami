@@ -9,7 +9,7 @@
 # without all of them, and its restore may stop halfway.
 export LC_ALL=C
 list=/root/harness/home/.packages/apt.txt
-image=/usr/share/kami/apt/image-packages.txt
+image=/kami/apt/image-packages.txt
 
 case "$1" in
 apt-before)

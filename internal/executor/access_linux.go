@@ -18,7 +18,7 @@ import (
 
 // systemFolders are what a program needs in order to run. They hold nothing of
 // the owner's, and no task may change them: the Host runs programs from there.
-var systemFolders = []string{"/bin", "/etc", "/lib", "/lib32", "/lib64", "/libx32", "/opt", "/sbin", "/sys", "/usr", "/var"}
+var systemFolders = []string{"/bin", "/etc", ProgramFolder, "/lib", "/lib32", "/lib64", "/libx32", "/opt", "/sbin", "/sys", "/usr", "/var"}
 
 // kernelFolders are never opened as a whole. /proc/net names the sockets of other
 // sessions, and /proc/<pid>/cmdline shows what their commands were given.

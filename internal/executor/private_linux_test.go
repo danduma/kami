@@ -111,6 +111,47 @@ func TestOrdinaryCommandsKeepWorking(t *testing.T) {
 	}
 }
 
+// A chat with full access may change its computer, and not the program that keeps its limits.
+func TestCommandsCannotChangeTheProgram(t *testing.T) {
+	b, shell := ordinary(t)
+	program, err := os.MkdirTemp("/", "kami-program-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(program)
+	shell.private.program = program
+	if err := os.WriteFile(program+"/host", []byte("#!/bin/sh\necho program\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	old := "/usr/local/lib/kami-program-link"
+	if err := os.Symlink(program, old); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Remove(old)
+	for _, mode := range permissionModes {
+		for _, workspace := range []string{b.mine, program} {
+			ctx := permission.WithScope(t.Context(), permission.Scope{Mode: mode, Root: workspace})
+			for _, path := range []string{program, old} {
+				if result, err := shell.Run(ctx, "ls "+path+" && "+path+"/host", b.mine, 65536); err != nil || !strings.Contains(result.Stdout, "program") {
+					t.Errorf("%s: run it: %+v %v", mode, result, err)
+				}
+				for _, command := range []string{"echo changed > " + path + "/host", "echo new > " + path + "/new", "rm " + path + "/host", "mv " + path + "/host " + b.mine + "/host",
+					"cp /bin/true " + path + "/host", "ln " + path + "/host " + b.mine + "/hard", "mkdir " + path + "/folder"} {
+					if result, err := shell.Run(ctx, command, b.mine, 65536); err != nil || result.ExitCode == 0 {
+						t.Errorf("%s in %s: %s worked: %+v %v", mode, workspace, command, result, err)
+					}
+				}
+			}
+		}
+	}
+	if result, err := shell.Run(permission.WithScope(t.Context(), permission.Scope{Mode: permission.FullAccess}), "mv "+program+" "+program+"-away", b.mine, 65536); err != nil || result.ExitCode == 0 {
+		t.Errorf("the folder was moved: %+v %v", result, err)
+	}
+	if data, err := os.ReadFile(program + "/host"); err != nil || !strings.Contains(string(data), "echo program") {
+		t.Fatalf("the program was changed: %q %v", data, err)
+	}
+}
+
 func TestSearchCannotReachSecrets(t *testing.T) {
 	if _, err := exec.LookPath("rg"); err != nil {
 		t.Skip("ripgrep is required for the search tools")

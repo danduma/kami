@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"kami/harness/assembly"
+	"kami/internal/agentfs"
 )
 
 func TestShellEnvironmentLeavesOutTheHostsSecrets(t *testing.T) {
@@ -70,5 +71,36 @@ func TestSessionsLimitTheirInstructionFiles(t *testing.T) {
 	defer resources.Close()
 	if resources.InstructionLimit == nil {
 		t.Fatal("instruction files have no limit")
+	}
+}
+
+// Nothing that a chat writes may become part of the program that holds its owner's records.
+func TestToolsCannotChangeTheProgram(t *testing.T) {
+	root := t.TempDir()
+	data := &privateData{folder: filepath.Join(root, ".dsh"), program: filepath.Join(root, "kami")}
+	for _, folder := range []string{".dsh/skills/mine", ".dsh/attachments/v1", ".dsh/agents/front", ".dsh/agents/bin", ".dsh/storages", "kami/cordis", "workspaces"} {
+		if err := os.MkdirAll(filepath.Join(root, folder), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, "kami/host"), []byte("program"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "kami"), filepath.Join(root, "workspaces/link")); err != nil {
+		t.Fatal(err)
+	}
+	view := agentfs.ContainerView{DefaultWorkdir: root, Limit: data.limit, Change: data.change}
+	for path, allowed := range map[string]bool{
+		"kami/host": false, "kami/cordis/new.mjs": false, "kami/new/deep.txt": false, "workspaces/link/host": false,
+		".dsh/agents/front/agent-browser": false, ".dsh/agents/bin/claude": false, ".dsh/attachments/v1/new.txt": false, ".dsh/storages/new.json": false,
+		".dsh/skills/mine/SKILL.md": true, ".dsh/AGENTS.md": true, "workspaces/new.txt": true, "kami-notes.txt": true,
+	} {
+		_, err := view.WriteFile(filepath.Join(root, path), []byte("changed"))
+		if allowed && err != nil || !allowed && !errors.Is(err, errProgram) && !errors.Is(err, errPrivate) {
+			t.Errorf("%s: allowed %t, got %v", path, allowed, err)
+		}
+	}
+	if read, err := view.ReadFile(filepath.Join(root, "kami/host"), 100); err != nil || string(read.Content) != "program" {
+		t.Fatalf("read the program: %q %v", read.Content, err)
 	}
 }

@@ -19,6 +19,8 @@ import (
 type ContainerView struct {
 	DefaultWorkdir string
 	Limit          Limit
+	// Change is the Limit of what writes. Without one, Limit holds for that too.
+	Change Limit
 }
 
 // File-tool mutations share a bounded set of in-process locks, keyed by the
@@ -40,7 +42,16 @@ const (
 	containerRegularOrDirectory
 )
 
-func (v ContainerView) path(path string) (string, error) {
+func (v ContainerView) path(path string) (string, error) { return v.within(v.Limit, path) }
+
+func (v ContainerView) changing(path string) (string, error) {
+	if v.Change == nil {
+		return v.path(path)
+	}
+	return v.within(v.Change, path)
+}
+
+func (v ContainerView) within(limit Limit, path string) (string, error) {
 	if path == "" || strings.ContainsRune(path, 0) || !filepath.IsAbs(v.DefaultWorkdir) {
 		return "", errors.New("invalid container file path or default workdir")
 	}
@@ -48,8 +59,8 @@ func (v ContainerView) path(path string) (string, error) {
 		path = filepath.Join(v.DefaultWorkdir, path)
 	}
 	path = filepath.Clean(path)
-	if v.Limit != nil {
-		return v.Limit(path)
+	if limit != nil {
+		return limit(path)
 	}
 	return path, nil
 }
@@ -126,7 +137,7 @@ func (v ContainerView) WriteFileContext(ctx context.Context, path string, data [
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	path, err := v.path(path)
+	path, err := v.changing(path)
 	if err != nil {
 		return "", err
 	}
@@ -166,7 +177,7 @@ func (v ContainerView) EditFileContext(ctx context.Context, path, oldText, newTe
 	if maxBytes <= 0 {
 		return "", errors.New("positive edit limit required")
 	}
-	path, err := v.path(path)
+	path, err := v.changing(path)
 	if err != nil {
 		return "", err
 	}
