@@ -33,6 +33,7 @@ import (
 // checkDesk is a Host whose model is scripted for each of its parts: the chat, the choice of
 // notes, and the checker. The rest is what the Host itself runs.
 type checkDesk struct {
+	observed atomic.Int64 // turns after which it was decided whether to check them
 	*plannedDesk
 	mu     sync.Mutex
 	asked  string // the owner's last words
@@ -88,6 +89,7 @@ func newCheckDesk(t *testing.T) *checkDesk {
 			runtime.TurnCommitted = func(events []sessionformat.Event) {
 				d.b.observeTurn(events)
 				d.b.checker.observe(id, events)
+				d.observed.Add(1)
 			}
 		}
 		return runtime, err
@@ -623,11 +625,12 @@ func TestSmallTalkAndUnattendedWorkAreNotChecked(t *testing.T) {
 	d.answer = func(string) []any { return backgroundText("Your train leaves at 15:12.") }
 	chat := d.open(t)
 	d.say(t, chat, "when's my train")
-	eventually(t, "the answer is there", func() bool { return len(d.turns(t, chat)) == 1 })
+	// An answer is there a moment before it is decided whether to check it.
+	eventually(t, "the answer is there and was looked at", func() bool { return len(d.turns(t, chat)) == 1 && d.observed.Load() == 1 })
 	d.on(t)
 	d.answer = func(string) []any { return backgroundText("You're welcome!") }
 	d.say(t, chat, "thanks")
-	eventually(t, "the answer is there", func() bool { return len(d.turns(t, chat)) == 2 })
+	eventually(t, "the answer is there and was looked at", func() bool { return len(d.turns(t, chat)) == 2 && d.observed.Load() == 2 })
 	d.checked()
 	if got := d.requests(); len(got) != 0 {
 		t.Fatalf("checked %+v", got)
