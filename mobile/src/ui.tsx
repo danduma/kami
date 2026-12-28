@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient'
 import { X } from 'lucide-react-native'
 import { useBlockWorkspaceGestures } from './WorkspaceGestures'
+import { dark } from './theme'
 
 export const ink = '#17191c'
 export const muted = '#70747a'
@@ -20,6 +21,9 @@ export const success = '#3e6a52'
 export const warning = '#88601f'
 export const userBubble = '#cce4fc'
 export const logo = require('../assets/harness-whale.png')
+
+/** The ground of what floats over a chat. It is solid, so the words below never show through it. */
+export const floating = StyleSheet.create({ ground: { backgroundColor: dark ? '#dadbde' : '#fff', borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, borderColor: dark ? '#cfd1d5' : '#e9eaec', boxShadow: '0 4px 14px rgba(23,25,28,0.12)' } }).ground
 
 export function Ambient() {
   return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#fff' }]} />

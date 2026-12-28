@@ -47,8 +47,7 @@ import { TypingBubble } from './TypingBubble'
 import { currentSign } from '../../frontend/src/chat/sign'
 import { useAwaited } from '../../frontend/src/chat/useAwaited'
 import { useOpened } from './useOpened'
-import { accent, Button, edge, glass, Hint, IconButton, ink, muted, s, Sheet, SheetScroll, useReducedMotion, userBubble, warning, wash } from './ui'
-import { dark } from './theme'
+import { accent, Button, edge, floating, glass, Hint, IconButton, ink, muted, s, Sheet, SheetScroll, useReducedMotion, userBubble, warning, wash } from './ui'
 import { ApprovalSheet, PermissionSheet, permissionNames } from './PermissionSheets'
 import type { PermissionMode } from '../../frontend/src/chat/permissions'
 import { useTranscript } from './useTranscript'
@@ -120,7 +119,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
   const inset = useSafeAreaInsets()
   // The face needs no name in the chat that is Kami's own. Other chats say where they belong.
   const { others: accounts } = useContext(AccountsContext), named = !main || accounts.length > 0
-  const headerHeight = inset.top + (named ? 80 : 62)
+  const headerHeight = inset.top + (named ? 92 : 72)
   const draftKey = api.profile.server + '/' + api.profile.account + '/' + id
   const [draft, setDraft] = useState(() => drafts.get(draftKey)?.text ?? '')
   const [attachments, setAttachments] = useState<LibraryEntry[]>(() => drafts.get(draftKey)?.files ?? [])
@@ -325,21 +324,22 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
       </View>}
     />}
     </View>
-    <View pointerEvents="box-none" style={[styles.headerLayer, { height: headerHeight + 16 }]}>
-      {/* Solid down to its lower edge, so that messages never show through the logo and the buttons. */}
-      <View pointerEvents="none" style={[styles.headerBar, { height: headerHeight }]} />
-      <LinearGradient pointerEvents="none" colors={['#fff', 'rgba(255,255,255,0)']} style={{ position: 'absolute', left: 0, right: 0, top: headerHeight, height: 16 }} />
+    {/* No bar: the buttons and Kami float over the messages. Only behind the clock of the phone do the words fade. */}
+    <View pointerEvents="box-none" style={[styles.headerLayer, { height: headerHeight }]}>
+      <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.94)', 'rgba(255,255,255,0.78)', 'rgba(255,255,255,0)']} locations={[0, inset.top / (inset.top + 56), 1]} style={[styles.headerLayer, { height: inset.top + 56 }]} />
       <View pointerEvents="box-none" style={[styles.head, { marginTop: inset.top }]}>
-        {!!id && <View style={[styles.brandPosition, !named && { top: 9 }]} pointerEvents="box-none"><FloatingLogo active={active} main={main} named={named} topic={topic?.title} onTopic={() => { Keyboard.dismiss(); show('topic') }} state={activity.id === id ? activity.state : 'idle'} /></View>}
+        {!!id && <View style={styles.brandPosition} pointerEvents="box-none"><FloatingLogo active={active} main={main} named={named} topic={topic?.title} onTopic={() => { Keyboard.dismiss(); show('topic') }} state={activity.id === id ? activity.state : 'idle'} /></View>}
         <View style={{ width: 44, height: 44 }} />
         {headerStart}
         <View pointerEvents="none" style={{ flex: 1 }} />
-        {!!id && <IconButton label={t('Talk to {name}', { name: called })} onPress={() => { Keyboard.dismiss(); dictation.cancel(); setCalling(true) }}><Phone size={21} color={ink} strokeWidth={1.75} /></IconButton>}
-        <ChatMenu onImprove={() => { setNotice(''); show('improve') }} onFiles={() => show('files')} onModel={() => show('model')} onPermission={() => {
-          const mode = livePermission()
-          if (mode) { setPermission({ id, mode }); show('permission') }
-        }} choices={id ? () => ({ model: harnessName || (selectedModel?.modelId || defaultModel || t('选择模型')) + (effort ? ' · ' + t(effortNames[effort]) : ''),
-          permission: livePermission() ? t(permissionNames[livePermission()!]) : '', permissionDisabled: !isIdle() || sending || !livePermission() }) : undefined} />
+        <View style={[floating, styles.headButtons]}>
+          {!!id && <IconButton label={t('Talk to {name}', { name: called })} onPress={() => { Keyboard.dismiss(); dictation.cancel(); setCalling(true) }}><Phone size={21} color={ink} strokeWidth={1.75} /></IconButton>}
+          <ChatMenu onImprove={() => { setNotice(''); show('improve') }} onFiles={() => show('files')} onModel={() => show('model')} onPermission={() => {
+            const mode = livePermission()
+            if (mode) { setPermission({ id, mode }); show('permission') }
+          }} choices={id ? () => ({ model: harnessName || (selectedModel?.modelId || defaultModel || t('选择模型')) + (effort ? ' · ' + t(effortNames[effort]) : ''),
+            permission: livePermission() ? t(permissionNames[livePermission()!]) : '', permissionDisabled: !isIdle() || sending || !livePermission() }) : undefined} />
+        </View>
       </View>
     </View>
     </View>
@@ -401,11 +401,10 @@ function FloatingLogo({ active, state, main, named, topic, onTopic }: { active: 
     <Text numberOfLines={1} style={[styles.brandName, { flexShrink: 1 }]}>{label}</Text>
     {account && <Text numberOfLines={1} style={[styles.brandName, { flexShrink: 1, color: muted }]}>{' · ' + account}</Text>}
   </>
-  // The buttons of the header stand on both sides.
-  const place = [styles.brandTitle, { maxWidth: Math.max(96, width - 228) }]
+  const place = [floating, styles.brandTitle, { maxWidth: width - 48 }]
   return <View pointerEvents="box-none" accessibilityLiveRegion="polite" testID={'floating-bit-' + state} style={styles.brandBadge}>
     <Pressable testID="kami-button" accessibilityRole="button" accessibilityLabel={[t('{name}: what it did and may do', { name: called }), doing, account].filter(Boolean).join(' · ')} onPress={() => { Keyboard.dismiss(); onKami() }} style={({ pressed }) => pressed && s.pressed}>
-      <Animated.View pointerEvents="none" style={[styles.brandAvatar, { transform: [{ translateY: offset }] }]}><ChiefBit state={state} shifts={main} still={!active} size={38} /></Animated.View></Pressable>
+      <Animated.View pointerEvents="none" style={[floating, styles.brandAvatar, { transform: [{ translateY: offset }] }]}><ChiefBit state={state} shifts={main} still={!active} size={50} /></Animated.View></Pressable>
     {topic ? <Pressable testID="topic-button" accessibilityRole="button" accessibilityLabel={[t('Topic: {name}', { name: topic }), doing].filter(Boolean).join(', ')} hitSlop={8} onPress={onTopic}
       style={({ pressed }) => [...place, pressed && s.pressed]}>{plate}</Pressable> : named && <View style={place}>{plate}</View>}
   </View>
@@ -681,15 +680,16 @@ const styles = StyleSheet.create({
   dockFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 30 },
   dockNote: { marginHorizontal: 14, marginBottom: 6 },
   headerLayer: { position: 'absolute', top: 0, left: 0, right: 0 },
-  headerBar: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: '#fff' },
+  headButtons: { flexDirection: 'row' },
   preparation: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: '#f6f6f7', borderRadius: 14 },
-  head: { flexDirection: 'row', alignItems: 'center', height: 64, paddingHorizontal: 16, gap: 6 },
-  brandPosition: { position: 'absolute', left: 0, right: 0, top: 4, alignItems: 'center' },
+  head: { flexDirection: 'row', alignItems: 'center', height: 64, paddingHorizontal: 16, gap: 8 },
+  brandPosition: { position: 'absolute', left: 0, right: 0, top: 2, alignItems: 'center' },
   brandBadge: { alignItems: 'center' },
-  brandAvatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? '#f1f1f2' : '#fff', borderWidth: StyleSheet.hairlineWidth, borderColor: dark ? '#d1d4d8' : 'transparent', boxShadow: '0 4px 14px rgba(23,25,28,0.14)' },
-  brandTitle: { marginTop: 3, height: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  brandAvatar: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+  // It overlaps Kami's circle a little, so that both look like one thing.
+  brandTitle: { marginTop: -7, height: 27, paddingHorizontal: 21, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   // Outside the row, so that the name stays in the middle.
-  brandMark: { position: 'absolute', right: '100%', width: 17, height: 22, alignItems: 'center', justifyContent: 'center' },
+  brandMark: { position: 'absolute', left: 5, top: 0, bottom: 0, width: 15, alignItems: 'center', justifyContent: 'center' },
   workingDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: ink },
   brandName: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: ink, letterSpacing: -.2 },
   thread: chatThreadStyle,
