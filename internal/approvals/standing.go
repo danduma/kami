@@ -54,9 +54,9 @@ func (s *Service) RegisterLasting(kind string, lasting func(r Request) (Lasting,
 // what somebody else asked for.
 func (s *Service) Lasting(r Request) (Lasting, bool) {
 	s.mu.Lock()
-	lasting := s.lasting[r.Kind]
+	lasting, once := s.lasting[r.Kind], s.button[r.Kind]
 	s.mu.Unlock()
-	if lasting == nil || r.Shared != nil || len(r.TaskIDs) == 0 || slices.Contains(r.TaskIDs, "") {
+	if lasting == nil || once || r.Shared != nil || len(r.TaskIDs) == 0 || slices.Contains(r.TaskIDs, "") {
 		return Lasting{}, false
 	}
 	found, ok := lasting(r)

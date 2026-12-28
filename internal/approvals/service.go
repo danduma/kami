@@ -13,6 +13,8 @@
 //     them to agents, plugins, channels or app pages.
 //   - A kind that the owner can allow for every run of a scheduled task also calls
 //     RegisterLasting. Create then carries out what was allowed that way at once.
+//   - A kind that only the owner's own button can allow, each time anew, uses
+//     RegisterButtonOnly instead of Register.
 //   - Where a rule of the owner lets somebody else decide, AnswerByPerson records it.
 //     Only the code that has checked who pressed the button may call it.
 //   - Stopping a task, deleting a chat and switching a connection back to "Only
@@ -183,6 +185,7 @@ type Service struct {
 	edits   map[string]Edit
 	lasting map[string]func(Request) (Lasting, bool)
 	private map[string]bool
+	button  map[string]bool
 	resumes map[string]bool
 	check   func(Request) error
 	started bool
@@ -206,7 +209,7 @@ func Open(options Options) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{options: options, db: db, retryAfter: time.Minute, actions: map[string]Action{}, edits: map[string]Edit{}, lasting: map[string]func(Request) (Lasting, bool){}, private: map[string]bool{}, resumes: map[string]bool{}}
+	s := &Service{options: options, db: db, retryAfter: time.Minute, actions: map[string]Action{}, edits: map[string]Edit{}, lasting: map[string]func(Request) (Lasting, bool){}, private: map[string]bool{}, button: map[string]bool{}, resumes: map[string]bool{}}
 	s.ctx, s.cancel = context.WithCancel(context.Background())
 	return s, nil
 }
@@ -234,6 +237,22 @@ func (s *Service) RegisterPrivate(kind string, action Action) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.private[kind] = true
+}
+
+// RegisterButtonOnly is Register for a change that only the owner's button in a Kami app
+// allows: never a typed yes, another person, an edited card, or a permission for every run of
+// a scheduled task.
+func (s *Service) RegisterButtonOnly(kind string, action Action) {
+	s.Register(kind, action)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.button[kind] = true
+}
+
+func (s *Service) buttonOnly(kind string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.button[kind]
 }
 
 // Resumes says that the Action of a kind knows itself how far it came. After a restart it
@@ -277,6 +296,9 @@ func (s *Service) CheckPerson(check func(Request) error) {
 }
 
 func (s *Service) stillAllowed(r Request) error {
+	if s.buttonOnly(r.Kind) && r.AnsweredBy != ByButton {
+		return fmt.Errorf("%w: only the owner's button allows this", ErrNotMade)
+	}
 	s.mu.Lock()
 	check := s.check
 	s.mu.Unlock()
@@ -302,6 +324,9 @@ func (s *Service) isPrivate(kind string) bool {
 func (s *Service) edit(kind string) Edit {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.button[kind] {
+		return nil
+	}
 	return s.edits[kind]
 }
 
@@ -436,7 +461,7 @@ func (s *Service) AnswerByPerson(id, hash string, allow bool) (Request, error) {
 	if err != nil {
 		return r, err
 	}
-	if r.Shared == nil || r.Shared.OwnerDecides {
+	if r.Shared == nil || r.Shared.OwnerDecides || s.buttonOnly(r.Kind) {
 		return r, fmt.Errorf("%w: only the owner decides on this", ErrInvalid)
 	}
 	return s.answer(id, hash, allow, ByPerson)
@@ -676,7 +701,7 @@ func (s *Service) AnswerTyped(chat, text string, at time.Time) (Request, bool, e
 		return Request{}, false, err
 	}
 	list, err := s.list("state=? AND chat=? AND id NOT IN (SELECT request FROM shared)", Waiting, chat)
-	if err != nil || len(list) != 1 || at.UnixMilli() < list[0].ShownAt {
+	if err != nil || len(list) != 1 || at.UnixMilli() < list[0].ShownAt || s.buttonOnly(list[0].Kind) {
 		return Request{}, false, err
 	}
 	r, err := s.answer(list[0].ID, list[0].Hash, true, ByTyping)
