@@ -27,7 +27,7 @@ import { useChiefState } from '../../frontend/src/bots/useChiefState'
 import { VideoViewport, notifyVideoViewport } from './VideoViewport'
 import { useLocale } from './locale'
 import { useContext, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
-import { ActivityIndicator, Animated, AppState, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { ActivityIndicator, Animated, AppState, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent } from 'react-native'
 import { ArrowUp, ChevronDown, Hash, MessageCircleQuestion, Mic, Phone, Plus, ShieldAlert, Square, X } from 'lucide-react-native'
 import type { AppRow } from '../../frontend/src/apps/bridge'
 import { attemptMessage, emptyTranscript, groupAssistantReplies, messageResults, messageText, textMessage, visibleQueue, type Message } from '../../frontend/src/chat/transcript'
@@ -531,6 +531,15 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const opened = useOpened(api, id, panel, state.messages, places, inView && !loading && !error && !connecting, dock)
 
   const above = topInset + 16 + (pinned.length ? pinnedHeight : 0)
+  const look = ({ layoutMeasurement, contentOffset, contentSize }: NativeScrollEvent) => {
+    end.scrolled(contentSize.height, layoutMeasurement.height, contentOffset.y)
+    const { below } = end
+    if (below < nearEnd && !requests.holdingPlace) { following.current = true; if (!touching.current) dragged.current = false } // A drag begins near the end too.
+    else if (dragged.current) following.current = false
+    setAway(!following.current && below > 400)
+    setReadingBack(!following.current)
+    lookAtEnd()
+  }
   const [highlight, setHighlight] = useState<Reveal>()
   useEffect(() => {
     if (!highlight) return
@@ -582,23 +591,15 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   return <>
     <View ref={panel} collapsable={false} style={{ flex: 1 }} onLayout={opened.check}><VideoViewport active={active}><ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={[styles.thread, { paddingTop: topInset + 12 + (pinned.length ? pinnedHeight : 0), paddingBottom: 15 + dock }]} keyboardShouldPersistTaps="handled"
       maintainVisibleContentPosition={{ minIndexForVisible: Number(Boolean(lead)) + Number(before !== null) }} scrollEventThrottle={120}
-      onScroll={({ nativeEvent: { layoutMeasurement, contentOffset, contentSize } }) => {
-        notifyVideoViewport()
-        opened.check()
-        end.scrolled(contentSize.height, layoutMeasurement.height, contentOffset.y)
-        const { below } = end
-        if (below < nearEnd && !requests.holdingPlace) { following.current = true; if (!touching.current) dragged.current = false } // A drag begins near the end too.
-        else if (dragged.current) following.current = false
-        setAway(!following.current && below > 400)
-        setReadingBack(!following.current)
-        lookAtEnd()
-      }}
+      onScroll={({ nativeEvent }) => { notifyVideoViewport(); opened.check(); look(nativeEvent) }}
       onScrollBeginDrag={() => { dragged.current = touching.current = true; requests.release() }}
-      onScrollEndDrag={({ nativeEvent: { contentSize, layoutMeasurement, contentOffset, velocity } }) => {
-        touching.current = false; end.scrolled(contentSize.height, layoutMeasurement.height, contentOffset.y)
+      onScrollEndDrag={({ nativeEvent }) => {
+        touching.current = false; end.scrolled(nativeEvent.contentSize.height, nativeEvent.layoutMeasurement.height, nativeEvent.contentOffset.y)
         // Let go at the end and lying still: what comes now is followed. A throw goes on, and may leave it.
-        if (end.inView && Math.abs(velocity?.y ?? 0) < .1) dragged.current = false
+        if (Math.abs(nativeEvent.velocity?.y ?? 0) < .1) look(nativeEvent)
       }}
+      // Android leaves out some positions, and the last one may be among them.
+      onMomentumScrollEnd={({ nativeEvent }) => look(nativeEvent)}
       onLayout={({ nativeEvent }) => { end.sized(nativeEvent.layout.height); lookAtEnd(); requestAnimationFrame(stay) }}
       onContentSizeChange={(_width, height) => { end.grew(height); lookAtEnd(); notifyVideoViewport(); opened.check(); if (requests.holdingPlace) requests.resized(); else { stay(); stayLater() } }}>
       {lead}
