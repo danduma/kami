@@ -1,14 +1,14 @@
 # 公共 App 市场
 
-App 的 SDK 和业务记录见 [平台参考](../internal/host/skills/app-builder/references/platform.md)。安装和更新不覆盖私人记录，导出为包含源码、记录和上传文件的 ZIP。公共仓库仍使用旧名 kami-spaces，其目录 `spaces/` 也未改名。
+App 的 SDK 和业务记录见 [平台参考](../internal/host/skills/app-builder/references/platform.md)。安装和更新不覆盖私人记录，导出为包含源码、记录和上传文件的 ZIP。
 
-公共应用在独立仓库 [kami-spaces](https://github.com/danduma/kami-spaces)
+公共应用在独立仓库 [kami-apps](https://github.com/danduma/kami-apps)
 维护源码、发布配置和 Release。Host 负责目录、展示资源、下载、安装和持久化安装来源；
 Controller 只按账号中转。Web、桌面和手机端展示同一份 Host 状态。
 
 ## 公共仓库与 CI
 
-`spaces/<公共 ID>/` 是普通源码项目，内部布局和工具由应用作者决定。
+`apps/<公共 ID>/` 是普通源码项目，内部布局和工具由应用作者决定。
 `publish.json` 是作者维护的发布配置：多语言名称、简介、说明、图标、维护者、许可证、
 截图、构建命令和输出目录。发布时生成 Release 附件 `catalog.json`，补充包地址、大小、
 源码提交和 `assets.zip` 地址。Host 从最新 Release 读取目录，不读取发布配置。
@@ -29,7 +29,7 @@ ZIP 只有 `project/`（源码）和 `app/`（以 index.html 为入口的完整�
 应用在 Kami 中使用 `window.kami.records`，单独打开时使用浏览器存储。旧的 `window.kamiSpace`
 和单个 JSON 对象已不存在，使用它们的旧安装包无法保存数据，需用新 SDK 重新构建。
 
-Kami 只按记录的顶层字段合并，因此列表中的每一项是一条记录，会被单独修改的部分有自己的字段：
+语言设置保存在 `settings/main`。Kami 只按记录的顶层字段合并，因此列表中的每一项是一条记录，会被单独修改的部分有自己的字段：
 
 | 应用 | 记录 |
 | --- | --- |
@@ -40,8 +40,7 @@ Kami 只按记录的顶层字段合并，因此列表中的每一项是一条记
 
 只写入改动的字段，并用 watch 显示其他设备或 Kami 的修改。
 
-截至 2026 年 12 月 26 日，这一版本已在本地构建并验证，尚未发布到公共仓库。发布前还需把该仓库
-`toolchain.json` 指向含新 SDK 的 Kami 提交，并把两个工作流中的 `build/spaces` 改为 `build/apps`。
+公共仓库的 `toolchain.json` 指向构建所用的 Kami 提交；SDK 有不兼容的改动时，需更新它并重新发布全部应用。
 
 ## Host 安装
 

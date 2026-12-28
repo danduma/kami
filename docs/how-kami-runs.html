@@ -195,7 +195,7 @@ footer{margin:72px 0 48px;color:var(--soft);font-size:15px}
 <tr><td>Host image</td><td><code>cmd/host</code>, <code>harness</code> (the agent), <code>internal</code> (the services around it), <code>providers</code>, <code>thirdparty</code>, <code>extensions/cordis</code>, <code>extensions/sdk</code></td><td>Debian with one Go binary, Node, Python, Chromium, LibreOffice and ffmpeg</td></tr>
 <tr><td>Desktop app</td><td><code>desktop</code>, and the whole interface from <code>frontend/src</code></td><td>Electron app for macOS and Windows</td></tr>
 <tr><td>Mobile app</td><td><code>mobile</code>, and shared logic and text from <code>frontend/src</code></td><td>Expo app for iOS and Android</td></tr>
-<tr><td>Not in this repo</td><td><a href="https://github.com/danduma/kami-plugins">kami-plugins</a> and <a href="https://github.com/danduma/kami-spaces">kami-spaces</a></td><td>Catalogs and packages the Host downloads from GitHub Releases while running</td></tr>
+<tr><td>Not in this repo</td><td><a href="https://github.com/danduma/kami-plugins">kami-plugins</a> and <a href="https://github.com/danduma/kami-apps">kami-apps</a></td><td>Catalogs and packages the Host downloads from GitHub Releases while running</td></tr>
 </tbody></table></div>
 </section>
 
@@ -273,7 +273,7 @@ const nodes={
  chat:[1217,284,156,62,'plain','Chat services',['Poll or WebSocket'],'Telegram by long polling, Slack and Discord by WebSocket. The Host always opens the connection.'],
  acct:[1217,366,156,62,'plain','Your accounts',['HTTPS, every 30 min'],'Google, Microsoft 365, GitHub, Notion and others that you connect.'],
  rmcp:[1217,448,156,62,'plain','Remote MCP',['Streamable HTTP'],'MCP servers run by someone else.'],
- cat:[1217,530,156,62,'plain','GitHub Releases',['Plugins and Apps'],'Two catalogs, kami-plugins and kami-spaces, which the Host re-reads every 5 minutes. Plugin software is then installed with pnpm.'],
+ cat:[1217,530,156,62,'plain','GitHub Releases',['Plugins and Apps'],'Two catalogs, kami-plugins and kami-apps, which the Host re-reads every 5 minutes. Plugin software is then installed with pnpm.'],
 }
 const N={}
 for(const k in nodes){const [x,y,w,h,c,t,sub]=nodes[k]

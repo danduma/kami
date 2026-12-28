@@ -67,7 +67,7 @@ Chats, notes, files and apps stay on your computer. There is no Kami company ser
 
 - **Kami itself:** start with [Contributing](CONTRIBUTING.md). No issue needed first.
 - **A plugin:** [kami-plugins](https://github.com/danduma/kami-plugins)
-- **An app for everyone:** [kami-spaces](https://github.com/danduma/kami-spaces)
+- **An app for everyone:** [kami-apps](https://github.com/danduma/kami-apps)
 - **A question or an idea:** [open an issue](https://github.com/danduma/kami/issues/new)
 - **A security problem:** [report it privately](SECURITY.md)
 

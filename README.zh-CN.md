@@ -67,7 +67,7 @@ docker compose up -d
 
 - **Kami 本身：** 从[贡献指南](CONTRIBUTING.md)开始，无需先提 Issue。
 - **插件：** [kami-plugins](https://github.com/danduma/kami-plugins)
-- **给大家用的应用：** [kami-spaces](https://github.com/danduma/kami-spaces)
+- **给大家用的应用：** [kami-apps](https://github.com/danduma/kami-apps)
 - **问题或想法：** [提交 Issue](https://github.com/danduma/kami/issues/new)
 - **安全问题：** [私下报告](SECURITY.md)
 

@@ -2,5 +2,5 @@
 // Host's installation, storage or media processing into the Controller.
 package protocol
 
-const DefaultURL = "https://github.com/danduma/kami-spaces/releases/latest/download/catalog.json"
+const DefaultURL = "https://github.com/danduma/kami-apps/releases/latest/download/catalog.json"
 const Path = "/v1/apps/market"

@@ -41,8 +41,8 @@ tools and an `app-builder` skill. Code, routes and folders follow: `/v1/apps`,
 
 There are no users and no data to carry over. So there are no aliases, no data move and no support
 for older clients. About 180 files mention Spaces, so the rename is its own step
-with no behaviour change. The apps in the public `kami-spaces` catalog are rebuilt
-with the new SDK, and that repository is renamed.
+with no behaviour change. The apps in the public catalog are rebuilt
+with the new SDK, and its repository is now `kami-apps`.
 
 ### 2. Numbered builds, stored on the phone
 
