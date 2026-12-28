@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,7 +31,7 @@ type Keeper struct {
 
 // NewKeeper uses the folder that the recovery service shares with this Host.
 func NewKeeper(folder string) *Keeper {
-	return &Keeper{folder: folder, client: &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{
+	return &Keeper{folder: folder, client: &http.Client{Transport: &http.Transport{
 		DisableKeepAlives: true, // The service can be replaced at any time.
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", filepath.Join(folder, protocol.Socket))
@@ -56,42 +57,89 @@ func (k *Keeper) Back(ctx context.Context) error {
 	return k.call(ctx, http.MethodPost, "back", nil, nil)
 }
 
-func (k *Keeper) call(ctx context.Context, method, path string, in, out any) error {
-	// The service writes a new token whenever it starts.
-	token, err := os.ReadFile(filepath.Join(k.folder, protocol.Token))
-	if errors.Is(err, fs.ErrNotExist) {
-		return ErrNoKeeper
+// Source gives the source of the release as a tar archive.
+func (k *Keeper) Source(ctx context.Context) (io.ReadCloser, error) {
+	response, err := k.send(ctx, http.MethodGet, "source", nil)
+	if err != nil {
+		return nil, err
 	}
+	return response.Body, nil
+}
+
+// ErrAnother says that the service makes another version now.
+var ErrAnother = errors.New("another version is being made")
+
+// Build sends the source of a version to be checked and built. Status tells how far it is.
+func (k *Keeper) Build(ctx context.Context, version, title string, anyway bool, archive string) error {
+	file, err := os.Open(archive)
 	if err != nil {
 		return err
 	}
+	defer file.Close()
+	query := url.Values{"version": {version}, "title": {title}}
+	if anyway {
+		query.Set("anyway", "1")
+	}
+	response, err := k.send(ctx, http.MethodPost, "build?"+query.Encode(), file)
+	if err != nil {
+		if err.Error() == ErrAnother.Error() {
+			return ErrAnother
+		}
+		return err
+	}
+	return response.Body.Close()
+}
+
+// StopBuild ends the work on a version of this account.
+func (k *Keeper) StopBuild(ctx context.Context) error {
+	return k.call(ctx, http.MethodPost, "build/stop", nil, nil)
+}
+
+func (k *Keeper) call(ctx context.Context, method, path string, in, out any) error {
 	body, err := json.Marshal(in)
 	if err != nil {
 		return err
 	}
-	request, err := http.NewRequestWithContext(ctx, method, "http://keeper/v1/"+path, bytes.NewReader(body))
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	response, err := k.send(ctx, method, path, bytes.NewReader(body))
 	if err != nil {
 		return err
+	}
+	defer response.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(response.Body, 8<<20))
+	if err != nil || out == nil {
+		return err
+	}
+	return json.Unmarshal(data, out)
+}
+
+// send returns an answer that is not an error. The caller closes its body.
+func (k *Keeper) send(ctx context.Context, method, path string, body io.Reader) (*http.Response, error) {
+	// The service writes a new token whenever it starts.
+	token, err := os.ReadFile(filepath.Join(k.folder, protocol.Token))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, ErrNoKeeper
+	}
+	if err != nil {
+		return nil, err
+	}
+	request, err := http.NewRequestWithContext(ctx, method, "http://keeper/v1/"+path, body)
+	if err != nil {
+		return nil, err
 	}
 	request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(token)))
 	response, err := k.client.Do(request)
 	if err != nil {
-		return fmt.Errorf("the recovery service does not answer: %w", err)
+		return nil, fmt.Errorf("the recovery service does not answer: %w", err)
+	}
+	if response.StatusCode < 300 {
+		return response, nil
 	}
 	defer response.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(response.Body, 8<<20))
-	if err != nil {
-		return err
+	var problem protocol.Problem
+	if json.NewDecoder(io.LimitReader(response.Body, 64<<10)).Decode(&problem) != nil || problem.Error == "" {
+		problem.Error = response.Status
 	}
-	if response.StatusCode >= 300 {
-		var problem protocol.Problem
-		if json.Unmarshal(data, &problem) != nil || problem.Error == "" {
-			problem.Error = response.Status
-		}
-		return errors.New(problem.Error)
-	}
-	if out == nil {
-		return nil
-	}
-	return json.Unmarshal(data, out)
+	return nil, errors.New(problem.Error)
 }
