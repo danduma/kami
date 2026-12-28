@@ -120,6 +120,8 @@ if ((${#environment_keys[@]})); then
   {
     printf 'services:\n  controller:\n    environment:\n'
     printf '      %s:\n' "${environment_keys[@]}"
+    printf '  keeper:\n    environment:\n' # It has to mean the same Host image.
+    printf '      %s:\n' "${environment_keys[@]}"
   } > "$environment_override"
   export COMPOSE_FILE="${COMPOSE_FILE:-$repo_dir/compose.yaml}:$environment_override"
 fi

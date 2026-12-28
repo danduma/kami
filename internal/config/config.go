@@ -19,7 +19,7 @@ import (
 )
 
 const DataRoot = "/root/harness"
-const DefaultHostImage = "ghcr.io/danduma/kami-host:latest"
+const DefaultHostImage = "ghcr.io/kamiagent/kami-host:latest"
 const DeepSeekOrigin = "https://api.deepseek.com"
 const HostListen = "0.0.0.0:8080"
 const ModelContextWindow = 1_000_000

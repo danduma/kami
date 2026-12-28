@@ -93,7 +93,7 @@ func TestDockerAnUpdateBringsTheChangesAlong(t *testing.T) {
 	images := map[string]string{}
 	for _, role := range []string{"host", "controller"} {
 		variable := "HARNESS_TEST_" + strings.ToUpper(role) + "_IMAGE"
-		images[role] = cmp.Or(os.Getenv(variable), "ghcr.io/danduma/kami-"+role+":latest")
+		images[role] = cmp.Or(os.Getenv(variable), "ghcr.io/kamiagent/kami-"+role+":latest")
 		r.publish(images[role], role, "one")
 		r.docker("pull", "--quiet", r.name+"/kami-"+role+":latest")
 		t.Setenv(variable, r.name+"/kami-"+role+":latest")

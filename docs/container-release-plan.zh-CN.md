@@ -10,8 +10,8 @@ Controller、Host 分别构建和发布，保留 `build/Dockerfile.controller`�
 
 | 镜像示例 | 包含内容 |
 | --- | --- |
-| `ghcr.io/danduma/kami-controller:latest` | Controller、内嵌 Web、buildeci、Docker CLI |
-| `ghcr.io/danduma/kami-host:latest` | Kami Host、Node/Python/Chromium、Office/PDF 基础环境和插件资源 |
+| `ghcr.io/kamiagent/kami-controller:latest` | Controller、内嵌 Web、buildeci、Docker CLI |
+| `ghcr.io/kamiagent/kami-host:latest` | Kami Host、Node/Python/Chromium、Office/PDF 基础环境和插件资源 |
 | `redis:8-alpine` | 官方 Redis |
 
 使用当前 GitHub 账号 danduma 作为 namespace。首批镜像采用项目当前 v0.0.1 版本；新工作流需要先从审查后的源码手动发布该版本，再开放安装入口，不重打已有 Git 标签。
@@ -84,13 +84,13 @@ install.sh 与 start.sh 是独立脚本，不互相调用，也不依赖对方�
 
 ```dotenv
 HARNESS_RUNTIME=docker
-HOST_IMAGE=ghcr.io/danduma/kami-host:latest
+HOST_IMAGE=ghcr.io/kamiagent/kami-host:latest
 HARNESS_STORAGE=container
 ```
 
 落地时同时调整仓库 .env.example 中的 HOST_IMAGE 及中英文注释、Go 默认镜像和相关启动检查，使其引用同一已发布 GHCR Host 版本，不再默认使用 kami/host:local。现有 ECI 初始化中硬编码 kami/host:eci 的替换也要更新：公共缓存路径使用同版本多架构公共引用；buildeci 不再承担自定义构建和推送。
 
-改为 GHCR 后必须保留 ghcr.io/ 前缀，例如 ghcr.io/danduma/kami-host:latest；省略 registry 会指向 Docker Hub。即使镜像已经拉到本地，配置仍使用该完整引用，安装器不再生成另一套本地别名。此前省略 docker.io/ 的约定只适用于 Docker Hub。
+改为 GHCR 后必须保留 ghcr.io/ 前缀，例如 ghcr.io/kamiagent/kami-host:latest；省略 registry 会指向 Docker Hub。即使镜像已经拉到本地，配置仍使用该完整引用，安装器不再生成另一套本地别名。此前省略 docker.io/ 的约定只适用于 Docker Hub。
 
 不采用旧方案中的 `KAMI_IMAGE`，继续使用已有 `HOST_IMAGE`。Controller 和 Host 的默认引用均使用 latest；安装器分别准备配置所选镜像，不新增必须填写的 Controller 镜像环境变量。
 

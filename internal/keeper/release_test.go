@@ -7,10 +7,10 @@ import (
 
 func TestOnlyAPublishedImageIsLookedUp(t *testing.T) {
 	for name, want := range map[string]bool{
-		"ghcr.io/danduma/kami-host:latest": true, "localhost:5000/kami-host:latest": true, "localhost/kami-host": true,
+		"ghcr.io/kamiagent/kami-host:latest": true, "localhost:5000/kami-host:latest": true, "localhost/kami-host": true,
 		// Names from this computer, which could lead to somebody else's images.
 		"kami/host:78f068f": false, "kami-host": false, "sha256:abc": false,
-		"ghcr.io/danduma/kami-host@sha256:abc": false, // The installation wants exactly this one.
+		"ghcr.io/kamiagent/kami-host@sha256:abc": false, // The installation wants exactly this one.
 	} {
 		if got := published(name); got != want {
 			t.Errorf("%s: %t", name, got)

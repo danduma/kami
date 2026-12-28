@@ -12,8 +12,8 @@ docker compose up -d
 
 Use `bash -s -- --dir /path/to/kami` after the pipe to select another directory.
 The installer downloads the original repository Compose, `.env.example` and
-`configs/default.yaml`, creates only `.env`, and pulls the Controller, Host and
-Redis images. It preserves existing configuration and does not start services.
+`configs/default.yaml`, creates only `.env`, and pulls the images of the
+Controller, the Host, the recovery service and Redis. It preserves existing configuration and does not start services.
 The installed Compose is identical to the repository file. Both use published
 images with `pull_policy: never`; neither startup nor the source launcher
 implicitly pulls or builds. Open http://localhost:8080, create an account and
@@ -40,11 +40,12 @@ not work. [Changing Kami](changing-kami.md) has its commands, the recovery page 
 ### Source checkout
 
 The repository launcher is independent of install.sh. First explicitly pull
-the images (or deliberately build them with `make image image-controller`), then:
+the images (or deliberately build them with `make image image-controller image-keeper`), then:
 
 ```bash
-docker pull ghcr.io/danduma/kami-controller:latest
-docker pull ghcr.io/danduma/kami-host:latest
+docker pull ghcr.io/kamiagent/kami-controller:latest
+docker pull ghcr.io/kamiagent/kami-host:latest
+docker pull ghcr.io/kamiagent/kami-keeper:latest
 docker pull redis:8-alpine
 ./scripts/start.sh --init-env
 ./scripts/start.sh
@@ -135,7 +136,8 @@ On the Controller machine, install Git, Docker with Compose v2, and Bash. Then r
 ```sh
 git clone https://github.com/kamiagent/kami.git
 cd kami
-docker pull ghcr.io/danduma/kami-controller:latest
+docker pull ghcr.io/kamiagent/kami-controller:latest
+docker pull ghcr.io/kamiagent/kami-keeper:latest
 docker pull redis:8-alpine
 ./scripts/start.sh --init-env
 ```

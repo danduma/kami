@@ -37,7 +37,19 @@ type Driver struct {
 
 // UseKeeper finds the volume of the shared folder at the Controller's own container.
 func (d *Driver) UseKeeper(ctx context.Context, folder, container string) error {
-	raw, err := d.Client.Run(ctx, nil, "container", "inspect", "--format", "{{json .Mounts}}", container)
+	// A Host may see only its own folder of the volume, which older versions cannot do.
+	raw, err := d.Client.Run(ctx, nil, "version", "--format", "{{.Server.APIVersion}}")
+	if err != nil {
+		return err
+	}
+	var major, minor int
+	if _, err := fmt.Sscanf(strings.TrimSpace(string(raw)), "%d.%d", &major, &minor); err != nil {
+		return fmt.Errorf("the version of Docker: %w", err)
+	}
+	if major == 1 && minor < 45 {
+		return errors.New("it needs Docker 26 or newer")
+	}
+	raw, err = d.Client.Run(ctx, nil, "container", "inspect", "--format", "{{json .Mounts}}", container)
 	if err != nil {
 		return err
 	}

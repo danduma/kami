@@ -7,6 +7,7 @@ GHCR version. Container checks still run the actual Controller image.
 import functools
 import http.server
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -78,7 +79,7 @@ def main():
             assert not (installed / ".env.eci").exists() and not (installed / "start.sh").exists()
             assert not (installed / "scripts/start.sh").exists()
             pulls = log.read_text().splitlines()
-            assert len(pulls) == 3 and any("kami-host:" in image for image in pulls)
+            assert len(pulls) == 4 and all(any(name in image for image in pulls) for name in ("kami-host:", "kami-keeper:"))
             # Preserve user tuning and literal credentials, including '$' and spaces.
             profile = installed / ".env"
             text = profile.read_text().replace("ALIBABA_CLOUD_ACCESS_KEY_SECRET=", "ALIBABA_CLOUD_ACCESS_KEY_SECRET=fixture$literal #value=1")
@@ -94,16 +95,16 @@ def main():
 
             # An update brings new files and keeps what is the owner's.
             assert (installed / "recover.sh").stat().st_mode & 0o111
-            released = (source / "compose.yaml").read_bytes()
-            with_keeper = subprocess.check_output(
-                [real_docker, "compose", "--env-file", "/dev/null", "-f", str(ROOT / "compose.yaml"), "-f", str(ROOT / "compose.keeper.yaml"),
-                 "config", "--no-interpolate", "--no-path-resolution"], text=True, env=env)
-            (source / "compose.yaml").write_text(with_keeper)
+            with_keeper = (source / "compose.yaml").read_text()
+            older = re.sub(r"(?ms)^  # Installs changed versions.*?(?=^networks:)", "\n", with_keeper)
+            older = re.sub(r"(?m)^.*(KAMI_KEEPER|keeper-).*\n", "", older)
+            assert "keeper" not in older
+            (installed / "compose.yaml").write_text(older)
             (installed / "recover.sh").unlink()
             log.write_text("")
             result = run(installed / "install.sh", "--update", "--dir", str(installed))
             assert (installed / "compose.yaml").read_text() == with_keeper and (installed / "recover.sh").is_file()
-            assert (installed / "compose.yaml.before").read_bytes() == released
+            assert (installed / "compose.yaml.before").read_text() == older
             assert profile.read_text() == text and tuning.read_bytes() == saved_tuning
             assert len(log.read_text().splitlines()) == 4 and "keeper code" in result.stdout
             # With a recovery service, the Controller and the Host can be the owner's own.
@@ -111,8 +112,6 @@ def main():
             run(installed / "install.sh", "--update", "--dir", str(installed))
             assert [image.split(":")[0].split("/")[-1] for image in log.read_text().splitlines()] == ["kami-keeper"]
             run(ROOT / "scripts/install.sh", "--update", "--dir", str(stage / "nothing"), expected=1)
-            (source / "compose.yaml").write_bytes(released)
-            (installed / "compose.yaml").write_bytes(released)
 
             broken = stage / "incomplete"
             run(ROOT / "scripts/install.sh", "--dir", str(broken), expected=1,
@@ -135,13 +134,14 @@ def main():
             run(source / "scripts/start.sh", "--init-env")
             eci = (source / ".env.eci").read_text()
             assert "HARNESS_RUNTIME=eci" in eci
-            assert "HOST_IMAGE=ghcr.io/danduma/kami-host:latest" in eci
+            assert "HOST_IMAGE=ghcr.io/kamiagent/kami-host:latest" in eci
             # Both entry paths boot actual Controller/Redis containers on isolated
             # random ports. The installed directory has no source, Go or start.sh.
             ports = stage / "ports.yaml"
             ports.write_text('services:\n  controller:\n    ports: !override ["127.0.0.1::8080"]\n'
                              '    environment:\n      CONTROLLER_LISTEN: "127.0.0.1:8098"\n'
-                             '  redis:\n    ports: !override ["127.0.0.1::6379"]\n')
+                             '  redis:\n    ports: !override ["127.0.0.1::6379"]\n'
+                             '  keeper:\n    ports: !override ["127.0.0.1::8081"]\n')
             (source / ".env").write_bytes((ROOT / ".env.example").read_bytes())
             for deployment, source_start in ((installed, False), (source, True)):
                 project = "install-qa-" + uuid.uuid4().hex[:8]

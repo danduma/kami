@@ -141,7 +141,7 @@ func TestDockerASignInPageIsLookedAt(t *testing.T) {
 	engine, id := realEngine(t), "kami-keeper-page-"+uuid.NewString()[:8]
 	image := os.Getenv("HARNESS_TEST_HOST_IMAGE")
 	if image == "" {
-		image = "ghcr.io/danduma/kami-host:latest"
+		image = "ghcr.io/kamiagent/kami-host:latest"
 	}
 	docker(t, "", "network", "create", id)
 	t.Cleanup(func() {

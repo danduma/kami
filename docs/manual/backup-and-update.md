@@ -41,15 +41,24 @@ Your data stays. Programs that you installed on Kami's computer outside its data
 
 ### Update by hand
 
-If the page says that this Kami has no recovery service, run this in the `kami` folder:
+If the page says that this Kami has no recovery service, get it once. Run this in the folder that contains `kami`:
 
 ```sh
-docker pull ghcr.io/danduma/kami-controller:latest
-docker pull ghcr.io/danduma/kami-host:latest
+curl -fsSL https://raw.githubusercontent.com/kamiagent/kami/main/scripts/install.sh | bash -s -- --update --dir kami
+cd kami
 docker compose up -d
 docker compose exec controller controller host delete --env-file /config/deployment.env --user alice
 ```
 
-Then open Kami and sign in. The last command replaces only the program. Your data is in the volume and stays.
+Then open Kami and sign in. From then on you update from the page. The recovery service needs Docker 26 or newer. With an older one, update like this in the `kami` folder:
+
+```sh
+docker pull ghcr.io/kamiagent/kami-controller:latest
+docker pull ghcr.io/kamiagent/kami-host:latest
+docker compose up -d
+docker compose exec controller controller host delete --env-file /config/deployment.env --user alice
+```
+
+The last command replaces only the program. Your data is in the volume and stays.
 
 Coding agents update themselves. Plugins show **Update available** under **Settings → Accounts → Connectors**.

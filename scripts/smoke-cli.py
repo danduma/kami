@@ -101,13 +101,13 @@ def main():
     work.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="compose-smoke-", dir=work) as directory:
         profile = Path(directory) / ".env"
-        profile_text = ("HOST_IMAGE=" + os.environ.get("HARNESS_TEST_HOST_IMAGE", "ghcr.io/danduma/kami-host:latest") + "\n"
+        profile_text = ("HOST_IMAGE=" + os.environ.get("HARNESS_TEST_HOST_IMAGE", "ghcr.io/kamiagent/kami-host:latest") + "\n"
                         "ALIBABA_CLOUD_ACCESS_KEY_SECRET=literal$not_interpolated #fixture=1\n")
         profile.write_text(profile_text)
         profile.chmod(0o600)
         market = ThreadingHTTPServer(("0.0.0.0", 0), SmokePluginCatalog)
         threading.Thread(target=market.serve_forever, daemon=True).start()
-        controller_image = os.environ.get("HARNESS_TEST_CONTROLLER_IMAGE", "ghcr.io/danduma/kami-controller:latest")
+        controller_image = os.environ.get("HARNESS_TEST_CONTROLLER_IMAGE", "ghcr.io/kamiagent/kami-controller:latest")
         controller_command = ["serve", "--env-file", "/config/deployment.env", "--config", "/runtime.yaml",
                               "--plugin-catalog", f"http://host.docker.internal:{market.server_port}/catalog.json"]
         ports = Path(directory) / "ports.yaml"
@@ -119,6 +119,9 @@ def main():
             '    ports: !override ["127.0.0.1::8080"]\n'
             '  redis:\n'
             '    ports: !override ["127.0.0.1::6379"]\n'
+            '  keeper:\n'
+            f'    image: {json.dumps(os.environ.get("HARNESS_TEST_KEEPER_IMAGE", "ghcr.io/kamiagent/kami-keeper:latest"))}\n'
+            '    ports: !override ["127.0.0.1::8081"]\n'
         )
         env = dict(os.environ, KAMI_ENV_FILE=str(profile),
                    KAMI_CONFIG_FILE=str(ROOT / "configs/default.yaml"))

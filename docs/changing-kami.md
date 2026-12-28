@@ -93,16 +93,14 @@ the Controller.
 
 `KAMI_RECOVERY_PORT` chooses another port than 8081. The page is reachable only from the computer itself.
 
-### Without a published image
+It needs Docker 26 or newer. On an older one Kami works, but cannot change itself.
 
-The recovery service is a Compose file of its own until its image is published. From a source checkout:
+### On an installation from before
 
-```sh
-make image image-controller image-keeper
-docker compose -f compose.yaml -f compose.keeper.yaml up -d
-```
-
-It needs Docker 26 or newer.
+`./install.sh --update` in the installation's folder brings the recovery service and keeps `.env`. If there is
+no `install.sh` in it, download it as for a [new installation](deployment.md#default-local-docker) and add
+`--update`. Then run `docker compose up -d`, and stop and start Kami once in Settings, so that its Host gets
+its socket.
 
 ## Updates
 

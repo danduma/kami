@@ -61,7 +61,7 @@ an explicit preparation operation, separate from startup.
 | Variable | Meaning | Default or requirement |
 |---|---|---|
 | `HARNESS_RUNTIME` | Runtime provider | `docker` or `eci`, default `docker` |
-| `HOST_IMAGE` | Host image reference | `ghcr.io/danduma/kami-host:latest`; Docker requires it locally. ECI cache creation and instance startup pass this same reference |
+| `HOST_IMAGE` | Host image reference | `ghcr.io/kamiagent/kami-host:latest`; Docker requires it locally. ECI cache creation and instance startup pass this same reference |
 | `HARNESS_STORAGE` | Host filesystem | `container` by default. Docker automatically mounts an account volume. ECI uses the instance filesystem or can be set to `nas` |
 | `NAS_MOUNT_TARGET` | Existing NAS mount target | Required for ECI with `nas` |
 | `CONTROLLER_LISTEN` | Loopback address for a native Controller | `127.0.0.1:8080` |

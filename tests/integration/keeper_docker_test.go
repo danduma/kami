@@ -118,7 +118,7 @@ func newSite(t *testing.T, more ...string) *site {
 		if os.Getenv("RUN_DOCKER_INTEGRATION") != "1" {
 			t.Skip("set RUN_DOCKER_INTEGRATION=1 after make image image-controller image-keeper")
 		}
-		s.images[role] = cmp.Or(os.Getenv("HARNESS_TEST_"+role+"_IMAGE"), "ghcr.io/danduma/kami-"+strings.ToLower(role)+":latest")
+		s.images[role] = cmp.Or(os.Getenv("HARNESS_TEST_"+role+"_IMAGE"), "ghcr.io/kamiagent/kami-"+strings.ToLower(role)+":latest")
 	}
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -150,7 +150,7 @@ func newSite(t *testing.T, more ...string) *site {
 		s.docker("tag", s.images["CONTROLLER"], name)
 	}
 	own := put("own.yaml", fmt.Sprintf("services:\n  controller:\n    image: %s\n    ports: !override [\"127.0.0.1::8080\"]\n  redis:\n    ports: !override []\n  keeper:\n    image: %s\n    ports: !override [\"127.0.0.1::8081\"]\n", name, s.images["KEEPER"])+strings.Join(more, ""))
-	s.compose = []string{"compose", "--project-name", s.project, "--env-file", "/dev/null", "-f", filepath.Join(root, "compose.yaml"), "-f", filepath.Join(root, "compose.keeper.yaml"), "-f", own}
+	s.compose = []string{"compose", "--project-name", s.project, "--env-file", "/dev/null", "-f", filepath.Join(root, "compose.yaml"), "-f", own}
 	t.Cleanup(func() {
 		run := func(args ...string) string {
 			out, _ := exec.Command("docker", args...).CombinedOutput()

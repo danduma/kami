@@ -71,3 +71,26 @@ func TestAStoppedHostStartsInANewContainer(t *testing.T) {
 		})
 	}
 }
+
+// answers says the same to a question each time.
+type answers map[string]string
+
+func (a answers) Run(_ context.Context, _ map[string]string, args ...string) ([]byte, error) {
+	if answer, known := a[args[0]]; known {
+		return []byte(answer + "\n"), nil
+	}
+	return nil, errors.New("unexpected: " + strings.Join(args, " "))
+}
+
+// On an older Docker no Host would start with a folder of the recovery service, so Kami goes
+// without that service there.
+func TestTheRecoveryServiceNeedsANewerDocker(t *testing.T) {
+	const mounts = `[{"Type":"volume","Name":"kami_keeper-doors","Destination":"/doors"}]`
+	for version, usable := range map[string]bool{"1.44": false, "1.45": true, "1.54": true, "2.0": true, "": false} {
+		driver := &Driver{Client: answers{"version": version, "container": mounts}}
+		err := driver.UseKeeper(t.Context(), "/doors", "controller")
+		if (err == nil) != usable || (driver.KeeperVolume != "") != usable {
+			t.Errorf("%q: %v, volume %q", version, err, driver.KeeperVolume)
+		}
+	}
+}

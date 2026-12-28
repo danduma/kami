@@ -26,7 +26,7 @@ func TestDockerControllerStartsWithLegacyAccountsWithoutChangingTheirData(t *tes
 	docker := dockerapi.Client{}
 	controllerImage := os.Getenv("HARNESS_TEST_CONTROLLER_IMAGE")
 	if controllerImage == "" {
-		controllerImage = "ghcr.io/danduma/kami-controller:latest"
+		controllerImage = "ghcr.io/kamiagent/kami-controller:latest"
 	}
 	hostImage := dockerFixtureConfig().Runtime.Image
 	suffix := uuid.NewString()

@@ -10,7 +10,7 @@ version="${1:-}"; latest=true
 case "${2:-}" in '') ;; --no-latest) latest=false ;; *) echo "Unknown option: $2" >&2; exit 2 ;; esac
 [[ -z "$(git status --porcelain)" ]] || { echo "Commit or stash your changes before publishing." >&2; exit 1; }
 docker buildx version >/dev/null
-namespace="${IMAGE_NAMESPACE:-danduma}"
+namespace="${IMAGE_NAMESPACE:-kamiagent}"
 roles=(controller computer host keeper)
 protocol="$(sed -n 's/.*Version = "\(.*\)"/\1/p' internal/keeper/protocol/protocol.go)"
 

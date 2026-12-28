@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -63,6 +64,11 @@ func run() error {
 		c, err := config.Load(*configFile, *envFile)
 		if err != nil {
 			return err
+		}
+		if c.Runtime.Provider != "docker" { // Compose would start it again if it ended.
+			slog.Info("the recovery service has nothing to do, because Hosts do not run on this Docker", "runtime", c.Runtime.Provider)
+			<-ctx.Done()
+			return nil
 		}
 		service, err := keeper.Open(ctx, *doors, c.Runtime.Image)
 		if err != nil {

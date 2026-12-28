@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-image="${1:-ghcr.io/danduma/kami-host:latest}"
+image="${1:-ghcr.io/kamiagent/kami-host:latest}"
 docker run --rm --entrypoint /bin/sh "$image" -ec '
   python --version
   python -m pip --version

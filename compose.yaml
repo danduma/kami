@@ -2,14 +2,16 @@ name: kami
 
 services:
   controller:
-    image: ghcr.io/danduma/kami-controller:latest
+    image: ghcr.io/kamiagent/kami-controller:latest
     pull_policy: never
     command: ["serve", "--env-file", "/config/deployment.env", "--config", "/runtime.yaml"]
     environment:
       REDIS_ADDR: redis:6379
       CONTROLLER_CONTAINER: "1"
+      KAMI_KEEPER: /run/kami-keeper
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - keeper-doors:/run/kami-keeper
       - type: bind
         source: ${KAMI_ENV_FILE:-./.env}
         target: /config/deployment.env
@@ -54,6 +56,33 @@ services:
     networks:
       - state
       - redis-access
+  # Installs changed versions of Kami and updates, and brings the last one back: http://127.0.0.1:8081
+  keeper:
+    image: ghcr.io/kamiagent/kami-keeper:latest
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${KAMI_RECOVERY_PORT:-8081}:8081"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - keeper-data:/var/lib/kami-keeper
+      - keeper-doors:/run/kami-keeper
+      - type: bind
+        source: ${KAMI_ENV_FILE:-./.env}
+        target: /config/deployment.env
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${KAMI_CONFIG_FILE:-./configs/default.yaml}
+        target: /runtime.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      - controller
+    networks:
+      - ingress
 
 networks:
   ingress:
@@ -63,3 +92,5 @@ networks:
   redis-access:
 volumes:
   controller-data:
+  keeper-data:
+  keeper-doors:

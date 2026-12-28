@@ -13,8 +13,10 @@
 | POST failed after a disconnect | Read history/events before deciding to submit again; controller intentionally does not replay uncertain sends |
 | Stop Host could not confirm ECI release | Check the reported cloud error and retry Stop Host. ECI instance storage lasts until release |
 | Docker Host or Controller image missing | Rerun install.sh or explicitly `docker pull` the configured image. Neither Compose nor start.sh builds or pulls at startup |
+| Port 8081 is taken | Start with another one for the [recovery page](changing-kami.md#the-recovery-service): `KAMI_RECOVERY_PORT=8091 docker compose up -d` |
+| Kami says that it has no recovery service | It needs Docker 26 or newer and the current Compose file: [an installation from before](changing-kami.md#on-an-installation-from-before) |
 | `/runtime.yaml` mount fails | Ensure `configs/default.yaml` exists beside the deployment's Compose file; install.sh downloads it from the repository |
-| GHCR pull is denied | Maintainers must publish both packages and set each to Public. A public source repository does not make its images public |
+| GHCR pull is denied | Maintainers must publish all packages and set each to Public. A public source repository does not make its images public |
 | HTTPS build fails behind private CA | Use Docker BuildKit secret build_ca with your trusted CA; certificate verification remains enabled |
 
 Use `controller check` for offline configuration validation, `controller doctor`

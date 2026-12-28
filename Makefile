@@ -1,6 +1,6 @@
-HOST_IMAGE ?= ghcr.io/danduma/kami-host:latest
-CONTROLLER_IMAGE ?= ghcr.io/danduma/kami-controller:latest
-KEEPER_IMAGE ?= ghcr.io/danduma/kami-keeper:latest
+HOST_IMAGE ?= ghcr.io/kamiagent/kami-host:latest
+CONTROLLER_IMAGE ?= ghcr.io/kamiagent/kami-controller:latest
+KEEPER_IMAGE ?= ghcr.io/kamiagent/kami-keeper:latest
 # What an image was built from, and the recovery service that it needs.
 IMAGE_LABELS = --label org.opencontainers.image.revision=$(shell git rev-parse HEAD) \
 	--label io.kami.dirty=$(if $(shell git status --porcelain),true,false) \
