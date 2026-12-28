@@ -4,12 +4,20 @@
 import importlib.util
 from pathlib import Path
 import re
+import subprocess
+import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("ci", ROOT / "scripts" / "ci.py")
 ci = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ci)
+
+
+spec = importlib.util.spec_from_file_location("image_context", ROOT / "scripts" / "image-context.py")
+image_context = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(image_context)
 
 
 def reads(stage, name):
@@ -75,6 +83,33 @@ class Choosing(unittest.TestCase):
         self.assertEqual([task.name for task in failed], ["test-ci-3"])
         self.assertEqual(sorted(heard), [("passes", "two"), ("starts", "bad"), ("starts", "two")])
 
+    def test_a_change_runs_only_the_packages_that_it_can_reach(self):
+        packages = {"kami/a": ("a", set()), "kami/b": ("b", {"kami/a"}), "kami/c": ("c", {"kami/b", "fmt"}), "kami/d": ("d", set())}
+        with mock.patch.object(ci, "unseen_folders", lambda folder: ("extensions/",) if folder == "d" else ()):
+            self.assertEqual(ci.touched_packages(["b/testdata/page.html"], packages), {"b", "c"})
+            self.assertEqual(ci.touched_packages(["a/a.go"], packages), {"a", "b", "c"})
+            self.assertEqual(ci.touched_packages(["extensions/sdk/index.mjs"], packages), {"d"})
+            self.assertEqual(ci.touched_packages(["docs/a.md"], packages), set())
+            self.assertEqual(ci.touched_packages(["go.mod"], packages), {"a", "b", "c", "d"})
+
+    def test_what_failed_is_named(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(ci, "LOGS", Path(folder)):
+            task = ci.Task("go", "go")
+            task.log.write_text("--- FAIL: TestOne (0.00s)\n    --- FAIL: TestOne/part (0.00s)\nFAIL\nFAIL\tkami/a\t0.1s\nok  \tkami/b\t0.1s\n"
+                                "FAIL\tkami/c [build failed]\n✖ a page opens (12.5ms)\n")
+            self.assertEqual(ci.failed_tests(task), ["a page opens", "kami/a TestOne", "kami/c"])
+
+    def test_two_checkouts_differ_in_these_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sides = [Path(folder) / name for name in ("one", "two")]
+            for side in sides:
+                side.mkdir()
+                subprocess.run(["git", "init", "-q", side], check=True)
+                (side / "same").write_text("same")
+                (side / "other").write_text(side.name)
+            (sides[0] / "new").write_text("new")
+            self.assertEqual(ci.Files(sides[0]).differing(ci.Files(sides[1])), ["new", "other"])
+
     def test_groups_lose_no_test(self):
         tests = [f"Test{number}" for number in range(50)]
         made = ci.groups(tests, 4, {"Test7": 90, "Test8": 40})
@@ -113,6 +148,24 @@ class Choosing(unittest.TestCase):
                         continue
                     with self.subTest(file=name, reads=there):
                         self.assertTrue(reads(stage, there) or reads(stage, there + "/"), f"add {there} to the files of {stage} in scripts/ci.py")
+
+
+class Context(unittest.TestCase):
+    def test_a_later_rule_takes_something_back(self):
+        listed = image_context.rules("# a note\n**/node_modules\n**/*.p8\ndocs/*\n!docs/*.md\n!docs/manual\nmobile/ios\n")
+        for path in ("node_modules/a", "mobile/node_modules/a/b.js", "keys/one.p8", "one.p8", "docs/plans/a.md", "mobile/ios/x"):
+            self.assertTrue(image_context.left_out(path, listed), path)
+        for path in ("docs/agents.md", "docs/manual/en/a.md", "mobile/src/ios/x", "one.p8.go"):
+            self.assertFalse(image_context.left_out(path, listed), path)
+
+    def test_a_kept_file_in_a_folder_that_is_left_out_is_found(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("docs/manual/a.md", "docs/plans/a.md", "docs/b.md", "other/node_modules/c"):
+                path = Path(folder) / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("")
+            listed = image_context.rules("**/node_modules\ndocs/*\n!docs/*.md\n!docs/manual\n")
+            self.assertEqual(sorted(image_context.context(folder, listed)), ["docs/b.md", "docs/manual/a.md"])
 
 
 if __name__ == "__main__":

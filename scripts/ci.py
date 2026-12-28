@@ -9,7 +9,8 @@
   full     all, plus the complete Docker integration suite
 
 Each check says which files it reads. A check that passed with exactly those files is not run
-again, unless --force is given. One run at a time uses the checkout; a second one waits, and then
+again, unless --force is given. --against DIR takes another checkout as one where everything
+passed: only what differs from it is checked, down to the Go packages. One run at a time uses the checkout; a second one waits, and then
 uses the results of the first where they fit. Logs are in .cache/ci.
 """
 
@@ -28,7 +29,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 LOGS = ROOT / ".cache" / "ci"
-SLOTS = 6  # Of the 10 processors. Most tests wait more than they compute, but other agents work here too.
+# 6 of 10 processors. Most tests wait more than they compute, but other agents work here too.
+SLOTS = min(6, max(2, (os.cpu_count() or 2) * 6 // 10))
 DAY = 86400
 
 # ---- the files that each check reads: folders end in "/", "!" takes something out again
@@ -113,8 +115,9 @@ class Files:
 
     hashed = {}  # The content of files that this program has read, for as long as they stay the same.
 
-    def __init__(self):
-        listed = subprocess.run(["git", "ls-files", "-zco", "--exclude-standard"], cwd=ROOT, check=True, capture_output=True).stdout
+    def __init__(self, root=ROOT):
+        self.root = root
+        listed = subprocess.run(["git", "ls-files", "-zco", "--exclude-standard"], cwd=root, check=True, capture_output=True).stdout
         self.names = sorted({name for name in os.fsdecode(listed).split("\0") if name})
         self.known = {}
 
@@ -135,19 +138,27 @@ class Files:
     def digest(self, patterns, *extra):
         total = hashlib.sha256(repr(extra).encode())
         for name in self.of(patterns):
-            if name not in self.known:
-                path = ROOT / name
-                try:
-                    now = path.lstat()
-                    state = (now.st_ino, now.st_size, now.st_mtime_ns, now.st_ctime_ns)
-                    if self.hashed.get(name, (None,))[0] != state:
-                        content = os.readlink(path).encode() if path.is_symlink() else path.read_bytes()
-                        self.hashed[name] = state, hashlib.sha256(content).hexdigest()
-                    self.known[name] = self.hashed[name][1]
-                except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
-                    self.known[name] = "gone"
-            total.update(f"{name}\0{self.known[name]}\n".encode())
+            total.update(f"{name}\0{self.content(name)}\n".encode())
         return total.hexdigest()
+
+    def content(self, name):
+        if name not in self.known:
+            path = self.root / name
+            try:
+                now = path.lstat()
+                state = (now.st_ino, now.st_size, now.st_mtime_ns, now.st_ctime_ns)
+                if self.hashed.get(path, (None,))[0] != state:
+                    content = os.readlink(path).encode() if path.is_symlink() else path.read_bytes()
+                    self.hashed[path] = state, hashlib.sha256(content).hexdigest()
+                self.known[name] = self.hashed[path][1]
+            except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
+                self.known[name] = "gone"
+        return self.known[name]
+
+    def differing(self, other):
+        """The files that are not the same in another checkout, or are only in one of the two."""
+        names = {name for files in (self, other) for name in files.names if files.content(name) != "gone"}
+        return sorted(name for name in names if self.content(name) != other.content(name))
 
 
 class Memory:
@@ -259,13 +270,14 @@ def run(tasks, starts=lambda stage: None, passes=lambda stage: None):
 
 def explain(failed):
     for task in failed:
-        text = task.log.read_text(errors="replace").splitlines()
         say(f"\n== {task.name}")
-        for line in [line for line in text if re.search(r"^ *--- FAIL|^FAIL|^✖|rror:|DATA RACE|^panic:", line)][:40]:
-            say(line[:300])
-        say("...")
-        for line in text[-15:]:
-            say(line[:300])
+        say(summary(task))
+
+
+def summary(task):
+    text = task.log.read_text(errors="replace").splitlines()
+    marked = [line for line in text if re.search(r"^ *--- FAIL|^FAIL|^✖|rror:|DATA RACE|^panic:", line)][:40]
+    return "\n".join(line[:300] for line in [*marked, "...", *text[-15:]])
 
 
 # ---- the checks
@@ -310,6 +322,53 @@ def unseen_folders(package):
     """The folders outside a package that its programs read, by the paths in its Go files."""
     text = "".join(file.read_text() for file in (ROOT / package).glob("*.go"))
     return tuple(folder for folder in UNSEEN if re.search(rf'"(\.\./)+{re.escape(folder)}', text))
+
+
+def go_packages():
+    """All packages of this project: the folder of each, and those that it needs itself, also for its tests."""
+    found, decoder, text = {}, json.JSONDecoder(), output("go", "list", "-e", "-json=ImportPath,Dir,Imports,TestImports,XTestImports", "./...")
+    while text := text.lstrip():
+        package, end = decoder.raw_decode(text)
+        text = text[end:]
+        found[package["ImportPath"]] = (os.path.relpath(package["Dir"], ROOT),
+                                        {name for kind in ("Imports", "TestImports", "XTestImports") for name in package.get(kind, [])})
+    return found
+
+
+def package_of(name, folders):
+    """The package whose folder is nearest to a file, for what it embeds and its test data."""
+    folder = os.path.dirname(name) or "."
+    while folder not in folders and folder != ".":
+        folder = os.path.dirname(folder) or "."
+    return folders.get(folder)
+
+
+def touched_packages(changed, packages):
+    """The folders of the Go packages whose tests could end differently after a change to these files."""
+    folders = {folder: name for name, (folder, _) in packages.items()}
+    if any(name in ("go.mod", "go.sum") for name in changed):
+        return set(folders)
+    touched = {package_of(name, folders) for name in changed} - {None}
+    touched |= {name for name, (folder, _) in packages.items() if (unseen := unseen_folders(folder)) and any(file.startswith(unseen) for file in changed)}
+    grown = True
+    while grown:
+        more = {name for name, (_, needs) in packages.items() if name not in touched and needs & touched}
+        touched, grown = touched | more, bool(more)
+    return {packages[name][0] for name in touched}
+
+
+def failed_tests(task):
+    """The tests that failed, with their package if the log names it, or an empty list for anything else."""
+    found, waiting = [], []
+    for line in task.log.read_text(errors="replace").splitlines():
+        if test := re.match(r"--- FAIL: (\S+)", line):
+            waiting.append(test[1])
+        elif package := re.match(r"FAIL\t(\S+)", line):
+            found += [f"{package[1]} {test}" for test in waiting] or [package[1]]
+            waiting = []
+        elif mark := re.match(r"✖ (.+?) \([\d.]+ms\)$", line):  # of Node
+            found.append(mark[1])
+    return sorted(set(found + waiting))
 
 
 def reads(files, folders):
@@ -407,8 +466,9 @@ def docker(stages):
 
 # ---- one run
 
-def environment():
-    for tool in ("go", "node", "npm", "python3", "rg", "uv"):
+def environment(stages):
+    simulator = {"sim-python", "sim-quick", "kami-prompt"} & set(stages)
+    for tool in ("go", "node", "npm", "python3", "rg", *(["uv"] if simulator else [])):
         if not shutil.which(tool):
             sys.exit(f"Missing required tool: {tool}")
     # The patched Go 1.26 release to test with; raise it when govulncheck reports standard library fixes.
@@ -444,18 +504,21 @@ def main():
     parser.add_argument("--force", action="store_true", help="run every check again, whatever passed before")
     parser.add_argument("--only", action="append", metavar="CHECK", choices=list(READS), help="only this check; may be repeated")
     parser.add_argument("--list", action="store_true", help="say which checks would run, and stop")
+    parser.add_argument("--against", metavar="DIR", type=Path, help="check only what differs from this other checkout")
+    parser.add_argument("--keep-going", action="store_true", help="run everything, also after a failure")
+    parser.add_argument("--result", metavar="FILE", type=Path, help="also write what failed to this JSON file")
     options = parser.parse_args()
     mode, part = options.mode, options.mode == "changed"
 
     signal.signal(signal.SIGINT, stop_everything)  # Also when a shell started this in the background with it ignored.
     signal.signal(signal.SIGTERM, stop_everything)
     LOGS.mkdir(parents=True, exist_ok=True)
-    environment()
     stages = [name for name in READS if name in EVERYDAY] if part else [name for name in READS if name not in [*DOCKER, *sum(WITHIN.values(), [])]]
     if mode in ("all", "full"):
         stages += [name for name in DOCKER if name != ("web-chat" if mode == "full" else "integration")]
     if options.only:
         stages = [name for name in READS if name in options.only]
+    environment(stages)
     if any(name in KEPT and name != "vulnerabilities" for name in stages) and not options.list:
         if subprocess.run(["docker", "info"], capture_output=True).returncode:
             sys.exit("Docker is not running. Start it, or run 'make ci-fast' to skip the Docker checks.")
@@ -471,8 +534,12 @@ def main():
         return files.digest(reads, tools)
 
     before = {name: digest(files, name) for name in stages}
+    other = options.against and Files(options.against.resolve())
+    changed = files.differing(other) if other else []
 
     def same(name):
+        if other:
+            return digest(other, name) == before[name]
         for kind in ("whole", "part") if part else ("whole",):
             old = passed.data.get(f"{name}/{kind}")
             if old and old["files"] == before[name] and time.time() - old["at"] < KEPT.get(name, 7 * DAY):
@@ -506,6 +573,13 @@ def main():
             passed.data[f"{included}/whole"] = {"files": digest(now, included), "at": time.time()}
         passed.save()
 
+    broken = []
+
+    def report():
+        if options.result:
+            options.result.write_text(json.dumps({"checks": stages, "changed": changed, "failed": [
+                {"check": task.stage, "name": task.name, "tests": failed_tests(task), "text": summary(task)} for task in broken]}, indent=1))
+
     def finish(tasks, failed):
         seconds = plans.data.setdefault("seconds", {})
         for task in tasks:
@@ -514,7 +588,11 @@ def main():
             elif task.stage == "sim-python" and task not in failed:
                 seconds.setdefault("sim-python", {})[f"test_{task.name[11:]}.py"] = round(task.seconds, 1)
         plans.save()
-        if failed:
+        broken.extend(failed)
+        if failed and options.keep_going:
+            explain(failed)
+        elif failed:
+            report()
             explain(failed)
             say(f"\n{len(failed)} failed after {(time.time() - began) / 60:.1f} min.")
             sys.exit(1)
@@ -527,23 +605,30 @@ def main():
     tasks = [task for task in tasks if task not in later]
     finish(tasks, run(tasks, starts, passes))
 
+    touched = touched_packages(changed, go_packages()) if other and {"go", "race", "sim-go", *SLOW} & set(stages) else None
+
+    def concerned(package):
+        return touched is None or package in touched
+
     tasks, failed = [*later], []
+    unlisted = []  # Packages whose tests could not even be listed.
     if "go" in stages:
         everything = [name[len("kami/"):] for name in output("go", "list", "./...").split() if name.startswith("kami/")]
         root = ["."] if "kami" in output("go", "list", "./...").split() else []
+        everything, root = [name for name in everything if concerned(name)], [name for name in root if concerned(name)]
         tasks.insert(0, Task("go", "go-vet", "go vet ./...", "go vet -tags sim ./...", "./scripts/check-dependencies.sh", slots=3))
         more, failed = go_tasks("go", root + everything, [], without_slow if part else None, options.force, files, plans)
-        tasks += more
-    if "race" in stages and not failed:
-        more, failed = go_tasks("race", RACE, ["-race"], (lambda *some: narrowed(*some, CONCURRENT)) if part else None, options.force, files, plans)
-        tasks += more
-    if "sim-go" in stages and not failed:
+        tasks, unlisted = tasks + more, unlisted + failed
+    if "race" in stages and (options.keep_going or not failed):
+        more, failed = go_tasks("race", list(filter(concerned, RACE)), ["-race"], (lambda *some: narrowed(*some, CONCURRENT)) if part else None, options.force, files, plans)
+        tasks, unlisted = tasks + more, unlisted + failed
+    if "sim-go" in stages and (options.keep_going or not failed):
         if "go" not in stages:
             tasks.append(Task("sim-go", "sim-go-vet", "go vet -tags sim ./...", slots=3))
-        more, failed = go_tasks("sim-go", simulated_packages(), ["-tags=sim"], (lambda *some: narrowed(*some, SIMULATED)) if part else None, options.force, files, plans)
-        tasks += more
-    if failed:
-        finish(failed, failed)
+        more, failed = go_tasks("sim-go", list(filter(concerned, simulated_packages())), ["-tags=sim"], (lambda *some: narrowed(*some, SIMULATED)) if part else None, options.force, files, plans)
+        tasks, unlisted = tasks + more, unlisted + failed
+    if unlisted:
+        finish(unlisted, unlisted)
     if "vulnerabilities" in stages:
         tasks.append(Task("vulnerabilities", "vulnerabilities", "go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./..."))
     first = len(later) + ("go" in stages)  # The slow ones start early, behind the first look at the Go code.
@@ -565,6 +650,10 @@ def main():
     for task in tasks:
         finish([task], run([task], starts, passes))
     del turn
+    report()
+    if broken:
+        say(f"\n{len(broken)} failed after {(time.time() - began) / 60:.1f} min.")
+        sys.exit(1)
     say(f"All {mode} checks passed in {(time.time() - began) / 60:.1f} min." if stages else "Nothing to run: these files already passed.")
     try:
         night = json.loads((LOGS / "nightly.json").read_text())
