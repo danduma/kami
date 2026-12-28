@@ -612,13 +612,12 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		}
 	}()
 	defer func() { cancel(); <-collected }()
-	var self *selfDesk // nil in a simulation
-	if sim == nil {
-		folders := cliagents.Folders{Root: root}
-		if self, err = openSelf(selfOptions{Folder: filepath.Dir(folders.Changes()), Keeper: selfchange.NewKeeper(filepath.Join(dshHome, "keeper")), Tools: selfchange.NewToolchain(folders.ChangeTools()),
-			Approvals: desk, Native: native, Chats: fixedChats, Topics: topicService, Agents: cliAgents.Load, Cuts: forgotten.Cuts, Resting: safe.resting, Team: business}); err != nil {
-			return err
-		}
+	// Without a recovery service, as in a simulation, it says what is missing.
+	folders := cliagents.Folders{Root: root}
+	self, err := openSelf(selfOptions{Folder: filepath.Dir(folders.Changes()), Keeper: selfchange.NewKeeper(filepath.Join(dshHome, "keeper")), Tools: selfchange.NewToolchain(folders.ChangeTools()),
+		Approvals: desk, Native: native, Chats: fixedChats, Topics: topicService, Agents: cliAgents.Load, Cuts: forgotten.Cuts, Resting: safe.resting, Team: business})
+	if err != nil {
+		return err
 	}
 	forget := &forgetting{root: root, folder: accountMemory, chats: forgotten, native: native, topics: topicService, claim: claims.Acquire, invalidated: conversations.invalidate,
 		pages: pages, background: backgroundRef.Load,
