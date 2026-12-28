@@ -1,4 +1,5 @@
 import React from 'react'
+import { ease, moves, useNumbers } from './motion.jsx'
 const { useEffect, useRef, useState } = React
 const height = 200, top = 12, bottom = 26
 
@@ -27,6 +28,10 @@ const plain = value => new Intl.NumberFormat(window.kami?.environment?.language)
 const lastOf = (row, format) => { const value = row.values.findLast(Number.isFinite); return value === undefined ? '' : format(value) }
 
 function Chart({ label, labels, series, format = plain, zero, legend, draw }) {
+  // Lengths and lines move to new numbers. The scale, the tip and the table have the real ones at once.
+  const values = series.flatMap(row => row.values), moving = useNumbers(values, zero && values.map(() => 0))
+  let first = 0
+  const drawn = series.map(row => { const part = moving.slice(first, first + row.values.length); first += row.values.length; return part })
   const [box, width] = useWidth(), [at, setAt] = useState()
   const { ticks, y } = scale(series.flatMap(row => row.values), zero)
   const left = Math.max(...ticks.map(tick => format(tick).length)) * 7 + 10
@@ -50,7 +55,7 @@ function Chart({ label, labels, series, format = plain, zero, legend, draw }) {
         {width > 0 && <>
           {ticks.map(tick => <g key={tick}><line className="k-chart-grid" x1={left} x2={width} y1={y(tick)} y2={y(tick)} /><text x={left - 8} y={y(tick) + 4} textAnchor="end">{format(tick)}</text></g>)}
           {labels.map((text, n) => n % every === 0 && <text key={n} x={x(n)} y={height - 6} textAnchor="middle">{text}</text>)}
-          {draw({ x, y, slot, at: shown, base: y(Math.max(0, ticks[0])) })}
+          {draw({ drawn, x, y, slot, at: shown, base: y(Math.max(0, ticks[0])) })}
         </>}
       </svg>
       {shown !== undefined && <div className="k-tip" style={x(shown) > width / 2 ? { right: width - x(shown) + 10 } : { left: x(shown) + 10 }}>
@@ -64,6 +69,16 @@ function Chart({ label, labels, series, format = plain, zero, legend, draw }) {
     </table>
   </figure>
 }
+/** A line that is drawn from its beginning when it is new. */
+function Line(props) {
+  const line = useRef(null)
+  useEffect(() => {
+    if (!moves()) return
+    const length = line.current.getTotalLength()
+    if (length) line.current.animate([{ strokeDasharray: length, strokeDashoffset: length }, { strokeDasharray: length, strokeDashoffset: 0 }], { duration: 700, easing: ease })
+  }, [])
+  return <path ref={line} {...props} />
+}
 // Lines beside each other need colours that stay apart, whatever the app's accent is.
 const color = n => 'var(--kami-series-' + (n + 1) + ')'
 
@@ -72,26 +87,26 @@ function bar(x, width, from, to) {
   return `M${x} ${from}V${to + way * round}Q${x} ${to} ${x + round} ${to}H${x + width - round}Q${x + width} ${to} ${x + width} ${to + way * round}V${from}Z`
 }
 export function BarChart({ label, data, format }) {
-  return <Chart label={label} labels={data.map(row => row.label)} series={[{ values: data.map(row => row.value) }]} format={format} zero draw={({ x, y, slot, at, base }) => {
+  return <Chart label={label} labels={data.map(row => row.label)} series={[{ values: data.map(row => row.value) }]} format={format} zero draw={({ drawn: [values], x, y, slot, at, base }) => {
     const width = Math.max(1, Math.min(28, slot - 2))
-    return data.map((row, n) => Number.isFinite(row.value) && row.value !== 0 && <path key={n} d={bar(x(n) - width / 2, width, base, y(row.value))} fill="var(--kami-accent)" opacity={at === undefined || at === n ? 1 : .45} />)
+    return data.map((row, n) => Number.isFinite(values[n]) && values[n] !== 0 && <path key={n} className="k-bar" d={bar(x(n) - width / 2, width, base, y(values[n]))} fill="var(--kami-accent)" opacity={at === undefined || at === n ? 1 : .45} />)
   }} />
 }
 export function LineChart({ label, labels, series, format }) {
   // More lines than this cannot be told apart. Group the rest, or use several charts.
   if (series.length > 4) throw Error('LineChart shows at most 4 series')
-  return <Chart label={label} labels={labels} series={series} format={format} legend={series.length > 1} draw={({ x, y, at }) => <>
+  return <Chart label={label} labels={labels} series={series} format={format} legend={series.length > 1} draw={({ drawn, x, y, at }) => <>
     {at !== undefined && <line x1={x(at)} x2={x(at)} y1={top} y2={height - bottom} stroke="var(--kami-muted)" />}
     {series.map((row, n) => {
       const ink = series.length > 1 ? color(n) : 'var(--kami-accent)'
       let pen = 'M'
-      const path = row.values.slice(0, labels.length).map((value, m) => {
+      const path = drawn[n].slice(0, labels.length).map((value, m) => {
         if (!Number.isFinite(value)) { pen = 'M'; return '' }
         const part = pen + x(m) + ' ' + y(value); pen = 'L'; return part
       }).join('')
       const dot = at ?? row.values.slice(0, labels.length).findLastIndex(Number.isFinite)
-      return <g key={n}><path d={path} fill="none" stroke={ink} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-        {Number.isFinite(row.values[dot]) && <circle cx={x(dot)} cy={y(row.values[dot])} r={4} fill={ink} stroke="var(--kami-canvas)" strokeWidth={2} />}</g>
+      return <g key={n}><Line d={path} fill="none" stroke={ink} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        {Number.isFinite(drawn[n][dot]) && <circle className="k-dot" cx={x(dot)} cy={y(drawn[n][dot])} r={4} fill={ink} stroke="var(--kami-canvas)" strokeWidth={2} />}</g>
     })}
   </>} />
 }

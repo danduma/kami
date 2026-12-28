@@ -109,7 +109,7 @@ async function look(html, name, widget) {
   await send('Page.navigate', { url: address }, page)
   await opened
 
-  const environment = { dark: theme === 'dark', colors: colours[theme], safeArea: { top: 0, right: 0, bottom: 0, left: 0 }, textScale: 1, language: 'en', reducedMotion: false }
+  const environment = { dark: theme === 'dark', colors: colours[theme], safeArea: { top: 0, right: 0, bottom: 0, left: 0 }, textScale: 1, language: 'en', reducedMotion: true }
   const document = mediaDocument(html, { baseURL: new URL(`v1/apps/${process.env.KAMI_APP}/assets/`, address).href, query: 'access=-', build: 'new', preview: false }, environment, widget && { place: 'chat', input: widget.example ?? null })
     // Before any script of the author. Requests that the policy stops are seen nowhere else.
     .replace('<script>', () => `<script>addEventListener('securitypolicyviolation',e=>parent.postMessage({channel:'kami-check',address:e.blockedURI,kind:e.effectiveDirective},'*'));</script><script>`)

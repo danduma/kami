@@ -10,6 +10,7 @@ import { appChat, useWidgetProblem, WidgetContext, WidgetHeights, widgetSize, ty
 import { appIcon } from '../appIcons'
 import { widgetHeightStore } from '../appStorage'
 import { useLocale } from '../locale'
+import { LiveContext } from '../motion'
 import { Hint, IconButton, ink, line, muted, s } from '../ui'
 import { useVideoVisibility } from '../VideoViewport'
 import { KeepSwipeContext } from '../WorkspaceGestures'
@@ -44,6 +45,9 @@ export function AppWidget({ app: id, input, chat, place, flush = false, onSaving
   const { near } = useVideoVisibility(root)
   // What the owner writes stays: a new build waits until the field is left and all is saved.
   const busy = Boolean(state.focus || state.saving)
+  // Its page comes in with a little motion while the widget is new in the chat, and is simply there when it starts again.
+  const [arrived] = useState(useContext(LiveContext)), opened = useRef(false)
+  useEffect(() => { if (state.ready) opened.current = true }, [state.ready])
   const live = useLiveWidget(shell, near || busy) && !deleted
 
   const from = { chat: chat ?? host.chat, input }
@@ -74,7 +78,7 @@ export function AppWidget({ app: id, input, chat, place, flush = false, onSaving
     </View>
     {deleted ? <View style={styles.note}><Hint>{shellText(language, 'deleted')}</Hint></View>
       : <View ref={page} collapsable={false} onTouchStart={keepSwipe} style={{ minHeight: stopped ? 0 : height }}>
-        {live && <CachedDocument id={id} title={title} held={busy} paused={!near} shell={shell} place="chat" height={height} input={input} onStopped={setStopped} />}
+        {live && <CachedDocument id={id} title={title} held={busy} paused={!near} shell={shell} place="chat" height={height} input={input} fresh={arrived && !opened.current} onStopped={setStopped} />}
       </View>}
     {cut && !deleted && <Pressable accessibilityRole="button" onPress={shell.expand} style={({ pressed }) => [styles.all, pressed && s.pressed]}><Text style={styles.allText}>{shellText(language, 'showAll')}</Text></Pressable>}
   </View>

@@ -18,11 +18,11 @@ export function useLocalBuild(id: string) {
 }
 
 /** An app from its build on this phone, which is downloaded first where it is missing. */
-export function CachedDocument({ id, title, held, paused, shell, place = 'page', height, input, onStopped }: {
+export function CachedDocument({ id, title, held, paused, shell, place = 'page', height, input, fresh, onStopped }: {
   id: string; title: string; paused: boolean; shell: AppShell
   /** It keeps its build. Without this it takes the newest at once. */
   held: boolean
-  place?: AppStart['place']; height?: number; input?: unknown; onStopped?: (reason?: string) => void
+  place?: AppStart['place']; height?: number; input?: unknown; fresh?: boolean; onStopped?: (reason?: string) => void
 }) {
   const cache = useAppCache() as MobileAppCache, inChat = place === 'chat'
   const entry = useCachedApp(id), local = useLocalBuild(id), { t, language } = useLocale()
@@ -38,7 +38,7 @@ export function CachedDocument({ id, title, held, paused, shell, place = 'page',
   return <View style={!inChat && { flex: 1 }}>
     {local.progress && <Hint>{appBuildText(language, 'downloading') + ' ' + Math.min(100, Math.round(local.progress.loaded * 100 / Math.max(1, local.progress.total))) + '%'}</Hint>}
     {local.ready && !inChat && <Button label={changeText(language, 'ready')} onPress={() => void cache.builds.activate(id).catch(() => {})} />}
-    {local.folder && entry.view?.html ? <AppDocument key={id + ':' + local.build} id={id} title={title} build={local.build} folder={local.folder} paused={paused} html={entry.view.html} request={request} look={entry.view.presentation} shell={shell} place={place} height={height} input={input} onStopped={onStopped} />
+    {local.folder && entry.view?.html ? <AppDocument key={id + ':' + local.build} id={id} title={title} build={local.build} folder={local.folder} paused={paused} html={entry.view.html} request={request} look={entry.view.presentation} shell={shell} place={place} height={height} input={input} fresh={fresh} onStopped={onStopped} />
       : (!inChat || !local.progress) && <View style={inChat && { minHeight: height }}><Hint error={failed}>{t(failed ? 'Could not open app.' : 'Loading…')}</Hint>{failed && <Button label={t('Retry')} onPress={() => void cache.visit(id).catch(() => {})} />}</View>}
   </View>
 }

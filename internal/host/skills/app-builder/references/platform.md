@@ -75,13 +75,22 @@ Conversation uploads remain conversation attachments. They do not automatically 
 
 ## Look and controls
 
-`@kami/apps/ui` has React controls that match Kami in light and dark, on phone, web and desktop. Use them unless the app is a game or the user wants a look of its own: Page, Section, List, Row, Button, Buttons, Field, Select, Toggle, Tabs, Sheet, Stats, Stat, Empty, Loading, Problem, BarChart and LineChart. The types describe their properties.
+`@kami/apps/ui` has React controls that match Kami in light and dark, on phone, web and desktop. Use them unless the app is a game or the user wants a look of its own: Page, Section, List, Row, Button, Buttons, Field, Select, Toggle, Tabs, Tick, Sheet, Stats, Stat, Count, Empty, Loading, Problem, BarChart and LineChart. The types describe their properties.
 
 ```tsx
 import {app} from '@kami/apps'
 import {Page, List, Row, Button} from '@kami/apps/ui'
 <Page title="Trips"><List>{trips.map(t => <Row key={t.id} title={t.value.name} onPress={() => open(t)} />)}</List></Page>
 ```
+
+These controls move by themselves: a page comes in, rows glide when the list changes, numbers count, charts grow, a tick draws itself. To get this:
+
+- Give each Row its record's ID as `key`, never its position. Only then can Kami see which row is new, gone or moved.
+- Give Stat a number and `format`, not a finished text: `<Stat label="Left" value={left} format={v => money.format(v)} />`. Elsewhere, `<Count value={n} format={...} />` counts too.
+- Use Tick for things to check off, as `before` of a Row: `<Row key={t.id} title={t.value.name} before={<Tick label={t.value.name} checked={t.value.done} onChange={done => tasks.patch(t.id, {done})} />} />`.
+- Change what is shown at once when the user acts, then save. A row that waits for the save feels slow.
+
+Motion of your own is welcome where it explains something or rewards the user, such as a card that turns over or a finished goal. Keep it short, 150 to 350 ms with `var(--kami-ease)`, move only `transform` and `opacity`, and let nothing move for ever. Never animate heights: in a chat the card follows the height of the page. Leave it out under `prefers-reduced-motion`, and in a canvas when `app.environment.reducedMotion` is true. Let things come in only under `html[data-kami-opens]`, because Kami starts an old widget in a chat again without it.
 
 Page keeps clear of the safe areas. An app with its own look uses the same values: `--kami-canvas`, `surface`, `raised`, `ink`, `muted`, `line`, `accent`, `accent-soft`, `button`, `button-text`, `danger`, `danger-soft`, `--kami-safe-top/right/bottom/left`, and `color-scheme: var(--kami-scheme)`. `<html>` has `data-kami-theme="light|dark"`. They change while the app is open. An app that sets no colours is shown on white. `app.environment` and `app.watchEnvironment(listener)` give the same with language, text size and reduced motion, for a canvas or 3D scene.
 

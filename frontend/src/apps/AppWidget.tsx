@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Maximize2 } from 'lucide-react'
+import { MotionContext } from '../chat/Grow'
 import { useLocale } from '../locale'
 import { platform } from '../platform'
 import { AppDocument } from './AppDocument'
@@ -67,6 +68,9 @@ export function AppWidget({ app: id, input, chat, place, flush = false, onSaving
   const { view, generation } = shown.current, named = useRef('')
   if (view) named.current = view.app.title // A deleted app keeps its name here.
   const title = named.current || t('App')
+  // Its page comes in with a little motion while the widget is new in the chat, and is simply there when it starts again.
+  const [arrived] = useState(useContext(MotionContext).live), opened = useRef(false)
+  useEffect(() => { if (state.ready) opened.current = true }, [state.ready])
   const live = useLiveWidget(shell, near && host.active || busy) && !deleted
 
   const from = { chat: chat ?? host.chat, input }
@@ -91,7 +95,7 @@ export function AppWidget({ app: id, input, chat, place, flush = false, onSaving
     {deleted || problem?.message === 'app_unavailable' ? <div className="app-widget-note">{shellText(language, deleted ? 'deleted' : 'unavailable')}
       {!deleted && <button type="button" onClick={() => void cache.refresh(id).catch(() => {})}>{shellText(language, 'retry')}</button>}</div>
       : <div className="app-widget-page" style={{ '--app-height': height + 'px' } as CSSProperties}>
-        {live && view?.html && <AppDocument key={generation} id={id} title={title} build={view.app.build} html={view.html} request={request} look={view.presentation} shell={shell} place="chat" input={input} />}
+        {live && view?.html && <AppDocument key={generation} id={id} title={title} build={view.app.build} html={view.html} request={request} look={view.presentation} shell={shell} place="chat" input={input} fresh={arrived && !opened.current} />}
       </div>}
     {cut && !deleted && <button type="button" className="app-widget-all" onClick={shell.expand}>{shellText(language, 'showAll')}</button>}
   </section>

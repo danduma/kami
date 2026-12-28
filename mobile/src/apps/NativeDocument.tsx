@@ -15,7 +15,7 @@ import { nativeStartScript } from './nativeBridge'
 import { appBuildText } from './strings'
 import { useAppRecords } from './useAppRecords'
 
-export function NativeDocument({ id, title, build, folder, html, request, paused, look, shell, place = 'page', height, input, onStopped }: { place?: PageStart['place']; /** In a chat the page has no height of its own. */ height?: number; /** What the app was opened with. A new value reaches the page as it runs. */ input?: unknown; /** Why the page does not run, or nothing when it does again. */ onStopped?: (reason?: string) => void; id: string; title: string; build: string; folder: string; html: string; request: AppRequest; paused: boolean; look?: AppLook; shell: AppShell }) {
+export function NativeDocument({ id, title, build, folder, html, request, paused, look, shell, place = 'page', height, input, fresh, onStopped }: { /** Its widget is new in the chat. */ fresh?: boolean; place?: PageStart['place']; /** In a chat the page has no height of its own. */ height?: number; /** What the app was opened with. A new value reaches the page as it runs. */ input?: unknown; /** Why the page does not run, or nothing when it does again. */ onStopped?: (reason?: string) => void; id: string; title: string; build: string; folder: string; html: string; request: AppRequest; paused: boolean; look?: AppLook; shell: AppShell }) {
   const view = useRef<AppViewHandle>(null), current = useRef<AppStart>({ appId: id, start: 0 })
   const replies = useRef<{ page: AppStart; text: string }[]>([])
   const [background, setBackground] = useState(AppState.currentState !== 'active')
@@ -24,7 +24,8 @@ export function NativeDocument({ id, title, build, folder, html, request, paused
   const { t, language } = useLocale(), cache = useAppCache()
   const environment = usePhoneEnvironment(look)
   const given = JSON.stringify(input ?? null), inChat = place === 'chat'
-  const startScript = useMemo(() => nativeStartScript(html, environment, { place, input: JSON.parse(given) }), [html, environment, place, given])
+  const [first] = useState(fresh)
+  const startScript = useMemo(() => nativeStartScript(html, environment, { place, fresh: first, input: JSON.parse(given) }), [html, environment, place, given])
   const asleep = paused || background
   const matches = (page: AppStart) => page.appId === id && current.current.appId === page.appId && current.current.start === page.start
   const tell = async (page: AppStart, text: string) => {

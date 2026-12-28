@@ -13,9 +13,9 @@ import { mediaLabelKeys } from './documentMedia'
 import type { MediaProgress } from './media'
 
 // Full pages and chat previews use the same runtime and resource mapping.
-export function AppDocument({ id, title, build = '', html, request, readOnly = false, look, shell, place = 'page', input }: {
+export function AppDocument({ id, title, build = '', html, request, readOnly = false, look, shell, place = 'page', input, fresh }: {
   id: string; title: string; build?: string; html: string; request: AppRequest; readOnly?: boolean; look?: AppLook; shell?: AppShell
-  place?: AppStart['place']; input?: unknown
+  place?: AppStart['place']; input?: unknown; fresh?: boolean
 }) {
   const cache = useAppCache(), media = cache.media
   const { language } = useLocale(), copy = recordStatusCopy(language)
@@ -31,7 +31,7 @@ export function AppDocument({ id, title, build = '', html, request, readOnly = f
   const given = useRef(input), inputText = JSON.stringify(input ?? null)
   given.current = input
   // The page starts with today's surroundings and input, and hears of later ones. A new theme must not restart it.
-  const doc = useMemo(() => frameDocument(html, media ? { baseURL: media.baseURL(id), query: media.query, build, preview: readOnly, labels: JSON.parse(labels) } : undefined, latest.current, { place, input: given.current }), [html, media, id, build, readOnly, labels, place, run])
+  const doc = useMemo(() => frameDocument(html, media ? { baseURL: media.baseURL(id), query: media.query, build, preview: readOnly, labels: JSON.parse(labels) } : undefined, latest.current, { place, fresh, input: given.current }), [html, media, id, build, readOnly, labels, place, run])
   useEffect(() => () => { doc.dispose(); transfers.current.forEach(controller => controller.abort()); transfers.current.clear() }, [doc])
   useEffect(() => {
     if (readOnly) return

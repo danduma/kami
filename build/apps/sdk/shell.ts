@@ -14,7 +14,11 @@ export type AppEnvironment = {
 }
 
 /** Where the page is shown and what it was given there. */
-export type AppStart = { place: 'page' | 'chat'; input?: unknown }
+export type AppStart = {
+  place: 'page' | 'chat'; input?: unknown
+  /** A widget that has just come into the chat, and not one that is started again in an old message. */
+  fresh?: boolean
+}
 
 const value = (raw: unknown) => JSON.stringify(raw).replace(/</g, '\\u003c')
 export const environmentScript = (environment: AppEnvironment, start: AppStart = { place: 'page' }) =>
@@ -48,6 +52,10 @@ function apply(){
   +'@media (pointer:coarse){:where(input,select,textarea){font-size:max(16px,1em)}}';
  root.dataset.kamiTheme=e.dark?'dark':'light';
  root.dataset.kamiPlace=inChat?'chat':'page';
+ // Read by the shared controls. A picture of an app, and one for an owner who wants no motion, has none.
+ const calm=e.reducedMotion||root.hasAttribute('inert');
+ if(calm)root.dataset.kamiStill='';else delete root.dataset.kamiStill;
+ if((inChat?start.fresh:true)&&!calm)root.dataset.kamiOpens='';else delete root.dataset.kamiOpens;
  if(!sheet.isConnected)(document.head||root).append(sheet);
  return true;
 }

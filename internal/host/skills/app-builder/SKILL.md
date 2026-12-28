@@ -13,7 +13,7 @@ Prioritize the phone experience with one interface across clients. Design refere
 
 For an existing App, inspect its metadata and query its records, then use its independent projectPath. Each App has one chat of its own, which works in that folder and follows its `AGENTS.md`. Keep what the owner wants to hold for this App from now on in its `AGENTS.md`. Keep requested edits bounded and preserve its established visual style, business data and user content. export_app writes one ZIP with the source, records and uploads. For a new App, create it with a meaningful title and suitable business type. Use the returned stable ID and projectPath. Keep the project there; its organization is your choice. All projects share the parent apps/node_modules; local dependencies can override it.
 
-Build the interface from the shared controls in `@kami/apps/ui`, which match Kami in light and dark, unless the user wants a look of its own or it is a game. Use `app.ui` for the title bar, back, questions and outside links.
+Build the interface from the shared controls in `@kami/apps/ui`, which match Kami in light and dark, unless the user wants a look of its own or it is a game. Use `app.ui` for the title bar, back, questions and outside links. The controls already move in a calm way; the platform reference says what they need for that, and how to add a small moment of your own.
 
 An App can also be used inside a chat, as a widget. Give it one when a small part of it is worth having in a conversation: a choice, a form, today's list, a chart, a timer, a small game. Leave it out for an App that needs the whole screen; its card is then a picture that opens it. The section on widgets in the platform reference says how.
 
