@@ -139,6 +139,12 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	var channelRef atomic.Pointer[channelHosts]
 	ownSession := func(id string) bool { return ownsSession(metadata, channelRef.Load(), id) }
 	builder.HomeEnvironment = func(id string) []string { return homes.environment(ownSession(id)) }
+	if sim == nil {
+		builder.BrowserProfiles = homes.browserProfiles()
+		if err := executor.ReleaseBrowserProfiles(builder.BrowserProfiles); err != nil {
+			slog.Warn("release the browser profiles of the last container", "error", err)
+		}
+	}
 	search := &hostWebSearch{defaultFactory: newSearchProvider}
 	imageGeneration := &hostImageGeneration{}
 	dshHome := filepath.Join(root, skills.UserDSHHomeDir)
@@ -435,7 +441,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	chatDeleted := native.SessionDeleted
 	native.SessionDeleted = func(id string) error {
 		shells.deleted(id)
-		return errors.Join(executor.RemoveChatBrowser(context.Background(), id, homes.owner.environment), chatDeleted(id), cliAgents.Load().chatDeleted(id), conversations.chatDeleted(id), conversations.questions.Withdraw(id, true), reads.deleted(id), connectorService.ForgetPosts(id))
+		return errors.Join(executor.RemoveChatBrowser(context.Background(), homes.browserProfiles(), id, homes.owner.environment), chatDeleted(id), cliAgents.Load().chatDeleted(id), conversations.chatDeleted(id), conversations.questions.Withdraw(id, true), reads.deleted(id), connectorService.ForgetPosts(id))
 	}
 	var titles journalCache[string]
 	var topicService *topics.Service

@@ -212,6 +212,11 @@ func (h *persistentHomes) adopt() error {
 	return err
 }
 
+// browserProfiles is the folder in the owner's home with the sign-ins of the chats' browsers.
+func (h *persistentHomes) browserProfiles() string {
+	return filepath.Join(h.owner.directory, ".local", "share", "kami", "browsers")
+}
+
 // environment returns the variables of a session's home.
 func (h *persistentHomes) environment(owner bool) []string {
 	if owner {

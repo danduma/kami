@@ -17,6 +17,9 @@ import (
 
 const defaultBrowserRoot = "/tmp/agent-browser"
 
+// browserProfiles is what a session's browser folder calls the folder with its profiles.
+const browserProfiles = "profiles"
+
 // The browser opens as wide as a phone, so that its picture can be read in a chat.
 // An agent makes it wider with `agent-browser set viewport`.
 const browserWindow = "AGENT_BROWSER_ARGS=--window-size=500,1000"
@@ -29,6 +32,34 @@ func browserEnvironment(root, sessionID string) ([]string, error) {
 		return nil, err
 	}
 	return []string{"AGENT_BROWSER_SOCKET_DIR=" + directory, "AGENT_BROWSER_CONTENT_BOUNDARIES=1", "AGENT_BROWSER_MAX_OUTPUT=20000", browserWindow}, nil
+}
+
+// keepBrowserProfiles leads the profiles of a chat to a folder that outlives the container,
+// because they hold the owner's sign-ins. The sockets stay where their path is short. An
+// existing folder is left alone: a browser may be using it.
+func keepBrowserProfiles(root, profiles, sessionID string) error {
+	kept := browserPath(profiles, sessionID)
+	if err := os.MkdirAll(kept, 0700); err != nil {
+		return err
+	}
+	link := filepath.Join(browserPath(root, sessionID), browserProfiles)
+	if err := os.Symlink(kept, link); err != nil && !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	return nil
+}
+
+// ReleaseBrowserProfiles removes the locks that Chrome left in the kept profiles. They name
+// the container that it ran in, and Chrome refuses a profile that another computer locked.
+// It is for the start of the Host, when no browser runs.
+func ReleaseBrowserProfiles(profiles string) error {
+	locks, err := filepath.Glob(filepath.Join(profiles, "*", "*", "Singleton*"))
+	for _, lock := range locks {
+		if gone := os.Remove(lock); !errors.Is(gone, os.ErrNotExist) {
+			err = errors.Join(err, gone)
+		}
+	}
+	return err
 }
 
 // TaskBrowser gives a task that works for a chat a browser of its own, which the chat
@@ -51,15 +82,12 @@ func RemoveTaskBrowser(task string) error {
 // RemoveChatBrowser closes the browsers of a chat, so that Chrome does not write into the
 // folder again, and deletes it with the sign-ins that it keeps. It is for a chat that was
 // deleted. environment has the PATH with agent-browser, which may be missing.
-func RemoveChatBrowser(ctx context.Context, chat string, environment []string) error {
-	return removeChatBrowser(ctx, defaultBrowserRoot, chat, environment)
+func RemoveChatBrowser(ctx context.Context, profiles, chat string, environment []string) error {
+	return removeChatBrowser(ctx, defaultBrowserRoot, profiles, chat, environment)
 }
 
-func removeChatBrowser(ctx context.Context, root, chat string, environment []string) error {
+func removeChatBrowser(ctx context.Context, root, profiles, chat string, environment []string) error {
 	directory := browserPath(root, chat)
-	if _, err := os.Stat(directory); errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
 	if running, _ := filepath.Glob(filepath.Join(directory, "*.pid")); len(running) > 0 {
 		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
@@ -71,7 +99,8 @@ func removeChatBrowser(ctx context.Context, root, chat string, environment []str
 			slog.Warn("close the browsers of a deleted chat", "error", err, "output", string(out))
 		}
 	}
-	return os.RemoveAll(directory)
+	// The profiles can be there without the folder, which a new container does not have.
+	return errors.Join(os.RemoveAll(directory), os.RemoveAll(browserPath(profiles, chat)))
 }
 
 // The browser plugin writes such a file while the owner uses a browser, and touches it as

@@ -41,6 +41,9 @@ type Builder struct {
 	// BrowserRoot holds the browser sockets of every Session. It is empty in the
 	// image, where only one Host uses the usual place.
 	BrowserRoot string
+	// BrowserProfiles keeps the browser profiles of every Session, with the owner's
+	// sign-ins. If it is empty, they end with the container.
+	BrowserProfiles string
 	// Limit is for every tool that takes a path. With one there is no shell.
 	Limit agentfs.Limit
 }
@@ -86,9 +89,15 @@ func (b Builder) build(ctx context.Context, userID, sessionID, cwd string) (asse
 			return assembly.Resources{}, err
 		}
 	}
-	environment, err := browserEnvironment(cmp.Or(b.BrowserRoot, defaultBrowserRoot), sessionID)
+	browsers := cmp.Or(b.BrowserRoot, defaultBrowserRoot)
+	environment, err := browserEnvironment(browsers, sessionID)
 	if err != nil {
 		return assembly.Resources{}, err
+	}
+	if b.BrowserProfiles != "" {
+		if err := keepBrowserProfiles(browsers, b.BrowserProfiles, sessionID); err != nil {
+			return assembly.Resources{}, err
+		}
 	}
 	jobRegistry, err := jobs.New(context.Background(), jobs.DefaultMaxConcurrent, jobs.DefaultRetainBytes, nil)
 	if err != nil {

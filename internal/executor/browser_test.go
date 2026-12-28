@@ -108,7 +108,7 @@ func TestTheBrowserOfATaskBelongsToItsChat(t *testing.T) {
 }
 
 func TestADeletedChatTakesItsBrowserWithIt(t *testing.T) {
-	root, tools, chat, other := t.TempDir(), t.TempDir(), uuid.NewString(), uuid.NewString()
+	root, profiles, tools, chat, other := t.TempDir(), t.TempDir(), t.TempDir(), uuid.NewString(), uuid.NewString()
 	told := filepath.Join(tools, "told")
 	if err := os.WriteFile(filepath.Join(tools, "agent-browser"), []byte("#!/bin/sh\necho \"$AGENT_BROWSER_SOCKET_DIR $*\" >> "+told+"\n"), 0700); err != nil {
 		t.Fatal(err)
@@ -124,14 +124,14 @@ func TestADeletedChatTakesItsBrowserWithIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 { // A deletion can be repeated.
-		if err := removeChatBrowser(t.Context(), root, chat, path); err != nil {
+		if err := removeChatBrowser(t.Context(), root, profiles, chat, path); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if _, err := os.Stat(directory); !os.IsNotExist(err) {
 		t.Fatal("the folder is still there")
 	}
-	if err := removeChatBrowser(t.Context(), root, other, path); err != nil {
+	if err := removeChatBrowser(t.Context(), root, profiles, other, path); err != nil {
 		t.Fatal(err)
 	}
 	if raw, err := os.ReadFile(told); err != nil || string(raw) != directory+" close --all\n" {
@@ -157,5 +157,54 @@ func TestABrowserIsHeldForTenMinutes(t *testing.T) {
 	}
 	if browserHeld(directory) {
 		t.Fatal("held for ever")
+	}
+}
+
+// A new container has an empty /tmp. The owner must still be signed in.
+func TestTheSignInsOfAChatOutliveTheContainer(t *testing.T) {
+	profiles, chat, other := t.TempDir(), uuid.NewString(), uuid.NewString()
+	start := func(root, id string) string {
+		t.Helper()
+		if _, err := browserEnvironment(root, id); err != nil {
+			t.Fatal(err)
+		}
+		for range 2 { // Every start of the session does this.
+			if err := keepBrowserProfiles(root, profiles, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return filepath.Join(browserPath(root, id), browserProfiles, "default")
+	}
+	before := start(t.TempDir(), chat)
+	if err := os.MkdirAll(before, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(before, "Cookies"), []byte("signed in"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// Chrome's lock is a link to a name that does not exist as a file.
+	if err := os.Symlink("old-container-42", filepath.Join(before, "SingletonLock")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ReleaseBrowserProfiles(profiles); err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	after := start(root, chat)
+	if raw, err := os.ReadFile(filepath.Join(after, "Cookies")); err != nil || string(raw) != "signed in" {
+		t.Fatalf("%q, %v", raw, err)
+	}
+	if _, err := os.Lstat(filepath.Join(after, "SingletonLock")); !os.IsNotExist(err) {
+		t.Fatal("the lock of the old container is still there")
+	}
+	if _, err := os.Stat(filepath.Join(start(root, other), "Cookies")); !os.IsNotExist(err) {
+		t.Fatal("another chat has the sign-in")
+	}
+	// The chat can be deleted before its browser was used in the new container.
+	if err := removeChatBrowser(t.Context(), t.TempDir(), profiles, chat, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(browserPath(profiles, chat)); !os.IsNotExist(err) {
+		t.Fatal("the sign-ins of a deleted chat are still there")
 	}
 }
