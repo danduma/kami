@@ -339,16 +339,20 @@ func TestAWishThatNeedsNoNewProgram(t *testing.T) {
 	}
 }
 
-func TestAScheduledTaskDoesNotChangeKami(t *testing.T) {
+// The owner's button decides on it, as on every other change to Kami.
+func TestAScheduledTaskProposesAChangeOfKami(t *testing.T) {
 	f := newSelfFixture(t)
 	tool := selfTool{desk: f.self, chat: f.main, turn: func() tasks.Approval { return tasks.Approval{Notes: []string{"topics/work/scheduled/news.md"}} }}
-	for _, call := range []string{`{"action":"ask","text":"Bigger letters."}`, `{"action":"propose","title":"A","text":"B"}`} {
-		if _, err := tool.Execute(t.Context(), json.RawMessage(call)); err == nil {
-			t.Fatal("it could: ", call)
-		}
+	if _, err := tool.Execute(t.Context(), json.RawMessage(`{"action":"propose","title":"Bigger letters","text":"The letters get bigger."}`)); err != nil {
+		t.Fatal(err)
 	}
-	if len(f.self.List()) != 0 {
-		t.Fatal("something was recorded")
+	list := f.self.List()
+	if len(list) != 1 || list[0].State != selfchange.Waiting || list[0].Approval == "" {
+		t.Fatalf("it does not wait for the owner: %+v", list)
+	}
+	settle, _ := json.Marshal(map[string]string{"action": "settle", "id": list[0].ID, "text": "Done."})
+	if _, err := tool.Execute(t.Context(), settle); err == nil {
+		t.Fatal("it ended a wish")
 	}
 	if _, err := tool.Execute(t.Context(), json.RawMessage(`{"action":"list"}`)); err != nil {
 		t.Fatal(err)

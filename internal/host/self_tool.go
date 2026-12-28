@@ -45,6 +45,7 @@ const selfToolText = `Change Kami's own program: its server and web interface. L
 ask: the owner wants Kami itself to be different, and this is another chat. It is looked into in the lasting chat. Say so here in one short line, and nothing about the work.
 propose: shows the owner a card with what would be different. Only the owner's own button starts the work, and after it Kami has a coding agent make it, runs the checks and a second look, and shows a second card to install it. Start no agent for it yourself.
 settle: ends a wish that needs no new program, once you have done what it needs.
+In a scheduled task, look at list first, and propose only what is not there yet. What the owner refused stays refused.
 status, list: how far changes are. A change is installed only if its state says installed.`
 
 func (t selfTool) Spec() agent.ToolSpec {
@@ -92,9 +93,10 @@ func (t selfTool) Execute(ctx context.Context, raw json.RawMessage) (string, err
 	if err != nil {
 		return "", err
 	}
-	reads := args.Action == "status" || args.Action == "list"
-	if !reads && t.turn != nil && len(t.turn().Notes) > 0 {
-		return "", errors.New("a scheduled task cannot change Kami; tell the owner what you would change, and they can ask for it")
+	// What a scheduled task proposes waits for the owner's button like everything else. A wish of
+	// the owner's is not its to close.
+	if args.Action == "settle" && t.turn != nil && len(t.turn().Notes) > 0 {
+		return "", errors.New("a scheduled task cannot end a wish of the owner's; say in your report how it was settled")
 	}
 	view, err := t.do(ctx, args)
 	if err != nil {
