@@ -77,7 +77,7 @@ func TestSurfaceResumesMultiplePromptsWithoutOwningClientConnection(t *testing.T
 	for time.Now().Before(deadline) {
 		value, _ := surface.Handle(t.Context(), "list", json.RawMessage(`{}`))
 		entries = value.([]EntryView)
-		if entries[0].AttemptStatus == "authorized" {
+		if entries[0].AttemptStatus == "authorized" && !entries[0].InFlight { // The attempt ends just after it succeeds.
 			break
 		}
 		time.Sleep(time.Millisecond)
