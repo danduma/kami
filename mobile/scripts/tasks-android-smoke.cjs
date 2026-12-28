@@ -68,7 +68,9 @@ async function find(what, also = () => true) {
 }
 /** Another person or agent may have taken the phone. This stops rather than touch their app. */
 const input = (...args) => { assert.match(adb('shell', 'dumpsys', 'activity', 'activities').match(/topResumedActivity=.*/)?.[0] ?? '', /com\.kami\.mobile\.qa\//, 'another app is in front'); adb('shell', 'input', ...args.map(String)) }
-const press = node => { const [left, top, right, bottom] = rect(node); input('tap', (left + right) >> 1, (top + bottom) >> 1) }
+/** What is scrolled away is listed too, with an empty place. */
+const inView = node => { const [left, top, right, bottom] = rect(node); return right > left && bottom > top }
+const press = node => { assert.ok(inView(node), 'not in view: ' + (node.text || node['content-desc'])); const [left, top, right, bottom] = rect(node); input('tap', (left + right) >> 1, (top + bottom) >> 1) }
 
 /** Starts the app again in one theme. */
 async function open(theme) {
@@ -81,12 +83,12 @@ async function run() {
   const host = fork(__filename, [], { silent: true, env: { ...process.env, TASKS_FIXTURE: '1' } }); host.stderr.pipe(process.stderr)
   const origin = await new Promise((resolve, reject) => { createInterface({ input: host.stdout }).once('line', resolve); host.once('exit', () => reject(Error('The test Host did not start.'))) })
   const port = 'tcp:' + new URL(origin).port, motion = 'transition_animation_scale', moving = adb('shell', 'settings', 'get', 'global', motion).trim(), passed = text => console.log('✓ ' + text)
-  const saved = async id => (await (await fetch(origin + '/test/tasks')).json()).find(task => task.record.id === id)
+  const saved = async id => (await (await fetch(origin + '/test/tasks', { headers: { connection: 'close' } })).json()).find(task => task.record.id === id)
   const becomes = async (id, right) => { for (const end = Date.now() + 10_000; Date.now() < end; await wait(200)) if (right(await saved(id))) return; assert.fail(JSON.stringify(await saved(id))) }
   const tap = async (name, also) => { press(await find(name, also)); await wait(500) }, back = async () => { input('keyevent', 'KEYCODE_BACK'); await wait(700) }
   const none = what => assert.equal(named(nodes(), what).length, 0, 'should not be there: ' + what)
   /** Scrolls the sheet up until this is on the screen. */
-  const reach = async (name, also = () => true) => { for (let left = 5; left && !named(nodes(), name).some(also); left--) { input('swipe', 540, 1700, 540, 900, 300); await wait(500) } return find(name, also) }
+  const reach = async (name, right = () => true) => { const also = node => inView(node) && right(node); for (let left = 5; left && !named(nodes(), name).some(also); left--) { input('swipe', 540, 1700, 540, 900, 300); await wait(500) } return find(name, also) }
   try {
     adb('reverse', port, port); adb('shell', 'pm', 'clear', app); adb('logcat', '-c')
     // Kami's picture moves all the time otherwise, and a screen that moves cannot be read.
@@ -106,7 +108,7 @@ async function run() {
     press(await reach('Pause task')); await becomes('mail', task => task.status === 'paused'); press(await reach('Resume task')); await becomes('mail', task => task.status === 'active')
     passed('one that waits for news asks first, pauses and goes on')
     press(await reach('Edit task')); await find('Save changes'); await wait(500); shot('edit'); await tap('Fixed interval'); press(await reach('Save changes')); await becomes('mail', task => task.when === 'schedule')
-    await find('Run now'); press(await reach('Edit task')); await find('Save changes'); await wait(500); await tap('When something new comes in', node => node.clickable === 'true'); press(await reach('Save changes')); await becomes('mail', task => task.when === 'news'); await back()
+    await find('Run now'); await wait(1000); press(await reach('Edit task')); await find('Save changes'); await wait(500); await tap('When something new comes in', node => node.clickable === 'true'); press(await reach('Save changes')); await becomes('mail', task => task.when === 'news'); await back()
     passed('it gets set times, and waits for news again')
     await tap('Monthly costs'); await find(/This task cannot run\. Its note does not say/); await wait(400); shot('problem'); none('Run now'); none('Resume task'); await back()
     passed('one that cannot run says why')
