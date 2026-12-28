@@ -4,7 +4,7 @@ const path = require('node:path')
 const os = require('node:os')
 const { chromium, _electron } = require('playwright')
 const { startFixture } = require('./controller-fixture.cjs')
-const { signIn } = require('./sign-in.cjs')
+const { signIn, openChats } = require('./sign-in.cjs')
 async function run() {
  const root = path.resolve(__dirname, '../..'), native = process.env.APPS_NATIVE_DESKTOP === '1'
  const out = path.join(root, 'test-results/app-media', native ? 'desktop' : 'web')
@@ -102,7 +102,7 @@ async function run() {
   assert.ok(saved.value.image.assetId && saved.value.file.assetId && saved.value.video.assetId)
   assert.ok(!JSON.stringify(saved).includes('base64'))
   checks.push('ordinary files and images both persist as IDs in records')
-  await page.getByRole('button', { name: 'Chats', exact: true }).click()
+  await openChats(page)
   await card.waitFor()
   assert.equal(fixture.records.filter(r => r.path.endsWith('/view')).length, 1)
   assert.deepEqual(errors, [])

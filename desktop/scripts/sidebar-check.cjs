@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict')
+const { toggleSidebar } = require('./sign-in.cjs')
 async function verifySidebar(page) {
   const separator = page.getByRole('separator', { name: 'Resize chat sidebar', exact: true })
   await separator.waitFor()
@@ -20,8 +21,8 @@ async function verifySidebar(page) {
   assert.equal(after.overflow, false)
   const persisted = after.sidebar
   // Closing and opening keeps the selected width.
-  await page.getByRole('button', { name: 'Chats', exact: true }).click()
-  await page.getByRole('button', { name: 'Chats', exact: true }).click()
+  await toggleSidebar(page)
+  await toggleSidebar(page)
   await separator.waitFor(); await page.waitForTimeout(350)
   assert.ok(Math.abs((await metrics()).sidebar - persisted) < 2)
   await separator.focus(); await separator.press('Home'); await page.waitForTimeout(300)

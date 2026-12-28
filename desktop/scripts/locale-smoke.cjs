@@ -72,7 +72,7 @@ async function run() {
       })
       const page = await app.firstWindow(); watch(page)
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 998))
-      await page.locator('.language-picker select, .navigation-rail').first().waitFor()
+      await page.locator('.language-picker select, #chat-sidebar').first().waitFor()
       return page
     }
     let desktop = await launchDesktop()

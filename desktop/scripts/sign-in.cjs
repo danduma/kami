@@ -11,4 +11,11 @@ async function openSettings(page, icon, name) {
   if (icon) await page.locator('.settings-nav button:has(.lucide-' + icon + ')').click()
   if (name) await page.locator('.settings-pages').getByRole('button', { name, exact: true }).click()
 }
-module.exports = { signIn, openSettings }
+/** Opens or closes the sidebar of the wide screen. */
+async function toggleSidebar(page) { await page.locator('.sidebar-toggle:visible').first().click() }
+/** Goes to the main chat from anywhere, with the sidebar in sight. */
+async function openChats(page) {
+  if (await page.locator('#chat-sidebar').evaluate(item => item.inert)) await toggleSidebar(page)
+  await page.locator('#chat-sidebar .main-chat-avatar').click()
+}
+module.exports = { signIn, openSettings, toggleSidebar, openChats }

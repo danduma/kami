@@ -4,7 +4,7 @@ const path = require('node:path')
 const os = require('node:os')
 const { _electron } = require('playwright')
 const { startFixture } = require('./controller-fixture.cjs')
-const { signIn, openSettings } = require('./sign-in.cjs')
+const { signIn, openSettings, openChats } = require('./sign-in.cjs')
 
 async function run() {
   const fixture = await startFixture()
@@ -60,7 +60,7 @@ async function run() {
     await openSettings(page, 'cpu')
     await page.getByRole('heading', { name: 'Models', exact: true }).waitFor()
     assert.equal(fixture.streamCount, 1, 'navigation does not reconnect SSE')
-    await page.getByRole('button', { name: 'Chats', exact: true }).click()
+    await openChats(page)
     await page.getByRole('button', { name: 'Actions for Project notes', exact: true }).waitFor()
     assert.equal(await page.locator('.chat-row').filter({ hasText: 'Kami' }).getByRole('button').count(), 1, 'main chat has no rename/delete action')
     await require('./sidebar-check.cjs').verifySidebar(page)

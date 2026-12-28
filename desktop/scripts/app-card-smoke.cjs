@@ -5,7 +5,7 @@ const path = require('node:path')
 const os = require('node:os')
 const { chromium, _electron } = require('playwright')
 const { startFixture } = require('./controller-fixture.cjs')
-const { signIn } = require('./sign-in.cjs')
+const { signIn, openChats } = require('./sign-in.cjs')
 
 async function run() {
   const root = path.resolve(__dirname, '../..'), native = process.env.APPS_NATIVE_DESKTOP === '1'
@@ -67,7 +67,7 @@ async function run() {
     await full.getByRole('button', { name: 'Add', exact: true }).click()
     await full.getByRole('checkbox', { name: 'Passport' }).waitFor()
     checks.push('card opens the existing App page without a second view request; full page remains writable')
-    await page.getByRole('button', { name: 'Chats', exact: true }).click()
+    await openChats(page)
     await card.waitFor()
     await frame.getByRole('checkbox', { name: 'Passport', includeHidden: true }).waitFor()
     checks.push('saving in the App updates the same cached chat preview')

@@ -4,7 +4,7 @@ const path = require('node:path')
 const os = require('node:os')
 const { _electron, chromium } = require('playwright')
 const { startFixture } = require('./controller-fixture.cjs')
-const { signIn } = require('./sign-in.cjs')
+const { signIn, openChats } = require('./sign-in.cjs')
 
 async function run() {
   const web = Boolean(process.env.WEB_REFERENCE_DIST)
@@ -39,7 +39,7 @@ async function run() {
     const capture = async name => {
       await page.mouse.move(1400, 100)
       await page.waitForTimeout(150)
-      await (web ? page.locator('body') : page.locator('.desktop-content')).screenshot({ path: path.join(output, `${web ? 'web' : 'desktop'}-${name}.png`), scale: 'css', animations: 'disabled' })
+      await page.locator('body').screenshot({ path: path.join(output, `${web ? 'web' : 'desktop'}-${name}.png`), scale: 'css', animations: 'disabled' })
     }
     await capture('video-inline')
     await card.getByRole('button', { name: 'Play video', exact: true }).first().click()
@@ -63,7 +63,7 @@ async function run() {
     await card.getByRole('button', { name: 'Play video', exact: true }).first().click()
     await page.getByRole('button', { name: 'Plans', exact: true }).click()
     await page.waitForFunction(() => document.querySelector('video').paused)
-    await page.getByRole('button', { name: 'Chats', exact: true }).click()
+    await openChats(page)
     const second = page.locator('.video-delivery').nth(1)
     await second.scrollIntoViewIfNeeded()
     await second.getByRole('button', { name: 'Play video', exact: true }).first().click()

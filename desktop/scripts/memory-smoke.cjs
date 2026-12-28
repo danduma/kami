@@ -56,7 +56,7 @@ async function journey(browser, program, work, width, shots) {
   await context.addInitScript(() => localStorage.setItem('kami.web-account', JSON.stringify({ userId: 'owner', appAccess: 'x' })))
   await context.route(url => url.origin !== origin, route => { problems.push('outside request ' + route.request().url()); return route.abort() })
   // This Host runs without the image, where the coding agents and plugins are. A refused save is part of the journey.
-  const expected = /\/v1\/(agents(\/tasks)?|host\/plugins\/prepare|memory\/notes\?.*)$/
+  const expected = /\/v1\/(agents(\/tasks)?|host\/plugins\/(prepare|streams\/request)|memory\/notes\?.*)$/
   const window = async () => {
     const page = await context.newPage()
     page.setDefaultTimeout(8_000)
@@ -73,7 +73,7 @@ async function journey(browser, program, work, width, shots) {
   const fits = async what => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth || [...document.querySelectorAll('.memory-list, .memory-note, dialog[open]')].some(item => item.scrollWidth > item.clientWidth + 1)), false, what + ' is wider than the screen')
   const list = page.locator('.memory-list'), pane = page.locator('.memory-note'), row = title => list.locator('.memory-row').filter({ has: page.locator('strong', { hasText: new RegExp('^' + title + '$') }) })
   const editor = where => where.locator('.memory-fields textarea')
-  const memory = () => openSettings(page, 'brain'), plans = () => page.locator('.navigation-rail').getByRole('button', { name: 'Plans', exact: true }).click()
+  const memory = () => openSettings(page, 'brain'), plans = () => button('Plans').locator('visible=true').first().click()
   try {
     await page.goto(origin); await button('Skip').click()
     await memory(); await row('Anna').waitFor()

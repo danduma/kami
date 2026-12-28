@@ -56,10 +56,13 @@
   .row-dot.waiting { background: var(--waiting); }
   .row-time { flex: none; font-size: 11px; color: var(--quiet); font-variant-numeric: tabular-nums; }
   .row-working { flex: none; color: var(--accent); }
-  /* The buttons of a row take the place of what it says on the right. */
-  .sidebar .row-actions { display: none; width: 24px !important; height: 24px !important; margin-right: 2px; }
-  .sidebar .chat-row:hover .row-actions, .sidebar .chat-row:focus-within .row-actions { display: inline-flex; }
-  .sidebar .chat-row:hover:has(.row-actions) .row-time, .sidebar .chat-row:focus-within:has(.row-actions) .row-time { display: none; }
+  /* The button of a row takes the place of what the row says on the right, once the pointer or the keyboard is there. */
+  .sidebar .chat-row { position: relative; }
+  .sidebar .row-actions { position: absolute; right: 2px; top: 2px; width: 24px !important; height: 24px !important; margin: 0; }
+  .sidebar .chat-row:is(:hover, :focus-within):has(.row-actions) .chat-link { padding-right: 28px; }
+  .sidebar .chat-row:is(:hover, :focus-within):has(.row-actions) :is(.row-time, .row-dot) { display: none; }
+  .sidebar .row-actions:has(~ .row-actions) { right: 26px; } .sidebar .chat-row:is(:hover, :focus-within):has(.row-actions ~ .row-actions) .chat-link { padding-right: 52px; }
+  @media (hover: none) { .sidebar .row-actions, .section-heading .icon-button { opacity: 1; } .sidebar .chat-row:has(.row-actions) .chat-link { padding-right: 28px; } .sidebar .chat-row:has(.row-actions) .row-time { display: none; } }
   .sidebar-feedback { margin: 0; padding: 4px 8px; }
   .sidebar-foot { flex: none; padding: 6px 8px; border-top: 1px solid var(--line); }
   .account-row { display: flex; align-items: center; gap: 4px; }

@@ -4,7 +4,7 @@ const os = require('node:os')
 const assert = require('node:assert/strict')
 const { chromium, _electron } = require('playwright')
 const { startFixture } = require('./controller-fixture.cjs')
-const { signIn, openSettings } = require('./sign-in.cjs')
+const { signIn, openSettings, openChats } = require('./sign-in.cjs')
 
 async function run() {
   if (!process.env.WEB_REFERENCE_DIST) throw new Error('Set WEB_REFERENCE_DIST to an independently built Web dist directory.')
@@ -33,7 +33,7 @@ async function run() {
         await page.mouse.move(1400, 940)
         await page.evaluate(() => document.activeElement?.blur())
         await page.waitForTimeout(400)
-        await (name === 'desktop' ? page.locator('.desktop-content') : page.locator('body')).screenshot({ path: path.join(output, name + '-' + state + '.png'), animations: 'disabled', scale: 'css' })
+        await page.locator('body').screenshot({ path: path.join(output, name + '-' + state + '.png'), animations: 'disabled', scale: 'css' })
       }
       await page.locator('input[autocomplete=username]').waitFor(); await capture('login')
       await signIn(page)
@@ -44,7 +44,7 @@ async function run() {
       await page.getByRole('dialog', { name: 'Tool approval' }).waitFor(); await capture('approval')
       fixture.emit('questions.state', { questions: [] })
       await page.getByRole('dialog', { name: 'Tool approval' }).waitFor({ state: 'hidden' })
-      await page.getByRole('button', { name: 'Chats', exact: true }).click(); await capture('sidebar')
+      await openChats(page); await capture('sidebar')
       await page.getByRole('button', { name: 'Actions for Project notes', exact: true }).click()
       await page.getByRole('menuitem', { name: 'Rename chat', exact: true }).click()
       const rename = page.getByRole('dialog', { name: 'Rename chat' })

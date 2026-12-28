@@ -32,7 +32,6 @@ async function run() {
     const box=page.getByLabel('Message',{exact:true})
     await box.fill('An unfinished thought')
     await page.locator('.composer input[type=file]').setInputFiles({name:'notes.txt',mimeType:'text/plain',buffer:Buffer.from('notes')})
-    await page.locator('.navigation-rail').getByRole('button',{name:'Chats',exact:true}).click()
     await page.locator('.chat-link').filter({hasText:'Project notes'}).click()
     await page.waitForFunction(()=>document.querySelector('#message')?.value==='')
     await page.locator('.chat-link').filter({hasText:'Kami'}).click()

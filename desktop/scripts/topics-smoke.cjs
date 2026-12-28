@@ -126,11 +126,12 @@ async function journey(browser, program, work, width, shots) {
   const shot = async name => { if (shots) { await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'topics-' + width + '-' + name + '.png') }) } }
   const fits = async what => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth || [...document.querySelectorAll('.transcript-scroll, .session-list, .header-menu-panel, dialog[open]')].some(item => item.scrollWidth > item.clientWidth + 1)), false, what + ' is wider than the screen')
   const chats = async () => {
-    if (await sidebar.evaluate(item => item.inert)) await (phone ? page.locator('[aria-controls="chat-sidebar"]:visible').first() : page.locator('.rail-links > button').first()).click()
+    if (await sidebar.evaluate(item => item.inert)) await (phone ? page.locator('[aria-controls="chat-sidebar"]:visible').first() : page.locator('.rail-slim .sidebar-toggle')).click()
     await settled(() => sidebar.evaluate(item => !item.inert), 'the list of chats is open')
   }
   const row = title => sidebar.locator('.chat-row').filter({ has: page.locator('.chat-link[title="' + title + '"]') })
-  const unread = async title => { const mark = row(title).locator('.unread-mark > [aria-hidden]'); return await mark.count() ? Number(await mark.innerText()) : 0 }
+  /** A number on a phone, and a dot with it as its name on a wide screen. */
+  const unread = async title => { const mark = row(title).locator('.unread-mark > [aria-hidden], .row-dot:not(.waiting)'); return await mark.count() ? Number((await mark.getAttribute('aria-label') ?? await mark.textContent()).replace(/\D/g, '')) : 0 }
   const go = async title => { await chats(); await row(title).locator('.chat-link').click(); await field.waitFor() }
   const act = async (title, action) => { await chats(); await button('Actions for ' + title, row(title)).click(); await page.getByRole('menuitem', { name: action, exact: true }).click() }
   const name = async value => { await dialog.locator('input').fill(value); await button('Save', dialog).click(); await dialog.waitFor({ state: 'detached' }) }
@@ -144,7 +145,7 @@ async function journey(browser, program, work, width, shots) {
     await page.goto(origin); await button('Skip').click(); await chats()
     await row('Work').waitFor()
     assert.deepEqual(await sidebar.locator('h3').allInnerTexts(), ['Topics', 'Side chats'])
-    assert.equal(await sidebar.locator('.chat-row').first().locator('.main-chat-mark').count(), 1, 'the main chat is first')
+    assert.equal(await sidebar.locator('.chat-row').first().locator(phone ? '.main-chat-mark' : '.main-chat-avatar').count(), 1, 'the main chat is first')
     await act('Travel', 'Rename topic'); await name('Old trips'); await row('Old trips').waitFor()
     await act('Old trips', 'Archive topic'); await row('Old trips').waitFor({ state: 'detached' })
 
@@ -183,7 +184,7 @@ async function journey(browser, program, work, width, shots) {
     await page.getByText('Your Friday flight is cancelled.').waitFor(); await host.idle()
     await chats(); await settled(async () => await unread('Travel') > 0, 'the topic has something new')
     assert.equal(await unread('Kami'), 0, 'the chat on the screen has nothing new')
-    if (!phone) await page.locator('.rail-links').getByLabel('New messages').waitFor()
+    if (!phone) { await page.locator('#chat-sidebar .sidebar-toggle').click(); await page.locator('.rail-links').getByLabel('New messages').waitFor(); await chats() }
     await shot('unread')
     const before = await unread('Travel')
     await page.reload(); await page.getByText('Your Friday flight is cancelled.').waitFor(); await chats()

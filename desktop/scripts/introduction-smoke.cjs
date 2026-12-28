@@ -18,6 +18,7 @@ async function run() {
   const connections = [], changes = []
   // Answers like the Host: a mailbox takes no access or shell, and a wrong password is refused.
   function connectors(method, at, input) {
+    if (at.endsWith('/calendar')) return [200, { entries: [] }]
     if (method === 'GET') return [200, { services, redirect: 'http://localhost:47215/callback', connections }]
     changes.push(input)
     if (input.access || input.shell) return [400, { error: 'invalid_connection_request', message: 'read only' }]
@@ -39,7 +40,7 @@ async function run() {
     page = await context.newPage(); page.setDefaultTimeout(15000); page.on('pageerror', error => errors.push(error.message))
     await page.goto(fixture.origin)
     await signIn(page)
-    await page.locator('.rail-brand .bit-icon').waitFor({ state: 'attached' })
+    await page.locator('#chat-sidebar').waitFor({ state: 'attached' })
   }
   const intro = () => page.getByRole('dialog', { name: /^Meet (Kami|Luna)$/ })
   const next = () => intro().getByRole('button', { name: 'Continue', exact: true }).click()
@@ -167,7 +168,7 @@ async function run() {
 
     // Another device of the same account knows them already.
     await open(); await actions().waitFor(); await page.waitForTimeout(1200); assert.equal(await intro().count(), 0, 'one introduction for all devices')
-    await page.locator('.rail-brand [data-look="bit:shield.dot.sort.teal"]').waitFor(); await page.context().close()
+    await page.locator('#chat-sidebar .main-chat-avatar[data-look="bit:shield.dot.sort.teal"]').waitFor(); await page.context().close()
 
     // Skipping leaves everything as it is. What the user wrote stays a choice.
     Object.assign(fixture.assistant, { name: '', look: '', personality: 'Talk like a pirate.', introduced: false })

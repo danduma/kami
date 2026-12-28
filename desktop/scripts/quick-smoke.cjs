@@ -51,7 +51,7 @@ async function run() {
       await app.evaluate(({ app }) => app.hide()); await small.waitForTimeout(700)
       const before = front(); await call(); await until(async () => (await state()).visible, 'it opens over another app'); await small.waitForTimeout(500)
       console.log('In front: ' + before.trim() + ' and then ' + front().trim())
-      if (!/"(Electron|Kami)"/.test(before)) { await small.locator('.about-chip').waitFor(); assert.equal(front(), before, 'the other app stays in front') }
+      if (!/"(Electron|Kami)"/i.test(before)) { await small.locator('.about-chip').waitFor(); assert.equal(front(), before, 'the other app stays in front') }
       assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(win => !win.webContents.getURL().endsWith('/quick')).isVisible()), false, 'Kami itself stays away')
       if (process.env.QUICK_LOOK) await shot('over')
       await small.keyboard.press('Escape'); await app.evaluate(({ app }) => app.emit('activate'))

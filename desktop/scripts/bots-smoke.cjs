@@ -19,7 +19,7 @@ async function run() {
     await page.goto(fixture.origin)
     await page.locator('.account-kami [data-look="bit:square.dot.sort.amethyst"]').waitFor()
     await signIn(page)
-    await page.locator('.rail-brand .bit-icon').waitFor(); await page.waitForTimeout(400); await shot('chat')
+    await page.locator('#chat-sidebar .main-chat-avatar').waitFor(); await page.waitForTimeout(400); await shot('chat')
     await page.goto(fixture.origin + '/settings/companion')
     const preview = page.locator('.kami-stage-bit'), outline = () => preview.locator('path').evaluateAll(paths => paths.map(path => path.getAttribute('d')).find(d => d.length > 1000))
     await preview.waitFor(); assert.equal(await page.locator('.look-shapes button').count(), 33); assert.equal(await page.locator('.look-colours button').count(), 12)
@@ -38,7 +38,7 @@ async function run() {
     await page.waitForTimeout(300); assert.equal(await outline(), star, 'the new shape settles')
     await page.getByRole('button', { name: 'Rose', exact: true }).click()
     assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('kami.chief'))).look, 'bit:star.dot.sort.rose')
-    await page.reload(); await page.locator('.rail-brand [data-look="bit:star.dot.sort.rose"]').waitFor()
+    await page.reload(); await page.locator('#chat-sidebar .main-chat-avatar[data-look="bit:star.dot.sort.rose"]').waitFor()
 
     // The rest of the studio: antenna, signature move and a surprise.
     const chosen = () => page.evaluate(() => JSON.parse(localStorage.getItem('kami.chief')).look)
@@ -71,7 +71,7 @@ async function run() {
     await page.waitForFunction(() => !localStorage.getItem('kami.chief').includes('unsent')); await shot('settings-named')
     assert.equal(fixture.assistant.name, 'Luna'); assert.equal(fixture.assistant.look, 'bit:square.dot.sort.coral'); assert.equal(fixture.assistant.shifts, false)
     await page.evaluate(() => localStorage.setItem('kami.chief', 'damaged')); await page.goto(fixture.origin)
-    await page.locator('.rail-brand [data-look="bit:square.dot.sort.coral"]').waitFor()
+    await page.locator('#chat-sidebar .main-chat-avatar[data-look="bit:square.dot.sort.coral"]').waitFor()
     await page.locator('.workspace-header').getByText('Luna', { exact: true }).first().waitFor(); await page.locator('.assistant-message[aria-label="Luna"]').first().waitFor(); assert.equal(await page.locator('.message .bit-icon').count(), 0, 'messages carry no picture'); await page.waitForTimeout(700); await shot('chat-named')
 
     assert.deepEqual(errors, []); console.log('Bot looks and morphing work.')
