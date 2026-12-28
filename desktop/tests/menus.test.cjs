@@ -14,3 +14,12 @@ test('menu labels and role actions use one language across Mac and Windows', () 
     assert.equal(trayTemplate('zh-CN', () => {})[0].label, '打开 Kami')
   }
 })
+
+test('the changed interface is offered only where there is one', () => {
+  const entry = changed => menuTemplate('en', 'darwin', () => {}, () => {}, changed).find(row => row.label === 'View').submenu.find(row => row.type === 'checkbox')
+  assert.equal(entry(), undefined)
+  assert.equal(entry(''), undefined)
+  let pressed = 0
+  const shown = entry({ on: true, toggle: () => { pressed++ } })
+  assert.equal(shown.checked, true); shown.click(); assert.equal(pressed, 1)
+})

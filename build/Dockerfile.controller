@@ -39,4 +39,7 @@ FROM docker:29-cli AS controller
 COPY --from=controller-linux /linux/controller /usr/local/bin/controller
 COPY --from=controller-linux /linux/buildeci /usr/local/bin/buildeci
 COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/doc/kami/
+# The version of an owner who changed the pages. The desktop app asks for it, since it has its own copy of them.
+ARG CHANGED_INTERFACE=""
+ENV KAMI_CHANGED_INTERFACE=${CHANGED_INTERFACE}
 ENTRYPOINT ["/usr/local/bin/controller"]

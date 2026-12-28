@@ -1,5 +1,6 @@
 const { nativeText } = require('./locale.cjs')
-function menuTemplate(language, platform, newChat, releases) {
+/** `changed` is there only while the Controller has pages that the owner changed. */
+function menuTemplate(language, platform, newChat, releases, changed) {
   const label = key => nativeText(language, key)
   const role = (name, key) => ({ role: name, label: label(key) })
   const mac = platform === 'darwin'
@@ -22,6 +23,7 @@ function menuTemplate(language, platform, newChat, releases) {
     { label: label('View'), submenu: [role('reload', 'Reload'), role('forceReload', 'Force Reload'),
       role('toggleDevTools', 'Developer Tools'), { type: 'separator' }, role('resetZoom', 'Actual Size'),
       role('zoomIn', 'Zoom In'), role('zoomOut', 'Zoom Out'), { type: 'separator' }, role('togglefullscreen', 'Toggle Full Screen'),
+      ...(changed ? [{ type: 'separator' }, { type: 'checkbox', label: label('Use my changed interface'), checked: changed.on, click: changed.toggle }] : []),
     ] },
     { label: label('Window'), submenu: [role('minimize', 'Minimize'), role('zoom', 'Zoom'), ...(mac ? [role('front', 'Bring All to Front')] : [])] },
     { label: label('Help'), submenu: [{ label: label('Download Updates'), click: releases }] },

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const { mkdtemp, readFile, writeFile, rm } = require('node:fs/promises')
 const { tmpdir } = require('node:os')
 const { join } = require('node:path')
-const { controllerURL, externalURL, gateway, mayRequest } = require('../electron/gateway.cjs')
+const { CSP, changedInterface, controllerURL, externalURL, gateway, mayRequest } = require('../electron/gateway.cjs')
 
 test('cancelling a forwarded event stream aborts the upstream request and releases its reader', async () => {
   let upstreamSignal, cancelled = false
@@ -107,7 +107,7 @@ test('local protocol serves nested app routes and enforces asset boundaries and 
     // Every page of the app must also open by its address, or a reload shows an error.
     const source = await readFile(join(__dirname, '../../frontend/src/navigation/routes.ts'), 'utf8')
     const pages = (name, prefix) => JSON.parse(new RegExp(name + ': readonly string\\[\\] = (\\[.*\\])').exec(source)[1].replaceAll("'", '"')).map(page => prefix + page)
-    for (const route of ['/', '/tasks', '/plugins', '/apps', '/memory', '/memory?note=people%2Fanna.md', '/chat/00000000-0000-0000-0000-000000000000', ...pages('settingsTabs', '/settings/'), ...pages('boardPages', '/')]) {
+    for (const route of ['/', '/tasks', '/documents', '/plugins', '/apps', '/memory', '/memory?note=people%2Fanna.md', '/chat/00000000-0000-0000-0000-000000000000', ...pages('settingsTabs', '/settings/'), ...pages('boardPages', '/')]) {
       const response = await run(new Request('kami://desktop' + route))
       assert.equal(response.status, 200)
       assert.match(response.headers.get('content-security-policy'), /script-src 'self'/)
@@ -194,4 +194,33 @@ test('app frames and workers cannot act as the signed-in account', () => {
     assert.equal(mayRequest('kami://desktop' + path, false), false)
   }
   for (const path of ['/v1/apps/owned/app/key/index.html', '/v1/apps/owned/assets/a.png?inline=1&access=key', '/assets/index.js']) assert.equal(mayRequest('kami://desktop' + path, false), true)
+})
+
+test('pages come from the Controller only when the owner chose it, under the same policy, and from the app when that fails', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'kami-gateway-'))
+  try {
+    await writeFile(join(root, 'index.html'), 'own'); const asked = []
+    let on = false, works = true
+    const run = gateway({ root, getController: () => 'https://kami.example', usesChanged: () => on, fetchImpl: async (url, options) => {
+      asked.push(url); assert.equal(options.credentials, 'omit'); assert.equal(options.redirect, 'error')
+      if (!works) throw new Error('away')
+      return new Response('changed', { headers: { 'Content-Security-Policy': "default-src *" } })
+    } })
+    const get = async path => { const response = await run(new Request('kami://desktop' + path)); return [await response.text(), response.status, response.headers.get('content-security-policy')] }
+    assert.deepEqual(await get('/settings/changes'), ['own', 200, CSP]); assert.deepEqual(asked, [])
+    on = true
+    assert.deepEqual(await get('/settings/changes'), ['changed', 200, CSP]); assert.deepEqual(await get('/assets/index-1.js'), ['changed', 200, CSP])
+    assert.deepEqual(asked, ['https://kami.example/', 'https://kami.example/assets/index-1.js'])
+    works = false
+    assert.equal((await get('/'))[0], 'own')
+  } finally { await rm(root, { recursive: true }) }
+})
+
+test('a Controller without changed pages, an older one and one that is away offer nothing', async () => {
+  const answer = response => changedInterface('https://kami.example', async url => { assert.equal(url, 'https://kami.example/v1/interface'); return response() })
+  assert.equal(await answer(() => Response.json({ changed: 'v2' })), 'v2')
+  assert.equal(await answer(() => Response.json({ changed: '' })), '')
+  assert.equal(await answer(() => new Response('', { status: 404 })), '')
+  assert.equal(await answer(() => new Response('<html>')), '')
+  assert.equal(await answer(() => { throw new Error('away') }), '')
 })

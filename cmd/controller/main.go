@@ -227,7 +227,7 @@ func run() error {
 	manager.AppCatalogURL = *appCatalog
 	manager.AllowedOrigins = origins
 	server := &http.Server{
-		Handler:           manager.HandlerWithWeb(controller.WebOptions{Files: frontend.Files()}),
+		Handler:           manager.HandlerWithWeb(controller.WebOptions{Files: frontend.Files(), Changed: os.Getenv("KAMI_CHANGED_INTERFACE")}),
 		ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10,
 	}
 	result := make(chan error, 1)

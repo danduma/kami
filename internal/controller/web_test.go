@@ -197,3 +197,13 @@ func TestThePageOfTheDocumentEditor(t *testing.T) {
 		t.Fatalf("%d %q", w.Code, w.Body)
 	}
 }
+
+func TestTheDesktopAppLearnsOfChangedPagesWithoutASignIn(t *testing.T) {
+	for _, changed := range []string{"", "v2"} {
+		answer := httptest.NewRecorder()
+		(&Manager{}).HandlerWithWeb(WebOptions{Changed: changed}).ServeHTTP(answer, httptest.NewRequest("GET", "/v1/interface", nil))
+		if want := `{"changed":"` + changed + `"}`; answer.Code != 200 || strings.TrimSpace(answer.Body.String()) != want {
+			t.Fatal(answer.Code, answer.Body)
+		}
+	}
+}

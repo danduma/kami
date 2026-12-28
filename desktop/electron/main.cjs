@@ -2,7 +2,7 @@ const { app, BrowserWindow, Menu, Tray, nativeImage, Notification, ipcMain, prot
 const fs = require('node:fs')
 const { microphonePermission } = require('./voice-permission.cjs')
 const path = require('node:path')
-const { APP_ORIGIN, controllerURL, externalURL, gateway, mayRequest } = require('./gateway.cjs')
+const { APP_ORIGIN, changedInterface, controllerURL, externalURL, gateway, mayRequest } = require('./gateway.cjs')
 const { isLanguage, resolveLanguage, nativeText } = require('./locale.cjs')
 
 // Installer lifecycle events must not create a window or launch an Agent.
@@ -17,6 +17,9 @@ let language = 'en'
 const { menuTemplate, trayTemplate } = require('./menus.cjs')
 const localServer = 'http://127.0.0.1:8080'
 let controller = localServer
+let changed = '' // The version with changed pages that the Controller has.
+// The choice belongs to one server. Its pages never run in the app unless the owner chose that.
+const usesChanged = () => !!changed && config.changedInterface === controller
 const configFile = () => path.join(app.getPath('userData'), 'desktop.json')
 async function loadConfig() {
   try { config = JSON.parse(fs.readFileSync(configFile(), 'utf8')) } catch { config = {} }
@@ -56,8 +59,18 @@ function syncTray() {
   tray.setContextMenu(Menu.buildFromTemplate(trayTemplate(language, show)))
 }
 
+function useChanged() {
+  if (usesChanged()) delete config.changedInterface
+  else config.changedInterface = controller
+  persist(); updateMenus(); win?.webContents.reload()
+}
+async function lookForChanged() {
+  const asked = controller, found = await changedInterface(asked, (...args) => net.fetch(...args))
+  if (asked === controller && found !== changed) { changed = found; updateMenus() }
+}
+
 function updateMenus() {
-  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(language, process.platform, () => command({ type: 'new-chat' }), () => openExternal('https://github.com/danduma/kami/releases'))))
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(language, process.platform, () => command({ type: 'new-chat' }), () => openExternal('https://github.com/danduma/kami/releases'), changed && { on: usesChanged(), toggle: useChanged })))
   syncTray()
 }
 
@@ -77,9 +90,13 @@ function setupIPC() {
     if (answer?.status !== 200) return 'unreachable'
     void oauth.cancel()
     controller = next
+    changed = ''
+    delete config.changedInterface
     if (next === localServer) delete config.server
     else config.server = next
     persist()
+    updateMenus()
+    void lookForChanged()
     win.webContents.reload()
   })
   const notifications = new Map()
@@ -124,6 +141,7 @@ function createWindow() {
     if (!win.isMaximized() && !win.isFullScreen()) { config.bounds = win.getBounds(); persist() }
   })
   win.once('ready-to-show', show)
+  win.on('focus', () => { void lookForChanged() })
   void win.loadURL(APP_ORIGIN + '/')
 }
 
@@ -139,7 +157,8 @@ else {
     const ses = session.defaultSession
     ses.setPermissionRequestHandler((contents, permission, callback, details) => callback(permission === 'clipboard-sanitized-write' || microphonePermission(contents, win?.webContents, permission, details, details.isMainFrame)))
     ses.setPermissionCheckHandler((contents, permission, origin, details) => permission === 'clipboard-sanitized-write' || microphonePermission(contents, win?.webContents, permission, { ...details, securityOrigin: origin }, details.isMainFrame))
-    // All remote data passes through the gateway to the chosen Controller. Remote HTML never executes.
+    // All remote data passes through the gateway to the chosen Controller. Remote HTML executes only
+    // after the owner chose their changed interface in the menu, and then under the same policy.
     // Write a new sign-in to disk at once; a crash must not sign the user out.
     ses.cookies.on('changed', () => { void ses.cookies.flushStore().catch(console.error) })
     ses.webRequest.onBeforeRequest((details, callback) => {
@@ -147,7 +166,8 @@ else {
       const shell = !!details.frame && details.frame === win?.webContents.mainFrame
       callback({ cancel: remote || !mayRequest(details.url, shell) })
     })
-    protocol.handle('kami', gateway({ root: path.join(__dirname, '../dist'), getController: () => controller, fetchImpl: (...args) => net.fetch(...args) }))
+    protocol.handle('kami', gateway({ root: path.join(__dirname, '../dist'), getController: () => controller, usesChanged, fetchImpl: (...args) => net.fetch(...args) }))
+    if (config.changedInterface === controller) await lookForChanged()
     setupIPC(); createWindow(); syncTray()
     updateMenus()
     powerMonitor.on('resume', () => win?.webContents.send('desktop:command', { type: 'resume' }))

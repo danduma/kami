@@ -12,7 +12,13 @@ import (
 
 type WebOptions struct {
 	Files fs.FS
+	// Changed is the version of Kami in which the owner changed the pages, if there is one.
+	Changed string
 }
+
+// interfacePath tells the desktop app whether to offer the pages of this Controller instead of
+// its own. It needs no sign-in and no running Host, since the app asks before there is either.
+const interfacePath = "/v1/interface"
 
 // webPages are the client routes without an ID. Keep them in step with
 // frontend/src/navigation/routes.ts so that refreshing a page reopens it.

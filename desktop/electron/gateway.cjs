@@ -65,7 +65,24 @@ function mayRequest(value, shell) {
   return shell || url.protocol !== 'kami:' || !url.pathname.startsWith('/v1/') || appResource(url)
 }
 
-function gateway({ root, getController, fetchImpl = fetch }) {
+/** The version of Kami with pages that its owner changed, if this Controller has one. */
+async function changedInterface(controller, fetchImpl = fetch) {
+  try {
+    const response = await fetchImpl(controllerURL(controller) + '/v1/interface', { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(4000) })
+    const { changed } = response.ok ? await response.json() : {}
+    return typeof changed === 'string' ? changed : ''
+  } catch { return '' }
+}
+
+/** A page or file from the Controller, for the owner who chose the changed interface. */
+async function changedFile(controller, name, fetchImpl) {
+  const response = await fetchImpl(controllerURL(controller) + (name === '/index.html' ? '/' : name), { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(15_000) })
+  if (!response.ok) { await response.body?.cancel(); throw new Error('The Controller has no ' + name) }
+  return Buffer.from(await response.arrayBuffer())
+}
+
+/** `usesChanged` says whether the pages come from the Controller. Otherwise they are the app's own copy. */
+function gateway({ root, getController, usesChanged = () => false, fetchImpl = fetch }) {
   return async request => {
     try {
       const url = new URL(request.url)
@@ -116,10 +133,11 @@ function gateway({ root, getController, fetchImpl = fetch }) {
       if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405 })
       let name = decodeURIComponent(url.pathname)
       if (name.includes('\0') || name.includes('\\')) return new Response('Forbidden', { status: 403 })
-      if (name === '/' || /^\/(?:(?:chat|apps)\/[\da-f-]{36}|settings\/(?:speech|models|personality|web-search|image-generation|proactive|companion|connections|channels|agents|phone|language|changes)|tasks|apps|memory|plugins|feed|ideas|goals|library)$/.test(name)) name = '/index.html'
+      if (name === '/' || /^\/(?:(?:chat|apps)\/[\da-f-]{36}|settings\/(?:speech|models|personality|web-search|image-generation|proactive|companion|connections|channels|agents|phone|language|changes)|tasks|apps|documents|memory|plugins|feed|ideas|goals|library)$/.test(name)) name = '/index.html'
       const file = path.resolve(root, '.' + name)
       if (!file.startsWith(path.resolve(root) + path.sep)) return new Response('Forbidden', { status: 403 })
-      const data = await readFile(file)
+      const changed = usesChanged() && await changedFile(getController(), name, fetchImpl).catch(error => { console.warn(error.message); return undefined })
+      const data = changed || await readFile(file)
       return new Response(request.method === 'HEAD' ? null : data, { headers: {
         'Content-Type': types[path.extname(file)] || 'application/octet-stream',
         'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache',
@@ -131,4 +149,4 @@ function gateway({ root, getController, fetchImpl = fetch }) {
   }
 }
 
-module.exports = { APP_ORIGIN, CSP, controllerURL, externalURL, gateway, mayRequest }
+module.exports = { APP_ORIGIN, CSP, changedInterface, controllerURL, externalURL, gateway, mayRequest }

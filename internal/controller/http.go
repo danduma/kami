@@ -87,6 +87,10 @@ func (m *Manager) HandlerWithWeb(web WebOptions) http.Handler {
 		if serveWeb(w, r, web.Files) {
 			return
 		}
+		if r.URL.Path == interfacePath && r.Method == http.MethodGet {
+			writeJSON(w, http.StatusOK, map[string]string{"changed": web.Changed})
+			return
+		}
 		if r.URL.Path == "/v1/accounts" && r.Method == http.MethodPost {
 			m.createAccountHTTP(w, r)
 			return

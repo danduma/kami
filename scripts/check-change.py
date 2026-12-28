@@ -21,6 +21,9 @@ CHECKS = ["formatting", "plugin-runtime", "web", "go", "slow-home", "slow-plugin
 WHOLE_HOST = ("build/", "extensions/")
 CONTROLLER = ("frontend/", "build/apps/sdk/", "build/Dockerfile.controller", "docs/providers.md", "go.mod", "go.sum")
 
+# The pages, which the desktop app has a copy of its own of.
+INTERFACE = ("frontend/index.html", "frontend/public/", "frontend/src/", "frontend/package", "frontend/vite.config.ts", "build/apps/sdk/")
+
 
 def run(*command, cwd):
     return subprocess.run(command, cwd=cwd, check=True, capture_output=True, text=True).stdout
@@ -52,7 +55,7 @@ def parts(changed, folder):
             home = os.path.dirname(home) or "."
         return home in needs and not name.endswith("_test.go") and (home != "." or name.endswith(".go"))
 
-    return {"controller": any(map(controller, changed)), "wholeHost": any(name.startswith(WHOLE_HOST) for name in changed)}
+    return {"controller": any(map(controller, changed)), "interface": any(name.startswith(INTERFACE) for name in changed), "wholeHost": any(name.startswith(WHOLE_HOST) for name in changed)}
 
 
 def new_failures(now, before):
