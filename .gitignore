@@ -50,6 +50,7 @@ state.json
 .DS_Store
 *.log
 .omniharness/
+/.ultrapowers/
 
 # Local release output
 /release-artifacts/

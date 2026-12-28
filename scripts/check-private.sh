@@ -9,11 +9,11 @@ if [[ "${1:-}" == --if-due && -n "$(find "$stamp" -mtime -7 2>/dev/null)" ]]; th
 problems=0
 say() { echo "private files: $*" >&2; problems=1; }
 
-for path in .local/any .cache/any .go-harness/any .omniharness/any sim/runs/any sim/.cache/any .env prod.env \
+for path in .local/any .cache/any .go-harness/any .omniharness/any .ultrapowers/any sim/runs/any sim/.cache/any .env prod.env \
   configs/local.yaml any.token any.p8 any.p12 any.jks any.keystore any.log .credentials.yaml; do
   git check-ignore -q --no-index "$path" || say ".gitignore no longer covers $path"
 done
-for path in .local .git; do
+for path in .local .git .omniharness .ultrapowers; do
   grep -qx "$path" .dockerignore || say ".dockerignore no longer covers $path"
 done
 # Ignoring does nothing for a file that Git has already.

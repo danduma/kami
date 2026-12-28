@@ -1,5 +1,7 @@
 .git
 .cache
+.omniharness
+.ultrapowers
 bin
 buildeci
 controller
