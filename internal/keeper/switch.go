@@ -32,6 +32,9 @@ type place interface {
 	start(ctx context.Context, account string, version Version, recipes []Recipe) error
 	// ready waits until everything answers, or returns why it does not.
 	ready(ctx context.Context, account string, recipes []Recipe) error
+	// looks opens the pages of a new version. A version that comes back is not asked: that
+	// it cannot be looked at is no reason to replace the data.
+	looks(ctx context.Context, recipes []Recipe) error
 }
 
 const (
@@ -123,6 +126,9 @@ func (k *Keeper) forward(ctx context.Context, account string, to Version, step *
 		return err
 	}
 	if err := k.start(ctx, account, to, step.Recipes); err != nil {
+		return err
+	}
+	if err := k.place.looks(ctx, step.Recipes); err != nil {
 		return err
 	}
 	if err := k.store.ChangeAccount(account, func(_ *State, a *Account) error {

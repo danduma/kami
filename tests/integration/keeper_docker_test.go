@@ -161,7 +161,7 @@ func newSite(t *testing.T) *site {
 		_ = run(append(s.compose, "down", "--volumes")...) // The Host had one of them.
 		_ = run("volume", "rm", "kami-"+s.project+"-data")
 		for _, tag := range strings.Fields(run("images", "--format", "{{.Repository}}:{{.Tag}}")) {
-			if strings.HasPrefix(tag, s.project+":") || strings.HasPrefix(tag, "kami-version/") && strings.Contains(tag, ":"+s.project+"-") || strings.HasPrefix(tag, "kami-") && strings.HasSuffix(tag, "/host:"+s.project) || tag == "kami-last/controller:"+s.project {
+			if strings.HasPrefix(tag, s.project+":") || strings.HasPrefix(tag, "kami-version/") && strings.Contains(tag, ":"+s.project+"-") || strings.HasPrefix(tag, "kami-") && strings.HasSuffix(tag, "/host:"+s.project) || strings.HasPrefix(tag, "kami-") && strings.HasSuffix(tag, "/controller:"+s.project) {
 				_ = run("rmi", tag)
 			}
 		}
@@ -499,4 +499,72 @@ func TestDockerRecoveryWithoutKami(t *testing.T) {
 			t.Fatal("added plugins: ", err)
 		}
 	}
+}
+
+func TestDockerTwoAccountsAndAnUpdateByHand(t *testing.T) {
+	s := newSite(t)
+	other := s.project + "-b"
+	mine := s.token
+	s.token = ""
+	var session struct{ Token string }
+	if err := json.Unmarshal(s.call("POST", "/v1/accounts", map[string]string{"userId": other, "password": "password of the fixture"}, http.StatusCreated), &session); err != nil {
+		t.Fatal(err)
+	}
+	s.docker("exec", s.project+"-controller-1", "controller", "host", "start", "--user", other, "--env-file", "/config/deployment.env", "--config", "/runtime.yaml")
+	second := strings.Fields(s.docker("ps", "--quiet", "--filter", "label=io.kami.deployment-id="+other))
+	t.Cleanup(func() {
+		_ = exec.Command("docker", "rm", "--force", second[0]).Run()
+		_ = exec.Command("docker", "volume", "rm", "kami-"+other+"-data").Run()
+	})
+	s.token = mine
+
+	// Each Host has a door of its own, and the token of one does not open the other's.
+	s.eventually("both doors are open", func() bool {
+		for _, host := range []string{s.host(), second[0]} {
+			if _, err := s.try("exec", host, "test", "-S", "/root/harness/.dsh/keeper/keeper.sock"); err != nil {
+				return false
+			}
+		}
+		return true
+	})
+	seen := s.docker("exec", second[0], "ls", "-A", "/root/harness/.dsh/keeper")
+	if strings.Join(strings.Fields(seen), " ") != "keeper.sock token" {
+		t.Fatalf("a Host sees %q", seen)
+	}
+	token := s.docker("exec", s.host(), "cat", "/root/harness/.dsh/keeper/token")
+	if out := s.docker("exec", second[0], "curl", "-sS", "-o", "/dev/null", "-w", "%{http_code}", "--unix-socket", "/root/harness/.dsh/keeper/keeper.sock", "-H", "Authorization: Bearer "+token, "http://keeper/v1/status"); out != "401" {
+		t.Fatal("the token of another account opens the door: ", out)
+	}
+
+	// The Controller serves both, so only the owner may change it.
+	s.add("shared", "--controller", s.image("good-controller", s.images["CONTROLLER"], "LABEL changed=yes"))
+	if out, err := s.keeper("install", "--version", "shared"); err == nil || !strings.Contains(out, "owner of the installation") {
+		t.Fatal("anybody can change the Controller", out)
+	}
+	if out, err := s.keeper("owner"); err != nil {
+		t.Fatal(err, out)
+	}
+	s.write("first")
+	for _, action := range []string{"install", "keep"} {
+		if out, err := s.keeper(action, "--version", "shared"); err != nil {
+			t.Fatal(err, out)
+		}
+	}
+	s.works("shared", "first")
+	if out := s.docker("inspect", "--format", "{{.State.Running}}", second[0]); out != "true" {
+		t.Fatal("the other account's Host does not run")
+	}
+
+	// Somebody puts a newer release in place, as before there was this service.
+	newer := s.image("newer-controller", s.images["CONTROLLER"], "LABEL changed=release")
+	s.docker("tag", newer, s.project+":controller")
+	id := s.docker("inspect", "--format", "{{.Id}}", newer)
+	s.eventually("the new release is known", func() bool {
+		return s.docker("inspect", "--format", "{{.Id}}", "kami-factory/controller:"+s.project) == id
+	})
+	s.docker(append(s.compose, "up", "--detach", "--wait")...)
+	if got := s.docker("inspect", "--format", `{{index .Config.Labels "changed"}}`, s.project+"-controller-1"); got != "release" {
+		t.Fatal("the update did not reach the Controller", got)
+	}
+	s.works("shared", "first")
 }

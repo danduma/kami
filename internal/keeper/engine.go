@@ -344,8 +344,9 @@ func (e *Engine) inside(ctx context.Context, name string, command ...string) (st
 	return output, nil
 }
 
-// aside runs a command in a container of its own, which is gone when it ends.
-func (e *Engine) aside(ctx context.Context, name, image string, mounts []object, command ...string) (string, error) {
+// aside runs a command in a container of its own, which is gone when it ends. It reaches
+// only the given network, or none.
+func (e *Engine) aside(ctx context.Context, name, image, network string, mounts []object, command ...string) (string, error) {
 	if err := e.remove(ctx, name); err != nil { // One from before a crash could still be at work.
 		return "", err
 	}
@@ -356,7 +357,7 @@ func (e *Engine) aside(ctx context.Context, name, image string, mounts []object,
 	}()
 	body := object{"Image": image, "Entrypoint": command[:1], "Cmd": command[1:], "Tty": true,
 		"Labels":     object{"io.kami.component": "keeper-helper"},
-		"HostConfig": object{"Mounts": mounts, "NetworkMode": "none", "Init": true}}
+		"HostConfig": object{"Mounts": mounts, "NetworkMode": cmp.Or(network, "none"), "Init": true}}
 	if err := e.call(ctx, http.MethodPost, "/containers/create", url.Values{"name": {name}}, body, nil); err != nil {
 		return "", err
 	}

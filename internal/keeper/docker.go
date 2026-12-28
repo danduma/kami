@@ -26,7 +26,7 @@ const (
 const (
 	versionRepository = "kami-version/"        // keeps the images of the versions
 	lastRepository    = "kami-last/"           // what scripts/recover.sh starts, by account
-	factoryRepository = "kami-factory/"        // and those of the release
+	factoryRepository = "kami-factory/"        // and those of the release, by Compose project
 	dataMount         = "/var/lib/kami-keeper" // of the service's own volume
 	copiesFolder      = "copies"
 	hostData          = "/root/harness"
@@ -123,7 +123,7 @@ func (i *installation) recipes(ctx context.Context, account string, from, to Ver
 // helper runs this program's own code on volumes that it does not have mounted itself.
 func (i *installation) helper(ctx context.Context, action string, data object, arguments ...string) (string, error) {
 	mounts := []object{{"Type": "volume", "Source": i.volume, "Target": dataMount}, data}
-	return i.engine.aside(ctx, i.project+"-keeper-helper", i.image, mounts, append([]string{"/usr/local/bin/keeper", action}, arguments...)...)
+	return i.engine.aside(ctx, i.project+"-keeper-helper", i.image, "", mounts, append([]string{"/usr/local/bin/keeper", action}, arguments...)...)
 }
 
 // volumeAt finds the volume that a container has at a path.
@@ -363,6 +363,55 @@ func (i *installation) ready(ctx context.Context, account string, recipes []Reci
 				return fmt.Errorf("the Controller cannot read the accounts: %w", err)
 			}
 		}
+	}
+	return nil
+}
+
+// looks opens what the owner sees first, if the Controller was changed.
+func (i *installation) looks(ctx context.Context, recipes []Recipe) error {
+	for _, recipe := range recipes {
+		if recipe.Role != roleController {
+			continue
+		}
+		container, err := i.engine.container(ctx, recipe.Name)
+		if err != nil {
+			return err
+		}
+		network, address := addressOf(container)
+		if err := i.engine.opens(ctx, i.project+"-keeper-browser", factoryRepository+roleHost+":"+i.project, network, "http://"+address+":8080/", `type="password"`); err != nil {
+			return fmt.Errorf("the sign-in page: %w", err)
+		}
+	}
+	return nil
+}
+
+// addressOf is where the other containers of its network reach a container.
+func addressOf(container object) (network, address string) {
+	settings, _ := container["NetworkSettings"].(object)
+	networks, _ := settings["Networks"].(object)
+	for name, one := range networks {
+		if one, _ := one.(object); address == "" || name < network {
+			if found, _ := one["IPAddress"].(string); found != "" {
+				network, address = name, found
+			}
+		}
+	}
+	return network, address
+}
+
+// opens looks at a page in the Chromium of a Host image, and wants to find something on it.
+func (e *Engine) opens(ctx context.Context, name, image, network, address, want string) error {
+	const script = `cd /tmp && timeout 45 chromium --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --user-data-dir=/tmp/profile \
+--timeout=20000 --enable-logging=stderr --dump-dom "$1" >page 2>log; grep -m1 -o '"Uncaught.*' log; grep -c -F "$2" page; true`
+	output, err := e.aside(ctx, name, image, network, nil, "sh", "-c", script, "sh", address, want)
+	if err != nil {
+		return err
+	}
+	switch lines := strings.Fields(output); {
+	case strings.Contains(output, "Uncaught"):
+		return fmt.Errorf("a script on it fails: %.300s", strings.TrimSpace(strings.Split(output, "\n")[0]))
+	case len(lines) == 0 || lines[len(lines)-1] == "0":
+		return errors.New("it does not show what it should")
 	}
 	return nil
 }

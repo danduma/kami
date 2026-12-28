@@ -29,13 +29,15 @@ type Service struct {
 	// What the watch knows, by account. The Controller has the empty name.
 	health map[string]*health
 	named  map[string]string // the images that nameLast has named
-	looked time.Time
+	// hostImage is the HOST_IMAGE of the installation.
+	hostImage string
+	looked    time.Time
 }
 
 // AdminSocket is for the commands of whoever runs the installation, in this container.
 const AdminSocket = "/run/kami-keeper.sock"
 
-// Open prepares the service. hostImage is the HOST_IMAGE of the installation.
+// Open prepares the service.
 func Open(ctx context.Context, doors, hostImage string) (*Service, error) {
 	engine, err := OpenEngine()
 	if err != nil {
@@ -49,7 +51,7 @@ func Open(ctx context.Context, doors, hostImage string) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{Keeper: &Keeper{store: store, place: at, now: clock.Now}, at: at, open: map[string]*http.Server{}, health: map[string]*health{}, named: map[string]string{}}
+	s := &Service{Keeper: &Keeper{store: store, place: at, now: clock.Now}, at: at, open: map[string]*http.Server{}, health: map[string]*health{}, named: map[string]string{}, hostImage: hostImage}
 	if err := store.Change(func(state *State) error {
 		if state.Code == "" {
 			state.Code = rand.Text()[:12]
@@ -63,11 +65,14 @@ func Open(ctx context.Context, doors, hostImage string) (*Service, error) {
 	}); err != nil {
 		return nil, err
 	}
-	return s, errors.Join(s.release(ctx, hostImage), s.recovered())
+	if err := s.name(ctx); err != nil {
+		return nil, err
+	}
+	return s, errors.Join(s.release(ctx), s.recovered())
 }
 
-// release remembers the images that came with the installation, the first time.
-func (s *Service) release(ctx context.Context, hostImage string) error {
+// name finds out what Compose calls the Controller's image.
+func (s *Service) name(ctx context.Context) error {
 	id, err := s.at.service(ctx, roleController)
 	if err != nil {
 		return err
@@ -78,31 +83,62 @@ func (s *Service) release(ctx context.Context, hostImage string) error {
 	}
 	config, _ := controller["Config"].(object)
 	s.at.controllerName, _ = config["Image"].(string)
-	state := s.store.Read()
 	if strings.HasPrefix(s.at.controllerName, "sha256:") || s.at.controllerName == "" {
 		// This service created the container from an image ID, and saved the name before.
-		s.at.controllerName = state.ControllerName
+		s.at.controllerName = s.store.Read().ControllerName
 	}
 	if s.at.controllerName == "" {
 		return errors.New("the Controller's container does not name its image")
 	}
-	if state.Release.Host != "" {
+	return nil
+}
+
+// release remembers the images that the installation came with. Somebody can give their
+// names to newer ones, which is how an installation is updated by hand: those are the
+// release from then on. This service itself changes only the Controller's name, and only to
+// images that it knows.
+func (s *Service) release(ctx context.Context) error {
+	state := s.store.Read()
+	for _, account := range state.Accounts {
+		if account.Step != nil {
+			return nil
+		}
+	}
+	host, err := s.at.engine.image(ctx, s.hostImage)
+	if err != nil {
+		return fmt.Errorf("the Host image %s: %w", s.hostImage, err)
+	}
+	controller, err := s.at.engine.image(ctx, s.at.controllerName)
+	if err != nil {
+		return fmt.Errorf("the Controller image %s: %w", s.at.controllerName, err)
+	}
+	release := state.Release
+	release.Host, _ = host["Id"].(string)
+	known := func(image string) bool {
+		for _, account := range state.Accounts {
+			if slices.ContainsFunc(account.Versions, func(v Version) bool { return v.Controller == image }) {
+				return true
+			}
+		}
+		return false
+	}
+	if id, _ := controller["Id"].(string); !known(id) {
+		release.Controller = id
+	}
+	if release.Host == state.Release.Host && release.Controller == state.Release.Controller {
 		return nil
 	}
-	release := Version{ID: Factory, Made: s.now()}
-	release.Controller, _ = controller["Image"].(string)
-	image, err := s.at.engine.image(ctx, hostImage)
-	if err != nil {
-		return fmt.Errorf("the Host image %s: %w", hostImage, err)
-	}
-	release.Host, _ = image["Id"].(string)
-	from, _ := image["Config"].(object)
+	release.ID, release.Made, release.Revision = Factory, s.now(), ""
+	from, _ := host["Config"].(object)
 	names, _ := from["Labels"].(object)
 	if names["io.kami.dirty"] != "true" { // Nobody could fetch the source of that.
 		release.Revision, _ = names["org.opencontainers.image.revision"].(string)
 	}
-	if err := errors.Join(s.at.engine.tag(ctx, release.Host, factoryRepository+roleHost, "current"), s.at.engine.tag(ctx, release.Controller, factoryRepository+roleController, "current")); err != nil {
+	if err := errors.Join(s.at.engine.tag(ctx, release.Host, factoryRepository+roleHost, s.at.project), s.at.engine.tag(ctx, release.Controller, factoryRepository+roleController, s.at.project)); err != nil {
 		return err
+	}
+	if state.Release.Host != "" {
+		slog.Info("the installation has a new release", "revision", release.Revision)
 	}
 	return s.store.Change(func(state *State) error {
 		state.Release, state.ControllerName = release, s.at.controllerName
@@ -181,7 +217,7 @@ func (s *Service) Run(ctx context.Context) error {
 	last := ""
 	for {
 		problem := ""
-		if err := errors.Join(s.Check(ctx), s.openDoors(), s.watch(ctx), s.nameLast(ctx)); err != nil && ctx.Err() == nil {
+		if err := errors.Join(s.Check(ctx), s.openDoors(), s.release(ctx), s.watch(ctx), s.nameLast(ctx)); err != nil && ctx.Err() == nil {
 			problem = err.Error()
 		}
 		if problem != "" && problem != last { // It is tried again, and said once.

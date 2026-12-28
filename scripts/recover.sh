@@ -43,13 +43,13 @@ doors="$(volume keeper-doors)" state="$(volume keeper-data)"
 [[ -n "$doors" && -n "$state" ]] || fail 'This installation has no recovery service, so no other version is known.'
 
 if [[ -z "$user" ]]; then
-  users="$(docker run --rm --pull=never --entrypoint ls --volume "$doors:/doors:ro" kami-factory/controller:current /doors)"
+  users="$(docker run --rm --pull=never --entrypoint ls --volume "$doors:/doors:ro" "kami-factory/controller:$project" /doors)"
   [[ "$users" != *$'\n'* && -n "$users" ]] || fail "Name the account with --user:"$'\n'"$users"
   user="$users"
 fi
 [[ "$user" =~ ^[a-z0-9][a-z0-9_-]{0,63}$ ]] || fail 'This is not the name of an account.'
 if [[ "$goal" == factory ]]; then
-  host=kami-factory/host:current controller=kami-factory/controller:current
+  host="kami-factory/host:$project" controller="kami-factory/controller:$project"
   what='the factory version. Added plugins and scheduled tasks will be paused'
 else
   host="kami-last/host:$user" controller="kami-last/controller:$user"
@@ -58,7 +58,7 @@ fi
 for image in "$host" "$controller"; do
   docker image inspect "$image" >/dev/null 2>&1 || fail "The image $image is not there."
 done
-if docker run --rm --pull=never --entrypoint cat --volume "$state:/state:ro" kami-factory/controller:current /state/state.json | grep -q '"phase": *"restoring"'; then
+if docker run --rm --pull=never --entrypoint cat --volume "$state:/state:ro" "kami-factory/controller:$project" /state/state.json | grep -q '"phase": *"restoring"'; then
   fail 'Your data was being put back and is not whole yet. Start the recovery service, which ends that: docker compose up -d keeper'
 fi
 
@@ -75,7 +75,7 @@ for container in $(docker ps --all --quiet --filter label=io.kami.component=host
   docker stop --time 20 "$container" >/dev/null
   docker rm "$container" >/dev/null
 done
-if [[ "$(docker image inspect --format '{{.Id}}' "$host")" == "$(docker image inspect --format '{{.Id}}' kami-factory/host:current)" ]]; then
+if [[ "$(docker image inspect --format '{{.Id}}' "$host")" == "$(docker image inspect --format '{{.Id}}' "kami-factory/host:$project")" ]]; then
   docker rmi "kami-mine/host:$user" >/dev/null 2>&1 || true # Other names keep the image.
 else
   docker tag "$host" "kami-mine/host:$user"

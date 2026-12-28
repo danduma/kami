@@ -70,6 +70,12 @@ func (c *computer) load(_ context.Context, _, name string, recipes []Recipe) ([]
 	c.format, c.notes = -1, -1 // half replaced
 	return recipes, c.act("load", func() error { c.format, c.notes = c.copies[name][0], c.copies[name][1]; return nil })
 }
+func (c *computer) looks(context.Context, []Recipe) error {
+	if c.running == "blank" {
+		return errors.New("the page is blank")
+	}
+	return nil
+}
 func (c *computer) tidy(string, []string) error { return nil }
 func (c *computer) start(_ context.Context, _ string, v Version, _ []Recipe) error {
 	return c.act("start", func() error {
@@ -113,7 +119,7 @@ func newFixture(t *testing.T) *fixture {
 	f.broken["broken-converting"] = true
 	if err := f.keeper().store.ChangeAccount("alice", func(s *State, a *Account) error {
 		s.Release = Version{ID: Factory, Host: "release", Controller: "controller"}
-		for _, name := range []string{"good", "better", "broken", "converting", "broken-converting"} {
+		for _, name := range []string{"good", "better", "broken", "converting", "broken-converting", "blank"} {
 			a.Versions = append(a.Versions, Version{ID: name, Host: name})
 		}
 		return nil
@@ -191,7 +197,7 @@ func TestAVersionThatNobodyKeepsGoesBack(t *testing.T) {
 }
 
 func TestAVersionThatDoesNotAnswerGoesBackAtOnce(t *testing.T) {
-	for _, version := range []string{"broken", "broken-converting"} {
+	for _, version := range []string{"broken", "broken-converting", "blank"} {
 		f := newFixture(t)
 		if err := f.keeper().Install(t.Context(), "alice", version); err == nil {
 			t.Fatal("no error")

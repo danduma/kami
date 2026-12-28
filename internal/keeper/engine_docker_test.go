@@ -53,7 +53,14 @@ func TestDockerAContainerIsCreatedAgainFromAnotherImage(t *testing.T) {
 	docker(t, "", "network", "create", id+"-b")
 	docker(t, "", "volume", "create", id)
 	t.Cleanup(func() {
+		// The volume that the image asks for has a name since the container was created again.
+		mounts, _ := exec.Command("docker", "inspect", "--format", `{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}} {{end}}{{end}}`, id).Output()
 		_ = exec.Command("docker", "rm", "--force", "--volumes", id).Run()
+		for _, volume := range strings.Fields(string(mounts)) {
+			if volume != id {
+				_ = exec.Command("docker", "volume", "rm", volume).Run()
+			}
+		}
 		for _, args := range [][]string{{"network", "rm", id + "-a", id + "-b"}, {"volume", "rm", id}, {"image", "rm", id + ":one", id + ":two"}} {
 			if out, err := exec.Command("docker", args...).CombinedOutput(); err != nil {
 				t.Errorf("%v: %s", args, out)
@@ -127,5 +134,38 @@ func TestDockerAContainerIsCreatedAgainFromAnotherImage(t *testing.T) {
 	}
 	if now := docker(t, "", "port", id, "8080/tcp"); now == "" || strings.HasSuffix(now, ":"+number) {
 		t.Errorf("the port is %q", now)
+	}
+}
+
+func TestDockerASignInPageIsLookedAt(t *testing.T) {
+	engine, id := realEngine(t), "kami-keeper-page-"+uuid.NewString()[:8]
+	image := os.Getenv("HARNESS_TEST_HOST_IMAGE")
+	if image == "" {
+		image = "ghcr.io/danduma/kami-host:latest"
+	}
+	docker(t, "", "network", "create", id)
+	t.Cleanup(func() {
+		_ = exec.Command("docker", "rm", "--force", id).Run()
+		_ = exec.Command("docker", "network", "rm", id).Run()
+	})
+	docker(t, "", "run", "--detach", "--name", id, "--network", id, "--entrypoint", "sh", image, "-c", `mkdir /pages && cd /pages
+echo '<div id=root></div><script>root.innerHTML = "<input type=\"password\">"</script>' > good.html
+echo '<div id=root></div>' > blank.html
+echo '<input type="password"><script>missing.value = 1</script>' > broken.html
+exec python3 -m http.server 8080`)
+	time.Sleep(time.Second)
+	container, err := engine.container(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	network, address := addressOf(container)
+	if network != id || address == "" {
+		t.Fatal(network, address)
+	}
+	for page, want := range map[string]string{"good": "", "blank": "does not show", "broken": "missing is not defined", "gone": "does not show"} {
+		err := engine.opens(t.Context(), id+"-browser", image, network, "http://"+address+":8080/"+page+".html", `type="password"`)
+		if (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", page, err)
+		}
 	}
 }
