@@ -144,6 +144,9 @@ messages look and what a swipe over one does.
 Kami's emoji that lands on a message. Then it films what else comes into a chat (a message, agents, an approval) and
 measures in that film, with `ffmpeg` and Python's `numpy`, that the chat never jumps or goes back and forth.
 
+`SELF_ANDROID_SERIAL=<serial> node mobile/scripts/self-android-smoke.cjs` has Kami changed from a chat: the sheet, the
+line in the chat, both cards, the restart, the bar with Keep, and the page with changes and versions.
+
 `ORDER_ANDROID_SERIAL=<serial> node mobile/scripts/order-android-smoke.cjs` holds and drags topics and chats in the list.
 
 `WIDGETS_ANDROID_SERIAL=<serial> node mobile/scripts/widgets-android-smoke.cjs` uses Kami Apps inside a chat:

@@ -233,6 +233,9 @@ than 95% of its quota used.
 | `interrupt_agent`, `list_agents`, `read_agent` | Stop, list and read the chat's tasks |
 | `agents_status`, `agent_account`, `agent_cli` | Accounts, quota and versions |
 
+To change Kami itself, a chat uses `change_kami` instead. It starts these tasks by itself, in a copy of
+Kami's source and after the owner's press. See [Changing Kami](changing-kami.md).
+
 At most 6 turns run at once and 10 processes are open; further messages wait in order. A
 process with nothing to do is closed after 5 minutes, and the next message starts another
 one in the same conversation.

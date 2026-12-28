@@ -232,6 +232,9 @@ OfficeCLI 提供 11 个原始 Skills，agent-browser 提供官方发现 Skill；
 较大的任务交给[编程 Agent](docs/agents.md)：Codex、Claude Code、Antigravity 和 OpenCode，
 使用你自己的账号，由 Kami 负责安装和更新。在「设置 → Agents」中添加账号。
 
+在 Docker 部署中，Kami 可以为你修改它自己的程序：在聊天中提出，允许修改，再安装；如果不能正常工作，会恢复到之前的版本。
+[修改 Kami](docs/changing-kami.md)
+
 Kami 还可以作为你的助理加入 [Telegram、Slack 和 Discord 聊天](docs/channels.md)，并[连接你的账户](docs/connections.md)，
 如 Google、Microsoft 365、Dropbox、GitHub、Linear、Trello 和 Notion。两者都在「设置」中配置。
 

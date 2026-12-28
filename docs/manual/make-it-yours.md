@@ -29,6 +29,21 @@ Press **Give feedback** under a message and choose **More like this**, **Not use
 
 ## Change Kami itself
 
-Kami's program is open source, and Kami knows its way around it. If you miss a button or want something to work differently, tell it. In the phone app, **Improve Kami** in the menu of a chat does the same. An agent makes the change on a copy, tests it and gives you the steps to install it. The running program never changes without you.
+If you miss a button, or want something to work differently, tell Kami in any chat. Or choose **Improve Kami** in the menu of a chat and write one sentence. Kami looks into it in a chat of its own, **Improve Kami** under Development. The chat that you were in only shows a line that says how far it is.
 
-Often there is an easier way. Ask for [an app](apps.md), a [scheduled task](plans.md#scheduled-tasks) or a skill first.
+Often there is an easier way: a setting, a preference, [an app](apps.md), a [scheduled task](plans.md#scheduled-tasks) or a [plugin](plugins.md). Then Kami does that at once. If its own program has to change, you decide twice:
+
+1. **Make this change.** The card says what is wrong and what will be different. After you press, a [coding agent](agents.md) makes the change on a copy, and a second one checks it. This can take an hour or more. Your Kami works as usual meanwhile.
+2. **Install.** This card says what changed, which checks fail, and whether it touches something that protects you, such as approvals. Kami restarts, which takes about a minute.
+
+Then you have ten minutes to try it and press **Keep**. If you don't, or if something is broken, the version before comes back by itself. Your chats and memories stay.
+
+It needs an account for a [coding agent](agents.md). The phone app doesn't change this way. The Mac and Windows app shows a changed interface after you choose **Use my changed interface** in its menu.
+
+### Your changes
+
+**Settings → General → Your changes** lists everything you changed. The switch turns a change off or on. Under **Versions you can go to** you go back to an earlier one. [Updates of Kami](backup-and-update.md#update) are there too, and keep your changes.
+
+### If Kami doesn't open any more
+
+On the computer that Kami runs on, open `http://127.0.0.1:8081` and enter your recovery code. There you choose the last version that worked, or Kami as it was released. The code is under **Your changes**. Save it now, outside Kami.

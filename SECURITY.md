@@ -12,3 +12,11 @@ Include the affected commit or release, the Docker or ECI deployment mode, the
 conditions needed to reproduce the issue, the potential impact, and any relevant
 logs with sensitive data removed. Keep API keys, cloud credentials, and personal
 data out of the report. Please coordinate disclosure with the maintainers.
+
+## A Kami that changes itself
+
+On Docker, Kami can change its own program for its owner. A press on a card allows the work and another
+one installs the result; no text can do either, whoever wrote it. The recovery service that installs and
+takes back versions is never built from changed source. [Its limits](docs/changing-kami.md#what-this-does-not-protect-against)
+are part of the design. Reports about ways around the two presses, or out of the folder that an agent works
+in, are welcome.

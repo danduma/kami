@@ -247,6 +247,9 @@ Bigger work goes to [coding agents](docs/agents.md): Codex, Claude Code, Antigra
 and OpenCode, on your own accounts. Kami installs and updates them. Add an account in
 **Settings → AI → Agents**.
 
+Kami can change its own program for you, on Docker: ask in a chat, allow the change, install it, and
+get the version before back if it does not work. [Changing Kami](docs/changing-kami.md)
+
 Kami creates pictures through a signed-in Codex CLI when you run its
 [image bridge](docs/providers.md#with-the-codex-cli).
 

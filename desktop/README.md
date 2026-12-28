@@ -51,6 +51,9 @@ does not start Redis, Docker, Controller or an Agent automatically.
 - Chats, text playback, tool cards, questions/approvals, models, permissions,
   attachment drafts, tasks, plugin management, authorization and Host files retain
   the Web presentation and API behavior.
+- **Use my changed interface** in the View menu shows the pages of the Controller instead of the app's own
+  copy, if [Kami was changed](../docs/changing-kami.md) there. The entry appears only then, is off at first and
+  belongs to one server. If those pages do not load, the app uses its own.
 - OAuth links open in the system browser. Callback URLs and MCP authorization
   bodies refer to the selected Controller, never `kami://desktop`.
 - File links use Electron's download flow. The file browser shows remote Host

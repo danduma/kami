@@ -35,6 +35,14 @@ On a new computer, [install Kami](install.md) but don't start it yet. Bring back
 
 ## Update
 
+**Settings → General → Your changes** says when there is a newer Kami. Press **Update**. Kami fetches it and tries it with a copy of your data, together with [the changes you made](make-it-yours.md#change-kami-itself). Then a card asks whether to install it. Afterwards you have ten minutes to press **Keep**; if you don't, the version before comes back.
+
+Your data stays. Programs that you installed on Kami's computer outside its data folder with something other than `apt` or `pip` have to be installed again.
+
+### Update by hand
+
+If the page says that this Kami has no recovery service, run this in the `kami` folder:
+
 ```sh
 docker pull ghcr.io/danduma/kami-controller:latest
 docker pull ghcr.io/danduma/kami-host:latest
@@ -42,6 +50,6 @@ docker compose up -d
 docker compose exec controller controller host delete --env-file /config/deployment.env --user alice
 ```
 
-Then open Kami and sign in. The last command replaces only the program. Your data is in the volume and stays. Programs that you installed on Kami's computer outside its data folder have to be installed again.
+Then open Kami and sign in. The last command replaces only the program. Your data is in the volume and stays.
 
 Coding agents update themselves. Plugins show **Update available** under **Settings → Accounts → Connectors**.

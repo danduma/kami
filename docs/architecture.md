@@ -12,6 +12,8 @@ flowchart LR
   D --> Docker[Docker]
   D --> ECI[Alibaba ECI]
   C -->|authenticated HTTP / SSE| H[host]
+  K[keeper: recovery service] -->|versions, copies| Docker
+  H <-->|Unix socket| K
   Docker --> H
   ECI --> H
   H --> A[NativeLoop / multiple Sessions]
@@ -30,6 +32,8 @@ flowchart LR
 |---|---|
 | cmd/controller | Configuration, management CLI and external HTTP entry |
 | cmd/host | Container process entry |
+| cmd/keeper, internal/keeper | Recovery service: builds, tries, installs and takes back versions of Host and Controller |
+| internal/selfchange | The Host's side of [changing Kami](changing-kami.md): wishes, changes and their source |
 | harness | Native AgentLoop, v4 Session, assembly, tools and Agent features |
 | internal/hostruntime | Multiple Sessions, their lifecycle, replay and execution |
 | internal/host | Host composition, main-chat initialization and readiness |
@@ -76,6 +80,10 @@ On the first model step, the current system prompt replaces the initial system
 through the existing append-only surface operation; the greeting remains an
 assistant message and is eligible for ordinary compaction. It has no fabricated
 model usage or execution turn. See [main-chat design](main-chat-and-first-run-plan.zh-CN.md).
+
+On Docker, a recovery service beside the Controller can replace both with versions that the
+owner had made, and goes back when one does not work. The Host's image for an account is then
+`kami-mine/host:<account>` instead of `HOST_IMAGE`. See [Changing Kami](changing-kami.md).
 
 Business plugin sources, original Skills and media are published independently in
 [kami-plugins](https://github.com/danduma/kami-plugins), with versioned

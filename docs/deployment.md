@@ -31,6 +31,12 @@ to the same allocation; override `runtime.eci.cpu` and `runtime.eci.memory_gib`
 in the optional tuning YAML when needed. Existing Docker containers retain
 their resource limits until explicitly updated or replaced.
 
+### Changes and recovery
+
+The recovery service installs changed versions of Kami and updates, and takes them back when they do
+not work. [Changing Kami](changing-kami.md) has its commands, the recovery page on port 8081 and
+`recover.sh`.
+
 ### Source checkout
 
 The repository launcher is independent of install.sh. First explicitly pull
