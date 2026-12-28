@@ -6113,6 +6113,7 @@ components:
           items: {type: object, properties: {check: {type: string}, tests: {type: array, items: {type: string}}, text: {type: string}}}
         oneWay: {type: boolean, description: The version before cannot read the data afterwards}
         shared: {type: boolean, description: It changes the part that all accounts of the installation use}
+        team: {type: boolean, description: It reaches everybody who writes with this Kami}
         version: {type: string}
         release: {type: string}
         'on': {type: boolean, description: The running version has it}

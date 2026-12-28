@@ -616,7 +616,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	if sim == nil {
 		folders := cliagents.Folders{Root: root}
 		if self, err = openSelf(selfOptions{Folder: filepath.Dir(folders.Changes()), Keeper: selfchange.NewKeeper(filepath.Join(dshHome, "keeper")), Tools: selfchange.NewToolchain(folders.ChangeTools()),
-			Approvals: desk, Native: native, Chats: fixedChats, Topics: topicService, Agents: cliAgents.Load, Cuts: forgotten.Cuts, Resting: safe.resting}); err != nil {
+			Approvals: desk, Native: native, Chats: fixedChats, Topics: topicService, Agents: cliAgents.Load, Cuts: forgotten.Cuts, Resting: safe.resting, Team: business}); err != nil {
 			return err
 		}
 	}

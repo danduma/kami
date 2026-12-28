@@ -54,6 +54,7 @@ type selfOptions struct {
 	Agents    func() *hostCLIAgents
 	Cuts      func(chat string) *sessionformat.ForgottenCuts // may be nil
 	Resting   func() bool
+	Team      func() bool // whether other people write with this Kami
 }
 
 // selfDesk connects the changes to Kami itself with the chats, the agents and the clients.
@@ -67,19 +68,23 @@ type selfDesk struct {
 	agents  func() *hostCLIAgents
 	cuts    func(string) *sessionformat.ForgottenCuts
 	resting func() bool
+	team    func() bool
 	mu      sync.Mutex // for the lasting chat
 }
 
 // openSelf must come before the approvals are started.
 func openSelf(o selfOptions) (*selfDesk, error) {
-	d := &selfDesk{folder: o.Folder, keeper: o.Keeper, native: o.Native, chats: o.Chats, topics: o.Topics, agents: o.Agents, cuts: o.Cuts, resting: o.Resting}
+	d := &selfDesk{folder: o.Folder, keeper: o.Keeper, native: o.Native, chats: o.Chats, topics: o.Topics, agents: o.Agents, cuts: o.Cuts, resting: o.Resting, team: o.Team}
 	var err error
 	d.Service, err = selfchange.Open(selfchange.Options{Folder: o.Folder, Recovery: o.Keeper, Tools: o.Tools, Approvals: o.Approvals.Service,
 		Chat: d.chat, Start: d.start, Send: d.send, Stop: d.stop, Changed: d.changed})
 	if err != nil {
 		return nil, err
 	}
-	o.Approvals.kamiChange = d.Get
+	o.Approvals.kamiChange = func(id string) (changeView, error) {
+		change, err := d.Get(id)
+		return d.viewOf(change, nil), err
+	}
 	return d, nil
 }
 
@@ -257,14 +262,15 @@ type changeView struct {
 	selfchange.Change
 	On    bool     `json:"on,omitempty"` // the running version has it
 	Parts []string `json:"parts,omitempty"`
+	Team  bool     `json:"team,omitempty"` // it reaches everybody who writes with this Kami
 }
 
-func viewOfChange(change selfchange.Change, on []string) changeView {
+func (d *selfDesk) viewOf(change selfchange.Change, on []string) changeView {
 	change.Ended, change.Base, change.Tip, change.Commit = nil, "", "", ""
 	for index := range change.Failures {
 		change.Failures[index].Text = cutText(change.Failures[index].Text, 2000)
 	}
-	return changeView{Change: change, On: slices.Contains(on, change.ID), Parts: selfchange.Sensitive(change.Files)}
+	return changeView{Change: change, On: slices.Contains(on, change.ID), Parts: selfchange.Sensitive(change.Files), Team: d.team != nil && d.team()}
 }
 
 type selfView struct {
@@ -292,7 +298,7 @@ func (d *selfDesk) view(ctx context.Context) selfView {
 		view.Problem = err.Error()
 	}
 	for _, change := range slices.Backward(d.List()) {
-		view.Changes = append(view.Changes, viewOfChange(change, on))
+		view.Changes = append(view.Changes, d.viewOf(change, on))
 	}
 	return view
 }
@@ -333,7 +339,7 @@ func (d *selfDesk) handler() http.Handler {
 			r.SetPathValue("chat", in.Chat)
 			value, err := do(context.WithoutCancel(r.Context()), r, cmp.Or(in.Request, in.Version))
 			if change, ok := value.(selfchange.Change); ok {
-				value = viewOfChange(change, nil)
+				value = d.viewOf(change, nil)
 			}
 			reply(w, value, err)
 		})
