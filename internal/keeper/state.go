@@ -105,6 +105,21 @@ func (a *Account) version(id string) (Version, bool) {
 	return a.Versions[index], true
 }
 
+// last is the version that worked before the one that runs.
+func (a *Account) last() string {
+	if a.Waiting != nil {
+		return a.Waiting.Before
+	}
+	id := a.Kept
+	if id == a.Running {
+		id = a.Earlier
+	}
+	if _, known := a.version(id); !known {
+		return Factory
+	}
+	return id
+}
+
 // copyFor finds the data that a version can read when it follows another one: that from
 // before the version after it first ran.
 func (a *Account) copyFor(from, to string) string {

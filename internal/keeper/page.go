@@ -212,11 +212,10 @@ func (s *Service) pageAccounts() []pageAccount {
 			one.Reason = a.Events[len(a.Events)-1].Reason
 		}
 		if a.Waiting != nil {
-			one.Waiting, one.Last = a.Running, a.Waiting.Before
+			one.Waiting = a.Running
 			one.Minutes = max(1, int(a.Waiting.Until.Sub(s.now()).Minutes()))
-		} else if one.Last = a.Kept; a.Kept == a.Running {
-			one.Last = a.Earlier
 		}
+		one.Last = a.last()
 		if last, known := a.version(one.Last); known && last.ID != Factory {
 			one.LastName = cmp.Or(last.Title, last.ID)
 		} else if a.Waiting == nil {

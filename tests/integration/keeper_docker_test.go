@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -141,7 +142,7 @@ func newSite(t *testing.T) *site {
 	// The Controller's image has a name of its own, because a switch gives it to another one.
 	name := s.project + ":controller"
 	s.docker("tag", s.images["CONTROLLER"], name)
-	own := put("own.yaml", fmt.Sprintf("services:\n  controller:\n    image: %s\n    ports: !override [\"127.0.0.1::8080\"]\n  redis:\n    ports: !override []\n  keeper:\n    image: %s\n", name, s.images["KEEPER"]))
+	own := put("own.yaml", fmt.Sprintf("services:\n  controller:\n    image: %s\n    ports: !override [\"127.0.0.1::8080\"]\n  redis:\n    ports: !override []\n  keeper:\n    image: %s\n    ports: !override [\"127.0.0.1::8081\"]\n", name, s.images["KEEPER"]))
 	s.compose = []string{"compose", "--project-name", s.project, "--env-file", "/dev/null", "-f", filepath.Join(root, "compose.yaml"), "-f", filepath.Join(root, "compose.keeper.yaml"), "-f", own}
 	t.Cleanup(func() {
 		run := func(args ...string) string {
@@ -157,7 +158,7 @@ func newSite(t *testing.T) *site {
 		}
 		_ = run("volume", "rm", "kami-"+s.project+"-data")
 		for _, tag := range strings.Fields(run("images", "--format", "{{.Repository}}:{{.Tag}}")) {
-			if strings.HasPrefix(tag, s.project+":") || strings.HasPrefix(tag, "kami-version/") && strings.Contains(tag, ":"+s.project+"-") || tag == "kami-mine/host:"+s.project {
+			if strings.HasPrefix(tag, s.project+":") || strings.HasPrefix(tag, "kami-version/") && strings.Contains(tag, ":"+s.project+"-") || strings.HasPrefix(tag, "kami-") && strings.HasSuffix(tag, "/host:"+s.project) || tag == "kami-last/controller:"+s.project {
 				_ = run("rmi", tag)
 			}
 		}
@@ -396,5 +397,103 @@ func TestDockerAKeptKamiThatBreaksGivesWay(t *testing.T) {
 	time.Sleep(40 * time.Second) // Two looks of the service.
 	if s.running() || s.status().Running != "factory" {
 		t.Fatal("a Host that the owner stopped was started")
+	}
+}
+
+// recover runs the script of the installation, as its owner would.
+func (s *site) recover(arguments ...string) (string, error) {
+	command := exec.CommandContext(s.t.Context(), "../../scripts/recover.sh", arguments...)
+	var files []string
+	for i, argument := range s.compose {
+		if argument == "-f" {
+			files = append(files, s.compose[i+1])
+		}
+	}
+	command.Env = append(os.Environ(), "COMPOSE_PROJECT_NAME="+s.project, "COMPOSE_FILE="+strings.Join(files, ":"))
+	out, err := command.CombinedOutput()
+	return string(out), err
+}
+
+func TestDockerRecoveryWithoutKami(t *testing.T) {
+	s := newSite(t)
+	s.write("first")
+	for _, id := range []string{"older", "newer"} {
+		s.add(id, "--title", "Title of "+id, "--host", s.image(id, s.images["HOST"], "RUN echo "+id+" > /version"), "--controller", s.image(id+"-controller", s.images["CONTROLLER"], "LABEL changed="+id))
+		for _, action := range []string{"install", "keep"} {
+			if out, err := s.keeper(action, "--version", id); err != nil {
+				t.Fatal(err, out)
+			}
+		}
+	}
+	s.works("newer", "first")
+	s.write("second")
+
+	// The page of the real service, in a browser that has the code.
+	code, err := s.try("exec", s.project+"-keeper-1", "keeper", "code")
+	if err != nil {
+		t.Fatal(err, code)
+	}
+	address := "http://" + s.docker(append(s.compose, "port", "keeper", "8081")...)
+	browser := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	var cookies []*http.Cookie
+	press := func(path string, form url.Values) string {
+		t.Helper()
+		method := http.MethodPost
+		if form == nil {
+			method = http.MethodGet
+		}
+		request, _ := http.NewRequestWithContext(t.Context(), method, address+path, strings.NewReader(form.Encode()))
+		request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		request.Header.Set("Origin", address)
+		for _, cookie := range cookies {
+			request.AddCookie(cookie)
+		}
+		response, err := browser.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		if found := response.Cookies(); len(found) > 0 {
+			cookies = found
+		}
+		if where := response.Header.Get("Location"); method == http.MethodPost && where != "/" {
+			t.Fatalf("%s: %d to %q", path, response.StatusCode, where)
+		}
+		page, _ := io.ReadAll(response.Body)
+		return string(page)
+	}
+	press("/open", url.Values{"code": {strings.Trim(code, "\"\n")}})
+	page := press("/", nil)
+	copies := regexp.MustCompile(`name="name" value="([0-9.-]+)"`).FindAllStringSubmatch(page, -1)
+	if len(copies) != 2 || !strings.Contains(page, "Title of older") {
+		t.Fatalf("%d copies: %s", len(copies), page)
+	}
+	settled := func() bool { status := s.status(); return status.Phase == "" && status.Waiting == nil }
+	press("/do", url.Values{"account": {s.project}, "action": {"restore"}, "name": {copies[0][1]}})
+	s.eventually("older data is back", settled)
+	s.works("newer", "first")
+	copies = regexp.MustCompile(`name="name" value="([0-9.-]+)"`).FindAllStringSubmatch(press("/", nil), -1)
+	press("/do", url.Values{"account": {s.project}, "action": {"restore"}, "name": {copies[0][1]}})
+	s.eventually("the data of now is back", settled)
+	s.works("newer", "second")
+
+	// The service is gone, and only the script is left.
+	s.docker("rm", "--force", s.project+"-keeper-1")
+	for _, step := range []struct{ option, version, label string }{{"--last-working", "older", "older"}, {"--factory", "factory", ""}} {
+		if out, err := s.recover(step.option, "--yes"); err != nil {
+			t.Fatal(err, out)
+		}
+		s.eventually("the service knows of "+step.version, func() bool { out, err := s.keeper("status"); return err == nil && strings.Contains(out, "recover.sh") })
+		s.works(step.version, "second")
+		if got := s.docker("inspect", "--format", `{{index .Config.Labels "changed"}}`, s.project+"-controller-1"); got != step.label {
+			t.Fatalf("the Controller is that of %q", got)
+		}
+		version, _ := s.try("exec", s.host(), "cat", "/version")
+		if step.label != "" && version != step.label {
+			t.Fatalf("the Host is that of %q", version)
+		}
+		if _, err := s.try("exec", s.host(), "test", "-e", "/root/harness/.dsh/storages/safe-start"); (err == nil) != (step.version == "factory") {
+			t.Fatal("added plugins: ", err)
+		}
 	}
 }

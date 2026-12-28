@@ -28,6 +28,7 @@ type Service struct {
 	open map[string]*http.Server // the doors, by account
 	// What the watch knows, by account. The Controller has the empty name.
 	health map[string]*health
+	named  map[string]string // the images that nameLast has named
 	looked time.Time
 }
 
@@ -48,7 +49,7 @@ func Open(ctx context.Context, doors, hostImage string) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{Keeper: &Keeper{store: store, place: at, now: clock.Now}, at: at, open: map[string]*http.Server{}, health: map[string]*health{}}
+	s := &Service{Keeper: &Keeper{store: store, place: at, now: clock.Now}, at: at, open: map[string]*http.Server{}, health: map[string]*health{}, named: map[string]string{}}
 	if err := store.Change(func(state *State) error {
 		if state.Code == "" {
 			state.Code = rand.Text()[:12]
@@ -62,7 +63,7 @@ func Open(ctx context.Context, doors, hostImage string) (*Service, error) {
 	}); err != nil {
 		return nil, err
 	}
-	return s, s.release(ctx, hostImage)
+	return s, errors.Join(s.release(ctx, hostImage), s.recovered())
 }
 
 // release remembers the images that came with the installation, the first time.
@@ -107,6 +108,53 @@ func (s *Service) release(ctx context.Context, hostImage string) error {
 	})
 }
 
+// recovered takes over what scripts/recover.sh did while this service did not run.
+func (s *Service) recovered() error {
+	var problems []error
+	for account := range s.store.Read().Accounts {
+		path := protocol.RecoveredFile(s.at.doors, account)
+		goal, err := os.ReadFile(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err == nil {
+			err = s.store.ChangeAccount(account, func(_ *State, a *Account) error {
+				before, now := a.Running, Factory
+				if strings.TrimSpace(string(goal)) == "last" {
+					now = a.last()
+				}
+				a.Running, a.Kept, a.Earlier, a.Step, a.Waiting = now, now, "", nil, nil
+				a.tell("returned", before, "you used recover.sh", s.now())
+				return nil
+			})
+		}
+		if err == nil {
+			err = os.Remove(path)
+		}
+		problems = append(problems, err)
+	}
+	return errors.Join(problems...)
+}
+
+// nameLast gives the images of the last working versions a name for scripts/recover.sh.
+func (s *Service) nameLast(ctx context.Context) error {
+	state := s.store.Read()
+	for account, a := range state.Accounts {
+		last, _ := a.version(a.last())
+		last = state.resolve(last)
+		for role, image := range map[string]string{roleHost: last.Host, roleController: last.Controller} {
+			if s.named[role+account] == image {
+				continue
+			}
+			if err := s.at.engine.tag(ctx, image, lastRepository+role, account); err != nil {
+				return err
+			}
+			s.named[role+account] = image
+		}
+	}
+	return nil
+}
+
 // Run ends what a crash interrupted, and then watches until ctx ends.
 func (s *Service) Run(ctx context.Context) error {
 	admin, err := listen(AdminSocket)
@@ -131,7 +179,7 @@ func (s *Service) Run(ctx context.Context) error {
 	last := ""
 	for {
 		problem := ""
-		if err := errors.Join(s.Check(ctx), s.openDoors(), s.watch(ctx)); err != nil && ctx.Err() == nil {
+		if err := errors.Join(s.Check(ctx), s.openDoors(), s.watch(ctx), s.nameLast(ctx)); err != nil && ctx.Err() == nil {
 			problem = err.Error()
 		}
 		if problem != "" && problem != last { // It is tried again, and said once.

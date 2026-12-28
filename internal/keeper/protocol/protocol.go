@@ -28,6 +28,12 @@ const Mine = "kami-mine/host"
 // cannot be that of an account.
 func HoldFile(folder, account string) string { return filepath.Join(folder, ".hold-"+account) }
 
+// RecoveredFile is where scripts/recover.sh says which version it started for an account:
+// "factory" or "last".
+func RecoveredFile(folder, account string) string {
+	return filepath.Join(folder, ".recovered-"+account)
+}
+
 // Status is what the owner can see of the versions of their Kami.
 type Status struct {
 	Protocol string `json:"protocol"`

@@ -25,6 +25,7 @@ const (
 
 const (
 	versionRepository = "kami-version/"        // keeps the images of the versions
+	lastRepository    = "kami-last/"           // what scripts/recover.sh starts, by account
 	factoryRepository = "kami-factory/"        // and those of the release
 	dataMount         = "/var/lib/kami-keeper" // of the service's own volume
 	copiesFolder      = "copies"
