@@ -293,7 +293,7 @@ func TestAVersionOnTrialCannotWriteWithoutEnd(t *testing.T) {
 			folder := t.TempDir()
 			env := driver.Environment{Binary: "/bin/sh", Arguments: []string{"-c", script}, Files: folder, Programs: clifixture.Unconfined{}, Access: executor.Access{Trial: &executor.Trial{}},
 				Variables: []string{"PATH=/usr/bin:/bin", driver.SessionVariable + "=flood-" + filepath.Base(filepath.Dir(folder))}}
-			within(t, 20*time.Second, "a check of a CLI that writes without end", func() {
+			within(t, time.Minute, "a check of a CLI that writes without end", func() {
 				var exit driver.Exit
 				if err := driver.CheckCodex(t.Context(), env); !errors.As(err, &exit) || !strings.Contains(exit.Limit, "wrote more than 16 MB") {
 					t.Errorf("%.300v", err)

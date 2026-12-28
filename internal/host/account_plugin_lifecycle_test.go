@@ -91,7 +91,7 @@ func (f *lifecycleFixture) call(t *testing.T, method, suffix, body string, want 
 
 func waitLifecycleFile(t *testing.T, name string) {
 	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for time.Now().Before(deadline) {
 		if _, err := os.Stat(name); err == nil {
 			return

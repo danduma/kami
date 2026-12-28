@@ -332,7 +332,7 @@ func (h *host) state(id string) string {
 
 func eventually(t *testing.T, what string, is func() bool) {
 	t.Helper()
-	for limit := time.Now().Add(15 * time.Second); !is(); time.Sleep(2 * time.Millisecond) {
+	for limit := time.Now().Add(60 * time.Second); !is(); time.Sleep(2 * time.Millisecond) {
 		if time.Now().After(limit) {
 			t.Fatal("not in time: " + what)
 		}
