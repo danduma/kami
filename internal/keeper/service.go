@@ -1,0 +1,366 @@
+package keeper
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"kami/harness/clock"
+	"kami/internal/keeper/protocol"
+)
+
+// Service is the running recovery service of one installation.
+type Service struct {
+	*Keeper
+	at   *installation
+	open map[string]*http.Server // the doors, by account
+	// What the watch knows, by account. The Controller has the empty name.
+	health map[string]*health
+	looked time.Time
+}
+
+// AdminSocket is for the commands of whoever runs the installation, in this container.
+const AdminSocket = "/run/kami-keeper.sock"
+
+// Open prepares the service. hostImage is the HOST_IMAGE of the installation.
+func Open(ctx context.Context, doors, hostImage string) (*Service, error) {
+	engine, err := OpenEngine()
+	if err != nil {
+		return nil, err
+	}
+	at, err := openInstallation(ctx, engine, doors)
+	if err != nil {
+		return nil, err
+	}
+	store, err := OpenStore(at.folder)
+	if err != nil {
+		return nil, err
+	}
+	s := &Service{Keeper: &Keeper{store: store, place: at, now: clock.Now}, at: at, open: map[string]*http.Server{}, health: map[string]*health{}}
+	return s, s.release(ctx, hostImage)
+}
+
+// release remembers the images that came with the installation, the first time.
+func (s *Service) release(ctx context.Context, hostImage string) error {
+	id, err := s.at.service(ctx, roleController)
+	if err != nil {
+		return err
+	}
+	controller, err := s.at.engine.container(ctx, id)
+	if err != nil {
+		return err
+	}
+	config, _ := controller["Config"].(object)
+	s.at.controllerName, _ = config["Image"].(string)
+	state := s.store.Read()
+	if strings.HasPrefix(s.at.controllerName, "sha256:") || s.at.controllerName == "" {
+		// This service created the container from an image ID, and saved the name before.
+		s.at.controllerName = state.ControllerName
+	}
+	if s.at.controllerName == "" {
+		return errors.New("the Controller's container does not name its image")
+	}
+	if state.Release.Host != "" {
+		return nil
+	}
+	release := Version{ID: Factory, Made: s.now()}
+	release.Controller, _ = controller["Image"].(string)
+	image, err := s.at.engine.image(ctx, hostImage)
+	if err != nil {
+		return fmt.Errorf("the Host image %s: %w", hostImage, err)
+	}
+	release.Host, _ = image["Id"].(string)
+	from, _ := image["Config"].(object)
+	names, _ := from["Labels"].(object)
+	release.Revision, _ = names["org.opencontainers.image.revision"].(string)
+	if err := errors.Join(s.at.engine.tag(ctx, release.Host, factoryRepository+roleHost, "current"), s.at.engine.tag(ctx, release.Controller, factoryRepository+roleController, "current")); err != nil {
+		return err
+	}
+	return s.store.Change(func(state *State) error {
+		state.Release, state.ControllerName = release, s.at.controllerName
+		return nil
+	})
+}
+
+// Run ends what a crash interrupted, and then watches until ctx ends.
+func (s *Service) Run(ctx context.Context) error {
+	admin, err := listen(AdminSocket)
+	if err != nil {
+		return err
+	}
+	operator := &http.Server{Handler: s.operator(), ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = operator.Serve(admin) }()
+	defer operator.Close()
+	defer func() {
+		for _, door := range s.open {
+			_ = door.Close()
+		}
+	}()
+	last := ""
+	for {
+		problem := ""
+		if err := errors.Join(s.Check(ctx), s.openDoors(), s.watch(ctx)); err != nil && ctx.Err() == nil {
+			problem = err.Error()
+		}
+		if problem != "" && problem != last { // It is tried again, and said once.
+			slog.Error("recovery service", "error", problem)
+		}
+		last = problem
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(3 * time.Second):
+		}
+	}
+}
+
+func listen(path string) (net.Listener, error) {
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	listener, err := net.Listen("unix", path)
+	if err != nil {
+		return nil, err
+	}
+	return listener, os.Chmod(path, 0o600)
+}
+
+// openDoors gives every account's folder a socket and a token.
+func (s *Service) openDoors() error {
+	names, err := s.at.accounts()
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		if s.open[name] != nil {
+			continue
+		}
+		if err := s.store.ChangeAccount(name, func(*State, *Account) error { return nil }); err != nil {
+			return err
+		}
+		folder, token := filepath.Join(s.at.doors, name), rand.Text()
+		if err := writeDurably(filepath.Join(folder, protocol.Token), []byte(token)); err != nil {
+			return err
+		}
+		listener, err := listen(filepath.Join(folder, protocol.Socket))
+		if err != nil {
+			return err
+		}
+		door := &http.Server{Handler: guarded(token, s.door(name)), ReadHeaderTimeout: 10 * time.Second}
+		s.open[name] = door
+		go func() { _ = door.Serve(listener) }()
+	}
+	return nil
+}
+
+func guarded(token string, next http.Handler) http.Handler {
+	want := []byte("Bearer " + token)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), want) != 1 {
+			answer(w, http.StatusUnauthorized, protocol.Problem{Error: "the token is missing"})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// door is what one account's Host may ask. Which account it is follows from the socket.
+func (s *Service) door(account string) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, _ *http.Request) { answer(w, http.StatusOK, s.Status(account)) })
+	mux.HandleFunc("POST /v1/install", func(w http.ResponseWriter, r *http.Request) {
+		choice, ok := read(w, r)
+		if !ok {
+			return
+		}
+		// The Host that asks ends with this, so it cannot wait for the outcome.
+		if err := s.may(account, choice.Version); err != nil {
+			problem(w, err)
+			return
+		}
+		go func() {
+			if err := s.Install(context.Background(), account, choice.Version); err != nil {
+				slog.Error("install a version", "account", account, "version", choice.Version, "error", err)
+			}
+		}()
+		w.WriteHeader(http.StatusAccepted)
+	})
+	mux.HandleFunc("POST /v1/keep", func(w http.ResponseWriter, r *http.Request) {
+		if choice, ok := read(w, r); ok {
+			done(w, s.Keep(account, choice.Version))
+		}
+	})
+	mux.HandleFunc("POST /v1/back", func(w http.ResponseWriter, _ *http.Request) {
+		go func() {
+			if err := s.Back(context.Background(), account, "you chose to go back"); err != nil {
+				slog.Error("go back", "account", account, "error", err)
+			}
+		}()
+		w.WriteHeader(http.StatusAccepted)
+	})
+	return mux
+}
+
+// operator is for the commands in this container. They wait for the outcome.
+func (s *Service) operator() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{account}/status", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, http.StatusOK, s.Status(r.PathValue("account")))
+	})
+	mux.HandleFunc("POST /{account}/versions", func(w http.ResponseWriter, r *http.Request) {
+		var version Version
+		if err := json.NewDecoder(r.Body).Decode(&version); err != nil {
+			problem(w, err)
+			return
+		}
+		done(w, s.Add(r.Context(), r.PathValue("account"), version))
+	})
+	mux.HandleFunc("POST /{account}/{action}", func(w http.ResponseWriter, r *http.Request) {
+		account, ctx := r.PathValue("account"), context.WithoutCancel(r.Context())
+		switch r.PathValue("action") {
+		case "owner":
+			done(w, s.store.Change(func(state *State) error {
+				if state.Accounts[account] == nil {
+					return fmt.Errorf("there is no account %q", account)
+				}
+				state.Owner = account
+				return nil
+			}))
+		case "install":
+			if choice, ok := read(w, r); ok {
+				err := s.may(account, choice.Version)
+				if err == nil {
+					err = s.Install(ctx, account, choice.Version)
+				}
+				done(w, err)
+			}
+		case "keep":
+			if choice, ok := read(w, r); ok {
+				done(w, s.Keep(account, choice.Version))
+			}
+		case "back":
+			done(w, s.Back(ctx, account, "you chose to go back"))
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	return mux
+}
+
+// Add makes built images a version of an account. Their names keep Docker from removing them.
+func (s *Service) Add(ctx context.Context, account string, version Version) error {
+	if !accountName.MatchString(version.ID) || version.ID == Factory {
+		return errors.New("a version needs an ID of small letters and digits")
+	}
+	for role, image := range map[string]*string{roleHost: &version.Host, roleController: &version.Controller} {
+		if *image == "" {
+			continue
+		}
+		found, err := s.at.engine.image(ctx, *image)
+		if err != nil {
+			return err
+		}
+		*image, _ = found["Id"].(string)
+		if err := s.at.engine.tag(ctx, *image, versionRepository+role, account+"-"+version.ID); err != nil {
+			return err
+		}
+	}
+	version.Made = s.now()
+	return s.store.ChangeAccount(account, func(state *State, a *Account) error {
+		version.Revision = state.Release.Revision
+		if _, known := a.version(version.ID); known {
+			return errors.New("there is such a version already")
+		}
+		a.Versions = append(a.Versions, version)
+		return nil
+	})
+}
+
+// may refuses a version that changes the Controller for everybody, unless the account is
+// the one that owns the installation.
+func (s *Service) may(account, id string) error {
+	state := s.store.Read()
+	a := state.Accounts[account]
+	if a == nil {
+		return errUnknown
+	}
+	to, known := a.version(id)
+	if !known {
+		return errUnknown
+	}
+	from, _ := a.version(a.Running)
+	if state.resolve(from).Controller != state.resolve(to).Controller && !state.shared(account) {
+		return errors.New("this version changes the Controller, which other accounts use too; only the owner of the installation can install it")
+	}
+	return nil
+}
+
+func (s State) shared(account string) bool {
+	if s.Owner != "" {
+		return s.Owner == account
+	}
+	return len(s.Accounts) == 1 && s.Accounts[account] != nil
+}
+
+// Status describes the versions of an account.
+func (s *Service) Status(account string) protocol.Status {
+	state := s.store.Read()
+	out := protocol.Status{Protocol: protocol.Version, Running: Factory, Kept: Factory, Revision: state.Release.Revision, Shared: state.shared(account), Versions: []protocol.Release{}, Events: []protocol.Event{}}
+	a := state.Accounts[account]
+	if a == nil {
+		return out
+	}
+	out.Running, out.Kept = a.Running, a.Kept
+	for _, version := range slices.Concat([]Version{state.Release}, a.Versions) {
+		out.Versions = append(out.Versions, protocol.Release{ID: version.ID, Title: version.Title, Controller: version.ID != Factory && version.Controller != "", Made: version.Made})
+	}
+	if a.Waiting != nil {
+		out.Waiting = &protocol.Waiting{Before: a.Waiting.Before, Until: a.Waiting.Until}
+	}
+	if a.Step != nil {
+		out.Phase = a.Step.Phase
+	}
+	for _, event := range a.Events {
+		out.Events = append(out.Events, protocol.Event(event))
+	}
+	return out
+}
+
+func read(w http.ResponseWriter, r *http.Request) (protocol.Choice, bool) {
+	var choice protocol.Choice
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&choice); err != nil || choice.Version == "" {
+		answer(w, http.StatusBadRequest, protocol.Problem{Error: "name a version"})
+		return choice, false
+	}
+	return choice, true
+}
+
+func done(w http.ResponseWriter, err error) {
+	if err != nil {
+		problem(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func problem(w http.ResponseWriter, err error) {
+	answer(w, http.StatusConflict, protocol.Problem{Error: err.Error()})
+}
+
+func answer(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}

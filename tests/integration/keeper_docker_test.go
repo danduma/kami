@@ -1,0 +1,400 @@
+package integration
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"kami/internal/keeper/protocol"
+)
+
+// site is a whole installation of its own, with a recovery service.
+type site struct {
+	t       *testing.T
+	project string
+	compose []string
+	address string
+	token   string
+	images  map[string]string
+}
+
+func (s *site) docker(args ...string) string {
+	s.t.Helper()
+	out, err := s.try(args...)
+	if err != nil {
+		s.t.Fatalf("docker %s: %v\n%s", strings.Join(args, " "), err, out)
+	}
+	return out
+}
+
+func (s *site) try(args ...string) (string, error) {
+	out, err := exec.CommandContext(s.t.Context(), "docker", args...).CombinedOutput()
+	return strings.TrimSpace(string(out)), err
+}
+
+func (s *site) keeper(args ...string) (string, error) {
+	return s.try(append(append([]string{"exec", s.project + "-keeper-1", "keeper"}, args...), "--user", s.project)...)
+}
+
+func (s *site) status() protocol.Status {
+	s.t.Helper()
+	var out protocol.Status
+	text, err := s.keeper("status")
+	if err == nil {
+		err = json.Unmarshal([]byte(text), &out)
+	}
+	if err != nil {
+		s.t.Fatal(err, text)
+	}
+	return out
+}
+
+func (s *site) call(method, path string, body any, want int) []byte {
+	s.t.Helper()
+	data, _ := json.Marshal(body)
+	request, err := http.NewRequestWithContext(s.t.Context(), method, s.address+path, bytes.NewReader(data))
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-User-ID", s.project)
+	if path == "/v1/session" {
+		request.Header.Set("X-Kami-Session", "token")
+	}
+	if s.token != "" {
+		request.Header.Set("Authorization", "Bearer "+s.token)
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer response.Body.Close()
+	answer, _ := io.ReadAll(response.Body)
+	if response.StatusCode != want {
+		s.t.Fatalf("%s %s: %d %s", method, path, response.StatusCode, answer)
+	}
+	return answer
+}
+
+func (s *site) host() string {
+	s.t.Helper()
+	found := strings.Fields(s.docker("ps", "--all", "--quiet", "--filter", "label=io.kami.component=host", "--filter", "label=io.kami.deployment-id="+s.project))
+	if len(found) != 1 {
+		s.t.Fatalf("%d Hosts: %v", len(found), found)
+	}
+	return found[0]
+}
+
+// image makes a version out of an image, with the lines of a Dockerfile.
+func (s *site) image(name, from, lines string) string {
+	s.t.Helper()
+	tag := s.project + ":" + name
+	command := exec.CommandContext(s.t.Context(), "docker", "build", "--quiet", "--tag", tag, "-")
+	command.Stdin = strings.NewReader("FROM " + from + "\n" + lines + "\n")
+	if out, err := command.CombinedOutput(); err != nil {
+		s.t.Fatalf("build %s: %v\n%s", name, err, out)
+	}
+	return tag
+}
+
+func newSite(t *testing.T) *site {
+	t.Helper()
+	s := &site{t: t, project: "kami-keeper-" + uuid.NewString()[:8], images: map[string]string{}}
+	for _, role := range []string{"HOST", "CONTROLLER", "KEEPER"} {
+		if s.images[role] = os.Getenv("HARNESS_TEST_" + role + "_IMAGE"); s.images[role] == "" || os.Getenv("RUN_DOCKER_INTEGRATION") != "1" {
+			t.Skip("set RUN_DOCKER_INTEGRATION=1 and HARNESS_TEST_{HOST,CONTROLLER,KEEPER}_IMAGE")
+		}
+	}
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Docker on a Mac sees only the home, so not the usual temporary folder.
+	folder, err := os.MkdirTemp(root, ".keeper-test-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	put := func(name, text string) string {
+		path := filepath.Join(folder, name)
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	environment, err := os.ReadFile(filepath.Join(root, ".env.example"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("KAMI_ENV_FILE", put("deployment.env", regexp.MustCompile(`(?m)^HOST_IMAGE=.*$`).ReplaceAllString(string(environment), "HOST_IMAGE="+s.images["HOST"])))
+	t.Setenv("KAMI_CONFIG_FILE", filepath.Join(root, "configs/default.yaml"))
+	// The Controller's image has a name of its own, because a switch gives it to another one.
+	name := s.project + ":controller"
+	s.docker("tag", s.images["CONTROLLER"], name)
+	own := put("own.yaml", fmt.Sprintf("services:\n  controller:\n    image: %s\n    ports: !override [\"127.0.0.1::8080\"]\n  redis:\n    ports: !override []\n  keeper:\n    image: %s\n", name, s.images["KEEPER"]))
+	s.compose = []string{"compose", "--project-name", s.project, "--env-file", "/dev/null", "-f", filepath.Join(root, "compose.yaml"), "-f", filepath.Join(root, "compose.keeper.yaml"), "-f", own}
+	t.Cleanup(func() {
+		run := func(args ...string) string {
+			out, _ := exec.Command("docker", args...).CombinedOutput()
+			return string(out)
+		}
+		if t.Failed() {
+			t.Log(run("logs", "--tail", "40", s.project+"-keeper-1"))
+		}
+		_ = run(append(s.compose, "down", "--volumes", "--timeout", "5")...)
+		for _, id := range strings.Fields(run("ps", "--all", "--quiet", "--filter", "label=io.kami.deployment-id="+s.project, "--filter", "volume=kami-"+s.project+"-data")) {
+			_ = run("rm", "--force", id)
+		}
+		_ = run("volume", "rm", "kami-"+s.project+"-data")
+		for _, tag := range strings.Fields(run("images", "--format", "{{.Repository}}:{{.Tag}}")) {
+			if strings.HasPrefix(tag, s.project+":") || strings.HasPrefix(tag, "kami-version/") && strings.Contains(tag, ":"+s.project+"-") || tag == "kami-mine/host:"+s.project {
+				_ = run("rmi", tag)
+			}
+		}
+		_ = os.RemoveAll(folder)
+	})
+	s.docker(append(s.compose, "up", "--detach", "--wait", "--quiet-pull")...)
+	s.address = "http://" + s.docker(append(s.compose, "port", "controller", "8080")...)
+	who := map[string]string{"userId": s.project, "password": "password of the fixture"}
+	s.call("POST", "/v1/accounts", who, http.StatusCreated)
+	var session struct{ Token string }
+	if err := json.Unmarshal(s.call("POST", "/v1/session", who, http.StatusOK), &session); err != nil || session.Token == "" {
+		t.Fatal("not signed in", err)
+	}
+	s.token = session.Token
+	s.call("POST", "/v1/host/start", nil, http.StatusOK)
+	return s
+}
+
+const ownersNote = "/root/harness/workspaces/note.txt"
+
+// works checks what the owner has: an open Kami, their account and what they wrote.
+func (s *site) works(version, note string) protocol.Status {
+	s.t.Helper()
+	status := s.status()
+	if status.Running != version || status.Phase != "" {
+		s.t.Fatalf("%s runs in phase %q instead of %s: %+v", status.Running, status.Phase, version, status.Events)
+	}
+	// A client that was open all the time only repeats its request.
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		s.address = "http://" + s.docker(append(s.compose, "port", "controller", "8080")...)
+		request, _ := http.NewRequestWithContext(s.t.Context(), "GET", s.address+"/v1/topics", nil)
+		request.Header.Set("X-User-ID", s.project)
+		request.Header.Set("Authorization", "Bearer "+s.token)
+		response, err := http.DefaultClient.Do(request)
+		if err == nil {
+			answer, _ := io.ReadAll(response.Body)
+			response.Body.Close()
+			if response.StatusCode == http.StatusOK && bytes.Contains(answer, []byte("Travel")) {
+				break
+			}
+			err = fmt.Errorf("%d %.300s", response.StatusCode, answer)
+		}
+		if time.Now().After(deadline) {
+			s.t.Fatal("an open client is not connected again: ", err)
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	if got := s.docker("exec", s.host(), "cat", ownersNote); got != note {
+		s.t.Fatalf("the note is %q instead of %q", got, note)
+	}
+	return status
+}
+
+func (s *site) write(note string) {
+	s.docker("exec", s.host(), "sh", "-c", "echo '"+note+"' > "+ownersNote)
+}
+
+func (s *site) add(id string, images ...string) {
+	s.t.Helper()
+	if out, err := s.keeper(append([]string{"add", "--version", id}, images...)...); err != nil {
+		s.t.Fatal(err, out)
+	}
+}
+
+func TestDockerKamiIsChangedAndComesBack(t *testing.T) {
+	s := newSite(t)
+	step := func(name string) func() {
+		started := time.Now()
+		return func() { t.Logf("%s: %s", name, time.Since(started).Round(time.Second)) }
+	}
+	s.write("first")
+	s.works("factory", "first")
+	factory := s.host()
+
+	// The Host reaches its own door, and cannot change what is in it.
+	ask := `curl -sS -o /dev/null -w '%{http_code}' --unix-socket /root/harness/.dsh/keeper/keeper.sock -H "Authorization: Bearer $(cat /root/harness/.dsh/keeper/token)" http://keeper/v1/status`
+	for range 20 {
+		if out, _ := s.try("exec", factory, "sh", "-c", ask); out == "200" {
+			break
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	if out := s.docker("exec", factory, "sh", "-c", ask+"; touch /root/harness/.dsh/keeper/x 2>/dev/null && echo written; true"); out != "200" {
+		t.Fatalf("the door says %q", out)
+	}
+
+	s.add("good", "--host", s.image("good", s.images["HOST"], "RUN echo good > /version"))
+	s.add("ends", "--host", s.image("ends", s.images["HOST"], `ENTRYPOINT ["/bin/false"]`))
+	// It leaves settings that nobody can read, and ends.
+	s.add("spoils", "--host", s.image("spoils", s.images["HOST"], `ENTRYPOINT ["/bin/sh","-c","echo broken > /root/harness/.dsh/storages/account.json; echo gone > `+ownersNote+`; exit 1"]`))
+	s.add("both", "--host", s.image("both", s.images["HOST"], "RUN echo both > /version"), "--controller", s.image("bad-controller", s.images["CONTROLLER"], `ENTRYPOINT ["/bin/false"]`))
+	s.add("shared", "--controller", s.image("good-controller", s.images["CONTROLLER"], "LABEL changed=yes"))
+
+	done := step("a good version")
+	if out, err := s.keeper("install", "--version", "good"); err != nil {
+		t.Fatal(err, out)
+	}
+	done()
+	if status := s.works("good", "first"); status.Waiting == nil || s.docker("exec", s.host(), "cat", "/version") != "good" {
+		t.Fatalf("%+v", status)
+	}
+	s.write("second")
+	done = step("back again")
+	if out, err := s.keeper("back"); err != nil {
+		t.Fatal(err, out)
+	}
+	done()
+	s.works("factory", "second") // What was written since is still there.
+
+	for _, broken := range []string{"ends", "spoils", "both"} {
+		done = step("the broken version " + broken)
+		if out, err := s.keeper("install", "--version", broken); err == nil {
+			t.Fatalf("%s was installed: %s", broken, out)
+		}
+		done()
+		s.works("factory", "second")
+	}
+
+	done = step("a changed Controller, kept")
+	if out, err := s.keeper("install", "--version", "shared"); err != nil {
+		t.Fatal(err, out)
+	}
+	if out, err := s.keeper("keep", "--version", "shared"); err != nil {
+		t.Fatal(err, out)
+	}
+	done()
+	s.works("shared", "second")
+	// Compose must go on with the owner's Controller and not bring the old one back.
+	s.docker(append(s.compose, "up", "--detach", "--wait")...)
+	s.works("shared", "second")
+	if got := s.docker("inspect", "--format", `{{index .Config.Labels "changed"}}`, s.project+"-controller-1"); got != "yes" {
+		t.Fatal("Compose replaced the changed Controller")
+	}
+
+	// The service is killed while it switches, once in each phase that it can be seen in.
+	for _, phase := range []string{"stopping", "copying", "starting"} {
+		done = step("killed while " + phase)
+		if _, err := s.try("exec", "--detach", s.project+"-keeper-1", "keeper", "install", "--version", "good", "--user", s.project); err != nil {
+			t.Fatal(err)
+		}
+		seen := ""
+		for range 200 {
+			if seen = s.status().Phase; seen == phase {
+				break
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		s.docker("kill", s.project+"-keeper-1")
+		s.docker("start", s.project+"-keeper-1")
+		if seen != phase {
+			t.Fatalf("saw the phase %q and not %s", seen, phase)
+		}
+		deadline := time.Now().Add(time.Minute)
+		for {
+			out, err := s.keeper("status")
+			if err == nil && !strings.Contains(out, `"phase"`) {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("it does not end what was interrupted", out)
+			}
+			time.Sleep(300 * time.Millisecond)
+		}
+		done()
+		s.works("shared", "second")
+	}
+}
+
+// eventually waits for what the recovery service does by itself.
+func (s *site) eventually(what string, done func() bool) {
+	s.t.Helper()
+	started := time.Now()
+	for !done() {
+		if time.Since(started) > 2*time.Minute {
+			s.t.Fatalf("not after two minutes: %s\n%s", what, s.docker("logs", "--tail", "40", s.project+"-keeper-1"))
+		}
+		time.Sleep(time.Second)
+	}
+	s.t.Logf("%s: %s", what, time.Since(started).Round(time.Second))
+}
+
+func (s *site) running() bool {
+	return s.docker("inspect", "--format", "{{.State.Running}}", s.host()) == "true"
+}
+
+func TestDockerAKeptKamiThatBreaksGivesWay(t *testing.T) {
+	s := newSite(t)
+	s.write("first")
+	// Each of them works until its file is there.
+	for _, id := range []string{"older", "newer"} {
+		s.add(id, "--host", s.image(id, s.images["HOST"], `ENTRYPOINT ["/bin/sh","-c","[ -e /root/harness/workspaces/break-`+id+` ] && exit 1; exec /kami/launcher \"$@\"","host"]`))
+		if out, err := s.keeper("install", "--version", id); err != nil {
+			t.Fatal(err, out)
+		}
+		if out, err := s.keeper("keep", "--version", id); err != nil {
+			t.Fatal(err, out)
+		}
+	}
+	crash := func() { s.docker("exec", s.host(), "pkill", "-9", "-x", "host") }
+
+	crash()
+	s.eventually("started again after one crash", s.running)
+	s.works("newer", "first")
+
+	for _, step := range []struct{ breaks, then string }{{"newer", "older"}, {"older", "factory"}} {
+		s.docker("exec", s.host(), "touch", "/root/harness/workspaces/break-"+step.breaks)
+		s.write(step.breaks)
+		crash()
+		s.eventually(step.breaks+" gives way to "+step.then, func() bool { status := s.status(); return status.Running == step.then && status.Phase == "" })
+		status := s.works(step.then, step.breaks)
+		if last := status.Events[len(status.Events)-1]; last.Kind != "returned" || last.Version != step.breaks || !strings.Contains(last.Reason, "ended 3 times") || status.Kept != step.then {
+			t.Fatalf("%+v", status)
+		}
+		_, err := s.try("exec", s.host(), "test", "-e", "/root/harness/.dsh/storages/safe-start")
+		if safe := err == nil; safe != (step.then == "factory") {
+			t.Fatalf("%s: started without additions: %t", step.then, safe)
+		}
+	}
+	// The owner's app can say so, and end it.
+	var view struct {
+		Resting bool `json:"resting"`
+	}
+	if err := json.Unmarshal(s.call("GET", "/v1/settings/plugins", nil, http.StatusOK), &view); err != nil || !view.Resting {
+		t.Fatal("the app does not say that plugins rest", err)
+	}
+	if err := json.Unmarshal(s.call("POST", "/v1/settings/plugins/resume", nil, http.StatusOK), &struct{}{}); err != nil {
+		t.Fatal(err)
+	}
+	// They heard about it.
+	s.eventually("in the list of what Kami did", func() bool {
+		return strings.Count(string(s.call("GET", "/v1/activity", nil, http.StatusOK)), "Went back to the Kami before") == 2
+	})
+
+	s.docker("stop", s.host())
+	time.Sleep(40 * time.Second) // Two looks of the service.
+	if s.running() || s.status().Running != "factory" {
+		t.Fatal("a Host that the owner stopped was started")
+	}
+}

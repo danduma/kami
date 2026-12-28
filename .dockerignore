@@ -44,3 +44,4 @@ mobile
 
 desktop/out
 desktop/dist
+.keeper-test-*

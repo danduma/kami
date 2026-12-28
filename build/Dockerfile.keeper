@@ -1,0 +1,19 @@
+# syntax=docker/dockerfile:1.7
+# The recovery service. It is only ever built from a release, never from an owner's changes.
+FROM --platform=$BUILDPLATFORM golang:1.26-trixie AS source
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN --mount=type=secret,id=build_ca,required=false --mount=type=cache,target=/go/pkg/mod \
+    if [ -s /run/secrets/build_ca ]; then cat /run/secrets/build_ca >> /etc/ssl/certs/ca-certificates.crt; fi; go mod download
+COPY . .
+ARG TARGETARCH
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -o /out/keeper ./cmd/keeper
+
+# The Docker CLI with Buildx builds the owner's versions, and Git takes their source.
+FROM docker:29-cli AS keeper
+RUN apk add --no-cache git && docker buildx version && git --version
+COPY --from=source /out/keeper /usr/local/bin/keeper
+COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/doc/kami/
+ENTRYPOINT ["/usr/local/bin/keeper"]
+CMD ["serve"]

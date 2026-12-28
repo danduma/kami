@@ -5,11 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
+	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
+	"kami/internal/keeper/protocol"
 	"kami/runtime"
 	api "kami/thirdparty/docker"
 )
@@ -25,6 +30,44 @@ type Driver struct {
 	Client Commands
 	// PublishedHost is the Docker host address as seen by Controller.
 	PublishedHost string
+	// Keeper is the folder that the Controller shares with the recovery service, and
+	// KeeperVolume the volume that it is on. Without one there is no recovery service.
+	Keeper, KeeperVolume string
+}
+
+// UseKeeper finds the volume of the shared folder at the Controller's own container.
+func (d *Driver) UseKeeper(ctx context.Context, folder, container string) error {
+	raw, err := d.Client.Run(ctx, nil, "container", "inspect", "--format", "{{json .Mounts}}", container)
+	if err != nil {
+		return err
+	}
+	var mounts []struct{ Type, Name, Destination string }
+	if err := json.Unmarshal(raw, &mounts); err != nil {
+		return err
+	}
+	for _, mount := range mounts {
+		if mount.Type == "volume" && mount.Destination == folder {
+			d.Keeper, d.KeeperVolume = folder, mount.Name
+			return nil
+		}
+	}
+	return fmt.Errorf("the Controller has no volume at %s", folder)
+}
+
+// free waits until the recovery service lets the account's Host start.
+func (d *Driver) free(ctx context.Context, account string) error {
+	for {
+		if _, err := os.Stat(protocol.HoldFile(d.Keeper, account)); errors.Is(err, fs.ErrNotExist) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return errors.New("the recovery service is putting another version of Kami in place")
+		case <-time.After(time.Second):
+		}
+	}
 }
 
 func New() *Driver           { return &Driver{Client: api.Client{}} }
@@ -116,6 +159,18 @@ func (d *Driver) Ensure(ctx context.Context, s runtime.Spec) (runtime.Instance, 
 	if err := d.Validate(s); err != nil {
 		return runtime.Instance{}, err
 	}
+	if d.KeeperVolume != "" {
+		if err := d.free(ctx, s.DeploymentID); err != nil {
+			return runtime.Instance{}, err
+		}
+		if _, err := d.Client.Run(ctx, nil, "image", "inspect", protocol.Mine+":"+s.DeploymentID); err == nil {
+			s.Image = protocol.Mine + ":" + s.DeploymentID
+		}
+		// Docker does not mount a folder of a volume that is not there.
+		if err := os.MkdirAll(filepath.Join(d.Keeper, s.DeploymentID), 0o700); err != nil {
+			return runtime.Instance{}, err
+		}
+	}
 	name := containerName(s)
 	current, err := d.Find(ctx, s)
 	if err == nil {
@@ -152,6 +207,9 @@ func (d *Driver) Ensure(ctx context.Context, s runtime.Spec) (runtime.Instance, 
 		"--pids-limit", "1024", "--memory", "8192m", "--cpus", "4",
 		"--shm-size", "512m", "--workdir", "/root/harness",
 		"--mount", "type=volume,source=" + DataVolumeName(s.DeploymentID) + ",target=/root/harness",
+	}
+	if d.KeeperVolume != "" {
+		args = append(args, "--mount", "type=volume,source="+d.KeeperVolume+",target=/root/harness/.dsh/keeper,volume-subpath="+s.DeploymentID+",readonly")
 	}
 	for key, value := range map[string]string{"component": "host", "deployment-id": s.DeploymentID, "run-id": s.RunID} {
 		args = append(args, "--label", prefix+key+"="+value)

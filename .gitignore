@@ -60,3 +60,4 @@ state.json
 /sim/.venv/
 /sim/runs/
 /sim/.cache/
+/.keeper-test-*

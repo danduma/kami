@@ -1,0 +1,210 @@
+package keeper
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"time"
+
+	"kami/internal/durablefs"
+)
+
+// Factory is the ID of the version that came with the release.
+const Factory = "factory"
+
+// Version is one unit: when a change concerns both the Host and the Controller, they are put
+// in place and taken back together.
+type Version struct {
+	ID    string `json:"id"` // Factory, or the commit that it was built from
+	Title string `json:"title,omitempty"`
+	// Host and Controller are image IDs. An empty one is that of the factory version.
+	Host       string    `json:"host,omitempty"`
+	Controller string    `json:"controller,omitempty"`
+	Revision   string    `json:"revision,omitempty"` // of the release that it is based on
+	Made       time.Time `json:"made"`
+	// Copy is the data from before this version first ran, which an older one can read.
+	Copy string `json:"copy,omitempty"`
+}
+
+// The phases of a step. Each is saved before its work begins.
+const (
+	phaseStopping  = "stopping"  // the containers of the version before are ended
+	phaseCopying   = "copying"   // the data is copied, and nothing runs
+	phaseStarting  = "starting"  // the containers of the next version are created
+	phaseReturning = "returning" // the containers of the version before are created again
+	phaseRestoring = "restoring" // the data from before is put back, so it is not whole
+)
+
+// Step is a switch under way. It has all that is needed to undo it after a crash.
+type Step struct {
+	From    string    `json:"from"`
+	To      string    `json:"to"`
+	Phase   string    `json:"phase"`
+	Started time.Time `json:"started"`
+	// Recipes are those of the containers as they were. They hold secrets.
+	Recipes []Recipe `json:"recipes"`
+	Copy    string   `json:"copy,omitempty"`  // made in this step
+	Newer   string   `json:"newer,omitempty"` // the data that a restored copy replaced
+	// Reason is set when the step is a return.
+	Reason string `json:"reason,omitempty"`
+	// Safe starts the Host without the plugins that the owner added.
+	Safe bool `json:"safe,omitempty"`
+}
+
+// Waiting is an installed version that the owner has not yet said to keep.
+type Waiting struct {
+	Before string    `json:"before"`
+	Until  time.Time `json:"until"`
+	Copy   string    `json:"copy,omitempty"`
+}
+
+// Event is something that the owner hears of, once.
+type Event struct {
+	ID      string    `json:"id"`
+	Kind    string    `json:"kind"` // installed, kept, returned, restored, failed
+	Version string    `json:"version"`
+	Reason  string    `json:"reason,omitempty"`
+	At      time.Time `json:"at"`
+}
+
+// Account has the versions of one account's Host.
+type Account struct {
+	Versions []Version `json:"versions,omitempty"`
+	Running  string    `json:"running"`
+	// Kept is the last version that the owner said works, or Factory.
+	Kept string `json:"kept"`
+	// Earlier is the one that was kept before that.
+	Earlier string   `json:"earlier,omitempty"`
+	Waiting *Waiting `json:"waiting,omitempty"`
+	Step    *Step    `json:"step,omitempty"`
+	Events  []Event  `json:"events,omitempty"`
+}
+
+func (a *Account) version(id string) (Version, bool) {
+	index := slices.IndexFunc(a.Versions, func(v Version) bool { return v.ID == id })
+	if index < 0 {
+		return Version{ID: Factory}, id == Factory
+	}
+	return a.Versions[index], true
+}
+
+func (a *Account) tell(kind, version, reason string, now time.Time) {
+	a.Events = append(a.Events, Event{ID: fmt.Sprintf("%d-%s", now.UnixNano(), kind), Kind: kind, Version: version, Reason: reason, At: now})
+	a.Events = a.Events[max(0, len(a.Events)-50):]
+}
+
+// State is everything that the recovery service remembers.
+type State struct {
+	// Release has the image IDs that came with the release.
+	Release Version `json:"release"`
+	// ControllerName is the name that Compose has for the Controller's image.
+	ControllerName string `json:"controllerName,omitempty"`
+	// Owner is the account that may change the Controller, which serves all accounts. With
+	// only one account it is that one, and Owner can be empty.
+	Owner    string              `json:"owner,omitempty"`
+	Accounts map[string]*Account `json:"accounts"`
+}
+
+// Store keeps the State in one file, which is replaced as a whole.
+type Store struct {
+	path  string
+	mu    sync.Mutex
+	now   State
+	write func(path string, data []byte) error
+}
+
+func OpenStore(folder string) (*Store, error) {
+	if err := durablefs.EnsureDirectory(folder); err != nil {
+		return nil, err
+	}
+	s := &Store{path: filepath.Join(folder, "state.json"), write: writeDurably, now: State{Accounts: map[string]*Account{}}}
+	data, err := os.ReadFile(s.path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return s, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(data, &s.now); err != nil {
+		return nil, fmt.Errorf("read %s: %w", s.path, err)
+	}
+	if s.now.Accounts == nil {
+		s.now.Accounts = map[string]*Account{}
+	}
+	return s, nil
+}
+
+// Read returns a copy.
+func (s *Store) Read() State {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.now.copy()
+}
+
+func (s State) copy() State {
+	var out State
+	data, err := json.Marshal(s)
+	if err == nil {
+		err = json.Unmarshal(data, &out)
+	}
+	if err != nil {
+		panic(err) // Its types can always be written and read.
+	}
+	if out.Accounts == nil {
+		out.Accounts = map[string]*Account{}
+	}
+	return out
+}
+
+// Change saves what edit does, or nothing if edit or saving fails. When it returns, the new
+// state outlives a power cut.
+func (s *Store) Change(edit func(*State) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.now.copy()
+	if err := edit(&next); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(next, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := s.write(s.path, data); err != nil {
+		return err
+	}
+	s.now = next.copy() // edit may have put in what its caller changes later
+	return nil
+}
+
+// ChangeAccount is Change for one account, which is made if it is new.
+func (s *Store) ChangeAccount(id string, edit func(*State, *Account) error) error {
+	return s.Change(func(state *State) error {
+		account := state.Accounts[id]
+		if account == nil {
+			account = &Account{Running: Factory, Kept: Factory}
+			state.Accounts[id] = account
+		}
+		return edit(state, account)
+	})
+}
+
+func writeDurably(path string, data []byte) error {
+	file, err := os.CreateTemp(filepath.Dir(path), ".new-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(file.Name())
+	_, err = file.Write(data)
+	if err := errors.Join(err, file.Sync(), file.Close()); err != nil {
+		return err
+	}
+	if err := os.Rename(file.Name(), path); err != nil {
+		return err
+	}
+	return durablefs.SyncDirectory(filepath.Dir(path))
+}

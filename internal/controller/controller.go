@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"regexp"
@@ -51,6 +52,18 @@ func Driver(c config.Config) (runtime.Driver, error) {
 		driver := dock.New()
 		if InContainer() {
 			driver.PublishedHost = "host.docker.internal"
+			if folder := os.Getenv("KAMI_KEEPER"); folder != "" {
+				ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+				defer cancel()
+				name, err := os.Hostname()
+				if err == nil {
+					err = driver.UseKeeper(ctx, folder, name)
+				}
+				if err != nil {
+					// Kami has to start also without its recovery service.
+					slog.Error("the recovery service cannot be used", "error", err)
+				}
+			}
 		}
 		return driver, nil
 	}, "eci": func() (runtime.Driver, error) {
