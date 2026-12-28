@@ -43,33 +43,39 @@ type workshop struct {
 var errAnother = errors.New("another version is being made")
 
 // Build begins to make a version from the source in an archive. Status tells how far it is.
-// With anyway it is made even if checks fail.
-func (s *Service) Build(account, id, title string, anyway bool, archive io.Reader) error {
+// With anyway it is made even if checks fail, and with on it is built on a newer release that
+// the account has fetched.
+func (s *Service) Build(account, id, title string, anyway bool, on string, archive io.Reader) error {
 	if !accountName.MatchString(id) || id == Factory {
 		return errors.New("a version needs an ID of small letters and digits")
+	}
+	base, err := s.releaseFor(account, on)
+	if err != nil {
+		return err
 	}
 	if a := s.store.Read().Accounts[account]; a != nil {
 		if _, known := a.version(id); known {
 			return errors.New("there is such a version already")
 		}
 	}
-	s.building.Lock()
-	defer s.building.Unlock()
-	if w := s.shop; w != nil {
-		select {
-		case <-w.ended:
-		default:
-			if w.account == account && w.build.Version == id {
-				return nil
-			}
-			return errAnother
-		}
-	}
 	folder := filepath.Join(s.at.folder, "build")
-	if err := errors.Join(os.RemoveAll(folder), durablefs.EnsureDirectory(folder)); err != nil {
-		return err
-	}
 	path := filepath.Join(folder, "source.tar")
+	taken, err := s.begin(account, id, protocol.BuildChecking, func(ctx context.Context, w *workshop) error {
+		defer os.RemoveAll(folder)
+		return s.make(ctx, w, title, anyway, base, path)
+	}, func() error {
+		if err := errors.Join(os.RemoveAll(folder), durablefs.EnsureDirectory(folder)); err != nil {
+			return err
+		}
+		return receive(archive, path)
+	})
+	if err == nil && !taken { // The Host asks again after it was started again.
+		_, _ = io.Copy(io.Discard, io.LimitReader(archive, maxSource))
+	}
+	return err
+}
+
+func receive(archive io.Reader, path string) error {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
@@ -78,17 +84,36 @@ func (s *Service) Build(account, id, title string, anyway bool, archive io.Reade
 	if err = errors.Join(err, file.Close()); err == nil && n == maxSource {
 		err = errors.New("the source is too large")
 	}
-	if err != nil {
-		return err
+	return err
+}
+
+// begin starts the work on a version, after what prepares it. It reports false if that work
+// is under way already.
+func (s *Service) begin(account, id, state string, do func(context.Context, *workshop) error, before ...func() error) (bool, error) {
+	s.building.Lock()
+	defer s.building.Unlock()
+	if w := s.shop; w != nil {
+		select {
+		case <-w.ended:
+		default:
+			if w.account == account && w.build.Version == id {
+				return false, nil
+			}
+			return false, errAnother
+		}
+	}
+	for _, prepare := range before {
+		if err := prepare(); err != nil {
+			return false, err
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), buildTime)
-	w := &workshop{account: account, build: protocol.Build{Version: id, State: protocol.BuildChecking}, stop: cancel, ended: make(chan struct{})}
+	w := &workshop{account: account, build: protocol.Build{Version: id, State: state}, stop: cancel, ended: make(chan struct{})}
 	s.shop = w
 	go func() {
 		defer close(w.ended)
 		defer cancel()
-		defer os.RemoveAll(folder)
-		err := s.make(ctx, w, title, anyway, path)
+		err := do(ctx, w)
 		if err != nil {
 			if errors.Is(ctx.Err(), context.Canceled) {
 				err = errors.New("it was stopped")
@@ -99,6 +124,36 @@ func (s *Service) Build(account, id, title string, anyway bool, archive io.Reade
 			s.progress(w, func(b *protocol.Build) { b.State, b.Error = protocol.BuildFailed, err.Error() })
 		}
 	}()
+	return true, nil
+}
+
+// release is what a version is built on: the images of a release and the name for its Host.
+type release struct {
+	Version
+	name string
+}
+
+// releaseFor is the release of the installation, or a newer one that the account has fetched.
+func (s *Service) releaseFor(account, id string) (release, error) {
+	if id == "" || id == Factory {
+		return release{Version{ID: Factory}, factoryRepository + roleHost + ":" + s.at.project}, nil
+	}
+	if a := s.store.Read().Accounts[account]; a != nil {
+		if version, known := a.version(id); known && version.Release {
+			return release{version, versionRepository + roleHost + ":" + account + "-" + id}, nil
+		}
+	}
+	return release{}, errUnknown
+}
+
+func (s *Service) roomToBuild() error {
+	free, err := freeSpace(s.at.folder)
+	if err != nil {
+		return err
+	}
+	if need := uint64(4 << 30); free < need {
+		return fmt.Errorf("the disk has too little room to build Kami: %d MB more are needed", (need-free)>>20+1)
+	}
 	return nil
 }
 
@@ -133,24 +188,21 @@ func (s *Service) buildOf(account string) *protocol.Build {
 // checked is what scripts/check-change.py reports.
 type checked struct {
 	Controller bool               `json:"controller"`
+	Interface  bool               `json:"interface"`
 	WholeHost  bool               `json:"wholeHost"`
 	Failed     []protocol.Failure `json:"failed"`
 }
 
-func (s *Service) make(ctx context.Context, w *workshop, title string, anyway bool, source string) error {
-	free, err := freeSpace(s.at.folder)
-	if err != nil {
+func (s *Service) make(ctx context.Context, w *workshop, title string, anyway bool, on release, source string) error {
+	if err := s.roomToBuild(); err != nil {
 		return err
 	}
-	if need := uint64(4 << 30); free < need {
-		return fmt.Errorf("the disk has too little room to build Kami: %d MB more are needed", (need-free)>>20+1)
-	}
-	found, err := s.checkOnce(ctx, source)
+	found, err := s.checkOnce(ctx, on.name, source)
 	if err != nil {
 		return fmt.Errorf("the checks could not run: %w", err)
 	}
 	s.progress(w, func(b *protocol.Build) {
-		b.Failures, b.Controller = found.Failed, found.Controller
+		b.Failures, b.Controller = found.Failed, found.Controller || on.ID != Factory
 		b.State = protocol.BuildBuilding
 		if len(found.Failed) > 0 && !anyway {
 			b.State = protocol.BuildFound
@@ -162,16 +214,23 @@ func (s *Service) make(ctx context.Context, w *workshop, title string, anyway bo
 	version := Version{ID: w.build.Version, Title: title, Host: versionRepository + roleHost + ":" + w.account + "-" + w.build.Version}
 	arguments := []string{"-f", "build/Dockerfile.host", "-t", version.Host}
 	if found.WholeHost {
-		arguments = append(arguments, s.computer(ctx)...)
+		arguments = append(arguments, s.computer(ctx, on.ID != Factory)...)
 	} else {
-		arguments = append(arguments, "--target", "changed", "--build-arg", "RELEASE="+factoryRepository+roleHost+":"+s.at.project)
+		arguments = append(arguments, "--target", "changed", "--build-arg", "RELEASE="+on.name)
 	}
 	if err := buildImage(ctx, source, append(arguments, "-")...); err != nil {
 		return fmt.Errorf("Kami could not be built: %w", err)
 	}
+	if on.ID != Factory {
+		version.On, version.Controller = on.ID, on.Controller
+	}
 	if found.Controller {
 		version.Controller = versionRepository + roleController + ":" + w.account + "-" + version.ID
-		if err := buildImage(ctx, source, "-f", "build/Dockerfile.controller", "-t", version.Controller, "-"); err != nil {
+		arguments := []string{"-f", "build/Dockerfile.controller", "-t", version.Controller}
+		if found.Interface {
+			arguments = append(arguments, "--build-arg", "CHANGED_INTERFACE="+version.ID)
+		}
+		if err := buildImage(ctx, source, append(arguments, "-")...); err != nil {
 			return fmt.Errorf("the part of Kami for web and sign-in could not be built: %w", err)
 		}
 	}
@@ -189,13 +248,13 @@ func (s *Service) make(ctx context.Context, w *workshop, title string, anyway bo
 
 // computer names the published system below the Host, if it is to be had. Without it, the
 // build makes one, which takes longer.
-func (s *Service) computer(ctx context.Context) []string {
+func (s *Service) computer(ctx context.Context, newer bool) []string {
 	repository, tag := splitImage(s.hostImage)
 	if !strings.HasSuffix(repository, "/kami-host") {
 		return nil
 	}
 	name := strings.TrimSuffix(repository, "host") + "computer:" + tag
-	if _, err := s.at.engine.image(ctx, name); err != nil {
+	if _, err := s.at.engine.image(ctx, name); err != nil || newer {
 		if out, err := exec.CommandContext(ctx, "docker", "pull", "--quiet", name).CombinedOutput(); err != nil {
 			slog.Info("no published system to build on", "image", name, "error", strings.TrimSpace(string(out)))
 			return nil
@@ -238,17 +297,21 @@ func (t *tail) Write(data []byte) (int, error) {
 func (t *tail) String() string { return strings.TrimSpace(strings.ToValidUTF8(string(t.data), "")) }
 
 // Source writes the source of the release as a tar archive.
-func (s *Service) Source(ctx context.Context, out io.Writer) error {
-	return s.fromRelease(ctx, sourceFolder, func(archive io.Reader) error { return moved(archive, "", out) })
+func (s *Service) Source(ctx context.Context, account, id string, out io.Writer) error {
+	from, err := s.releaseFor(account, id)
+	if err != nil {
+		return err
+	}
+	return s.fromRelease(ctx, from.name, sourceFolder, func(archive io.Reader) error { return moved(archive, "", out) })
 }
 
 // fromRelease reads from the image of the release's Host, in a container that never starts.
-func (s *Service) fromRelease(ctx context.Context, path string, read func(io.Reader) error) error {
+func (s *Service) fromRelease(ctx context.Context, image, path string, read func(io.Reader) error) error {
 	name := s.at.project + "-keeper-release"
 	if err := s.at.engine.remove(ctx, name); err != nil {
 		return err
 	}
-	body := object{"Image": factoryRepository + roleHost + ":" + s.at.project, "Labels": object{"io.kami.component": "keeper-helper"}, "HostConfig": object{"NetworkMode": "none"}}
+	body := object{"Image": image, "Labels": object{"io.kami.component": "keeper-helper"}, "HostConfig": object{"NetworkMode": "none"}}
 	if err := s.at.engine.call(ctx, http.MethodPost, "/containers/create", map[string][]string{"name": {name}}, body, nil); err != nil {
 		return err
 	}
@@ -336,13 +399,14 @@ type lastCheck struct {
 	found checked
 }
 
-func (s *Service) checkOnce(ctx context.Context, source string) (checked, error) {
+func (s *Service) checkOnce(ctx context.Context, release, source string) (checked, error) {
 	file, err := os.Open(source)
 	if err != nil {
 		return checked{}, err
 	}
 	defer file.Close()
 	hash := sha256.New()
+	_, _ = io.WriteString(hash, release+"\n")
 	if _, err := io.Copy(hash, file); err != nil {
 		return checked{}, err
 	}
@@ -350,7 +414,7 @@ func (s *Service) checkOnce(ctx context.Context, source string) (checked, error)
 	if s.checks != nil && s.checks.sum == sum { // Only one version is made at a time.
 		return s.checks.found, nil
 	}
-	found, err := s.check(ctx, source)
+	found, err := s.check(ctx, release, source)
 	if err == nil {
 		s.checks = &lastCheck{sum, found}
 	}
@@ -359,10 +423,10 @@ func (s *Service) checkOnce(ctx context.Context, source string) (checked, error)
 
 // check runs the project's checks on the change, in a container that has the network but
 // neither Docker nor anything of the owner's.
-func (s *Service) check(ctx context.Context, source string) (checked, error) {
+func (s *Service) check(ctx context.Context, release, source string) (checked, error) {
 	var none checked
 	recipe := &bytes.Buffer{}
-	if err := s.fromRelease(ctx, sourceFolder+"/build/Dockerfile.check", func(archive io.Reader) error {
+	if err := s.fromRelease(ctx, release, sourceFolder+"/build/Dockerfile.check", func(archive io.Reader) error {
 		reader := tar.NewReader(archive)
 		if _, err := reader.Next(); err != nil {
 			return err
@@ -395,7 +459,7 @@ func (s *Service) check(ctx context.Context, source string) (checked, error) {
 		return none, err
 	}
 	defer s.discard(ctx, name)
-	if err := s.fromRelease(ctx, sourceFolder, func(archive io.Reader) error {
+	if err := s.fromRelease(ctx, release, sourceFolder, func(archive io.Reader) error {
 		source := streamed(func(out io.Writer) error { return moved(archive, "source/", out) })
 		defer source.Close()
 		return engine.put(ctx, name, checkFolder, source)

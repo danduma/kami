@@ -56,12 +56,10 @@ func (s *site) built(version string, limit time.Duration) (protocol.Build, []str
 	return protocol.Build{}, nil
 }
 
-// TestDockerAChangeIsCheckedBuiltAndTried takes the way of a real change: its source goes in,
-// and a version comes out that can be installed. It needs up to half an hour, because
-// everything that the checks download is missing at first.
-func TestDockerAChangeIsCheckedBuiltAndTried(t *testing.T) {
-	s := newSite(t)
-	s.write("first")
+// source takes the source of the release out, as the Host does, and gives its folder and a way to change files in it.
+func (s *site) source() (string, func(name, text string)) {
+	t := s.t
+	t.Helper()
 	s.eventually("the Host has its door", func() bool {
 		_, err := s.try("exec", s.host(), "test", "-s", "/root/harness/.dsh/keeper/token")
 		return err == nil
@@ -89,8 +87,18 @@ func TestDockerAChangeIsCheckedBuiltAndTried(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	put("internal/clientlocale/changed_test.go", "package clientlocale\n\nimport \"testing\"\n\nfunc TestBrokenOnPurpose(t *testing.T) { t.Fatal(\"on purpose\") }\n")
-	put("internal/clientlocale/changed.go", "package clientlocale\n\n// Changed is what the owner wanted.\nconst Changed = true\n")
+	return source, put
+}
+
+// TestDockerAChangeIsCheckedBuiltAndTried takes the way of a real change: its source goes in,
+// and a version comes out that can be installed. It needs up to half an hour, because
+// everything that the checks download is missing at first.
+func TestDockerAChangeIsCheckedBuiltAndTried(t *testing.T) {
+	s := newSite(t)
+	s.write("first")
+	source, put := s.source()
+	put("internal/speech/failure/changed_test.go", "package failure\n\nimport \"testing\"\n\nfunc TestBrokenOnPurpose(t *testing.T) { t.Fatal(\"on purpose\") }\n")
+	put("internal/speech/failure/changed.go", "package failure\n\n// Changed is what the owner wanted.\nconst Changed = true\n")
 	running := s.host()
 
 	// The owner stops it while the checks run, and nothing is left of it.
@@ -110,7 +118,7 @@ func TestDockerAChangeIsCheckedBuiltAndTried(t *testing.T) {
 	// Only the failure that the change brings is reported.
 	s.send("change", source, "")
 	build, _ := s.built("change", 25*time.Minute)
-	if build.State != protocol.BuildFound || len(build.Failures) != 1 || strings.Join(build.Failures[0].Tests, " ") != "kami/internal/clientlocale TestBrokenOnPurpose" || build.Controller {
+	if build.State != protocol.BuildFound || len(build.Failures) != 1 || strings.Join(build.Failures[0].Tests, " ") != "kami/internal/speech/failure TestBrokenOnPurpose" || build.Controller {
 		t.Fatalf("%+v", build)
 	}
 	if len(s.status().Versions) != 1 {
@@ -142,10 +150,78 @@ func TestDockerAChangeIsCheckedBuiltAndTried(t *testing.T) {
 	if status.Waiting == nil {
 		t.Fatal("it does not wait for the owner")
 	}
-	if out := s.docker("exec", s.host(), "cat", "/kami/source/internal/clientlocale/changed.go"); !strings.Contains(out, "Changed = true") {
+	if out := s.docker("exec", s.host(), "cat", "/kami/source/internal/speech/failure/changed.go"); !strings.Contains(out, "Changed = true") {
 		t.Fatal("it is not the changed Kami: ", out)
 	}
 	if data, _ := json.Marshal(status.Versions); !strings.Contains(string(data), `"title":"A change"`) {
 		t.Fatal(string(data))
+	}
+}
+
+// TestDockerAChangeOfPagesAndDataComesBackWhole changes what the browser shows and how data is
+// saved. The owner is warned before, and has everything as it was after going back.
+func TestDockerAChangeOfPagesAndDataComesBackWhole(t *testing.T) {
+	s := newSite(t)
+	s.write("first")
+	source, put := s.source()
+	title, err := os.ReadFile(filepath.Join(source, "frontend/index.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	put("frontend/index.html", strings.Replace(string(title), "<head>", "<head><meta name=\"changed\" content=\"by the owner\">", 1))
+	// It saves the accounts in a way that only it could read, when it ends.
+	put("internal/host/changed.go", `package host
+
+import (
+	"os"
+	"os/signal"
+	"syscall"
+)
+
+const changedAccounts = "/root/harness/.dsh/.credentials.yaml"
+
+func init() {
+	if data, err := os.ReadFile(changedAccounts); err == nil && string(data) == "[new" {
+		_ = os.Remove(changedAccounts)
+	}
+	end := make(chan os.Signal, 1)
+	signal.Notify(end, syscall.SIGTERM)
+	go func() {
+		<-end
+		if _, err := os.Stat("/root/harness/.dsh"); err == nil {
+			_ = os.WriteFile(changedAccounts, []byte("[new"), 0o600)
+		}
+	}()
+}
+`)
+	changed := func() string {
+		out, err := s.try(append(s.compose, "exec", "-T", "controller", "wget", "-qO-", "http://127.0.0.1:8080/v1/interface")...)
+		if err != nil {
+			t.Fatal(err, out)
+		}
+		return out
+	}
+	if out := changed(); out != `{"changed":""}` {
+		t.Fatal(out)
+	}
+	s.send("pages", source, "")
+	build, seen := s.built("pages", 40*time.Minute)
+	if build.State != protocol.BuildReady || !build.Controller || !build.OneWay {
+		t.Fatalf("%v %+v", seen, build)
+	}
+	s.works("factory", "first")
+
+	s.door(`-H 'Content-Type: application/json' -d '{"version":"pages"}' http://keeper/v1/install`)
+	s.eventually("the change runs", func() bool { status := s.status(); return status.Running == "pages" && status.Phase == "" })
+	s.works("pages", "first")
+	if out := changed(); out != `{"changed":"pages"}` {
+		t.Fatal(out)
+	}
+	s.write("second")
+	s.door("-X POST http://keeper/v1/back")
+	s.eventually("the version before is back", func() bool { status := s.status(); return status.Running == "factory" && status.Phase == "" })
+	s.works("factory", "first") // From the copy, because the version before cannot read what came after.
+	if out := changed(); out != `{"changed":""}` {
+		t.Fatal(out)
 	}
 }

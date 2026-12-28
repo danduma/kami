@@ -35,12 +35,15 @@ const selfPath = "/v1/self"
 // recoveryService is what the Host asks of the recovery service.
 type recoveryService interface {
 	Status(context.Context) (protocol.Status, error)
-	Source(context.Context) (io.ReadCloser, error)
-	Build(ctx context.Context, version, title string, anyway bool, archive string) error
+	Source(ctx context.Context, release string) (io.ReadCloser, error)
+	Look(context.Context) error
+	Update(ctx context.Context, release string) error
+	Build(ctx context.Context, version, title string, anyway bool, on, archive string) error
 	StopBuild(context.Context) error
 	Install(ctx context.Context, version string) error
 	Keep(ctx context.Context, version string) error
 	Back(context.Context) error
+	Choose(ctx context.Context, version string) error
 }
 
 type selfOptions struct {
@@ -353,6 +356,16 @@ func (d *selfDesk) handler() http.Handler {
 		return done, d.keeper.Keep(ctx, version)
 	})
 	post("/back", func(ctx context.Context, _ *http.Request, _ string) (any, error) { return done, d.keeper.Back(ctx) })
+	// The owner goes to a version that was there before, any time after Keep.
+	post("/choose", func(ctx context.Context, _ *http.Request, version string) (any, error) {
+		return done, d.keeper.Choose(ctx, version)
+	})
+	post("/look", func(ctx context.Context, _ *http.Request, _ string) (any, error) {
+		if err := d.keeper.Look(ctx); err != nil {
+			return nil, err
+		}
+		return d.view(ctx), nil
+	})
 	post("/changes/{id}/{action}", func(ctx context.Context, r *http.Request, _ string) (any, error) {
 		id := r.PathValue("id")
 		switch r.PathValue("action") {

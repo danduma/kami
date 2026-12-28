@@ -39,6 +39,7 @@ func (s *Service) try(ctx context.Context, account string, version Version) (one
 	if err != nil {
 		return false, err
 	}
+	recipe.Role = roleHost
 	if err := s.trialCopy(ctx, recipe, hostData, roleHost, name); err != nil {
 		return false, err
 	}
@@ -66,7 +67,9 @@ func (s *Service) starts(ctx context.Context, account string, recipe Recipe, ima
 		return err
 	}
 	if err := s.at.answers(ctx, account, recipe); err != nil {
-		text, _ := s.at.engine.stream(ctx, "GET", "/containers/"+recipe.Name+"/logs", map[string][]string{"stdout": {"1"}, "stderr": {"1"}, "tail": {"15"}}, nil)
+		say, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second) // Its time may be over.
+		defer cancel()
+		text, _ := s.at.engine.stream(say, "GET", "/containers/"+recipe.Name+"/logs", map[string][]string{"stdout": {"1"}, "stderr": {"1"}, "tail": {"15"}}, nil)
 		return fmt.Errorf("%w: %s", err, strings.ToValidUTF8(text, ""))
 	}
 	return s.at.engine.stop(ctx, recipe.Name, 20*time.Second)

@@ -26,6 +26,9 @@ type installation struct {
 	result  func(version string, anyway bool, files map[string]string) protocol.Build
 	built   map[string]map[string]string // the files of each version
 	refuses error
+	newer   map[string]string // the source of a release that can be fetched
+	broken  bool              // that release does not work
+	on      string            // what the last version was built on
 }
 
 func (i *installation) Status(context.Context) (protocol.Status, error) {
@@ -34,13 +37,29 @@ func (i *installation) Status(context.Context) (protocol.Status, error) {
 	return i.status, nil
 }
 
-func (i *installation) Source(context.Context) (io.ReadCloser, error) {
+func (i *installation) Source(_ context.Context, release string) (io.ReadCloser, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
+	if release != "" {
+		return io.NopCloser(archiveOf(i.newer)), nil
+	}
 	return io.NopCloser(archiveOf(i.release)), nil
 }
 
-func (i *installation) Build(_ context.Context, version, title string, anyway bool, archive string) error {
+func (i *installation) Update(_ context.Context, release string) error {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.status.Build = &protocol.Build{Version: release, State: protocol.BuildTrying, Controller: true}
+	if i.broken {
+		i.status.Build.State, i.status.Build.Error = protocol.BuildFailed, "it does not work here"
+		return nil
+	}
+	i.status.Build.State = protocol.BuildReady
+	i.status.Versions = append(i.status.Versions, protocol.Release{ID: release, Title: "Kami 2", Release: "two"})
+	return nil
+}
+
+func (i *installation) Build(_ context.Context, version, title string, anyway bool, on, archive string) error {
 	file, err := os.Open(archive)
 	if err != nil {
 		return err
@@ -67,7 +86,7 @@ func (i *installation) Build(_ context.Context, version, title string, anyway bo
 		build = i.result(version, anyway, files)
 	}
 	build.Version = version
-	i.status.Build, i.built[version] = &build, files
+	i.status.Build, i.built[version], i.on = &build, files, on
 	if build.State == protocol.BuildReady {
 		i.status.Versions = append(i.status.Versions, protocol.Release{ID: version, Title: title})
 	}
@@ -492,6 +511,67 @@ func TestChangesAreTurnedOffAndOnAndUpdated(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("the next update would begin with the old change")
+}
+
+func TestANewerReleaseIsFetchedAndKeepsTheChanges(t *testing.T) {
+	b := newBench(t, map[string]string{"a.go": lines("a", "a"), "b.go": lines("b", "b")})
+	if _, err := b.Update(t.Context()); err == nil {
+		t.Fatal("it updates to nothing")
+	}
+	b.installed("one", 1, "a.go", lines("A", "a"))
+	two := b.installed("two", 3, "b.go", lines("B", "b"))
+	// The new release has the second change already.
+	b.at.mu.Lock()
+	b.at.newer = map[string]string{"a.go": lines("a", "a2"), "b.go": lines("B", "b")}
+	b.at.status.Newer = &protocol.Newer{ID: "release-2"}
+	b.at.mu.Unlock()
+	update, err := b.Update(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	update = b.becomes(update.ID, Ready)
+	if update.Title != "Update to Kami 2" || update.Release != "two" || len(update.Includes) != 1 || !strings.Contains(update.Said, "already has “two”") || b.at.on != "release-2" {
+		t.Fatalf("%+v on %s", update, b.at.on)
+	}
+	if files := b.at.built[update.Version]; files["a.go"] != lines("A", "a2") || files["b.go"] != lines("B", "b") {
+		t.Fatalf("%q", files)
+	}
+	b.answer(update, true)
+	b.becomes(update.ID, Installed)
+	status, _ := b.at.Status(t.Context())
+	if slices.Contains(b.On(status), two.ID) {
+		t.Fatal("a change that the release has counts as one of the owner's")
+	}
+}
+
+func TestAReleaseIsInstalledWithoutAnyChanges(t *testing.T) {
+	b := newBench(t, map[string]string{"a.go": "a"})
+	b.at.status.Newer = &protocol.Newer{ID: "release-2"}
+	update, err := b.Update(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	update = b.becomes(update.ID, Ready)
+	if update.Version != "release-2" || update.Title != "Update to Kami 2" || !update.Shared || len(b.at.built) != 0 {
+		t.Fatalf("%+v", update)
+	}
+	b.answer(update, true)
+	b.becomes(update.ID, Installed)
+	if b.at.status.Running != "release-2" {
+		t.Fatal(b.at.status.Running)
+	}
+}
+
+func TestAReleaseThatDoesNotWorkHereIsNotOffered(t *testing.T) {
+	b := newBench(t, map[string]string{"a.go": "a"})
+	b.at.broken, b.at.status.Newer = true, &protocol.Newer{ID: "release-2"}
+	update, err := b.Update(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if update = b.becomes(update.ID, Failed); update.Reason != "it does not work here" || update.Approval != "" {
+		t.Fatalf("%+v", update)
+	}
 }
 
 func TestPartsThatProtectTheOwnerAreNamed(t *testing.T) {

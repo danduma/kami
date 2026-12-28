@@ -50,6 +50,10 @@ type Status struct {
 	Phase    string    `json:"phase,omitempty"` // of a switch under way
 	// Release names the images that the installation came with. It changes with an update.
 	Release string `json:"release,omitempty"`
+	// Published says that newer releases can be looked for, and Newer is one that was found.
+	Published bool       `json:"published,omitempty"`
+	Newer     *Newer     `json:"newer,omitempty"`
+	Looked    *time.Time `json:"looked,omitempty"`
 	// Build is the version that is being made for this account, or was made last.
 	Build  *Build  `json:"build,omitempty"`
 	Events []Event `json:"events"`
@@ -85,10 +89,17 @@ type Failure struct {
 	Text  string   `json:"text"`
 }
 
+// Newer is a release that this installation does not have yet.
+type Newer struct {
+	ID    string    `json:"id"`
+	Found time.Time `json:"found"`
+}
+
 type Release struct {
 	ID         string    `json:"id"`
 	Title      string    `json:"title,omitempty"`
-	Controller bool      `json:"controller"` // it brings a Controller of its own
+	Controller bool      `json:"controller"`        // it brings a Controller of its own
+	Release    string    `json:"release,omitempty"` // for one that nobody changed, as in Status
 	Made       time.Time `json:"made"`
 }
 

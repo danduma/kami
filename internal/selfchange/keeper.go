@@ -57,9 +57,29 @@ func (k *Keeper) Back(ctx context.Context) error {
 	return k.call(ctx, http.MethodPost, "back", nil, nil)
 }
 
-// Source gives the source of the release as a tar archive.
-func (k *Keeper) Source(ctx context.Context) (io.ReadCloser, error) {
-	response, err := k.send(ctx, http.MethodGet, "source", nil)
+// Choose begins to go to a version that was there before. The Host that asks ends with it.
+func (k *Keeper) Choose(ctx context.Context, version string) error {
+	return k.call(ctx, http.MethodPost, "choose", protocol.Choice{Version: version}, nil)
+}
+
+// Look asks now whether there is a newer release. Status then has it.
+func (k *Keeper) Look(ctx context.Context) error {
+	return k.call(ctx, http.MethodPost, "look", nil, nil)
+}
+
+// Update begins to fetch a newer release and to try it. It becomes a version of its own.
+func (k *Keeper) Update(ctx context.Context, release string) error {
+	err := k.call(ctx, http.MethodPost, "update", protocol.Choice{Version: release}, nil)
+	if err != nil && err.Error() == ErrAnother.Error() {
+		return ErrAnother
+	}
+	return err
+}
+
+// Source gives the source of the installed release as a tar archive, or that of a newer one
+// that was fetched.
+func (k *Keeper) Source(ctx context.Context, release string) (io.ReadCloser, error) {
+	response, err := k.send(ctx, http.MethodGet, "source?release="+url.QueryEscape(release), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +90,7 @@ func (k *Keeper) Source(ctx context.Context) (io.ReadCloser, error) {
 var ErrAnother = errors.New("another version is being made")
 
 // Build sends the source of a version to be checked and built. Status tells how far it is.
-func (k *Keeper) Build(ctx context.Context, version, title string, anyway bool, archive string) error {
+func (k *Keeper) Build(ctx context.Context, version, title string, anyway bool, on, archive string) error {
 	file, err := os.Open(archive)
 	if err != nil {
 		return err
@@ -79,6 +99,9 @@ func (k *Keeper) Build(ctx context.Context, version, title string, anyway bool, 
 	query := url.Values{"version": {version}, "title": {title}}
 	if anyway {
 		query.Set("anyway", "1")
+	}
+	if on != "" { // a newer release that was fetched
+		query.Set("on", on)
 	}
 	response, err := k.send(ctx, http.MethodPost, "build?"+query.Encode(), file)
 	if err != nil {

@@ -34,7 +34,8 @@ type Service struct {
 	named  map[string]string // the images that nameLast has named
 	// hostImage is the HOST_IMAGE of the installation.
 	hostImage string
-	looked    time.Time
+	looked    time.Time  // when lookDaily tried last
+	looking   sync.Mutex // held while a registry is asked
 
 	building sync.Mutex // guards shop
 	shop     *workshop
@@ -111,6 +112,9 @@ func (s *Service) release(ctx context.Context) error {
 			return nil
 		}
 	}
+	if err := s.adopted(ctx); err != nil {
+		return err
+	}
 	host, err := s.at.engine.image(ctx, s.hostImage)
 	if err != nil {
 		return fmt.Errorf("the Host image %s: %w", s.hostImage, err)
@@ -132,12 +136,23 @@ func (s *Service) release(ctx context.Context) error {
 	if id, _ := controller["Id"].(string); !known(id) {
 		release.Controller = id
 	}
+	if state.Adopt != "" { // Its Controller belongs to it, also if a changed one runs.
+		for _, account := range state.Accounts {
+			for _, version := range account.Versions {
+				if version.Release && version.Host == release.Host {
+					release.Controller = version.Controller
+				}
+			}
+		}
+	}
 	if release.Host == state.Release.Host && release.Controller == state.Release.Controller {
 		return nil
 	}
-	release.ID, release.Made, release.Revision = Factory, s.now(), ""
-	from, _ := host["Config"].(object)
-	names, _ := from["Labels"].(object)
+	release.ID, release.Made, release.Revision, release.Title = Factory, s.now(), "", ""
+	names := labelsOf(host)
+	if name, _ := names["org.opencontainers.image.version"].(string); name != "" {
+		release.Title = "Kami " + strings.TrimPrefix(name, "v")
+	}
 	if names["io.kami.dirty"] != "true" { // Nobody could fetch the source of that.
 		release.Revision, _ = names["org.opencontainers.image.revision"].(string)
 	}
@@ -147,8 +162,17 @@ func (s *Service) release(ctx context.Context) error {
 	if state.Release.Host != "" {
 		slog.Info("the installation has a new release", "revision", release.Revision)
 	}
-	return s.store.Change(func(state *State) error {
-		state.Release, state.ControllerName = release, s.at.controllerName
+	before := ""
+	if state.Adopt != "" {
+		if before, err = s.replaced(ctx, state); err != nil {
+			return err
+		}
+	}
+	return s.store.Change(func(now *State) error {
+		if before != "" {
+			now.moved(before, state.Release, s.now())
+		}
+		now.Release, now.ControllerName = release, s.at.controllerName
 		return nil
 	})
 }
@@ -231,6 +255,7 @@ func (s *Service) Run(ctx context.Context) error {
 			slog.Error("recovery service", "error", problem)
 		}
 		last = problem
+		s.lookDaily(ctx)
 		select {
 		case <-ctx.Done():
 			return nil
@@ -317,7 +342,7 @@ func (s *Service) door(account string) http.Handler {
 	})
 	mux.HandleFunc("GET /v1/source", func(w http.ResponseWriter, r *http.Request) {
 		out := &started{ResponseWriter: w}
-		if err := s.Source(r.Context(), out); err != nil {
+		if err := s.Source(r.Context(), account, r.URL.Query().Get("release"), out); err != nil {
 			if out.begun {
 				panic(http.ErrAbortHandler) // so that nobody takes half of it for the whole
 			}
@@ -326,7 +351,29 @@ func (s *Service) door(account string) http.Handler {
 	})
 	mux.HandleFunc("POST /v1/build", func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
-		done(w, s.Build(account, query.Get("version"), query.Get("title"), query.Get("anyway") == "1", r.Body))
+		done(w, s.Build(account, query.Get("version"), query.Get("title"), query.Get("anyway") == "1", query.Get("on"), r.Body))
+	})
+	mux.HandleFunc("POST /v1/look", func(w http.ResponseWriter, r *http.Request) { done(w, s.Look(r.Context())) })
+	mux.HandleFunc("POST /v1/update", func(w http.ResponseWriter, r *http.Request) {
+		if choice, ok := read(w, r); ok {
+			done(w, s.Update(account, choice.Version))
+		}
+	})
+	mux.HandleFunc("POST /v1/choose", func(w http.ResponseWriter, r *http.Request) {
+		choice, ok := read(w, r)
+		if !ok {
+			return
+		}
+		if err := s.may(account, choice.Version); err != nil {
+			problem(w, err)
+			return
+		}
+		go func() {
+			if err := s.Choose(context.Background(), account, choice.Version, "you chose it", false); err != nil {
+				slog.Error("go to another version", "account", account, "version", choice.Version, "error", err)
+			}
+		}()
+		w.WriteHeader(http.StatusAccepted)
 	})
 	mux.HandleFunc("POST /v1/build/stop", func(w http.ResponseWriter, _ *http.Request) {
 		s.StopBuild(account)
@@ -484,6 +531,14 @@ func (s State) shared(account string) bool {
 	return len(s.Accounts) == 1 && s.Accounts[account] != nil
 }
 
+// releaseName is what Status calls the release that a version is, or nothing.
+func releaseName(version Version) string {
+	if version.ID != Factory && !version.Release {
+		return ""
+	}
+	return short(version)
+}
+
 // short names a release by its images.
 func short(release Version) string {
 	sum := sha256.Sum256([]byte(release.Host + release.Controller))
@@ -493,7 +548,13 @@ func short(release Version) string {
 // Status describes the versions of an account.
 func (s *Service) Status(account string) protocol.Status {
 	state := s.store.Read()
-	out := protocol.Status{Protocol: protocol.Version, Running: Factory, Kept: Factory, Revision: state.Release.Revision, Shared: state.shared(account), Release: short(state.Release), Build: s.buildOf(account), Versions: []protocol.Release{}, Events: []protocol.Event{}}
+	out := protocol.Status{Protocol: protocol.Version, Running: Factory, Kept: Factory, Revision: state.Release.Revision, Shared: state.shared(account), Release: short(state.Release), Build: s.buildOf(account), Versions: []protocol.Release{}, Events: []protocol.Event{}, Published: s.published()}
+	if !state.Looked.IsZero() {
+		out.Looked = &state.Looked
+	}
+	if state.Newer != nil {
+		out.Newer = &protocol.Newer{ID: state.Newer.ID, Found: state.Newer.Found}
+	}
 	if out.Shared { // The page shows every account.
 		out.Code = state.Code
 	}
@@ -503,7 +564,7 @@ func (s *Service) Status(account string) protocol.Status {
 	}
 	out.Running, out.Kept = a.Running, a.Kept
 	for _, version := range slices.Concat([]Version{state.Release}, a.Versions) {
-		out.Versions = append(out.Versions, protocol.Release{ID: version.ID, Title: version.Title, Controller: version.ID != Factory && version.Controller != "", Made: version.Made})
+		out.Versions = append(out.Versions, protocol.Release{ID: version.ID, Title: version.Title, Release: releaseName(version), Controller: version.ID != Factory && version.Controller != "", Made: version.Made})
 	}
 	if a.Waiting != nil {
 		out.Waiting = &protocol.Waiting{Before: a.Waiting.Before, Until: a.Waiting.Until}

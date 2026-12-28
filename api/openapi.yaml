@@ -2340,7 +2340,8 @@ paths:
     parameters:
     - $ref: '#/components/parameters/AccountName'
     post:
-      summary: Bring the changes that are on to the installed release
+      summary: Prepare the newest release with the changes that are on
+      description: Without a newer release it brings the changes to the installed one. A card asks before anything is installed.
       operationId: updateSelf
       responses:
         '200': {description: The change that does it, content: {application/json: {schema: {$ref: '#/components/schemas/SelfChange'}}}}
@@ -2369,6 +2370,30 @@ paths:
       responses:
         '200': {description: It has begun}
         '422': {description: 'It is not possible now; error says why'}
+        '503': {description: There is no recovery service}
+  /v1/self/choose:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    post:
+      summary: Go to a version that was there before
+      description: 'The Host that answers ends with it. The data stays as it is, or is that from before if the version cannot read it.'
+      operationId: chooseSelf
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [version], properties: {version: {type: string}}}}}
+      responses:
+        '200': {description: It has begun}
+        '422': {description: 'It is not possible now; error says why'}
+        '503': {description: There is no recovery service}
+  /v1/self/look:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    post:
+      summary: Look now whether there is a newer release
+      operationId: lookSelf
+      responses:
+        '200': {description: The same as GET /v1/self}
+        '422': {description: 'The registry did not answer, or the installation is not from one; error says why'}
         '503': {description: There is no recovery service}
   /v1/self/changes/{id}/{action}:
     parameters:
@@ -3189,6 +3214,24 @@ paths:
           description: Account already exists
         '503':
           description: Account store unavailable
+  /v1/interface:
+    get:
+      summary: Whether the owner changed the pages
+      description: The desktop app has a copy of the pages of its own and asks this before anyone is signed in.
+      operationId: get__v1_interface
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [changed]
+                properties:
+                  changed:
+                    type: string
+                    description: The version of Kami with the changed pages. Empty if they are the released ones.
   /v1/session:
     post:
       summary: Sign in
@@ -6137,7 +6180,10 @@ components:
             shared: {type: boolean, description: This account may change the shared part too}
             code: {type: string, description: Opens the recovery page; only for the owner of the installation}
             phase: {type: string, description: Of a switch under way}
-            versions: {type: array, items: {type: object, properties: {id: {type: string}, title: {type: string}, made: {type: string, format: date-time}}}}
+            versions: {type: array, items: {type: object, properties: {id: {type: string}, title: {type: string}, release: {type: string, description: 'Set for one that nobody changed'}, made: {type: string, format: date-time}}}}
+            published: {type: boolean, description: Newer releases can be looked for}
+            looked: {type: string, format: date-time}
+            newer: {type: object, description: A release that is not installed, properties: {id: {type: string}, found: {type: string, format: date-time}}}
             waiting: {type: object, description: The running version goes away again unless it is kept, properties: {before: {type: string}, until: {type: string, format: date-time}}}
             build: {type: object, properties: {version: {type: string}, state: {type: string, enum: [checking, building, trying, ready, found, failed]}, error: {type: string}}}
             events: {type: array, items: {type: object, properties: {id: {type: string}, kind: {type: string}, version: {type: string}, reason: {type: string}, at: {type: string, format: date-time}}}}

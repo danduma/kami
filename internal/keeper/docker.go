@@ -424,8 +424,12 @@ var questions = map[string][]string{
 
 // answers waits until a container is ready, and ends early if its program does.
 func (i *installation) answers(ctx context.Context, _ string, recipe Recipe) error {
+	question := questions[recipe.Role]
+	if len(question) == 0 {
+		return fmt.Errorf("nobody knows how to ask %s whether it is ready", recipe.Name)
+	}
 	for {
-		_, err := i.engine.inside(ctx, recipe.Name, questions[recipe.Role]...)
+		_, err := i.engine.inside(ctx, recipe.Name, question...)
 		if err == nil {
 			return nil
 		}

@@ -93,21 +93,21 @@ func TestChangesArePutOnARelease(t *testing.T) {
 	}
 	first := made(t, s, "first", release, "main.go", lines("ONE", "two"))
 	second := made(t, s, "second", first.Tip, "main.go", lines("ONE", "TWO"))
-	both, err := s.Compose(t.Context(), release, []Span{first, second})
+	both, _, err := s.Compose(t.Context(), release, []Span{first, second})
 	if err != nil || both != second.Tip {
 		t.Fatalf("%q %v", both, err)
 	}
 	// Without the first one, the second still fits.
-	alone, err := s.Compose(t.Context(), release, []Span{second})
+	alone, _, err := s.Compose(t.Context(), release, []Span{second})
 	if err != nil || content(t, s, alone, "main.go") != lines("one", "TWO") {
 		t.Fatalf("%v", err)
 	}
 	next := released(t, s, "b", map[string]string{"main.go": lines("zero\none", "two"), "other.go": "newer\n"})
-	if _, err := s.Compose(t.Context(), next, []Span{second}); err != nil {
+	if _, _, err := s.Compose(t.Context(), next, []Span{second}); err != nil {
 		t.Fatal(err)
 	}
 	var conflict Conflict
-	if _, err := s.Compose(t.Context(), next, []Span{first}); !errors.As(err, &conflict) || conflict.ID != "first" || !slices.Equal(conflict.Files, []string{"main.go"}) {
+	if _, _, err := s.Compose(t.Context(), next, []Span{first}); !errors.As(err, &conflict) || conflict.ID != "first" || !slices.Equal(conflict.Files, []string{"main.go"}) {
 		t.Fatalf("%+v %v", conflict, err)
 	}
 	if text, err := s.Diff(t.Context(), release, first.Tip, 1<<20); err != nil || !strings.Contains(text, "-one\n+ONE") {

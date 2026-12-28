@@ -212,11 +212,15 @@ func (c Conflict) Error() string {
 }
 
 // Compose puts changes on a release, one after the other, and returns the last commit. The
-// result does not depend on which release they were made for. It returns a Conflict for the
-// first that does not fit.
-func (s *Source) Compose(ctx context.Context, release string, changes []Span) (string, error) {
+// result does not depend on which release they were made for. already names those that the
+// release has. It returns a Conflict for the first that does not fit.
+func (s *Source) Compose(ctx context.Context, release string, changes []Span) (commit string, already []string, err error) {
 	now := release
 	for _, change := range changes {
+		if change.Base == change.Tip {
+			already = append(already, change.ID)
+			continue
+		}
 		if change.Base == now {
 			now = change.Tip
 			continue
@@ -225,16 +229,24 @@ func (s *Source) Compose(ctx context.Context, release string, changes []Span) (s
 		var ended *exec.ExitError
 		lines := strings.Split(strings.TrimSpace(out), "\n")
 		if errors.As(err, &ended) && ended.ExitCode() == 1 {
-			return "", Conflict{change.ID, lines[1:]}
+			return "", nil, Conflict{change.ID, lines[1:]}
 		}
 		if err != nil {
-			return "", err
+			return "", nil, err
+		}
+		tree, err := s.git(ctx, nil, nil, "rev-parse", now+"^{tree}")
+		if err != nil {
+			return "", nil, err
+		}
+		if strings.TrimSpace(tree) == lines[0] {
+			already = append(already, change.ID)
+			continue
 		}
 		if now, err = s.save(ctx, lines[0], now, "Change "+change.ID); err != nil {
-			return "", err
+			return "", nil, err
 		}
 	}
-	return now, nil
+	return now, already, nil
 }
 
 // Keep names a commit, so that Git never removes it.

@@ -40,7 +40,7 @@ Check in this order: a setting that exists, a preference in memory, a skill (`sk
 
 Call `propose` with the id of the wish. The user reads your text on a card, so write it for somebody who does not write programs, in their language: what went wrong or is missing, what will be different, what stays the same. Two to five sentences. One change for each card. Say it plainly if the change touches approvals, sign-in, permissions, the sandbox or how data is saved.
 
-After the button, Kami has a coding agent make the change, a second one look at it, runs the checks of the project, builds it and starts it once with a copy of the data. Then the card to install it comes. Do not start agents for this yourself, and do not write in the chat how far it is: the user sees it. You get a message if something needs you.
+After the button, Kami has a coding agent make the change, a second one look at it, runs the checks of the project, builds it and starts it once with a copy of the data. Then the card to install it comes. Do not start a `subagent` for this yourself, and do not write in the chat how far it is: the user sees it. You get a message if something needs you.
 
 If a change fails, say why in one sentence. If another plan can work, propose it with the same id.
 
@@ -49,7 +49,7 @@ If a change fails, say why in one sentence. If another plan can work, propose it
 Kami restarts, which takes about a minute. The user has ten minutes to press Keep. If they do not, or if Kami does not work, the version before comes back by itself.
 
 - **Going back later, and turning a change off or on:** Settings → General → Your changes. Turning one off makes a new version, with the same checks and a card.
-- **An update of Kami** does not take the changes along by itself. The same page offers to bring them to the new version. If a change does not fit any more, a coding agent fits it.
+- **An update of Kami** is on the same page, when there is one. It takes the changes along, and a card asks before it is installed. If a change does not fit to the new version, a coding agent fits it; one that the new version has already is left out.
 - **If Kami does not open any more:** the recovery page of the installation, on port 8081 of the computer that Kami runs on, with the recovery code from Your changes. It is worth saving the code outside Kami. Without that page, `scripts/recover.sh` does the same.
 
 ## What this does not reach

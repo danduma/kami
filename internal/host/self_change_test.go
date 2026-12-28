@@ -47,7 +47,7 @@ func (k *installedKami) Status(context.Context) (protocol.Status, error) {
 	return k.status, nil
 }
 
-func (k *installedKami) Source(context.Context) (io.ReadCloser, error) {
+func (k *installedKami) Source(context.Context, string) (io.ReadCloser, error) {
 	var out bytes.Buffer
 	archive := tar.NewWriter(&out)
 	text := "one\n"
@@ -56,7 +56,13 @@ func (k *installedKami) Source(context.Context) (io.ReadCloser, error) {
 	return io.NopCloser(&out), errors.Join(err, wrote, archive.Close())
 }
 
-func (k *installedKami) Build(_ context.Context, version, _ string, _ bool, _ string) error {
+func (k *installedKami) Update(context.Context, string) error { return nil }
+func (k *installedKami) Look(context.Context) error           { return nil }
+func (k *installedKami) Choose(_ context.Context, version string) error {
+	return k.Install(context.Background(), version)
+}
+
+func (k *installedKami) Build(_ context.Context, version, _ string, _ bool, _, _ string) error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.status.Build = &protocol.Build{Version: version, State: protocol.BuildReady}

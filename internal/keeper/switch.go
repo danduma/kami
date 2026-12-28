@@ -305,7 +305,7 @@ func (k *Keeper) Restore(ctx context.Context, account, name string) error {
 func (k *Keeper) Keep(account, id string) error {
 	k.turn.Lock()
 	defer k.turn.Unlock()
-	return k.store.ChangeAccount(account, func(_ *State, a *Account) error {
+	return k.store.ChangeAccount(account, func(state *State, a *Account) error {
 		if a.Waiting == nil || a.Running != id {
 			return errUnknown
 		}
@@ -314,6 +314,7 @@ func (k *Keeper) Keep(account, id string) error {
 			a.Earlier, a.Kept = a.Kept, id
 		}
 		a.tell("kept", id, "", k.now())
+		adopt(state, a)
 		return nil
 	})
 }

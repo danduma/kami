@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -83,6 +84,8 @@ type Change struct {
 type Sets struct {
 	Wanted []string `json:"wanted"`
 	Update bool     `json:"update,omitempty"` // to a new release
+	// To is that release, as the recovery service calls it, if it is not installed yet.
+	To string `json:"to,omitempty"`
 	// Fitting is the change that an agent brings to the new release now, and Fitted are those
 	// that it is done with.
 	Fitting string          `json:"fitting,omitempty"`
@@ -117,7 +120,14 @@ func openStore(path string, now func() time.Time) (*store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s, json.Unmarshal(data, &s.changes)
+	if err := json.Unmarshal(data, &s.changes); err != nil {
+		// Kami has to start without its list of changes. The versions themselves are elsewhere.
+		s.changes = nil
+		kept := path + ".damaged-" + now().UTC().Format("20060102T150405Z")
+		slog.Error("the list of changes to Kami is damaged; starting without it", "error", err, "kept", kept)
+		return s, os.Rename(path, kept)
+	}
+	return s, nil
 }
 
 func copied(c Change) Change {

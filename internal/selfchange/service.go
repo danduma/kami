@@ -32,8 +32,9 @@ var (
 // recovery is the recovery service.
 type recovery interface {
 	Status(context.Context) (protocol.Status, error)
-	Source(context.Context) (io.ReadCloser, error)
-	Build(ctx context.Context, version, title string, anyway bool, archive string) error
+	Source(ctx context.Context, release string) (io.ReadCloser, error)
+	Update(ctx context.Context, release string) error
+	Build(ctx context.Context, version, title string, anyway bool, on, archive string) error
 	StopBuild(context.Context) error
 	Install(ctx context.Context, version string) error
 }
@@ -352,16 +353,33 @@ func (s *Service) Set(ctx context.Context, id string, on bool) (Change, error) {
 	if !on {
 		verb, wanted = "Turn off: ", slices.DeleteFunc(slices.Clone(now), func(other string) bool { return other == id })
 	}
-	return s.compose(verb+change.Title, wanted, false)
+	return s.compose(verb+change.Title, Sets{Wanted: wanted})
 }
 
-// Update brings the changes that are on to the release that the installation has now.
+// Update prepares the newest release that was found, with the changes that are on. Without a
+// newer one it brings them to the release that the installation has now.
 func (s *Service) Update(ctx context.Context) (Change, error) {
 	status, err := s.Recovery.Status(ctx)
 	if err != nil {
 		return Change{}, err
 	}
-	return s.compose("Bring your changes to the new version of Kami", s.included(status), true)
+	sets := Sets{Wanted: s.included(status), Update: true}
+	switch {
+	case status.Newer != nil:
+		sets.To = status.Newer.ID
+		return s.compose("Update Kami", sets)
+	case s.Behind(status):
+		return s.compose("Bring your changes to the new version of Kami", sets)
+	}
+	return Change{}, errors.New("there is no newer version of Kami")
+}
+
+// on is the newer release that a version is built on, or nothing.
+func (c Change) on() string {
+	if c.Sets == nil {
+		return ""
+	}
+	return c.Sets.To
 }
 
 // Behind tells whether the changes that run belong to an older release than the installed one.
@@ -370,13 +388,13 @@ func (s *Service) Behind(status protocol.Status) bool {
 	return known && version.Release != "" && status.Release != "" && version.Release != status.Release
 }
 
-func (s *Service) compose(title string, wanted []string, update bool) (Change, error) {
+func (s *Service) compose(title string, sets Sets) (Change, error) {
 	for _, change := range s.store.all() {
 		if change.Sets != nil && !change.Over() {
 			return change, errors.New("another selection of your changes is being made; stop it first")
 		}
 	}
-	change, err := s.store.add(Change{Title: title, State: Checking, Sets: &Sets{Wanted: wanted, Update: update}})
+	change, err := s.store.add(Change{Title: title, State: Checking, Sets: &sets})
 	if err == nil {
 		s.told(change)
 		s.poke()
@@ -539,16 +557,63 @@ func (s *Service) release(ctx context.Context, status protocol.Status) (string, 
 	if status.Release == "" {
 		return "", errors.New("the recovery service is too old for this; update Kami first")
 	}
-	commit, err := s.source.Released(ctx, status.Release)
+	return s.released(ctx, status.Release, "")
+}
+
+// released returns the commit of a release with this name. The recovery service has its source
+// under the ID of a version, or under none if it is the installed one.
+func (s *Service) released(ctx context.Context, name, id string) (string, error) {
+	commit, err := s.source.Released(ctx, name)
 	if err != nil || commit != "" {
 		return commit, err
 	}
-	archive, err := s.Recovery.Source(ctx)
+	archive, err := s.Recovery.Source(ctx, id)
 	if err != nil {
 		return "", err
 	}
 	defer archive.Close()
-	return s.source.Release(ctx, status.Release, archive)
+	return s.source.Release(ctx, name, archive)
+}
+
+// fetched waits until the recovery service has the release of an update. It returns nothing
+// while that goes on, or when the change needs no more than that.
+func (s *Service) fetched(ctx context.Context, change Change, status protocol.Status) (*protocol.Release, error) {
+	to := change.Sets.To
+	if index := slices.IndexFunc(status.Versions, func(v protocol.Release) bool { return v.ID == to }); index >= 0 {
+		release := status.Versions[index]
+		if len(change.Sets.Wanted) > 0 {
+			return &release, nil
+		}
+		_, err := s.edit(change.ID, func(c *Change) error {
+			c.Version, c.Release, c.Title = to, release.Release, updateTitle(release)
+			return nil
+		})
+		return nil, err
+	}
+	if build := status.Build; build != nil && build.Version == to {
+		if build.State == protocol.BuildFailed {
+			return nil, s.fail(ctx, change, build.Error)
+		}
+		return nil, nil
+	}
+	if status.Newer != nil && status.Newer.ID != to { // An even newer one came out.
+		_, err := s.edit(change.ID, func(c *Change) error { c.Sets.To = status.Newer.ID; return nil })
+		return nil, err
+	}
+	if status.Newer == nil {
+		return nil, s.fail(ctx, change, "The new version is no longer there. Look for it again.")
+	}
+	if err := s.Recovery.Update(ctx, to); err != nil && !errors.Is(err, ErrAnother) {
+		return nil, s.fail(ctx, change, err.Error())
+	}
+	return nil, nil
+}
+
+func updateTitle(release protocol.Release) string {
+	if release.Title == "" {
+		return "Update Kami"
+	}
+	return "Update to " + release.Title
 }
 
 // current is the source that runs now, and the changes in it.
@@ -681,10 +746,22 @@ func (s *Service) assemble(ctx context.Context, change Change) error {
 		if err != nil {
 			return err
 		}
-		if commit, err = s.release(ctx, status); err != nil {
-			return err
+		if change.Sets.To != "" {
+			newer, err := s.fetched(ctx, change, status)
+			if err != nil || newer == nil {
+				return err
+			}
+			release, change.Title = newer.Release, updateTitle(*newer)
+			if commit, err = s.released(ctx, release, newer.ID); err != nil {
+				return err
+			}
+		} else {
+			if commit, err = s.release(ctx, status); err != nil {
+				return err
+			}
+			release = status.Release
 		}
-		release, includes, spans = status.Release, change.Sets.Wanted, nil
+		includes, spans = change.Sets.Wanted, nil
 		for _, id := range includes {
 			span, fitted := change.Sets.Fitted[id]
 			if !fitted {
@@ -697,7 +774,7 @@ func (s *Service) assemble(ctx context.Context, change Change) error {
 			spans = append(spans, span)
 		}
 	}
-	whole, err := s.source.Compose(ctx, commit, spans)
+	whole, already, err := s.source.Compose(ctx, commit, spans)
 	var conflict Conflict
 	if errors.As(err, &conflict) {
 		if change.Sets == nil {
@@ -708,9 +785,18 @@ func (s *Service) assemble(ctx context.Context, change Change) error {
 	if err != nil {
 		return err
 	}
+	if change.Sets != nil && len(already) > 0 {
+		includes = slices.DeleteFunc(slices.Clone(includes), func(id string) bool { return slices.Contains(already, id) })
+		for _, id := range already {
+			if one, err := s.store.get(id); err == nil {
+				change.Said = strings.TrimSpace(change.Said + "\n\nThe new version already has “" + one.Title + "”.")
+			}
+		}
+	}
 	_, err = s.edit(change.ID, func(c *Change) error {
 		c.Built++
-		c.Version, c.Commit, c.Includes, c.Release = fmt.Sprintf("%s-%d", c.ID, c.Built), whole, includes, release
+		c.Said = change.Said
+		c.Version, c.Commit, c.Includes, c.Release, c.Title = fmt.Sprintf("%s-%d", c.ID, c.Built), whole, includes, release, change.Title
 		c.Checked, c.Anyway, c.Trouble, c.Failures, c.OneWay, c.Shared, c.Review, c.Reviewed, c.Findings = false, false, "", nil, false, false, "", false, ""
 		return nil
 	})
@@ -727,7 +813,7 @@ func (s *Service) fit(ctx context.Context, change Change, release string, spans 
 	if _, tried := change.Sets.Fitted[conflict.ID]; tried || !change.Sets.Update {
 		return s.fail(ctx, change, fmt.Sprintf("“%s” does not work without a change that would be off.", one.Title))
 	}
-	below, err := s.source.Compose(ctx, release, spans[:index])
+	below, _, err := s.source.Compose(ctx, release, spans[:index])
 	if err != nil {
 		return err
 	}
@@ -752,13 +838,13 @@ func (s *Service) built(ctx context.Context, change Change) error {
 		if err := errors.Join(s.source.Keep(ctx, change.Version, change.Commit), s.source.Archive(ctx, change.Commit, archive)); err != nil {
 			return err
 		}
-		if err := s.Recovery.Build(ctx, change.Version, cmp.Or(change.Title, "A change"), change.Anyway, archive); err != nil && !errors.Is(err, ErrAnother) {
+		if err := s.Recovery.Build(ctx, change.Version, cmp.Or(change.Title, "A change"), change.Anyway, change.on(), archive); err != nil && !errors.Is(err, ErrAnother) {
 			return err
 		}
 		return nil
 	}
 	if build == nil || build.Version != change.Version { // The service was started again after it was done.
-		build = &protocol.Build{State: protocol.BuildReady}
+		build = &protocol.Build{State: protocol.BuildReady, Controller: change.on() != ""}
 	}
 	switch build.State {
 	case protocol.BuildReady, protocol.BuildFound, protocol.BuildFailed:

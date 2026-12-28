@@ -31,6 +31,11 @@ type Version struct {
 	Copy string `json:"copy,omitempty"`
 	// Before is the version that ran until then.
 	Before string `json:"before,omitempty"`
+	// Release is set for a release of Kami, and not one that the owner changed.
+	Release bool `json:"release,omitempty"`
+	// On is the version with the release that this one was built on, if that is newer than
+	// the one of the installation.
+	On string `json:"on,omitempty"`
 }
 
 // The phases of a step. Each is saved before its work begins.
@@ -184,7 +189,13 @@ type State struct {
 	// only one account it is that one, and Owner can be empty.
 	Owner string `json:"owner,omitempty"`
 	// Code opens the recovery page. Programs in a Host can reach the page too.
-	Code     string              `json:"code,omitempty"`
+	Code string `json:"code,omitempty"`
+	// Newer is a release that can be installed, as of Looked.
+	Newer  *Newer    `json:"newer,omitempty"`
+	Looked time.Time `json:"looked,omitzero"`
+	// Adopt is the Host image of a release that the owner kept and that has yet to become the
+	// one of the installation.
+	Adopt    string              `json:"adopt,omitempty"`
 	Accounts map[string]*Account `json:"accounts"`
 }
 
