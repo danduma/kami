@@ -15,11 +15,15 @@ Kami reads, searches, prepares and tidies up by itself. **What can't be undone a
 | Deleting something in an account | Editing something that keeps its earlier version |
 | Deleting an app with what is in it | Undoing the last change to an app |
 
-New accounts can only be read. You decide [how far Kami may go](../connections.md#access) for each one.
+New accounts can only be read. You decide [how far Kami may go](../connections.md#access) for each one, and see them all under [What Kami may do](what-kami-did.md#what-it-may-do).
 
 ## Answer a request
 
 A request appears in the chat where the work began and under the **bell**, which is there while something waits for you, on all your devices. The card shows exactly what will happen, and the button does exactly that. You can edit a message or a post right on its card. You don't have to answer at once. A request waits for days if it has to, also when Kami restarts.
+
+If you would rather type, press Kami's picture, open **What Kami may do** and turn on **Typing yes is enough**. A "yes" that you write then allows the request in that chat, if it is the only one that waits there.
+
+What you allowed and refused stays in the list of [what Kami did](what-kami-did.md), with everything that was sent.
 
 If Kami can't tell whether an approved change went through, it says so and doesn't try again by itself.
 

@@ -108,6 +108,20 @@ const plugin = (pluginId, name, description, icon) => ({ pluginId, name, package
 const plugins = { catalog: [plugin('officecli', 'OfficeCLI', 'Create and change Word, Excel and PowerPoint files.', 'icon.png'), plugin('agent-browser', 'agent-browser', 'Open websites, fill in forms and take pictures of pages.', 'icon.png')],
   settings: { packages: { '@kami/officecli': { catalogId: 'officecli', version: '1.0.0', enabled: true }, '@kami/agent-browser': { catalogId: 'agent-browser', version: '1.0.0', enabled: true } } },
   status: { runtime: 'running', packages: ['officecli', 'agent-browser'].map(id => ({ name: '@kami/' + id, version: '1.0.0', present: true })), instances: ['officecli', 'agent-browser'].map(id => ({ id, package: '@kami/' + id, state: 'ready' })) } }
+// ---------- what Kami did, and may do
+const mailbox = { connection: 'google', service: 'google', name: 'Google', chat: main, chatTitle: 'Kami' }
+const did = [
+  { id: 'approval:a1', kind: 'approval', at: now - 9 * 60_000, title: 'Send “Tuesday at 15:00?” to Priya', text: 'You asked me to move the call.', state: 'done', ...mailbox, detail: 'To: priya@example.com\nSubject: Tuesday at 15:00?\n\nHi Priya,\n\ncould we talk at 15:00 on Tuesday instead of 10:00?\n\nMaya' },
+  ...[21, 22, 23, 24].map(back => ({ id: 'change:c' + back, kind: 'change', at: now - back * 60_000, title: back % 2 ? 'Add the label “Invoices”' : 'Archive a message', state: 'done', ...mailbox })),
+  { id: 'task:t8', kind: 'task', at: now - 48 * 60_000, title: 'Add a total for each day to Trip budget', text: 'The app has one section per day, with its own total.', state: 'done', task: 't8', job: 'App builder', app: uuid(21), chat: budgetChat, chatTitle: 'Trip budget' },
+  { id: 'scheduled:s1', kind: 'scheduled', at: now - 70 * 60_000, title: 'Morning briefing', text: 'Two meetings overlap on Tuesday, and the flour arrives at noon.', state: 'done', chat: main, chatTitle: 'Kami' },
+  { id: 'approval:a2', kind: 'approval', at: now - 15 * 3_600_000, title: 'Delete 40 old newsletters', state: 'refused', ...mailbox },
+  { id: 'site:w1', kind: 'site', at: now - 17 * 3_600_000, title: 'trains.example', state: 'done', chat: travel, chatTitle: 'Travel' },
+]
+const permissions = { typedYes: false, permissions: [
+  { kind: 'account', id: 'stripe', title: 'Stripe', reach: 'free', service: 'stripe', account: 'Juniper Bakery', access: 'write' }, { kind: 'person', id: 'r1', title: 'Bob', reach: 'free', sentence: 'Bob can fully control accounting' },
+  { kind: 'account', id: 'google', title: 'Google', reach: 'asks', service: 'google', account: 'maya@example.com', access: 'ask' },
+  { kind: 'app', id: uuid(23), title: 'Oven schedule', reach: 'reads', grants: { allowAsk: true, allowJobs: true, networkOrigins: [], connections: [], allowConnectionWrites: false } }] }
 const channels = { business: true, connections: [], rules: [{ id: 'r1', person: 'Bob', sentence: 'Bob can fully control accounting', members: [{ connection: 's', sender: 'b', name: 'Bob Hughes' }], accounts: [{ id: 'stripe', name: 'Stripe', account: 'Juniper Bakery' }], decides: true }, { id: 'r2', person: 'Maria', sentence: 'Maria can change the calendar until Friday', members: [{ connection: 's', sender: 'm', name: 'Maria' }], accounts: [{ id: 'google', name: 'Google', account: 'maya@example.com' }], decides: false, lastDay: '2027-01-01' }], services: [['telegram', 'Telegram'], ['slack', 'Slack'], ['discord', 'Discord']].map(([id, name]) => ({ id, name, steps: [], tokens: [] })) }
 
 // The page of the Posts App as one file, with the script that the Host puts into every page.
@@ -134,7 +148,10 @@ function answer(method, url) {
   if (at === '/v1/board/reminder') return { due: false }
   if (at === '/v1/waiting') return { approvals, signIns: [], questions: [] }
   if (at === '/v1/host/schedules') return { tasks }
-  if (at === '/v1/memory') return { notes }
+  if (at === '/v1/memory') return { notes: notes.map(note => ({ ...note, changedAt: now - 3_600_000 })) }
+  if (at === '/v1/activity') return { entries: did }
+  if (at.startsWith('/v1/activity/')) return did.find(entry => entry.id === decodeURIComponent(at.slice(13))) ?? [404, {}]
+  if (at === '/v1/permissions') return permissions
   if (at === '/v1/memory/notes') return notes.find(note => note.path === url.searchParams.get('path')) ?? [404, {}]
   if (at === '/v1/memory/feedback') return { feedback: [] }
   if (at === '/v1/documents') return { documents, locations }
@@ -192,6 +209,11 @@ const server = http.createServer(async (request, response) => {
 // which the website shows on small screens. `phone: true` means only on a phone.
 const button = (page, name) => page.getByRole('button', { name, exact: typeof name === 'string' }).first()
 const openChats = page => page.locator('.rail-links > button').first().click()
+const openKami = async (page, small) => {
+  if (small) { await button(page, 'Account actions').click(); await page.getByRole('button', { name: 'Kami: what it did and may do' }).last().click() } else await page.locator('.rail-brand').click()
+  await page.getByText('Morning briefing').first().waitFor()
+  await page.mouse.move(0, 0) // No row looks pressed.
+}
 const shots = {
   chat: { at: '/chat/' + main, before: (page, small) => small || openChats(page) },
   topic: { at: '/chat/' + travel, before: page => button(page, /Topic: Travel/).click() },
@@ -205,6 +227,7 @@ const shots = {
   feedback: { at: '/chat/' + main, before: page => page.getByRole('button', { name: 'Give feedback' }).last().click({ force: true }) },
   'why-this': { at: '/chat/' + main, before: page => page.getByRole('button', { name: 'Why this?' }).last().click({ force: true }) },
   phone: { at: '/settings/phone', before: async page => { await page.locator('.phone-pairing input').fill('http://my-computer.example.ts.net:8081'); await button(page, 'Create code').click(); await page.locator('.phone-pairing').evaluate(node => node.scrollIntoView()) } },
+  'what-kami-did': { at: '/chat/' + main, before: openKami }, 'what-kami-may-do': { at: '/chat/' + main, before: async (page, small) => { await openKami(page, small); await button(page, /^What Kami may do/).click() } },
   'phone-chat': { at: '/chat/' + main, phone: true },
 }
 ;(async () => {

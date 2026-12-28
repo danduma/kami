@@ -297,6 +297,8 @@ approve it.
 - **"Typing yes is enough"** is a setting, off by default. When it is on, the Host itself
   looks for a plain "yes" typed by the owner in that chat after the request, when it is the
   only one waiting there. Only the owner can change this setting, or the access of a connection.
+  It is under **What Kami may do**, with every other permission that is in force. Each is
+  changed there through the part that owns it.
 - A connection added in Settings starts on "Only read". One added from a chat reads first
   and asks once more before its first change. "Make changes without asking" stays
   as a choice per connection that only the owner can make.
@@ -334,7 +336,14 @@ groups: Assistant, Memory, Accounts, AI and General.
   Side chats. Unread marks on each. A topic's chats are listed under it, with "+" on the
   topic for one more.
 - **Running work:** a bot in the chat that asked, and one "2 working" button in the
-  header that lists everything running, from any place.
+  header that opens the sheet about Kami, from any place. On the phone the bell takes its
+  place while something waits, with the running work as its last row.
+- **The sheet about Kami** opens from its picture, over the page that is there. It is not a
+  sixth place. It has one line about now, the running tasks, what Kami did, the next three
+  scheduled tasks and what Kami may do. Each row leads to its place in the chat. The list
+  comes from the Host (`internal/activity`): finished tasks and answered requests are read
+  where they are kept, and a small log adds scheduled answers, changes that nobody was asked
+  about, and sites where Kami filled something in. Regular runs of apps are not in it.
 - **Bell:** in the header of every screen, with the number of things waiting.
 - **Documents:** what Kami made, from every chat and agent, the newest first, with a link
   to its chat. Google Drive, OneDrive and other connected storage stand beside it, and

@@ -26,6 +26,8 @@ Kami is an assistant that lives on your own computer. You talk to it as you woul
 - **[Documents](documents.md)** has every file Kami made for you.
 - **[Apps](apps.md)** has the apps it built for you.
 
+[What Kami did and may do](what-kami-did.md) is behind its picture.
+
 They look the same in the browser, on the desktop and on the phone. Everything else is in [Settings](settings.md).
 
 ## Where to start

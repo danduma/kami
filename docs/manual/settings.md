@@ -22,6 +22,8 @@ Press your initial and choose **Settings**. There are five groups.
 | | Server | In the Mac and Windows app: which Kami it uses. **Change server** is also on the sign-in page |
 | | Connect phone | [A code for your phone](phone.md#3-sign-in-with-a-code) |
 
+All permissions at once are under [What Kami may do](what-kami-did.md#what-it-may-do), behind Kami's picture.
+
 Some settings are not here because they belong to one chat, app or topic:
 
 - [Model and permissions of a chat](chats.md#chat-options): the slider button above it

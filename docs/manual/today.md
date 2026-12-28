@@ -3,7 +3,7 @@ title: Today
 description: Ideas and a feed that Kami writes for you.
 ---
 
-Today is a page that Kami writes for you while [proactive assistance](proactive.md) is on.
+Today is a page that Kami writes for you while [proactive assistance](proactive.md) is on. What it has already done for you is [behind its picture](what-kami-did.md).
 
 ![Today with three ideas and a post in the feed](images/today.png)
 
