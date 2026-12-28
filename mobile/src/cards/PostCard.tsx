@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, T
 import { Check, Pencil, Share2 } from 'lucide-react-native'
 import { canPost, chosen, postLabel, postPicture, type PostForm, type PostTarget, type SavedPost } from '../../../frontend/src/chat/cards/post'
 import { useFinishedPost, usePost } from '../../../frontend/src/chat/cards/usePost'
+import { reviewText } from '../../../frontend/src/agents/review'
 import type { Controller } from '../api'
 import { AppWidget } from '../apps/AppWidget'
 import { useLocale } from '../locale'
@@ -15,10 +16,15 @@ type Post = ReturnType<typeof usePost>
 /** A post for social networks. It waits here until the owner presses Post, who can first write in it.
  *  Afterwards it shows what became of it on each network, until nothing is left to do. */
 export function PostCard({ post: sent, api }: { post: SavedPost; api: Controller }) {
-  const { t } = useLocale()
-  const state = usePost(sent, api.posts), { post, form, busy, error, drawing, previews } = state
+  const { t, language } = useLocale(), state = usePost(sent, api.posts), { post } = state
+  return <CardFrame icon={Share2} title={post.state === 'waiting' ? reviewText(language, 'post') : t(post.state === 'posting' ? 'Posting…' : 'Not posted everywhere')}><PostBody state={state} api={api} /></CardFrame>
+}
+export function PostReview({ post, api }: { post: SavedPost; api: Controller }) { return <PostBody state={usePost(post, api.posts)} api={api} /> }
+
+function PostBody({ state, api }: { state: Post; api: Controller }) {
+  const { t } = useLocale(), { post, form, busy, error, drawing, previews } = state
   const waiting = post.state === 'waiting'
-  return <CardFrame icon={Share2} title={t(waiting ? 'Ready to post' : post.state === 'posting' ? 'Posting…' : 'Not posted everywhere')}>
+  return <>
     {!!post.reason && <Text style={s.body}>{post.reason}</Text>}
     {!!drawing.app && <View pointerEvents={previews ? 'auto' : 'none'} importantForAccessibility={previews ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!previews} style={previews ? styles.previews : styles.drawing}>
       <AppWidget app={drawing.app} place={'post/' + post.id} input={drawing.input} flush onSaving={drawing.onSaving} onProblem={drawing.onProblem} /></View>}
@@ -39,7 +45,7 @@ export function PostCard({ post: sent, api }: { post: SavedPost; api: Controller
           {!previews && <Button label={t('Edit')} disabled={busy} onPress={state.edit}><Pencil size={15} color={accent} /></Button>}</>}
       <Button primary label={form ? t('Post') : postLabel(post, t)} busy={busy} disabled={!form && !canPost(post)} onPress={state.send} />
     </View>}
-  </CardFrame>
+  </>
 }
 
 /** A network's line: its name with a tick while the post waits, and on the right what there is to say. */

@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import { Check, ShieldAlert } from 'lucide-react-native'
+import { Check } from 'lucide-react-native'
+import { reviewText } from '../../frontend/src/agents/review'
 import { permissionOptions, type PermissionMode } from '../../frontend/src/chat/permissions'
 import type { PendingQuestion } from '../../frontend/src/chat/transcript'
 import { useLocale } from './locale'
-import { accent, Button, glass, Hint, s, Sheet, SheetScroll, TintIcon, wash } from './ui'
+import { useChief } from './Bit'
+import { accent, Button, glass, Hint, s, Sheet, SheetScroll, wash } from './ui'
 
 export const permissionNames: Record<PermissionMode, string> = {
   'danger-full-access': '全权限', 'workspace-write': '工作区可写', 'read-only': '只读',
@@ -44,10 +46,11 @@ export function PermissionSheet({ mode, close, choose }: {
   </SheetScroll></Sheet>
 }
 
-export function ApprovalSheet({ item, close, decide }: {
+export function ApprovalSheet({ item, close, decide, from }: {
+  /** Where it comes from, when that is another chat. */ from?: ReactNode
   item: PendingQuestion; close: () => void; decide: (decision: 'Allow once' | 'Deny') => Promise<unknown>
 }) {
-  const { t } = useLocale()
+  const { t, language } = useLocale(), { called } = useChief()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const info = item.approval
@@ -59,21 +62,18 @@ export function ApprovalSheet({ item, close, decide }: {
     try { await decide(decision); close() }
     catch { setError('无法提交，请重试。'); setBusy(false) }
   }
-  return <Sheet title={t('需要执行审批')} onClose={close} raised={64}><SheetScroll>
-    <View style={[s.row, { gap: 11 }]}>
-      <TintIcon background={wash}><ShieldAlert color={accent} size={20} /></TintIcon>
-      <View style={{ flex: 1 }}><Text style={s.body}>{info.tool}</Text>
-      {info.target && <Text style={s.caption}>{t(permissionNames[info.target])}</Text>}</View>
-    </View>
+  return <Sheet title={reviewText(language, 'may', called)} onClose={close} raised={64}><SheetScroll>
+    {from}
     <Text style={s.body}>{info.reason}</Text>
+    {info.target && <Text style={s.caption}>{t(permissionNames[info.target])}</Text>}
     {!!info.detail && <View style={{ padding: 12, backgroundColor: wash, borderRadius: 12 }}>
       <Text selectable style={[s.body, { fontFamily: 'monospace', fontSize: 13 }]}>{info.detail}</Text>
     </View>}
     <Hint>{t('仅允许这一次操作，会话权限保持不变。')}</Hint>
     {!!error && <Hint error>{t(error)}</Hint>}
-    <View style={[s.row, { justifyContent: 'flex-end', gap: 8 }]}>
-      <Button label={t('拒绝')} disabled={busy} onPress={() => void submit('Deny')} />
+    <View style={{ gap: 8 }}>
       <Button label={t('仅允许一次')} primary disabled={busy} onPress={() => void submit('Allow once')} />
+      <Button label={t('拒绝')} disabled={busy} onPress={() => void submit('Deny')} />
     </View>
   </SheetScroll></Sheet>
 }

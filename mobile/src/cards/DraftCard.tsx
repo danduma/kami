@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Text, View } from 'react-native'
 import { MailCheck, Pencil } from 'lucide-react-native'
 import { canSend, draftFields, draftProblem, draftText, editableFields, editedDraft, hasEdits, keepDraft, type DraftText, type SavedDraft } from '../../../frontend/src/chat/cards/draft'
+import { reviewText } from '../../../frontend/src/agents/review'
 import type { Controller } from '../api'
 import { useLocale } from '../locale'
 import { accent, Button, Field, Hint, line, s } from '../ui'
@@ -12,6 +13,12 @@ const labels = { to: 'To', cc: 'Cc', bcc: 'Bcc', subject: 'Subject', body: 'Mess
 /** A message the Host holds until the owner sends it. What the card shows is what goes out.
  *  The owner can edit it here, save it for later, or send it at once. */
 export function DraftCard({ draft, api }: { draft: SavedDraft; api: Controller }) {
+  const { t, language } = useLocale()
+  return <CardFrame icon={MailCheck} title={reviewText(language, 'send')} note={draft.account && t('From {account}', { account: draft.account })}><DraftBody draft={draft} api={api} /></CardFrame>
+}
+
+/** The message, which the owner can edit here, and the buttons. `answered` hears that it was sent or refused. */
+export function DraftBody({ draft, api, answered }: { draft: SavedDraft; api: Controller; answered?: () => void }) {
   const { t } = useLocale()
   const [text, setText] = useState(() => editedDraft(draft)), [editing, setEditing] = useState(() => hasEdits(draft))
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
@@ -23,15 +30,15 @@ export function DraftCard({ draft, api }: { draft: SavedDraft; api: Controller }
     setEditing(on); setError('')
     if (!on) { setText(draftText(draft)); keepDraft(draft, undefined) }
   }
-  async function run(work: () => Promise<unknown>) {
+  async function run(work: () => Promise<unknown>, then?: () => void) {
     if (busy) return
     setBusy(true); setError('')
     // The Host then sends the list again: without this card, or with the saved text.
-    try { await work(); keepDraft(draft, undefined); setEditing(false) }
+    try { await work(); keepDraft(draft, undefined); setEditing(false); then?.() }
     catch (cause) { setError(draftProblem(cause)) }
     setBusy(false)
   }
-  return <CardFrame icon={MailCheck} title={t('Ready to send')} note={draft.account && t('From {account}', { account: draft.account })}>
+  return <>
     {!!draft.reason && <Text style={s.body}>{draft.reason}</Text>}
     {editing ? editableFields(draft).map(field => <Field key={field} label={t(labels[field])} value={text[field] ?? ''} editable={!busy} multiline={field === 'body'}
       autoCapitalize={field === 'body' || field === 'subject' ? 'sentences' : 'none'} autoCorrect={field === 'body' || field === 'subject'} onChangeText={value => change({ [field]: value })} />)
@@ -48,9 +55,9 @@ export function DraftCard({ draft, api }: { draft: SavedDraft; api: Controller }
       {editing
         ? <><Button label={t('Cancel')} disabled={busy} onPress={() => edit(false)} />
           <Button label={t('Save')} disabled={busy || !canSend(draft, text)} onPress={() => void run(() => api.saveDraft(draft, text))} /></>
-        : <><Button label={t('Don’t send')} disabled={busy} onPress={() => void run(() => api.answerDraft(draft))} />
+        : <><Button label={t('Don’t send')} disabled={busy} onPress={() => void run(() => api.answerDraft(draft), answered)} />
           <Button label={t('Edit')} disabled={busy} onPress={() => edit(true)}><Pencil size={15} color={accent} /></Button></>}
-      <Button primary label={t('Send')} busy={busy} disabled={!canSend(draft, text)} onPress={() => void run(() => api.answerDraft(draft, text))} />
+      <Button primary label={t('Send')} busy={busy} disabled={!canSend(draft, text)} onPress={() => void run(() => api.answerDraft(draft, text), answered)} />
     </View>
-  </CardFrame>
+  </>
 }

@@ -4,7 +4,7 @@ import { useLocale } from './locale'
 import { chatHarness } from '../../frontend/src/agents/routes'
 import { useRoutes } from '../../frontend/src/agents/useRoutes'
 import { ChatRouteChoice } from './ChatComposer'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Check, Plus, Share2, Trash2 } from 'lucide-react-native'
 import { Controller, problem, type ModelSelection, type ModelSettings } from './api'
@@ -150,7 +150,8 @@ export function LibrarySheet({ kind, close, add, remove }: {
   </></Sheet>
 }
 
-export function QuestionSheet({ pending, close, submit, cancel }: {
+export function QuestionSheet({ pending, close, submit, cancel, from }: {
+  /** Where it comes from, when that is another chat. */ from?: ReactNode
   pending: PendingQuestion; close: () => void; submit: (answers: Answer[]) => Promise<unknown>; cancel: () => Promise<unknown>
 }) {
   const { t } = useLocale()
@@ -166,6 +167,7 @@ export function QuestionSheet({ pending, close, submit, cancel }: {
     finally { setBusy(false) }
   }
   return <Sheet title={t('助手需要你的确认')} onClose={close} raised={64}><SheetScroll>
+    {from}
     {pending.questions.map(question => {
       const a = answers[question.id] ?? { id: question.id, selected: [] }
       return <View key={question.id} style={{ gap: 8 }}>

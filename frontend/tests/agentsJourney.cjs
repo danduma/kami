@@ -24,6 +24,7 @@ const did = ['webSearch: train fares Geneva', 'webSearch: site:trainline.example
 function fakeHost() {
   const chats = { [main]: { events: [], questions: [], turn: 0 }, [other]: { events: [], questions: [], turn: 0 } }
   let approvals = []
+  const sent = [] // The answers to them.
   const streams = new Set(), accounts = [], tasks = []
   const codes = []
   let seq = 0, revision = 0, ids = 0, asked = 0
@@ -122,7 +123,8 @@ function fakeHost() {
       return [201, account.signIn]
     }
     if (at === '/v1/agents/sign-ins/chat-attempt-2/code') { codes.push(body.code); signIn('chat-attempt-2', { state: 'checking' }); return accounts.find(item => item.account.id === 'claude-1').signIn }
-    if (at === '/v1/approvals/change-1') { approvals = []; tell('approval.changed', { id: 'change-1', state: 'allowed' }); return { state: 'allowed' } }
+    if (at === '/v1/approvals/change-1/draft') { approvals = [{ ...approvals[0], draft: { ...approvals[0].draft, ...body.draft, hash: body.hash + '+' } }]; tell('approval.changed', approvals[0]); return approvals[0].draft }
+    if (at === '/v1/approvals/change-1') { sent.push(body); approvals = []; tell('approval.changed', { id: 'change-1', state: 'allowed' }); return { state: 'allowed' } }
     if (at === '/v1/agents/routes') return { default: { engine: 'native' }, automatic: false, fixed: false, alternatives: [], preferences: {}, options: [] }
     if (at === '/v1/agents/order') { accounts.sort((a, b) => body.accounts.indexOf(a.account.id) - body.accounts.indexOf(b.account.id)); return {} }
     const [, kind, id, action] = /^\/v1\/agents\/(accounts|tasks)\/([^/]+)(?:\/(\w+))?$/.exec(at) ?? []
@@ -157,12 +159,12 @@ function fakeHost() {
       send(response, { sessionId: id, type: 'session.cursor', data: { cursor: seq } }); send(response, { sessionId: id, type: 'questions.state', data: { questions } })
     }
   }
-  const hold = () => { approvals = [{ id: 'change-1', hash: 'v1', chat: main, kind: 'agent.command', state: 'waiting', title: 'Run a command', detail: 'npm publish --dry-run' }]; tell('approval.changed', approvals[0]) }
+  const hold = more => { approvals = [{ id: 'change-1', hash: 'v1', chat: main, kind: 'agent.command', state: 'waiting', title: 'Run a command', detail: 'npm publish --dry-run', ...more }]; tell('approval.changed', approvals[0]) }
   /** The approval is answered somewhere else. */
   const permitAll = () => { approvals = []; tell('approval.changed', { id: 'change-1', state: 'allowed' }) }
   /** A reply that goes on until something else ends it. */
   const begin = () => add(main, 'turn/start', { turn: ++chats[main].turn })
-  return { answer, stream, tell, add, start, begin, hold, permitAll, permit, wait, codes, accounts, tasks, signIn, update, ask, say: text => say(main, text), asked: () => asked }
+  return { answer, stream, tell, add, start, begin, sent, hold, permitAll, permit, wait, codes, accounts, tasks, signIn, update, ask, say: text => say(main, text), asked: () => asked }
 }
 
 async function run(browser, port, host, width, shots) {

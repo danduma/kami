@@ -108,6 +108,25 @@ async function run() {
     await tap('Allow once'); await gone(/Waiting for you: 1/)
     passed('the bell opens the approval, and the answer takes it off the list')
 
+    await tap('Open chat list'); await tap(/^Garden/); await find('The roses are fine.')
+    await control('hold'); await find(/^Review: Run a command/); await wait(600); screenshot('review-line')
+    await tap(/^Review: Run a command/); await find('npm publish --dry-run'); await find('Allow once'); await wait(400); screenshot('review')
+    adb('shell', 'input', 'keyevent', '4'); await gone('npm publish --dry-run'); await find('The roses are fine.')
+    passed('a request of another chat is named above the message box, and opens over this chat')
+    await control('talk'); await tap(/^Review: Run a command/); await tap('Open chat'); await find('npm publish --dry-run'); await gone(/^Review:/); await wait(600); screenshot('review-chat')
+    const [, width, height] = /(\d+)x(\d+)/.exec(adb('shell', 'wm', 'size')).map(Number)
+    for (let left = 6; left && !nodes().some(node => says(node, /^Review:/)); left--) { adb('shell', 'input', 'swipe', String(width >> 1), String(Math.round(height * .3)), String(width >> 1), String(Math.round(height * .65)), '300'); await wait(500) }
+    await find(/^Review: Run a command/); screenshot('review-scrolled'); await tap(/^Review: Run a command/); await tap('Allow once'); await gone(/^Review:/)
+    passed('its card needs no line until the owner scrolls away from it')
+
+    await tap('Open chat list'); await tap(/^Garden/); await find('The roses are fine.')
+    await control('hold', { more: { kind: 'message', title: 'Send “Seed order” to Robin', scheduled: 'Morning round', draft: { id: 'change-1', hash: 'v1', account: 'lin@garden.example', to: 'robin@garden.example', subject: 'Seed order', body: 'Two bags of beans, please.' } } })
+    await tap(/^Review: Send “Seed order” to Robin/); await find('Send this message?'); await find('Two bags of beans, please.'); await wait(400); screenshot('review-draft')
+    await tap('Send'); await gone('Send this message?'); await gone(/^Review:/)
+    assert.equal((await control('sent')).at(-1).draft.to, 'robin@garden.example')
+    await tap('Open chat list'); await tap(/^Kami/); await find('Message')
+    passed('a message is read and sent over the chat that the owner is in')
+
     await control('begin'); await wait(500); adb('shell', 'input', 'keyevent', '3'); await inFront(false, 'the phone shows its start screen')
     await control('permit'); await wait(1500)
     adb('shell', 'cmd', 'statusbar', 'expand-notifications'); await tap('Question from the assistant')

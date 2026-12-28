@@ -49,10 +49,10 @@ const controls = {
   /** A task in the main chat, and one that began in another. */
   work({ job, chat }) { host.accounts.length || host.accounts.push({ account: { id: 'codex-1', cli: 'codex', name: 'Codex', enabled: true, source: 'signed-in', createdAt: new Date().toISOString() }, signedIn: true, quota: { known: false, blocked: false }, models: [] }); host.start(job, 'Find a rain barrel', 'webSearch: rain barrel', {}); if (chat) host.tasks.at(-1).task.parent = chat },
   saved: () => host.saved, typed: () => host.typed(),
-  hold: () => host.hold(), begin: () => host.begin(), permit: () => host.permit(),
+  hold: ({ more }) => host.hold(more), sent: () => host.sent, talk: () => { for (let line = 1; line < 25; line++) host.say('Bed ' + line + ' has water.') }, begin: () => host.begin(), permit: () => host.permit(),
   codes: () => host.codes,
 }
-process.on('message', message => { const result = controls[message.type](message); process.send({ result: ['codes', 'saved', 'typed'].includes(message.type) ? result : undefined }) })
+process.on('message', message => { const result = controls[message.type](message); process.send({ result: ['codes', 'saved', 'sent', 'typed'].includes(message.type) ? result : undefined }) })
 
 server.listen(0, '127.0.0.1', () => { origin = 'http://127.0.0.1:' + server.address().port; console.log(origin) })
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { server.closeAllConnections(); server.close(() => process.exit(0)) })

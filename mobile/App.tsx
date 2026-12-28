@@ -60,6 +60,7 @@ import { routeCalls } from '../frontend/src/api/routeCalls'
 import { useStable } from '../frontend/src/useStable'
 import type { AgentsFocus } from './src/agents/Agents'
 import { Bell, BellContext } from './src/agents/Bell'
+import { ReviewSheet } from './src/agents/Review'
 import { activityApi } from '../frontend/src/kami/activity'
 import { ActivityManager } from '../frontend/src/kami/ActivityManager'
 import { PermissionsManager, permissionsApi } from '../frontend/src/kami/permissions'
@@ -480,12 +481,14 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   function showSignIn({ kind, id }: Pick<NonNullable<WaitingItem['signIn']>, 'kind' | 'id'>) {
     showSettings(kind === 'agent' ? 'agents' : kind === 'connection' || kind === 'server' ? 'connections' : 'models', kind === 'agent' ? { account: id } : undefined)
   }
-  const openWaiting = (item: WaitingItem) => item.signIn ? showSignIn(item.signIn) : showRequest(item.chat, item.request)
+  const [review, setReview] = useState(''), closeReview = useCallback(() => setReview(''), [])
+  // A question of the chat in view has its own sheet there.
+  const openWaiting = (item: WaitingItem) => item.signIn ? showSignIn(item.signIn) : item.question && item.chat === session && tab === 'chat' ? showRequest(item.chat, item.request) : setReview(item.key)
   const looking = useRef<() => void>(undefined)
   const openNotice = useStable((key?: string | null) => {
     const target = noticeTarget(key)
     if (!target) return
-    setKamiOpen(false); setAbout(undefined); setMemoryOpen(false) // The sheet would cover what opens. An unsaved edit stays in the manager.
+    setKamiOpen(false); setAbout(undefined); setReview(''); setMemoryOpen(false) // The sheet would cover what opens. An unsaved edit stays in the manager.
     looking.current?.()
     if (target.signIn) { showSignIn(target.signIn); return }
     if (target.message) { showRequest(target.chat, target.message, target.seq); return }
@@ -646,6 +649,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     </Animated.View>
   </KeyboardAvoidingView>{kamiOpen && <KamiSheet api={api} activity={activity} permissions={permissions} memory={memory} cache={transcriptCache} browser={browserEvents} close={() => setKamiOpen(false)} chatTitle={id => id === api.mainSessionId ? chief.called : topics.titleOf(id)}
     onOpen={showRequest} onPlans={() => { setTab('chat'); setSection(null); showTasks() }} onLook={() => setAbout('look')} onPersonality={() => setAbout('personality')} onMemory={() => showMemory()} />}
+  {!!review && <ReviewSheet key={review} id={review} api={api} place={id => id === api.mainSessionId ? chief.called : topics.titleOf(id) ?? ''} onChat={item => showRequest(item.chat, item.request)} close={closeReview} />}
   {about === 'look' && <Sheet title={t('Name and look')} onClose={() => setAbout(undefined)}>{afterClose => <DesignKami onIntroduction={() => afterClose(() => setMeeting(true))} />}</Sheet>}
   {about === 'personality' && <Sheet title={t('Personality')} onClose={() => setAbout(undefined)}>{afterClose => <Personality api={api} close={() => afterClose(() => {})} />}</Sheet>}
   <DocumentHost api={api} ask={text => ask(text)} /><AppMediaViewer media={appCache.media as MobileAppMedia} /></BellContext.Provider></AgentsContext.Provider></PlacesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider></KeepSwipeContext.Provider></WorkspaceGestureBlockContext.Provider>

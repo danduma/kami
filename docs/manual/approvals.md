@@ -19,7 +19,11 @@ New accounts can only be read. You decide [how far Kami may go](../connections.m
 
 ## Answer a request
 
-A request appears in the chat where the work began and under the **bell**, which is there while something waits for you, on all your devices. The card shows exactly what will happen, and the button does exactly that. You can edit a message or a post right on its card. You don't have to answer at once. A request waits for days if it has to, also when Kami restarts.
+A request appears in the chat where the work began and under the **bell**, which is there while something waits for you, on all your devices. It shows exactly what will happen, and the button does exactly that. You can edit a message or a post before it goes out.
+
+You don't have to leave the chat that you are in. When a request waits somewhere else, or its card is out of sight, a line above the message box names it: "Send 'Seed order' to Robin · **Review**". Press it, or the bell, and the request opens over your chat. **Open chat** there leads to the chat it comes from.
+
+You don't have to answer at once. A request waits for days if it has to, also when Kami restarts.
 
 If you would rather type, press Kami's picture, open **What Kami may do** and turn on **Typing yes is enough**. A "yes" that you write then allows the request in that chat, if it is the only one that waits there.
 

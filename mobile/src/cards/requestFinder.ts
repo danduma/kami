@@ -13,6 +13,8 @@ export class RequestFinder {
   want(id?: string) { this.wanted = id; if (id) this.look(id) }
   placed(id: string, y: number) { this.known.set(id, y); this.look(id) }
   gone(id: string) { this.known.delete(id) }
+  /** Which of these begin below a place of the chat. One that has no place yet is not said to be. */
+  below(edge: number, ids: readonly string[]) { return ids.filter(id => (this.known.get(id) ?? -1) > edge) }
   // The first scroll can be clamped before the rest of the thread has its height.
   get holdingPlace() { return !!this.held && this.now() <= this.held.until }
   resized() { if (this.held && this.holdingPlace) this.look(this.held.id) }

@@ -18,6 +18,8 @@ import { chatGap, chatThreadStyle } from './chatAppearance'
 import { useTransientFeedback } from '../../frontend/src/chat/useTransientFeedback'
 import { BrowserCard } from './BrowserCard'
 import { BellContext } from './agents/Bell'
+import { ReviewLine } from './agents/Review'
+import { toReview } from '../../frontend/src/agents/review'
 import { browserAnchor, useBrowserCards } from '../../frontend/src/browser/useBrowserCards'
 import type { BrowserEvents } from '../../frontend/src/browser/store'
 import { ChiefBit, useChief } from './Bit'
@@ -27,7 +29,7 @@ import { stateNames } from '../../frontend/src/bots/looks'
 import { useChiefState } from '../../frontend/src/bots/useChiefState'
 import { VideoViewport, notifyVideoViewport } from './VideoViewport'
 import { useLocale } from './locale'
-import { useContext, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import { useContext, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react'
 import { ActivityIndicator, Animated, AppState, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent } from 'react-native'
 import { ArrowUp, ChevronDown, Hash, MessageCircleQuestion, Mic, Phone, Plus, ShieldAlert, Square, X } from 'lucide-react-native'
 import type { AppRow } from '../../frontend/src/apps/bridge'
@@ -295,7 +297,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
       </View>}
     </View> : <Conversation reveal={reveal?.chat === id ? reveal : undefined} revealTaken={revealTaken} onNewcomer={onNewcomer} browserEvents={browserEvents} onOpenApp={onOpenApp} onShow={onShow} onNote={onNote} key={id} api={api} cache={cache} id={id} topInset={headerHeight} pinned={pinned} lead={preparationNotice} active={active && !overlay} onUnavailable={onUnavailable} timings={timings} openConnections={openConnections} quote={setReplyTo} say={(text, tapped, fromCard, about) => deliver(text, [], tapped, fromCard, about)} fill={text => setDraft(current => joinText(current, text))} calling={calling} endCall={() => setCalling(false)}
       pending={pending?.session === id ? pending : undefined} sending={sending} onActivityChange={reportActivity}
-      renderComposer={({ fresh, generation, cancel, questionButton }) => <View pointerEvents="box-none" style={composerStyles.shell}>
+      renderComposer={({ fresh, generation, cancel, questionButton, review }) => <View pointerEvents="box-none" style={composerStyles.shell}>
         {questionButton}
         {!!id && <RouteQuestionCards chat={id} />}
         {!!id && <ChatRouteState chat={id} />}
@@ -307,6 +309,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
         {replyTo && <View style={styles.composerQuote}><Quote quote={replyTo} onRemove={() => setReplyTo(undefined)} /></View>}
         <MentionList mentions={mentions} />
         <DraftTags text={draft} />
+        <View>{review}
         {dictation.levels ? <DictationBar levels={dictation.levels} working={dictation.working} text={draft} sending={sending} stop={dictation.stop}
           cancel={() => { dictation.cancel(); setDraft(beforeDictation.current) }} send={() => { sendWhenHeard.current = true; dictation.stop() }} />
         : <ChatComposer {...mentions.field} accessibilityLabel={t('消息')} placeholder={t(dictation.working ? 'Transcribing…' : dictation.listening ? 'Listening…' : 'Message {name}', { name: called })} value={draft} onChangeText={setDraft}
@@ -319,7 +322,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
             {(written || sending) && <Appear as="pop"><IconButton label={t('发送消息')} disabled={sending || !written || dictation.silent || dictation.working} style={composerStyles.send} onPress={() => { const tapped = performance.now(); Keyboard.dismiss(); void send(tapped) }}>
               {sending ? <ActivityIndicator color="white" /> : <ArrowUp size={21} color="#fff" strokeWidth={2.6} />}
             </IconButton></Appear>}
-        </ChatComposer>}
+        </ChatComposer>}</View>
         {!!notice && <View style={composerStyles.note}><Hint error={notice !== '将在下一轮使用此模型。'}>{t(notice)}</Hint>{notice.includes('默认模型') && <Button label={t('打开模型设置')} onPress={openModelSettings} />}</View>}
       </View>}
     />}
@@ -425,7 +428,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   fill: (text: string) => void
   onOpenApp: Props['onOpenApp']; onShow: Props['onShow']; onNote: Props['onNote']
   onActivityChange: (state: BotState) => void
-  renderComposer: (controls: { fresh: boolean; generation: boolean; cancel: () => void; questionButton?: React.ReactNode }) => React.ReactNode
+  renderComposer: (controls: { fresh: boolean; generation: boolean; cancel: () => void; questionButton?: React.ReactNode; review?: React.ReactNode }) => React.ReactNode
 }) {
   const { t, language } = useLocale()
   const { state, before, older, loadOlder, loading, connecting, error, unavailable, reload } = useTranscript(api, id, cache)
@@ -468,7 +471,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     active && foreground && !reduced && !loading && !connecting, state.streamEpoch)
   const awaiting = useAwaited(state, unseen?.id, connecting)
   const browserCards = useBrowserCards(browserEvents, active && foreground, browserAnchor(playback.messages.at(-1)), id)
-  const { called } = useChief()
+  const { called } = useChief(), bell = useContext(BellContext)!
   const grouped = groupAssistantReplies(playback.messages)
   const replies = id === api.mainSessionId && before === null ? greetedBy(grouped, called) : grouped
   const { cards, store: browsers, dismiss: dismissBrowser, anchors } = browserCards
@@ -545,7 +548,8 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     else if (dragged.current) following.current = false
     setAway(!following.current && below > 400)
     setReadingBack(!following.current)
-    lookAtEnd()
+    view.current = { top: contentOffset.y, height: layoutMeasurement.height }
+    lookBelow(); lookAtEnd()
   }
   const [highlight, setHighlight] = useState<Reveal>()
   useEffect(() => {
@@ -560,6 +564,11 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     revealTaken()
   }, top => { end.jumped(top); lookAtEnd() })
   useEffect(() => { if (pending) { requests.release(); following.current = true; dragged.current = false; setAway(false); setReadingBack(false); scroll.current?.scrollToEnd({ animated: false }) } }, [pending, requests])
+  // Cards of this chat that the reader has left behind. The line above the message box names them.
+  const { items: allWaiting } = useSyncExternalStore(bell.list.subscribe, bell.list.get), view = useRef({ top: 0, height: 0 }), [under, setUnder] = useState('')
+  const lookBelow = useStable(() => setUnder(following.current ? '' : requests.below(view.current.top + view.current.height - dock - 40, allWaiting.filter(item => item.chat === id && item.approval).map(item => item.request!)).join(' ')))
+  useEffect(lookBelow, [allWaiting, dock, readingBack, lookBelow])
+  const waiting = useMemo(() => toReview(allWaiting, id, under.split(' ')), [allWaiting, id, under])
   const field = useWidgetField(panel, scroll, above)
   const { writing } = field
   /** Keeps what the reader is at: the field in a widget, or the end of the chat. */
@@ -589,11 +598,11 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
 
   // A streamed reply renders many times a second; the composer only when its own state changes.
   const fresh = state.messages.length <= 1
-  const composer = useMemo(() => renderComposer({ fresh, generation: turn !== null, cancel: () => { if (turn !== null) void action(() => api.stopTurn(id, turn)) },
+  const composer = useMemo(() => renderComposer({ fresh, review: waiting.length > 0 && <ReviewLine waiting={waiting} />, generation: turn !== null, cancel: () => { if (turn !== null) void action(() => api.stopTurn(id, turn)) },
     questionButton: question && <Button label={t(question.approval ? '查看执行审批' : '回答助手的问题')}
       onPress={() => { Keyboard.dismiss(); hideQuestion('') }}>
       {question.approval ? <ShieldAlert size={19} color={accent} /> : <MessageCircleQuestion size={19} color={accent} />}
-    </Button> }), [renderComposer, fresh, turn, question, api, id, t])
+    </Button> }), [renderComposer, fresh, turn, question, waiting, api, id, t])
 
   return <>
     <View ref={panel} collapsable={false} style={{ flex: 1 }} onLayout={opened.check}><VideoViewport active={active}><ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={[styles.thread, { paddingTop: topInset + 12 + (pinned.length ? pinnedHeight : 0), paddingBottom: 0 }]} keyboardShouldPersistTaps="handled"
