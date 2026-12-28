@@ -47,7 +47,7 @@ async function run() {
   const [width, height] = adb('shell', 'wm', 'size').match(/\d+x\d+/)[0].split('x').map(Number), passed = text => console.log('✓ ' + text)
   const swipe = (from, y, to, ms = 300) => input('swipe', Math.round(width * from), y, Math.round(width * to), y, ms)
   const messages = async () => (await control('calls')).filter(call => call.path.endsWith('/messages')).map(call => [call.body.content, call.from])
-  const steady = async what => { let at = -1; for (;;) { const now = rect(await find(what))[1]; if (now === at) return now; at = now; await wait(250) } }
+  const steady = async (what, also) => { let at = -1; for (;;) { const now = rect(await find(what, also))[1]; if (now === at) return now; at = now; await wait(250) } }
   try {
     adb('reverse', port, port); adb('shell', 'pm', 'clear', app); adb('logcat', '-c')
     // Kami's picture moves all the time otherwise, and a screen that moves cannot be read.
@@ -63,9 +63,10 @@ async function run() {
     passed('two widgets of one app in the chat, each with its own input')
 
     // A finger that starts on a widget scrolls the chat.
-    const title = 'What shall we cook on Saturday?', before = await steady(title), on = before + 60
+    // The chat goes on under the buttons at the top, where a finger opens the notifications of the phone.
+    const title = 'What shall we cook on Saturday?', free = node => rect(node)[1] > 300, before = await steady(title, free), on = before + 60
     input('swipe', width >> 1, on, width >> 1, on + 350, 500); await wait(900)
-    const after = await steady(title); assert.ok(after - before > 200, `the chat scrolls under a finger on a widget (${before} to ${after})`)
+    const after = await steady(title, node => rect(node)[1] > before); assert.ok(after - before > 200, `the chat scrolls under a finger on a widget (${before} to ${after})`)
     input('swipe', width >> 1, on + 350, width >> 1, on - 600, 400); await wait(900)
     passed('a finger on a widget scrolls the chat')
 
