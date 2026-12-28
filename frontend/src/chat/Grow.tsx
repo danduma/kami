@@ -1,0 +1,58 @@
+import { createContext, useContext, useLayoutEffect, useReducer, useRef, type ReactNode } from 'react'
+import { keepLeaving, type Arrival, type Kept } from './arrivals'
+import { Glide } from './glide'
+
+/** `live` says whether what comes now is new. What is there when a chat opens does not move. `moved` keeps the end of the chat in view. */
+type Motion = { live: () => boolean; moved: () => void }
+const still: Motion = { live: () => false, moved: () => {} }
+export const MotionContext = createContext(still)
+
+/** Makes room for something in the chat in one gentle movement: when it comes, when its size changes and when it goes.
+ *  All of these use the same glide as the text, so that several at once still add up to one movement. */
+export function Grow({ gone = false, onGone, className, children }: { gone?: boolean; onGone?: () => void; className?: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null), motion = useContext(MotionContext)
+  const now = useRef({ gone, onGone, motion }), move = useRef<() => void>(undefined)
+  now.current = { gone, onGone, motion }
+  useLayoutEffect(() => {
+    const outside = box.current!, content = outside.firstElementChild as HTMLElement, arrives = now.current.motion.live()
+    const glide = new Glide(arrives ? 0 : content.offsetHeight)
+    let frame = 0, last = 0, width = content.offsetWidth
+    const goal = () => now.current.gone ? 0 : content.offsetHeight
+    const stop = () => {
+      cancelAnimationFrame(frame); frame = 0; glide.jump(goal())
+      outside.classList.remove('growing'); outside.style.height = now.current.gone ? '0' : ''
+      now.current.motion.moved()
+      if (now.current.gone) now.current.onGone?.()
+    }
+    const draw = () => { outside.style.height = glide.at + 'px'; now.current.motion.moved() }
+    const tick = (time: number) => {
+      const more = glide.step(goal(), Math.max(0, time - last) / 1000)
+      last = time
+      if (more) { draw(); frame = requestAnimationFrame(tick) } else stop()
+    }
+    const change = () => {
+      const resized = content.offsetWidth !== width
+      width = content.offsetWidth
+      if (frame && !resized) return
+      if (resized || !now.current.motion.live()) { stop(); return }
+      if (Math.abs(goal() - glide.at) < .5) { if (now.current.gone) stop(); return }
+      outside.classList.add('growing'); draw()
+      last = performance.now(); frame = requestAnimationFrame(tick)
+    }
+    if (arrives) { outside.classList.add('arrives'); change() }
+    const growth = new ResizeObserver(change)
+    growth.observe(content)
+    move.current = change
+    return () => { growth.disconnect(); cancelAnimationFrame(frame); outside.classList.remove('growing', 'arrives'); outside.style.height = '' }
+  }, [])
+  useLayoutEffect(() => { if (gone) move.current?.() }, [gone])
+  return <div ref={box} className={'grow' + (className ? ' ' + className : '') + (gone ? ' leaves' : '')} inert={gone}><div className="grow-in">{children}</div></div>
+}
+
+/** A list in the chat. What leaves it closes first. */
+export function Arrivals({ items }: { items: readonly Arrival<ReactNode>[] }) {
+  const kept = useRef<Kept<ReactNode>[]>([]), closed = useRef(new Set<string>()), [, again] = useReducer((count: number) => count + 1, 0)
+  const list = keepLeaving(kept.current, items).filter(item => !item.gone || !closed.current.has(item.key))
+  useLayoutEffect(() => { kept.current = list; for (const { key } of items) closed.current.delete(key) })
+  return <>{list.map(({ key, node, bare, gone }) => bare ? node : <Grow key={key} gone={gone} onGone={() => { closed.current.add(key); again() }}>{node}</Grow>)}</>
+}

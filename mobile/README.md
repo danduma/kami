@@ -141,7 +141,8 @@ install it on the phone for tests, and run
 In the same app, `MESSAGES_ANDROID_SERIAL=<serial> node mobile/scripts/messages-android-smoke.cjs` checks how
 messages look and what a swipe over one does.
 `ROLLING_ANDROID_SERIAL=<serial> node mobile/scripts/rolling-android-smoke.cjs` films an answer that rolls in and
-Kami's emoji that lands on a message.
+Kami's emoji that lands on a message. Then it films what else comes into a chat (a message, agents, an approval) and
+measures in that film, with `ffmpeg` and Python's `numpy`, that the chat never jumps or goes back and forth.
 
 `WIDGETS_ANDROID_SERIAL=<serial> node mobile/scripts/widgets-android-smoke.cjs` uses Kami Apps inside a chat:
 scrolling, swipes, typing above the keyboard, sending, the full screen, a new build, a deleted App, memory

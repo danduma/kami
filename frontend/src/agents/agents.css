@@ -2,8 +2,7 @@
 .message[data-request]:focus > .chat-card { border-color: var(--accent); }
 .agent-task { width: min(100%,560px); min-width: 0; border-radius: 12px; font-size: 14px; line-height: 1.5; }
 .agent-task:focus { box-shadow: 0 0 0 2px var(--accent); }
-.transcript > .agent-task { margin: 0 0 24px; animation: message-arrive 280ms var(--ease); }
-.agent-task + .agent-task { margin-top: -12px; }
+.transcript > .grow > .grow-in > .agent-task { margin-bottom: 14px; }
 .agent-task p { margin: 2px 0 6px 40px; overflow-wrap: anywhere; }
 .agent-line { display: flex; align-items: center; gap: 6px; min-height: 36px; }
 .agent-line-main { display: flex; align-items: center; gap: 0; min-width: 0; min-height: 36px; padding: 0 6px 0 0; border-radius: 10px; color: var(--muted); font-size: 13px; text-align: left; transition: color 150ms; }

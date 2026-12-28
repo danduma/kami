@@ -259,6 +259,9 @@ test('the words that announce a task fold away when the task is over and its ans
   assert.deepEqual(folds([ack, answer], new Set(['b'])), [['first/0', false]])
   assert.deepEqual(folds([ack, textMessage('user', 'And?')]), [['first/0', false]])
   assert.deepEqual(folds([ack, answer]), [['first/0', true]])
+  // Not while the answer is still written: the chat would go up and down at once.
+  assert.deepEqual([...foldWords([ack, { ...answer, turn: 2 }], at, none, 2)], [['first/0', false]])
+  assert.deepEqual([...foldWords([ack, { ...answer, turn: 2 }, { ...says('next', 'Else?'), turn: 3 }], at, none, 3)], [['first/0', true]])
   // The answer can be in the same reply.
   assert.deepEqual(folds([{ ...ack, blocks: [...ack.blocks, ...answer.blocks] }]), [['first/0', true]])
   // Only one short line: more can hold something that the answer does not repeat.

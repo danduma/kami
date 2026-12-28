@@ -1,11 +1,13 @@
 import { AppCard } from '../apps/AppCard'
 import { MentionText } from '../topics/MentionText'
 import { CardView } from './cards/CardView'
-import { Fragment, memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useChief } from '../bots/chief'
 import { useLocale } from '../locale'
 import { Check, ChevronLeft, ChevronRight, CircleAlert, Download, Image as Picture, LoaderCircle, RotateCcw, X } from 'lucide-react'
 import { MarkdownText } from './MarkdownText'
+import { Arrivals, Grow } from './Grow'
+import type { Arrival } from './arrivals'
 import { Roll } from './Roll'
 import { MessageFooter, MessageLink, OfferButtons, Quote, UpdatedLink, type MessageCalls } from './MessageParts'
 import { quoteOf, type ChatMark, type OfferedReplies } from './marks'
@@ -16,35 +18,37 @@ export { MarkdownText } from './MarkdownText'
 import { fetchChatFile } from '../api/controller'
 import { DocumentCard } from '../documents/DocumentCard'
 import { FileIcon } from '../files/FileIcon'
-import { groupDisplaySections, messageBlocksForDisplay, messageText, showsNothing, type ChatImage, type FileRef, type Message, type ToolBlock, type Transcript } from './transcript'
+import { groupDisplaySections, messageBlocksForDisplay, messageText, showsNothing, type ChatImage, type DisplayBlock, type FileRef, type Message, type ToolBlock, type Transcript } from './transcript'
 
 type SessionAddress = { userId: string; sessionId?: string; fileBase?: string }
 
-type MessageProps = SessionAddress & { message: Message; inlineAnchors?: ReadonlySet<string>; renderInline?: (after: string) => ReactNode; /** Texts that fold away once they say nothing new, and whether they do now. */ folds?: ReadonlyMap<string, boolean>; tools: Transcript['toolResults']; onOpenApp: (id: string) => void }
+type MessageProps = SessionAddress & { message: Message; inlineAnchors?: ReadonlySet<string>; renderInline?: (after: string) => Arrival<ReactNode>[]; /** Texts that fold away once they say nothing new, and whether they do now. */ folds?: ReadonlyMap<string, boolean>; tools: Transcript['toolResults']; onOpenApp: (id: string) => void }
 /** `place` is the saved ID of a message. One that is still arriving has none, and nothing can be put on it. */
 type BubbleProps = MessageProps & { place?: string; mark?: ChatMark; offer?: OfferedReplies; busy?: boolean; calls: MessageCalls }
 /** One bot answers in each chat, so messages carry no picture or name. Screen readers still hear who speaks. */
 export const MessageBubble=memo(function MessageBubble({place,mark,offer,busy,calls,...props}:BubbleProps) {
  const {t}=useLocale();const {called}=useChief();const {message}=props;const {replyTo}=message
  const lands=useLanding(mark?.kami)
- if(message.role==='notice')return <p className="chat-status">{t(messageText(message))}</p>
+ if(message.role==='notice')return <Grow><p className="chat-status">{t(messageText(message))}</p></Grow>
  const assistant=message.role==='assistant'
  if(!mark?.link&&!mark?.updated&&!offer&&showsNothing(message,props.tools,props.inlineAnchors))return null
  // What somebody reacted to stays.
  const folds=mark?.user?undefined:props.folds
  const quiet=assistant&&!!folds&&message.blocks.every(block=>block.type==='tool'||folds.get(block.id))
- return <article className={'message '+(assistant?'assistant-message':'user-message')+(quiet?' quiet':'')} aria-label={assistant?called:undefined} data-message={message.id} data-place={place} data-turn={message.turn}>
- {replyTo&&<Quote quote={replyTo} onShow={()=>calls.show(replyTo.messageId)}/>}
- {mark?.link&&<MessageLink link={mark.link} open={calls.open}/>}
- <MessageContent {...props} folds={folds}/>
- {mark?.updated&&<UpdatedLink update={mark.updated} open={calls.update}/>}
+ const ends=<>{mark?.updated&&<UpdatedLink update={mark.updated} open={calls.update}/>}
  {offer&&<OfferButtons offer={offer} busy={busy} choose={(text,tapped)=>calls.choose(text,tapped,offer.apart&&place?quoteOf(message,place):undefined)}/>}
- {place&&!quiet&&<MessageFooter message={message} place={place} mark={mark} lands={lands} calls={calls}/>}</article>
+ {place&&!quiet&&<MessageFooter message={message} place={place} mark={mark} lands={lands} calls={calls}/>}</>
+ const body=<article className={'message '+(assistant?'assistant-message':'user-message')+(quiet?' quiet':'')} aria-label={assistant?called:undefined} data-message={message.id} data-place={place} data-turn={message.turn}>
+ {replyTo&&<Quote quote={replyTo} onShow={()=>calls.show(replyTo.messageId)}/>}
+ {mark?.link&&(assistant?<Grow><MessageLink link={mark.link} open={calls.open}/></Grow>:<MessageLink link={mark.link} open={calls.open}/>)}
+ <MessageContent {...props} folds={folds}/>
+ {assistant?<Grow className="message-end">{ends}</Grow>:ends}</article>
+ // What Kami says rolls in, and makes its own room.
+ return assistant?body:<Grow>{body}</Grow>
 })
 export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInline,folds,...address}:MessageProps){
  const {t}=useLocale();const isAssistant=message.role==='assistant'
- return <div className={isAssistant?'message-blocks markdown':'message-blocks'}>
-        {groupDisplaySections(messageBlocksForDisplay(message), tools, inlineAnchors).map(section => <Fragment key={section.key}>{section.blocks.map(block => {
+ const show = (block: DisplayBlock): ReactNode => {
           switch (block.type) {
             case 'app':
               return <AppCard key={block.id} app={block.app} place={address.sessionId + '/' + block.id} onOpen={onOpenApp} t={t} />
@@ -67,7 +71,11 @@ export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInli
                 {block.images.map(image => <ImageBlock key={image.id} image={image} {...address} />)}
               </ImageStrip>
           }
-        })}{renderInline?.(section.after)}</Fragment>)}
+ }
+ const sections = groupDisplaySections(messageBlocksForDisplay(message), tools, inlineAnchors)
+ return <div className={isAssistant?'message-blocks markdown':'message-blocks'}>
+  {isAssistant ? <Arrivals items={sections.flatMap(section => [...section.blocks.map(block => ({ key: block.id, node: show(block), bare: block.type === 'text' })), ...renderInline?.(section.after) ?? []])} />
+   : sections.flatMap(section => section.blocks.map(show))}
  </div>
 }
 export function AttachmentContent({file,kind,name,...address}:SessionAddress & {file:FileRef;kind:'image'|'file';name?:string}){

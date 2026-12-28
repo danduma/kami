@@ -31,7 +31,7 @@ export function DraftCard({ draft, api }: { draft: SavedDraft; api: Controller }
     catch (cause) { setError(draftProblem(cause)) }
     setBusy(false)
   }
-  return <CardFrame request={draft.id} icon={MailCheck} title={t('Ready to send')} note={draft.account && t('From {account}', { account: draft.account })}>
+  return <CardFrame icon={MailCheck} title={t('Ready to send')} note={draft.account && t('From {account}', { account: draft.account })}>
     {!!draft.reason && <Text style={s.body}>{draft.reason}</Text>}
     {editing ? editableFields(draft).map(field => <Field key={field} label={t(labels[field])} value={text[field] ?? ''} editable={!busy} multiline={field === 'body'}
       autoCapitalize={field === 'body' || field === 'subject' ? 'sentences' : 'none'} autoCorrect={field === 'body' || field === 'subject'} onChangeText={value => change({ [field]: value })} />)

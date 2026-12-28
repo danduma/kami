@@ -4,6 +4,7 @@ import { answerApproval, readWaiting } from '../../api/controller'
 import { useLocale } from '../../locale'
 import type { TranscriptCache } from '../transcriptCache'
 import { ChatApprovals, confirmsRule, visibleApprovals, type SavedApproval } from './approval'
+import { Arrivals } from '../Grow'
 import { CardFrame } from './CardView'
 
 export function WaitingApprovalCards({ chat, userId, cache, drafts, onChange }: { onChange: () => void; chat: string; userId: string; cache: TranscriptCache; drafts?: readonly { id: string }[] }) {
@@ -14,7 +15,7 @@ export function WaitingApprovalCards({ chat, userId, cache, drafts, onChange }: 
   useLayoutEffect(onChange, [onChange, state])
   return <>
     {state.error && <div role="alert" className="feedback">{t('Could not load approvals.')} <button type="button" onClick={() => void list.refresh()}>{t('Retry')}</button></div>}
-    {visibleApprovals(state.requests, drafts).map(request => <ApprovalCard key={request.id + '/' + request.hash} request={request} userId={userId} refresh={list.refresh} />)}
+    <Arrivals items={visibleApprovals(state.requests, drafts).map(request => ({ key: request.id, node: <ApprovalCard key={request.hash} request={request} userId={userId} refresh={list.refresh} /> }))} />
   </>
 }
 

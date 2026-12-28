@@ -6,11 +6,13 @@ export const chatCardSurface: ViewStyle = {
   overflow: 'hidden',
 }
 
+/** The distance below each thing in the chat. It belongs to them, so that it opens and closes with them. */
+export const chatGap = 20
+
 export const chatThreadStyle: ViewStyle = {
   flexGrow: 1,
   paddingHorizontal: 18,
   paddingVertical: 15,
-  gap: 20,
   width: '100%',
   maxWidth: 760,
   alignSelf: 'center',

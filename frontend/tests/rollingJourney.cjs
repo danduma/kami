@@ -97,7 +97,7 @@ async function run(browser, port, host, width, shots) {
     // Kami's emoji lands on a message that is on the screen.
     const asked = { id: 'asked', blocks: [{ id: 'asked-text', type: 'text', text: 'We got the flat!' }] }
     await page.getByRole('button', { name: 'Back to latest' }).click()
-    host.add(main, 'user/message', asked); await page.getByText('We got the flat!').waitFor(); await page.waitForTimeout(300)
+    host.add(main, 'user/message', asked); await page.getByText('We got the flat!').waitFor(); await page.waitForFunction(() => !document.querySelector('.growing'))
     const tall = () => page.evaluate(() => document.querySelector('.transcript').offsetHeight), height = await tall()
     host.tell('chat.marks', { marks: { asked: { kami: '🥳' } } }, main)
     await page.locator('.message-reaction.lands').waitFor(); await page.waitForTimeout(260); await shot('reaction')

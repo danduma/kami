@@ -13,7 +13,6 @@ import { CardBoundary } from '../../../frontend/src/chat/cards/CardBoundary'
 import { ScheduleEditor } from '../ScheduleEditor'
 import { accent, Button, edge, Hint, ink, muted, s, Sheet } from '../ui'
 import { FinishedPost } from './PostCard'
-import { useRequestPlace } from './requests'
 
 type Shown = { callId: string; card: ChatCard; api: Controller }
 const plain = (text: string) => <Text selectable style={s.body}>{text}</Text>
@@ -32,9 +31,9 @@ function Card({ callId, card, api }: Shown) {
 }
 
 /** The frame that every card shares. The bell can bring the card of a `request` into view. */
-export function CardFrame({ icon, title, note, children, request }: { icon: typeof Check | ReactElement; title: string; note?: string; children?: ReactNode; request?: string }) {
+export function CardFrame({ icon, title, note, children }: { icon: typeof Check | ReactElement; title: string; note?: string; children?: ReactNode }) {
   const Icon = isValidElement(icon) ? undefined : icon as typeof Check
-  return <View style={styles.card} onLayout={useRequestPlace(request)}>
+  return <View style={styles.card}>
     <View style={s.row}>
       {Icon ? <View style={styles.icon}><Icon size={19} color={accent} strokeWidth={1.8} /></View> : icon as ReactElement}
       <View style={styles.fill}><Text accessibilityRole="header" style={styles.title}>{title}</Text>{!!note && <Text accessibilityLiveRegion="polite" style={s.meta}>{note}</Text>}</View>

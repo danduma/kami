@@ -18,7 +18,7 @@ export function PostCard({ post: sent, api }: { post: SavedPost; api: Controller
   const { t } = useLocale()
   const state = usePost(sent, api.posts), { post, form, busy, error, drawing, previews } = state
   const waiting = post.state === 'waiting'
-  return <CardFrame request={post.id} icon={Share2} title={t(waiting ? 'Ready to post' : post.state === 'posting' ? 'Posting…' : 'Not posted everywhere')}>
+  return <CardFrame icon={Share2} title={t(waiting ? 'Ready to post' : post.state === 'posting' ? 'Posting…' : 'Not posted everywhere')}>
     {!!post.reason && <Text style={s.body}>{post.reason}</Text>}
     {!!drawing.app && <View pointerEvents={previews ? 'auto' : 'none'} importantForAccessibility={previews ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!previews} style={previews ? styles.previews : styles.drawing}>
       <AppWidget app={drawing.app} place={'post/' + post.id} input={drawing.input} flush onSaving={drawing.onSaving} onProblem={drawing.onProblem} /></View>}

@@ -154,9 +154,11 @@ function fakeHost() {
     }
   }
   const hold = () => { approvals = [{ id: 'change-1', hash: 'v1', chat: main, kind: 'agent.command', state: 'waiting', title: 'Run a command', detail: 'npm publish --dry-run' }]; tell('approval.changed', approvals[0]) }
+  /** The approval is answered somewhere else. */
+  const permitAll = () => { approvals = []; tell('approval.changed', { id: 'change-1', state: 'allowed' }) }
   /** A reply that goes on until something else ends it. */
   const begin = () => add(main, 'turn/start', { turn: ++chats[main].turn })
-  return { answer, stream, tell, add, begin, hold, permit, wait, codes, accounts, tasks, signIn, update, ask, say: text => say(main, text), asked: () => asked }
+  return { answer, stream, tell, add, start, begin, hold, permitAll, permit, wait, codes, accounts, tasks, signIn, update, ask, say: text => say(main, text), asked: () => asked }
 }
 
 async function run(browser, port, host, width, shots) {

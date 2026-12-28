@@ -166,7 +166,7 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><div classNam
       const at = query => document.querySelector(query).getBoundingClientRect(), box = at('.composer')
       return { list: at('.transcript-scroll').bottom, whole: at('.conversation').bottom, last: at('[data-place="more8"]').bottom, box: box.top }
     })
-    const above = async what => { await page.waitForTimeout(350); const at = await edges(); assert.equal(at.list, at.whole, 'the chat goes to the lower edge, ' + what); assert.ok(at.last <= at.box, 'the last message is above the box, ' + what) }
+    const above = async what => { await page.waitForTimeout(700); await page.waitForFunction(() => !document.querySelector('.growing')); const at = await edges(); assert.equal(at.list, at.whole, 'the chat goes to the lower edge, ' + what); assert.ok(at.last <= at.box, 'the last message is above the box, ' + what) }
     await above('with an empty box')
     await box.fill('One\nTwo\nThree\nFour\nFive'); await above('with five lines')
     await page.locator('.transcript-scroll').evaluate(list => { list.scrollTop -= 150 }); await page.waitForTimeout(350)

@@ -10,7 +10,7 @@
 .quote-remove { display: grid; place-items: center; flex: none; width: 32px; height: 32px; color: var(--muted); }
 .message-footer { display: flex; align-items: center; gap: 6px; min-height: 28px; margin-top: 4px; }
 .user-message > .message-footer { flex-direction: row-reverse; }
-.message:has(> .message-footer) { margin-bottom: 14px; }
+.user-message:has(> .message-footer) { margin-bottom: 14px; }
 .message-reaction { display: inline-grid; place-items: center; min-width: 34px; height: 26px; padding: 0 7px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); font-size: 15px; line-height: 1; }
 .message-reaction.lands { position: relative; animation: reaction-lands 620ms cubic-bezier(.3,1.5,.5,1) both; }
 .message-reaction.lands > i { position: absolute; font-style: normal; opacity: 0; pointer-events: none; animation: reaction-spark 720ms 150ms cubic-bezier(.15,.7,.3,1); }
@@ -61,17 +61,27 @@
 .message-fold { display: grid; grid-template: 1fr / minmax(0,1fr); transition: grid-template-rows 280ms var(--ease), margin 280ms var(--ease), opacity 180ms; }
 .message-fold > div { min-width: 0; min-height: 0; }
 .message-fold[data-folded] > div { overflow: hidden; }
-.message-fold[data-folded='true'] { grid-template-rows: 0fr; margin-bottom: -14px; opacity: 0; }
+.message-fold[data-folded='true'] { grid-template-rows: 0fr; opacity: 0; }
+.message-fold[data-folded='true']:first-child { margin-bottom: -14px; }
 .message-fold .markdown-text { display: flow-root; }
 .message-fold .markdown-text > :first-child { margin-top: 0; }
 .message-fold .markdown-text > :last-child { margin-bottom: 0; }
 /* New text is uncovered from above, with a soft edge. */
 .roll.rolling { overflow: clip; mask-image: linear-gradient(to top, transparent, #000 var(--roll-edge)); }
-/* Only who did it is left, right above the answer. */
-.assistant-message.quiet { margin-bottom: 6px; transition: margin 280ms var(--ease); }
-/* The dots go gently too, so that the words above them do not drop. */
-.generation-fold { display: grid; grid-template-rows: 1fr; }
-.generation-fold > * { min-height: 0; }
-.generation-fold[data-folded] { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 280ms var(--ease), opacity 160ms; }
-.generation-fold[data-folded] > * { overflow: hidden; padding-bottom: 0; }
-@media (prefers-reduced-motion: reduce) { .message-fold, .generation-fold[data-folded] { transition: none; } }
+/* Whatever else comes into the chat opens over its own room, and closes again. */
+.grow { min-width: 0; }
+.grow-in { display: flow-root; min-width: 0; }
+.grow.growing { overflow-y: clip; }
+.grow.arrives > .grow-in { animation: grow-in 320ms var(--ease); }
+.grow > .grow-in { transition: opacity 180ms; }
+.grow.leaves > .grow-in { opacity: 0; }
+@keyframes grow-in { from { opacity: 0; } }
+/* The distances belong to what they stand above, so that they open with it. */
+.assistant-message { margin-bottom: 0; }
+.assistant-message > .message-blocks { gap: 0; }
+.assistant-message > .message-blocks > .grow:not(:first-child) > .grow-in:not(:empty) { padding-top: 14px; }
+.assistant-message > .message-blocks > .message-fold:not(:first-child) .markdown-text { padding-top: 14px; }
+.message-end > .grow-in { padding-bottom: 30px; }
+.message-end > .grow-in:has(> .message-footer) { padding-bottom: 14px; }
+.quiet > .message-end > .grow-in { padding-bottom: 6px; }
+@media (prefers-reduced-motion: reduce) { .message-fold, .grow > .grow-in { transition: none; } .grow.arrives > .grow-in, .generation-row { animation: none; } }

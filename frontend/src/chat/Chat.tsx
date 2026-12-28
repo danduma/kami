@@ -15,6 +15,8 @@ import { useChiefState } from '../bots/useChiefState'
 import { APIError, logChatTiming, postCalls, readTranscript, saveReaction, sendMessage, stopTurn, updateQueue } from '../api/controller'
 import { MessageBubble } from './ChatContent'
 import { partOpacity } from './partOpacity'
+import { Glide } from './glide'
+import { Arrivals, MotionContext } from './Grow'
 import { ApprovalPanel, PermissionPicker } from './PermissionControls'
 import { QuestionPanel } from './QuestionPanel'
 import { WaitingApprovalCards } from './cards/ApprovalCard'
@@ -238,8 +240,8 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   const reminder = t("Whenever you're ready, just say hello. Tell me about a goal, or ask me to remember something or make you a small app.")
   const replies = isMain && before === null ? greetedBy(grouped, called, reminded ? reminder : welcome) : grouped
   const { cards, store: browsers, dismiss: dismissBrowser, anchors } = browserCards
-  const renderBrowsers = useCallback((after: string | null) => cards.filter(card => card.after === after).map(card => <BrowserCard key={card.key} store={browsers} browserKey={card.key} onClose={() => dismissBrowser(card.key)} t={t} />), [cards, browsers, dismissBrowser, t])
-  const agentCards = useAgentCards(id ?? '', replies, transcript.toolResults, activeTurn)
+  const renderBrowsers = useCallback((after: string | null) => cards.filter(card => card.after === after).map(card => ({ key: card.key, node: <BrowserCard store={browsers} browserKey={card.key} onClose={() => dismissBrowser(card.key)} t={t} /> })), [cards, browsers, dismissBrowser, t])
+  const agentCards = useAgentCards(id ?? '', replies, transcript.toolResults, activeTurn, transcript.messages, playback.pending)
   // An agent stands where Kami called it, between what was said before and the answer.
   const inlineAnchors = useMemo(() => new Set([...anchors, ...agentCards.at.keys()]), [anchors, agentCards])
   const renderInline = useCallback((after: string) => [...(agentCards.at.get(after) ?? []).map(agentCards.card), ...renderBrowsers(after)], [agentCards, renderBrowsers])
@@ -433,14 +435,34 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
     fill: (text: string) => { composerText.current?.suggest(text, []); composer.current?.focus() },
   } : undefined, [id, hidden, openApp, followEnd, sendReply])
 
+  // Only what comes while somebody looks at the chat moves. History, and what loads right behind it, is simply there.
+  const watched = useRef(false), ready = playbackAllowed && !hidden && !loading && !historyError && !connecting
+  useEffect(() => {
+    if (!ready) { watched.current = false; return }
+    const timer = setTimeout(() => { watched.current = true }, 600)
+    return () => clearTimeout(timer)
+  }, [ready, id])
+  const motion = useMemo(() => ({ live: () => watched.current && !scrollAnchor.current, moved: followEnd }), [followEnd])
+
   // The chat ends above the message box, whatever its height is.
   const dock = useCallback((box: HTMLDivElement | null) => {
     if (!box) return
-    const measure = () => { box.parentElement?.style.setProperty('--dock', box.offsetHeight + 'px'); followEnd() }
+    const glide = new Glide(box.offsetHeight)
+    let frame = 0, last = 0
+    const show = () => { box.parentElement?.style.setProperty('--dock', glide.at + 'px'); followEnd() }
+    const tick = (now: number) => {
+      const more = glide.step(box.offsetHeight, Math.max(0, now - last) / 1000)
+      last = now; show(); frame = more ? requestAnimationFrame(tick) : 0
+    }
+    const measure = () => {
+      // What moves in the box by itself takes the chat with it.
+      if (!motion.live() || box.querySelector('.growing')) { cancelAnimationFrame(frame); frame = 0; glide.jump(box.offsetHeight); show() }
+      else if (!frame && glide.at !== box.offsetHeight) { last = performance.now(); frame = requestAnimationFrame(tick) }
+    }
     const growth = new ResizeObserver(measure)
-    growth.observe(box); measure()
-    return () => growth.disconnect()
-  }, [followEnd])
+    growth.observe(box); show()
+    return () => { growth.disconnect(); cancelAnimationFrame(frame) }
+  }, [followEnd, motion])
 
   // Text rolls in between two renders.
   const thread = useCallback((content: HTMLDivElement | null) => {
@@ -537,18 +559,19 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
                 </button>
                 {olderError && <p className="feedback" role="alert">{t(olderError)}</p>}
               </div>}
-              {renderBrowsers(null)}
-              <WidgetContext.Provider value={widgetHost}><CardContext.Provider value={cardHost}><PostContext.Provider value={posts}>{replies.map(message => <Fragment key={message.id}><MessageBubble inlineAnchors={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? inlineAnchors : anchors} renderInline={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? renderInline : renderBrowsers} folds={agentCards.inside(message.id) ? agentCards.folds : undefined} message={message} place={places.get(message.id)} mark={transcript.marks?.[places.get(message.id) ?? '']} offer={offers.get(message.id)} busy={offers.has(message.id) && submitting} calls={messageCalls} onOpenApp={openApp} tools={messageResults(message, transcript.toolResults)} userId={userId} sessionId={id} />{message.role !== 'assistant' && renderBrowsers(browserAnchor(message))}{agentCards.after(message.id)}</Fragment>)}
+              <MotionContext.Provider value={motion}>
+              <Arrivals items={renderBrowsers(null)} />
+              <WidgetContext.Provider value={widgetHost}><CardContext.Provider value={cardHost}><PostContext.Provider value={posts}>{replies.map(message => <Fragment key={message.id}><MessageBubble inlineAnchors={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? inlineAnchors : anchors} renderInline={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? renderInline : renderBrowsers} folds={agentCards.inside(message.id) ? agentCards.folds : undefined} message={message} place={places.get(message.id)} mark={transcript.marks?.[places.get(message.id) ?? '']} offer={offers.get(message.id)} busy={offers.has(message.id) && submitting} calls={messageCalls} onOpenApp={openApp} tools={messageResults(message, transcript.toolResults)} userId={userId} sessionId={id} />{message.role !== 'assistant' && <Arrivals items={renderBrowsers(browserAnchor(message)!)} />}{agentCards.after(message.id)}</Fragment>)}
               {starters && <FirstActions onMail={onMail} onApp={onApp} onDraft={(prompt, others) => { composerText.current?.suggest(prompt, others); composer.current?.focus() }} />}
               {id && <WaitingApprovalCards chat={id} userId={userId} cache={cache} drafts={held} onChange={approvalsChanged} />}
-              {agentCards.last}
-              {transcript.waitingDrafts?.map(item => <DraftCard key={item.id + '/' + item.hash} draft={item} userId={userId} />)}
-              {transcript.openPosts?.map(item => <PostCard key={item.id} post={item} userId={userId} calls={posts.calls} />)}
-              </PostContext.Provider></CardContext.Provider></WidgetContext.Provider>
-              {signStays && <div className="generation-fold" data-folded={signShown ? undefined : true}><div className={waiting ? 'generation-row' : 'generation-row generation-follow'} role="status">
+              <Arrivals items={agentCards.last} />
+              <Arrivals items={[...transcript.waitingDrafts?.map(item => ({ key: item.id, node: <DraftCard key={item.hash} draft={item} userId={userId} /> })) ?? [],
+                ...transcript.openPosts?.map(item => ({ key: item.id, node: <PostCard post={item} userId={userId} calls={posts.calls} /> })) ?? []]} />
+              </PostContext.Provider></CardContext.Provider></WidgetContext.Provider></MotionContext.Provider>
+              {signStays && <div className={signShown ? 'generation-row' : 'generation-row leaves'} role="status">
                 <HarnessAvatar className="reply-mark" size={30} state={chiefState} shifts={isMain} />
                 <TypingBubble label={t('{name} is writing', { name: called })} emoji={sign?.emoji} />
-              </div></div>}
+              </div>}
             </div>
           </div>
           <div className="chat-input" ref={dock}>
@@ -570,11 +593,11 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
                 </>}
               </li>)}
             </ul>}
-            {id && transcript.questions.length > 0 && <div className="question-dock">
+            {id && <MotionContext.Provider value={motion}><Arrivals items={transcript.questions.length ? [{ key: 'questions', node: <div className="question-dock">
               {transcript.questions.map(item => item.approval
                 ? <ApprovalPanel key={item.callId} item={item} userId={userId} sessionId={id} />
                 : <QuestionPanel key={item.callId} item={item} userId={userId} sessionId={id} />)}
-            </div>}
+            </div> }] : []} /></MotionContext.Provider>}
             {id && <RouteQuestions chat={id} />}
             <Composer handle={composerText} input={composer} draftKey={draftKey} submitting={submitting} blocked={modelSaving || permissionSaving || loading || Boolean(historyError)}
               generating={activeTurn !== null} stopping={stopping} deliver={sendDraft} stop={stopReply} onProblem={setFailure} onResize={followEnd} />

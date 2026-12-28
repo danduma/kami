@@ -63,7 +63,7 @@ export function BrowserCard({ store, browserKey, onClose }: { store: SessionBrow
   const [expanded, setExpanded] = useState(false), { t } = useLocale(), reduced = useReducedMotion()
   if (!session) return null
   const shape = browserShape(session), open = () => setExpanded(true)
-  return <Appear style={[styles.card, { width: shape.wide ? 360 : 272 }]}>
+  return <View style={[styles.card, { width: shape.wide ? 360 : 272 }]}>
     <View style={styles.head}>
       <View style={styles.tile}><Globe size={20} color="#2f7cf6" strokeWidth={1.7} /></View>
       <View style={{ flex: 1 }}><Text numberOfLines={1} style={styles.cardTitle}>{siteOf(session.url) || t('Browser')}</Text><Sentence session={session} /></View>
@@ -72,7 +72,7 @@ export function BrowserCard({ store, browserKey, onClose }: { store: SessionBrow
     <Pressable onPress={open} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={({ pressed }) => [styles.preview, { aspectRatio: shape.shown }, pressed && { opacity: .94, transform: [{ scale: reduced ? 1 : .985 }] }]}><View style={{ width: '100%', aspectRatio: shape.page }}><LivePage session={session} /></View></Pressable>
     <Pressable onPress={open} accessibilityRole="button" style={({ pressed }) => [styles.open, pressed && { opacity: .7 }]}><Text style={styles.openText}>{t('Open browser')}</Text></Pressable>
     {expanded && <BrowserDetail session={session} store={store} close={() => setExpanded(false)} />}
-  </Appear>
+  </View>
 }
 const styles = StyleSheet.create({
   card: { maxWidth: '100%', padding: 12, gap: 10, alignSelf: 'flex-start', ...chatCardSurface, marginVertical: 8 },

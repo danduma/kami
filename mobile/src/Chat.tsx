@@ -1,4 +1,4 @@
-import { Appear, Fold } from './motion'
+import { Appear, Arrivals, Fade, Grow, LiveContext } from './motion'
 import { AccountsContext } from './Accounts'
 import { ChatComposer, ChatRouteState, DraftAttachments, AttachmentToolbarSheet, composerStyles, RouteQuestionCards } from './ChatComposer'
 import { chatHarness, routeName } from '../../frontend/src/agents/routes'
@@ -14,7 +14,7 @@ import { useKnownApps, usePinnedApps } from '../../frontend/src/apps/placesConte
 import { WidgetContext, type AppFrom } from '../../frontend/src/apps/widgetHost'
 import { WidgetFieldContext } from './apps/AppWidget'
 import { useWidgetField } from './apps/useWidgetField'
-import { chatThreadStyle } from './chatAppearance'
+import { chatGap, chatThreadStyle } from './chatAppearance'
 import { useTransientFeedback } from '../../frontend/src/chat/useTransientFeedback'
 import { BrowserCard } from './BrowserCard'
 import { browserAnchor, useBrowserCards } from '../../frontend/src/browser/useBrowserCards'
@@ -471,14 +471,23 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const grouped = groupAssistantReplies(playback.messages)
   const replies = id === api.mainSessionId && before === null ? greetedBy(grouped, called) : grouped
   const { cards, store: browsers, dismiss: dismissBrowser, anchors } = browserCards
-  const renderBrowsers = useCallback((after: string | null) => cards.filter(card => card.after === after).map(card => <BrowserCard key={card.key} store={browsers} browserKey={card.key} onClose={() => dismissBrowser(card.key)} />), [cards, browsers, dismissBrowser])
-  const work = useChatWork(id, replies, state.toolResults, turn)
+  const renderBrowsers = useCallback((after: string | null) => cards.filter(card => card.after === after).map(card => ({ key: card.key, node: <BrowserCard store={browsers} browserKey={card.key} onClose={() => dismissBrowser(card.key)} /> })), [cards, browsers, dismissBrowser])
+  const work = useChatWork(id, replies, state.toolResults, turn, state.messages, playback.pending)
   // An agent stands where Kami called it, between what was said before and the answer.
   const inlineAnchors = useMemo(() => new Set([...anchors, ...work.at.keys()]), [anchors, work])
-  const renderInline = useCallback((after: string) => [...(work.at.get(after) ?? []).map(task => <TaskCard key={task} inside id={task} />), ...renderBrowsers(after)], [work, renderBrowsers])
+  const renderInline = useCallback((after: string) => [...(work.at.get(after) ?? []).map(task => ({ key: task, node: <TaskCard id={task} /> })), ...renderBrowsers(after)], [work, renderBrowsers])
   // Only what comes while the chat is open moves in, and only at its end: older pages are simply there.
   const settled = useRef(false)
   useEffect(() => { if (!loading) settled.current = true }, [loading])
+  // What loads right behind the history is simply there too, like an older page.
+  const watched = useRef(false), page = useRef({ before, until: 0 }), ready = active && foreground && !reduced && !loading && !error && !connecting
+  if (page.current.before !== before) page.current = { before, until: Date.now() + 400 }
+  useEffect(() => {
+    if (!ready) { watched.current = false; return }
+    const timer = setTimeout(() => { watched.current = true }, 600)
+    return () => clearTimeout(timer)
+  }, [ready])
+  const live = useCallback(() => watched.current && Date.now() > page.current.until, [])
   const openApp = useStable(onOpenApp)
   const openLink = useStable((link: MessageLink) => onShow(link.sessionId, link.messageId, link.seq))
   const openUpdate = useStable((update: MessageUpdate) => onShow(id, update.messageId, update.seq))
@@ -589,7 +598,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     </Button> }), [renderComposer, fresh, turn, question, api, id, t])
 
   return <>
-    <View ref={panel} collapsable={false} style={{ flex: 1 }} onLayout={opened.check}><VideoViewport active={active}><ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={[styles.thread, { paddingTop: topInset + 12 + (pinned.length ? pinnedHeight : 0), paddingBottom: 15 + dock }]} keyboardShouldPersistTaps="handled"
+    <View ref={panel} collapsable={false} style={{ flex: 1 }} onLayout={opened.check}><VideoViewport active={active}><ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={[styles.thread, { paddingTop: topInset + 12 + (pinned.length ? pinnedHeight : 0), paddingBottom: 0 }]} keyboardShouldPersistTaps="handled"
       maintainVisibleContentPosition={{ minIndexForVisible: Number(Boolean(lead)) + Number(before !== null) }} scrollEventThrottle={120}
       onScroll={({ nativeEvent }) => { notifyVideoViewport(); opened.check(); look(nativeEvent) }}
       onScrollBeginDrag={() => { dragged.current = touching.current = true; requests.release() }}
@@ -602,28 +611,30 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
       onMomentumScrollEnd={({ nativeEvent }) => look(nativeEvent)}
       onLayout={({ nativeEvent }) => { end.sized(nativeEvent.layout.height); lookAtEnd(); requestAnimationFrame(stay) }}
       onContentSizeChange={(_width, height) => { end.grew(height); lookAtEnd(); notifyVideoViewport(); opened.check(); if (requests.holdingPlace) requests.resized(); else { stay(); stayLater() } }}>
-      {lead}
-      {before !== null && <Button label={t('加载更早的消息')} onPress={() => { following.current = false; void loadOlder() }} busy={older} />}
-      {loading && <Hint>{t('正在读取会话…')}</Hint>}
-      {!!error && <><Hint error>{t(error)}</Hint><Button label={t('重新加载')} onPress={reload} /></>}
+      {!!lead && <View style={styles.item}>{lead}</View>}
+      {before !== null && <View style={styles.item}><Button label={t('加载更早的消息')} onPress={() => { following.current = false; void loadOlder() }} busy={older} /></View>}
+      {loading && <View style={styles.item}><Hint>{t('正在读取会话…')}</Hint></View>}
+      {!!error && <View style={[styles.item, { gap: chatGap }]}><Hint error>{t(error)}</Hint><Button label={t('重新加载')} onPress={reload} /></View>}
       {!loading && !error && !replies.length && !awaiting && !generating && browserCards.cards.length === 0 && !work.last.length && <View style={styles.welcome}>
         <ChiefBit accessibilityLabel={called} state="idle" still={!active} size={184} />
         <Text style={styles.welcomeTitle}>{t('今天想做什么？')}</Text>
       </View>}
-      {renderBrowsers(null)}
-      <WidgetFieldContext.Provider value={field.changed}><WidgetContext.Provider value={widgetHost}><RequestPlaces value={requests}><CardContext.Provider value={cardHost}><PostContext.Provider value={posts}>{replies.map(item => <Fragment key={item.id}>{message(item)}{item.role !== 'assistant' && renderBrowsers(browserAnchor(item))}
-        {work.signIns.get(item.id)?.map(account => <SignInCard key={account} account={account} />)}</Fragment>)}</PostContext.Provider></CardContext.Provider>
+      <LiveContext value={live}>
+      <Arrivals items={renderBrowsers(null)} after={chatGap} />
+      <WidgetFieldContext.Provider value={field.changed}><WidgetContext.Provider value={widgetHost}><RequestPlaces value={requests}><CardContext.Provider value={cardHost}><PostContext.Provider value={posts}>{replies.map(item => <Fragment key={item.id}>{message(item)}{item.role !== 'assistant' && <Arrivals items={renderBrowsers(browserAnchor(item)!)} after={chatGap} />}
+        {work.signIns.get(item.id)?.map(account => <Grow key={account} after={chatGap}><SignInCard account={account} /></Grow>)}</Fragment>)}</PostContext.Provider></CardContext.Provider>
       <WaitingApprovalCards chat={id} api={api} cache={cache} drafts={held} />
-      {work.last.map(task => <TaskCard key={task} id={task} />)}
-      {state.waitingDrafts?.map(item => <DraftCard key={item.id + '/' + item.hash} draft={item} api={api} />)}
-      {state.openPosts?.map(item => <PostCard key={item.id} post={item} api={api} />)}</RequestPlaces></WidgetContext.Provider></WidgetFieldContext.Provider>
-      {!!unseen?.files.length && <MessageLayout user>
+      <Arrivals after={chatGap} items={[...work.last.map(task => ({ key: task, place: task, node: <TaskCard id={task} /> })),
+        ...waitingDrafts?.map(item => ({ key: item.id, place: item.id, node: <DraftCard key={item.hash} draft={item} api={api} /> })) ?? [],
+        ...openPosts?.map(item => ({ key: item.id, place: item.id, node: <PostCard post={item} api={api} /> })) ?? []]} /></RequestPlaces></WidgetContext.Provider></WidgetFieldContext.Provider>
+      <Arrivals after={chatGap} items={unseen?.files.length ? [{ key: 'unseen', node: <MessageLayout user>
         {unseen.files.map(file => <Text key={file.id} numberOfLines={1} style={s.caption}>{file.name}</Text>)}
         {unseen.replyTo && <Quote quote={unseen.replyTo} />}
         {!!unseen.text && <Text style={s.body}>{unseen.text}</Text>}
-      </MessageLayout>}
-      {/* The dots close gently, so that the words above them do not drop. */}
-      <Fold folded={!signShown} gap={chatThreadStyle.gap as number}><TypingBubble label={t('{name} is writing', { name: called })} emoji={sign?.emoji} active={active && foreground && signShown} /></Fold>
+      </MessageLayout> }] : []} />
+      {/* The dots have a place of their own, so that nothing moves when they come and go. Below it is the room of the message box. */}
+      <Grow><View style={{ height: signRoom + dock }}><Fade on={signShown} style={styles.sign}><TypingBubble label={t('{name} is writing', { name: called })} emoji={sign?.emoji} active={active && foreground && signShown} /></Fade></View></Grow>
+      </LiveContext>
     </ScrollView></VideoViewport>
     {pinned.length > 0 && <PinnedApps apps={pinned} top={topInset} folded={readingBack} onOpen={app => openApp(app)} />}
     {away && <Appear as="pop" style={[styles.latestButton, { bottom: dock + 8 }]}><IconButton label={t('回到最新消息')} style={styles.latestIcon}
@@ -659,7 +670,11 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   </>
 }
 
+const signRoom = 34
 const styles = StyleSheet.create({
+  item: { marginBottom: chatGap },
+  // Nearer to the words than a message would be.
+  sign: { position: 'absolute', left: 0, top: -10 },
   // At the edge, where it covers no words.
   latestButton: { position: 'absolute', right: 12 },
   latestIcon: { backgroundColor: '#f0f1f2', boxShadow: '0 4px 14px rgba(23,25,28,0.12)' },

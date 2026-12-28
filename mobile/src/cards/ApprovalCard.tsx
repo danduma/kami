@@ -6,6 +6,8 @@ import type { TranscriptCache } from '../../../frontend/src/chat/transcriptCache
 import type { Controller } from '../api'
 import { useLocale } from '../locale'
 import { Button, Hint, s } from '../ui'
+import { chatGap } from '../chatAppearance'
+import { Arrivals, Grow } from '../motion'
 import { CardFrame } from './CardView'
 
 export function WaitingApprovalCards({ chat, api, cache, drafts }: { chat: string; api: Controller; cache: TranscriptCache; drafts?: readonly { id: string }[] }) {
@@ -14,8 +16,9 @@ export function WaitingApprovalCards({ chat, api, cache, drafts }: { chat: strin
   const state = useSyncExternalStore(list.subscribe, list.get)
   useEffect(() => list.follow(cache), [list, cache])
   return <>
-    {state.error && <View><Hint error>{t('Could not load approvals.')}</Hint><Button label={t('Retry')} onPress={() => void list.refresh()} /></View>}
-    {visibleApprovals(state.requests, drafts).map(request => <ApprovalCard key={request.id + '/' + request.hash} request={request} api={api} refresh={list.refresh} />)}
+    {state.error && <Grow after={chatGap}><Hint error>{t('Could not load approvals.')}</Hint><Button label={t('Retry')} onPress={() => void list.refresh()} /></Grow>}
+    <Arrivals after={chatGap} items={visibleApprovals(state.requests, drafts).map(request =>
+      ({ key: request.id, place: request.id, node: <ApprovalCard key={request.hash} request={request} api={api} refresh={list.refresh} /> }))} />
   </>
 }
 
@@ -29,7 +32,7 @@ function ApprovalCard({ request, api, refresh }: { request: SavedApproval; api: 
     try { await api.answerApproval(request, allow); await refresh() }
     catch { setError('The decision could not be sent. Try again.'); await refresh(); held.current = false; setBusy(false) }
   }
-  return <CardFrame request={request.id} icon={ShieldAlert} title={t(rule ? 'Who may do what' : 'Approval required')} note={request.connection}>
+  return <CardFrame icon={ShieldAlert} title={t(rule ? 'Who may do what' : 'Approval required')} note={request.connection}>
     <Text selectable style={s.body}>{request.title}</Text>
     {!!request.reason && <Text selectable style={s.body}>{request.reason}</Text>}
     {!!request.detail && <Text selectable style={s.body}>{request.detail}</Text>}

@@ -10,7 +10,6 @@ import { useAgents, useNow, useTask, useTaskDetail, useTeam } from '../../../fro
 import type { AgentTask, AgentWorker } from '../../../frontend/src/api/agentCalls'
 import type { Character } from '../../../frontend/src/bots/bits'
 import { Bit } from '../Bit'
-import { useRequestPlace } from '../cards/requests'
 import { reason } from '../connections/shared'
 import { x } from '../extensions/shared'
 import { useLocale } from '../locale'
@@ -42,9 +41,9 @@ export function HarnessMark({ worker, size = 14 }: { worker: AgentWorker; size?:
 }
 
 /** One task of the coding agents: one line in the chat, and everything about it on request. The owner
- *  tells Kami what should change. `inside` a message, that message tells the chat where the task is. */
-export const TaskCard = memo(function TaskCard({ id, inside }: { id: string; inside?: boolean }) {
-  const { t, language } = useLocale(), manager = useAgents(), task = useTask(id), looks = useTeam(task), placed = useRequestPlace(inside ? undefined : id)
+ *  tells Kami what should change. */
+export const TaskCard = memo(function TaskCard({ id }: { id: string }) {
+  const { t, language } = useLocale(), manager = useAgents(), task = useTask(id), looks = useTeam(task)
   const [open, setOpen] = useState(false), [stopping, setStopping] = useState(false), [error, setError] = useState('')
   const alive = useRef(true), active = !!task && taskActive(task), now = useNow(active), working = useSpring(active), turned = useSpring(open)
   // What was there from the start is history and does not move in.
@@ -59,7 +58,7 @@ export const TaskCard = memo(function TaskCard({ id, inside }: { id: string; ins
     catch (failure) { if (alive.current) setError(reason(failure, t('The task could not be stopped. Try again.'))) }
     finally { if (alive.current) setStopping(false) }
   }
-  return <View onLayout={placed}>
+  return <View>
     <View style={styles.line}>
       <Pressable testID={'task-' + id} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={[active && job, line, minutes, task.agent && workerText(task.agent)].filter(Boolean).join(', ')} accessibilityHint={t(open ? 'Hide the work' : task.state === 'completed' ? 'Show the result' : 'Show the work')}
         onPress={() => setOpen(!open)} style={({ pressed }) => [styles.main, active && styles.fill, pressed && s.pressed]}>

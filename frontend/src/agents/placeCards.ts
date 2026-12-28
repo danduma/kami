@@ -26,12 +26,13 @@ const add = (map: Map<string, string[]>, key: string, id: string) => { const ids
 
 const shortWords = 220
 /** "I'll look through your mail" says nothing once the answer is there. These are the texts of that kind,
- *  with whether they fold away now. */
-export function foldWords(replies: readonly Message[], at: ReadonlyMap<string, readonly string[]>, active: ReadonlySet<string>) {
+ *  with whether they fold away now. An answer of the turn that is still `running` does not count yet, so that
+ *  nothing folds while words come in below it. */
+export function foldWords(replies: readonly Message[], at: ReadonlyMap<string, readonly string[]>, active: ReadonlySet<string>, running?: number | null) {
   const folds = new Map<string, boolean>()
   let answered = false // By something further down.
   for (let index = replies.length - 1; index >= 0; index--) {
-    const { role, blocks } = replies[index]
+    const { role, blocks, turn } = replies[index], done = running == null || turn !== running
     if (role !== 'assistant') continue
     const has = (block: Message['blocks'][number]) => block.type === 'text' && !!splitReplies(block.text).text.trim()
     const begun = blocks.findIndex(block => at.has(block.id)), before = blocks.slice(0, Math.max(0, begun)).filter(has)
@@ -39,9 +40,9 @@ export function foldWords(replies: readonly Message[], at: ReadonlyMap<string, r
     // More than one short line can hold something that the answer does not repeat.
     if (before.length === 1 && text.length <= shortWords && !text.includes('\n')) {
       const tasks = blocks.flatMap(block => at.get(block.id) ?? [])
-      folds.set(only.id, (answered || blocks.slice(begun).some(has)) && !tasks.some(id => active.has(id)))
+      folds.set(only.id, (answered || done && blocks.slice(begun).some(has)) && !tasks.some(id => active.has(id)))
     }
-    answered ||= blocks.some(has)
+    answered ||= done && blocks.some(has)
   }
   return folds
 }
