@@ -17,7 +17,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncE
 import { Alert, AppState, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, BackHandler } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { File, Paths } from 'expo-file-system'
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
+import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Goal as GoalIcon, Languages, LayoutGrid, Eye, EyeOff, FileText, LogIn, MessageCircle, Newspaper, Server } from 'lucide-react-native'
 import { Controller, ApiError, askServer, problem, normalizeProfile, normalizeServer, type Profile } from './src/api'
 import { accountId, loadAccounts, profileAccount, profileOf, saveAccounts, withAccount, type Account, type Session } from './src/session'
@@ -61,6 +61,9 @@ import { useStable } from '../frontend/src/useStable'
 import type { AgentsFocus } from './src/agents/Agents'
 import { Bell, BellContext } from './src/agents/Bell'
 import { ReviewSheet } from './src/agents/Review'
+import { SelfStore, selfCalls } from '../frontend/src/self/changes'
+import { SelfContext } from '../frontend/src/self/useSelf'
+import { KeepBar, useBelowKeepBar } from './src/self/KeepBar'
 import { activityApi } from '../frontend/src/kami/activity'
 import { ActivityManager } from '../frontend/src/kami/ActivityManager'
 import { PermissionsManager, permissionsApi } from '../frontend/src/kami/permissions'
@@ -384,11 +387,13 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   const anyUnread = useSyncExternalStore(topics.subscribe, topics.anyUnread)
   const [agents] = useState(() => new AgentsManager(agentCalls(sender(api)), () => AppState.currentState === 'active', routeCalls(sender(api))))
   const [waiting] = useState(() => new WaitingList(() => api.waiting()))
+  const [self] = useState(() => new SelfStore(selfCalls((path, init) => api.request(path, init && { ...init, headers: { 'Content-Type': 'application/json' } }))))
   useEffect(() => agents.start(), [agents])
   useEffect(() => waiting.follow(transcriptCache), [waiting, transcriptCache])
+  useEffect(() => self.follow(transcriptCache), [self, transcriptCache])
   const { t, language } = useLocale()
   if (appCache.media) appCache.media.translate = t
-  const inset = useSafeAreaInsets()
+  const inset = useBelowKeepBar(self, useSafeAreaInsets())
   const { width } = useWindowDimensions()
   const reduced = useReducedMotion()
   const [tab, setTab] = useState<Tab>('chat')
@@ -603,7 +608,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   function openConnections() { activate('me'); setMePage('settings'); setSection('connections'); setReturnToChat(true) }
   const bottomInset = keyboard ? Platform.OS === 'ios' ? Math.max(inset.bottom, 8) : 8 : Math.max(inset.bottom, 12) + 76
 
-  return <WorkspaceGestureBlockContext.Provider value={blockWorkspaceGestures}><KeepSwipeContext.Provider value={keepSwipe}><AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><BellContext.Provider value={{ api, list: waiting, onOpen: openWaiting, onTask: showRequest, onKami: () => setKamiOpen(true), onChat: showChat }}>{meeting && <Introduction close={(prompt, app) => { setMeeting(false); if (prompt) { activate('chat'); if (app) void askForApp(prompt); else ask(prompt) } }} />}{memoryOpen && <MemorySheet manager={memory} close={() => setMemoryOpen(false)} />}<KeyboardAvoidingView {...panHandlers} style={[styles.app, { overflow: 'hidden', backgroundColor: '#fafafa' }]} behavior="padding">
+  return <WorkspaceGestureBlockContext.Provider value={blockWorkspaceGestures}><KeepSwipeContext.Provider value={keepSwipe}><AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><SelfContext.Provider value={self}><BellContext.Provider value={{ api, list: waiting, onOpen: openWaiting, onTask: showRequest, onKami: () => setKamiOpen(true), onChat: showChat }}><KeepBar /><SafeAreaInsetsContext.Provider value={inset}>{meeting && <Introduction close={(prompt, app) => { setMeeting(false); if (prompt) { activate('chat'); if (app) void askForApp(prompt); else ask(prompt) } }} />}{memoryOpen && <MemorySheet manager={memory} close={() => setMemoryOpen(false)} />}<KeyboardAvoidingView {...panHandlers} style={[styles.app, { overflow: 'hidden', backgroundColor: '#fafafa' }]} behavior="padding">
     <Animated.View collapsable={false} pointerEvents={navigationOpen ? 'auto' : 'none'} accessibilityElementsHidden={!navigationVisible} importantForAccessibility={navigationVisible ? 'auto' : 'no-hide-descendants'} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: sidebarWidth, opacity: navigationMotion, transform: [{ translateX: navigationMotion.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }) }] }}>
       <WorkspaceSidebar waiting={waiting} api={api} cache={transcriptCache} active={navigationOpen} selectedChat={session} topInset={inset.top} bottomInset={inset.bottom}
         close={closeNavigation} onSettings={() => { setMePage('settings'); setReturnToChat(true); activate('me') }}
@@ -654,7 +659,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   {!!review && <ReviewSheet key={review} id={review} api={api} place={id => id === api.mainSessionId ? chief.called : topics.titleOf(id) ?? ''} onChat={item => showRequest(item.chat, item.request)} close={closeReview} />}
   {about === 'look' && <Sheet title={t('Name and look')} onClose={() => setAbout(undefined)}>{afterClose => <DesignKami onIntroduction={() => afterClose(() => setMeeting(true))} />}</Sheet>}
   {about === 'personality' && <Sheet title={t('Personality')} onClose={() => setAbout(undefined)}>{afterClose => <Personality api={api} close={() => afterClose(() => {})} />}</Sheet>}
-  <DocumentHost api={api} ask={text => ask(text)} /><AppMediaViewer media={appCache.media as MobileAppMedia} /></BellContext.Provider></AgentsContext.Provider></PlacesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider></KeepSwipeContext.Provider></WorkspaceGestureBlockContext.Provider>
+  <DocumentHost api={api} ask={text => ask(text)} /><AppMediaViewer media={appCache.media as MobileAppMedia} /></SafeAreaInsetsContext.Provider></BellContext.Provider></SelfContext.Provider></AgentsContext.Provider></PlacesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider></KeepSwipeContext.Provider></WorkspaceGestureBlockContext.Provider>
 }
 
 /** The icon of the place that was just opened gives a small hop. */

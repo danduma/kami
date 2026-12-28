@@ -8,7 +8,7 @@ import { initial } from '../../frontend/src/layout/initial'
 import { languages, useLocale } from './locale'
 import { useEffect, useMemo, useState, type RefObject } from 'react'
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native'
-import { AudioLines, Bot, Briefcase, ArrowLeft, Brain, Camera, ChevronRight, Images, Image as Drawing, Languages, Layers2, LogOut, MessagesSquare, MonitorSmartphone, Moon, Pencil, Plug, Power, Search, Server, Sparkles, SquareTerminal, UserRoundPen } from 'lucide-react-native'
+import { AudioLines, Bot, Briefcase, ArrowLeft, Brain, Camera, ChevronRight, Hammer, Images, Image as Drawing, Languages, Layers2, LogOut, MessagesSquare, MonitorSmartphone, Moon, Pencil, Plug, Power, Search, Server, Sparkles, SquareTerminal, UserRoundPen } from 'lucide-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { TranscriptCache } from '../../frontend/src/chat/transcriptCache'
 import { Devices } from './Devices'
@@ -24,6 +24,7 @@ import { getAvatar, pickAvatar } from './library'
 import { LanguageSheet } from './LanguageSheet'
 import { Choices, Personality } from './board/Personality'
 import { accountKindApi, kindHelp, kindLabels, type AccountKind } from '../../frontend/src/accounts/kind'
+import { YourChanges } from './self/YourChanges'
 import { applyAccent, chooseTheme, themeChoice } from './theme'
 import { accent, Button, danger, Field, Hint, IconButton, edge, glass, ink, muted, Panel, s, Sheet, SheetScroll, wash, type PageChrome } from './ui'
 
@@ -38,7 +39,7 @@ const groups = [
   { title: 'Memory', items: [['memory', 'Memory', Brain]] },
   { title: 'Accounts', items: [['connections', 'Connectors', Plug], ['channels', 'Channels', MessagesSquare]] },
   { title: 'AI', items: [['models', '模型', Layers2], ['agents', 'Agents', SquareTerminal], ['web-search', '网页搜索', Search], ['image-generation', '图片生成', Drawing], ['speech', 'Speech', AudioLines]] },
-  { title: 'General', items: [['language', '语言', Languages], ['appearance', 'Appearance', Moon], ['devices', '设备', MonitorSmartphone], ['kind', 'Personal or business', Briefcase], ['server', '服务器地址', Server]] },
+  { title: 'General', items: [['language', '语言', Languages], ['appearance', 'Appearance', Moon], ['devices', '设备', MonitorSmartphone], ['kind', 'Personal or business', Briefcase], ['changes', 'Your changes', Hammer], ['server', '服务器地址', Server]] },
 ] as const
 
 export function Me({ agentsFocus, api, cache, active, page, onPageChange, section, open, close, signOut, onStopped, bottomInset, openChat, returnToChat, meetKami, showMemory }: {
@@ -70,7 +71,7 @@ export function Me({ agentsFocus, api, cache, active, page, onPageChange, sectio
   const show = (next: MePage) => { close(); onPageChange(next) }
   const inside = { header: <View style={me.back}><IconButton label={t('返回')} onPress={() => show('settings')}><ArrowLeft size={21} color={ink} /></IconButton><Bell /></View>, bottomInset }
   return <View style={{ flex: 1, paddingTop: inset.top, backgroundColor: '#fff' }}>
-    <View style={page === 'settings' ? me.page : me.hidden}><Settings agentsFocus={agentsFocus} meetKami={meetKami} showMemory={showMemory} api={api} cache={cache} section={section} open={open} close={close} signOut={signOut} onStopped={onStopped} show={show} chrome={chrome} /></View>
+    <View style={page === 'settings' ? me.page : me.hidden}><Settings agentsFocus={agentsFocus} meetKami={meetKami} showMemory={showMemory} openChat={openChat} api={api} cache={cache} section={section} open={open} close={close} signOut={signOut} onStopped={onStopped} show={show} chrome={chrome} /></View>
     <View style={page === 'devices' ? me.page : me.hidden}><Devices api={api} active={active && page === 'devices'} {...inside} /></View>
     {avatarMenu && <Sheet title={t('更换头像')} onClose={() => setAvatarMenu(false)}>{afterClose => <SheetScroll>
       <Button label={t('从图库选择')} onPress={() => afterClose(() => changeAvatar(false))}><Images size={20} color={ink} /></Button>
@@ -89,17 +90,17 @@ const me = StyleSheet.create({
   back: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 8, paddingHorizontal: 12 },
 })
 
-function Settings({ agentsFocus, api, cache, section, open, close, signOut, onStopped, chrome, meetKami, showMemory, show }: {
+function Settings({ agentsFocus, api, cache, section, open, close, signOut, onStopped, chrome, meetKami, showMemory, openChat, show }: {
   /** Opens a page that is not a sheet. */
   show: (page: MePage) => void
   agentsFocus?: AgentsFocus
-  meetKami: () => void; showMemory: () => void
+  meetKami: () => void; showMemory: () => void; openChat: (id: string) => void
   chrome: PageChrome; api: Controller; cache: TranscriptCache; section: Section | null; open: (section: Section) => void; close: () => void; signOut: () => void; onStopped: () => void
 }) {
   const { t, language } = useLocale()
   const [languageOpen, setLanguageOpen] = useState(false)
   const [chiefOpen, setChiefOpen] = useState(false)
-  const [serverOpen, setServerOpen] = useState(false)
+  const [serverOpen, setServerOpen] = useState(false), [changesOpen, setChangesOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false), [personalityOpen, setPersonalityOpen] = useState(false)
   const [kind, setKind] = useState<AccountKind>(), [kindOpen, setKindOpen] = useState(false), [kindFailed, setKindFailed] = useState(false)
   const kinds = useMemo(() => accountKindApi((path, init) => api.request(path, init)), [api])
@@ -128,7 +129,7 @@ function Settings({ agentsFocus, api, cache, section, open, close, signOut, onSt
         {group.items.length > 1 && <Text accessibilityRole="header" style={s.caption}>{t(group.title)}</Text>}
         <Panel style={{ gap: 0, paddingVertical: 4 }}>
           {group.items.filter(([id]) => (id !== 'image-generation' || imageGenerationSettingsEnabled) && (id !== 'kind' || kind)).map(([id, label, Icon], index) => <Pressable accessibilityRole="button" key={id}
-            onPress={() => id === 'kind' ? setKindOpen(true) : id === 'language' ? setLanguageOpen(true) : id === 'companion' ? setChiefOpen(true) : id === 'appearance' ? setAppearanceOpen(true) : id === 'personality' ? setPersonalityOpen(true)
+            onPress={() => id === 'kind' ? setKindOpen(true) : id === 'changes' ? setChangesOpen(true) : id === 'language' ? setLanguageOpen(true) : id === 'companion' ? setChiefOpen(true) : id === 'appearance' ? setAppearanceOpen(true) : id === 'personality' ? setPersonalityOpen(true)
               : id === 'memory' ? showMemory() : id === 'server' ? setServerOpen(true) : id === 'devices' ? show(id) : open(id)}
             style={[s.row, { minHeight: 56, gap: 14 }, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: edge }]}>
             <Icon size={20} color={muted} strokeWidth={1.7} />
@@ -167,6 +168,7 @@ function Settings({ agentsFocus, api, cache, section, open, close, signOut, onSt
       <Text style={s.meta}>{t(kindHelp)}</Text>
       <Hint error>{kindFailed ? t('Could not save. Try again.') : ''}</Hint>
     </SheetScroll></Sheet>}
+    {changesOpen && <Sheet title={t('Your changes')} onClose={() => setChangesOpen(false)}>{afterClose => <YourChanges onChat={chat => afterClose(() => openChat(chat))} />}</Sheet>}
     {personalityOpen && <Sheet title={t('Personality')} onClose={() => setPersonalityOpen(false)}>{afterClose => <Personality api={api} close={() => afterClose(() => {})} />}</Sheet>}
     {chiefOpen && <Sheet title={t('Name and look')} onClose={() => setChiefOpen(false)}>{afterClose => <DesignKami onIntroduction={() => afterClose(meetKami)} />}</Sheet>}
     {serverOpen && <Sheet title={t('服务器地址')} onClose={() => setServerOpen(false)} raised={62}><SheetScroll>

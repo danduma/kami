@@ -1,0 +1,109 @@
+import type { SavedApproval } from '../chat/cards/approval.ts'
+
+/** `waiting` and `ready` wait for the owner's button. Only the recovery service makes a change `installed`. */
+export type ChangeState = 'looking' | 'waiting' | 'making' | 'checking' | 'ready' | 'installing' | 'installed' | 'returned' | 'refused' | 'stopped' | 'settled' | 'failed'
+export type ProtectingPart = 'approvals' | 'sign-in' | 'sandbox' | 'recovery' | 'saved-data' | 'checks'
+/** Something about Kami that the owner wants to be different. One with `sets` only selects others. */
+export type SelfChange = {
+  id: string; title: string; state: ChangeState; created: string; updated: string
+  request?: string; plan?: string; reason?: string; said?: string; findings?: string
+  asked?: string; seen?: boolean; approval?: string
+  parts?: ProtectingPart[]; failures?: { check: string; tests: string[]; text?: string }[]
+  oneWay?: boolean; shared?: boolean; team?: boolean; version?: string; release?: string; on?: boolean; sets?: { update?: boolean }
+}
+export type KamiVersion = { id: string; title?: string; made?: string }
+export type Recovery = {
+  running: string; kept: string; release?: string; shared?: boolean; code?: string; phase?: string
+  versions: KamiVersion[]; waiting?: { before: string; until: string }
+  build?: { version: string; state: string; error?: string }
+}
+export type Self = {
+  /** False without a recovery service that answers. Then nothing can be changed. */
+  available: boolean; problem?: string; chat?: string; resting?: boolean; behind?: boolean
+  changes: SelfChange[]; recovery?: Recovery
+}
+export type SelfCalls = {
+  read(): Promise<Self>
+  ask(request: string, chat: string): Promise<SelfChange>
+  edit(id: string, action: 'stop' | 'on' | 'off' | 'hide'): Promise<unknown>
+  update(): Promise<unknown>
+  keep(version: string): Promise<unknown>
+  back(): Promise<unknown>
+  /** Turns on again what the owner added and is paused. */
+  resume(): Promise<unknown>
+}
+
+const root = '/v1/self'
+export function selfCalls(request: <T>(path: string, init?: { method: string; body: string }) => Promise<T>): SelfCalls {
+  const post = <T>(path: string, body: object = {}) => request<T>(path, { method: 'POST', body: JSON.stringify(body) })
+  return {
+    read: () => request<Self>(root),
+    ask: (wish, chat) => post(root + '/ask', { request: wish, chat }),
+    edit: (id, action) => post(root + '/changes/' + encodeURIComponent(id) + '/' + action),
+    update: () => post(root + '/update'),
+    keep: version => post(root + '/keep', { version }),
+    back: () => post(root + '/back'),
+    resume: () => post('/v1/settings/plugins/resume'),
+  }
+}
+
+const ended: readonly ChangeState[] = ['installed', 'returned', 'refused', 'stopped', 'settled', 'failed']
+export const isOver = (change: SelfChange) => ended.includes(change.state)
+
+/** What a chat shows of the changes that were asked for in it, the newest first. */
+export const askedIn = (self: Self | undefined, chat: string) => (self?.changes ?? []).filter(change => change.asked === chat && !change.seen)
+
+/** The version before the owner added anything. */
+export const factory = 'factory'
+
+/** Whether a card is about Kami itself, and which button of the two it has. */
+export const changesKami = (request: Pick<SavedApproval, 'kind'>): 'make' | 'install' | undefined =>
+  request.kind === 'kami.write' ? 'make' : request.kind === 'kami.install' ? 'install' : undefined
+
+/** What the second agent found, or nothing if it was content. */
+export function findingsOf(change: SelfChange) {
+  const text = change.findings?.trim() ?? ''
+  return /NO FINDINGS/i.test(text) ? '' : text
+}
+
+/** What an owner should know before installing: how far it reaches, what it touches, and which checks fail. */
+export function factsOf(change: SelfChange, say: (key: 'oneWay' | 'shared' | 'team' | 'parts' | 'fails' | ProtectingPart, name?: string) => string) {
+  return [
+    ...(['oneWay', 'shared', 'team'] as const).filter(fact => change[fact]).map(fact => say(fact)),
+    ...(change.parts?.length ? [say('parts', change.parts.map(part => say(part)).join(', '))] : []),
+    ...(change.failures ?? []).map(failure => say('fails', [failure.check, ...(failure.tests ?? [])].join(' · '))),
+  ]
+}
+
+/** Whether the owner can turn a change off or on. That makes a new version with the others. */
+export const canSwitch = (change: SelfChange) => !change.sets && !!change.version && (!!change.on || change.state === 'installed')
+
+/** Minutes and seconds until a moment, such as 9:05. */
+export function timeLeft(until: string, now: number) {
+  const seconds = Math.max(0, Math.round((Date.parse(until) - now) / 1000))
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+}
+
+/** What the clients know of the changes. The Host's stream says when to read them again. */
+export class SelfStore {
+  private snapshot: { self?: Self; error: boolean } = { error: false }
+  private read = 0
+  private listeners = new Set<() => void>()
+  readonly calls: SelfCalls
+  constructor(calls: SelfCalls) { this.calls = calls }
+  get = () => this.snapshot
+  subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
+  refresh = async () => {
+    const read = ++this.read
+    let next = { ...this.snapshot, error: true }
+    try { next = { self: await this.calls.read(), error: false } } catch { /* The Host is away while Kami is changed. */ }
+    if (read !== this.read) return
+    this.snapshot = next
+    this.listeners.forEach(listener => listener())
+  }
+  follow(events: { subscribe(key: string, listener: () => void): () => void }) {
+    const stop = events.subscribe('@self', () => { void this.refresh() })
+    void this.refresh()
+    return () => { stop(); this.read++ }
+  }
+}

@@ -34,6 +34,8 @@
 .quick-replies button[aria-pressed='true'] { border: 1px solid var(--accent); background: var(--accent-soft); opacity: 1; }
 .chat-options { position: relative; }
 .chat-options-panel { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; display: grid; gap: 8px; min-width: 230px; padding: 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--canvas); box-shadow: var(--shadow); }
+.chat-improve { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.chat-improve:hover { background: var(--surface-2); }
 .chat-options-panel[hidden] { display: none; }
 .chat-options-panel .model-picker-trigger { width: 100%; }
 .chat-options-panel .model-picker-label, .chat-options-panel .permission-trigger > span { flex: 1; max-width: 240px; text-align: left; }

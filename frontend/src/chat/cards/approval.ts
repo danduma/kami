@@ -1,6 +1,7 @@
 import type { TranscriptCache } from '../transcriptCache.ts'
 import type { SavedDraft } from './draft.ts'
 import type { SavedPost } from './post.ts'
+import type { SelfChange } from '../../self/changes.ts'
 
 /** Only the signed-in Host waiting endpoint supplies these; tool cards never do. */
 export type SavedApproval = {
@@ -8,6 +9,8 @@ export type SavedApproval = {
   title: string; detail?: string; reason?: string; connection?: string
   /** A message or a post, which the owner can also change before it goes out. */
   draft?: SavedDraft; post?: SavedPost
+  /** The change to Kami itself that it is about. */
+  change?: SelfChange
   /** The scheduled task that the work is for. */
   scheduled?: string
   /** What the owner can allow for every run of that task, in the words of its plugin. The Host leaves it out where it must ask each time. */

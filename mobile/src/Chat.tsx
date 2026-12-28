@@ -40,7 +40,9 @@ import { activeEffort, effortNames } from '../../frontend/src/settings/effort'
 import { LibrarySheet, ModelSheet, QuestionSheet } from './ChatSheets'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { ChatMenu, ImproveKami } from './ChatMenu'
+import { ChatMenu } from './ChatMenu'
+import { AskedLine } from './self/AskedLine'
+import { ImproveKami } from './self/ImproveKami'
 import { HostFilesSheet } from './HostFilesSheet'
 import { ImageViewer } from './ImageViewer'
 import { addAttachments, pickPhotos, readLibrary, type LibraryEntry } from './library'
@@ -309,7 +311,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
         {replyTo && <View style={styles.composerQuote}><Quote quote={replyTo} onRemove={() => setReplyTo(undefined)} /></View>}
         <MentionList mentions={mentions} />
         <DraftTags text={draft} />
-        <View>{review}
+        <View>{!!id && <AskedLine chat={id} onOpen={onShow} />}{review}
         {dictation.levels ? <DictationBar levels={dictation.levels} working={dictation.working} text={draft} sending={sending} stop={dictation.stop}
           cancel={() => { dictation.cancel(); setDraft(beforeDictation.current) }} send={() => { sendWhenHeard.current = true; dictation.stop() }} />
         : <ChatComposer {...mentions.field} accessibilityLabel={t('消息')} placeholder={t(dictation.working ? 'Transcribing…' : dictation.listening ? 'Listening…' : 'Message {name}', { name: called })} value={draft} onChangeText={setDraft}
@@ -337,7 +339,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
         <View pointerEvents="none" style={{ flex: 1 }} />
         <View style={[floating, styles.headButtons]}>
           {!!id && <IconButton label={t('Talk to {name}', { name: called })} onPress={() => { Keyboard.dismiss(); dictation.cancel(); setCalling(true) }}><Phone size={21} color={ink} strokeWidth={1.75} /></IconButton>}
-          <ChatMenu onImprove={() => { setNotice(''); show('improve') }} onFiles={() => show('files')} onModel={() => show('model')} onPermission={() => {
+          <ChatMenu onImprove={() => show('improve')} onFiles={() => show('files')} onModel={() => show('model')} onPermission={() => {
             const mode = livePermission()
             if (mode) { setPermission({ id, mode }); show('permission') }
           }} choices={id ? () => ({ model: harnessName || (selectedModel?.modelId || defaultModel || t('选择模型')) + (effort ? ' · ' + t(effortNames[effort]) : ''),
@@ -346,8 +348,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
       </View>
     </View>
     </View>
-    {overlay === 'improve' && !!id && <ImproveKami key={draftKey} close={() => show('')} sending={sending} notice={notice}
-      send={text => deliver(text, [], performance.now())} />}
+    {overlay === 'improve' && !!id && <ImproveKami key={id} chat={id} close={() => show('')} />}
     {overlay === 'topic' && topic && <TopicSheet api={api} topic={topic} chat={id} close={() => show('')} go={{ chat: onShow, goals: onGoals, tasks: onTasks, app: id => onOpenApp(id) }} />}
     {overlay === 'permission' && permission?.id === id && <PermissionSheet mode={permission.mode} close={() => show('')}
       choose={async mode => { const state = await api.selectPermission(id, mode); if (scopedId.current === id) setPermission({ id, mode: state.mode }) }} />}

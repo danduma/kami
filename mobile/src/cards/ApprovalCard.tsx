@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import { ShieldAlert } from 'lucide-react-native'
+import { Hammer, ShieldAlert } from 'lucide-react-native'
 import { reviewText } from '../../../frontend/src/agents/review'
 import { ChatApprovals, confirmsRule, foldedDetail, visibleApprovals, type SavedApproval } from '../../../frontend/src/chat/cards/approval'
 import type { TranscriptCache } from '../../../frontend/src/chat/transcriptCache'
 import type { Controller } from '../api'
 import { useLocale } from '../locale'
 import { accent, Button, Hint, s, wash } from '../ui'
+import { changesKami } from '../../../frontend/src/self/changes'
+import { selfText } from '../../../frontend/src/self/words'
+import { ChangeFacts } from '../self/ChangeFacts'
 import { chatGap } from '../chatAppearance'
 import { Arrivals, Grow } from '../motion'
 import { CardFrame } from './CardView'
@@ -25,7 +28,7 @@ export function WaitingApprovalCards({ chat, api, cache, drafts }: { chat: strin
 
 function ApprovalCard({ request, api, refresh }: { request: SavedApproval; api: Controller; refresh: () => Promise<void> }) {
   const { t, language } = useLocale(), rule = confirmsRule(request), decision = useDecision(request, api, refresh)
-  return <CardFrame icon={ShieldAlert} title={rule ? t('Who may do what') : request.title} note={request.scheduled && reviewText(language, 'task', request.scheduled)}>
+  return <CardFrame icon={changesKami(request) ? Hammer : ShieldAlert} title={rule ? t('Who may do what') : request.title} note={request.scheduled && reviewText(language, 'task', request.scheduled)}>
     {rule && <Text selectable style={s.body}>{request.title}</Text>}
     <ApprovalWords request={request} />
     <ApprovalButtons request={request} decision={decision} />
@@ -45,22 +48,23 @@ export function useDecision(request: SavedApproval, api: Controller, refresh: ()
 
 /** What will be done. The title above it asks the question. */
 export function ApprovalWords({ request }: { request: SavedApproval }) {
-  const { t, language } = useLocale(), rule = confirmsRule(request), [whole, setWhole] = useState(false)
-  const detail = request.detail ?? '', shown = whole || rule ? detail : foldedDetail(detail)
+  const { t, language } = useLocale(), rule = confirmsRule(request), kami = changesKami(request), plain = rule || !!kami, [whole, setWhole] = useState(false)
+  const detail = kami === 'install' && request.change ? request.change.said || request.change.plan || '' : request.detail ?? '', shown = whole || rule ? detail : foldedDetail(detail)
   return <>
     {!!request.reason && <Text selectable style={s.body}>{request.reason}</Text>}
-    {!!shown && <View style={!rule && { padding: 12, borderRadius: 12, backgroundColor: wash }}><Text selectable style={s.body}>{shown}</Text></View>}
+    {!!shown && <View style={!plain && { padding: 12, borderRadius: 12, backgroundColor: wash }}><Text selectable style={s.body}>{shown}</Text></View>}
     {shown !== detail && <Pressable accessibilityRole="button" onPress={() => setWhole(true)} hitSlop={10} style={({ pressed }) => pressed && s.pressed}><Text style={[s.body, { color: accent, fontWeight: '600' }]}>{t('Show everything')}</Text></Pressable>}
-    <Hint>{rule ? t('To change it, tell Kami in this chat.') : request.always ? reviewText(language, 'covers', request.always) : t('Allow once applies to this operation only.')}</Hint>
+    {kami === 'install' && !!request.change && <ChangeFacts change={request.change} />}
+    <Hint>{kami ? selfText(language, kami === 'make' ? 'makeHint' : 'installHint') : rule ? t('To change it, tell Kami in this chat.') : request.always ? reviewText(language, 'covers', request.always) : t('Allow once applies to this operation only.')}</Hint>
   </>
 }
 
 export function ApprovalButtons({ request, decision: { busy, error, decide } }: { request: SavedApproval; decision: ReturnType<typeof useDecision> }) {
-  const { t, language } = useLocale()
+  const { t, language } = useLocale(), kami = changesKami(request)
   return <View style={{ gap: 8 }}>
     {!!error && <Hint error>{t(error)}</Hint>}
-    <Button primary label={t(confirmsRule(request) ? 'Confirm' : 'Allow once')} busy={busy} disabled={busy} onPress={() => void decide(true)} />
+    <Button primary label={kami ? selfText(language, kami) : t(confirmsRule(request) ? 'Confirm' : 'Allow once')} busy={busy} disabled={busy} onPress={() => void decide(true)} />
     {!!request.always && <Button label={reviewText(language, 'always')} disabled={busy} onPress={() => void decide(true, true)} />}
-    <Button label={t('Don’t allow')} disabled={busy} onPress={() => void decide(false)} />
+    <Button label={kami ? selfText(language, kami === 'make' ? 'no' : 'later') : t('Don’t allow')} disabled={busy} onPress={() => void decide(false)} />
   </View>
 }

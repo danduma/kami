@@ -41,6 +41,9 @@ import { ExtensionDialogs } from './extensions/Dialogs'
 import { ModelRequiredDialog } from './chat/ModelRequiredDialog'
 import { preparePlugins } from './api/extensions'
 import { imageGenerationSettingsEnabled } from './features'
+import { SelfStore, selfCalls } from './self/changes'
+import { SelfContext } from './self/useSelf'
+import { KeepBar } from './self/KeepBar'
 import { AgentsManager } from './agents/AgentsManager'
 import { AgentsContext } from './agents/useAgents'
 import { WaitingMenu, WorkingButton } from './agents/HeaderMenus'
@@ -193,6 +196,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
   })
   const [agents] = useState(() => new AgentsManager(agentsAPI(userId), () => !document.hidden, routesAPI(userId)))
   const [waiting] = useState(() => new WaitingList(() => readWaiting(userId)))
+  const [self] = useState(() => new SelfStore(selfCalls((path, init) => appRequest(path, init && { ...init, headers: { 'Content-Type': 'application/json' } }))))
   const [reveal, setReveal] = useState<Reveal>()
   const revealTaken = useCallback(() => setReveal(undefined), [])
   const [agentAccount, setAgentAccount] = useState<{ id: string }>()
@@ -290,6 +294,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
 
   useEffect(() => hostReady ? topics.start(transcriptCache) : undefined, [hostReady, topics, transcriptCache])
   useEffect(() => hostReady ? waiting.follow(transcriptCache) : undefined, [hostReady, waiting, transcriptCache])
+  useEffect(() => hostReady ? self.follow(transcriptCache) : undefined, [hostReady, self, transcriptCache])
 
   useEffect(() => {
     if (hostReady) return
@@ -620,7 +625,8 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
   const openPage = (page: RailPage) => page === 'chats' ? toggleChats() : page === 'apps' ? showApps() : page === 'documents' ? showDocuments() : showBoard(page === 'today' ? 'feed' : 'goals')
   const plansTabs = (value: 'goals' | 'tasks', topic?: string) => <PlansTabs value={value} onChange={next => { if (next !== value) next === 'goals' ? showBoard('goals', topic) : showTasks(topic) }} />
   return (
-    <AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}>
+    <AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><SelfContext.Provider value={self}>
+    <KeepBar />
     <div className={'app' + (filesOpen ? ' app-files-open' : '') + (drawerOpen ? ' app-sidebar-open' : '') + (section === 'apps' ? ' app-apps' : '') + (talking ? ' app-talking' : '')}>
       <NavigationRail userId={userId} accounts={accounts} page={railPage} settingsOpen={settings !== undefined} chatsOpen={drawerOpen} ready={hostReady} unread={{ chats: chatsUnread, apps: appsUnread }} stopping={stoppingHost} error={stopHostError}
         onOpen={openPage} onFiles={toggleFiles} onKami={openKami} onSettings={() => openSettings('companion')} onSignOut={onSignOut} onStop={() => void exitHost()} />
@@ -649,11 +655,11 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
           </header>
           <SettingsNav page={settings} onOpen={selectSettings} />
           <div className="settings-content">
-            <Page name={settingsTab === 'phone' ? 'language' : settings}>{section === 'memory' ? hostReady && <MemoryPage manager={memory} path={route.section === 'memory' ? route.note : undefined} onOpen={showMemory} />
+            <Page name={settingsTab === 'phone' || settingsTab === 'changes' ? 'language' : settings}>{section === 'memory' ? hostReady && <MemoryPage manager={memory} path={route.section === 'memory' ? route.note : undefined} onOpen={showMemory} />
               : settingsTab === 'models' ? <Models userId={userId} />
               : settingsTab === 'personality' ? hostReady && <Personality calls={board.calls} />
               : settingsTab === 'companion' ? <DesignKami t={t} onIntroduction={() => setMeeting('again')} />
-              : settingsTab === 'language' || settingsTab === 'phone' ? <General userId={userId} phone={settingsTab === 'phone'} account={{ ready: hostReady, stopping: stoppingHost, error: stopHostError, onSignOut, onStop: () => void exitHost() }} />
+              : settingsTab === 'language' || settingsTab === 'phone' || settingsTab === 'changes' ? <General userId={userId} part={settingsTab === 'language' ? undefined : settingsTab} onChat={id => choose(id)} account={{ ready: hostReady, stopping: stoppingHost, error: stopHostError, onSignOut, onStop: () => void exitHost() }} />
               : settingsTab === 'speech' ? <Speech userId={userId} onSignIn={() => selectSettings('agents')} />
               : settingsTab === 'proactive' ? <Proactive userId={userId} onModels={() => selectSettings('models')} />
               : settingsTab === 'connections' ? hostReady && <Connections userId={userId} cache={transcriptCache} mail={mailOnly} onAll={() => selectSettings('connections')} />
@@ -682,6 +688,6 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
         onOpenMenu={toggleChats} onAccepted={(id, text) => { markTitle(id, text); if (appId && id === talking) appCache.expectChange(appId) }} onUnavailable={unavailable} onTitleRefresh={topics.refresh} />}
       {hostReady && <DocumentHost userId={userId} ask={text => ask(text)} />}
       {hostReady && <HostFiles userId={userId} open={filesOpen} overlay={filesOverlay} onClose={closeFiles} />}
-    </div></AgentsContext.Provider></PlacesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider>
+    </div></SelfContext.Provider></AgentsContext.Provider></PlacesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider>
   )
 }

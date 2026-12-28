@@ -1,0 +1,37 @@
+.asked-line { display: grid; gap: 2px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.asked-line li { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 14px; }
+.asked-line svg { flex: none; }
+.asked-line span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asked-line em { flex: 1 0 auto; color: var(--ink); font-style: normal; font-weight: 550; }
+.asked-line .text-button { padding: 0; font-size: 13px; }
+.asked-line .icon-button { width: 28px; height: 28px; margin-right: -8px; }
+.change-facts { margin: 0; padding-left: 18px; list-style: disc; display: grid; gap: 4px; font-size: 13px; }
+.change-findings { font-size: 13px; }
+.change-findings summary, .change-list summary { cursor: pointer; color: var(--muted); }
+.change-findings p, .change-list p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.keep-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; padding: 6px 12px; border-bottom: 1px solid var(--line-strong); background: var(--accent-soft,var(--surface-2)); color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
+/* It takes its own room, so that the changed Kami below it can be tried. */
+#root:has(> .keep-bar) { display: flex; flex-direction: column; height: 100dvh; }
+#root > .keep-bar ~ .app { flex: 1; height: auto; }
+.keep-bar > div { display: flex; gap: 8px; }
+.keep-bar button { min-height: 36px; }
+.keep-bar .feedback { flex-basis: 100%; margin: 0; }
+.your-changes { display: grid; gap: 12px; justify-items: stretch; max-width: 640px; }
+.your-changes h3 { margin: 14px 0 0; font-size: 15px; font-weight: 600; }
+.your-changes p { margin: 0; }
+.change-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); font-size: 14px; }
+.change-list > li { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.change-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.change-head > span { min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.change-head small { color: var(--muted); font-size: 13px; }
+.change-actions { display: flex; gap: 16px; }
+.change-actions .text-button { padding: 0; }
+.change-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-2); font-size: 14px; }
+.change-notice > span { flex: 1 1 220px; }
+.change-versions { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 14px; }
+.change-versions dt { color: var(--muted); }
+.change-versions dd { margin: 0; overflow-wrap: anywhere; }
+.change-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 14px; }
+.change-code code { font-size: 15px; user-select: all; }
+.change-list details[open] { display: grid; gap: 8px; }
+@media (max-width: 760px) { .keep-bar button { min-height: 44px; } }

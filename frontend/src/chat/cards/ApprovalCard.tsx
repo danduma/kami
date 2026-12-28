@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { ShieldAlert } from 'lucide-react'
+import { Hammer, ShieldAlert } from 'lucide-react'
 import { answerApproval, readWaiting } from '../../api/controller'
 import { useLocale } from '../../locale'
 import type { TranscriptCache } from '../transcriptCache'
@@ -7,6 +7,9 @@ import { reviewText } from '../../agents/review'
 import { ChatApprovals, confirmsRule, foldedDetail, visibleApprovals, type SavedApproval } from './approval'
 import { Arrivals } from '../Grow'
 import { CardFrame } from './CardView'
+import { ChangeFacts } from '../../self/ChangeCard'
+import { changesKami } from '../../self/changes'
+import { selfText } from '../../self/words'
 
 export function WaitingApprovalCards({ chat, userId, cache, drafts, onChange }: { onChange: () => void; chat: string; userId: string; cache: TranscriptCache; drafts?: readonly { id: string }[] }) {
   const { t } = useLocale()
@@ -22,7 +25,7 @@ export function WaitingApprovalCards({ chat, userId, cache, drafts, onChange }: 
 
 function ApprovalCard({ request, userId, refresh }: { request: SavedApproval; userId: string; refresh: () => Promise<void> }) {
   const { t, language } = useLocale(), rule = confirmsRule(request)
-  return <div className="message" data-request={request.id} tabIndex={-1}><CardFrame icon={<ShieldAlert size={17} />} title={rule ? t('Who may do what') : request.title} note={request.scheduled && reviewText(language, 'task', request.scheduled)}>
+  return <div className="message" data-request={request.id} tabIndex={-1}><CardFrame icon={changesKami(request) ? <Hammer size={17} /> : <ShieldAlert size={17} />} title={rule ? t('Who may do what') : request.title} note={request.scheduled && reviewText(language, 'task', request.scheduled)}>
     {rule && <strong>{request.title}</strong>}
     <ApprovalBody request={request} userId={userId} refresh={refresh} />
   </CardFrame></div>
@@ -31,9 +34,9 @@ function ApprovalCard({ request, userId, refresh }: { request: SavedApproval; us
 /** What will be done, and the buttons. The title above it asks the question. */
 export function ApprovalBody({ request, userId, refresh }: { request: SavedApproval; userId: string; refresh: () => Promise<void> }) {
   const { t, language } = useLocale()
-  const held = useRef(false), rule = confirmsRule(request)
+  const held = useRef(false), rule = confirmsRule(request), kami = changesKami(request), plain = rule || !!kami
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [whole, setWhole] = useState(false)
-  const detail = request.detail ?? '', shown = whole || rule ? detail : foldedDetail(detail)
+  const detail = kami === 'install' && request.change ? request.change.said || request.change.plan || '' : request.detail ?? '', shown = whole || rule ? detail : foldedDetail(detail)
   async function decide(allow: boolean, always?: boolean) {
     if (held.current) return
     held.current = true; setBusy(true); setError('')
@@ -42,14 +45,15 @@ export function ApprovalBody({ request, userId, refresh }: { request: SavedAppro
   }
   return <>
     {request.reason && <p>{request.reason}</p>}
-    {shown && (rule ? <p className="approval-words">{shown}</p> : <pre className="approval-words approval-detail">{shown}</pre>)}
+    {shown && (plain ? <p className="approval-words">{shown}</p> : <pre className="approval-words approval-detail">{shown}</pre>)}
     {shown !== detail && <button type="button" className="text-button approval-more" onClick={() => setWhole(true)}>{t('Show everything')}</button>}
-    <small>{rule ? t('To change it, tell Kami in this chat.') : request.always ? reviewText(language, 'covers', request.always) : t('Allow once applies to this operation only.')}</small>
+    {kami === 'install' && request.change && <ChangeFacts change={request.change} />}
+    <small>{kami ? selfText(language, kami === 'make' ? 'makeHint' : 'installHint') : rule ? t('To change it, tell Kami in this chat.') : request.always ? reviewText(language, 'covers', request.always) : t('Allow once applies to this operation only.')}</small>
     {error && <div role="alert" className="feedback">{t(error)}</div>}
     <div className="chat-card-actions approval-actions">
-      <button type="button" className="primary-button" disabled={busy} onClick={() => void decide(true)}>{t(rule ? 'Confirm' : 'Allow once')}</button>
+      <button type="button" className="primary-button" disabled={busy} onClick={() => void decide(true)}>{kami ? selfText(language, kami) : t(rule ? 'Confirm' : 'Allow once')}</button>
       {request.always && <button type="button" className="model-secondary" disabled={busy} onClick={() => void decide(true, true)}>{reviewText(language, 'always')}</button>}
-      <button type="button" className="model-secondary" disabled={busy} onClick={() => void decide(false)}>{t('Don’t allow')}</button>
+      <button type="button" className="model-secondary" disabled={busy} onClick={() => void decide(false)}>{kami ? selfText(language, kami === 'make' ? 'no' : 'later') : t('Don’t allow')}</button>
     </div>
   </>
 }

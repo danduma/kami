@@ -74,7 +74,7 @@ export class TranscriptCache {
     this.connecting = connecting
     this.notify('@connection')
     // The stream repeats questions when it opens again, but not approvals and sign-ins.
-    if (!connecting) this.notify('@waiting')
+    if (!connecting) { this.notify('@waiting'); this.notify('@self') }
   }
   keep(id: string, entry: CachedTranscript) {
     this.unavailable.delete(id)
@@ -117,6 +117,7 @@ export class TranscriptCache {
     if (!id) {
       if (type === 'activity.changed') this.notify('@activity')
       else if (type === 'schedule/changed') this.notify('@schedule')
+      else if (type === 'self.changed') this.notify('@self')
       else if (type === 'topics.changed') this.notify('@topics')
       else if (type === 'extensions.changed' || type === 'plugins.state' || type === 'mcp.state') this.notify('@extensions')
       else if (type === 'sessions.changed') this.notify('@sessions')

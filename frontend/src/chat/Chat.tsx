@@ -9,7 +9,7 @@ import { useChief } from '../bots/chief'
 import { FirstActions } from './FirstActions'
 import { greetedBy, isGreeting } from './welcome'
 import { useLocale } from '../locale'
-import { PanelLeft, Phone, X } from 'lucide-react'
+import { Hammer, PanelLeft, Phone, X } from 'lucide-react'
 import { HarnessAvatar } from '../HarnessAvatar'
 import { useChiefState } from '../bots/useChiefState'
 import { APIError, logChatTiming, postCalls, readTranscript, saveReaction, sendMessage, stopTurn, updateQueue } from '../api/controller'
@@ -35,6 +35,9 @@ import { ModelRequiredDialog } from './ModelRequiredDialog'
 import { ModelPicker } from './ModelPicker'
 import { RouteQuestions } from './ChatRoute'
 import { ChatOptions } from './ChatOptions'
+import { AskedLine } from '../self/AskedLine'
+import { ImproveKami } from '../self/ImproveKami'
+import { selfText } from '../self/words'
 import { messagePlaces, offeredReplies, quoteOf, toggleReaction, type MessageQuote } from './marks'
 import type { MessageCalls } from './MessageParts'
 import { TypingBubble } from './TypingBubble'
@@ -144,6 +147,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   const [failure, setFailure] = useTransientFeedback(id)
   const [why, setWhy] = useState<{ turn: number; quote: MessageQuote }>()
   const [rating, setRating] = useState<string>()
+  const [improving, setImproving] = useState(false)
   const [modelRequired, setModelRequired] = useState<'setup' | 'selection'>()
   const [historyError, setHistoryError] = useState('')
   const [connecting, setConnecting] = useState(false)
@@ -527,6 +531,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
         <ModelPicker generating={activeTurn !== null} userId={userId} id={id} settingsVersion={settingsVersion} onSettings={onSettings} onSaving={setModelSaving} />
         {id && <PermissionPicker key={id} userId={userId} sessionId={id} streamState={transcript.permission}
           disabled={activeTurn !== null || submitting} onSaving={setPermissionSaving} />}
+        {id && <button type="button" className="chat-improve" onClick={() => { setOptionsOpen(false); setImproving(true) }}><Hammer size={16} />{selfText(language, 'improve')}</button>}
         </ChatOptions>
         {id && voiceAvailable && <button type="button" className="icon-button" aria-label={t('Talk to {name}', { name: called })} title={t('Talk to {name}', { name: called })} onClick={() => { composerText.current?.stopDictation(); setCalling(true) }}><Phone size={18} /></button>}
       </>} />
@@ -534,6 +539,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
         onSettings={() => { setModelRequired(undefined); onSettings() }} onChoose={() => {
           setModelRequired(undefined); setOptionsOpen(true); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.model-picker-trigger')?.click())
         }} />}
+      {improving && id && <ImproveKami key={id} chat={id} close={() => setImproving(false)} />}
       {rating && id && <FeedbackDialog userId={userId} chat={id} message={rating} close={() => setRating(undefined)} />}
       {why && id && <WhyThis userId={userId} chat={id} turn={why.turn} close={() => setWhy(undefined)} onNote={onNote} tell={(text, tapped) => deliver(text, [], tapped, true, why.quote)} />}
       {calling && <VoiceCall userId={userId} reply={spoken && { id: spoken.id, text: messageText(spoken) }} busy={Boolean(awaitingMessage) || activeTurn !== null || transcript.queue.length > 0} send={text => deliver(text, [])} close={() => setCalling(false)} />}
@@ -608,6 +614,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
                 : <QuestionPanel key={item.callId} item={item} userId={userId} sessionId={id} />)}
             </div> }] : []} /></MotionContext.Provider>}
             {id && <RouteQuestions chat={id} />}
+            {id && <AskedLine chat={id} onOpen={onShow} />}
             {id && waitingList && onReview && <ReviewLine list={waitingList} chat={id} panel={scroll} onOpen={onReview} />}
             <Composer handle={composerText} input={composer} draftKey={draftKey} submitting={submitting} blocked={modelSaving || permissionSaving || loading || Boolean(historyError)}
               generating={activeTurn !== null} stopping={stopping} deliver={sendDraft} stop={stopReply} onProblem={setFailure} onResize={followEnd} />

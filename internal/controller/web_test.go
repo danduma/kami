@@ -34,6 +34,7 @@ func TestControllerServesWebRoutesAndLeavesAPIRoutesDistinct(t *testing.T) {
 		{"/settings/phone", "GET", "text/html", "no-cache", 200},
 		{"/settings/speech", "GET", "text/html", "no-cache", 200},
 		{"/settings/language", "GET", "text/html", "no-cache", 200},
+		{"/settings/changes", "GET", "text/html", "no-cache", 200},
 		{"/settings/language/", "GET", "text/plain", "", 404},
 		{"/settings/languages", "GET", "text/plain", "", 404},
 		{"/manifest.webmanifest", "GET", "application/manifest+json", "no-cache", 200},

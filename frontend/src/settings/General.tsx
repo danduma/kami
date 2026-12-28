@@ -9,16 +9,18 @@ import { platform } from '../platform'
 import { ServerChoice } from '../ServerChoice'
 import { Language } from './Language'
 import { PhonePairing } from './PhonePairing'
+import { YourChanges } from './YourChanges'
 
 export type AccountActions = { ready: boolean; stopping: boolean; error: string; onSignOut: () => void; onStop: () => void }
 
-export function General({ userId, phone, account }: { userId: string; /** Opens at the part about the phone. */ phone: boolean; account: AccountActions }) {
-  const { t } = useLocale(), pairing = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (phone) pairing.current?.scrollIntoView({ block: 'start' }) }, [phone])
+export function General({ userId, part, account, onChat }: { userId: string; /** The part that it opens at. */ part?: 'phone' | 'changes'; account: AccountActions; onChat: (chat: string) => void }) {
+  const { t } = useLocale(), pairing = useRef<HTMLDivElement>(null), changes = useRef<HTMLDivElement>(null)
+  useEffect(() => { (part === 'phone' ? pairing : part === 'changes' ? changes : undefined)?.current?.scrollIntoView({ block: 'start' }) }, [part])
   return <div className="settings-general">
     <Language />
     <section><h2 className="settings-section-title">{t('Appearance')}</h2><ThemeChoice /><AccentChoice /></section>
     <div ref={pairing}><PhonePairing userId={userId} /></div>
+    <div ref={changes}>{account.ready && <YourChanges onChat={onChat} />}</div>
     {platform.changeServer && <section><h2 className="settings-section-title">{t('Server')}</h2><div className="settings-server"><ServerChoice /></div></section>}
     <section><h2 className="settings-section-title">{t('Account')}</h2>
       <p className="model-muted">{userId}</p>
