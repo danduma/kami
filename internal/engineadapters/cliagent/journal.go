@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"kami/enginebridge"
@@ -197,6 +198,18 @@ func safeFailure(err error) *enginebridge.Error {
 		f.ResetsAt = none.ResetsAt
 	}
 	f.Rejected = false
+	return f
+}
+
+// startFailure tells the owner why a CLI did not start, and not only that it did not. A task
+// from a channel answers other people, who read nothing of the owner's files and settings.
+func (s *session) startFailure(err error) *enginebridge.Error {
+	f := safeFailure(err)
+	var known *enginebridge.Error
+	if s.data.Channel == "" && !errors.As(err, &known) {
+		reason := []rune(strings.Join(strings.Fields(err.Error()), " "))
+		f.Message += ": " + string(reason[:min(len(reason), 400)])
+	}
 	return f
 }
 func rejected(err error) error {

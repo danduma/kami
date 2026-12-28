@@ -600,10 +600,11 @@ func (s *session) drive() {
 			continue
 		}
 		if err != nil {
-			slog.Warn("start the CLI of an agent", "task", s.ref.Handle, "error", err) // The owner reads only the kind of failure.
-			s.finish(r, "failed", safeFailure(err))
+			slog.Warn("start the CLI of an agent", "task", s.ref.Handle, "error", err)
+			f := s.startFailure(err)
+			s.finish(r, "failed", f)
 			if !s.turnLive && r.continues() {
-				s.failWaiting(safeFailure(err))
+				s.failWaiting(f)
 			}
 			_ = s.save("failed", true)
 			s.release()
