@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,6 +38,47 @@ type chatBlock struct {
 	Attachment  *chatAttachment `json:"attachment,omitempty"`
 	File        *chatFile       `json:"file,omitempty"`
 	CallID      string          `json:"callId,omitempty"`
+	Uses        *chatUse        `json:"uses,omitempty"`
+}
+
+// chatUse is as much of a tool's arguments as it takes to say what was looked at. What was
+// asked or written there stays out of it.
+type chatUse struct {
+	Source string `json:"source,omitempty"`
+	URL    string `json:"url,omitempty"` // Without its query.
+	Method string `json:"method,omitempty"`
+}
+
+var usedWord = regexp.MustCompile(`^[A-Za-z][A-Za-z_-]{0,23}$`)
+
+func toolUse(arguments json.RawMessage) *chatUse {
+	var text string
+	if json.Unmarshal(arguments, &text) == nil {
+		arguments = json.RawMessage(text)
+	}
+	var given map[string]json.RawMessage
+	if json.Unmarshal(arguments, &given) != nil {
+		return nil
+	}
+	word := func(name string) string {
+		var value string
+		_ = json.Unmarshal(given[name], &value)
+		return value
+	}
+	var use chatUse
+	if source := word("source"); usedWord.MatchString(source) {
+		use.Source = source
+	}
+	if address, err := url.Parse(word("url")); err == nil && (address.Scheme == "https" || address.Scheme == "http") && address.Host != "" {
+		use.URL = (&url.URL{Scheme: address.Scheme, Host: address.Host, Path: address.Path}).String()
+		if method := word("method"); usedWord.MatchString(method) {
+			use.Method = strings.ToUpper(method)
+		}
+	}
+	if use == (chatUse{}) {
+		return nil
+	}
+	return &use
 }
 
 type chatAttachment struct {
@@ -81,6 +124,7 @@ func projectChatMessage(raw json.RawMessage, assistant bool) (chatMessage, strin
 		Content []struct {
 			Type, Text, ID, Name string
 			Attachment           json.RawMessage `json:"attachment"`
+			Arguments            json.RawMessage `json:"arguments"`
 		} `json:"content"`
 	}
 	if json.Unmarshal(raw, &row) != nil || row.ID == "" {
@@ -110,7 +154,7 @@ func projectChatMessage(raw json.RawMessage, assistant bool) (chatMessage, strin
 			message.Blocks = append(message.Blocks, item)
 		case "tool-call":
 			if assistant && block.Name != "ask_user_question" {
-				message.Blocks = append(message.Blocks, chatBlock{Type: "tool", Name: block.Name, CallID: block.ID})
+				message.Blocks = append(message.Blocks, chatBlock{Type: "tool", Name: block.Name, CallID: block.ID, Uses: toolUse(block.Arguments)})
 			}
 		}
 	}

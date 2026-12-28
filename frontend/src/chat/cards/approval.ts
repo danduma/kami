@@ -2,6 +2,7 @@ import type { TranscriptCache } from '../transcriptCache.ts'
 import type { SavedDraft } from './draft.ts'
 import type { SavedPost } from './post.ts'
 import type { SelfChange } from '../../self/changes.ts'
+import type { Lesson } from './lesson.ts'
 
 /** Only the signed-in Host waiting endpoint supplies these; tool cards never do. */
 export type SavedApproval = {
@@ -11,6 +12,8 @@ export type SavedApproval = {
   draft?: SavedDraft; post?: SavedPost
   /** The change to Kami itself that it is about. */
   change?: SelfChange
+  /** What Kami wants to learn. */
+  lesson?: Lesson
   /** The scheduled task that the work is for. */
   scheduled?: string
   /** What the owner can allow for every run of that task, in the words of its plugin. The Host leaves it out where it must ask each time. */
@@ -18,8 +21,9 @@ export type SavedApproval = {
 }
 export type WaitingApprovals = { approvals: SavedApproval[] }
 
-export function approvalAnswer(request: SavedApproval, allow: boolean, always = false) {
-  return { path: '/v1/approvals/' + encodeURIComponent(request.id), body: { allow, hash: request.hash, ...(always && { always }) } }
+/** With a text it is allowed in these words of the owner. */
+export function approvalAnswer(request: SavedApproval, allow: boolean, always = false, text?: string) {
+  return { path: '/v1/approvals/' + encodeURIComponent(request.id), body: { allow, hash: request.hash, ...(always && { always }), ...(text !== undefined && { draft: { to: '', body: text } }) } }
 }
 
 /** Long details are folded, so that the buttons stay near the question. */

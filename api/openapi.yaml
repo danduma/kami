@@ -4978,7 +4978,7 @@ paths:
       schema: {type: string}
     get:
       summary: Web transcript page with whole turns
-      description: The first page includes current queue and question snapshots and a durable SSE cursor. In events, the data of a user/message that answers an earlier message has replyTo, a MessageQuote. The data of the tool/result of show_card has card, a ChatCard, and that of show_app has app, with the id of the App and the input for its widget. Kami's reaction is in marks and not in the message text.
+      description: The first page includes current queue and question snapshots and a durable SSE cursor. In events, the data of a user/message that answers an earlier message has replyTo, a MessageQuote. The data of the tool/result of show_card has card, a ChatCard, and that of show_app has app, with the id of the App and the input for its widget. A block of type tool in an assistant/message can have uses, with the source, url (without its query) and method that the tool was given; nothing else of its arguments is shown. Kami's reaction is in marks and not in the message text.
       parameters:
       - name: limit
         in: query

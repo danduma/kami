@@ -16,7 +16,7 @@ export type Block =
   | { id: string; type: 'text'; text: string; /** Comes in while the chat is open, and whether all of it is there. Only `TextPlayback` sets it. */ play?: Play }
   | ImageBlock
   | { id: string; type: 'file'; name?: string; description?: string; file: FileRef }
-  | { id: string; type: 'tool'; name: string; callId: string }
+  | { id: string; type: 'tool'; name: string; callId: string; /** What it was used on. Older Hosts do not say. */ uses?: { source?: string; url?: string; method?: string } }
 
 export type ToolBlock = Extract<Block, { type: 'tool' }>
 export type ChatImage = { id: string; file: FileRef; name?: string; mediaType?: string; width?: number; height?: number }

@@ -1,7 +1,7 @@
 import { AppCard } from '../apps/AppCard'
 import { MentionText } from '../topics/MentionText'
 import { CardView } from './cards/CardView'
-import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useChief } from '../bots/chief'
 import { useLocale } from '../locale'
 import { Check, ChevronLeft, ChevronRight, CircleAlert, Download, Image as Picture, LoaderCircle, RotateCcw, X } from 'lucide-react'
@@ -15,6 +15,9 @@ import { useLanding } from './reaction'
 import { splitReplies } from './replies'
 import { readAbout } from './about'
 import { AboutChip } from './AboutChip'
+import { WorkLine } from './WorkLine'
+import { workOf, type Work } from './work'
+import { useWide } from '../layout/wide'
 import { ChatVideo } from './ChatVideo'
 export { MarkdownText } from './MarkdownText'
 import { fetchChatFile } from '../api/controller'
@@ -24,18 +27,19 @@ import { groupDisplaySections, messageBlocksForDisplay, messageText, showsNothin
 
 type SessionAddress = { userId: string; sessionId?: string; fileBase?: string }
 
-type MessageProps = SessionAddress & { message: Message; inlineAnchors?: ReadonlySet<string>; renderInline?: (after: string) => Arrival<ReactNode>[]; /** Texts that fold away once they say nothing new, and whether they do now. */ folds?: ReadonlyMap<string, boolean>; tools: Transcript['toolResults']; onOpenApp: (id: string) => void }
+type MessageProps = SessionAddress & { message: Message; work?: Work; inlineAnchors?: ReadonlySet<string>; renderInline?: (after: string) => Arrival<ReactNode>[]; /** Texts that fold away once they say nothing new, and whether they do now. */ folds?: ReadonlyMap<string, boolean>; tools: Transcript['toolResults']; onOpenApp: (id: string) => void }
 /** `place` is the saved ID of a message. One that is still arriving has none, and nothing can be put on it. */
-type BubbleProps = MessageProps & { place?: string; mark?: ChatMark; offer?: OfferedReplies; busy?: boolean; calls: MessageCalls }
+type BubbleProps = Omit<MessageProps, 'work'> & { /** Its turn goes on. */ running?: boolean; place?: string; mark?: ChatMark; offer?: OfferedReplies; busy?: boolean; calls: MessageCalls }
 /** One bot answers in each chat, so messages carry no picture or name. Screen readers still hear who speaks. */
-export const MessageBubble=memo(function MessageBubble({place,mark,offer,busy,calls,...props}:BubbleProps) {
+export const MessageBubble=memo(function MessageBubble({place,mark,offer,busy,calls,running=false,...props}:BubbleProps) {
  const {t}=useLocale();const {called}=useChief();const {message}=props;const {replyTo}=message
  const lands=useLanding(mark?.kami)
+ const wide=useWide(),{tools}=props,work=useMemo(()=>wide&&message.role==='assistant'?workOf(message,tools,running,t):undefined,[wide,message,tools,running,t])
  if(message.role==='notice')return <Grow><p className="chat-status">{t(messageText(message))}</p></Grow>
  const assistant=message.role==='assistant'
  if(!mark?.link&&!mark?.updated&&!offer&&showsNothing(message,props.tools,props.inlineAnchors))return null
  // What somebody reacted to stays.
- const folds=mark?.user?undefined:props.folds
+ const folds=mark?.user?undefined:work?.folds.size?new Map([...work.folds,...props.folds??[]]):props.folds
  const quiet=assistant&&!!folds&&message.blocks.every(block=>block.type==='tool'||folds.get(block.id))
  const ends=<>{mark?.updated&&<UpdatedLink update={mark.updated} open={calls.update}/>}
  {offer&&<OfferButtons offer={offer} busy={busy} choose={(text,tapped)=>calls.choose(text,tapped,offer.apart&&place?quoteOf(message,place):undefined)}/>}
@@ -43,12 +47,12 @@ export const MessageBubble=memo(function MessageBubble({place,mark,offer,busy,ca
  const body=<article className={'message '+(assistant?'assistant-message':'user-message')+(quiet?' quiet':'')} aria-label={assistant?called:undefined} data-message={message.id} data-place={place} data-turn={message.turn}>
  {replyTo&&<Quote quote={replyTo} onShow={()=>calls.show(replyTo.messageId)}/>}
  {mark?.link&&(assistant?<Grow><MessageLink link={mark.link} open={calls.open}/></Grow>:<MessageLink link={mark.link} open={calls.open}/>)}
- <MessageContent {...props} folds={folds}/>
+ <MessageContent {...props} folds={folds} work={work}/>
  {assistant?<Grow className="message-end">{ends}</Grow>:ends}</article>
  // What Kami says rolls in, and makes its own room.
  return assistant?body:<Grow>{body}</Grow>
 })
-export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInline,folds,...address}:MessageProps){
+export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInline,folds,work,...address}:MessageProps){
  const {t}=useLocale();const isAssistant=message.role==='assistant'
  const show = (block: DisplayBlock): ReactNode => {
           switch (block.type) {
@@ -74,9 +78,10 @@ export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInli
               </ImageStrip>
           }
  }
- const sections = groupDisplaySections(messageBlocksForDisplay(message), tools, inlineAnchors)
+ const anchors = useMemo(() => work ? new Set([...inlineAnchors ?? [], work.after]) : inlineAnchors, [work, inlineAnchors])
+ const sections = groupDisplaySections(messageBlocksForDisplay(message), tools, anchors)
  return <div className={isAssistant?'message-blocks markdown':'message-blocks'}>
-  {isAssistant ? <Arrivals items={sections.flatMap(section => [...section.blocks.map(block => ({ key: block.id, node: show(block), bare: block.type === 'text' })), ...renderInline?.(section.after) ?? []])} />
+  {isAssistant ? <Arrivals items={sections.flatMap(section => [...section.blocks.map(block => ({ key: block.id, node: show(block), bare: block.type === 'text' })), ...work && section.after === work.after ? [{ key: 'work', node: <WorkLine work={work} /> }] : [], ...renderInline?.(section.after) ?? []])} />
    : sections.flatMap(section => section.blocks.map(show))}
  </div>
 }

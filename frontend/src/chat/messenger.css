@@ -94,3 +94,8 @@
 .about-chip .quote-remove { width: 24px; height: 24px; }
 .composer > .about-chip { flex: 0 0 auto; max-width: 100%; margin: 2px; }
 .user-message .about-chip { margin-bottom: 7px; background: color-mix(in srgb,var(--canvas) 62%,transparent); white-space: normal; }
+.work-line > button { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 26px; padding: 2px 8px; margin-left: -8px; border-radius: 7px; color: var(--muted); font-size: 12.5px; text-align: left; }
+.work-line > button:hover { background: var(--surface-2); color: var(--ink); } .work-line > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.work-line > button > svg { flex: none; transition: transform 160ms var(--ease); } .work-line > button[aria-expanded=true] > svg { transform: rotate(90deg); }
+.message-blocks .work-line > ol { display: grid; gap: 7px; margin: 8px 0 4px; padding: 2px 0 2px 14px; border-left: 2px solid var(--line); list-style: none; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.message-blocks .work-line > ol > li { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 0; } .work-line li > svg { flex: none; margin-top: 3px; } .work-line .work-said { color: var(--ink); }

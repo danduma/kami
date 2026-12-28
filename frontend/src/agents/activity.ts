@@ -16,6 +16,7 @@ const kinds = {
   browser: ['browser', 'Using the browser', 'Used the browser'],
   mail: ['mail', 'Looking through your mail', 'Looked through your mail'],
   calendar: ['calendar', 'Checking your calendar', 'Checked your calendar'],
+  accounts: ['service', 'Looking through your accounts', 'Looked through your accounts'],
   documents: ['files', 'Looking through your files', 'Looked through your files'],
   service: ['service', 'Using {name}', 'Used {name}'],
   files: ['files', 'Reading files', 'Read files'],
@@ -141,7 +142,9 @@ const file = (kind: Kind): Read => (fields, text) => manuals.test([fields.path, 
 // The names are those of Kami's own tools and of each CLI, in small letters and without separators.
 const tools: [RegExp, Read][] = [
   [/^connectedapi$/, connected],
-  [/^connected(search|read)$/, fields => [{ kind: ({ mail: 'mail', calendar: 'calendar' } as Record<string, Kind>)[words(fields.source)] ?? 'documents' }]],
+  // An item is read by its number, which does not tell where it is from.
+  [/^connected(search|read)$/, fields => [{ kind: ({ mail: 'mail', calendar: 'calendar', '': 'accounts' } as Record<string, Kind>)[words(fields.source)] ?? 'documents' }]],
+  [/^browser/, only('browser')],
   // Codex also opens pages with its search, and then has the address for a query.
   [/^(websearch|webfetch|fetch|googlewebsearch|searchweb|readurl\w*)$/, (fields, text) => {
     const several = Array.isArray(fields.queries) ? fields.queries.map(words).filter(Boolean) : [], asked = [fields.url, fields.query].map(words).find(Boolean) || several.join(' ') || text, url = address(asked)

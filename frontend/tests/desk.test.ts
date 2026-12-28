@@ -5,6 +5,8 @@ import { shortcutOf } from '../src/layout/shortcuts.ts'
 import { PanelTabs } from '../src/panel/tabs.ts'
 import { panelWidth, savedWanted, wantedOf } from '../src/panel/size.ts'
 import { rowTime } from '../src/topics/rowTime.ts'
+import { workOf, workTime } from '../src/chat/work.ts'
+import type { Message } from '../src/chat/transcript.ts'
 import { changedBlocks } from '../src/documents/editor/changes.ts'
 import { readAbout, withAbout, type About } from '../src/chat/about.ts'
 
@@ -51,4 +53,20 @@ test('what a message is about is read back as it was', () => {
 test('only what is new or different in a document is marked', () => {
   const blocks = (text: string) => [...text].map((look, n) => ({ look, from: n, to: n + 1 })), changed = (before: string, next: string) => changedBlocks(blocks(before), blocks(next)).map(block => block.look + block.from).join(' ')
   assert.equal(changed('abc', 'abc'), ''); assert.equal(changed('abc', 'aXc'), 'X1'); assert.equal(changed('abc', 'abcd'), 'd3'); assert.equal(changed('abc', 'ac'), ''); assert.equal(changed('aab', 'aaab').length, 2); assert.equal(changed('', 'ab'), 'a0 b1')
+})
+test('what was looked at before an answer is one line, and nothing that says more is folded away', () => {
+  const t = (text: string, values: Record<string, string | number> = {}) => text.replace(/\{(\w+)\}/g, (_, name) => String(values[name]))
+  const say = (id: string, text: string) => ({ id, type: 'text' as const, text }), use = (id: string, name: string, uses?: object) => ({ id, type: 'tool' as const, name, callId: id, uses })
+  const reply = (...blocks: Message['blocks']): Message => ({ id: 'm', role: 'assistant', turn: 1, blocks })
+  const results = { a: { startedAt: 1000, endedAt: 3000, status: 'succeeded' as const }, b: { startedAt: 4000, endedAt: 13_000, status: 'succeeded' as const }, c: { startedAt: 14_000, endedAt: 15_000, status: 'failed' as const } }
+  const mail = use('a', 'connected_search', { source: 'mail' }), calendar = use('b', 'connected_search', { source: 'calendar' }), web = use('c', 'websearch')
+  const work = workOf(reply(say('1', 'I will look at your week.'), mail, use('x', 'memory'), say('2', 'The call is at 10:00.'), calendar, web, say('3', 'Tuesday is full.')), results, false, t)!
+  assert.deepEqual(work.words, ['Looked through your mail', 'Checked your calendar']); assert.equal(work.after, 'a'); assert.equal(work.milliseconds, 14_000)
+  assert.deepEqual([...work.folds], [['1', true]], 'a text with a time stays'); assert.deepEqual(work.rows.map(row => 'said' in row ? row.said : row.text + (row.failed ? '!' : '')), ['I will look at your week.', 'Looked through your mail', 'Checked your calendar', 'Searched the web!'])
+  assert.equal(workOf(reply(say('1', 'Looking.'), mail), results, true, t), undefined, 'not before something is said after it')
+  assert.deepEqual([...workOf(reply(say('1', 'Looking.'), mail, say('2', 'There')), results, true, t)!.folds], [['1', false]], 'nothing folds while words come in')
+  assert.equal(workOf(reply(say('1', 'All done.'), mail), results, false, t)!.folds.size, 0, 'the answer itself never folds')
+  assert.equal(workOf(reply(use('a', 'memory'), use('b', 'show_card'), say('1', 'Here.')), results, false, t), undefined)
+  assert.deepEqual(workOf(reply(use('a', 'connected_read'), use('b', 'connected_read'), say('1', 'Here.')), results, false, t)!.rows.map(row => 'times' in row && [row.text, row.times]), [['Looked through your accounts', 2]])
+  assert.equal(workTime(12_300, 'en'), '12 sec'); assert.equal(workTime(150_000, 'en'), '3 min'); assert.equal(workTime(300, 'en'), ''); assert.equal(workTime(9e6, 'en'), '')
 })

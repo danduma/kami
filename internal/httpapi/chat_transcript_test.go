@@ -176,3 +176,25 @@ func TestChatAppPreviewUsesDurableToolMetadata(t *testing.T) {
 		}
 	}
 }
+
+func TestChatToldWhatAToolWasUsedForButNotWithWhat(t *testing.T) {
+	event := sessionformat.Event{Type: "assistant/message", Data: json.RawMessage(`{"turn":1,"message":{"id":"a","content":[
+		{"type":"tool-call","id":"1","name":"connected_search","arguments":{"source":"mail","query":"private words"}},
+		{"type":"tool-call","id":"2","name":"connected_api","arguments":{"url":"https://me:private@gmail.googleapis.com/gmail/v1/users/me/messages?q=private#private","method":"post","body":"private"}},
+		{"type":"tool-call","id":"3","name":"shellexecute","arguments":{"command":"private","source":"a private sentence","url":"file:///private"}},
+		{"type":"tool-call","id":"4","name":"websearch","arguments":"{\"query\":\"private\",\"url\":\"https://rail.example/fares\"}"},
+		{"type":"tool-call","id":"5","name":"look"}]}}`)}
+	shown, ok := publicChatEvent(event)
+	if !ok || strings.Contains(string(shown.Data), "private") {
+		t.Fatalf("the chat was told too much: %s", shown.Data)
+	}
+	var data struct{ Message chatMessage }
+	if err := json.Unmarshal(shown.Data, &data); err != nil || len(data.Message.Blocks) != 5 {
+		t.Fatalf("%s, %v", shown.Data, err)
+	}
+	for i, want := range []*chatUse{{Source: "mail"}, {URL: "https://gmail.googleapis.com/gmail/v1/users/me/messages", Method: "POST"}, nil, {URL: "https://rail.example/fares"}, nil} {
+		if got := data.Message.Blocks[i].Uses; (got == nil) != (want == nil) || got != nil && *got != *want {
+			t.Errorf("step %d: %+v, not %+v", i+1, got, want)
+		}
+	}
+}

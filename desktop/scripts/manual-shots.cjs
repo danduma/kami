@@ -10,7 +10,7 @@ const root = path.resolve(__dirname, '../..'), web = path.join(root, 'frontend/d
 const out = process.env.MANUAL_IMAGES || path.join(root, 'docs/manual/images'), only = process.argv[2]
 const now = Date.UTC(2026, 11, 28, 8, 40), day = 86_400_000, iso = at => new Date(at).toISOString()
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0')
-const main = uuid(1), travel = uuid(2), work = uuid(3), personal = uuid(4), development = uuid(5), hotels = uuid(6), trains = uuid(7), gift = uuid(8), budgetChat = uuid(9), draftChat = uuid(10), ruleChat = uuid(11), agentChat = uuid(12), postChat = uuid(13), habitsChat = uuid(14), postsApp = uuid(26)
+const main = uuid(1), travel = uuid(2), work = uuid(3), personal = uuid(4), development = uuid(5), hotels = uuid(6), trains = uuid(7), gift = uuid(8), budgetChat = uuid(9), draftChat = uuid(10), ruleChat = uuid(11), agentChat = uuid(12), postChat = uuid(13), habitsChat = uuid(14), mailChat = uuid(15), postsApp = uuid(26)
 
 // ---------- what was said
 const chats = {}
@@ -19,23 +19,24 @@ const chat = id => chats[id] ??= { events: [], turn: 0, questions: [], drafts: [
 const add = (id, type, data) => chat(id).events.push({ seq: ++seq, time: now - 600_000 + seq * 4000, type, data })
 const text = (id, value) => ({ id, type: 'text', text: value })
 function owner(id, value) { add(id, 'user/message', { id: 'user-' + seq, source: 'user', blocks: [text('u' + seq, value)] }) }
-function kami(id, value, { tools = [], card, app } = {}) {
-  const turn = ++chat(id).turn, blocks = [...tools, ...card ? ['show_card'] : [], ...app ? ['show_app'] : []].map((name, i) => ({ id: 'b' + seq + i, type: 'tool', name, callId: 'call-' + seq + '-' + i }))
+// A tool can be [name, what it was used on]. `first` is what Kami said before it began.
+function kami(id, value, { tools = [], card, app, first } = {}) {
+  const turn = ++chat(id).turn, blocks = [...tools, ...card ? ['show_card'] : [], ...app ? ['show_app'] : []].map((tool, i) => ({ id: 'b' + seq + i, type: 'tool', name: [tool].flat()[0], uses: [tool].flat()[1], callId: 'call-' + seq + '-' + i }))
   add(id, 'turn/start', { turn })
   if (blocks.length) {
-    add(id, 'assistant/message', { turn, step: 1, message: { id: 'tools-' + seq, blocks } })
+    add(id, 'assistant/message', { turn, step: 1, message: { id: 'tools-' + seq, blocks: first ? [text('f' + seq, first), ...blocks] : blocks } })
     for (const block of blocks) { add(id, 'tool/call', { callId: block.callId }); add(id, 'tool/result', { callId: block.callId, status: 'succeeded', ...(block.name === 'show_card' && { card: { version: 1, ...card } }), ...(block.name === 'show_app' && { app }) }) }
   }
   if (value) add(id, 'assistant/message', { turn, step: 2, message: { id: 'said-' + seq, blocks: [text('t' + seq, value)] } })
   add(id, 'turn/end', { turn, reason: { kind: 'completed' } })
 }
 owner(main, 'What does my week look like?')
-kami(main, 'Tuesday is the full one. The supplier call and the dentist overlap at 10:00, so I would move the call to the afternoon. Shall I ask Priya for 15:00?', { tools: ['mcp__google__calendar_list'], card: { component: 'Days', text: 'Your week', days: [
+kami(main, 'Tuesday is the full one. The supplier call and the dentist overlap at 10:00, so I would move the call to the afternoon. Shall I ask Priya for 15:00?', { first: 'I’ll look at your calendar and your mail.', tools: [['connected_search', { source: 'calendar' }], ['connected_search', { source: 'mail' }]], card: { component: 'Days', text: 'Your week', days: [
   { date: '2026-12-29', events: [{ title: 'Call with Priya', start: '10:00', end: '10:45' }, { title: 'Dentist', start: '10:00', end: '10:30' }] }, { date: '2026-12-31', events: [{ title: 'Dinner at Tom’s', start: '19:30', end: '22:00' }] }] } })
 owner(main, 'Yes please. And find me a night train to Lisbon in March')
-kami(main, 'I have written to Priya and will tell you when she answers. The trains are in **Travel**, with the two best ones on top.', { tools: ['web_search'] })
+kami(main, 'I have written to Priya and will tell you when she answers. The trains are in **Travel**, with the two best ones on top.', { tools: ['web_search', ['web_fetch', { url: 'https://nightrail.example/lisbon' }]] })
 owner(travel, 'We want to go to Lisbon for four days in March')
-kami(travel, 'The second weekend of March suits you both: nothing in either calendar, and flights are about €60 cheaper than the week after. I’ll keep the plan here.', { tools: ['mcp__google__calendar_list', 'web_search'] })
+kami(travel, 'The second weekend of March suits you both: nothing in either calendar, and flights are about €60 cheaper than the week after. I’ll keep the plan here.', { tools: [['connected_search', { source: 'calendar' }], 'web_search'] })
 owner(travel, 'Check the fares every Monday and tell me if they drop')
 kami(travel, 'I’ll look every Monday at 9:00 and write here only if the price went down.')
 kami(travel, 'Fares to Lisbon went down to €89 return for 12 to 16 March. That is €24 less than last Monday.')
@@ -50,6 +51,10 @@ const loaves = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800
 const post = { id: 'post-1', hash: 'h1', state: 'waiting', text: words, pictures: [{ hash: 'bread', name: 'bread.jpg', alt: 'Two loaves on a wooden table', width: 1200, height: 800 }],
   targets: [['bluesky', 'Bluesky', '@juniper.example', 300], ['x', 'X', '@juniperbakes', 280, short], ['instagram', 'Instagram', '@juniperbakes', 2200], ['linkedin', 'LinkedIn', '', 3000], ['mastodon', 'Mastodon', '@juniper@social.example', 500]].map(([service, network, handle, limit, own]) => ({ connection: service, service, network, name: 'Juniper Bakery', handle, avatar: false, on: true, own: !!own, text: own ?? words, parts: marked(own ?? words), length: (own ?? words).length, limit, pictures: [{ id: 'bread', alt: 'Two loaves on a wooden table', width: 1200, height: 800 }], state: 'waiting' })) }
 chat(postChat).posts = [post]
+owner(mailChat, 'Ask the plumber when he can come. Three sentences are enough.')
+kami(mailChat, 'Sent. He usually answers in the evening.')
+owner(mailChat, 'What can you do better?')
+kami(mailChat, 'You shortened my messages to tradespeople twice this week. I have put it on a card.')
 owner(ruleChat, 'Bob can fully control accounting')
 kami(ruleChat, 'I have put it on a card. It holds once you confirm it.')
 owner(agentChat, 'Compare three suppliers for oat flour, and make me a small app to track orders')
@@ -71,10 +76,11 @@ const draw=()=>{count.textContent=habits.filter(h=>h[2]).length+' of '+habits.le
 // ---------- the account
 const topic = (slug, title, sessionId, unread = 0) => ({ slug, title, sessionId, path: 'topics/' + slug + '/topic.md', archived: false, unread })
 const topics = [topic('development', 'Development', development), topic('personal', 'Personal', personal), topic('travel', 'Travel', travel, 1), topic('work', 'Work', work)]
-const sessions = [[hotels, 'Hotels near the river', 'travel'], [trains, 'Night trains', 'travel'], [gift, 'A gift for Tom'], [draftChat, 'Message to Anna'], [postChat, 'Bread class'], [habitsChat, 'Habits today'], [agentChat, 'Flour suppliers'], [budgetChat, 'Trip budget', 'travel', uuid(21)], [ruleChat, 'Accounting']]
+const sessions = [[hotels, 'Hotels near the river', 'travel'], [trains, 'Night trains', 'travel'], [gift, 'A gift for Tom'], [draftChat, 'Message to Anna'], [postChat, 'Bread class'], [habitsChat, 'Habits today'], [agentChat, 'Flour suppliers'], [budgetChat, 'Trip budget', 'travel', uuid(21)], [ruleChat, 'Accounting'], [mailChat, 'Plumber']]
   .map(([sessionId, title, topic, app], i) => ({ sessionId, title, createdAt: iso(now - i * 3_600_000), ...(topic && { topic }), ...(app && { app }) }))
 const app = (n, title, type, more) => ({ id: uuid(n), title, type, projectPath: 'apps/' + n, published: true, pinned: false, updatedAt: iso(now - n * 3_600_000), build: 'b1', undo: 'b0', ...more })
 const apps = [app(21, 'Trip budget', 'travel', { pinned: true, topic: 'travel', tile: '€420 left' }), app(22, 'Habits', 'health', { pinned: true, tile: '3 due today' }), app(23, 'Oven schedule', 'work', { topic: 'work' }), app(24, 'Household spending', 'finance'), app(25, 'Reading list', 'reading'), app(26, 'Chess with Dad', 'game'), app(26, 'Posts', 'other', { id: postsApp, presentation: { name: 'Posts', shows: ['post'], widget: { height: 380 } } })]
+const events = [{ id: 'e1', title: 'Call with the florist', starts: '2026-12-28T10:30:00Z', ends: '2026-12-28T11:00:00Z' }, { id: 'e2', title: 'Flour delivery', starts: '2026-12-28T12:00:00Z', ends: '2026-12-28T12:30:00Z' }, { id: 'e3', title: 'Dinner at Tom’s', starts: '2026-12-28T19:30:00Z', ends: '2026-12-28T22:00:00Z' }]
 const goal = (id, title, more) => ({ id, title, category: 'other', done: false, createdAt: now, updatedAt: now, ...more })
 const board = {
   goals: [goal('g1', 'Speak Portuguese well enough to order dinner', { topic: 'travel', progress: 'Lesson 12 of 40', due: '2027-03-12' }), goal('g2', 'Run 10 km without stopping', { topic: 'personal', progress: '6.5 km last Sunday', due: '2027-05-01' }), goal('g3', 'Move the shop to one supplier for flour', { topic: 'work', progress: 'Two quotes in, one still open' })],
@@ -94,11 +100,15 @@ const notes = [note('me/core.md', 'About you', 'Maya, runs a bakery in Bristol.'
   note('people/tom.md', 'Tom', 'Partner. Vegetarian, loves trains.'), note('commitments/priya.md', 'Call with Priya', 'Tuesday, moved to 15:00.', 'Moved from 10:00 to 15:00 because of the dentist.', { starts: '2026-12-29' })]
 const documents = [['Lisbon plan.md', 'Four days, with trams and restaurants', travel, 'Travel'], ['Flour suppliers.xlsx', 'Three quotes, side by side', agentChat, 'Flour suppliers'], ['Spring menu.docx', 'Draft for the printer', work, 'Work'], ['Opening talk.pptx', 'Eight slides for the market fair', work, 'Work']]
   .map(([name, description, chat, chatTitle], i) => ({ id: 'd' + i, name, description, chat, chatTitle, path: '/root/harness/' + name, size: 2400, updatedAt: now - i * 7_200_000 }))
+const plan = '# Lisbon, 12 to 16 March\n\nFour days with Tom. We stay with Anna, near the river.\n\n## Thursday\n\n- Land at noon, and take the metro to Alameda\n- Lunch at the market\n- Tram 28 before the crowds, up to Graça\n\n## Friday\n\n- The tile museum in the morning\n- Bread class with Anna at 15:00\n- Dinner in Alfama. Nothing with nuts, because of Anna.\n\n## Saturday\n\n- Train to Sintra at 9:10\n- Back by six\n\n## Still open\n\n- [ ] Night train or flight home\n- [x] Ask Priya to look after the oven\n'
 const locations = [{ id: 'drive', name: 'Google Drive', account: 'maya@example.com' }]
 const agentAccount = (id, cli, name, plan, used, week) => ({ account: { id, cli, name, enabled: true, source: 'signed-in', createdAt: iso(now), login: { name: 'maya@example.com', plan } }, signedIn: true, models: [], quota: { known: true, plan, blocked: false, windows: [{ name: '5 hours', usedPercent: used, resetsAt: iso(now + 9_000_000) }, { name: 'Weekly', usedPercent: week, resetsAt: iso(now + 3 * day) }] } })
 const agents = { bootId: 'b', revision: 1, clis: [['codex', 'Codex'], ['claude', 'Claude Code'], ['agy', 'Antigravity'], ['opencode', 'OpenCode']].map(([id, name]) => ({ id, name, installing: false, channels: id !== 'agy', version: '2.1.0' })), accounts: [agentAccount('claude-1', 'claude', 'Claude Code', 'Pro', 32, 41), agentAccount('codex-1', 'codex', 'Codex', 'Plus', 12, 18)] }
 const task = (id, job, description, step, cli, name) => ({ task: { id, job, description, parent: agentChat, workspace: '/w', createdAt: iso(now) }, agent: { cli, name, model: '', effort: '', account: cli + '-1' }, state: 'running', step, since: iso(now) })
 const running = [task('t1', 'Researcher', 'Compare three suppliers for oat flour', 'webSearch: https://www.oatmill.example/prices', 'claude', 'Claude Code'), task('t2', 'App builder', 'An app to track orders', 'shell: npm test', 'codex', 'Codex')]
+// Only in its own pictures, so that the others do not count it under the bell.
+const lesson = { id: 'lesson-1', hash: 'h', chat: mailChat, kind: 'memory.lesson', state: 'waiting', title: 'Short messages to tradespeople', reason: 'You shortened two of them this week. I can write them short from the start.',
+  lesson: { kind: 'rule', text: 'Messages to tradespeople have at most three sentences: what is needed, where, and when.\n\nWhy: they read them on the phone, between two jobs.\nHow to apply: only to tradespeople, not to customers or suppliers.', said: [{ text: 'Way too long for the electrician, he only needs the address and the day', chat: 'Kitchen lights', at: now - 3 * day }, { text: 'Three sentences are enough', chat: 'Plumber', at: now }] } }
 const approvals = [{ id: 'rule-1', hash: 'h', chat: ruleChat, kind: 'channel.rule', state: 'waiting', title: 'Bob can fully control accounting', detail: 'Bob is Bob Hughes on Slack.\n\nCan ask for changes in Stripe (Juniper Bakery), and approve what cannot be undone there.\n\nYou hear what Bob approved.' },
   { id: 'pay-1', hash: 'h', chat: work, kind: 'agent.command', state: 'waiting', title: 'Pay the flour invoice, €312.40' }]
 const parts = [['mail', 'Gmail'], ['calendar', 'Calendar'], ['drive', 'Drive']].map(([id, name]) => ({ id, name, allowed: true, chosen: true, changes: true }))
@@ -116,6 +126,7 @@ const did = [
   ...[21, 22, 23, 24].map(back => ({ id: 'change:c' + back, kind: 'change', at: now - back * 60_000, title: back % 2 ? 'Add the label “Invoices”' : 'Archive a message', state: 'done', ...mailbox })),
   { id: 'task:t8', kind: 'task', at: now - 48 * 60_000, title: 'Add a total for each day to Trip budget', text: 'The app has one section per day, with its own total.', state: 'done', task: 't8', job: 'App builder', app: uuid(21), chat: budgetChat, chatTitle: 'Trip budget' },
   { id: 'scheduled:s1', kind: 'scheduled', at: now - 70 * 60_000, title: 'Morning briefing', text: 'Two meetings overlap on Tuesday, and the flour arrives at noon.', state: 'done', chat: main, chatTitle: 'Kami' },
+  { id: 'approval:a3', kind: 'approval', at: now - 14 * 3_600_000, title: 'Write recipes in grams', text: 'You converted the cups three times.', state: 'done', chat: personal, chatTitle: 'Personal', lesson: 'l1', detail: 'Write recipes in grams.' },
   { id: 'approval:a2', kind: 'approval', at: now - 15 * 3_600_000, title: 'Delete 40 old newsletters', state: 'refused', ...mailbox },
   { id: 'site:w1', kind: 'site', at: now - 17 * 3_600_000, title: 'trains.example', state: 'done', chat: travel, chatTitle: 'Travel' },
 ]
@@ -141,7 +152,7 @@ async function readPostsPage() {
   postsPage = (await part('index.html')).replace('<head>', () => '<head>' + script(runtime)).replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + style + '</style>').replace(/<script type="module"[^>]*><\/script>/, () => script(code, ' type="module"'))
 }
 
-let introduced = true
+let introduced = true, learning = false
 function answer(method, url) {
   const at = url.pathname, id = Object.keys(chats).find(id => at.startsWith('/v1/sessions/' + id + '/'))
   if (at === '/v1/session') return { userId: 'maya', appAccess: 'x' }
@@ -153,7 +164,7 @@ function answer(method, url) {
   if (at === '/v1/board') return board
   if (at === '/v1/board/settings') return { look: '', name: '', shifts: true, introduced, personality: '' }
   if (at === '/v1/board/reminder') return { due: false }
-  if (at === '/v1/waiting') return { approvals, signIns: [], questions: [] }
+  if (at === '/v1/waiting') return { approvals: learning ? [lesson] : approvals, signIns: [], questions: [] }
   if (at === '/v1/host/schedules') return { tasks }
   if (at === '/v1/memory') return { notes: notes.map(note => ({ ...note, changedAt: now - 3_600_000 })) }
   if (at === '/v1/activity') return { entries: did }
@@ -162,6 +173,7 @@ function answer(method, url) {
   if (at === '/v1/self') return self
   if (at === '/v1/memory/notes') return notes.find(note => note.path === url.searchParams.get('path')) ?? [404, {}]
   if (at === '/v1/memory/feedback') return { feedback: [] }
+  if (at === '/v1/documents/d0/text') return url.searchParams.get('known') === '1' ? { version: '1' } : { version: '1', text: plan }
   if (at === '/v1/documents') return { documents, locations }
   if (at === '/v1/apps') return apps
   if (at === '/v1/apps/' + postsApp + '/view') return { app: apps.find(row => row.id === postsApp), html: postsPage, presentation: { name: 'Posts', shows: ['post'], widget: { height: 380 } } }
@@ -173,6 +185,7 @@ function answer(method, url) {
   if (at === '/v1/agents/tasks') return { bootId: 'b', revision: 1, tasks: running }
   if (at === '/v1/agents/tasks/t1') return { bootId: 'b', revision: 1, ...running[0], found: 24, steps: ['WebSearch: oat flour wholesale Lisbon', 'WebSearch: oat flour supplier reviews', 'WebFetch: https://www.google.com/maps/place/mill', 'WebFetch: https://www.grainhouse.example/oats', running[0].step] }
   if (at === '/v1/connectors') return connectors
+  if (at === '/v1/connectors/calendar') return { entries: events }
   if (at === '/v1/channels') return channels
   if (at === '/v1/settings/plugins') return plugins
   if (at === '/v1/settings/account') return { kind: 'business' }
@@ -225,7 +238,7 @@ const openKami = async (page, small) => {
 const shots = {
   chat: { at: '/chat/' + main, before: (page, small) => small || openChats(page) },
   topic: { at: '/chat/' + travel, before: page => button(page, /Topic: Travel/).click() },
-  draft: { at: '/chat/' + draftChat }, post: { at: '/chat/' + postChat, before: page => page.locator('.post-previews:not(.post-previews-waiting)').waitFor() }, 'app-in-chat': { at: '/chat/' + habitsChat, before: page => page.locator('.app-widget iframe').contentFrame().getByText('2 of 5').waitFor() }, rule: { at: '/chat/' + ruleChat }, agents: { at: '/chat/' + agentChat, before: page => page.locator('.agent-line-main').first().click() },
+  draft: { at: '/chat/' + draftChat }, post: { at: '/chat/' + postChat, before: page => page.locator('.post-previews:not(.post-previews-waiting)').waitFor() }, 'app-in-chat': { at: '/chat/' + habitsChat, before: page => page.locator('.app-widget iframe').contentFrame().getByText('2 of 5').waitFor() }, rule: { at: '/chat/' + ruleChat }, lesson: { at: '/chat/' + mailChat, learn: true }, agents: { at: '/chat/' + agentChat, before: page => page.locator('.agent-line-main').first().click() },
   bell: { at: '/chat/' + main, before: page => button(page, /Waiting for you/).click() },
   today: { at: '/feed' }, plans: { at: '/goals' }, tasks: { at: '/tasks' }, documents: { at: '/documents' }, apps: { at: '/apps' },
   memory: { at: '/memory', before: page => button(page, /Lisbon trip/).click() },
@@ -242,13 +255,14 @@ const shots = {
   await fs.mkdir(out, { recursive: true }); await readPostsPage()
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   const origin = 'http://127.0.0.1:' + server.address().port
+  if (process.env.MANUAL_SERVE) return console.log(origin) // Only the invented account, to look around in.
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) }), problems = []
   try {
     // One after the other, because a newcomer sees another start page.
     const all = Object.entries(shots).flatMap(([name, shot]) => shot.phone ? [[name, shot]] : [[name, shot], [name + '-phone', { ...shot, phone: true }]])
-    for (const [name, { at, before, phone, fresh }] of all) {
+    for (const [name, { at, before, phone, fresh, learn }] of all) {
       if (only && only !== name) continue
-      introduced = !fresh
+      introduced = !fresh; learning = !!learn
       const context = await browser.newContext({ locale: 'en-GB', timezoneId: 'Europe/London', viewport: phone ? { width: 390, height: 780 } : { width: 1200, height: 760 }, deviceScaleFactor: 2, hasTouch: !!phone, reducedMotion: 'reduce' })
       await context.addInitScript(() => { if (window === top) localStorage.setItem('kami.web-account', JSON.stringify({ userId: 'maya', appAccess: 'x' })) })
       await context.route(url => url.origin !== origin, route => route.abort())
