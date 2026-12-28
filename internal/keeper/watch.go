@@ -136,17 +136,17 @@ func (s *Service) look(ctx context.Context, key, account, role, id string) error
 	if a.Waiting != nil {
 		return s.Back(ctx, account, broken)
 	}
-	target, safe := s.next(a)
+	target, safe := s.fallback(a)
 	if a.Running == Factory && h.safe {
 		h.given = true
 		return s.store.ChangeAccount(account, func(_ *State, a *Account) error { a.tell("failed", Factory, broken, s.now()); return nil })
 	}
 	h.safe = safe
-	return s.fall(ctx, account, target, broken, safe)
+	return s.Choose(ctx, account, target, broken, safe)
 }
 
-// next is the version to try when the one that runs does not work any more.
-func (s *Service) next(a *Account) (id string, safe bool) {
+// fallback is the version to try when the one that runs does not work any more.
+func (s *Service) fallback(a *Account) (id string, safe bool) {
 	for _, id := range []string{a.Kept, a.Earlier} {
 		if _, known := a.version(id); known && id != a.Running && id != Factory {
 			return id, false

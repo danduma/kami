@@ -36,7 +36,9 @@ type Status struct {
 	// Revision is the commit of the release, and empty if its image does not name one.
 	Revision string `json:"revision,omitempty"`
 	// Shared says whether this account may change the Controller too.
-	Shared   bool      `json:"shared"`
+	Shared bool `json:"shared"`
+	// Code opens the recovery page, for the owner of the installation.
+	Code     string    `json:"code,omitempty"`
 	Versions []Release `json:"versions"`
 	Waiting  *Waiting  `json:"waiting,omitempty"`
 	Phase    string    `json:"phase,omitempty"` // of a switch under way

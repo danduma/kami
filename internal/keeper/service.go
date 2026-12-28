@@ -49,6 +49,19 @@ func Open(ctx context.Context, doors, hostImage string) (*Service, error) {
 		return nil, err
 	}
 	s := &Service{Keeper: &Keeper{store: store, place: at, now: clock.Now}, at: at, open: map[string]*http.Server{}, health: map[string]*health{}}
+	if err := store.Change(func(state *State) error {
+		if state.Code == "" {
+			state.Code = rand.Text()[:12]
+		}
+		for _, account := range state.Accounts {
+			if account != nil && account.Step != nil { // The computer may have room again.
+				account.Step.Tries = 0
+			}
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
 	return s, s.release(ctx, hostImage)
 }
 
@@ -108,6 +121,13 @@ func (s *Service) Run(ctx context.Context) error {
 			_ = door.Close()
 		}
 	}()
+	page := &http.Server{Addr: PageAddress, Handler: s.page(), ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		if err := page.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+			slog.Error("recovery page", "error", err)
+		}
+	}()
+	defer page.Close()
 	last := ""
 	for {
 		problem := ""
@@ -216,6 +236,7 @@ func (s *Service) door(account string) http.Handler {
 // operator is for the commands in this container. They wait for the outcome.
 func (s *Service) operator() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /code", func(w http.ResponseWriter, _ *http.Request) { answer(w, http.StatusOK, s.store.Read().Code) })
 	mux.HandleFunc("GET /{account}/status", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, http.StatusOK, s.Status(r.PathValue("account")))
 	})
@@ -249,6 +270,14 @@ func (s *Service) operator() http.Handler {
 		case "keep":
 			if choice, ok := read(w, r); ok {
 				done(w, s.Keep(account, choice.Version))
+			}
+		case "choose":
+			if choice, ok := read(w, r); ok {
+				done(w, s.Choose(ctx, account, choice.Version, "you chose it", choice.Version == Factory))
+			}
+		case "restore":
+			if choice, ok := read(w, r); ok { // of a copy
+				done(w, s.Restore(ctx, account, choice.Version))
 			}
 		case "back":
 			done(w, s.Back(ctx, account, "you chose to go back"))
@@ -318,6 +347,9 @@ func (s State) shared(account string) bool {
 func (s *Service) Status(account string) protocol.Status {
 	state := s.store.Read()
 	out := protocol.Status{Protocol: protocol.Version, Running: Factory, Kept: Factory, Revision: state.Release.Revision, Shared: state.shared(account), Versions: []protocol.Release{}, Events: []protocol.Event{}}
+	if out.Shared { // The page shows every account.
+		out.Code = state.Code
+	}
 	a := state.Accounts[account]
 	if a == nil {
 		return out

@@ -29,6 +29,8 @@ type Version struct {
 	Made       time.Time `json:"made"`
 	// Copy is the data from before this version first ran, which an older one can read.
 	Copy string `json:"copy,omitempty"`
+	// Before is the version that ran until then.
+	Before string `json:"before,omitempty"`
 }
 
 // The phases of a step. Each is saved before its work begins.
@@ -54,7 +56,15 @@ type Step struct {
 	Reason string `json:"reason,omitempty"`
 	// Safe starts the Host without the plugins that the owner added.
 	Safe bool `json:"safe,omitempty"`
+	// Restore is set when the owner chose older data, and not another version.
+	Restore bool `json:"restore,omitempty"`
+	// Tries counts how often its end failed. After triesAllowed it waits for the owner.
+	Tries int `json:"tries,omitempty"`
 }
+
+const triesAllowed = 3
+
+func (s *Step) stuck() bool { return s != nil && s.Tries >= triesAllowed }
 
 // Waiting is an installed version that the owner has not yet said to keep.
 type Waiting struct {
@@ -95,9 +105,24 @@ func (a *Account) version(id string) (Version, bool) {
 	return a.Versions[index], true
 }
 
+// copyFor finds the data that a version can read when it follows another one: that from
+// before the version after it first ran.
+func (a *Account) copyFor(from, to string) string {
+	found, seen := "", []string{}
+	for id := from; id != to && !slices.Contains(seen, id); {
+		version, known := a.version(id)
+		if !known || version.Copy == "" {
+			break
+		}
+		seen, found = append(seen, id), version.Copy
+		id = version.Before
+	}
+	return found
+}
+
 // copies are those that a way back needs.
 func (a *Account) copies() []string {
-	names := []string{a.Newer}
+	names := []string{a.Newer, a.copyFor(a.Running, Factory)}
 	for _, id := range []string{a.Running, a.Kept, a.Earlier} {
 		version, _ := a.version(id)
 		names = append(names, version.Copy)
@@ -124,7 +149,9 @@ type State struct {
 	ControllerName string `json:"controllerName,omitempty"`
 	// Owner is the account that may change the Controller, which serves all accounts. With
 	// only one account it is that one, and Owner can be empty.
-	Owner    string              `json:"owner,omitempty"`
+	Owner string `json:"owner,omitempty"`
+	// Code opens the recovery page. Programs in a Host can reach the page too.
+	Code     string              `json:"code,omitempty"`
 	Accounts map[string]*Account `json:"accounts"`
 }
 

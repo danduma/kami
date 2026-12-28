@@ -1,0 +1,72 @@
+{{$w := .Words}}<!doctype html>
+<html lang="{{.Language}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{{if .Busy}}<meta http-equiv="refresh" content="4">{{end}}
+<title>{{index $w "title"}}</title>
+<style>
+:root { color-scheme: light dark; --back: #f6f5f2; --card: #fff; --text: #1f1e1c; --soft: #6b6862; --line: #dedbd4; --warn: #9a3412 }
+@media (prefers-color-scheme: dark) { :root { --back: #191817; --card: #242321; --text: #eceae5; --soft: #a5a19a; --line: #3a3835; --warn: #fdba74 } }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--back); color: var(--text); font: 16px/1.5 system-ui, sans-serif }
+main { max-width: 36rem; margin: 0 auto; padding: 2rem 1rem 4rem }
+h1 { font-size: 1.4rem; margin: 0 0 .25rem }
+h2 { font-size: 1.05rem; margin: 0 0 .25rem }
+p { margin: 0 0 .75rem }
+.soft { color: var(--soft); font-size: .93rem }
+.warn { color: var(--warn) }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem; margin-top: 1rem }
+form { margin: 0 }
+.row { border-top: 1px solid var(--line); padding: .9rem 0 0; margin-top: .9rem }
+.row p { margin-bottom: .5rem }
+button, input { font: inherit; border-radius: 10px; min-height: 44px; padding: .5rem 1rem; border: 1px solid var(--line); color: inherit; background: transparent }
+button { cursor: pointer; font-weight: 600 }
+button.main { background: var(--text); color: var(--card); border-color: var(--text) }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #3b82f6; outline-offset: 2px }
+input { width: 100%; margin: .4rem 0 .75rem; letter-spacing: .08em }
+summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: space-between; font-weight: 600; list-style: none }
+summary::-webkit-details-marker { display: none }
+summary::after { content: ""; width: .5rem; height: .5rem; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); margin: 0 .4rem }
+details[open] summary::after { transform: rotate(-135deg) }
+code { overflow-wrap: anywhere; font-size: .88rem }
+</style>
+</head>
+<body><main>
+<h1>{{index $w "title"}}</h1>
+{{if not .Open}}
+<p class="soft">{{index $w "intro"}}</p>
+<section><form method="post" action="/open">
+<label for="code">{{index $w "code"}}</label>
+<input id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" required autofocus>
+{{if .Wrong}}<p class="warn" role="alert">{{index $w "wrong"}}</p>{{end}}
+<button class="main">{{index $w "open"}}</button>
+</form></section>
+<p class="soft" style="margin-top:1rem">{{index $w "where"}}<br><code>docker compose exec keeper keeper code</code></p>
+{{else}}
+{{if .Problem}}<p class="warn" role="alert">{{.Problem}}</p>{{end}}
+{{if not .Accounts}}<p class="soft">{{index $w "nobody"}}</p>{{end}}
+{{range .Accounts}}{{$account := .Name}}
+<section>
+<h2>{{.Name}}</h2>
+<p>{{index $w "running"}} <strong>{{if .Factory}}{{index $w "factoryName"}}{{else}}{{.Running}}{{end}}</strong></p>
+{{if .Stuck}}<p class="warn">{{index $w "stuck"}}</p>{{else if .Phase}}<p role="status">{{index $w .Phase}}</p>{{end}}
+{{if .Reason}}<p class="soft">{{index $w "reason"}} {{.Reason}}</p>{{end}}
+{{if or .Stuck (not .Phase)}}
+{{if .Waiting}}<div class="row"><p>{{printf (index $w "waiting") .Minutes}}</p>
+<form method="post" action="/do"><input type="hidden" name="account" value="{{$account}}"><input type="hidden" name="name" value="{{.Waiting}}"><button class="main" name="action" value="keep">{{index $w "keep"}}</button></form></div>{{end}}
+{{if .Last}}<div class="row"><p>{{index $w "lastText"}}</p>
+<form method="post" action="/do"><input type="hidden" name="account" value="{{$account}}"><input type="hidden" name="name" value="{{.Last}}"><button name="action" value="last">{{index $w "last"}}: {{or .LastName (index $w "factoryName")}}</button></form></div>{{end}}
+<div class="row"><p>{{index $w "factoryText"}}</p>
+<form method="post" action="/do"><input type="hidden" name="account" value="{{$account}}"><button name="action" value="factory">{{index $w "factory"}}</button></form></div>
+{{if and .Copies (not .Waiting)}}<details class="row"><summary>{{index $w "restore"}}</summary>
+<p>{{index $w "restoreText"}}</p>
+{{range .Copies}}<form method="post" action="/do" class="row"><input type="hidden" name="account" value="{{$account}}"><input type="hidden" name="name" value="{{.Name}}">
+<p>{{.When}}, {{.Size}}{{if .Newer}}<br><span class="soft">{{index $w "newer"}}</span>{{end}}</p>
+<button name="action" value="restore">{{index $w "restoreThis"}}</button></form>{{end}}
+</details>{{end}}
+{{end}}
+</section>
+{{end}}
+{{end}}
+</main></body></html>

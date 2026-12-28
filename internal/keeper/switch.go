@@ -129,7 +129,7 @@ func (k *Keeper) forward(ctx context.Context, account string, to Version, step *
 		a.Running, a.Step = to.ID, nil
 		for index := range a.Versions {
 			if a.Versions[index].ID == to.ID {
-				a.Versions[index].Copy = name
+				a.Versions[index].Copy, a.Versions[index].Before = name, step.From
 			}
 		}
 		a.Waiting = &Waiting{Before: step.From, Until: k.now().Add(keepTime), Copy: name}
@@ -216,7 +216,7 @@ func (k *Keeper) undo(ctx context.Context, account, reason string) error {
 			return fmt.Errorf("put the older data back: %w", err)
 		}
 		if err := k.start(ctx, account, before, recipes); err != nil {
-			if step.From == step.To && step.Copy != step.Newer {
+			if step.Restore && step.Copy != step.Newer {
 				// The owner chose this older data and it does not work. Theirs comes back.
 				step.Copy, step.Reason = step.Newer, "the older data does not work with this version"
 				if saved := k.step(account, step); saved != nil {
@@ -232,7 +232,7 @@ func (k *Keeper) undo(ctx context.Context, account, reason string) error {
 		if step.Newer != "" && step.Newer != step.Copy {
 			a.Newer = step.Newer
 		}
-		if step.From == step.To {
+		if step.Restore {
 			kind := "replaced"
 			if step.Newer == "" || step.Newer == step.Copy {
 				kind = "not-replaced"
@@ -260,35 +260,35 @@ func (k *Keeper) undo(ctx context.Context, account, reason string) error {
 func (k *Keeper) Restore(ctx context.Context, account, name string) error {
 	k.turn.Lock()
 	defer k.turn.Unlock()
-	state := k.store.Read()
-	a := state.Accounts[account]
+	a := k.store.Read().Accounts[account]
 	if a == nil {
 		return errUnknown
 	}
-	if a.Step != nil || a.Waiting != nil {
+	if a.Waiting != nil {
 		return errBusy
 	}
-	running, _ := a.version(a.Running)
-	running = state.resolve(running)
-	recipes, err := k.place.recipes(ctx, account, running, running)
+	step, err := k.next(ctx, account, a.Running)
 	if err != nil {
 		return err
 	}
 	if err := errors.Join(k.place.tidy(account, append(a.copies(), name)), k.place.room(ctx, account)); err != nil {
 		return err
 	}
-	step := &Step{From: running.ID, To: running.ID, Phase: phaseStopping, Started: k.now(), Recipes: recipes}
+	step.Restore, step.Reason = true, "you chose to restore older data"
+	if step.Phase != phaseRestoring {
+		step.Phase, step.Copy = phaseStopping, ""
+	}
 	if err := k.step(account, step); err != nil {
 		return err
 	}
 	err = errors.Join(k.place.hold(account), k.place.stop(ctx, step.Recipes))
-	if err == nil {
+	if err == nil && step.Newer == "" { // Otherwise the data here is not whole.
 		step.Newer, err = k.save(ctx, account, step.Recipes)
 	}
 	if err != nil {
 		return errors.Join(err, k.undo(context.WithoutCancel(ctx), account, "the data of now could not be copied"))
 	}
-	step.Copy, step.Phase, step.Reason = name, phaseRestoring, "you chose to restore older data"
+	step.Copy, step.Phase = name, phaseRestoring
 	if err := k.step(account, step); err != nil {
 		return err
 	}
@@ -341,33 +341,62 @@ func (k *Keeper) back(ctx context.Context, account, reason string) error {
 	return k.undo(ctx, account, reason)
 }
 
-// fall leaves a version that stopped working for one that did work. Unlike Back, it is for
-// versions that were kept long ago.
-func (k *Keeper) fall(ctx context.Context, account, to, reason string, safe bool) error {
+// Choose goes to a version that was there before, on the data of now if it can read that.
+// Unlike Back, it does not need one that waits for Keep, and unlike Install, the version
+// needs no Keep. It also ends a step that could not be ended.
+func (k *Keeper) Choose(ctx context.Context, account, to, reason string, safe bool) error {
 	k.turn.Lock()
 	defer k.turn.Unlock()
-	state := k.store.Read()
-	a := state.Accounts[account]
-	if a == nil || a.Step != nil {
-		return errBusy
-	}
-	from, _ := a.version(a.Running)
-	target, known := a.version(to)
-	if !known {
-		return errUnknown
-	}
-	recipes, err := k.place.recipes(ctx, account, state.resolve(from), state.resolve(target))
+	step, err := k.next(ctx, account, to)
 	if err != nil {
 		return err
 	}
-	if err := k.step(account, &Step{From: target.ID, To: from.ID, Phase: phaseReturning, Started: k.now(), Recipes: recipes, Copy: from.Copy, Reason: reason, Safe: safe}); err != nil {
+	step.Reason, step.Safe = reason, safe
+	if err := k.step(account, step); err != nil {
 		return err
 	}
-	return k.undo(ctx, account, reason)
+	return k.undo(context.WithoutCancel(ctx), account, reason)
+}
+
+// next is a step that ends with the given version. One that is stuck is changed, because it
+// knows the containers, which may be gone, and whether the data is whole.
+func (k *Keeper) next(ctx context.Context, account, to string) (*Step, error) {
+	state := k.store.Read()
+	a := state.Accounts[account]
+	if a == nil {
+		return nil, errUnknown
+	}
+	target, known := a.version(to)
+	if !known {
+		return nil, errUnknown
+	}
+	if a.Step.stuck() {
+		step := *a.Step
+		step.From, step.Tries, step.Restore = to, 0, false
+		if older := a.copyFor(step.To, to); older != "" {
+			step.Copy = older
+		}
+		return &step, nil
+	}
+	if a.Step != nil {
+		return nil, errBusy
+	}
+	from, _ := a.version(a.Running)
+	recipes, err := k.place.recipes(ctx, account, state.resolve(from), state.resolve(target))
+	if err != nil {
+		return nil, err
+	}
+	return &Step{From: target.ID, To: from.ID, Phase: phaseReturning, Started: k.now(), Recipes: recipes, Copy: a.copyFor(from.ID, target.ID), Safe: isSafe(recipes)}, nil
 }
 
 // safeStart is the variable that tells a Host to leave out what the owner added.
 const safeStart = "KAMI_SAFE_START=1"
+
+func isSafe(recipes []Recipe) bool {
+	return slices.ContainsFunc(recipes, func(r Recipe) bool {
+		return r.Role == roleHost && slices.ContainsFunc(list(r.Create["Env"]), func(entry any) bool { return entry == safeStart })
+	})
+}
 
 func setSafe(recipes []Recipe, on bool) {
 	for _, recipe := range recipes {
@@ -396,8 +425,11 @@ func (k *Keeper) Check(ctx context.Context) error {
 	for _, name := range names {
 		a := state.Accounts[name]
 		switch {
+		case a.Step.stuck(): // The owner can choose what to try.
 		case a.Step != nil:
-			problems = append(problems, k.undo(ctx, name, orElse(a.Step.Reason, "the computer or the recovery service stopped in the middle")))
+			if err := k.undo(ctx, name, orElse(a.Step.Reason, "the computer or the recovery service stopped in the middle")); err != nil {
+				problems = append(problems, err, k.failed(name, err))
+			}
 		case a.Waiting != nil && !k.now().Before(a.Waiting.Until):
 			problems = append(problems, k.back(ctx, name, "nobody pressed Keep"))
 		default: // It can have stopped after the last step was saved.
@@ -405,6 +437,19 @@ func (k *Keeper) Check(ctx context.Context) error {
 		}
 	}
 	return errors.Join(problems...)
+}
+
+// failed counts what happened to a step that Check could not end.
+func (k *Keeper) failed(account string, cause error) error {
+	return k.store.ChangeAccount(account, func(_ *State, a *Account) error {
+		if a.Step == nil {
+			return nil // It was ended, and the error is about something else.
+		}
+		if a.Step.Tries++; a.Step.stuck() {
+			a.tell("failed", a.Step.From, cause.Error(), k.now())
+		}
+		return nil
+	})
 }
 
 func orElse(text, other string) string {

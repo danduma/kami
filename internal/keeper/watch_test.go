@@ -1,6 +1,7 @@
 package keeper
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -44,12 +45,12 @@ func TestAKeptVersionThatBreaksGivesWayToTheOneBefore(t *testing.T) {
 	}
 	s := &Service{Keeper: k}
 	a := f.settled("converting", 7)
-	to, safe := s.next(a)
+	to, safe := s.fallback(a)
 	if to != "good" || safe {
 		t.Fatal(to, safe)
 	}
 	f.notes = 12
-	if err := k.fall(t.Context(), "alice", to, "it ended", safe); err != nil {
+	if err := k.Choose(t.Context(), "alice", to, "it ended", safe); err != nil {
 		t.Fatal(err)
 	}
 	// The data could not be read by the version before, so the copy from then came back, and
@@ -57,11 +58,52 @@ func TestAKeptVersionThatBreaksGivesWayToTheOneBefore(t *testing.T) {
 	if a = f.settled("good", 7); a.Kept != "good" || f.copies["copy-2"][1] != 12 {
 		t.Fatalf("%+v %v", a, f.copies)
 	}
-	if to, safe = s.next(a); to != Factory || !safe {
+	if to, safe = s.fallback(a); to != Factory || !safe {
 		t.Fatal(to, safe)
 	}
-	if err := k.fall(t.Context(), "alice", to, "it ended", safe); err != nil {
+	if err := k.Choose(t.Context(), "alice", to, "it ended", safe); err != nil {
 		t.Fatal(err)
 	}
 	f.settled(Factory, 7)
+}
+
+func TestAStepThatCannotEndWaitsForTheOwner(t *testing.T) {
+	f := newFixture(t)
+	k := f.keeper()
+	for _, version := range []string{"good", "converting"} {
+		if err := errors.Join(k.Install(t.Context(), "alice", version), k.Keep("alice", version)); err != nil {
+			t.Fatal(err)
+		}
+		f.notes++
+	}
+	a := k.store.Read().Accounts["alice"]
+	if a.copyFor("converting", "good") != "copy-1" || a.copyFor("converting", Factory) != "copy-0" || a.copyFor("good", "converting") != "copy-0" {
+		t.Fatalf("%+v", a.Versions)
+	}
+	// Nothing starts any more, whatever the version and the data.
+	for _, image := range []string{"release", "good"} {
+		f.broken[image] = true
+	}
+	if err := k.Choose(t.Context(), "alice", "good", "it ended", false); err == nil {
+		t.Fatal("no error")
+	}
+	for range triesAllowed + 2 {
+		_ = k.Check(t.Context())
+	}
+	a = k.store.Read().Accounts["alice"]
+	if !a.Step.stuck() || a.Step.Tries != triesAllowed || a.Events[len(a.Events)-1].Kind != "failed" {
+		t.Fatalf("%+v %+v", a.Step, a.Events)
+	}
+	tried := f.actions
+	if err := k.Check(t.Context()); err != nil || f.actions != tried {
+		t.Fatal("it goes on trying", err)
+	}
+	// The owner tries the factory version, which works again.
+	delete(f.broken, "release")
+	if err := k.Choose(t.Context(), "alice", Factory, "you chose it", true); err != nil {
+		t.Fatal(err)
+	}
+	if a = f.settled(Factory, 7); f.copies[a.Newer] != [2]int{2, 9} {
+		t.Fatalf("the newest data is gone: %+v %v", a, f.copies)
+	}
 }

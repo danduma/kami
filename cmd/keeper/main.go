@@ -3,6 +3,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -28,6 +29,9 @@ const usage = `usage:
   keeper install --user NAME --version ID
   keeper keep    --user NAME --version ID
   keeper back    --user NAME           return from a version that nobody kept yet
+  keeper choose  --user NAME --version ID   go to a version that was there before
+  keeper restore --user NAME --copy NAME    put an older copy in the place of the data
+  keeper code                          the code for the recovery page
   keeper add     --user NAME --version ID [--title TEXT] [--host IMAGE] [--controller IMAGE]`
 
 func main() {
@@ -45,6 +49,7 @@ func run() error {
 	flags := flag.NewFlagSet("keeper "+command, flag.ContinueOnError)
 	user, version, title := flags.String("user", "", "account"), flags.String("version", "", "version"), flags.String("title", "", "what is new in it")
 	host, controller := flags.String("host", "", "Host image"), flags.String("controller", "", "Controller image")
+	older := flags.String("copy", "", "copy of the data")
 	kind, account, name := flags.String("kind", "", ""), flags.String("account", "", ""), flags.String("name", "", "")
 	envFile, configFile := flags.String("env-file", "/config/deployment.env", "deployment environment file"), flags.String("config", "/runtime.yaml", "tuning file")
 	doors := flags.String("doors", "/run/kami-keeper", "folder shared with the Controller")
@@ -66,7 +71,9 @@ func run() error {
 		return service.Run(ctx)
 	case "room", "copy", "load":
 		return keeper.Help(ctx, command, *kind, *account, *name)
-	case "status", "owner", "install", "keep", "back":
+	case "code":
+		return ask(ctx, http.MethodGet, "/code", nil)
+	case "status", "owner", "install", "keep", "back", "choose", "restore":
 		if *user == "" {
 			return errors.New(usage)
 		}
@@ -74,7 +81,7 @@ func run() error {
 		if command == "status" {
 			method = http.MethodGet
 		}
-		return ask(ctx, method, "/"+*user+"/"+command, protocol.Choice{Version: *version})
+		return ask(ctx, method, "/"+*user+"/"+command, protocol.Choice{Version: cmp.Or(*version, *older)})
 	case "add":
 		return ask(ctx, http.MethodPost, "/"+*user+"/versions", keeper.Version{ID: *version, Title: *title, Host: *host, Controller: *controller})
 	}
