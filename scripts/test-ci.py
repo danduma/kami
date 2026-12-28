@@ -99,6 +99,25 @@ class Choosing(unittest.TestCase):
                                 "FAIL\tkami/c [build failed]\n✖ a page opens (12.5ms)\n")
             self.assertEqual(ci.failed_tests(task), ["a page opens", "kami/a TestOne", "kami/c"])
 
+    def test_only_what_a_change_breaks_is_its_fault(self):
+        spec = importlib.util.spec_from_file_location("check_change", Path(__file__).with_name("check-change.py"))
+        change = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(change)
+        def failure(*tests, check="go"):
+            return {"check": check, "name": check + "-1", "tests": list(tests), "text": "why"}
+        first, second = [failure("a One", "a Shaky"), failure(check="formatting")], [failure("a One", "b Shaky"), failure(check="formatting")]
+        both = change.fails_twice(first, second)
+        self.assertEqual([one["tests"] for one in both], [["a One"], ["formatting-1"]])
+        self.assertEqual(change.new_failures([{**one, "name": "x"} for one in both], [failure("a One")])[0]["check"], "formatting")
+        self.assertEqual(change.fails_twice(first, []), [])
+
+    def test_a_summary_says_why(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(ci, "LOGS", Path(folder)):
+            task = ci.Task("go", "go")
+            task.log.write_text("--- FAIL: TestOne (0.00s)\n    one_test.go:12: the reason\nharness/a.go:3:4: undefined: b\n" + "noise\n" * 40)
+            self.assertIn("the reason", ci.summary(task))
+            self.assertIn("undefined: b", ci.summary(task))
+
     def test_two_checkouts_differ_in_these_files(self):
         with tempfile.TemporaryDirectory() as folder:
             sides = [Path(folder) / name for name in ("one", "two")]

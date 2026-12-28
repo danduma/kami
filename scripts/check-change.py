@@ -58,11 +58,23 @@ def parts(changed, folder):
     return {"controller": any(map(controller, changed)), "interface": any(name.startswith(INTERFACE) for name in changed), "wholeHost": any(name.startswith(WHOLE_HOST) for name in changed)}
 
 
+def named(failures):
+    return {(one["check"], test) for one in failures for test in one["tests"] or [one["name"]]}
+
+
+def fails_twice(first, second):
+    """A test that fails only now and then says nothing about the change."""
+    return without(second, named(second) - named(first))
+
+
 def new_failures(now, before):
     """What fails now and did not before. A check that names no test counts as a whole."""
-    known = {(one["check"], test) for one in before for test in one["tests"] or [one["name"]]}
+    return without(now, named(before))
+
+
+def without(failures, known):
     out = []
-    for one in now:
+    for one in failures:
         fresh = [test for test in one["tests"] or [one["name"]] if (one["check"], test) not in known]
         if fresh:
             out.append({"check": one["check"], "tests": fresh, "text": one["text"][:6000]})
@@ -76,9 +88,13 @@ def main():
     here = result.with_name("part.json")
     now = check(changed, release, CHECKS, here)
     failed = now["failed"]
+    again = lambda: sorted({one["check"] for one in failed})
     if failed:
-        print("Some checks fail. The same ones run on the release, to tell what is new.", flush=True)
-        failed = new_failures(failed, check(release, changed, sorted({one["check"] for one in failed}), here)["failed"])
+        print("Some checks fail. They run once more, to leave out what fails only now and then.", flush=True)
+        failed = fails_twice(failed, check(changed, release, again(), here)["failed"])
+    if failed:
+        print("The same checks run on the release, to tell what is new.", flush=True)
+        failed = new_failures(failed, check(release, changed, again(), here)["failed"])
     result.write_text(json.dumps({"changed": now["changed"], **parts(now["changed"], changed), "checks": now["checks"], "failed": failed}, indent=1))
     print(result.read_text(), flush=True)
 

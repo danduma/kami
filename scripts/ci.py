@@ -278,7 +278,7 @@ def explain(failed):
 
 def summary(task):
     text = task.log.read_text(errors="replace").splitlines()
-    marked = [line for line in text if re.search(r"^ *--- FAIL|^FAIL|^✖|rror:|DATA RACE|^panic:", line)][:40]
+    marked = [line for line in text if re.search(r"^ *--- FAIL|^FAIL|^✖|rror:|DATA RACE|^panic:|^ +\S+_test\.go:\d+: |^\S+\.go:\d+:\d+: ", line)][:40]
     return "\n".join(line[:300] for line in [*marked, "...", *text[-15:]])
 
 
