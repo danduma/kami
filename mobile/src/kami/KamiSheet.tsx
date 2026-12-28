@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
-import { ArrowLeft, Brain, CalendarClock, ChevronDown, ChevronRight, Clock3, Globe, Pencil, ShieldCheck, Smile } from 'lucide-react-native'
+import { ArrowLeft, Brain, CalendarClock, ChevronDown, ChevronRight, Clock3, Globe, Lightbulb, Pencil, ShieldCheck, Smile } from 'lucide-react-native'
 import { useAgents, useTasks } from '../../../frontend/src/agents/useAgents'
 import { useApps } from '../../../frontend/src/apps/cacheContext'
 import { changeText } from '../../../frontend/src/apps/changeText'
 import { useUndo } from '../../../frontend/src/apps/useChange'
+import { lessonText, undoProblem, type LessonKey } from '../../../frontend/src/chat/cards/lesson'
 import { teamLooks } from '../../../frontend/src/bots/looks'
 import type { BrowserEvents, BrowserSession } from '../../../frontend/src/browser/store'
 import { browserShape, useBrowserWords } from '../../../frontend/src/browser/useBrowserView'
@@ -143,7 +144,8 @@ function Row({ row, activity, undo, onOpen, inner }: { row: ActivityRow; activit
       <View style={styles.words}><Text numberOfLines={open ? undefined : 2} style={x.title}>{title}</Text>
         {!!(state || text) && <Text numberOfLines={open ? undefined : 2} style={s.meta}>{!!state && <Text style={{ fontWeight: '600', color: entry.state === 'failed' || entry.state === 'unclear' ? danger : ink }}>{state}</Text>}{state && text ? ' · ' : ''}{text}</Text>}
         <Text style={styles.place}>{place}</Text></View><Chevron size={18} color={muted} /></Pressable>
-      {undo && !!entry.app && <Undo app={entry.app} />}</View>
+      {undo && !!entry.app && <Undo app={entry.app} />}
+      {!!entry.lesson && !entry.undone && <Unlearn lesson={entry.lesson} title={entry.title} activity={activity} />}</View>
     {open && (many ? <View style={styles.inner}>{row.entries.map(item => <Row key={item.id} inner row={{ key: item.id, entries: [item] }} activity={activity} onOpen={onOpen} />)}</View>
       : <View style={[styles.detail, inner && { marginLeft: 0 }]}>{unfolds(row) && <Detail id={entry.id} activity={activity} />}
         {!!entry.chat && <Button label={t('Open chat')} onPress={() => onOpen(entry)} />}</View>)}
@@ -154,6 +156,7 @@ function Icon({ entry }: { entry: Activity }) {
   if (entry.kind === 'task') return <Bit size={30} still state={entry.state === 'failed' ? 'blocked' : entry.state === 'stopped' ? 'idle' : 'done'} look={teamLooks([{ id: entry.task ?? entry.id, job: entry.job ?? '' }], look.colour)[0]} />
   if (entry.kind === 'site') return <Globe size={21} color={muted} />
   if (entry.kind === 'scheduled') return <Clock3 size={21} color={muted} />
+  if (entry.lesson) return <Lightbulb size={21} color={muted} />
   return entry.service || entry.kind === 'change' ? <Logo id={entry.service ?? ''} /> : <ShieldCheck size={21} color={muted} />
 }
 function Detail({ id, activity }: { id: string; activity: ActivityManager }) {
@@ -161,6 +164,16 @@ function Detail({ id, activity }: { id: string; activity: ActivityManager }) {
   useEffect(() => { let shown = true; setFailed(false); activity.detail(id).then(text => { if (shown) setText(text) }, () => { if (shown) setFailed(true) }); return () => { shown = false } }, [id, activity, attempt])
   if (failed) return <><Hint error>{t('Could not load this.')}</Hint><TextAction label="Retry" onPress={() => setAttempt(attempt + 1)} /></>
   return text === undefined ? <Hint>{t('Loading…')}</Hint> : text ? <View style={styles.text}><Text selectable style={[s.meta, { color: ink }]}>{text}</Text></View> : <Hint>{t('Nothing more is kept about this.')}</Hint>
+}
+function Unlearn({ lesson, title, activity }: { lesson: string; title: string; activity: ActivityManager }) {
+  const { t, language } = useLocale(), [busy, setBusy] = useState(false), [problem, setProblem] = useState<LessonKey>()
+  async function undo() {
+    setBusy(true); setProblem(undefined)
+    try { await activity.unlearn(lesson) } catch (cause) { setProblem(undoProblem(cause)) }
+    setBusy(false)
+  }
+  return <>{!!problem && <Text accessibilityLiveRegion="polite" style={[s.meta, { maxWidth: 120 }]}>{lessonText(language, problem)}</Text>}
+    {problem !== 'changed' && <Button label={t('Undo')} accessibilityLabel={lessonText(language, 'undo', title)} disabled={busy} onPress={() => void undo()} />}</>
 }
 function Undo({ app: id }: { app: string }) {
   const { t, language } = useLocale(), app = useApps().rows?.find(app => app.id === id), { undo, note, busy } = useUndo()

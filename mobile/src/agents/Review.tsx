@@ -5,6 +5,7 @@ import { confirmsRule } from '../../../frontend/src/chat/cards/approval'
 import type { Controller } from '../api'
 import { ApprovalButtons, ApprovalWords, useDecision } from '../cards/ApprovalCard'
 import { DraftBody } from '../cards/DraftCard'
+import { LessonBody } from '../cards/LessonCard'
 import { PostReview } from '../cards/PostCard'
 import { QuestionSheet } from '../ChatSheets'
 import { useLocale } from '../locale'
@@ -38,16 +39,16 @@ export function ReviewSheet({ id, api, place, onChat, close }: { id: string; api
   if (question?.approval) return <ApprovalSheet item={question} close={close} from={from(away)} decide={async decision => { await api.answer(item.chat, question.callId, [{ id: 'approval', selected: [decision] }]); await list.refresh() }} />
   if (question) return <QuestionSheet pending={question} close={close} from={from(away)} submit={async answers => { await api.answer(item.chat, question.callId, answers); await list.refresh() }} cancel={() => api.cancelQuestion(item.chat, question.callId)} />
   if (!approval) return null
-  const { draft, post } = approval, rule = confirmsRule(approval)
+  const { draft, post, lesson } = approval, rule = confirmsRule(approval)
   const task = !!approval.scheduled && <Text style={s.meta}>{reviewText(language, 'task', approval.scheduled)}</Text>
   return <Sheet title={draft ? reviewText(language, 'send') : post ? reviewText(language, 'post') : rule ? t('Who may do what') : approval.title} onClose={close}>{afterClose => <>
     <Gone gone={gone} leave={() => afterClose(() => {})} />
     <SheetScroll>
       {from(afterClose, <>{!!draft?.account && <Text style={s.meta}>{t('From {account}', { account: draft.account })}</Text>}{task}</>)}
       {rule && <Text selectable style={s.body}>{approval.title}</Text>}
-      {draft ? <DraftBody key={draft.hash} draft={draft} api={api} answered={() => void list.refresh()} /> : post ? <PostReview post={post} api={api} /> : <ApprovalWords request={approval} />}
+      {draft ? <DraftBody key={draft.hash} draft={draft} api={api} answered={() => void list.refresh()} /> : post ? <PostReview post={post} api={api} /> : lesson ? <LessonBody key={approval.hash} request={approval} lesson={lesson} api={api} refresh={list.refresh} /> : <ApprovalWords request={approval} />}
     </SheetScroll>
-    {!draft && !post && <Buttons key={approval.hash} item={item} api={api} refresh={list.refresh} />}
+    {!draft && !post && !lesson && <Buttons key={approval.hash} item={item} api={api} refresh={list.refresh} />}
   </>}</Sheet>
 }
 function Gone({ gone, leave }: { gone: boolean; leave: () => void }) {

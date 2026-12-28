@@ -260,8 +260,8 @@ export class Controller {
     return this.request(session(id) + '/questions/' + part(callId) + '/answer', json('POST', { answers }))
   }
   waiting() { return this.request<WaitingPage>('/v1/waiting') }
-  answerApproval(approval: SavedApproval, allow: boolean, always?: boolean) {
-    const { path, body } = approvalAnswer(approval, allow, always)
+  answerApproval(approval: SavedApproval, allow: boolean, always?: boolean, text?: string) {
+    const { path, body } = approvalAnswer(approval, allow, always, text)
     return this.request<unknown>(path, json('POST', body))
   }
   answerDraft(draft: SavedDraft, text?: DraftText, always?: boolean) {

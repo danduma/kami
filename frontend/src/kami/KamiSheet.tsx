@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
-import { ArrowLeft, Brain, CalendarClock, ChevronRight, Clock3, Globe, Pencil, ShieldCheck, Smile, X } from 'lucide-react'
+import { ArrowLeft, Brain, CalendarClock, ChevronRight, Clock3, Globe, Lightbulb, Pencil, ShieldCheck, Smile, X } from 'lucide-react'
 import { Running } from '../agents/HeaderMenus'
 import { useAgents, useTasks } from '../agents/useAgents'
 import { useApps } from '../apps/cacheContext'
@@ -9,6 +9,7 @@ import { useChief } from '../bots/chief'
 import { Bit, ChiefBit } from '../bots/Bit'
 import { teamLooks } from '../bots/looks'
 import { Logo } from '../brands/Logo'
+import { lessonText, undoProblem, type LessonKey } from '../chat/cards/lesson'
 import { LivePage } from '../browser/BrowserCard'
 import type { BrowserEvents, BrowserSession, SessionBrowserState } from '../browser/store'
 import { browserShape, useBrowserWords } from '../browser/useBrowserView'
@@ -159,7 +160,8 @@ function Row({ row, activity, undo, onOpen, inner }: { row: ActivityRow; activit
       {!inner && <span className="kami-icon"><Icon entry={entry} /></span>}
       <span className="kami-words"><strong>{title}</strong>{(state || text) && <span>{state && <em className={entry.state}>{state}</em>}{state && text && ' · '}{text}</span>}<small>{place}</small></span>
       <ChevronRight size={16} aria-hidden="true" /></button>
-      {undo && entry.app && <Undo app={entry.app} />}</div>
+      {undo && entry.app && <Undo app={entry.app} />}
+      {entry.lesson && !entry.undone && <Unlearn lesson={entry.lesson} title={entry.title} activity={activity} />}</div>
     {open && (many ? <ul className="kami-list kami-inner">{row.entries.map(item => <Row key={item.id} inner row={{ key: item.id, entries: [item] }} activity={activity} onOpen={onOpen} />)}</ul>
       : <div className="kami-detail">{unfolds(row) && <Detail id={entry.id} activity={activity} />}
         {entry.chat && <button type="button" className="kami-open" onClick={() => onOpen(entry)}>{t('Open chat')}</button>}</div>)}
@@ -170,6 +172,7 @@ function Icon({ entry }: { entry: Activity }) {
   if (entry.kind === 'task') return <Bit size={28} still state={entry.state === 'failed' ? 'blocked' : entry.state === 'stopped' ? 'idle' : 'done'} look={teamLooks([{ id: entry.task ?? entry.id, job: entry.job ?? '' }], look.colour)[0]} />
   if (entry.kind === 'site') return <Globe size={19} />
   if (entry.kind === 'scheduled') return <Clock3 size={19} />
+  if (entry.lesson) return <Lightbulb size={19} />
   return entry.service || entry.kind === 'change' ? <Logo id={entry.service ?? ''} /> : <ShieldCheck size={19} />
 }
 function Detail({ id, activity }: { id: string; activity: ActivityManager }) {
@@ -177,6 +180,16 @@ function Detail({ id, activity }: { id: string; activity: ActivityManager }) {
   useEffect(() => { let shown = true; setFailed(false); activity.detail(id).then(text => { if (shown) setText(text) }, () => { if (shown) setFailed(true) }); return () => { shown = false } }, [id, activity, attempt])
   if (failed) return <p role="alert">{t('Could not load this.')} <button type="button" className="text-button" onClick={() => setAttempt(attempt + 1)}>{t('Retry')}</button></p>
   return text === undefined ? <p role="status">{t('Loading…')}</p> : text ? <pre tabIndex={0}>{text}</pre> : <p>{t('Nothing more is kept about this.')}</p>
+}
+function Unlearn({ lesson, title, activity }: { lesson: string; title: string; activity: ActivityManager }) {
+  const { t, language } = useLocale(), [busy, setBusy] = useState(false), [problem, setProblem] = useState<LessonKey>()
+  async function undo() {
+    setBusy(true); setProblem(undefined)
+    try { await activity.unlearn(lesson) } catch (cause) { setProblem(undoProblem(cause)) }
+    setBusy(false)
+  }
+  return <>{problem && <span className="kami-undone" role="alert">{lessonText(language, problem)}</span>}
+    {problem !== 'changed' && <button type="button" className="kami-undo" disabled={busy} aria-label={lessonText(language, 'undo', title)} onClick={() => void undo()}>{t('Undo')}</button>}</>
 }
 function Undo({ app: id }: { app: string }) {
   const { t, language } = useLocale(), app = useApps().rows?.find(app => app.id === id), { undo, note, busy } = useUndo()

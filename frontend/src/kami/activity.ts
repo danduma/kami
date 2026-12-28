@@ -1,5 +1,6 @@
 // What Kami did, as the web and the phone show it. The Host decides what is on the list.
 import type { Schedule } from '../tasks/schedules.ts'
+import { lessonText } from '../chat/cards/lesson.ts'
 
 export type ActivityKind = 'task' | 'approval' | 'scheduled' | 'change' | 'site'
 export type Activity = {
@@ -12,6 +13,8 @@ export type Activity = {
   connection?: string; service?: string; name?: string
   /** Somebody else who allowed it. */
   person?: string
+  /** What Kami learned, by the name that undoes it. */
+  lesson?: string; undone?: boolean
   detail?: string
 }
 export type ActivityPage = { entries: Activity[]; next?: string; missing?: ActivityKind[] }
@@ -22,6 +25,7 @@ export type ActivityCalls = ReturnType<typeof activityApi>
 export const activityApi = (request: Request) => ({
   page: (before?: string) => request<ActivityPage>('/v1/activity' + (before ? '?' + new URLSearchParams({ before }) : '')),
   detail: async (id: string) => (await request<Activity>('/v1/activity/' + encodeURIComponent(id))).detail ?? '',
+  unlearn: (lesson: string) => request<void>('/v1/memory/lessons/' + encodeURIComponent(lesson), { method: 'DELETE' }),
   schedules: async () => (await request<{ tasks: Schedule[] | null }>('/v1/host/schedules')).tasks ?? [],
 })
 
@@ -60,7 +64,7 @@ const states = { failed: 'Failed', unclear: 'It is not clear if this happened', 
 /** What stands in a row besides its icon. `state` is said in words unless all went well. */
 export function rowText({ entries }: ActivityRow, t: T, language: string) {
   const [entry] = entries, many = entries.length > 1
-  const state = entry.state === 'done' ? '' : entry.state === 'refused' && entry.person ? t('{name} refused this', { name: entry.person }) : t(states[entry.state])
+  const state = entry.undone ? lessonText(language, 'undone') : entry.state === 'done' ? '' : entry.state === 'refused' && entry.person ? t('{name} refused this', { name: entry.person }) : t(states[entry.state])
   return {
     title: many ? t('{count} changes in {name}', { count: entries.length, name: entry.name ?? '' }) : entry.kind === 'scheduled' && entry.title === 'Scheduled task' ? t(entry.title) : entry.title,
     state: many ? '' : state,

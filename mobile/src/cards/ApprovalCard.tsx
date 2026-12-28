@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import { Hammer, ShieldAlert } from 'lucide-react-native'
+import { Hammer, Lightbulb, ShieldAlert } from 'lucide-react-native'
 import { reviewText } from '../../../frontend/src/agents/review'
 import { ChatApprovals, confirmsRule, foldedDetail, visibleApprovals, type SavedApproval } from '../../../frontend/src/chat/cards/approval'
 import type { TranscriptCache } from '../../../frontend/src/chat/transcriptCache'
@@ -13,6 +13,8 @@ import { ChangeFacts } from '../self/ChangeFacts'
 import { chatGap } from '../chatAppearance'
 import { Arrivals, Grow } from '../motion'
 import { CardFrame } from './CardView'
+import { LessonBody } from './LessonCard'
+import { lessonText } from '../../../frontend/src/chat/cards/lesson'
 
 export function WaitingApprovalCards({ chat, api, cache, drafts }: { chat: string; api: Controller; cache: TranscriptCache; drafts?: readonly { id: string }[] }) {
   const { t } = useLocale()
@@ -28,6 +30,10 @@ export function WaitingApprovalCards({ chat, api, cache, drafts }: { chat: strin
 
 function ApprovalCard({ request, api, refresh }: { request: SavedApproval; api: Controller; refresh: () => Promise<void> }) {
   const { t, language } = useLocale(), rule = confirmsRule(request), decision = useDecision(request, api, refresh)
+  if (request.lesson) return <CardFrame icon={Lightbulb} title={lessonText(language, 'ask')}>
+    <Text selectable style={[s.body, { fontWeight: '600' }]}>{request.title}</Text>
+    <LessonBody request={request} lesson={request.lesson} api={api} refresh={refresh} />
+  </CardFrame>
   return <CardFrame icon={changesKami(request) ? Hammer : ShieldAlert} title={rule ? t('Who may do what') : request.title} note={request.scheduled && reviewText(language, 'task', request.scheduled)}>
     {rule && <Text selectable style={s.body}>{request.title}</Text>}
     <ApprovalWords request={request} />

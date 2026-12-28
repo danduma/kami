@@ -67,6 +67,8 @@ export class ActivityManager {
     this.details.set(id, text)
     return text
   }
+  /** Takes back what Kami learned. */
+  unlearn = async (lesson: string) => { await this.calls.unlearn(lesson); await this.refresh() }
   /** Keeps the list up to date while its sheet is open. */
   follow(events: Events & { connecting: boolean }, tasks?: Events & { tasks: { rows: { id: string; active: boolean }[] } }) {
     const working = () => tasks?.tasks.rows.filter(row => row.active).map(row => row.id).join() ?? ''
