@@ -146,8 +146,8 @@ func TestAnActionWaitsAndCanBeEdited(t *testing.T) {
 		t.Fatal(d.changes)
 	}
 	// In a session that may change nothing, an action that reads still works.
-	only := mine("main")
-	only.ReadOnly = true
+	only := mine("group")
+	only.All, only.Connections, only.ReadOnly = false, []string{"chatty"}, true
 	if _, err := action(t, d, only, send); err == nil || !strings.Contains(err.Error(), "only look things up") {
 		t.Fatal(err)
 	}

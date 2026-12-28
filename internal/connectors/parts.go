@@ -120,7 +120,7 @@ func (s *Service) reachable(c Connection, service accounts.Service, address stri
 	if !readable(service, c, g, id) {
 		return fmt.Errorf("the owner has not allowed %s in %s. %s", name, c.ID, askWithCard(service, id, false))
 	}
-	if _, changes := service.Allows(g, id); change && (!changes || c.Access == ReadOnly) {
+	if _, changes := service.Allows(g, id); change && !changes {
 		return fmt.Errorf("Kami may only read %s in %s so far. %s", name, c.ID, askWithCard(service, id, true))
 	}
 	return nil

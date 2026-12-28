@@ -45,7 +45,7 @@ const (
 	// SignIn connections use the service's own tool server.
 	SignIn = "signin"
 
-	// ReadOnly refuses changes, Ask puts each one to the user, and Write makes
+	// ReadOnly puts every change to the user, Ask those that cannot be undone, and Write makes
 	// them.
 	ReadOnly = "read"
 	Ask      = "ask"
@@ -242,8 +242,8 @@ CREATE TABLE IF NOT EXISTS removed_connections (id TEXT PRIMARY KEY);
 		options.Approvals.RegisterEdit(requestKind, editHeld)
 		options.Approvals.Register(actionKind, s.actHeld)
 		options.Approvals.RegisterEdit(actionKind, editAction)
-		options.Approvals.RegisterLasting(requestKind, lasting)
-		options.Approvals.RegisterLasting(actionKind, lasting)
+		options.Approvals.RegisterLasting(requestKind, s.lasting)
+		options.Approvals.RegisterLasting(actionKind, s.lasting)
 		if caller, ok := options.MCP.(interface {
 			CallRegisteredTool(context.Context, string, string, string, json.RawMessage) (string, error)
 		}); ok {

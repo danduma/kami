@@ -206,7 +206,7 @@ func TestWhatCanBeUndoneGoesAhead(t *testing.T) {
 	}
 	// Other people may change nothing, not even this, and cannot ask for it.
 	shared := mine("group")
-	shared.ReadOnly = true
+	shared.All, shared.Connections, shared.ReadOnly = false, []string{"todoist"}, true
 	for _, args := range []string{label, deleteTask} {
 		if out, err := d.call(t, shared, args); err == nil {
 			t.Error(out)

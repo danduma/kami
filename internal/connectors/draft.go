@@ -241,8 +241,12 @@ func editHeld(r approvals.Request, text cards.DraftText) (approvals.Card, error)
 
 // lasting tells what the owner can allow for every run of a scheduled task: messages to the
 // same people from the same account, and actions whose plugin says so. Other calls are asked
-// for each time, because nobody can tell from them what they pay for or delete.
-func lasting(r approvals.Request) (approvals.Lasting, bool) {
+// for each time, because nobody can tell from them what they pay for or delete. So is
+// everything in an account that is only read.
+func (s *Service) lasting(r approvals.Request) (approvals.Lasting, bool) {
+	if c, err := s.store.connection(r.Connection); err == nil && c.Access == ReadOnly {
+		return approvals.Lasting{}, false
+	}
 	if held, fields, ok := readActionDraft(r); ok {
 		address, _ := fields[held.Message.To].(string) // held.To has the name that belongs to it.
 		return approvals.Lasting{What: approvals.Same(r.Kind, r.Connection, held.Account, held.Action, address), Name: held.To, Message: true}, address != ""

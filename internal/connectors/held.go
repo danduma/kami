@@ -51,12 +51,12 @@ func (s *Service) holds(scope Scope) bool {
 }
 
 // origin is where the requests about one connection belong, and who decides on them.
-func (s Scope) origin(connection string) approvals.Origin {
+func (s Scope) origin(c Connection) approvals.Origin {
 	origin := s.Origin
-	origin.Connection = connection
+	origin.Connection = c.ID
 	if origin.Shared != nil {
 		shared := *origin.Shared
-		shared.OwnerDecides = !s.Changes[connection]
+		shared.OwnerDecides = !s.Changes[c.ID] || c.Access == ReadOnly
 		origin.Shared = &shared
 	}
 	return origin
@@ -72,7 +72,7 @@ func (s *Service) holdAs(scope Scope, c Connection, kind, title, reason, detail 
 	if err != nil {
 		return "", err
 	}
-	origin := scope.origin(c.ID)
+	origin := scope.origin(c)
 	if c.Account != "" {
 		title += " (" + c.Account + ")"
 	}
@@ -92,7 +92,8 @@ func (s *Service) withdraw(id, why string) error {
 func notMade(err error) error { return fmt.Errorf("%w: %w", approvals.ErrNotMade, err) }
 
 // changeable returns the connection of an allowed change, if it is still the one
-// that the owner saw. Days may have passed.
+// that the owner saw. Days may have passed. One that is only read is changed too, because the
+// owner allowed this one change: what waited before they chose that was withdrawn.
 func (s *Service) changeable(id, account string) (Connection, error) {
 	c, err := s.store.connection(id)
 	switch {
@@ -100,8 +101,6 @@ func (s *Service) changeable(id, account string) (Connection, error) {
 		return c, notMade(errors.New("the connection was removed"))
 	case err != nil:
 		return c, notMade(err)
-	case c.Access != Ask && c.Access != Write:
-		return c, notMade(errors.New("the connection now allows only reading"))
 	case c.Account != account:
 		return c, notMade(errors.New("the connection now belongs to another account"))
 	}
@@ -216,7 +215,7 @@ func (s *Service) Guard(scope Scope) mcpclient.Guard {
 		if err != nil || c.Method != SignIn || tool.ReadOnly {
 			return err
 		}
-		ask, err := permit(c, scope, false)
+		ask, err := s.permit(c, scope, false)
 		if err != nil || !ask {
 			return err
 		}

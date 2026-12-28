@@ -294,12 +294,19 @@ approve it.
   model nor an app can make one that counts. The answer must come from the owner's
   signed-in app. Planned for business accounts: also from someone the owner named for those
   accounts, by a button in their chat app. The Host checks who pressed it.
+- **A check asks; it does not just refuse.** Where one of Kami's own checks stops work that is the
+  owner's to decide, it makes such a card, and the work goes on once it is allowed. So a change in
+  an account that is only read waits for the button, and a scheduled task can propose a change to
+  Kami itself. What the owner allowed is not refused by a later check. A check still refuses what
+  no button may allow: other people or apps reaching the owner's data, Kami's own records and
+  secrets, and input that is wrong. Whoever gave the work then reads the reason, also when an
+  agent does not start.
 - **"Typing yes is enough"** is a setting, off by default. When it is on, the Host itself
   looks for a plain "yes" typed by the owner in that chat after the request, when it is the
   only one waiting there. Only the owner can change this setting, or the access of a connection.
   It is under **What Kami may do**, with every other permission that is in force. Each is
   changed there through the part that owns it.
-- A connection added in Settings starts on "Only read". One added from a chat reads first
+- A connection added in Settings starts on "Only read", where every change waits for the button. One added from a chat reads first
   and asks once more before its first change. "Make changes without asking" stays
   as a choice per connection that only the owner can make.
 - **Where it appears:** in the chat that started the work, whoever does it: Kami, a CLI

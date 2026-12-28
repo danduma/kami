@@ -51,7 +51,7 @@ func TestHandAddedServerWithTheNameOfAConnection(t *testing.T) {
 	chat := connectors.Scope{All: true, Origin: approvals.Origin{Chat: "main"}}
 
 	shared := chat
-	shared.ReadOnly = true
+	shared.All, shared.Connections, shared.ReadOnly = false, []string{"home"}, true
 	if out, err := create(shared).Execute(t.Context(), json.RawMessage(`{}`)); err == nil || !strings.Contains(err.Error(), "only look things up") {
 		t.Fatalf("a change where only reading is allowed: %q %v", out, err)
 	}

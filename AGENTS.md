@@ -43,6 +43,14 @@ does.
 - Every check runs again each night. If a run says that the nightly one failed, look at
   `.cache/ci/nightly.log`, and tell the user if your change is not the cause.
 
+## Checks in Kami ask the owner
+
+A check in Kami's code must not simply refuse what the owner may decide. Make an approval card
+(`internal/approvals`) and go on once it is allowed. What the owner already allowed, no later check
+may refuse; test the whole way from the button to the result. Refuse only what no button may allow,
+and always say why where the owner reads it. See
+[Approvals and the bell](docs/conversations-and-agents.md#approvals-and-the-bell).
+
 ## Private files
 
 The repository is public, and this computer holds the owner's chats, mail and sign-ins in

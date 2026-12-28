@@ -15,7 +15,7 @@ Kami reads, searches, prepares and tidies up by itself. **What can't be undone a
 | Deleting something in an account | Editing something that keeps its earlier version |
 | Deleting an app with what is in it | Undoing the last change to an app |
 
-New accounts can only be read. You decide [how far Kami may go](../connections.md#access) for each one, and see them all under [What Kami may do](what-kami-did.md#what-it-may-do).
+In a new account Kami only reads. If something needs a change there, it asks you first, every time. You decide [how far Kami may go](../connections.md#access) for each one, and see them all under [What Kami may do](what-kami-did.md#what-it-may-do).
 
 ## Answer a request
 

@@ -57,13 +57,9 @@ func (t actionTool) Spec() agent.ToolSpec {
 	about := []string{}
 	for _, c := range withActions(list) {
 		service, _ := accounts.Find(c.Service)
-		access := map[string]string{ReadOnly: "read only", Ask: "changes that cannot be undone are put to the user", Write: "changes allowed"}[c.Access]
-		if t.scope.readsOnly(c.ID) {
-			access = "read only"
-		}
-		lines := fmt.Sprintf("%s (%s, %s):", c.ID, strings.TrimSpace(c.Name+" "+c.Account), access)
+		lines := fmt.Sprintf("%s (%s, %s):", c.ID, strings.TrimSpace(c.Name+" "+c.Account), t.scope.access(c))
 		for _, a := range service.Actions {
-			if !a.Reads && (c.Access == ReadOnly || t.scope.readsOnly(c.ID)) {
+			if !a.Reads && t.scope.refuses(c) {
 				continue
 			}
 			var schema bytes.Buffer
@@ -116,7 +112,7 @@ func (t actionTool) Execute(ctx context.Context, raw json.RawMessage) (string, e
 		return "", err
 	}
 	if !action.Reads {
-		ask, err := permit(c, t.scope, action.Undo)
+		ask, err := t.service.permit(c, t.scope, action.Undo)
 		if err != nil {
 			return "", err
 		}

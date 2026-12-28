@@ -138,14 +138,14 @@ credentials are unchanged.
 
 | Setting | Effect |
 | --- | --- |
-| Only read (default) | Requests that would change something are refused. In a chat, Kami may show a card that asks you to allow changes; nothing changes unless you press its button |
+| Only read (default) | Kami changes nothing by itself. If something needs a change, you get a card with the exact request, and pressing its button allows that one change. Other people and apps from the market can't ask for changes here |
 | Ask before what can't be undone | Kami archives, labels or edits by itself. Before it sends, deletes or does anything else that cannot be undone, it shows you the exact request and waits until you press **Allow once** |
 | Make changes without asking | Kami sends changes directly |
 
 A connection added in Settings can only read, unless you choose otherwise. Social networks start
 with **Ask before what can't be undone**, so that Kami can prepare posts.
 Google and Microsoft then get a sign-in that cannot change anything, whatever Kami
-tries. One added from a **Connect** card in a chat also starts with a sign-in that
+tries, so there it asks you to sign in again first. One added from a **Connect** card in a chat also starts with a sign-in that
 can only read. The first time Kami needs to change something there, a second card
 asks you to allow changes, and Kami still asks before what can't be undone.
 

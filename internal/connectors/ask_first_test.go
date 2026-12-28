@@ -30,7 +30,7 @@ func TestAScheduledTaskCanAskMoreThanItsConnection(t *testing.T) {
 	if _, err := d.Update(t.Context(), "todoist", Input{Access: &read}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.call(t, task, deleteTask); err == nil || len(d.sent()) != 2 {
-		t.Fatal("a scheduled task got past a connection that only reads", err)
+	if d.ask(t, task, deleteTask); len(d.sent()) != 2 {
+		t.Fatal("a scheduled task got past a connection that only reads", d.sent())
 	}
 }

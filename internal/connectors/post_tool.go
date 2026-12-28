@@ -50,7 +50,7 @@ func (t postTool) Spec() agent.ToolSpec {
 			line += ", at least one"
 		}
 		if c.Access == ReadOnly {
-			line += "; the user allows only reading here, so it cannot post until they change that under Connectors"
+			line += "; the user set this one to only read, so name it only if they want this post there. They decide with the button"
 		}
 		about = append(about, line)
 	}
@@ -106,13 +106,13 @@ func (t postTool) ExecutePresented(ctx context.Context, raw json.RawMessage) (st
 		return "", nil, err
 	}
 	// The policy is that of the connections: each network decides for itself.
-	ask, notes := false, []string{}
+	ask, notes, origin := false, []string{}, t.scope.Origin
 	held.Targets = slices.DeleteFunc(held.Targets, func(target heldTarget) bool {
 		c, err := t.service.store.connection(target.Connection)
 		if err == nil {
 			var one bool
-			if one, err = permit(c, t.scope, false); err == nil {
-				ask = ask || one
+			if one, err = t.service.permit(c, t.scope, false); err == nil {
+				ask, origin = ask || one, t.scope.origin(c)
 			}
 		}
 		if err != nil {
@@ -133,13 +133,10 @@ func (t postTool) ExecutePresented(ctx context.Context, raw json.RawMessage) (st
 		note = "\nNot in this post: " + strings.Join(notes, "; ")
 	}
 	if ask && t.service.holds(t.scope) {
-		origin := t.scope.Origin
-		if len(held.Targets) == 1 {
-			origin = t.scope.origin(held.Targets[0].Connection)
-		} else if origin.Shared != nil {
-			shared := *origin.Shared
-			shared.OwnerDecides = true
-			origin.Shared = &shared
+		if len(held.Targets) > 1 {
+			if origin.Connection = ""; origin.Shared != nil {
+				origin.Shared.OwnerDecides = true // This is a copy.
+			}
 		}
 		if origin.Shared == nil {
 			origin.Connection = "" // The others can go out even if this one is removed.
@@ -221,13 +218,14 @@ func (t postTool) fill(ctx context.Context, held heldPost, a postArgs) (heldPost
 		}
 	case len(held.Targets) == 0:
 		for _, c := range list {
-			if _, err := permit(c, t.scope, false); err == nil || len(list) == 1 {
+			// One that is only read gets a post only if it is named, or if there is no other.
+			if _, err := t.service.permit(c, t.scope, false); err == nil && c.Access != ReadOnly || len(list) == 1 {
 				held.Targets = append(held.Targets, target(c, nil))
 			}
 		}
 	}
 	if len(held.Targets) == 0 {
-		return held, errors.New("no connected network may post. The user can allow it under Connectors")
+		return held, errors.New("the user set all networks to only read. Name the ones where they want this post, and they decide with the button")
 	}
 	return held, nil
 }
