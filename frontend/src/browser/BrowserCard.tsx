@@ -7,7 +7,7 @@ import './browser.css'
 type Text = (text: string, values?: Record<string, string | number>) => string
 
 /** The page as the Agent sees it. A new page fades in, and every other picture takes the place of the last one unseen. */
-function LivePage({ session, t }: { session: BrowserSession; t: Text }) {
+export function LivePage({ session, t }: { session: BrowserSession; t: Text }) {
   const { frames, settled } = useBrowserFrames(session)
   return <span className="browser-frames">
     {!frames.length && <span className="browser-placeholder"><Globe size={28} strokeWidth={1.5} />{t('Waiting for page…')}</span>}

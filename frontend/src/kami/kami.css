@@ -1,0 +1,58 @@
+.kami-sheet { position: fixed; inset: 0 0 0 auto; width: min(460px,100vw); height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line); background: var(--canvas); color: var(--ink); box-shadow: var(--popover-shadow); animation: kami-in 260ms var(--ease); }
+.kami-sheet-inside { display: flex; flex-direction: column; height: 100%; }
+.kami-head { display: flex; align-items: center; gap: 6px; flex: none; min-height: 56px; padding: 0 12px 0 16px; }
+.kami-head:has(h2:empty) { min-height: 44px; }
+.kami-head h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 16px; font-weight: 580; letter-spacing: -.015em; text-overflow: ellipsis; white-space: nowrap; outline: none; }
+.kami-body { flex: 1; min-height: 0; padding: 2px 20px calc(28px + env(safe-area-inset-bottom)); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.kami-self { display: flex; align-items: center; gap: 14px; margin: 0 0 22px; }
+.kami-self .bit-icon { flex: none; }
+.kami-self h2 { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.kami-self p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.kami-part { margin: 0 0 24px; }
+.kami-part h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.kami-day h4 { margin: 12px 0 2px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.kami-list, .kami-running { margin: 0; padding: 0; list-style: none; }
+.kami-running.header-menu-panel { position: static; width: auto; max-height: none; margin: 0 -8px; padding: 0; border: 0; background: none; box-shadow: none; animation: none; }
+.kami-row { display: flex; align-items: center; gap: 4px; }
+.kami-row-main { display: flex; align-items: flex-start; gap: 12px; flex: 1; min-width: 0; margin: 0 -8px; padding: 9px 8px; border-radius: 10px; text-align: left; }
+.kami-row-main:hover { background: var(--surface-2); }
+.kami-row-main > svg:last-child { flex: none; align-self: center; color: var(--quiet); transition: transform 180ms var(--ease); }
+.kami-row-main[aria-expanded='true'] > svg:last-child { transform: rotate(90deg); }
+.kami-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; margin-top: 1px; color: var(--muted); }
+.kami-words { display: grid; flex: 1; gap: 1px; min-width: 0; font-size: 13px; line-height: 19px; }
+.kami-words strong { overflow-wrap: anywhere; font-size: 14px; font-weight: 550; line-height: 20px; }
+.kami-words > span { color: var(--muted); overflow-wrap: anywhere; }
+.kami-entry:not(.open) .kami-words > :is(strong, span) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.kami-words small { color: var(--quiet); font-size: 12px; line-height: 17px; }
+.kami-words em { color: var(--ink); font-style: normal; font-weight: 550; }
+.kami-words em:is(.failed, .unclear) { color: var(--danger); }
+.kami-undo, .kami-open { flex: none; min-height: 32px; padding: 0 12px; border-radius: 16px; background: var(--surface-2); font-size: 13px; font-weight: 550; }
+.kami-undo:hover, .kami-open:hover { background: var(--surface-hover); }
+.kami-undone { flex: none; max-width: 40%; color: var(--muted); font-size: 12px; }
+.kami-inner { margin: 0 0 6px 40px; padding-left: 8px; border-left: 1px solid var(--line); }
+.kami-detail { display: grid; justify-items: start; gap: 10px; margin: 2px 0 12px 40px; font-size: 13px; }
+.kami-inner .kami-detail { margin-left: 0; }
+.kami-detail p { margin: 0; color: var(--muted); }
+.kami-detail pre { width: 100%; max-height: 320px; margin: 0; padding: 12px; overflow: auto; border-radius: 10px; background: var(--surface-2); font: inherit; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kami-more { padding: 0; display: inline-flex; align-items: center; gap: 3px; min-height: 36px; margin-top: 2px; color: var(--accent); font-size: 13px; font-weight: 550; }
+.kami-links { display: grid; padding-top: 12px; border-top: 1px solid var(--line); }
+.kami-note { margin: 8px 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.kami-end { min-height: 44px; text-align: center; }
+.kami-browser { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 8px; padding: 8px; border-radius: 14px; background: var(--surface-2); text-align: left; }
+.kami-browser:hover { background: var(--surface-hover); }
+.kami-browser-picture { flex: none; width: 96px; max-height: 96px; overflow: hidden; border-radius: 9px; background: var(--surface); }
+.kami-browser .browser-placeholder { font-size: 0; gap: 0; }
+.kami-permission { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.kami-permission:last-child { border-bottom: 0; }
+.kami-permission > div { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.kami-permission strong { font-size: 14px; font-weight: 550; line-height: 28px; overflow-wrap: anywhere; }
+.kami-permission small, .kami-switch small { display: block; color: var(--muted); font-size: 12px; line-height: 17px; overflow-wrap: anywhere; }
+.kami-permission small > svg { vertical-align: -2px; }
+.kami-access { display: grid; gap: 2px; margin-top: 7px; padding: 3px; border-radius: 11px; background: var(--surface-2); }
+.kami-access button { min-height: 32px; padding: 5px 10px; border-radius: 8px; color: var(--muted); font-size: 13px; text-align: left; }
+.kami-access button:hover:not(:disabled) { color: var(--ink); }
+.kami-access button[aria-checked='true'] { background: var(--floating); color: var(--ink); font-weight: 550; box-shadow: 0 1px 3px #0000001f; }
+.kami-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 40px; font-size: 13px; }
+.kami-problem { margin: 4px 0 0; color: var(--danger); font-size: 12px; }
+@keyframes kami-in { from { opacity: .4; transform: translateX(32px); } }
+@media (max-width: 720px) { .kami-sheet { width: 100vw; border-left: 0; } .kami-head .icon-button { width: 44px; height: 44px; } .kami-access button, .kami-undo, .kami-open { min-height: 40px; } }

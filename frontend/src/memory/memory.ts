@@ -9,6 +9,7 @@ export type NoteRow = {
   broken?: boolean
   /** It can be made private, or be taken out of there. */
   movable?: boolean
+  changedAt?: number
 }
 export type Note = NoteRow & { text: string; /** What other people have said of it. */ heardFrom?: { title?: string; person?: string }[] }
 export type NoteHit = { path: string; title: string; description?: string; lines?: string[] }

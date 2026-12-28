@@ -81,6 +81,8 @@ function sentenceOf(action: string, params: Record<string, unknown> | undefined,
 export class BrowserEvents {
   private listeners = new Set<(input: unknown) => void>()
   readonly request: (input: BrowserRequest) => Promise<unknown>
+  /** The browsers of the chat on the screen, for what else shows them. */
+  shown?: SessionBrowserState
   constructor(request: (input: BrowserRequest) => Promise<unknown>) { this.request = request }
   receive = (input: unknown) => this.listeners.forEach(listener => listener(input))
   subscribe = (listener: (input: unknown) => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
@@ -95,6 +97,8 @@ export class SessionBrowserState {
   private request: (input: BrowserRequest) => Promise<unknown>
   constructor(agentSessionId: string, request: (input: BrowserRequest) => Promise<unknown>) { this.agentSessionId = agentSessionId; this.request = request }
   get = (key: string) => this.sessions.get(key)
+  /** The browser that did something last. */
+  latest = () => [...this.sessions.values()].filter(session => session.connected && session.latestOperation).sort((a, b) => b.latestOperation!.timestamp - a.latestOperation!.timestamp).at(0)
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   onOperation = (listener: (event: BrowserActivity) => void) => { this.operations.add(listener); return () => { this.operations.delete(listener) } }
   private changed() { this.listeners.forEach(listener => listener()) }

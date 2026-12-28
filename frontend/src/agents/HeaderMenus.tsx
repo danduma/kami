@@ -23,15 +23,13 @@ export function HeaderMenu({ icon, label, title, count, quiet, children }: { /**
   </div>
 }
 
-/** The tasks at work in every chat. */
-export function WorkingMenu({ chatTitle, onOpen }: { chatTitle: (id: string) => string; onOpen: (chat: string, task: string) => void }) {
-  const { t } = useLocale(), running = useTasks().rows.filter(row => row.active)
-  if (!running.length) return null
-  return <HeaderMenu icon={<Workflow size={18} />} label={t('Working now: {count}', { count: running.length })} title={t('Working now')} count={running.length}>{close =>
-    <ul>{running.map(row => <Running key={row.id} id={row.id} place={chatTitle(row.chats[0] ?? '')} onOpen={row.chats[0] ? () => { close(); onOpen(row.chats[0], row.id) } : undefined} />)}</ul>}
-  </HeaderMenu>
+/** Says how many tasks are at work, in every chat. They are in the sheet about Kami. */
+export function WorkingButton({ onOpen }: { onOpen: () => void }) {
+  const { t } = useLocale(), running = useTasks().rows.filter(row => row.active).length, label = t('Working now: {count}', { count: running })
+  if (!running) return null
+  return <div className="header-menu"><button type="button" className="icon-button" aria-haspopup="dialog" aria-label={label} title={label} onClick={onOpen}><Workflow size={18} /><span className="header-count" aria-hidden="true">{running > 99 ? '99+' : running}</span></button></div>
 }
-function Running({ id, place, onOpen }: { id: string; place: string; onOpen?: () => void }) {
+export function Running({ id, place, onOpen }: { id: string; place: string; onOpen?: () => void }) {
   const { t } = useLocale(), task = useTask(id), [look] = useTeam(task)
   if (!task) return null
   return <li><button type="button" disabled={!onOpen} onClick={onOpen}><Bit look={look} state={taskPose[task.state]} size={28} />

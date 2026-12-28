@@ -87,6 +87,10 @@ function fakeHost() {
     if (at === '/v1/sessions') return { sessions: [{ sessionId: other, title: 'Garden', createdAt: '2026-12-25T10:00:00Z' }] }
     if (at === '/v1/board/settings') return { look: '', name: '', shifts: true, introduced: true, personality: '' }
     if (at === '/v1/topics') return { topics: [] }
+    if (at === '/v1/activity') return { entries: [] }
+    if (at === '/v1/permissions') return { permissions: [], typedYes: false }
+    if (at === '/v1/memory') return { notes: [] }
+    if (at === '/v1/settings/proactive') return { enabled: false, phase: '' }
     if (at === '/v1/waiting') return { approvals, signIns: [], questions: Object.entries(chats).flatMap(([sessionId, { questions }]) => questions.map(item => ({ sessionId, ...item }))) }
     if (chat) {
       const state = chats[chat]
@@ -266,7 +270,7 @@ async function run(browser, port, host, width, shots) {
     if (width > 760) { await page.locator('.rail-links > button').first().click() } else await page.locator('[aria-controls="chat-sidebar"]').locator('visible=true').first().click()
     await page.locator('.chat-row', { hasText: 'Kami' }).getByText('Answer needed').waitFor(); await shot('chats')
     await page.locator('.chat-link', { hasText: 'Garden' }).click(); await page.getByText('The roses are fine.').waitFor()
-    await button('Working now: 2').click(); await page.getByRole('region', { name: 'Working now' }).getByRole('button', { name: /Researcher/ }).click()
+    await button('Working now: 2').click(); await page.locator('.kami-running').getByRole('button', { name: /Researcher/ }).click()
     await research.getByText('Looking on rail.example').waitFor()
     await question.getByText('Friday').click(); await button('Send answer', question).click()
     await page.reload()

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileText, FolderOpen, Goal, Layers2, LogOut, MessageCircle, Newspaper, Power, Settings2 } from 'lucide-react'
 import { HarnessAvatar } from '../HarnessAvatar'
+import { useChief } from '../bots/chief'
 import { initial } from './initial'
 import { useLocale } from '../locale'
 import { AccountList, type AccountSwitch } from '../accounts/AccountList'
@@ -9,7 +10,7 @@ export type RailPage = 'chats' | 'today' | 'plans' | 'documents' | 'apps'
 type Props = {
   userId: string; accounts: AccountSwitch; page?: RailPage; settingsOpen: boolean; chatsOpen: boolean
   ready: boolean; stopping: boolean; error: string; /** The pages where something is unread. */ unread: Partial<Record<RailPage, boolean>>
-  onOpen: (page: RailPage) => void; onFiles: () => void; onSettings: () => void; onStop: () => void; onSignOut: () => void
+  onOpen: (page: RailPage) => void; onFiles: () => void; /** What Kami did and may do. */ onKami: () => void; onSettings: () => void; onStop: () => void; onSignOut: () => void
 }
 const items = [
   { id: 'chats', label: 'Chats', Icon: MessageCircle },
@@ -20,7 +21,7 @@ const items = [
 ] as const
 
 export function NavigationRail(props: Props) {
-  const { t } = useLocale()
+  const { t } = useLocale(), { called } = useChief(), kami = t('{name}: what it did and may do', { name: called })
   const [account, setAccount] = useState(false)
   const dock = useRef<HTMLDivElement>(null)
   const { others, marks } = props.accounts, elsewhere = others.find(name => marks[name] === 'waiting') ?? others.find(name => marks[name])
@@ -31,7 +32,7 @@ export function NavigationRail(props: Props) {
     return () => document.removeEventListener('pointerdown', outside)
   }, [account])
   return <nav className="navigation-rail" aria-label={t('Main navigation')}>
-    <div className="rail-brand"><HarnessAvatar className="rail-logo" /></div>
+    <button type="button" className="rail-brand" disabled={!props.ready} aria-haspopup="dialog" aria-label={kami} title={kami} onClick={props.onKami}><HarnessAvatar className="rail-logo" /></button>
     <div className="rail-links">{items.map(({ id, label, Icon }) => <button key={id} type="button" className="rail-button" onClick={() => props.onOpen(id)}
       disabled={!props.ready && id !== 'chats'} aria-describedby={props.unread[id] ? 'rail-unread-' + id : undefined}
       aria-current={props.page === id ? 'page' : undefined}
@@ -46,7 +47,8 @@ export function NavigationRail(props: Props) {
           <div className="rail-account-heading"><strong>{props.userId}</strong>{!props.ready ? <span>{t('Host unavailable')}</span> : !others.length && <span>{t('Personal workspace')}</span>}</div>
           <AccountList {...props.accounts} onSwitch={name => { setAccount(false); props.accounts.onSwitch(name) }} onAdd={() => { setAccount(false); props.accounts.onAdd() }} />
           <button type="button" onClick={() => { setAccount(false); props.onSettings() }}><Settings2 size={17} />{t('Settings')}</button>
-          {/* The header of a phone has no room for it. */}
+          {/* The narrow screen has no room for these outside the menu. */}
+          <button type="button" className="rail-files" disabled={!props.ready} onClick={() => { setAccount(false); props.onKami() }}><HarnessAvatar className="" size={20} />{kami}</button>
           <button type="button" className="rail-files" disabled={!props.ready} onClick={() => { setAccount(false); props.onFiles() }}><FolderOpen size={17} />{t('File system')}</button>
           <button type="button" onClick={props.onSignOut}><LogOut size={17} />{t('Sign out')}</button>
           <button type="button" className="stop-host" disabled={!props.ready || props.stopping} onClick={props.onStop}><Power size={17} />{t(props.stopping ? 'Stopping Host…' : 'Stop Host')}</button>

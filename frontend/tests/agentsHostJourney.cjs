@@ -123,7 +123,7 @@ async function run(browser, host, width, shots) {
     if (width > 760) { await page.locator('.rail-links > button').first().click() } else await page.locator('[aria-controls="chat-sidebar"]').locator('visible=true').first().click()
     await page.locator('.chat-row', { hasText: 'Kami' }).getByText('Answer needed').waitFor()
     await page.locator('.chat-link', { hasText: 'Garden' }).click(); await page.getByText('The roses are fine.').waitFor()
-    await button('Working now: 2').click(); await page.getByRole('region', { name: 'Working now' }).getByRole('button', { name: /Researcher/ }).click()
+    await button('Working now: 2').click(); await page.locator('.kami-running').getByRole('button', { name: /Researcher/ }).click()
     await question.getByText('Saturday').click(); await button('Send answer', question).click()
     await plan.getByText('Changing files').waitFor()
     await page.reload()

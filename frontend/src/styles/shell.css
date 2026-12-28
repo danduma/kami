@@ -39,6 +39,8 @@ svg { flex: none; }
 .navigation-rail { grid-column: 1; grid-row: 1; z-index: 40; border-right: 1px solid var(--line); display: flex; align-items: center; flex-direction: column; min-height: 0; padding: 20px 0 18px; background: var(--canvas); animation: rail-enter 420ms var(--ease) both; }
 .rail-brand { width: 44px; height: 44px; padding: 2px; margin-bottom: 24px; display: grid; place-items: center; }
 .rail-brand .rail-logo { width: 42px; height: 42px; object-fit: contain; }
+button.rail-brand { padding: 2px; border-radius: 12px; }
+button.rail-brand:hover:not(:disabled) { background: var(--surface-2); }
 .rail-links, .rail-bottom { display: flex; align-items: center; flex-direction: column; gap: 10px; }
 .rail-bottom { margin-top: auto; gap: 20px; }
 .rail-button { width: 64px; min-height: 52px; padding: 6px 2px; position: relative; display: grid; place-items: center; gap: 3px; border-radius: 9px; color: var(--muted); }
@@ -92,6 +94,8 @@ svg { flex: none; }
 .workspace-label { font-size: 14px; font-weight: 550; }
 .workspace-breadcrumb { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; flex: 1; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .workspace-breadcrumb strong { overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 500; }
+.workspace-title { min-width: 0; max-width: 100%; padding: 7px 10px; overflow: hidden; border-radius: 8px; font: inherit; text-overflow: ellipsis; }
+.workspace-title:hover { background: var(--surface-2); }
 .workspace-header-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; flex: none; }
 .icon-button { border: 0; border-radius: 7px; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); flex: none; }
 .icon-button:hover { color: var(--ink); background: var(--surface-2); }

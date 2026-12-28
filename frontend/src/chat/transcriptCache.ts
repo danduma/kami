@@ -115,7 +115,8 @@ export class TranscriptCache {
     const { sessionId: id, type, data } = event
     if (type === 'approval.changed' || type === 'waiting.changed' || type === 'sessions.changed') this.notify('@waiting')
     if (!id) {
-      if (type === 'schedule/changed') this.notify('@schedule')
+      if (type === 'activity.changed') this.notify('@activity')
+      else if (type === 'schedule/changed') this.notify('@schedule')
       else if (type === 'topics.changed') this.notify('@topics')
       else if (type === 'extensions.changed' || type === 'plugins.state' || type === 'mcp.state') this.notify('@extensions')
       else if (type === 'sessions.changed') this.notify('@sessions')

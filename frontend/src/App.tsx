@@ -23,7 +23,7 @@ import type { Topic } from './tasks/duties'
 import { useCallback, useMemo, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocale } from './locale'
 import { ArrowLeft, FolderOpen, X } from 'lucide-react'
-import { request, APIError, archiveSession, renameSession, createSession, openAccount, readWaiting, accountStartError, readHostStream, stopHost, onSignedOut, signOut, type SessionRow } from './api/controller'
+import { request, APIError, archiveSession, renameSession, createSession, openAccount, readWaiting, accountStartError, readHostStream, getProactiveSettings, stopHost, onSignedOut, signOut, type SessionRow } from './api/controller'
 import { AccountEntry } from './AccountEntry'
 import { forgetAccount, onAccountsChanged, saveAccount, savedAccount, savedAccounts, type SavedAccount } from './savedAccount'
 import { OtherAccounts } from './accounts/others'
@@ -43,7 +43,7 @@ import { preparePlugins } from './api/extensions'
 import { imageGenerationSettingsEnabled } from './features'
 import { AgentsManager } from './agents/AgentsManager'
 import { AgentsContext } from './agents/useAgents'
-import { WaitingMenu, WorkingMenu } from './agents/HeaderMenus'
+import { WaitingMenu, WorkingButton } from './agents/HeaderMenus'
 import { WaitingList, type WaitingItem } from './agents/waiting'
 import { agentsAPI } from './api/agents'
 import { routesAPI } from './api/routes'
@@ -55,6 +55,9 @@ import { PlansTabs } from './layout/PlansTabs'
 import { SettingsNav } from './settings/SettingsNav'
 import { settingsPage, type SettingsPage } from './settings/groups'
 import { WorkspaceHeader } from './layout/WorkspaceHeader'
+import { activityApi } from './kami/activity'
+import { ActivityManager } from './kami/ActivityManager'
+import { PermissionsManager, permissionsApi } from './kami/permissions'
 
 const BoardView = separate(() => import('./board/Pages').then(module => module.BoardView))
 const Personality = separate(() => import('./board/Personality').then(module => module.Personality))
@@ -69,6 +72,7 @@ const Agents = separate(() => import('./settings/Agents').then(module => module.
 const Channels = separate(() => import('./settings/Channels').then(module => module.Channels))
 const MemoryPage = separate(() => import('./memory/MemoryPage').then(module => module.MemoryPage))
 const DocumentsView = separate(() => import('./documents/DocumentsView').then(module => module.DocumentsView))
+const KamiSheet = separate(() => import('./kami/KamiSheet').then(module => module.KamiSheet))
 const Tasks = separate(() => import('./tasks/Tasks').then(module => module.Tasks))
 
 function currentRoute(): AppRoute {
@@ -172,6 +176,10 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
   const [appCache] = useState(() => new AppCache(appRequest, browserAppStorage(platform.origin() + '/' + userId), new BrowserAppMedia(platform.origin() + '/' + userId, userId, appAccess, appRequest)))
   const [topics] = useState(() => new TopicsManager(appRequest))
   const [memory] = useState(() => new MemoryManager(memoryApi(appRequest)))
+  const [activity] = useState(() => new ActivityManager(activityApi(appRequest)))
+  const [permissions] = useState(() => new PermissionsManager(permissionsApi(appRequest)))
+  const [kamiOpen, setKamiOpen] = useState(false), openKami = useCallback(() => setKamiOpen(true), []), closeKami = useCallback(() => setKamiOpen(false), [])
+  const proactive = useCallback(() => getProactiveSettings(userId), [userId])
   const chatsUnread = useSyncExternalStore(topics.subscribe, topics.chatsUnread), appsUnread = useSyncExternalStore(topics.subscribe, topics.appsUnread)
   const board = useMemo(() => boardClient(userId), [userId])
   if (appCache.media) appCache.media.translate = t
@@ -604,7 +612,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
   }
   const topicChat = (slug?: string) => topics.active().find(topic => topic.slug === slug)?.sessionId
 
-  const headerActions = <>{accounts.others.length > 0 && <span className="header-account" title={userId}>{userId}</span>}<WorkingMenu chatTitle={chatTitle} onOpen={showRequest} /><WaitingMenu list={waiting} chatTitle={chatTitle} onOpen={openWaiting} /><button type="button" className="icon-button header-files" aria-label={t('File system')} title={t('File system')} disabled={!hostReady} aria-expanded={filesOpen} onClick={toggleFiles}><FolderOpen size={18} /></button></>
+  const headerActions = <>{accounts.others.length > 0 && <span className="header-account" title={userId}>{userId}</span>}<WorkingButton onOpen={openKami} /><WaitingMenu list={waiting} chatTitle={chatTitle} onOpen={openWaiting} /><button type="button" className="icon-button header-files" aria-label={t('File system')} title={t('File system')} disabled={!hostReady} aria-expanded={filesOpen} onClick={toggleFiles}><FolderOpen size={18} /></button></>
   const railPage: RailPage | undefined = section === 'chats' || section === 'apps' || section === 'documents' ? section : boardPage === 'goals' || section === 'tasks' ? 'plans' : boardPage === 'feed' ? 'today' : undefined
   const openPage = (page: RailPage) => page === 'chats' ? toggleChats() : page === 'apps' ? showApps() : page === 'documents' ? showDocuments() : showBoard(page === 'today' ? 'feed' : 'goals')
   const plansTabs = (value: 'goals' | 'tasks', topic?: string) => <PlansTabs value={value} onChange={next => { if (next !== value) next === 'goals' ? showBoard('goals', topic) : showTasks(topic) }} />
@@ -612,7 +620,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
     <AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}>
     <div className={'app' + (filesOpen ? ' app-files-open' : '') + (drawerOpen ? ' app-sidebar-open' : '') + (section === 'apps' ? ' app-apps' : '') + (talking ? ' app-talking' : '')}>
       <NavigationRail userId={userId} accounts={accounts} page={railPage} settingsOpen={settings !== undefined} chatsOpen={drawerOpen} ready={hostReady} unread={{ chats: chatsUnread, apps: appsUnread }} stopping={stoppingHost} error={stopHostError}
-        onOpen={openPage} onFiles={toggleFiles} onSettings={() => openSettings('companion')} onSignOut={onSignOut} onStop={() => void exitHost()} />
+        onOpen={openPage} onFiles={toggleFiles} onKami={openKami} onSettings={() => openSettings('companion')} onSignOut={onSignOut} onStop={() => void exitHost()} />
       <div className="sidebar-slot">
       <Sidebar waiting={waiting} cache={transcriptCache} mainChat={mainSessionId} selected={selected} creating={creating || !hostReady}
         filesOverlay={filesOverlay}
@@ -664,7 +672,9 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
       </div>}
       {modelRequired && <ModelRequiredDialog onClose={() => setModelRequired(false)} onSettings={() => { setModelRequired(false); showSettings() }} />}
       {meeting && <Introduction starters={meeting === 'first'} close={(prompt, app) => { setMeeting(undefined); if (prompt) app ? void askForApp(prompt) : ask(prompt) }} />}
-      {hostReady && <Chat reveal={reveal} revealTaken={revealTaken} onNewcomer={greet} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} browserEvents={browserEvents} onOpenApp={showApps} onGoals={topic => showBoard('goals', topic)} onTasks={showTasks} onNote={showMemory} onShow={showRequest} onClosePanel={talking ? () => { setAppTalk(undefined); requestAnimationFrame(() => document.querySelector<HTMLElement>('.app-actions > summary')?.focus()) } : undefined} hidden={workspaceOpen && !talking} userId={userId} cache={transcriptCache} settingsVersion={settingsVersion} onSettings={showSettings} onConnections={() => openSettings('connections')} onMail={() => openSettings('connections', true)} onApp={prompt => void askForApp(prompt)} isMain={(talking ?? selected) === mainSessionId} drawerOpen={drawerOpen && small} filesOverlay={filesOverlay} headerActions={headerActions} key={talking ?? selected ?? 'welcome'} id={talking ?? selected}
+      {kamiOpen && hostReady && <Page name="kami"><KamiSheet activity={activity} permissions={permissions} memory={memory} cache={transcriptCache} browser={browserEvents} proactive={proactive} chatTitle={chatTitle} close={closeKami}
+        onOpen={showRequest} onPlans={() => showTasks()} onLook={() => openTab('companion')} onPersonality={() => openTab('personality')} onMemory={() => showMemory()} /></Page>}
+      {hostReady && <Chat onKami={openKami} reveal={reveal} revealTaken={revealTaken} onNewcomer={greet} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} browserEvents={browserEvents} onOpenApp={showApps} onGoals={topic => showBoard('goals', topic)} onTasks={showTasks} onNote={showMemory} onShow={showRequest} onClosePanel={talking ? () => { setAppTalk(undefined); requestAnimationFrame(() => document.querySelector<HTMLElement>('.app-actions > summary')?.focus()) } : undefined} hidden={workspaceOpen && !talking} userId={userId} cache={transcriptCache} settingsVersion={settingsVersion} onSettings={showSettings} onConnections={() => openSettings('connections')} onMail={() => openSettings('connections', true)} onApp={prompt => void askForApp(prompt)} isMain={(talking ?? selected) === mainSessionId} drawerOpen={drawerOpen && small} filesOverlay={filesOverlay} headerActions={headerActions} key={talking ?? selected ?? 'welcome'} id={talking ?? selected}
         onOpenMenu={toggleChats} onAccepted={(id, text) => { markTitle(id, text); if (appId && id === talking) appCache.expectChange(appId) }} onUnavailable={unavailable} onTitleRefresh={topics.refresh} />}
       {hostReady && <DocumentHost userId={userId} ask={text => ask(text)} />}
       {hostReady && <HostFiles userId={userId} open={filesOpen} overlay={filesOverlay} onClose={closeFiles} />}
