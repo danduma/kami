@@ -5,7 +5,7 @@ import type { SavedApproval } from '../../../frontend/src/chat/cards/approval'
 import { canSave, lessonText, saidWhere, type Lesson, type LessonKey } from '../../../frontend/src/chat/cards/lesson'
 import type { Controller } from '../api'
 import { useLocale } from '../locale'
-import { accent, Button, Field, Hint, line, muted, s, wash } from '../ui'
+import { accent, Button, Field, Hint, muted, s, wash } from '../ui'
 
 /** What Kami wants to learn, with the words of the owner that it comes from. It holds only once
  *  they have saved it, and in their own words if they edit it. */
@@ -24,9 +24,10 @@ export function LessonBody({ request, lesson, api, refresh }: { request: SavedAp
     {!!lesson.old && <Part title={word('before')}><Text selectable style={[s.body, styles.old]}>{lesson.old}</Text></Part>}
     {editing ? <Field label={where} value={text} editable={!busy} multiline autoFocus autoCapitalize="sentences" onChangeText={setText} />
       : <Part title={where}><View style={styles.text}><Text selectable style={s.body}>{text || word('gone')}</Text></View></Part>}
-    {!!lesson.said?.length && <Part title={word('said')}>{lesson.said.map((quote, index) => <View key={index} style={styles.quote}>
+    {/* Not beside the keyboard: they would push the words being edited under the bar at the top. */}
+    {!editing && !!lesson.said?.length && <Part title={word('said')}>{lesson.said.map((quote, index) => <View key={index} style={styles.quote}>
       <Text selectable style={s.body}>{quote.text}</Text><Text style={s.meta}>{saidWhere(quote, language)}</Text></View>)}</Part>}
-    <Hint>{word('hint')}</Hint>
+    {!editing && <Hint>{word('hint')}</Hint>}
     {!!error && <Hint error>{t(error)}</Hint>}
     <View style={[s.row, { justifyContent: 'flex-end', flexWrap: 'wrap' }]}>
       {editing ? <Button label={t('Cancel')} disabled={busy} onPress={() => { setText(lesson.text); setEditing(false) }} />
@@ -40,5 +41,5 @@ const Part = ({ title, children }: { title: string; children: ReactNode }) => <V
 
 const styles = StyleSheet.create({
   text: { padding: 12, borderRadius: 12, backgroundColor: wash }, old: { color: muted, textDecorationLine: 'line-through' },
-  quote: { paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: line, gap: 1 },
+  quote: { paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: '#c3c7ce', gap: 1 },
 })
