@@ -1,21 +1,29 @@
 HOST_IMAGE ?= ghcr.io/danduma/kami-host:latest
 CONTROLLER_IMAGE ?= ghcr.io/danduma/kami-controller:latest
-.PHONY: build build-web image image-controller test race vet run check ci ci-changed ci-fast ci-full ci-nightly
+KEEPER_IMAGE ?= ghcr.io/danduma/kami-keeper:latest
+# What an image was built from, and the recovery service that it needs.
+IMAGE_LABELS = --label org.opencontainers.image.revision=$(shell git rev-parse HEAD) \
+	--label io.kami.dirty=$(if $(shell git status --porcelain),true,false) \
+	--label io.kami.keeper-protocol=$(shell sed -n 's/.*Version = "\(.*\)"/\1/p' internal/keeper/protocol/protocol.go)
+.PHONY: build build-web image image-controller image-keeper test race vet run check ci ci-changed ci-fast ci-full ci-nightly
 build:
 	mkdir -p bin
 	go build -trimpath -o bin/controller ./cmd/controller
 	go build -trimpath -o bin/host ./cmd/host
 	go build -trimpath -o bin/kami ./cmd/kami
 	go build -trimpath -o bin/buildeci ./cmd/buildeci
+	go build -trimpath -o bin/keeper ./cmd/keeper
 build-web:
 	npm --prefix frontend ci --prefer-offline
 	npm --prefix frontend run build
 	mkdir -p bin
 	go build -tags webui -trimpath -o bin/controller ./cmd/controller
 image:
-	docker build -f build/Dockerfile.host -t $(HOST_IMAGE) .
+	docker build -f build/Dockerfile.host $(IMAGE_LABELS) -t $(HOST_IMAGE) .
 image-controller:
-	docker build -f build/Dockerfile.controller -t $(CONTROLLER_IMAGE) .
+	docker build -f build/Dockerfile.controller $(IMAGE_LABELS) -t $(CONTROLLER_IMAGE) .
+image-keeper:
+	docker build -f build/Dockerfile.keeper $(IMAGE_LABELS) -t $(KEEPER_IMAGE) .
 test:
 	go test -timeout 20m ./...
 race:

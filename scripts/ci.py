@@ -89,7 +89,8 @@ UNSEEN = ["extensions/", "build/apps/", "desktop/scripts/", "mobile/scripts/", "
 RACE = """harness/agent harness/session harness/schedule internal/hostruntime internal/controller internal/config
 internal/plugins internal/mcpclient internal/credentials internal/authorization enginebridge internal/sessionmeta
 internal/engineadapters/nativehost internal/httpapi internal/host internal/board internal/proactive internal/apps
-internal/appmarket internal/modelauth internal/channels internal/connectors thirdparty/accounts""".split()
+internal/appmarket internal/modelauth internal/channels internal/connectors internal/keeper internal/selfchange
+thirdparty/accounts""".split()
 # Packages that take long because their tests run one after another, and in how many groups they run instead.
 BIG = {"internal/host": 5, "internal/cliagents": 5, "internal/apps": 3, "internal/cliagents/tasks": 2, "internal/cliagents/driver": 1}
 LIMIT = "-timeout=20m"
@@ -394,7 +395,7 @@ def clients(stages):
 
 def docker(stages):
     known = {
-        "images": ["make image image-controller"],
+        "images": ["make image image-controller image-keeper"],
         "host-image": ["./scripts/smoke-image.sh"],
         "web-chat": ["go test -tags webui ./tests/integration -run '^TestDockerWebChatPreview$' -v"],
         "integration": [f"go test -tags webui {LIMIT.replace('20', '60')} ./tests/integration -v"],

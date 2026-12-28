@@ -2,6 +2,7 @@ package integration
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -113,9 +114,10 @@ func newSite(t *testing.T) *site {
 	t.Helper()
 	s := &site{t: t, project: "kami-keeper-" + uuid.NewString()[:8], images: map[string]string{}}
 	for _, role := range []string{"HOST", "CONTROLLER", "KEEPER"} {
-		if s.images[role] = os.Getenv("HARNESS_TEST_" + role + "_IMAGE"); s.images[role] == "" || os.Getenv("RUN_DOCKER_INTEGRATION") != "1" {
-			t.Skip("set RUN_DOCKER_INTEGRATION=1 and HARNESS_TEST_{HOST,CONTROLLER,KEEPER}_IMAGE")
+		if os.Getenv("RUN_DOCKER_INTEGRATION") != "1" {
+			t.Skip("set RUN_DOCKER_INTEGRATION=1 after make image image-controller image-keeper")
 		}
+		s.images[role] = cmp.Or(os.Getenv("HARNESS_TEST_"+role+"_IMAGE"), "ghcr.io/danduma/kami-"+strings.ToLower(role)+":latest")
 	}
 	root, err := filepath.Abs("../..")
 	if err != nil {

@@ -98,7 +98,9 @@ func (s *Service) release(ctx context.Context, hostImage string) error {
 	release.Host, _ = image["Id"].(string)
 	from, _ := image["Config"].(object)
 	names, _ := from["Labels"].(object)
-	release.Revision, _ = names["org.opencontainers.image.revision"].(string)
+	if names["io.kami.dirty"] != "true" { // Nobody could fetch the source of that.
+		release.Revision, _ = names["org.opencontainers.image.revision"].(string)
+	}
 	if err := errors.Join(s.at.engine.tag(ctx, release.Host, factoryRepository+roleHost, "current"), s.at.engine.tag(ctx, release.Controller, factoryRepository+roleController, "current")); err != nil {
 		return err
 	}
