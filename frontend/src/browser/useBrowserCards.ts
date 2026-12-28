@@ -27,6 +27,8 @@ export function useBrowserCards(events: BrowserEvents, active: boolean, after: s
     return stop
   }, [store, active, scope])
   useEffect(() => store.subscribe(() => setCards(previous => previous.every(card => store.get(card.key)) ? previous : previous.filter(card => store.get(card.key)))), [store])
+  // After the listeners above, so that their cards appear. Coming back to the app asks again.
+  useEffect(() => { if (active && scope) void store.restore() }, [store, active, scope])
   const dismiss = useCallback((key: string) => {
     const last = store.get(key)?.latestOperation
     if (last) dismissed.current.set(key, last.id)

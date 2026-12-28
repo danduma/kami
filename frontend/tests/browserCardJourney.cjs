@@ -19,7 +19,7 @@ async function main() {
   try {
     await fs.writeFile(path.join(work, 'index.html'), '<html><head><link rel="icon" href="data:,"></head><body><div id="root"></div><script type="module" src="/entry.tsx"></script></body></html>')
     await fs.writeFile(path.join(work, 'entry.tsx'), `import React from 'react';import { createRoot } from 'react-dom/client';import { LocaleProvider } from '${src}/locale.tsx';import { Chat } from '${src}/chat/Chat.tsx';import { TranscriptCache } from '${src}/chat/transcriptCache.ts';import { BrowserEvents } from '${src}/browser/store.ts';import '${src}/styles/app.css';
-const events = new BrowserEvents(async () => ({})), cache = new TranscriptCache(), none = () => {};window.browserEvent = events.receive;
+const events = new BrowserEvents(request => window.asked(request.message)), cache = new TranscriptCache(), none = () => {};window.browserEvent = events.receive;
 createRoot(document.getElementById('root')).render(<LocaleProvider><div className="app"><Chat hidden={false} onConnections={none} outgoingTaken={none} browserEvents={events} userId="qa" cache={cache} id="${chat}" drawerOpen={false} filesOverlay={false} settingsVersion={0} onOpenApp={none} onSettings={none} onPlugins={none} isMain={false} onOpenMenu={none} onAccepted={none} onUnavailable={none} onTitleRefresh={none}/></div></LocaleProvider>);`)
     const modules = await fs.realpath(path.join(root, 'frontend/node_modules'))
     const { build } = await import(pathToFileURL(path.join(modules, 'vite/dist/node/index.js')))
@@ -36,7 +36,11 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><div classNam
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
     browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
     const pages = await pictures(browser), page = await browser.newPage({ locale: 'en-US', viewport: { width: 900, height: 900 } })
-    page.setDefaultTimeout(8000); page.on('pageerror', error => problems.push(String(error)))
+    page.setDefaultTimeout(8000)
+    // The plugin's side: what a client that comes later sees, and the owner's own use of the page.
+    const asked = [], browsers = []; let refuses = false
+    await page.exposeFunction('asked', message => { if (message.action === 'show') return { browsers }; asked.push(message); if (refuses) throw Error('Invalid browser request'); return { accepted: true } })
+    page.on('pageerror', error => problems.push(String(error)))
     await page.goto(`http://127.0.0.1:${server.address().port}/`); await page.getByText('I am looking at it now.').waitFor()
     const queue = [], kami = story(event => queue.push(event), chat), send = () => page.evaluate(list => list.forEach(event => window.browserEvent(event)), queue.splice(0))
     const card = page.getByRole('region', { name: 'Browser', exact: true }), says = text => card.getByRole('status').getByText(text, { exact: true }).waitFor()
@@ -69,8 +73,34 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><div classNam
     kami.at('https://www.stay.example/rooms/1'); kami.frame(pages.first); await send(); await shot('dark'); await page.setViewportSize({ width: 390, height: 844 }); await shot('narrow-dark')
     await card.getByRole('button', { name: 'Close browser preview' }).click(); await card.waitFor({ state: 'detached' })
     kami.does('back'); await send(); await says('Going back')
+
+    // The owner takes over, uses the page and gives it back.
+    await page.setViewportSize({ width: 900, height: 900 }); await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
+    const inputs = () => asked.splice(0).flatMap(message => message.action === 'input' ? message.events : [message.action]), typed = events => events.filter(event => event.eventType === 'char').map(event => event.text).join('')
+    await card.getByRole('button', { name: 'Open browser' }).click(); await detail.locator('img.here').waitFor(); refuses = true
+    await detail.getByRole('button', { name: 'Take over' }).click(); await detail.getByText('Could not take over the browser. Try again.').waitFor(); refuses = false; asked.length = 0
+    await detail.getByRole('button', { name: 'Take over' }).click(); await detail.getByText('You are using the browser. Kami waits.').waitFor(); assert.deepEqual(inputs(), ['hold']); await shot('taken')
+    const picture = detail.locator('.browser-taken'), place = await picture.boundingBox(), wide = kami.size ?? { width: 500, height: 828 }
+    await page.mouse.click(place.x + place.width / 2, place.y + place.height / 4); await page.waitForTimeout(200)
+    let got = inputs().filter(event => /Pressed|Released/.test(event.eventType)); assert.deepEqual(got.map(event => event.eventType), ['mousePressed', 'mouseReleased'])
+    assert.ok(Math.abs(got[0].x / wide.width - .5) < .01 && Math.abs(got[0].y / wide.height - .25) < .01, 'a press lands where it was made: ' + JSON.stringify(got[0]))
+    await page.keyboard.type('correct horse 7', { delay: 5 }); await page.waitForTimeout(300); assert.equal(typed(inputs()), 'correct horse 7')
+    await page.keyboard.press('Backspace'); await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await page.keyboard.press('Escape'); await page.waitForTimeout(200)
+    assert.deepEqual(inputs().filter(event => event.eventType === 'keyDown').map(event => event.key), ['Backspace', 'Tab', 'Enter', 'Escape']); assert.equal(await detail.count(), 1, 'Escape is for the page')
+    await page.evaluate(() => { const data = new DataTransfer(); data.setData('text/plain', 'x'); document.execCommand('insertText', false, 'pasted text') }); await page.waitForTimeout(200); assert.equal(typed(inputs()), 'pasted text')
+    await page.mouse.wheel(0, 240); await page.waitForTimeout(200); got = inputs().filter(event => event.eventType === 'mouseWheel'); assert.ok(got.length && got.every(event => event.deltaX === 0 && event.deltaY > 0))
+    assert.ok(!(await page.locator('.browser-detail-backdrop').innerText()).includes('horse'), 'what is typed is only on the page')
+    await detail.getByRole('button', { name: 'Give back' }).click(); await detail.getByRole('button', { name: 'Take over' }).waitFor(); assert.deepEqual(inputs().filter(event => event === 'release'), ['release'])
+    // Ten minutes without a sign of the owner, and closing the view, give it back as well.
+    const hold = type => page.evaluate(message => window.browserEvent({ plugin: 'agent-browser', instanceId: 'agent-browser', channel: 'browser', message }), { type, agentSessionId: chat, browserSession: 'default', hold: 'one' })
+    await detail.getByRole('button', { name: 'Take over' }).click(); await detail.getByRole('button', { name: 'Give back' }).waitFor(); await hold('session.released'); await detail.getByText('The browser is back with Kami. Take over again to go on.').waitFor()
+    await detail.getByRole('button', { name: 'Take over' }).click(); await detail.getByRole('button', { name: 'Give back' }).waitFor(); inputs(); await detail.getByRole('button', { name: 'Collapse browser' }).click(); await detail.waitFor({ state: 'detached' }); await page.waitForTimeout(100); assert.deepEqual(inputs(), ['release'])
+    // A chat that is opened after Kami asked still has the browser.
+    browsers.push({ browserSession: 'default', held: false, events: [{ type: 'command', id: 'before', action: 'navigate', params: { url: 'https://www.stay.example/sign-in' }, timestamp: Date.now() }, { type: 'url', url: 'https://www.stay.example/sign-in' }, { type: 'frame', data: pages.first.data, metadata: { deviceWidth: 500, deviceHeight: 828 } }] })
+    await page.reload(); await card.locator('img.here').waitFor(); await says('Opening stay.example')
+
     assert.deepEqual(problems, [])
-    console.log('Browser card journey passed: words, live page, no flicker, phone and desktop pages, opened, closed, light and dark')
+    console.log('Browser card journey passed: words, live page, no flicker, taken over and given back, phone and desktop pages, opened, closed, light and dark')
   } finally { await browser?.close(); server?.close(); await fs.rm(work, { recursive: true, force: true }) }
 }
 main().catch(error => { console.error(error); process.exitCode = 1 })

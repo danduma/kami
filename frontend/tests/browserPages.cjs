@@ -11,7 +11,7 @@ async function pictures(browser) {
 /** The events of one browser, for `send`. */
 function story(send, agentSessionId) {
   let id = 0
-  const event = event => send({ plugin: 'agent-browser', instanceId: 'browser', channel: 'browser', message: { type: 'session.event', agentSessionId, browserSession: 'default', event } })
+  const event = event => send({ plugin: 'agent-browser', instanceId: 'agent-browser', channel: 'browser', message: { type: 'session.event', agentSessionId, browserSession: 'default', event } })
   const does = (action, params = {}, data) => { event({ type: 'command', id: String(++id), action, params, timestamp: id * 10 }); if (data) event({ type: 'result', id: String(id), action, data, timestamp: id * 10 + 5 }) }
   return { does, frame: ({ size, data }) => event({ type: 'frame', data, metadata: { deviceWidth: size.width, deviceHeight: size.height } }), at: url => event({ type: 'url', url }) }
 }

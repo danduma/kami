@@ -1,3 +1,5 @@
+import type { BrowserInput } from './hands'
+
 export type BrowserTab = { tabId: string; title: string; url: string; active: boolean; label?: string }
 /** Words for the owner: a message of the catalogue and what stands in it. */
 export type BrowserSentence = { text: string; name?: string }
@@ -7,6 +9,8 @@ export type BrowserSession = {
   frame?: string; width: number; height: number; tabs: BrowserTab[]; url: string; latestOperation?: BrowserOperation
   /** The names of what the Agent last saw on the page, by its references. */
   names: Record<string, string>
+  /** The owner uses it now, on this device or another, and Kami waits. */
+  held?: boolean
 }
 export type BrowserActivity = { key: string; id: string; type: 'command' | 'result' }
 export type BrowserRequest = { instanceId: string; channel: string; message: unknown }
@@ -88,6 +92,9 @@ export class BrowserEvents {
   subscribe = (listener: (input: unknown) => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
 }
 
+// An installed plugin has the name that it has in the catalogue.
+const plugin = 'agent-browser'
+
 /** Ephemeral data belonging to one mounted Agent chat, independent of its journal. */
 export class SessionBrowserState {
   private sessions = new Map<string, BrowserSession>()
@@ -107,9 +114,32 @@ export class SessionBrowserState {
     if (!session) return
     await this.request({ instanceId: session.instanceId, channel: 'browser', message: { action: 'select-tab', agentSessionId: this.agentSessionId, browserSession: session.browserSession, tabId } })
   }
+  private ask(key: string, message: Record<string, unknown>) {
+    const session = this.get(key)
+    if (!session) return Promise.reject(Error('The browser has closed'))
+    return this.request({ instanceId: session.instanceId, channel: 'browser', message: { ...message, agentSessionId: this.agentSessionId, browserSession: session.browserSession } })
+  }
+  private setHeld(key: string, held: boolean) {
+    const session = this.get(key)
+    if (session && Boolean(session.held) !== held) { this.sessions.set(key, { ...session, held }); this.changed() }
+  }
+  /** The owner uses the browser until `release`. Kami's commands wait. */
+  hold = async (key: string) => { await this.ask(key, { action: 'hold' }); this.setHeld(key, true) }
+  release = (key: string) => this.ask(key, { action: 'release' })
+  input = (key: string, events: BrowserInput[]) => this.ask(key, { action: 'input', events })
+  /** Browsers that did something before this chat was opened here. Kami may have asked the owner to use one. */
+  restore = async () => {
+    const answer = object(await this.request({ instanceId: plugin, channel: 'browser', message: { action: 'show', agentSessionId: this.agentSessionId } }).catch(() => undefined))
+    for (const browser of Array.isArray(answer?.browsers) ? answer.browsers.map(object) : []) {
+      if (typeof browser?.browserSession !== 'string' || !Array.isArray(browser.events)) continue
+      const key = `${plugin}/${browser.browserSession}`, about = { plugin, instanceId: plugin, channel: 'browser' }, from = { agentSessionId: this.agentSessionId, browserSession: browser.browserSession }
+      if (!this.sessions.has(key)) for (const event of browser.events) this.receive({ ...about, message: { ...from, type: 'session.event', event } })
+      this.setHeld(key, browser.held === true)
+    }
+  }
   receive(input: unknown) {
     const stream = object(input)
-    if (!stream || stream.channel !== 'browser' || !['agent-browser', '@kami/plugin-agent-browser'].includes(String(stream.plugin)) || typeof stream.instanceId !== 'string') return
+    if (!stream || stream.channel !== 'browser' || ![plugin, '@kami/plugin-agent-browser'].includes(String(stream.plugin)) || typeof stream.instanceId !== 'string') return
     const message = object(stream.message)
     if (!message) return
     const instanceId = stream.instanceId
@@ -125,6 +155,7 @@ export class SessionBrowserState {
       return
     }
     if (message.type === 'session.removed') { this.sessions.delete(key); this.changed(); return }
+    if (message.type === 'session.held' || message.type === 'session.released') { this.setHeld(key, message.type === 'session.held'); return }
     const event = object(message.event)
     if (message.type !== 'session.event' || !event) return
     const activity = isBrowserActivity(event)
