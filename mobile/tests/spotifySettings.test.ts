@@ -29,7 +29,7 @@ function render(client: 'frontend' | 'mobile', service: ConnectionService, langu
   const parsed = ts.createSourceFile('Connections.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   // Render the production form and fields with real React hooks. Native visual
   // primitives use HTML hosts so this copy/field check needs no phone runtime.
-  const functions = parsed.statements.filter(node => ts.isFunctionDeclaration(node) && ['AddService', 'Fields'].includes(node.name?.text ?? '')).map(node => node.getText(parsed)).join('\n')
+  const functions = parsed.statements.filter(node => ts.isFunctionDeclaration(node) && ['AddService', 'SetupSteps', 'Fields'].includes(node.name?.text ?? '')).map(node => node.getText(parsed)).join('\n')
   const code = ts.transpileModule(functions + '\nexports.Form = AddService', { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText
   const t = (key: string) => translate(language, key)
   const Text = ({ children }: { children: ReactTypes.ReactNode }) => React.createElement('span', null, children)
