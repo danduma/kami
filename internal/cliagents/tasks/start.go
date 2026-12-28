@@ -407,13 +407,13 @@ func (in Start) folders(private string, limit agentfs.Limit) (folder string, als
 				return "", nil, invalid("a task from a channel can only work in that channel's folder")
 			}
 		}
-		if _, err := agentfs.Inside(private, path); err == nil {
-			return "", nil, invalid("the folder %s holds Kami's own records", path)
-		}
 		if limit != nil {
 			if _, err := limit(path); err != nil {
 				return "", nil, invalid("the folder %s cannot be used: %v", path, err)
 			}
+		}
+		if _, err := agentfs.Inside(private, path); err == nil {
+			return "", nil, invalid("the folder %s holds Kami's own records", path)
 		}
 		if in.Channel == "" && !in.ReadOnly {
 			err = durablefs.EnsureDirectory(path)
