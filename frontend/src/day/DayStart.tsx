@@ -37,10 +37,10 @@ export function DayStart({ greeting, userId, mainChat, waiting, activity, cache,
       if (document.hidden) return
       setNow(Date.now())
       // An older Host has no such list, and an account without a calendar has nothing in it.
-      void request<{ entries: CalendarEntry[] }>(calendarAt(Date.now()), { signal: abort.signal }, userId).then(answer => setEntries(answer.entries), () => {})
+      void request<{ entries: CalendarEntry[] }>(calendarAt(Date.now()), { signal: abort.signal }, userId).then(answer => setEntries(answer.entries ?? []), () => {})
     }
     look()
-    void request<DocumentsPage>(documentsAt(), { signal: abort.signal }, userId).then(page => setDocuments(page.documents), () => {})
+    void request<DocumentsPage>(documentsAt(), { signal: abort.signal }, userId).then(page => setDocuments(page.documents ?? []), () => {})
     const timer = setInterval(() => { if (!document.hidden) setNow(Date.now()) }, 60_000)
     document.addEventListener('visibilitychange', look)
     return () => { abort.abort(); clearInterval(timer); document.removeEventListener('visibilitychange', look) }

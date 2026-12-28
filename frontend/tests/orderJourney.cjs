@@ -59,8 +59,8 @@ async function run(browser, port, host, touch, shots) {
   }
   try {
     await page.goto(`http://127.0.0.1:${port}/`)
-    await page.locator('.rail-button').filter({ hasText: 'Chats' }).first().click()
-    await row('Travel').waitFor()
+    const list = async () => { if (await page.locator('#chat-sidebar').evaluate(item => item.inert)) await page.locator('.rail-button').filter({ hasText: 'Chats' }).first().click() }
+    await list(); await row('Travel').waitFor()
     const side = ['Old roses', 'A cake for Robin', 'Bicycle repair', 'Chess openings']
     await listed(['Garden', 'Travel', 'Work', '--', ...side])
     const address = page.url()
@@ -83,6 +83,7 @@ async function run(browser, port, host, touch, shots) {
     assert.equal(page.url(), address, 'a drag opens no chat')
     assert.equal(await page.locator('.context-menu').count(), 0)
 
+    await page.waitForTimeout(400) // The list shows it at once, and the Host is told a moment later.
     if (touch) {
       // Held without moving, a row opens its menu. A swipe scrolls and moves nothing.
       const box = await row('Old roses').boundingBox(), before = host.saved.length
@@ -94,15 +95,15 @@ async function run(browser, port, host, touch, shots) {
       await row('Work').focus(); await page.keyboard.press('Alt+ArrowUp'); await listed(['Work', 'Travel', '· Hotels by the sea', '· Packing list', 'Garden', '· Chess openings', '--', 'A cake for Robin', 'Night trains', 'Bicycle repair', 'Old roses'])
       assert.ok(await row('Work').evaluate(node => node === document.activeElement)); await page.keyboard.press('Alt+ArrowDown')
       // Escape puts it back.
-      const before = host.saved.length + 1
-      await drag('Old roses', 'A cake', false, () => page.keyboard.press('Escape')); assert.ok(host.saved.length <= before)
+      await page.waitForTimeout(400); const before = host.saved.length
+      await drag('Old roses', 'A cake', false, () => page.keyboard.press('Escape')); await page.waitForTimeout(400); assert.equal(host.saved.length, before)
       await row('Packing').click(); await page.waitForURL(url => url.href !== address)
     }
     const last = ['Travel', '· Hotels by the sea', '· Packing list', 'Work', 'Garden', '· Chess openings', '--', 'A cake for Robin', 'Night trains', 'Bicycle repair', 'Old roses']
     await listed(last)
     // What the Host did not take goes back, and it says so.
     host.state.fail = true; await drag('Old roses', 'A cake', false); await page.getByText('Could not save the order. Try again.').waitFor(); await listed(last); host.state.fail = false
-    await page.reload(); if (!await row('Travel').isVisible()) await page.locator('.rail-button').filter({ hasText: 'Chats' }).first().click()
+    await page.reload(); await list()
     await listed(last)
     assert.deepEqual(problems, [])
   } catch (error) { await shot('failed'); if (problems.length) console.error(problems); throw error } finally { await context.close() }

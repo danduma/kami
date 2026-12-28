@@ -71,8 +71,7 @@ async function run(browser, port, host, width, shots) {
   const sheet = page.locator('dialog.kami-sheet'), gone = () => sheet.waitFor({ state: 'detached' })
   const fits = async what => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth || [...document.querySelectorAll('.kami-body, .kami-body *')].some(item => getComputedStyle(item).overflowX !== 'visible' && !item.matches('pre, .kami-words *') && item.scrollWidth > item.clientWidth + 1)), false, what + ' is wider than the screen')
   const open = async () => {
-    if (width > 760) await page.locator('.rail-brand').click()
-    else { await button('Account actions').click(); await button('Kami: what it did and may do').last().click() }
+    await button('Account actions').click(); await button('Kami: what it did and may do').last().click()
     await sheet.getByRole('heading', { name: 'Done' }).waitFor()
   }
   try {
@@ -106,7 +105,6 @@ async function run(browser, port, host, width, shots) {
     // Escape goes back a page, and then closes.
     await page.keyboard.press('Escape'); await sheet.getByRole('heading', { name: 'Coming up' }).waitFor()
     await page.keyboard.press('Escape'); await gone()
-    if (width > 760) assert.equal(await page.evaluate(() => document.activeElement.className), 'rail-brand')
 
     // A scheduled answer leads to its message.
     await open(); await button('Show everything', sheet).click(); await sheet.getByRole('button', { name: /The beans need water today/ }).click(); await gone()
@@ -129,7 +127,7 @@ async function run(browser, port, host, width, shots) {
     // The tasks at work are in the same sheet.
     host.accounts.push({ account: { id: 'codex-1', cli: 'codex', name: 'Codex', enabled: true, source: 'signed-in', createdAt: new Date().toISOString() }, signedIn: true, quota: { known: false, blocked: false }, models: [] })
     host.start('Researcher', 'Find a rain barrel', 'webSearch: rain barrel')
-    await button('Working now: 1').click(); await sheet.getByText('Working on one thing').waitFor(); await sheet.getByText('Find a rain barrel').waitFor()
+    await button(/^(Working now|Active tasks): 1$/).click(); await sheet.getByText('Working on one thing').waitFor(); await sheet.getByText('Find a rain barrel').waitFor()
     await shot('now')
     await button('Close', sheet).click(); await gone()
     if (width > 1000) { await page.goto(`http://127.0.0.1:${port}/`); await page.locator('.workspace-title').click(); await sheet.waitFor() }

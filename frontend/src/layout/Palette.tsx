@@ -33,7 +33,7 @@ export default function Palette({ userId, mainChat, close, onChat, onPlace, onAp
   }, [topics, topics.rows.length, topics.hasMore])
   useEffect(() => {
     const abort = new AbortController()
-    void request<DocumentsPage>(documentsAt(), { signal: abort.signal }, userId).then(page => setDocuments(page.documents), () => {})
+    void request<DocumentsPage>(documentsAt(), { signal: abort.signal }, userId).then(page => setDocuments(page.documents ?? []), () => {})
     return () => abort.abort()
   }, [userId])
 

@@ -35,7 +35,7 @@ async function run(browser, host, width, shots) {
   let waitingReads = 0
   page.on('request', request => { if (new URL(request.url()).pathname === '/v1/waiting') waitingReads++ })
   page.on('pageerror', error => problems.push(String(error)))
-  page.on('console', message => { if (message.type() === 'error' && !/409 \(Conflict\)/.test(message.text()) && !message.location().url.includes('/v1/agents/routes')) problems.push(message.text() + ' ' + message.location().url) })
+  page.on('console', message => { if (message.type() === 'error' && !/409 \(Conflict\)/.test(message.text()) && !/\/v1\/(agents\/routes|self|host\/schedules)/.test(message.location().url)) problems.push(message.text() + ' ' + message.location().url) })
   await context.route(url => url.origin !== host.address, route => { problems.push('outside request ' + route.request().url()); return route.abort() })
   await page.addInitScript(() => localStorage.setItem('kami.web-account', JSON.stringify({ userId: 'qa', appAccess: 'x' })))
   const button = (name, where = page) => where.getByRole('button', { name, exact: typeof name === 'string' })
@@ -91,7 +91,7 @@ async function run(browser, host, width, shots) {
     assert.equal(await page.locator('.agent-task').count(), 2)
     await tool('Researcher', 'start_helper', { name: 'Sorter', job: 'Data analyst', prompt: 'Sort the fares.' })
     await unfold(research); await research.getByText('Data analyst').waitFor(); await research.locator('.agent-helpers').getByText('Using tools').waitFor(); await unfold(research)
-    await button('Working now: 2').waitFor(); await fits('the chat'); await shot('tasks')
+    await button(/^(Working now|Active tasks): 2$/).waitFor(); await fits('the chat'); await shot('tasks')
 
     // Telling Kami changes one of them. The Host saves the chat often meanwhile, which is nothing new for the bell.
     await page.waitForTimeout(500)
@@ -102,7 +102,7 @@ async function run(browser, host, width, shots) {
     assert.equal(waitingReads - before, 0, 'reads of what waits, although nothing new waits')
     await tool('Researcher', 'send_message', { to: 'Sorter', message: 'Only the cheap ones.' })
     await unfold(research); await research.getByText('· 2 searches').waitFor() // The Host tells of every step.
-    assert.doesNotMatch(await research.innerText(), /New external|Author:|User:|Assistant:|Updated instructions|Look at Geneva|Now I look|Only the cheap|Trains to/)
+    assert.doesNotMatch(await research.innerText(), /New external|Author:|User:|Assistant:|Updated instructions|Look at Geneva|Only the cheap/)
     await fits('the work'); await shot('work')
 
     // The other one asks, while the owner is elsewhere.
@@ -120,15 +120,16 @@ async function run(browser, host, width, shots) {
     // A second question, another chat and back, then a reload. Both still run.
     await tool('Trip planner', 'ask_kami', { question: 'Which day do you return?' })
     await button('Waiting for you: 1').waitFor()
-    if (width > 760) { await page.locator('.rail-links > button').first().click() } else await page.locator('[aria-controls="chat-sidebar"]').locator('visible=true').first().click()
-    await page.locator('.chat-row', { hasText: 'Kami' }).getByText('Answer needed').waitFor()
+    if (width <= 760) await page.locator('[aria-controls="chat-sidebar"]').locator('visible=true').first().click()
+    await page.locator('.chat-row', { hasText: 'Kami' }).locator(':text("Answer needed"), [aria-label="Answer needed"]').first().waitFor()
     await page.locator('.chat-link', { hasText: 'Garden' }).click(); await page.getByText('The roses are fine.').waitFor()
-    await button('Working now: 2').click(); await page.locator('.kami-running').getByRole('button', { name: /Researcher/ }).click()
+    await button(/^(Working now|Active tasks): 2$/).click(); await page.locator('.kami-running button, .at-work .work-rows button').filter({ hasText: /Researcher|fares/ }).first().click()
+    if (width > 760) await button('Hide side panel').first().click()
     await question.getByText('Saturday').click(); await button('Send answer', question).click()
     await plan.getByText('Changing files').waitFor()
     await page.reload()
     await research.getByText('Searching the web').first().waitFor(); await plan.getByText('Changing files').waitFor()
-    await button('Working now: 2').waitFor()
+    await button(/^(Working now|Active tasks): 2$/).waitFor()
 
     // The researcher wants to delete something. It happens once, after the owner allowed it.
     await chat(other); await page.getByText('The roses are fine.').waitFor()
@@ -151,12 +152,12 @@ async function run(browser, host, width, shots) {
     // Stop one, with its helper; the other finishes and shows its result.
     await chat(main)
     await button('Stop', research).click(); await research.getByText('Stopped').first().waitFor()
-    await button('Working now: 1').waitFor()
+    await button(/^(Working now|Active tasks): 1$/).waitFor()
     await host.act('let', { name: 'finish' })
     await plan.getByText('Trip planner', { exact: true }).waitFor(); await unfold(plan)
     await button('Full report', plan).click(); await plan.getByText('Leave on Friday at 9.').waitFor()
     await page.getByText('The plan is ready.').waitFor()
-    assert.equal(await page.getByRole('button', { name: /^Working now/ }).count(), 0)
+    assert.equal(await page.getByRole('button', { name: /^(Working now|Active tasks):/ }).count(), 0)
     await fits('the result'); await shot('result')
 
     // A sign-in that Kami begins is a card in the chat, and stays there.

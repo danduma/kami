@@ -257,7 +257,7 @@ async function run(browser, port, host, width, shots) {
     assert.doesNotMatch(await page.locator('.transcript').innerText(), /Codex|Data analyst|Show the/)
     const firstWords = page.locator('.message-fold[data-folded]')
     assert.equal(await firstWords.getAttribute('data-folded'), 'false')
-    await button('Working now: 2').waitFor()
+    await button(/^(Working now|Active tasks): 2$/).waitFor()
     await fits('the chat'); await shot('tasks')
 
     // The Host tells of no step, so an open page finds out by itself.
@@ -316,10 +316,10 @@ async function run(browser, port, host, width, shots) {
 
     // To another chat and back, then a reload. Both still run.
     host.ask(); await button('Waiting for you: 1').waitFor()
-    if (width > 760) { await page.locator('.rail-links > button').first().click() } else await page.locator('[aria-controls="chat-sidebar"]').locator('visible=true').first().click()
-    await page.locator('.chat-row', { hasText: 'Kami' }).getByText('Answer needed').waitFor(); await shot('chats')
+    if (width <= 760) await page.locator('[aria-controls="chat-sidebar"]').locator('visible=true').first().click()
+    await page.locator('.chat-row', { hasText: 'Kami' }).locator(':text("Answer needed"), [aria-label="Answer needed"]').first().waitFor(); await shot('chats')
     await page.locator('.chat-link', { hasText: 'Garden' }).click(); await page.getByText('The roses are fine.').waitFor()
-    await button('Working now: 2').click(); await page.locator('.kami-running').getByRole('button', { name: /Researcher/ }).click()
+    await button(/^(Working now|Active tasks): 2$/).click(); await page.locator('.kami-running button, .at-work .work-rows button').filter({ hasText: /Researcher|fares/ }).first().click()
     await research.getByText('Looking on rail.example').waitFor()
     await question.getByText('Friday').click(); await button('Send answer', question).click()
     await page.reload()
@@ -329,6 +329,8 @@ async function run(browser, port, host, width, shots) {
 
     // A request of another chat is named above the message box, and is answered over this chat.
     await page.goto(`http://127.0.0.1:${port}/chat/${other}`); await page.getByText('The roses are fine.').waitFor()
+    // Beside the chat it would be named twice.
+    if (width > 760 && await page.locator('.at-work').isVisible()) await button('Hide side panel').first().click()
     host.hold(); const line = page.locator('.review-line'); await line.getByText('Run a command').waitFor(); await shot('review-line'); await line.click()
     const review = page.getByRole('dialog', { name: 'Run a command' }); await review.getByText('npm publish --dry-run').waitFor(); await fits('the request over the chat'); await shot('review')
     await page.keyboard.press('Escape'); await review.waitFor({ state: 'detached' })
@@ -359,8 +361,8 @@ async function run(browser, port, host, width, shots) {
     host.permit(); await button('Waiting for you: 1').click()
     await page.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: /Write outside the workspace.*Approval needed/s }).waitFor()
     await shot('permission'); await page.keyboard.press('Escape')
-    if (width > 760) { await page.locator('.rail-links > button').first().click() } else await page.locator('[aria-controls="chat-sidebar"]').locator('visible=true').first().click()
-    await page.locator('.chat-row', { hasText: 'Kami' }).getByText('Approval needed').waitFor()
+    if (width <= 760) await page.locator('[aria-controls="chat-sidebar"]').locator('visible=true').first().click()
+    await page.locator('.chat-row', { hasText: 'Kami' }).locator(':text("Approval needed"), [aria-label="Approval needed"]').first().waitFor()
     await page.locator('.chat-link', { hasText: 'Kami' }).click()
     await button('Allow once', page.locator('[data-request="permit-1"]')).click(); await quiet()
 
@@ -386,7 +388,7 @@ async function run(browser, port, host, width, shots) {
     // Stop one; the other finishes, and its report opens in the card.
     await button('Stop', research).click(); await research.getByText('Researcher · Stopped').waitFor()
     assert.equal(await button('Stop', research).count(), 0)
-    await button('Working now: 1').waitFor()
+    await button(/^(Working now|Active tasks): 1$/).waitFor()
     host.update('Writer of the trip plan', { state: 'completed', step: undefined, result: { id: 'r', content: [{ type: 'text', text: 'Leave on **Friday** at 9.' }] }, messages: [told('Write a plan for the weekend'), 'Tool: Write plan.md', 'Assistant: Leave on **Friday** at 9.'], talk: [{ at: new Date().toISOString(), kind: 'message', from: 'a', fromName: 'Researcher', to: 'b', toName: 'Writer', text: 'The fare is 40 euros.', state: 'delivered' }] }, 'completed')
     // Its line says no more than who did it. With the answer below, the first words are gone.
     await plan.getByText('Writer of the trip plan', { exact: true }).waitFor()
@@ -398,7 +400,7 @@ async function run(browser, port, host, width, shots) {
     await button('Full report', plan).click(); await plan.getByText('Leave on Friday at 9.').waitFor()
     assert.equal(await page.getByText('The fare is 40 euros.').count(), 0)
     assert.equal(await page.getByText('Leave on Friday at 9.').count(), 1)
-    assert.equal(await page.getByRole('button', { name: /^Working now/ }).count(), 0)
+    assert.equal(await page.getByRole('button', { name: /^(Working now|Active tasks):/ }).count(), 0)
     await fits('the result'); await shot('result')
 
     // A sign-in that Kami begins is a card in the chat. When it ends too late, the card offers another.
