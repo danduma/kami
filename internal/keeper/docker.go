@@ -190,10 +190,15 @@ func (i *installation) save(ctx context.Context, account string, recipes []Recip
 	return name, nil
 }
 
+func (i *installation) tidy(account string, named []string) error {
+	return prune(filepath.Join(i.folder, copiesFolder, account), named)
+}
+
 func (i *installation) load(ctx context.Context, account, name string, recipes []Recipe) ([]Recipe, error) {
 	folder := filepath.Join(i.folder, copiesFolder, account)
 	_, err := os.Stat(filepath.Join(folder, name+"-"+roleRedis))
-	accounts := err == nil
+	// Older data that the owner restores is that of their Host alone.
+	accounts := err == nil && slices.ContainsFunc(recipes, func(r Recipe) bool { return r.Role == roleRedis })
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}

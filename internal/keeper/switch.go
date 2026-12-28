@@ -26,6 +26,8 @@ type place interface {
 	// load puts a copy in the place of the data and returns the containers to create after
 	// it. The Host is not among them if the records of the accounts are older now.
 	load(ctx context.Context, account, name string, recipes []Recipe) ([]Recipe, error)
+	// tidy removes copies that are neither named nor among the newest.
+	tidy(account string, named []string) error
 	// start names the version's images as those to use and creates the containers.
 	start(ctx context.Context, account string, version Version, recipes []Recipe) error
 	// ready waits until everything answers, or returns why it does not.
@@ -82,7 +84,7 @@ func (k *Keeper) Install(ctx context.Context, account, id string) error {
 	if err != nil {
 		return err
 	}
-	if err := k.place.room(ctx, account); err != nil {
+	if err := errors.Join(k.place.tidy(account, a.copies()), k.place.room(ctx, account)); err != nil {
 		return err
 	}
 	step := &Step{From: from.ID, To: to.ID, Phase: phaseStopping, Started: k.now(), Recipes: recipes}
@@ -214,11 +216,30 @@ func (k *Keeper) undo(ctx context.Context, account, reason string) error {
 			return fmt.Errorf("put the older data back: %w", err)
 		}
 		if err := k.start(ctx, account, before, recipes); err != nil {
+			if step.From == step.To && step.Copy != step.Newer {
+				// The owner chose this older data and it does not work. Theirs comes back.
+				step.Copy, step.Reason = step.Newer, "the older data does not work with this version"
+				if saved := k.step(account, step); saved != nil {
+					return errors.Join(err, saved)
+				}
+				return errors.Join(err, k.undo(ctx, account, step.Reason))
+			}
 			return err
 		}
 	}
 	if err := k.store.ChangeAccount(account, func(_ *State, a *Account) error {
 		a.Running, a.Step, a.Waiting = before.ID, nil, nil
+		if step.Newer != "" && step.Newer != step.Copy {
+			a.Newer = step.Newer
+		}
+		if step.From == step.To {
+			kind := "replaced"
+			if step.Newer == "" || step.Newer == step.Copy {
+				kind = "not-replaced"
+			}
+			a.tell(kind, step.To, reason, k.now())
+			return nil
+		}
 		if a.Kept == step.To { // It worked once, and does not any more.
 			a.Kept, a.Earlier = before.ID, ""
 		}
@@ -232,6 +253,46 @@ func (k *Keeper) undo(ctx context.Context, account, reason string) error {
 		return err
 	}
 	return k.place.release(account)
+}
+
+// Restore puts an older copy in the place of the data. The version stays. What was there
+// until now is copied first, and comes back if the older data does not work.
+func (k *Keeper) Restore(ctx context.Context, account, name string) error {
+	k.turn.Lock()
+	defer k.turn.Unlock()
+	state := k.store.Read()
+	a := state.Accounts[account]
+	if a == nil {
+		return errUnknown
+	}
+	if a.Step != nil || a.Waiting != nil {
+		return errBusy
+	}
+	running, _ := a.version(a.Running)
+	running = state.resolve(running)
+	recipes, err := k.place.recipes(ctx, account, running, running)
+	if err != nil {
+		return err
+	}
+	if err := errors.Join(k.place.tidy(account, append(a.copies(), name)), k.place.room(ctx, account)); err != nil {
+		return err
+	}
+	step := &Step{From: running.ID, To: running.ID, Phase: phaseStopping, Started: k.now(), Recipes: recipes}
+	if err := k.step(account, step); err != nil {
+		return err
+	}
+	err = errors.Join(k.place.hold(account), k.place.stop(ctx, step.Recipes))
+	if err == nil {
+		step.Newer, err = k.save(ctx, account, step.Recipes)
+	}
+	if err != nil {
+		return errors.Join(err, k.undo(context.WithoutCancel(ctx), account, "the data of now could not be copied"))
+	}
+	step.Copy, step.Phase, step.Reason = name, phaseRestoring, "you chose to restore older data"
+	if err := k.step(account, step); err != nil {
+		return err
+	}
+	return k.undo(context.WithoutCancel(ctx), account, step.Reason)
 }
 
 // Keep makes the installed version the one to return to.

@@ -43,7 +43,8 @@ func Help(ctx context.Context, action, kind, account, name string) error {
 	return errors.New("unknown action " + action)
 }
 
-const keptCopies = 3
+// keptCopies is how many of the others stay, before the next one is made.
+const keptCopies = 2
 
 // prune removes copies that nobody can want any more: all but the newest ones and those
 // that are named. A copy can have a part for the Host and one for Redis.
@@ -58,7 +59,7 @@ func prune(folder string, named []string) error {
 	var names []string
 	for _, entry := range entries {
 		name := strings.TrimSuffix(strings.TrimSuffix(entry.Name(), "-"+roleHost), "-"+roleRedis)
-		if !strings.HasSuffix(name, unfinished) && !slices.Contains(names, name) {
+		if !strings.HasSuffix(name, unfinished) && !slices.Contains(names, name) && !slices.Contains(named, name) {
 			names = append(names, name)
 		}
 	}

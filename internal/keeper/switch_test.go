@@ -70,6 +70,7 @@ func (c *computer) load(_ context.Context, _, name string, recipes []Recipe) ([]
 	c.format, c.notes = -1, -1 // half replaced
 	return recipes, c.act("load", func() error { c.format, c.notes = c.copies[name][0], c.copies[name][1]; return nil })
 }
+func (c *computer) tidy(string, []string) error { return nil }
 func (c *computer) start(_ context.Context, _ string, v Version, _ []Recipe) error {
 	return c.act("start", func() error {
 		c.running = v.Host
@@ -205,23 +206,59 @@ func TestAVersionThatDoesNotAnswerGoesBackAtOnce(t *testing.T) {
 	f.settled(Factory, 7)
 }
 
+// crashed says whether the power failed at the given moment.
+func crashed(f *fixture, at int, do func() error) (stopped bool) {
+	f.actions, f.crashAt = 0, at
+	defer func() {
+		if problem := recover(); problem != nil {
+			if _, planned := problem.(crash); !planned {
+				panic(problem)
+			}
+			stopped = true
+			f.running = "" // no container has a restart policy
+		}
+	}()
+	_ = do()
+	return false
+}
+
+func TestTheOwnerRestoresOlderData(t *testing.T) {
+	for name, want := range map[string][2]int{"older": {1, 3}, "of a newer version": {2, 5}} {
+		works := want[0] == 1
+		for at := 0; ; at++ { // 0 is no crash
+			f := newFixture(t)
+			f.copies[name] = want
+			restore := func() error { return f.keeper().Restore(context.Background(), "alice", name) }
+			var err error
+			stopped := crashed(f, at, func() error { err = restore(); return err })
+			f.crashAt = 0
+			if !stopped && (err == nil) != works {
+				t.Fatal(name, err)
+			}
+			// The first may report that the older data did not work. It is dealt with then.
+			if err := errors.Join(f.keeper().Check(t.Context()), f.keeper().Check(t.Context())); err != nil && (works || f.keeper().Check(t.Context()) != nil) {
+				t.Fatal(name, at, err)
+			}
+			if a := f.settled(Factory, f.notes); f.notes == 3 && works {
+				if f.copies[a.Newer][1] != 7 {
+					t.Fatalf("crash %d: the data of before is gone: %+v %v", at, a, f.copies)
+				}
+			} else if f.notes != 7 || works && !stopped {
+				t.Fatalf("%s, crash %d: %d notes", name, at, f.notes)
+			}
+			if at > 0 && !stopped {
+				if at < 8 {
+					t.Fatalf("only %d moments were tried", at)
+				}
+				break
+			}
+		}
+	}
+}
+
 // The power can fail at any moment, also while the service is returning, and again in the
 // attempt after that. In the end Kami works and nothing that was written is lost.
 func TestACrashAtAnyMomentEndsWithAWorkingKami(t *testing.T) {
-	crashed := func(f *fixture, at int, do func() error) (stopped bool) {
-		f.actions, f.crashAt = 0, at
-		defer func() {
-			if problem := recover(); problem != nil {
-				if _, planned := problem.(crash); !planned {
-					panic(problem)
-				}
-				stopped = true
-				f.running = "" // no container has a restart policy
-			}
-		}()
-		_ = do()
-		return false
-	}
 	for _, version := range []string{"good", "broken", "converting", "broken-converting"} {
 		t.Run(version, func(t *testing.T) {
 			t.Parallel()

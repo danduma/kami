@@ -66,7 +66,7 @@ type Waiting struct {
 // Event is something that the owner hears of, once.
 type Event struct {
 	ID      string    `json:"id"`
-	Kind    string    `json:"kind"` // installed, kept, returned, restored, failed
+	Kind    string    `json:"kind"` // installed, kept, returned, restored, replaced, not-replaced, failed
 	Version string    `json:"version"`
 	Reason  string    `json:"reason,omitempty"`
 	At      time.Time `json:"at"`
@@ -79,7 +79,9 @@ type Account struct {
 	// Kept is the last version that the owner said works, or Factory.
 	Kept string `json:"kept"`
 	// Earlier is the one that was kept before that.
-	Earlier string   `json:"earlier,omitempty"`
+	Earlier string `json:"earlier,omitempty"`
+	// Newer is the copy of what the last restored one replaced. Nobody else has that data.
+	Newer   string   `json:"newer,omitempty"`
 	Waiting *Waiting `json:"waiting,omitempty"`
 	Step    *Step    `json:"step,omitempty"`
 	Events  []Event  `json:"events,omitempty"`
@@ -91,6 +93,22 @@ func (a *Account) version(id string) (Version, bool) {
 		return Version{ID: Factory}, id == Factory
 	}
 	return a.Versions[index], true
+}
+
+// copies are those that a way back needs.
+func (a *Account) copies() []string {
+	names := []string{a.Newer}
+	for _, id := range []string{a.Running, a.Kept, a.Earlier} {
+		version, _ := a.version(id)
+		names = append(names, version.Copy)
+	}
+	if a.Waiting != nil {
+		names = append(names, a.Waiting.Copy)
+	}
+	if a.Step != nil {
+		names = append(names, a.Step.Copy, a.Step.Newer)
+	}
+	return slices.DeleteFunc(names, func(name string) bool { return name == "" })
 }
 
 func (a *Account) tell(kind, version, reason string, now time.Time) {

@@ -74,6 +74,12 @@ func (n selfNews) look(ctx context.Context) error {
 				entry.Title = "Went back to the Kami before, and to its data"
 				tell += " The version before could not read the newer data, so the data from before the change is back. What came after is not lost: it is in a copy, and the owner can restore it."
 			}
+		case "replaced":
+			entry.Title, entry.Text = "Restored older data", ""
+			tell = "[KAMI RECOVERY] The older data that the owner chose is in place. What was there until now is kept in a copy of its own."
+		case "not-replaced":
+			entry.Title, entry.Text, entry.State = "Could not restore older data", "", activity.Failed
+			tell = fmt.Sprintf("[KAMI RECOVERY] The owner's older data could not be restored: %s. Everything is as it was.", event.Reason)
 		case "failed":
 			entry.Title, entry.State = "Kami does not work as it should", activity.Failed
 			tell = fmt.Sprintf("[KAMI RECOVERY] The factory version of Kami does not work as it should: %s.", event.Reason)
