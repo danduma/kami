@@ -84,12 +84,16 @@ func (s secrets) shortened(text string) string { return shortened([]byte(s.hide(
 // ofTool fills in what a tool was asked or what it answered. more has parts of it that
 // people are not shown.
 func (s secrets) ofTool(event Event, text string, more ...json.RawMessage) Event {
-	event.Text = s.shortened(text)
+	text = s.hide(text)
+	event.Text = shortened([]byte(text))
+	if text != event.Text {
+		event.Shown = len(text)
+	}
 	whole := []string{text}
 	for _, part := range more {
 		whole = append(whole, jsonTexts(part)...)
 	}
-	if all := strings.Join(whole, "\n"); s.hide(all) != event.Text {
+	if all := s.hide(strings.Join(whole, "\n")); all != event.Text {
 		event.Whole = all
 	}
 	return event
@@ -132,6 +136,10 @@ func (s secrets) hideInExit(exit Exit) Exit {
 
 func (s secrets) hideIn(event Event) Event {
 	event.Text, event.Label, event.Whole = s.hide(event.Text), s.hide(event.Label), s.hide(event.Whole)
+	event.Changes = slices.Clone(event.Changes)
+	for i, change := range event.Changes {
+		event.Changes[i] = Change{Path: s.hide(change.Path), Diff: s.hide(change.Diff)}
+	}
 	if event.Failure != nil {
 		failure := *event.Failure
 		failure.Message = s.hide(failure.Message)

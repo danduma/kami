@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -85,6 +86,8 @@ func NewAgentsHTTP(o AgentsOptions) http.Handler {
 		"GET /v1/agents/tasks":                        h.list,
 		"POST /v1/agents/tasks":                       h.start,
 		"GET /v1/agents/tasks/{id}":                   h.read,
+		"GET /v1/agents/tasks/{id}/log":               h.log,
+		"GET /v1/agents/tasks/{id}/log/{seq}":         h.logEntry,
 		"POST /v1/agents/tasks/{id}/messages":         h.message,
 		"POST /v1/agents/tasks/{id}/stop":             h.stop,
 	} {
@@ -525,6 +528,50 @@ func (h *agentsHTTP) read(w http.ResponseWriter, r *http.Request) error {
 		agentsVersion
 		tasks.Detail
 	}{version, detail})
+	return nil
+}
+
+// log lists what an agent said and did. Its entries are read again as they grow, so a client
+// asks from the first one that it does not have whole.
+func (h *agentsHTTP) log(w http.ResponseWriter, r *http.Request) error {
+	task, err := h.task(r)
+	if err != nil {
+		return err
+	}
+	from, limit := -1, 0
+	for name, value := range map[string]*int{"from": &from, "limit": &limit} {
+		if text := r.URL.Query().Get(name); text != "" {
+			if *value, err = strconv.Atoi(text); err != nil || *value < 0 {
+				return invalidAgents(name + " is not a number")
+			}
+		}
+	}
+	version := h.version()
+	log, err := h.Tasks.Log(r.Context(), "", task.ID, from, limit)
+	if err != nil {
+		return err
+	}
+	writeSessionJSON(w, http.StatusOK, struct {
+		agentsVersion
+		tasks.Log
+	}{version, log})
+	return nil
+}
+
+func (h *agentsHTTP) logEntry(w http.ResponseWriter, r *http.Request) error {
+	task, err := h.task(r)
+	if err != nil {
+		return err
+	}
+	seq, err := strconv.Atoi(r.PathValue("seq"))
+	if err != nil {
+		return invalidAgents("the entry is not a number")
+	}
+	entry, err := h.Tasks.LogEntry(r.Context(), "", task.ID, seq)
+	if err != nil {
+		return err
+	}
+	writeSessionJSON(w, http.StatusOK, entry)
 	return nil
 }
 

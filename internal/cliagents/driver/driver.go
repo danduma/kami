@@ -169,14 +169,24 @@ type Event struct {
 	Text, Label string
 	// Whole is all that the conversation keeps of a tool call or its result. It begins with
 	// the text that Text can have the start of, and is empty if there is no more than Text.
-	// It is for finding things in Kami's record, not for showing.
-	Whole   string  `json:",omitempty"`
-	Running int     // background: commands and agents that still run after their turn
-	Agents  int     // background: how many of them are agents
-	Outcome Outcome // of a turn, a tool call, or a message that an interrupt withdrew
+	// It is for finding things in Kami's record. Only its first Shown bytes, which are all of a
+	// text that Text has the start of, are for showing.
+	Whole   string   `json:",omitempty"`
+	Shown   int      `json:",omitempty"`
+	Changes []Change `json:",omitempty"` // of files, by the tool that started or ended
+	Running int      // background: commands and agents that still run after their turn
+	Agents  int      // background: how many of them are agents
+	Outcome Outcome  // of a turn, a tool call, or a message that an interrupt withdrew
 	Failure *enginebridge.Error
 	Usage   *Usage
 	Quota   *Quota
+}
+
+// Change is what a tool does to a file. Each line of Diff begins with "+", "-" or a space,
+// or is a heading that begins with "@@".
+type Change struct {
+	Path string `json:"path"`
+	Diff string `json:"diff"`
 }
 
 type Usage struct{ Input, CachedInput, Output, Context int64 }

@@ -20,7 +20,10 @@ type codexItem struct {
 	ProcessID        string
 	AggregatedOutput string
 
-	Changes []struct{ Path, Diff string }
+	Changes []struct {
+		Path, Diff string
+		Kind       struct{ Type string } // add, delete or update; only the last has a real diff
+	}
 
 	Server, Tool string
 	Arguments    json.RawMessage
@@ -73,6 +76,14 @@ func (i codexItem) tool() (rpcTool, bool) {
 		var paths []string
 		for _, change := range i.Changes {
 			paths = append(paths, change.Path)
+			diff := change.Diff
+			switch change.Kind.Type {
+			case "add":
+				diff = marked("+", diff)
+			case "delete":
+				diff = marked("-", diff)
+			}
+			tool.changes = append(tool.changes, Change{Path: change.Path, Diff: diff})
 		}
 		tool.label, tool.text = "edit", strings.Join(paths, "\n")
 	case "mcpToolCall":

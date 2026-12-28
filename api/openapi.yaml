@@ -3055,6 +3055,67 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AgentError'}
+  /v1/agents/tasks/{id}/log:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Read what an agent said and did
+      operationId: getAgentTaskLog
+      description: Without "from" it returns the last entries. Long texts are cut.
+      parameters:
+      - {name: from, in: query, schema: {type: integer, minimum: 0}, description: The first entry}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 40, default: 40}}
+      responses:
+        '200':
+          description: Entries, the oldest first
+          content:
+            application/json:
+              schema: {allOf: [{$ref: '#/components/schemas/AgentsVersion'}, {$ref: '#/components/schemas/AgentLog'}]}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentError'}
+        '404':
+          description: No such task (task_not_found)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentError'}
+        '503':
+          description: The agents are unavailable (agents_unavailable)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentError'}
+  /v1/agents/tasks/{id}/log/{seq}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: id, in: path, required: true, schema: {type: string}}
+    - {name: seq, in: path, required: true, schema: {type: integer, minimum: 0}}
+    get:
+      summary: Read one entry of the log with its whole texts
+      operationId: getAgentTaskLogEntry
+      responses:
+        '200':
+          description: The entry
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentLogEntry'}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentError'}
+        '404':
+          description: No such task (task_not_found)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentError'}
+        '503':
+          description: The agents are unavailable (agents_unavailable)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentError'}
   /v1/agents/tasks/{id}/messages:
     parameters:
     - $ref: '#/components/parameters/AccountName'
@@ -5896,12 +5957,32 @@ components:
         questions: {type: array, items: {type: object, additionalProperties: true, required: [id, kind, title]}}
         failure: {type: object, additionalProperties: true, required: [code, message]}
         helpers: {type: array, items: {$ref: '#/components/schemas/AgentTask'}}
+    AgentLog:
+      type: object
+      required: [edition, total, entries]
+      properties:
+        edition: {type: integer, description: Changes when entries get other places}
+        total: {type: integer}
+        entries: {type: array, items: {$ref: '#/components/schemas/AgentLogEntry'}}
+    AgentLogEntry:
+      type: object
+      required: [seq, kind]
+      properties:
+        seq: {type: integer}
+        kind: {type: string, enum: [said, tool]}
+        tool: {type: string}
+        text: {type: string, description: 'What the agent said, or what the tool was asked'}
+        output: {type: string}
+        changes: {type: array, items: {type: object, required: [path, diff], properties: {path: {type: string}, diff: {type: string}}}}
+        outcome: {type: string, enum: [completed, failed, cancelled], description: Missing for a tool that has not ended}
+        cut: {type: boolean, description: Some of its texts are shortened}
     AgentTaskDetail:
       allOf:
       - {$ref: '#/components/schemas/AgentTask'}
       - type: object
         properties:
           messages: {type: array, items: {type: string}, description: The last messages of the agent}
+          said: {type: string, description: The last thing that the agent said}
           steps: {type: array, items: {type: string}, description: 'The tools that it used, each as "tool: arguments". Long ones are cut.'}
           found: {type: integer, description: 'How many results its web searches had, if its CLI tells'}
           result: {type: object, additionalProperties: true}

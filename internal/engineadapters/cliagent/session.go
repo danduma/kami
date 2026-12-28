@@ -43,8 +43,10 @@ type session struct {
 	forgets     []func(string) bool
 	detached    chan struct{}
 	tools       map[string]bool // that run now
-	atTool      bool            // the turn has come to a tool, so another request would follow
-	disposing   sync.Mutex      // taken before mu
+	log         sessionLog
+	rewrites    int        // of the journal, under mu
+	atTool      bool       // the turn has come to a tool, so another request would follow
+	disposing   sync.Mutex // taken before mu
 	nextDispose time.Time
 }
 

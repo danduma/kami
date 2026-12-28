@@ -178,6 +178,20 @@ func TestTheOwnerDirectsTasks(t *testing.T) {
 	if detail := b.ask("GET", "/tasks/"+id, "", 200); detail["result"] == nil || detail["bootId"] != list["bootId"] || detail["revision"].(float64) <= list["revision"].(float64) {
 		t.Fatal(detail)
 	}
+	log := b.ask("GET", "/tasks/"+id+"/log", "", 200)
+	entries := log["entries"].([]any)
+	if last := entries[len(entries)-1].(map[string]any); last["kind"] != "said" || last["text"] != "Done." || int(log["total"].(float64)) != len(entries) {
+		t.Fatal(log)
+	}
+	if first := b.ask("GET", "/tasks/"+id+"/log/0", "", 200); first["seq"] != 0.0 {
+		t.Fatal(first)
+	}
+	if past := b.ask("GET", "/tasks/"+id+"/log?from=99", "", 200)["entries"].([]any); len(past) != 0 {
+		t.Fatal(past)
+	}
+	b.ask("GET", "/tasks/"+id+"/log?from=-1", "", 400)
+	b.ask("GET", "/tasks/"+id+"/log/99", "", 400)
+	b.ask("GET", "/tasks/none/log", "", 404)
 	if left := b.ask("GET", "/tasks?active=true", "", 200)["tasks"].([]any); len(left) != 0 {
 		t.Fatal(left)
 	}
@@ -276,8 +290,8 @@ func TestEveryDocumentedAgentRouteExists(t *testing.T) {
 			}
 		}
 	}
-	if count != 21 {
-		t.Errorf("the reference documents %d operations; the handler serves 21", count)
+	if count != 23 {
+		t.Errorf("the reference documents %d operations; the handler serves 23", count)
 	}
 }
 

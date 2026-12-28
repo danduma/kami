@@ -98,6 +98,7 @@ type rpcTurn struct {
 type rpcTool struct {
 	turn, label, text, process string
 	more                       json.RawMessage // of the call, that text does not say
+	changes                    []Change
 }
 
 // rpcMessage is a message that is not proven to be in the conversation.
@@ -688,7 +689,7 @@ func (p *rpcProcess) startTool(id string, tool rpcTool) {
 	}
 	tool.turn = p.turn.id
 	p.turn.tools[id] = tool
-	p.session.tell(p.session.secrets.ofTool(Event{Kind: ToolStarted, TurnID: tool.turn, ToolID: id, Label: tool.label}, tool.text, tool.more))
+	p.session.tell(p.session.secrets.ofTool(Event{Kind: ToolStarted, TurnID: tool.turn, ToolID: id, Label: tool.label, Changes: tool.changes}, tool.text, tool.more))
 }
 
 // nameTool reports a running tool once more when what it was asked is known only now.
@@ -702,7 +703,7 @@ func (p *rpcProcess) nameTool(id string, tool rpcTool) {
 	}
 	known.text, known.more = tool.text, tool.more
 	p.turn.tools[id] = known
-	p.session.tell(p.session.secrets.ofTool(Event{Kind: ToolStarted, TurnID: known.turn, ToolID: id, Label: known.label}, known.text, known.more))
+	p.session.tell(p.session.secrets.ofTool(Event{Kind: ToolStarted, TurnID: known.turn, ToolID: id, Label: known.label, Changes: tool.changes}, known.text, known.more))
 }
 
 func (p *rpcProcess) endTool(id, text string, outcome Outcome, more ...json.RawMessage) {

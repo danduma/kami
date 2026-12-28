@@ -712,6 +712,8 @@ type Status struct {
 type Detail struct {
 	Status
 	Messages []string `json:"messages,omitempty"`
+	// Said is the last thing that it said in its current or last work.
+	Said string `json:"said,omitempty"`
 	// Steps are the tools that it used, each written as in Status.Step. The apps say them in
 	// words. Found is how many results its web searches had, as far as its CLI tells.
 	Steps  []string                  `json:"steps,omitempty"`
@@ -833,7 +835,7 @@ func (s *Service) detail(ctx context.Context, engine *cliagent.Engine, task Task
 		detail.Steps = append(detail.Steps, shortened(step, shownStep))
 	}
 	if run := current(view.Runs); run != nil {
-		detail.Result = run.Output
+		detail.Result, detail.Said = run.Output, shortened(run.Answer, shownMessage)
 	}
 	detail.Changed, err = s.changed(ctx, task)
 	if ctx.Err() != nil {

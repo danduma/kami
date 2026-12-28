@@ -171,7 +171,7 @@ func (a *acp) notified(method string, params json.RawMessage) {
 	case "tool_call", "tool_call_update":
 		if u.Kind == "tool_call" {
 			a.said()
-			a.startTool(u.ToolID, rpcTool{label: firstOf(u.Name, u.ToolKind), text: u.Title, more: u.RawInput})
+			a.startTool(u.ToolID, rpcTool{label: firstOf(u.Name, u.ToolKind), text: u.Title, more: u.RawInput, changes: changesOf(u.RawInput)})
 		}
 		switch u.Status {
 		case "completed", "failed":

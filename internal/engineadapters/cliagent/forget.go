@@ -236,6 +236,7 @@ func (s *session) rewrite(kind string) error {
 	if err != nil {
 		return err
 	}
+	s.rewrites++
 	return localstate.WritePrivate(filepath.Join(s.folder(), "journal.jsonl"), append(row, '\n'))
 }
 
@@ -496,7 +497,20 @@ func changeQuestion(question *enginebridge.Interaction, with func(string) string
 }
 
 func changeEvent(event driver.Event, with func(string) string) driver.Event {
-	event.Text, event.Label, event.Whole = with(event.Text), with(event.Label), with(event.Whole)
+	event.Text, event.Label = with(event.Text), with(event.Label)
+	if whole := with(event.Whole); whole != event.Whole {
+		// The part for showing can have another length now. If it cannot be told, Text is shown.
+		if shown := with(event.Whole[:event.Shown]); strings.HasPrefix(whole, shown) {
+			event.Shown = len(shown)
+		} else {
+			event.Shown = 0
+		}
+		event.Whole = whole
+	}
+	event.Changes = slices.Clone(event.Changes)
+	for i, change := range event.Changes {
+		event.Changes[i] = driver.Change{Path: with(change.Path), Diff: with(change.Diff)}
+	}
 	if event.Failure != nil {
 		failure := *event.Failure
 		changeFailure(&failure, with)

@@ -319,6 +319,8 @@ Controller only passes them on. Responses never contain a login or an API key.
 | GET /v1/agents/tasks?sessionId=&active=true | Tasks with their helpers |
 | POST /v1/agents/tasks | Start one with `{description, prompt}` and optionally `sessionId`, `job`, `cli`, `account`, `model`, `effort`, `cwd`, `alsoWrite`, `worktree`, `includeConversation` |
 | GET /v1/agents/tasks/{id} | Messages, changed files and result |
+| GET /v1/agents/tasks/{id}/log?from=&limit= | All that the agent said and did, with the output of its tools; the last entries without `from`. Long texts are cut |
+| GET /v1/agents/tasks/{id}/log/{seq} | One entry with its texts whole, up to 256 KB each |
 | POST /v1/agents/tasks/{id}/messages | `{text, questionId}` |
 | POST /v1/agents/tasks/{id}/stop | Stop a task or a helper |
 

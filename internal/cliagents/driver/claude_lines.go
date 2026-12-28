@@ -409,7 +409,7 @@ func (p *claudeProcess) said(line claudeLine) {
 			if p.turn != nil {
 				p.turn.tools[block.ID] = block.Name
 			}
-			s.tell(s.secrets.ofTool(Event{Kind: ToolStarted, TurnID: p.turnID(), ToolID: block.ID, Label: block.Name}, claudeCall(block.Input), block.Input))
+			s.tell(s.secrets.ofTool(Event{Kind: ToolStarted, TurnID: p.turnID(), ToolID: block.ID, Label: block.Name, Changes: changesOf(block.Input)}, claudeCall(block.Input), block.Input))
 		}
 	}
 	if usage := line.Message.Usage; usage != nil && line.Helper == nil {
