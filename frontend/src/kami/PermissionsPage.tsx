@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { AppWindow, Globe, KeyRound, Plug, User } from 'lucide-react'
 import { accessLabels, type ConnectionAccess } from '../api/connectionCalls'
 import { Logo } from '../brands/Logo'
@@ -22,7 +22,7 @@ export function PermissionsPage({ manager }: { manager: PermissionsManager }) {
 function Problem() { const { t } = useLocale(); return <p className="kami-problem" role="alert">{t('Could not save the change. Try again.')}</p> }
 
 function Row({ row, all, manager, busy, failed }: { row: Permission; all: Permission[]; manager: PermissionsManager; busy: boolean; failed: boolean }) {
-  const { t, language } = useLocale(), name = t('Access to {name}', { name: row.title })
+  const { t, language } = useLocale(), [ending, setEnding] = useState(false), name = t('Access to {name}', { name: row.title })
   const icon: ReactNode = row.kind === 'account' ? <Logo id={row.service ?? ''} /> : row.kind === 'server' ? <Plug size={18} /> : row.kind === 'app' ? <AppWindow size={18} /> : row.kind === 'site' ? <Globe size={18} /> : <User size={18} />
   return <li className="kami-permission"><span className="kami-icon">{icon}</span><div>
     <strong>{row.title}</strong>{permissionWords(row, all, t, language).map(line => <small key={line}>{line}</small>)}
@@ -32,8 +32,10 @@ function Row({ row, all, manager, busy, failed }: { row: Permission; all: Permis
       onClick={() => { if (row.access !== access) void manager.access(row, access) }}>{t(accessLabels[access])}</button>)}</div>}
     {row.kind === 'app' && row.grants && grantSwitches(row.grants).map(({ field, label }) => <Switch key={field} label={t(label)} name={row.title + ': ' + t(label)} on={row.grants![field]} busy={busy} onChange={on => manager.grant(row, field, on)} />)}
     {row.kind === 'site' && <Switch label={t('Change things there without asking')} name={row.title + ': ' + row.address} on={row.reach === 'free'} busy={busy} onChange={on => manager.site(row, on)} />}
+    {ending && <div role="alert"><small>{t('This ends at once. What waits for this person’s approval then waits for you.')}</small>
+      <div className="kami-ending"><button type="button" className="kami-undo" disabled={busy} onClick={() => void manager.end(row)}>{t('End')}</button><button type="button" className="kami-undo" autoFocus onClick={() => setEnding(false)}>{t('Cancel')}</button></div></div>}
     {failed && <Problem />}
-  </div>{row.kind === 'person' && <button type="button" className="kami-undo" disabled={busy} aria-label={t('End') + ': ' + row.title} onClick={() => void manager.end(row)}>{t('End')}</button>}</li>
+  </div>{row.kind === 'person' && !ending && <button type="button" className="kami-undo" aria-label={t('End') + ': ' + row.title} onClick={() => setEnding(true)}>{t('End')}</button>}</li>
 }
 function Switch({ label, name = label, help, on, busy, onChange }: { label: string; name?: string; help?: string; on: boolean; busy: boolean; onChange: (on: boolean) => unknown }) {
   return <div className="kami-switch"><span>{label}{help && <small>{help}</small>}</span>

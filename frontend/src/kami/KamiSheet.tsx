@@ -179,7 +179,7 @@ function Detail({ id, activity }: { id: string; activity: ActivityManager }) {
   return text === undefined ? <p role="status">{t('Loading…')}</p> : text ? <pre tabIndex={0}>{text}</pre> : <p>{t('Nothing more is kept about this.')}</p>
 }
 function Undo({ app: id }: { app: string }) {
-  const { language } = useLocale(), app = useApps().rows?.find(app => app.id === id), { undo, note, busy } = useUndo()
+  const { t, language } = useLocale(), app = useApps().rows?.find(app => app.id === id), { undo, note, busy } = useUndo()
   if (note) return <span className="kami-undone" role="status">{changeText(language, note)}</span>
-  return app?.undo ? <button type="button" className="kami-undo" disabled={busy} onClick={() => void undo(app)}>{changeText(language, 'undo')}</button> : null
+  return app?.undo ? <button type="button" className="kami-undo" disabled={busy} aria-label={changeText(language, 'undo') + ': ' + app.title} onClick={() => void undo(app)}>{t('Undo')}</button> : null
 }

@@ -53,6 +53,7 @@
 .kami-access button:hover:not(:disabled) { color: var(--ink); }
 .kami-access button[aria-checked='true'] { background: var(--floating); color: var(--ink); font-weight: 550; box-shadow: 0 1px 3px #0000001f; }
 .kami-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 40px; font-size: 13px; }
+.kami-ending { display: flex; gap: 8px; margin-top: 8px; }
 .kami-problem { margin: 4px 0 0; color: var(--danger); font-size: 12px; }
 @keyframes kami-in { from { opacity: .4; transform: translateX(32px); } }
 @media (max-width: 720px) { .kami-sheet { width: 100vw; border-left: 0; } .kami-head .icon-button { width: 44px; height: 44px; } .kami-access button, .kami-undo, .kami-open { min-height: 40px; } }

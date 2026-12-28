@@ -116,7 +116,7 @@ async function run(browser, port, host, width, shots) {
     await access.waitFor(); await fits('the permissions'); await shot('permissions')
     await access.getByRole('radio', { name: 'Ask before' }).click()
     await access.getByRole('radio', { name: 'Ask before', checked: true }).waitFor(); assert.deepEqual(host.saved, [{ access: 'ask' }])
-    await button('End: Robin', sheet).click(); await sheet.getByText('Robin can fully control').waitFor({ state: 'detached' })
+    await button('End: Robin', sheet).click(); await button('End', sheet).click(); await sheet.getByText('Robin can fully control').waitFor({ state: 'detached' })
     await sheet.getByRole('switch', { name: 'Watering: May run by itself' }).click({ force: true })
     await sheet.getByRole('switch', { name: 'Typing yes is enough' }).click({ force: true })
     for (let left = 60; !host.typed(); left--) { assert.ok(left); await page.waitForTimeout(50) }
@@ -155,4 +155,6 @@ async function journey() {
     await browser?.close(); servers.forEach(server => { server.closeAllConnections(); server.close() }); await fs.rm(work, { recursive: true, force: true })
   }
 }
-journey().catch(error => { console.error(error); process.exitCode = 1 })
+// The phone's test plays with the same Host.
+if (require.main === module) journey().catch(error => { console.error(error); process.exitCode = 1 })
+module.exports = { kamiHost }
