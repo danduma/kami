@@ -110,7 +110,8 @@ func (s *site) image(name, from, lines string) string {
 	return tag
 }
 
-func newSite(t *testing.T) *site {
+// newSite starts one. more is added to its Compose files.
+func newSite(t *testing.T, more ...string) *site {
 	t.Helper()
 	s := &site{t: t, project: "kami-keeper-" + uuid.NewString()[:8], images: map[string]string{}}
 	for _, role := range []string{"HOST", "CONTROLLER", "KEEPER"} {
@@ -144,7 +145,7 @@ func newSite(t *testing.T) *site {
 	// The Controller's image has a name of its own, because a switch gives it to another one.
 	name := s.project + ":controller"
 	s.docker("tag", s.images["CONTROLLER"], name)
-	own := put("own.yaml", fmt.Sprintf("services:\n  controller:\n    image: %s\n    ports: !override [\"127.0.0.1::8080\"]\n  redis:\n    ports: !override []\n  keeper:\n    image: %s\n    ports: !override [\"127.0.0.1::8081\"]\n", name, s.images["KEEPER"]))
+	own := put("own.yaml", fmt.Sprintf("services:\n  controller:\n    image: %s\n    ports: !override [\"127.0.0.1::8080\"]\n  redis:\n    ports: !override []\n  keeper:\n    image: %s\n    ports: !override [\"127.0.0.1::8081\"]\n", name, s.images["KEEPER"])+strings.Join(more, ""))
 	s.compose = []string{"compose", "--project-name", s.project, "--env-file", "/dev/null", "-f", filepath.Join(root, "compose.yaml"), "-f", filepath.Join(root, "compose.keeper.yaml"), "-f", own}
 	t.Cleanup(func() {
 		run := func(args ...string) string {
@@ -567,4 +568,19 @@ func TestDockerTwoAccountsAndAnUpdateByHand(t *testing.T) {
 		t.Fatal("the update did not reach the Controller", got)
 	}
 	s.works("shared", "first")
+}
+
+func TestDockerNothingIsSwitchedWithoutRoomForACopy(t *testing.T) {
+	s := newSite(t, "volumes:\n  keeper-data:\n    driver_opts:\n      type: tmpfs\n      device: tmpfs\n      o: size=200m\n")
+	s.write("first")
+	s.add("good", "--host", s.image("good", s.images["HOST"], "RUN echo good > /version"))
+	before := s.host()
+	out, err := s.keeper("install", "--version", "good")
+	if err == nil || !strings.Contains(out, "no room for a copy") {
+		t.Fatal("no word about the room", out)
+	}
+	t.Log(out)
+	if s.works("factory", "first"); s.host() != before || !s.running() {
+		t.Fatal("the Host was touched")
+	}
 }
