@@ -96,7 +96,6 @@ func historyRange(request HistoryRequest, count uint64, turns []uint64) (uint64,
 
 func cloneHistoryState(value HistoryWindow) HistoryWindow {
 	value.Inbox = value.Inbox.Clone()
-	value.Boundary.GoalRounds = slices.Clone(value.Boundary.GoalRounds)
 	value.Views = copyHistoryViews(value.Views)
 	if value.Attachment != nil {
 		ref := *value.Attachment

@@ -153,14 +153,13 @@ socket. The chat itself runs on Kami's own agent loop. See [agents](agents.md).
 
 The native Session owns typed, versioned projection registrations. Accepted
 event batches drive live state only after the whole batch succeeds; durable
-readers advance independently to the confirmed journal watermark. Goal
-transition validation uses the same reducer against speculative state before
-acceptance, preserving batch rollback and revision checks.
+readers advance independently to the confirmed journal watermark.
 
-Goal, Plan, policy, working directory, execution boundaries, usage, questions
-and background decisions read incremental state rather than
-replaying a full event snapshot. Process-local Goal activation remains disarmed
-after recovery. Model preparation caches current surface messages and refreshes
+Policy, working directory, execution boundaries, usage, questions and
+background decisions read incremental state rather than replaying a full event
+snapshot. Old journals can hold `goal/change` and `plan/mode` events from chat
+goals and plan mode, which no longer exist: they load and are ignored. Model
+preparation caches current surface messages and refreshes
 changed content after replacement, pruning or image offload. Its current-context
 view omits the growing replacement audit trail; diagnostic snapshots retain it.
 

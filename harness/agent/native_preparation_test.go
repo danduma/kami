@@ -27,8 +27,8 @@ func TestFailedPreparationKeepsTheClaimedMessage(t *testing.T) {
 	broken := errors.New("plugin callback failed")
 	failures := map[string]func(*NativeLoop) func(){
 		"before the step": func(loop *NativeLoop) func() {
-			loop.SetPreStepHook(func(context.Context) (NativePreStepDecision, error) { return NativePreStepReject, broken })
-			return func() { loop.SetPreStepHook(nil) }
+			loop.SetToolSource(func(context.Context, string) ([]Tool, error) { return nil, broken })
+			return func() { loop.SetToolSource(nil) }
 		},
 		"inside the step": func(loop *NativeLoop) func() {
 			loop.SetPromptAssembler(func(context.Context, PromptAssemblyInput) (PromptAssembly, error) { return PromptAssembly{}, broken })

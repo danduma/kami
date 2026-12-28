@@ -451,36 +451,3 @@ func TestScheduleChangeNoticeIsNoWork(t *testing.T) {
 		t.Fatal("the next turn did not read the notice")
 	}
 }
-
-// A goal goes on by itself, so a notice that waits must not hold it up.
-func TestScheduleChangeNoticeDoesNotEndAGoal(t *testing.T) {
-	ctx := context.Background()
-	host := &NativeHost{UserID: "alice"}
-	host.Build = func(id string, _ bool) (*NativeRuntime, error) {
-		return &NativeRuntime{Factory: nativeRuntimeTestFactory(t, &nativeRuntimeStore{}, nativeRuntimeModel{}),
-			Identity: assembly.NativeRuntimeIdentity{UserID: "alice", SessionID: id, Workspace: "/workspace"}}, nil
-	}
-	defer host.Close(ctx)
-	runtime, err := host.Activate(ctx, "chat", false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	created, err := runtime.live.Goals.Create(ctx, "Finish the request", 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	paused, err := runtime.live.Goals.Pause(ctx, sessionformat.GoalRef{ID: created.Goal.ID, Revision: created.Goal.Revision})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := host.NotifyScheduleChange(ctx, "chat", "changed"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := runtime.ResumeGoal(ctx, sessionformat.GoalRef{ID: paused.Goal.ID, Revision: paused.Goal.Revision}); err != nil {
-		t.Fatal(err)
-	}
-	nativeWaitFor(t, func() bool {
-		view, _, err := runtime.live.Goals.Get()
-		return err == nil && view.RoundsStarted == 1 && view.Goal.Phase == "blocked"
-	})
-}

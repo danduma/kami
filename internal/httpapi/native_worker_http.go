@@ -18,10 +18,8 @@ import (
 	"kami/harness/assembly"
 	"kami/harness/attachments"
 	"kami/harness/content"
-	"kami/harness/goal"
 	"kami/harness/interaction"
 	"kami/harness/permission"
-	"kami/harness/plan"
 	"kami/harness/schedule"
 	"kami/harness/session"
 	"kami/internal/hostruntime"
@@ -41,11 +39,7 @@ type NativeWorkerHTTPRuntime interface {
 	QuoteMessage(messageID string) (sessionformat.MessageQuote, error)
 	DurableSessionEvents() ([]sessionformat.Event, error)
 	CompactNow(context.Context) (bool, error)
-	GetGoal() (goal.NativeView, bool, error)
-	ResumeGoal(context.Context, sessionformat.GoalRef) (goal.NativeView, error)
 	Usage() (sessionformat.UsageSnapshot, error)
-	GetPlan() (plan.View, error)
-	SetPlan(context.Context, bool) (plan.View, error)
 	PendingQuestions() ([]interaction.Pending, error)
 	AnswerQuestion(context.Context, string, interaction.Answer) error
 	CancelQuestion(context.Context, string) error
@@ -153,35 +147,6 @@ func NewNativeWorkerHTTP(worker NativeWorkerHTTPRuntime, identity assembly.Nativ
 			c.JSON(http.StatusAccepted, gin.H{"turnId": c.Param("turnId"), "state": state})
 		}
 	})
-	group.GET("/goal", func(c *gin.Context) {
-		view, found, err := worker.GetGoal()
-		if err != nil {
-			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "agent_goal_unavailable"})
-			return
-		}
-		if !found {
-			c.JSON(http.StatusOK, gin.H{"goal": nil})
-			return
-		}
-		c.JSON(http.StatusOK, gin.H{"goal": view})
-	})
-	group.POST("/goal/resume", func(c *gin.Context) {
-		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 8<<10)
-		var request struct {
-			GoalID   string `json:"goalId" binding:"required"`
-			Revision uint64 `json:"revision" binding:"required"`
-		}
-		if err := c.ShouldBindJSON(&request); err != nil || request.GoalID == "" || request.Revision == 0 {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_goal_resume_request"})
-			return
-		}
-		view, err := worker.ResumeGoal(c.Request.Context(), sessionformat.GoalRef{ID: request.GoalID, Revision: request.Revision})
-		if err != nil {
-			nativeGoalError(c, err)
-			return
-		}
-		c.JSON(http.StatusOK, gin.H{"goal": view})
-	})
 	if runtime, ok := worker.(permissionRuntime); ok {
 		group.GET("/permissions", func(c *gin.Context) {
 			state, err := runtime.GetPermission()
@@ -213,29 +178,6 @@ func NewNativeWorkerHTTP(worker NativeWorkerHTTPRuntime, identity assembly.Nativ
 		})
 	}
 
-	group.GET("/plan", func(c *gin.Context) {
-		view, err := worker.GetPlan()
-		if err != nil {
-			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "agent_plan_unavailable"})
-			return
-		}
-		c.JSON(http.StatusOK, gin.H{"plan": view})
-	})
-	group.POST("/plan", func(c *gin.Context) {
-		var request struct {
-			Active *bool `json:"active"`
-		}
-		if err := c.ShouldBindJSON(&request); err != nil || request.Active == nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_plan_mode_selection"})
-			return
-		}
-		view, err := worker.SetPlan(c.Request.Context(), *request.Active)
-		if err != nil {
-			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "agent_plan_unavailable"})
-			return
-		}
-		c.JSON(http.StatusOK, gin.H{"plan": view})
-	})
 	group.GET("/questions", func(c *gin.Context) {
 		pending, err := worker.PendingQuestions()
 		if err != nil {
@@ -303,19 +245,6 @@ func NewNativeWorkerHTTP(worker NativeWorkerHTTPRuntime, identity assembly.Nativ
 		c.JSON(http.StatusOK, result)
 	})
 	return router
-}
-
-func nativeGoalError(c *gin.Context, err error) {
-	switch {
-	case errors.Is(err, goal.ErrNotFound):
-		c.JSON(http.StatusNotFound, gin.H{"error": "goal_not_found"})
-	case errors.Is(err, goal.ErrStaleRevision):
-		c.JSON(http.StatusConflict, gin.H{"error": "goal_revision_stale"})
-	case errors.Is(err, goal.ErrInvalidTransition):
-		c.JSON(http.StatusConflict, gin.H{"error": "goal_invalid_transition"})
-	default:
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "agent_goal_unavailable"})
-	}
 }
 
 func nativeQuestionError(c *gin.Context, err error) {

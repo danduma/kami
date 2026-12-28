@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
-	"strings"
 	"sync"
 	"testing"
 
@@ -62,54 +61,5 @@ func startForgetting(t *testing.T, model agent.Model) (*NativeRuntime, func(ids 
 				t.Error(err)
 			}
 		}
-	}
-}
-
-func TestGoalGoesOnWithoutWhatWasForgotten(t *testing.T) {
-	model := &forgottenModel{answer: func(call int) session.AssistantMessage {
-		if call == 1 {
-			return session.AssistantMessage{ToolCalls: []session.ToolRequest{{ID: "read-goal", Name: "get_goal", Arguments: `{}`}}}
-		}
-		return session.AssistantMessage{Content: "Still working"}
-	}}
-	worker, forget := startForgetting(t, model)
-	worker.admission.Lock() // The first look for work must not start a round yet.
-	admit := sync.OnceFunc(worker.admission.Unlock)
-	defer admit()
-	created, err := worker.live.Goals.Create(t.Context(), "Write the moving letter. The old address is Calle Luna 3.", 5)
-	if err != nil {
-		t.Fatal(err)
-	}
-	forget("root")
-	// A new round limit says the objective again and must not bring the fact back.
-	limit := uint64(1)
-	edited, err := worker.live.Goals.Edit(t.Context(), sessionformat.GoalRef{ID: created.Goal.ID, Revision: created.Goal.Revision}, nil, &limit)
-	if err != nil {
-		t.Fatal(err)
-	}
-	paused, err := worker.live.Goals.Pause(t.Context(), sessionformat.GoalRef{ID: edited.Goal.ID, Revision: edited.Goal.Revision})
-	if err != nil {
-		t.Fatal(err)
-	}
-	admit()
-	if _, err := worker.ResumeGoal(t.Context(), sessionformat.GoalRef{ID: paused.Goal.ID, Revision: paused.Goal.Revision}); err != nil {
-		t.Fatal(err)
-	}
-	nativeWaitFor(t, func() bool {
-		view, found, err := worker.GetGoal()
-		return err == nil && found && view.Goal.Phase == "blocked"
-	})
-	requests := model.seen()
-	if len(requests) != 2 {
-		t.Fatalf("requests = %d: %s", len(requests), requests)
-	}
-	last := 0
-	for i, request := range requests {
-		// The second one also has the result of get_goal.
-		n := strings.Count(request, "Write the moving letter.")
-		if strings.Contains(request, "Calle") || n <= last {
-			t.Fatalf("request %d = %s", i+1, request)
-		}
-		last = n
 	}
 }

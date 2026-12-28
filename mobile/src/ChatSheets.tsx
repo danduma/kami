@@ -165,7 +165,7 @@ export function QuestionSheet({ pending, close, submit, cancel }: {
     catch (e) { setError(problem(e, '无法提交，请重试。')) }
     finally { setBusy(false) }
   }
-  return <Sheet title={t(pending.questions.some(question => question.id === 'plan-review') ? '审阅方案' : '助手需要你的确认')} onClose={close} raised={64}><SheetScroll>
+  return <Sheet title={t('助手需要你的确认')} onClose={close} raised={64}><SheetScroll>
     {pending.questions.map(question => {
       const a = answers[question.id] ?? { id: question.id, selected: [] }
       return <View key={question.id} style={{ gap: 8 }}>

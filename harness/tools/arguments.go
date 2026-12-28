@@ -43,23 +43,6 @@ func decodeStrictToolObject(raw json.RawMessage, into any) error {
 	return nil
 }
 
-// decodeGoalArgs is shared by the native Goal tools. Their argument
-// roots are open, but each call must still contain exactly one JSON object.
-func decodeGoalArgs(raw json.RawMessage, into any) error {
-	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) == 0 || trimmed[0] != '{' {
-		return errors.New("goal tool requires one JSON object")
-	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	if err := decoder.Decode(into); err != nil {
-		return err
-	}
-	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
-		return errors.New("goal tool requires one JSON object")
-	}
-	return nil
-}
-
 // projectToolRoot ignores undeclared properties of an open tool-parameter
 // root, while allowing a downstream decoder to keep nested objects strict.
 // The returned fields contain only properties declared by that tool.

@@ -32,7 +32,6 @@
   "请先配置模型，再开始聊天。": "Set up a model to start chatting.",
   "当前会话的模型不可用，请重新选择。": "The model for this chat is unavailable. Choose another model.",
   "文字和附件已保留在输入框中。": "Your message and attachments are kept in the composer.",
-  "审阅方案": "Review the plan",
   "待审批": "Approval needed",
   "待回答": "Answer needed",
   "当前会话权限": "Chat permission",

@@ -36,7 +36,6 @@ const (
 	ForgottenContext    = "context" // what the Host wrote for the model, such as recalled notes
 	ForgottenQueued     = "queued"
 	ForgottenTitle      = "title"
-	ForgottenGoal       = "goal"
 )
 
 // ForgottenCut is what the model sees of one message. Any cut also drops the
@@ -45,7 +44,6 @@ type ForgottenCut struct {
 	Message bool           `json:"message,omitempty"` // everything but the tool calls is gone
 	Calls   []string       `json:"calls,omitempty"`   // tool calls without their arguments
 	Text    map[int]string `json:"text,omitempty"`    // what is left of a text, by content block
-	Goal    string         `json:"goal,omitempty"`    // what a goal's objective, or why it is blocked, says instead
 }
 
 // ForgottenCuts are the cuts of one chat. They never change: a new cut makes new ones.
@@ -180,14 +178,6 @@ func (c *ForgottenCuts) find(events []Event, waiting []json.RawMessage, phrases 
 			}
 			continue
 		}
-		if event.Type == "goal/change" {
-			if cut, match, found := next.Seqs[event.Seq].searchGoal(event.Data, phrases); found {
-				next.Seqs[event.Seq] = cut
-				match.Seq = event.Seq
-				matches = append(matches, match)
-			}
-			continue
-		}
 		if !surfaceEligible(event.Type) {
 			continue
 		}
@@ -220,33 +210,6 @@ func (c *ForgottenCuts) find(events []Event, waiting []json.RawMessage, phrases 
 		matches = append(matches, title)
 	}
 	return next, matches
-}
-
-// searchGoal extends the cut of a goal change that says something new. The others
-// repeat the text of an earlier one, whose cut counts for them; see ModelGoal.
-func (c ForgottenCut) searchGoal(data json.RawMessage, phrases ForgottenPhrases) (ForgottenCut, ForgottenMatch, bool) {
-	change, err := DecodeGoalChange(data)
-	if err != nil {
-		return c, ForgottenMatch{}, false
-	}
-	var text string
-	switch change.Operation {
-	case "create", "edit":
-		text = change.Goal.Objective
-	case "block":
-		text = change.Goal.BlockedReason.Message
-	}
-	if c.Goal != "" {
-		text = c.Goal
-	}
-	if !phrases.In(text) {
-		return c, ForgottenMatch{}, false
-	}
-	left, removed := phrases.Cut(text)
-	if c.Goal = strings.TrimSpace(left); c.Goal == "" {
-		c.Goal = ForgottenText
-	}
-	return c, ForgottenMatch{Kind: ForgottenGoal, Text: strings.Join(removed, "\n")}, true
 }
 
 // forgottenKind tells whether only sentences go. What somebody wrote and what a tool

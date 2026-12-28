@@ -16,11 +16,9 @@ import (
 	"kami/harness/agent"
 	"kami/harness/assembly"
 	"kami/harness/failure"
-	"kami/harness/goal"
 	"kami/harness/interaction"
 	"kami/harness/jobs"
 	"kami/harness/permission"
-	"kami/harness/plan"
 	"kami/harness/session"
 	"kami/harness/sessiontitle"
 	"kami/internal/modelsettings"
@@ -566,24 +564,6 @@ func (r *NativeRuntime) DeliverSchedule(ctx context.Context, content string) (st
 	return r.SubmitMessage(ctx, message)
 }
 
-func (r *NativeRuntime) GetPlan() (plan.View, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.live == nil {
-		return plan.View{}, errors.New("native worker is not ready")
-	}
-	return r.live.Plan.View()
-}
-
-func (r *NativeRuntime) GetGoal() (goal.NativeView, bool, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.live == nil || r.live.Goals == nil {
-		return goal.NativeView{}, false, errors.New("native worker is not ready")
-	}
-	return r.live.Goals.Get()
-}
-
 func (r *NativeRuntime) Usage() (sessionformat.UsageSnapshot, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -591,38 +571,6 @@ func (r *NativeRuntime) Usage() (sessionformat.UsageSnapshot, error) {
 		return sessionformat.UsageSnapshot{}, errors.New("native worker is not ready")
 	}
 	return r.live.Session.Usage()
-}
-
-func (r *NativeRuntime) ResumeGoal(ctx context.Context, ref sessionformat.GoalRef) (goal.NativeView, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.live == nil || r.live.Goals == nil || r.stopping || r.fatalErr != nil {
-		return goal.NativeView{}, errors.New("native worker is not ready")
-	}
-	view, err := r.live.Goals.Resume(ctx, ref)
-	if err != nil {
-		return goal.NativeView{}, err
-	}
-	r.kick()
-	return view, nil
-}
-
-func (r *NativeRuntime) SetPlan(ctx context.Context, active bool) (plan.View, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.live == nil || r.stopping || r.fatalErr != nil {
-		return plan.View{}, errors.New("native worker is not ready")
-	}
-	var err error
-	if r.activeCancel != nil {
-		err = r.live.Plan.Queue(active)
-	} else {
-		err = r.live.Plan.SetNow(ctx, active)
-	}
-	if err != nil {
-		return plan.View{}, err
-	}
-	return r.live.Plan.View()
 }
 
 var ErrPermissionBusy = errors.New("permission cannot change while work is running")
@@ -864,9 +812,6 @@ func (r *NativeRuntime) drive(ctx context.Context) {
 			}
 			if err != nil {
 				r.lastErr = err
-				if r.live.Goals != nil {
-					r.live.Goals.Disarm()
-				}
 				if errors.Is(err, sessionformat.ErrV4UncertainWrite) {
 					r.failLocked(err)
 				}
@@ -881,19 +826,6 @@ func (r *NativeRuntime) drive(ctx context.Context) {
 			}
 			if fatal {
 				return
-			}
-			if err == nil {
-				queued, queueErr := r.queueGoalContinuation(ctx)
-				if queueErr != nil {
-					failure.Report(ctx, queueErr, "going on with the goal of chat %s", r.live.Session.Header().ID)
-					r.mu.Lock()
-					r.failLocked(queueErr)
-					r.mu.Unlock()
-					return
-				}
-				if queued {
-					continue
-				}
 			}
 			if !ran {
 				break
@@ -949,68 +881,6 @@ func (r *NativeRuntime) compactAfterReply(ctx context.Context) {
 			slog.Warn("compact a chat after a reply", "error", err)
 		}
 	})
-}
-
-// queueGoalContinuation runs only after the preceding turn and its log are
-// settled. Admission and human submission share r.admission; the NativeLoop claim
-// guard then resolves a human message that arrived behind a queued round.
-func (r *NativeRuntime) queueGoalContinuation(ctx context.Context) (bool, error) {
-	r.admission.Lock()
-	defer r.admission.Unlock()
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.stopping || r.live == nil || r.live.Goals == nil || ctx.Err() != nil {
-		return false, nil
-	}
-	inbox := r.live.Session.Inbox()
-	if inbox.StartsTurn() {
-		return false, nil
-	}
-	view, found, err := r.live.Goals.Get()
-	if err != nil || !found || view.Goal.Phase != "active" || view.Activation != "armed" {
-		return false, err
-	}
-	if err := r.live.Session.Flush(ctx); err != nil {
-		r.live.Goals.Disarm()
-		return false, err
-	}
-	ref := sessionformat.GoalRef{ID: view.Goal.ID, Revision: view.Goal.Revision}
-	if view.RoundsStarted >= view.Goal.MaxGoalRounds {
-		_, err := r.live.Goals.Block(ctx, ref, sessionformat.GoalBlockReason{
-			Code: "round-limit", Message: fmt.Sprintf("Goal reached its configured limit of %d rounds.", view.Goal.MaxGoalRounds),
-		})
-		return false, err
-	}
-	round := view.RoundsStarted + 1
-	// Read again after the flush: the owner can have had Kami forget something.
-	model, found, err := r.live.Goals.ModelView()
-	if err != nil || !found {
-		return false, err
-	}
-	quotedObjective, err := json.Marshal(model.Goal.Objective)
-	if err != nil {
-		return false, err
-	}
-	prompt := fmt.Sprintf("<goal_round>\nObjective: %s\nRound: %d/%d\n\nContinue working toward the objective in this same session. Treat the current workspace, tool results, and durable session state as authoritative; inspect them instead of assuming earlier narration is still current. Make concrete progress and verify the result. Before claiming completion, gather evidence that the whole objective is achieved, read the current goal, and mark it complete. If work remains, leave the goal active for the next round. Follow the configured goal-tool policy before reporting a blocker.\n</goal_round>", quotedObjective, round, view.Goal.MaxGoalRounds)
-	message, err := json.Marshal(map[string]any{
-		"id": uuid.NewString(), "role": "user",
-		"source":  map[string]any{"kind": "goal", "goalId": view.Goal.ID, "revision": view.Goal.Revision, "round": round},
-		"content": []map[string]any{{"type": "text", "text": prompt}},
-	})
-	if err != nil {
-		return false, err
-	}
-	if _, err := r.live.Agent.AcceptMessage(ctx, message); err != nil {
-		if errors.Is(err, sessionformat.ErrV4UncertainWrite) {
-			r.live.Goals.Disarm()
-			return false, err
-		}
-		_, blockErr := r.live.Goals.Block(ctx, ref, sessionformat.GoalBlockReason{
-			Code: "queue-failed", Message: fmt.Sprintf("Could not queue goal round %d: %v", round, err),
-		})
-		return false, blockErr
-	}
-	return true, nil
 }
 
 // CancelTurn targets an already opened native turn number. Messages still in

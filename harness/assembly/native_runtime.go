@@ -2,7 +2,6 @@ package assembly
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -15,11 +14,9 @@ import (
 	"kami/harness/agentpreset"
 	"kami/harness/attachments"
 	"kami/harness/failure"
-	"kami/harness/goal"
 	"kami/harness/interaction"
 	"kami/harness/memory"
 	"kami/harness/permission"
-	"kami/harness/plan"
 	"kami/harness/recall"
 	"kami/harness/schedule"
 	"kami/harness/session"
@@ -131,8 +128,6 @@ type NativeLive struct {
 	Preset         *agentpreset.Binding
 	Agent          *agent.NativeLoop
 	Session        *sessionformat.LiveSession
-	Goals          *goal.NativeService
-	Plan           *plan.NativeService
 	Questions      *interaction.NativeQuestions
 	Resource       Resources
 	checkPreset    func(context.Context) error
@@ -261,18 +256,6 @@ func (f NativeFactory) publish(ctx context.Context, identity NativeRuntimeIdenti
 		CWD:       func() string { return skillLookup().CWD },
 		Presented: f.Presented,
 	})
-	goals, err := goal.NewNative(s)
-	if err != nil {
-		_ = s.Close()
-		_ = resource.close()
-		return nil, err
-	}
-	plans, err := plan.NewNative(s)
-	if err != nil {
-		_ = s.Close()
-		_ = resource.close()
-		return nil, err
-	}
 	if _, err := interaction.RegisterQuestionProjection(s); err != nil {
 		_ = s.Close()
 		_ = resource.close()
@@ -296,11 +279,7 @@ func (f NativeFactory) publish(ctx context.Context, identity NativeRuntimeIdenti
 	}
 	toolset = append(toolset, tools.NativeTodoWrite{Session: s, AllowParallelInProgress: true})
 	toolset = append(toolset,
-		tools.NativeGetGoal{Goals: goals, Session: s},
-		tools.NativeCreateGoal{Goals: goals, Session: s},
-		tools.NativeUpdateGoal{Goals: goals, Session: s},
 		tools.NativeAskUserQuestion{Questions: questions},
-		tools.NativeExitPlanMode{Plan: plans, Questions: questions},
 	)
 	if f.Schedule != nil {
 		for _, name := range []string{"schedule_create", "schedule_list", "schedule_view", "schedule_edit"} {
@@ -353,7 +332,7 @@ func (f NativeFactory) publish(ctx context.Context, identity NativeRuntimeIdenti
 	if cwd == "" {
 		cwd = nativeCWD(identity)
 	}
-	basePrompt, err := f.renderPresetPrompt(identity, activeToolset, cwd, false)
+	basePrompt, err := f.renderPresetPrompt(identity, activeToolset, cwd)
 	if err != nil {
 		_ = s.Close()
 		_ = resource.close()
@@ -448,9 +427,6 @@ func (f NativeFactory) publish(ctx context.Context, identity NativeRuntimeIdenti
 		_ = resource.close()
 		return nil, err
 	}
-	loop.SetPreStepHook(func(stepCtx context.Context) (agent.NativePreStepDecision, error) {
-		return agent.NativePreStepEnter, plans.ApplyPending(stepCtx)
-	})
 	if resource.ConfineMutation != nil {
 		loop.SetRuntimeContext(func() []agent.RuntimeContextSection {
 			file, approval := permission.Guidance(permissionState(), permissionRoot)
@@ -501,11 +477,7 @@ func (f NativeFactory) publish(ctx context.Context, identity NativeRuntimeIdenti
 		return tools.RenderSkillContent(loaded.Value), true, nil
 	})
 	loop.SetSystemPromptProvider(func() (string, error) {
-		mode, err := plans.View()
-		if err != nil {
-			return "", err
-		}
-		return f.renderPresetPrompt(identity, activeToolset, cwd, mode.Active)
+		return f.renderPresetPrompt(identity, activeToolset, cwd)
 	})
 	if f.Preset.Definition().Persona.Prefix == "" { // Otherwise the prompt is another one.
 		loop.SetPromptIdentity(f.PromptIdentity)
@@ -516,30 +488,6 @@ func (f NativeFactory) publish(ctx context.Context, identity NativeRuntimeIdenti
 			return instructionReader.loadCurrent(stepCtx, cwd, touched...)
 		})
 	}
-	loop.SetGoalClaimGuard(func(message json.RawMessage, inbox sessionformat.InboxState) (bool, error) {
-		if len(inbox.NextTurn) != 1 || (sessionformat.InboxState{NextStep: inbox.NextStep}).StartsTurn() {
-			return false, nil // a competing accepted input takes precedence
-		}
-		var data struct {
-			Source struct {
-				Kind     string `json:"kind"`
-				GoalID   string `json:"goalId"`
-				Revision uint64 `json:"revision"`
-				Round    uint64 `json:"round"`
-			} `json:"source"`
-		}
-		if err := json.Unmarshal(message, &data); err != nil {
-			return false, err
-		}
-		view, found, err := goals.Get()
-		if err != nil || !found {
-			return false, err
-		}
-		return data.Source.Kind == "goal" && view.Goal.ID == data.Source.GoalID &&
-			view.Goal.Revision == data.Source.Revision && view.RoundsStarted+1 == data.Source.Round &&
-			view.Goal.Phase == "active" && view.Activation == "armed" &&
-			data.Source.Round <= view.Goal.MaxGoalRounds, nil
-	})
 	loop.SetFilePathResolver(func(ref agent.NativeFileAttachmentRef) string {
 		return f.FileAttachments.Path(attachments.FileRef{ID: ref.ID, Name: ref.Name, Bytes: ref.Bytes})
 	})
@@ -610,11 +558,11 @@ func (f NativeFactory) publish(ctx context.Context, identity NativeRuntimeIdenti
 		}
 		loop.SetToolSource(refreshPresetTools)
 	}
-	live := &NativeLive{Preset: f.Preset, Agent: loop, Session: s, Goals: goals, Plan: plans, Questions: questions, Resource: resource, extensionScope: scope}
+	live := &NativeLive{Preset: f.Preset, Agent: loop, Session: s, Questions: questions, Resource: resource, extensionScope: scope}
 	live.checkPreset = func(checkCtx context.Context) error {
 		// Validate Go-owned resources without starting optional business plugins.
 		// Dynamic plugin/MCP contributions still resolve through the original step boundary.
-		prompt, e := f.renderPresetPrompt(identity, toolset, cwd, false)
+		prompt, e := f.renderPresetPrompt(identity, toolset, cwd)
 		if e != nil {
 			return e
 		}

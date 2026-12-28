@@ -89,9 +89,6 @@ Serve a custom browser UI from the same origin as the Controller API, or use the
 | GET /v1/sessions/{id}/files/content?path= | Download a regular file using a workspace-relative path or an absolute Host path within the session workspace |
 | GET /v1/sessions/{id}/attachments/{attachmentId}?name= | Download a verified attachment referenced by that Session. The optional name disambiguates display aliases |
 | GET /v1/sessions/{id}/usage | Model usage |
-| GET /v1/sessions/{id}/goal | Current goal |
-| POST /v1/sessions/{id}/goal/resume | Resume by goalId/revision |
-| GET/POST /v1/sessions/{id}/plan | Read or set active plan mode |
 | GET/POST /v1/sessions/{id}/permissions | Read or set the current chat permission with `{"mode":"workspace-write"}` |
 | GET /v1/sessions/{id}/questions | Pending/continued questions |
 | POST /v1/sessions/{id}/questions/{callId}/answer | Answer (answers array) |

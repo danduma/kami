@@ -62,12 +62,6 @@ func validateV4Row(event Event) error {
 		}
 	}
 	if dataErr != nil {
-		if event.Type == "plan/mode" {
-			return errors.New("plan/mode requires object data")
-		}
-		if event.Type == "goal/change" {
-			return errors.New("goal/change requires object data")
-		}
 		if event.Type == "todo/write" {
 			return errors.New("todo/write requires object data")
 		}
@@ -75,16 +69,6 @@ func validateV4Row(event Event) error {
 			return fmt.Errorf("%s requires object data", event.Type)
 		}
 		return nil
-	}
-	if event.Type == "goal/change" {
-		if _, err := DecodeGoalChange(event.Data); err != nil {
-			return err
-		}
-	}
-	if event.Type == "plan/mode" {
-		if _, err := DecodePlanMode(event.Data); err != nil {
-			return err
-		}
 	}
 	if event.Type == "todo/write" {
 		if _, err := DecodeTodoSnapshot(event.Data, true); err != nil {

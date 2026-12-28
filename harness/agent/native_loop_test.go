@@ -843,54 +843,6 @@ func (m *nativeAnswerModel) Complete(_ context.Context, _ []Message, _ []ToolSpe
 	return session.AssistantMessage{Content: fmt.Sprintf("answer-%d", m.calls)}, nil
 }
 
-func TestNativeLoopPreStepRejectClosesBlockedTurnWithoutModelStep(t *testing.T) {
-	ctx := context.Background()
-	header := sessionformat.Header{Type: "session", Version: 4, ID: "pre-step-reject", CreatedAt: 1}
-	journal := &nativeTestJournal{}
-	live, err := sessionformat.NewLiveSession(header, journal)
-	if err != nil {
-		t.Fatal(err)
-	}
-	model := &nativeAnswerModel{}
-	loop, err := NewNativeLoop(live, model, "provider", "model", "prompt", nil, 2, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	loop.SetPreStepHook(func(context.Context) (NativePreStepDecision, error) {
-		return NativePreStepReject, nil
-	})
-	if answer, err := loop.RunTextTurn(ctx, "reject this turn"); err != nil || answer != "" {
-		t.Fatalf("rejected turn = %q, %v", answer, err)
-	}
-	if model.calls != 0 || len(live.Inbox().NextTurn) != 0 {
-		t.Fatalf("rejected turn called model or retained input: calls=%d inbox=%+v", model.calls, live.Inbox())
-	}
-	var starts, ends, blocked int
-	for _, event := range live.DurableEvents() {
-		switch event.Type {
-		case "turn/start":
-			starts++
-		case "turn/end":
-			ends++
-			if string(event.Data) == `{"reason":{"kind":"blocked"},"turn":1}` {
-				blocked++
-			}
-		case "step/start", "step/end", "user/message", "assistant/message":
-			t.Fatalf("rejected turn recorded %s", event.Type)
-		}
-	}
-	if starts != 1 || ends != 1 || blocked != 1 {
-		t.Fatalf("rejected turn boundaries start=%d end=%d blocked=%d", starts, ends, blocked)
-	}
-	if err := sessionformat.ValidateV4Relationships(live.DurableEvents()); err != nil {
-		t.Fatal(err)
-	}
-	loop.SetPreStepHook(nil)
-	if answer, err := loop.RunTextTurn(ctx, "next turn"); err != nil || answer != "answer-1" {
-		t.Fatalf("next turn = %q, %v", answer, err)
-	}
-}
-
 func TestNativeLoopSeparatesAdmissionFromOrderedTurnExecution(t *testing.T) {
 	header := sessionformat.Header{Type: "session", Version: 4, ID: "native-queue", CreatedAt: 1}
 	journal := &nativeTestJournal{}

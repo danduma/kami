@@ -184,7 +184,7 @@ func TestChatLatency(t *testing.T) {
 	scenarios := []latencyScenario{
 		{name: "short chat"},
 		{name: "chat with 200 earlier turns", history: 200},
-		{name: "reply that uses a tool", tool: "get_goal"},
+		{name: "reply that uses a tool", tool: "schedule_list"},
 		{name: "reply that asks a question card", tool: "ask_user_question"},
 		{name: "first message of a new chat", fresh: true},
 		{name: "200-turn chat reopened after idle", history: 200, cold: true},

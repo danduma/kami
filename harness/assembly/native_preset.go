@@ -9,7 +9,6 @@ import (
 
 	"kami/harness/agent"
 	"kami/harness/agentpreset"
-	"kami/harness/plan"
 	"kami/harness/session"
 	"kami/harness/skills"
 )
@@ -143,7 +142,7 @@ func filterPresetContexts(binding *agentpreset.Binding, rows []agent.RuntimeCont
 	return filtered
 }
 
-func (f NativeFactory) renderPresetPrompt(identity NativeRuntimeIdentity, toolset []agent.Tool, cwd string, planActive bool) (string, error) {
+func (f NativeFactory) renderPresetPrompt(identity NativeRuntimeIdentity, toolset []agent.Tool, cwd string) (string, error) {
 	d := f.Preset.Definition()
 	variables := map[string]string{"account.id": identity.UserID, "session.id": identity.SessionID, "cwd": cwd, "workspace": identity.Workspace}
 	if f.PromptVariables != nil {
@@ -176,9 +175,6 @@ func (f NativeFactory) renderPresetPrompt(identity NativeRuntimeIdentity, toolse
 	}
 	if f.SessionSearch != nil && hasPresetTool(toolset, "session_search") {
 		add("session-search:instruction", "builtin:session-search", "If the user refers to an earlier conversation, or relevant context may be in a previous session, look it up with session_search before asking the user to repeat it.")
-	}
-	if planActive {
-		add("plan:policy", "builtin:plan", plan.Policy)
 	}
 	if _, err := f.presetSuffix(identity, cwd); err != nil {
 		return "", err

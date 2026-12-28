@@ -76,7 +76,6 @@ type NativeLoop struct {
 	prices                    nativePriceCache
 	retryPolicy               nativeRetryPolicy
 	filePath                  NativeFilePathResolver
-	goalClaim                 func(json.RawMessage, sessionformat.InboxState) (bool, error)
 	recallSource              func(context.Context, recall.Turn) (recall.Result, error)
 	memoryRoot                string
 	memoryCWD                 string
@@ -86,7 +85,6 @@ type NativeLoop struct {
 	promptAssembler           PromptAssemblySource
 	assembledContexts         []RuntimeContextSection
 	finishToolStep            func(context.Context, string) error
-	preStep                   func(context.Context) (NativePreStepDecision, error)
 	promptForStep             func() (string, error)
 	instructionsForStep       func(context.Context, []string) (NativeInstructionSnapshot, error)
 	skillCatalogTool          Tool
@@ -238,27 +236,6 @@ func (a *NativeLoop) SetContextPressure(window, reservedOutput, headroom int) er
 	}
 	a.contextWindowTokens, a.reservedOutputTokens, a.contextHeadroomTokens = window, reservedOutput, headroom
 	return nil
-}
-
-// SetGoalClaimGuard installs the same-session continuation fence. A goal
-// message is never admitted to the surface merely because it is queued; the
-// exact current goal and competing input are checked at the claim boundary.
-func (a *NativeLoop) SetGoalClaimGuard(guard func(json.RawMessage, sessionformat.InboxState) (bool, error)) {
-	a.goalClaim = guard
-}
-
-// NativePreStepDecision mirrors the core Loop's enter/reject boundary. A
-// rejection consumes the claimed inbox input and closes the turn as blocked
-// without opening a step or calling the model.
-type NativePreStepDecision uint8
-
-const (
-	NativePreStepEnter NativePreStepDecision = iota
-	NativePreStepReject
-)
-
-func (a *NativeLoop) SetPreStepHook(hook func(context.Context) (NativePreStepDecision, error)) {
-	a.preStep = hook
 }
 
 func (a *NativeLoop) SetSystemPromptProvider(provider func() (string, error)) {
@@ -536,18 +513,8 @@ func (a *NativeLoop) RunNext(ctx context.Context) (ran bool, answer string, err 
 		return false, "", err
 	}
 	inbox := a.session.Inbox()
+	// Chats once went on by themselves with a goal. A round that still waits is dropped.
 	for len(inbox.NextTurn) > 0 && nativeMessageSourceKind(inbox.NextTurn[0]) == "goal" {
-		valid := false
-		if a.goalClaim != nil {
-			valid, err = a.goalClaim(inbox.NextTurn[0], inbox)
-			if err != nil {
-				a.mu.Unlock()
-				return false, "", err
-			}
-		}
-		if valid {
-			break
-		}
 		if _, err := a.append("agent/inbox/spliced", map[string]any{
 			"target": "next-turn", "start": 0, "removedCount": 1,
 			"inserted": []any{}, "outcome": "canceled",
@@ -621,7 +588,6 @@ func (a *NativeLoop) runClaimed(ctx context.Context, releaseAdmission func()) (a
 	a.turnOpen = true
 	stepOpen := false
 	maxTokensSeen := false
-	blocked := false
 	var said, worked, forUser, askedAgain bool
 	news := false // The turn began with what an agent reports.
 	// Claimed messages have left the inbox but are not in the conversation yet.
@@ -658,8 +624,6 @@ func (a *NativeLoop) runClaimed(ctx context.Context, releaseAdmission func()) (a
 			reason = map[string]any{"kind": "aborted", "reason": cause}
 		} else if err != nil {
 			reason = map[string]any{"kind": "error", "error": nativeTurnFailure(err)}
-		} else if blocked {
-			reason = map[string]any{"kind": "blocked"}
 		} else if maxTokensSeen {
 			reason = map[string]any{"kind": "max-tokens"}
 		}
@@ -698,19 +662,6 @@ func (a *NativeLoop) runClaimed(ctx context.Context, releaseAdmission func()) (a
 		ctx, err = a.captureStepModel(ctx)
 		if err != nil {
 			return "", err
-		}
-		if a.preStep != nil {
-			var decision NativePreStepDecision
-			if decision, err = a.preStep(ctx); err != nil {
-				return "", err
-			}
-			if decision == NativePreStepReject {
-				blocked = true
-				return "", nil
-			}
-			if decision != NativePreStepEnter {
-				return "", errors.New("invalid native pre-step decision")
-			}
 		}
 		if err = a.refreshTools(ctx); err != nil {
 			return "", err

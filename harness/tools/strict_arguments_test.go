@@ -11,10 +11,9 @@ import (
 
 func TestUpstreamToolParameterRootsRemainOpen(t *testing.T) {
 	specs := []agent.ToolSpec{
-		(NativeGetGoal{}).Spec(), (NativeCreateGoal{}).Spec(), (NativeUpdateGoal{}).Spec(),
 		(NativeSchedule{Name: "schedule_create"}).Spec(), (NativeSchedule{Name: "schedule_list"}).Spec(),
 		(NativeSchedule{Name: "schedule_view"}).Spec(), (NativeSchedule{Name: "schedule_edit"}).Spec(),
-		(NativeTodoWrite{}).Spec(), exitPlanModeSpec(), (ReadImage{}).Spec(),
+		(NativeTodoWrite{}).Spec(), (ReadImage{}).Spec(),
 		(RipgrepSearch{Name: "glob"}).Spec(), (RipgrepSearch{Name: "grep"}).Spec(),
 		(NativeWorkflow{}).Spec(), (JobOutput{}).Spec(), (JobList{}).Spec(), (JobKill{}).Spec(),
 	}
@@ -30,12 +29,6 @@ func TestUpstreamToolParameterRootsRemainOpen(t *testing.T) {
 }
 
 func TestOpenRootDoesNotOpenNestedToolObjects(t *testing.T) {
-	var args struct {
-		Objective string `json:"objective"`
-	}
-	if err := decodeGoalArgs(json.RawMessage(`{"objective":"goal","extension":{"any":true}}`), &args); err != nil || args.Objective != "goal" {
-		t.Fatalf("open Goal root = %+v, %v", args, err)
-	}
 	if _, err := (NativeSchedule{Name: "schedule_view"}).decode(json.RawMessage(`{"id":"task","extra":null}`)); err != nil {
 		t.Fatalf("open Schedule root rejected extra null: %v", err)
 	}

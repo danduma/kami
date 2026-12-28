@@ -14,12 +14,6 @@ type TurnBoundary struct {
 	Step             int
 	Open             bool
 	OpenTurnStartSeq uint64
-	DirectHuman      bool
-	GoalRounds       []AdmittedGoalRound
-}
-type AdmittedGoalRound struct {
-	GoalRef
-	Round uint64
 }
 type PermissionState struct {
 	Mode     string
@@ -76,8 +70,6 @@ var runtimeDefinition = ProjectionDefinition[runtimeProjection]{Key: "execution"
 			_ = json.Unmarshal(e.Data, &d)
 			s.Turns[d.Turn] = true
 			s.Boundary.Open = false
-			s.Boundary.DirectHuman = false
-			s.Boundary.GoalRounds = nil
 			s.Time.HasTurnInjection = false
 			s.Time.LastTurnInjection = 0
 		case "step/start":
@@ -125,8 +117,6 @@ var runtimeDefinition = ProjectionDefinition[runtimeProjection]{Key: "execution"
 				ID     string
 				Source struct {
 					Kind                  string
-					GoalID                string
-					Revision, Round       uint64
 					RPCID, ClientTimeZone string
 					Entries               json.RawMessage
 				}
@@ -155,12 +145,6 @@ var runtimeDefinition = ProjectionDefinition[runtimeProjection]{Key: "execution"
 					s.Relayed[d.ID] = true
 				}
 				if s.Boundary.Open {
-					if d.Source.Kind == "user" {
-						s.Boundary.DirectHuman = true
-					}
-					if d.Source.Kind == "goal" {
-						s.Boundary.GoalRounds = append(s.Boundary.GoalRounds, AdmittedGoalRound{GoalRef{d.Source.GoalID, d.Source.Revision}, d.Source.Round})
-					}
 					if d.Source.Kind == "user" && d.Source.RPCID != "" && d.Source.ClientTimeZone != "" && !slices.Contains(s.Time.BrowserTimeZones, d.Source.ClientTimeZone) {
 						s.Time.BrowserTimeZones = append(s.Time.BrowserTimeZones, d.Source.ClientTimeZone)
 					}
@@ -193,11 +177,7 @@ func runtimeValue[R any](s *LiveSession, cut ProjectionCut, selectValue func(run
 	return value
 }
 func (s *LiveSession) TurnBoundary(cut ProjectionCut) TurnBoundary {
-	return runtimeValue(s, cut, func(r runtimeProjection) TurnBoundary {
-		b := r.Boundary
-		b.GoalRounds = slices.Clone(b.GoalRounds)
-		return b
-	})
+	return runtimeValue(s, cut, func(r runtimeProjection) TurnBoundary { return r.Boundary })
 }
 func (s *LiveSession) Permission() PermissionState {
 	return runtimeValue(s, LiveCut, func(r runtimeProjection) PermissionState { return r.Permission })

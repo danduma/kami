@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -16,7 +15,6 @@ import (
 	"kami/harness/agent"
 	"kami/harness/interaction"
 	"kami/harness/permission"
-	"kami/harness/plan"
 	"kami/harness/schedule"
 	"kami/harness/session"
 	"kami/internal/testsupport/session"
@@ -116,7 +114,7 @@ func (m *observingModel) Complete(ctx context.Context, messages []agent.Message,
 	return session.AssistantMessage{Content: "done"}, nil
 }
 
-type nativeGoalModel struct{ calls int }
+type nativeTodoModel struct{ calls int }
 
 func TestNativeFactoryPinsFullAccessIntoFreshSession(t *testing.T) {
 	ctx := context.Background()
@@ -159,25 +157,25 @@ func TestNativeFactoryPinsFullAccessIntoFreshSession(t *testing.T) {
 	}
 }
 
-func (m *nativeGoalModel) Complete(_ context.Context, _ []agent.Message, _ []agent.ToolSpec) (session.AssistantMessage, error) {
+func (m *nativeTodoModel) Complete(_ context.Context, _ []agent.Message, _ []agent.ToolSpec) (session.AssistantMessage, error) {
 	m.calls++
 	if m.calls == 1 {
 		return session.AssistantMessage{ToolCalls: []session.ToolRequest{{
-			ID: "create-goal-1", Name: "create_goal",
-			Arguments: `{"objective":"Finish the report","max_goal_rounds":3}`,
+			ID: "write-todos-1", Name: "todo_write",
+			Arguments: `{"todos":[{"content":"Finish the report","status":"pending"}]}`,
 		}}}, nil
 	}
-	return session.AssistantMessage{Content: "Goal created."}, nil
+	return session.AssistantMessage{Content: "List written."}, nil
 }
 
 func TestToolPolicyCanRequireApprovalBeforeDispatch(t *testing.T) {
 	ctx := context.Background()
 	factory := NativeFactory{
 		Storage: &nativeMemoryStorage{}, Builder: nativeTestBuilder{newContainerTestBuilder(t, t.TempDir())},
-		Model: &nativeGoalModel{}, Provider: "test-provider", ModelID: "test-model", SystemPrompt: "Help the user.",
+		Model: &nativeTodoModel{}, Provider: "test-provider", ModelID: "test-model", SystemPrompt: "Help the user.",
 		Limits: agent.Limits{MaxSteps: 2, MaxToolCalls: 2},
 		ToolPreExecutePolicy: func(_ context.Context, execution agent.ToolExecution) (agent.PreToolDecision, error) {
-			if execution.Name != "create_goal" {
+			if execution.Name != "todo_write" {
 				return agent.PreToolDecision{Kind: "allow"}, nil
 			}
 			return agent.PreToolDecision{Kind: "ask", Reason: "Verify pre-dispatch approval"}, nil
@@ -191,7 +189,7 @@ func TestToolPolicyCanRequireApprovalBeforeDispatch(t *testing.T) {
 	if _, err := live.Agent.RunTextTurn(ctx, "Work on this report"); err != nil {
 		t.Fatal(err)
 	}
-	if _, found, err := live.Goals.Get(); err != nil || found {
+	if _, found, err := sessionformat.ProjectTodos(live.Session.Events()); err != nil || found {
 		t.Fatalf("policy did not prevent dispatch: found=%t err=%v", found, err)
 	}
 	var asked, rejected bool
@@ -211,7 +209,7 @@ func TestToolPolicyCanRequireApprovalBeforeDispatch(t *testing.T) {
 func TestInteractiveApprovalHasNoDeadlineAndSurvivesClientDetach(t *testing.T) {
 	factory := NativeFactory{
 		Storage: &nativeMemoryStorage{}, Builder: nativeTestBuilder{newContainerTestBuilder(t, t.TempDir())},
-		Model: &nativeGoalModel{}, Provider: "test", ModelID: "test", SystemPrompt: "Help.",
+		Model: &nativeTodoModel{}, Provider: "test", ModelID: "test", SystemPrompt: "Help.",
 		Limits: agent.Limits{MaxSteps: 2, MaxToolCalls: 2},
 		ToolPreExecutePolicy: func(context.Context, agent.ToolExecution) (agent.PreToolDecision, error) {
 			return agent.PreToolDecision{Kind: "ask", Reason: "Test approval"}, nil
@@ -231,7 +229,7 @@ func TestInteractiveApprovalHasNoDeadlineAndSurvivesClientDetach(t *testing.T) {
 		defer cancel()
 		detach := live.Questions.AttachApprovalClient()
 		result := make(chan error, 1)
-		go func() { _, err := live.Agent.RunTextTurn(ctx, "Create a report goal"); result <- err }()
+		go func() { _, err := live.Agent.RunTextTurn(ctx, "Plan the report"); result <- err }()
 		synctest.Wait()
 		if len(live.Questions.Pending()) != 1 {
 			t.Fatal("approval was not pending")
@@ -257,220 +255,10 @@ func TestInteractiveApprovalHasNoDeadlineAndSurvivesClientDetach(t *testing.T) {
 		if err := <-result; err != nil {
 			t.Fatal(err)
 		}
-		if _, found, err := live.Goals.Get(); err != nil || !found {
+		if _, found, err := sessionformat.ProjectTodos(live.Session.Events()); err != nil || !found {
 			t.Fatalf("late approval failed to execute: found=%t err=%v", found, err)
 		}
 	})
-}
-
-func TestNativeFactoryGoalToolWritesV4AndResumesDisarmed(t *testing.T) {
-	ctx := context.Background()
-	storage := &nativeMemoryStorage{}
-	factory := NativeFactory{
-		Storage: storage, Builder: nativeTestBuilder{newContainerTestBuilder(t, t.TempDir())}, Model: &nativeGoalModel{},
-		Provider: "test-provider", ModelID: "test-model", SystemPrompt: "Help with the user's task.",
-		Limits: agent.Limits{MaxSteps: 2, MaxToolCalls: 2},
-	}
-	identity := NativeRuntimeIdentity{UserID: "alice", SessionID: "native-goal", Workspace: "/workspace"}
-	live, err := factory.Activate(ctx, identity)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := live.Agent.RunTextTurn(ctx, "Work on this long-running report"); err != nil {
-		t.Fatal(err)
-	}
-	view, found, err := live.Goals.Get()
-	if err != nil || !found || view.Goal.Objective != "Finish the report" || view.Activation != "armed" {
-		t.Fatalf("goal after native tool = %+v found=%t err=%v", view, found, err)
-	}
-	if err := live.Close(); err != nil {
-		t.Fatal(err)
-	}
-	var changes int
-	for _, event := range storage.events {
-		if event.Type == "goal/change" {
-			changes++
-			if _, err := sessionformat.DecodeGoalChange(event.Data); err != nil {
-				t.Fatalf("native goal tool wrote a non-v4 payload: %v", err)
-			}
-		}
-	}
-	if changes != 1 {
-		t.Fatalf("native goal changes = %d", changes)
-	}
-	resumed, err := factory.Resume(ctx, identity)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resumed.Close()
-	cold, found, err := resumed.Goals.Get()
-	if err != nil || !found || cold.Goal.ID != view.Goal.ID || cold.Activation != "disarmed" {
-		t.Fatalf("cold native goal = %+v found=%t err=%v", cold, found, err)
-	}
-}
-
-func TestNativeGoalToolDoesNotTreatJobInputAsHumanAuthority(t *testing.T) {
-	ctx := context.Background()
-	factory := NativeFactory{
-		Storage: &nativeMemoryStorage{}, Builder: nativeTestBuilder{newContainerTestBuilder(t, t.TempDir())}, Model: &nativeGoalModel{},
-		Provider: "test-provider", ModelID: "test-model", SystemPrompt: "Help with the user's task.",
-		Limits: agent.Limits{MaxSteps: 2, MaxToolCalls: 2},
-	}
-	live, err := factory.Activate(ctx, NativeRuntimeIdentity{
-		UserID: "alice", SessionID: "job-goal", Workspace: "/workspace",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer live.Close()
-	if _, err := live.Agent.AcceptMessage(ctx, []byte(`{"id":"job-message","role":"user","source":{"kind":"job"},"content":[{"type":"text","text":"Job completed"}]}`)); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := live.Agent.RunNext(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if _, found, err := live.Goals.Get(); err != nil || found {
-		t.Fatalf("job input created a goal: found=%t err=%v", found, err)
-	}
-}
-
-func TestNativeGoalQueuedRoundYieldsToHumanBeforeClaim(t *testing.T) {
-	ctx := context.Background()
-	factory := NativeFactory{
-		Storage: &nativeMemoryStorage{}, Builder: nativeTestBuilder{newContainerTestBuilder(t, t.TempDir())}, Model: &observingModel{},
-		Provider: "test-provider", ModelID: "test-model", SystemPrompt: "Help with the user's task.",
-		Limits: agent.Limits{MaxSteps: 2, MaxToolCalls: 2},
-	}
-	live, err := factory.Activate(ctx, NativeRuntimeIdentity{
-		UserID: "alice", SessionID: "human-before-goal", Workspace: "/workspace",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer live.Close()
-	created, err := live.Goals.Create(ctx, "Finish the report", 3)
-	if err != nil {
-		t.Fatal(err)
-	}
-	goalMessage, err := json.Marshal(map[string]any{
-		"id": "queued-goal", "role": "user",
-		"source":  map[string]any{"kind": "goal", "goalId": created.Goal.ID, "revision": created.Goal.Revision, "round": 1},
-		"content": []map[string]string{{"type": "text", "text": "Continue goal"}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := live.Agent.AcceptMessage(ctx, goalMessage); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := live.Agent.AcceptText(ctx, "Human instruction takes precedence"); err != nil {
-		t.Fatal(err)
-	}
-	if ran, _, err := live.Agent.RunNext(ctx); err != nil || !ran {
-		t.Fatalf("human turn = ran=%t err=%v", ran, err)
-	}
-	projection, err := sessionformat.FoldGoal(live.Session.DurableEvents())
-	if err != nil || projection.RoundsStarted != 0 {
-		t.Fatalf("goal round was counted before claim: %+v, %v", projection, err)
-	}
-	var human, goalAdmitted, canceled int
-	for _, event := range live.Session.DurableEvents() {
-		if event.Type == "user/message" {
-			var data struct {
-				Source struct {
-					Kind string `json:"kind"`
-				} `json:"source"`
-			}
-			if err := json.Unmarshal(event.Data, &data); err != nil {
-				t.Fatal(err)
-			}
-			if data.Source.Kind == "user" {
-				human++
-			} else if data.Source.Kind == "goal" {
-				goalAdmitted++
-			}
-		}
-		if event.Type == "agent/inbox/spliced" && json.Valid(event.Data) {
-			var data struct {
-				Outcome string `json:"outcome"`
-			}
-			_ = json.Unmarshal(event.Data, &data)
-			if data.Outcome == "canceled" {
-				canceled++
-			}
-		}
-	}
-	if human != 1 || goalAdmitted != 0 || canceled != 1 {
-		t.Fatalf("human=%d goal=%d canceled=%d", human, goalAdmitted, canceled)
-	}
-}
-
-func TestNativePlanModeAppliesAtStepAndSurvivesColdResume(t *testing.T) {
-	ctx := context.Background()
-	storage := &nativeMemoryStorage{}
-	model := &observingModel{}
-	factory := NativeFactory{
-		Storage: storage, Builder: nativeTestBuilder{newContainerTestBuilder(t, t.TempDir())}, Model: model,
-		Provider: "test-provider", ModelID: "test-model", SystemPrompt: "Help with the user's task.",
-		Limits: agent.Limits{MaxSteps: 2, MaxToolCalls: 2},
-	}
-	identity := NativeRuntimeIdentity{UserID: "alice", SessionID: "native-plan", Workspace: "/workspace"}
-	live, err := factory.Activate(ctx, identity)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := live.Plan.Queue(true); err != nil {
-		t.Fatal(err)
-	}
-	if mode, err := live.Plan.View(); err != nil || mode.Active || mode.Pending == nil || !*mode.Pending {
-		t.Fatalf("pending plan selection = %+v, %v", mode, err)
-	}
-	if _, err := live.Agent.RunTextTurn(ctx, "design first"); err != nil {
-		t.Fatal(err)
-	}
-	if mode, err := live.Plan.View(); err != nil || !mode.Active || mode.Pending != nil {
-		t.Fatalf("active plan = %+v, %v", mode, err)
-	}
-	if len(model.prompts) != 1 || !strings.Contains(model.prompts[0], plan.Policy) {
-		t.Fatalf("plan policy absent from model request: %v", model.prompts)
-	}
-	if err := live.Close(); err != nil {
-		t.Fatal(err)
-	}
-	resumed, err := factory.Resume(ctx, identity)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resumed.Close()
-	if mode, err := resumed.Plan.View(); err != nil || !mode.Active {
-		t.Fatalf("cold plan state = %+v, %v", mode, err)
-	}
-	if err := resumed.Plan.SetNow(ctx, false); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := resumed.Agent.RunTextTurn(ctx, "execute now"); err != nil {
-		t.Fatal(err)
-	}
-	if len(model.prompts) != 2 || strings.Contains(model.prompts[1], plan.Policy) {
-		t.Fatalf("inactive plan policy leaked into model request: %v", model.prompts)
-	}
-	var planEvents int
-	for _, event := range resumed.Session.DurableEvents() {
-		if event.Type == "plan/mode" {
-			planEvents++
-			if _, err := sessionformat.DecodePlanMode(event.Data); err != nil {
-				t.Fatalf("invalid native plan/mode: %v", err)
-			}
-		}
-	}
-	if planEvents != 2 {
-		t.Fatalf("durable plan/mode count = %d", planEvents)
-	}
-	if exportPath := os.Getenv("SERVERAGENTS_V4_PLAN_EXPORT_PATH"); exportPath != "" {
-		if err := os.WriteFile(exportPath, nativeMemoryJSONL(t, storage), 0o600); err != nil {
-			t.Fatalf("export native v4 plan journal: %v", err)
-		}
-	}
 }
 
 func TestNativeFactoryOffersSchedulesAndTheClock(t *testing.T) {
@@ -556,7 +344,7 @@ func TestNativeFactoryActivatesAndResumesWithRealBaseTools(t *testing.T) {
 	for _, spec := range model.specs[0] {
 		names = append(names, spec.Name)
 	}
-	for _, name := range []string{"readfile", "writefile", "editfile", "shellexecute", "skill", "todo_write", "get_goal", "create_goal", "update_goal"} {
+	for _, name := range []string{"readfile", "writefile", "editfile", "shellexecute", "skill", "todo_write"} {
 		if !slices.Contains(names, name) {
 			t.Errorf("native base tool %q missing: %v", name, names)
 		}
@@ -569,5 +357,58 @@ func TestNativeFactoryActivatesAndResumesWithRealBaseTools(t *testing.T) {
 	}
 	if _, err := factory.Resume(ctx, NativeRuntimeIdentity{UserID: "alice", SessionID: "other", Workspace: "/workspace"}); err == nil {
 		t.Fatal("native Session resumed under another identity")
+	}
+}
+
+// Chats once had goals that they went on with by themselves, and a plan mode.
+func TestAnOldChatWithAGoalAndPlanModeGoesOn(t *testing.T) {
+	storage, model := &nativeMemoryStorage{}, &observingModel{}
+	factory := NativeFactory{
+		Storage: storage, Builder: nativeTestBuilder{newContainerTestBuilder(t, t.TempDir())}, Model: model,
+		Provider: "test-provider", ModelID: "test-model", SystemPrompt: "Help with the user's task.",
+		Limits: agent.Limits{MaxSteps: 2, MaxToolCalls: 2},
+	}
+	identity := NativeRuntimeIdentity{UserID: "alice", SessionID: "old-chat", Workspace: "/workspace"}
+	old, err := factory.Activate(t.Context(), identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, event := range []sessionformat.EventInput{
+		{Type: "plan/mode", Data: json.RawMessage(`{"active":true}`)},
+		{Type: "goal/change", Data: json.RawMessage(`{"kind":"goal/change","version":1,"operation":"create","goal":{"id":"goal-1","revision":1,"objective":"Finish the report","phase":"active","maxGoalRounds":3},"roundsStarted":0,"createdAt":1,"updatedAt":1}`)},
+	} {
+		if _, err := old.Session.Append(event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	round := []byte(`{"id":"round-1","role":"user","source":{"kind":"goal","goalId":"goal-1","revision":1,"round":1},"content":[{"type":"text","text":"Continue goal"}]}`)
+	if _, err := old.Agent.AcceptMessage(t.Context(), round); err != nil {
+		t.Fatal(err)
+	}
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sessionformat.InspectV4JSONL(bytes.NewReader(nativeMemoryJSONL(t, storage))); err != nil {
+		t.Fatalf("read the old chat: %v", err)
+	}
+
+	live, err := factory.Resume(t.Context(), identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer live.Close()
+	if ran, _, err := live.Agent.RunNext(t.Context()); err != nil || ran {
+		t.Fatalf("the waiting goal round: ran=%t err=%v", ran, err)
+	}
+	if answer, err := live.Agent.RunTextTurn(t.Context(), "Hello again"); err != nil || answer != "done" {
+		t.Fatalf("next message = %q, %v", answer, err)
+	}
+	if len(model.messages) != 1 || strings.Contains(model.prompts[0], "plan mode") {
+		t.Fatalf("requests = %d, prompt %v", len(model.messages), model.prompts)
+	}
+	for _, message := range model.messages[0] {
+		if strings.Contains(message.Content, "Continue goal") {
+			t.Fatal("the model got the goal round")
+		}
 	}
 }

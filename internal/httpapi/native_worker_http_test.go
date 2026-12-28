@@ -22,9 +22,7 @@ import (
 	"kami/harness/agent"
 	"kami/harness/assembly"
 	"kami/harness/attachments"
-	"kami/harness/goal"
 	"kami/harness/interaction"
-	"kami/harness/plan"
 	"kami/harness/session"
 	"kami/internal/hostruntime"
 	"kami/internal/testsupport/session"
@@ -36,8 +34,6 @@ type nativeHTTPWorker struct {
 	stream     chan agent.NativeAssistantStreamFrame
 	baseline   agent.NativeAssistantStreamBaseline
 	done       chan struct{}
-	planActive bool
-	goalView   *goal.NativeView
 	compactErr error
 }
 
@@ -135,34 +131,8 @@ func (w *nativeHTTPWorker) SubscribeAssistantStreamSnapshot() (agent.NativeAssis
 }
 func (w *nativeHTTPWorker) Done() <-chan struct{} { return w.done }
 func (*nativeHTTPWorker) LastError() error        { return nil }
-func (w *nativeHTTPWorker) GetGoal() (goal.NativeView, bool, error) {
-	if w.goalView == nil {
-		return goal.NativeView{}, false, nil
-	}
-	return *w.goalView, true, nil
-}
 func (w *nativeHTTPWorker) Usage() (sessionformat.UsageSnapshot, error) {
 	return sessionformat.ProjectUsage(w.events)
-}
-func (w *nativeHTTPWorker) ResumeGoal(_ context.Context, ref sessionformat.GoalRef) (goal.NativeView, error) {
-	if w.goalView == nil {
-		return goal.NativeView{}, goal.ErrNotFound
-	}
-	if ref.ID != w.goalView.Goal.ID || ref.Revision != w.goalView.Goal.Revision {
-		return goal.NativeView{}, goal.ErrStaleRevision
-	}
-	if w.goalView.Goal.Phase == "complete" {
-		return goal.NativeView{}, goal.ErrInvalidTransition
-	}
-	w.goalView.Goal.Revision++
-	w.goalView.Goal.Phase = "active"
-	w.goalView.Activation = "armed"
-	return *w.goalView, nil
-}
-func (w *nativeHTTPWorker) GetPlan() (plan.View, error) { return plan.View{Active: w.planActive}, nil }
-func (w *nativeHTTPWorker) SetPlan(_ context.Context, active bool) (plan.View, error) {
-	w.planActive = active
-	return plan.View{Active: active}, nil
 }
 func (*nativeHTTPWorker) PendingQuestions() ([]interaction.Pending, error) { return nil, nil }
 func (*nativeHTTPWorker) AnswerQuestion(context.Context, string, interaction.Answer) error {
@@ -189,7 +159,7 @@ func (w *nativeHTTPWorker) Close() error {
 	return nil
 }
 
-func TestNativeWorkerHTTPPlanAndQuestionEndpoints(t *testing.T) {
+func TestNativeWorkerHTTPQuestionEndpoints(t *testing.T) {
 	worker := &nativeHTTPWorker{done: make(chan struct{})}
 	handler := NewNativeWorkerHTTP(worker, assembly.NativeRuntimeIdentity{SessionID: "root", Workspace: t.TempDir()}, NativeWorkerHTTPOptions{})
 	for _, check := range []struct {
@@ -197,8 +167,6 @@ func TestNativeWorkerHTTPPlanAndQuestionEndpoints(t *testing.T) {
 		status             int
 		contains           string
 	}{
-		{http.MethodGet, "/v1/sessions/root/plan", "", http.StatusOK, `"active":false`},
-		{http.MethodPost, "/v1/sessions/root/plan", `{"active":true}`, http.StatusOK, `"active":true`},
 		{http.MethodGet, "/v1/sessions/root/questions", "", http.StatusOK, `"questions":null`},
 		{http.MethodGet, "/v1/sessions/root/usage", "", http.StatusOK, `"stepsStarted":0`},
 		{http.MethodPost, "/v1/sessions/root/questions/missing/answer", `{"answers":[]}`, http.StatusNotFound, `question_not_pending`},
@@ -232,33 +200,6 @@ func TestNativeWorkerHTTPManualCompactEndpoint(t *testing.T) {
 	worker.compactErr = hostruntime.ErrNativeCompactionBusy
 	call("/v1/sessions/root/commands/compact", http.StatusConflict, `"agent_busy"`)
 	call("/v1/sessions/other/commands/compact", http.StatusNotFound, "")
-}
-
-func TestNativeWorkerHTTPGoalEndpoints(t *testing.T) {
-	worker := &nativeHTTPWorker{done: make(chan struct{})}
-	handler := NewNativeWorkerHTTP(worker, assembly.NativeRuntimeIdentity{SessionID: "root", Workspace: t.TempDir()}, NativeWorkerHTTPOptions{})
-	call := func(method, path, body string, wantStatus int, wantBody string) {
-		t.Helper()
-		request := httptest.NewRequest(method, path, strings.NewReader(body))
-		if method == http.MethodPost {
-			request.Header.Set("Content-Type", "application/json")
-		}
-		response := httptest.NewRecorder()
-		handler.ServeHTTP(response, request)
-		if response.Code != wantStatus || !strings.Contains(response.Body.String(), wantBody) {
-			t.Errorf("%s %s = %d %s; want %d containing %q", method, path, response.Code, response.Body.String(), wantStatus, wantBody)
-		}
-	}
-	base := "/v1/sessions/root/goal"
-	call(http.MethodGet, base, "", http.StatusOK, `"goal":null`)
-	call(http.MethodPost, base+"/resume", `{"goalId":"g","revision":1}`, http.StatusNotFound, `goal_not_found`)
-	worker.goalView = &goal.NativeView{Goal: sessionformat.GoalSnapshot{ID: "g", Revision: 2, Phase: "paused"}, Activation: "disarmed"}
-	call(http.MethodGet, base, "", http.StatusOK, `"phase":"paused"`)
-	call(http.MethodPost, base+"/resume", `{"goalId":"g","revision":0}`, http.StatusBadRequest, `invalid_goal_resume_request`)
-	call(http.MethodPost, base+"/resume", `{"goalId":"g","revision":1}`, http.StatusConflict, `goal_revision_stale`)
-	call(http.MethodPost, base+"/resume", `{"goalId":"g","revision":2}`, http.StatusOK, `"activation":"armed"`)
-	worker.goalView.Goal.Phase = "complete"
-	call(http.MethodPost, base+"/resume", `{"goalId":"g","revision":3}`, http.StatusConflict, `goal_invalid_transition`)
 }
 
 func TestNativeWorkerHTTPListsAndDownloadsWorkspaceFiles(t *testing.T) {

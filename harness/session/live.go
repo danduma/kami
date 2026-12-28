@@ -70,13 +70,7 @@ func NewLiveSession(header Header, journal EventJournal) (*LiveSession, error) {
 		return nil, err
 	}
 	s := &LiveSession{header: header, journal: journal, surface: surface}
-	if _, err := RegisterProjection(s, &goalDefinition); err != nil {
-		return nil, err
-	}
 	if _, err := RegisterProjection(s, &runtimeDefinition); err != nil {
-		return nil, err
-	}
-	if _, err := RegisterProjection(s, &planDefinition); err != nil {
 		return nil, err
 	}
 	if _, err := RegisterProjection(s, &usageDefinition); err != nil {
@@ -140,12 +134,6 @@ func replaySession(artifact PhysicalArtifact, journal EventJournal, durable int)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := FoldGoal(artifact.Events); err != nil {
-		return nil, err
-	}
-	if _, err := FoldPlan(artifact.Events); err != nil {
-		return nil, err
-	}
 	if _, err := FoldSubagentCatalog(artifact.Events, artifact.InheritedEventCount); err != nil {
 		return nil, err
 	}
@@ -161,13 +149,7 @@ func replaySession(artifact PhysicalArtifact, journal EventJournal, durable int)
 	}
 	s.durable = durable
 	s.inheritedCount = artifact.InheritedEventCount
-	if _, err := RegisterProjection(s, &goalDefinition); err != nil {
-		return nil, err
-	}
 	if _, err := RegisterProjection(s, &runtimeDefinition); err != nil {
-		return nil, err
-	}
-	if _, err := RegisterProjection(s, &planDefinition); err != nil {
 		return nil, err
 	}
 	if _, err := RegisterProjection(s, &usageDefinition); err != nil {
@@ -386,20 +368,6 @@ func (s *LiveSession) appendLocked(input EventInput, timestamp int64) (Event, er
 	}
 	if err := ValidateV4Rows([]Event{event}); err != nil {
 		return Event{}, err
-	}
-	// Goal mutations and admitted goal rounds are state transitions, not
-	// independent rows. Reject an invalid transition before it can enter the
-	// live log; otherwise a later restore would reject our own artifact.
-	if event.Type == "goal/change" || isGoalSourcedMessage(event) {
-		cell := s.projections[goalDefinition.Key]
-		if cell == nil {
-			return Event{}, errors.New("goal projection is not registered")
-		}
-		next, err := nextGoal(cell.live.state.(goalFoldState), event)
-		if err != nil {
-			return Event{}, err
-		}
-		cell.live = projectionValue{state: next, next: len(s.events) + 1}
 	}
 	nextInbox, err := s.inbox.Next(event)
 	if err != nil {

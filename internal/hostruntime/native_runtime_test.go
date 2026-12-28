@@ -13,10 +13,8 @@ import (
 
 	"kami/harness/agent"
 	"kami/harness/assembly"
-	"kami/harness/goal"
 	"kami/harness/interaction"
 	"kami/harness/jobs"
-	"kami/harness/plan"
 	"kami/harness/session"
 	"kami/harness/skills"
 	"kami/harness/tools"
@@ -582,87 +580,6 @@ func TestNativeRuntimeTimedQuestionSurvivesColdResume(t *testing.T) {
 	}
 }
 
-type nativePlanReviewModel struct{ calls int }
-
-func (m *nativePlanReviewModel) Complete(_ context.Context, messages []agent.Message, _ []agent.ToolSpec) (session.AssistantMessage, error) {
-	m.calls++
-	if len(messages) == 0 {
-		return session.AssistantMessage{}, errors.New("native plan request has no system prompt")
-	}
-	if m.calls == 1 {
-		if !strings.Contains(messages[0].Content, plan.Policy) {
-			return session.AssistantMessage{}, errors.New("native plan policy missing before review")
-		}
-		return session.AssistantMessage{ToolCalls: []session.ToolRequest{{
-			ID: "plan-review-call", Name: "exit_plan_mode", Arguments: `{"plan":"# Report plan\n- Finish the report."}`,
-		}}}, nil
-	}
-	if strings.Contains(messages[0].Content, plan.Policy) {
-		return session.AssistantMessage{}, errors.New("native plan policy remained after approval")
-	}
-	return session.AssistantMessage{Content: "Plan approved; proceeding."}, nil
-}
-
-func TestNativeRuntimePlanReviewAppliesApprovedExitAtNextStep(t *testing.T) {
-	ctx := context.Background()
-	worker := &NativeRuntime{
-		Factory:  nativeRuntimeTestFactory(t, &nativeRuntimeStore{}, &nativePlanReviewModel{}),
-		Identity: assembly.NativeRuntimeIdentity{UserID: "alice", SessionID: "native-plan-review", Workspace: "/workspace"},
-	}
-	if err := worker.Start(ctx, false); err != nil {
-		t.Fatal(err)
-	}
-	defer worker.Close()
-	if view, err := worker.SetPlan(ctx, true); err != nil || !view.Active {
-		t.Fatalf("set native plan = %+v, %v", view, err)
-	}
-	if _, err := worker.SubmitText(ctx, "Design first"); err != nil {
-		t.Fatal(err)
-	}
-	deadline := time.After(5 * time.Second)
-	for {
-		pending, err := worker.PendingQuestions()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(pending) == 1 {
-			if pending[0].CallID != "plan-review-call" || pending[0].Questions[0].Detail != "# Report plan\n- Finish the report." {
-				t.Fatalf("native plan review = %+v", pending)
-			}
-			break
-		}
-		select {
-		case <-deadline:
-			t.Fatalf("native plan review did not open: %v", worker.LastError())
-		case <-time.After(10 * time.Millisecond):
-		}
-	}
-	if err := worker.AnswerQuestion(ctx, "plan-review-call", interaction.Answer{Answers: []interaction.AnswerItem{{ID: "plan-review", Selected: []string{"Approve"}}}}); err != nil {
-		t.Fatal(err)
-	}
-	waitNativeTurn(t, worker, 1)
-	view, err := worker.GetPlan()
-	if err != nil || view.Active {
-		t.Fatalf("native plan did not exit after approval: %+v, %v", view, err)
-	}
-	page, err := worker.DurableEventsAfter(nil, 500)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var flips int
-	for _, event := range page {
-		if event.Type == "plan/mode" {
-			flips++
-		}
-		if strings.HasPrefix(event.Type, "question/") {
-			t.Fatalf("plan review wrote old custom event %s", event.Type)
-		}
-	}
-	if flips != 2 {
-		t.Fatalf("native plan mode flips = %d", flips)
-	}
-}
-
 func TestNativeRuntimeQuestionAnswerUsesToolResultNotCustomEvents(t *testing.T) {
 	ctx := context.Background()
 	store := &nativeRuntimeStore{}
@@ -879,68 +796,6 @@ func TestNativeRuntimeSkippedQuestionReturnsEmptySelectionInV4(t *testing.T) {
 	}
 }
 
-type nativeOneRoundGoalModel struct{ calls int }
-
-func (m *nativeOneRoundGoalModel) Complete(context.Context, []agent.Message, []agent.ToolSpec) (session.AssistantMessage, error) {
-	m.calls++
-	if m.calls == 1 {
-		return session.AssistantMessage{ToolCalls: []session.ToolRequest{{
-			ID: "create-goal", Name: "create_goal", Arguments: `{"objective":"Finish the report","max_goal_rounds":1}`,
-		}}}, nil
-	}
-	return session.AssistantMessage{Content: "Still working"}, nil
-}
-
-func TestNativeRuntimeAutomaticallyAdmitsOneGoalRoundThenBlocksAtLimit(t *testing.T) {
-	ctx := context.Background()
-	store := &nativeRuntimeStore{}
-	worker := &NativeRuntime{
-		Factory:  nativeRuntimeTestFactory(t, store, &nativeOneRoundGoalModel{}),
-		Identity: assembly.NativeRuntimeIdentity{UserID: "alice", SessionID: "one-goal-round", Workspace: "/workspace"},
-	}
-	if err := worker.Start(ctx, false); err != nil {
-		t.Fatal(err)
-	}
-	defer worker.Close()
-	if _, err := worker.SubmitText(ctx, "Please finish this long-running report"); err != nil {
-		t.Fatal(err)
-	}
-	deadline := time.After(5 * time.Second)
-	for {
-		view, found, err := worker.live.Goals.Get()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if found && view.Goal.Phase == "blocked" {
-			if view.RoundsStarted != 1 || view.Goal.BlockedReason == nil || view.Goal.BlockedReason.Code != "round-limit" {
-				t.Fatalf("limit state = %+v", view)
-			}
-			break
-		}
-		select {
-		case <-deadline:
-			t.Fatalf("goal did not finish one automatic round: view=%+v found=%t last=%v", view, found, worker.LastError())
-		case <-time.After(10 * time.Millisecond):
-		}
-	}
-	page, err := worker.DurableEventsAfter(nil, 500)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var goalSources, turns int
-	for _, event := range page {
-		if event.Type == "turn/end" {
-			turns++
-		}
-		if event.Type == "user/message" && strings.Contains(string(event.Data), `"kind":"goal"`) {
-			goalSources++
-		}
-	}
-	if turns != 2 || goalSources != 1 {
-		t.Fatalf("goal rounds=%d turns=%d", goalSources, turns)
-	}
-}
-
 type nativeGateModel struct {
 	started chan struct{}
 	release chan struct{}
@@ -978,52 +833,6 @@ func nativeRuntimeTestFactory(t *testing.T, store *nativeRuntimeStore, model age
 		Storage: store, Builder: nativeRuntimeBuilder{workspace: t.TempDir()}, Model: model,
 		Provider: "test-provider", ModelID: "test-model", SystemPrompt: "Help the user.",
 		Limits: agent.Limits{MaxSteps: 2, MaxToolCalls: 2, MaxTurnDuration: 5 * time.Second},
-	}
-}
-
-func TestNativeRuntimeResumeGoalWakesIdleWorker(t *testing.T) {
-	ctx := context.Background()
-	store := &nativeRuntimeStore{}
-	worker := &NativeRuntime{
-		Factory:  nativeRuntimeTestFactory(t, store, nativeRuntimeModel{}),
-		Identity: assembly.NativeRuntimeIdentity{UserID: "alice", SessionID: "native-goal-resume", Workspace: "/workspace"},
-	}
-	if err := worker.Start(ctx, false); err != nil {
-		t.Fatal(err)
-	}
-	defer worker.Close()
-	created, err := worker.live.Goals.Create(ctx, "Finish the request", 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	paused, err := worker.live.Goals.Pause(ctx, sessionformat.GoalRef{ID: created.Goal.ID, Revision: created.Goal.Revision})
-	if err != nil {
-		t.Fatal(err)
-	}
-	current, found, err := worker.GetGoal()
-	if err != nil || !found || current.Goal.Phase != "paused" {
-		t.Fatalf("paused native goal = %+v, %v, %v", current, found, err)
-	}
-	if _, err := worker.ResumeGoal(ctx, sessionformat.GoalRef{ID: paused.Goal.ID, Revision: paused.Goal.Revision - 1}); !errors.Is(err, goal.ErrStaleRevision) {
-		t.Fatalf("stale resume = %v", err)
-	}
-	resumed, err := worker.ResumeGoal(ctx, sessionformat.GoalRef{ID: paused.Goal.ID, Revision: paused.Goal.Revision})
-	if err != nil || resumed.Activation != "armed" {
-		t.Fatalf("resume native goal = %+v, %v", resumed, err)
-	}
-	waitNativeTurn(t, worker, 1)
-	page, err := worker.DurableEventsAfter(nil, 500)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var goalInput bool
-	for _, event := range page {
-		if event.Type == "agent/inbox/spliced" && strings.Contains(string(event.Data), `"kind":"goal"`) {
-			goalInput = true
-		}
-	}
-	if !goalInput {
-		t.Fatal("resumed idle goal did not enqueue its continuation")
 	}
 }
 

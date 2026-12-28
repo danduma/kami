@@ -12,8 +12,6 @@ type Inspection struct {
 	PhysicalArtifact
 	Surface    Surface
 	Inbox      InboxState
-	Goal       GoalProjection
-	Plan       PlanProjection
 	Children   []SubagentCatalogEntry
 	Descriptor *SubagentDescriptor
 }
@@ -43,14 +41,6 @@ func InspectV4Artifact(artifact PhysicalArtifact) (Inspection, error) {
 	if err != nil {
 		return Inspection{}, err
 	}
-	goal, err := FoldGoal(artifact.Events)
-	if err != nil {
-		return Inspection{}, err
-	}
-	plan, err := FoldPlan(artifact.Events)
-	if err != nil {
-		return Inspection{}, err
-	}
 	children, err := FoldSubagentCatalog(artifact.Events, artifact.InheritedEventCount)
 	if err != nil {
 		return Inspection{}, err
@@ -59,5 +49,5 @@ func InspectV4Artifact(artifact PhysicalArtifact) (Inspection, error) {
 	if err != nil {
 		return Inspection{}, err
 	}
-	return Inspection{PhysicalArtifact: artifact, Surface: surface, Inbox: inbox, Goal: goal, Plan: plan, Children: children, Descriptor: descriptor}, nil
+	return Inspection{PhysicalArtifact: artifact, Surface: surface, Inbox: inbox, Children: children, Descriptor: descriptor}, nil
 }

@@ -10,7 +10,6 @@ export function QuestionPanel({ item, userId, sessionId }: { item: PendingQuesti
   const [sending, setSending] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState('')
-  const review = item.questions.some(question => question.id === 'plan-review')
   const ready = answers.every(answer => answer.selected.length > 0 || Boolean(answer.custom?.trim()))
 
   function update(index: number, patch: Partial<Answer>) {
@@ -31,8 +30,8 @@ export function QuestionPanel({ item, userId, sessionId }: { item: PendingQuesti
     }
   }
 
-  return <form className={review ? "question-panel plan-review" : "question-panel"} data-request={item.callId} tabIndex={-1} aria-label={t(review ? 'Plan review' : 'Agent question')} onSubmit={event => { event.preventDefault(); void submit() }}>
-    <strong>{review ? t('Review the plan') : item.state === 'continued' ? t('You can still answer') : t('The agent has a question')}</strong>
+  return <form className="question-panel" data-request={item.callId} tabIndex={-1} aria-label={t('Agent question')} onSubmit={event => { event.preventDefault(); void submit() }}>
+    <strong>{item.state === 'continued' ? t('You can still answer') : t('The agent has a question')}</strong>
     {item.questions.map((question, index) => <fieldset key={question.id} disabled={sending || submitted}>
       <legend>{t(question.question)}</legend>
       {question.detail && <div className="question-detail markdown"><MarkdownText text={question.detail} /></div>}
