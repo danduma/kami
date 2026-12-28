@@ -160,9 +160,12 @@ func newSite(t *testing.T, more ...string) *site {
 			_ = run("rm", "--force", id)
 		}
 		_ = run(append(s.compose, "down", "--volumes")...) // The Host had one of them.
-		_ = run("volume", "rm", "kami-"+s.project+"-data")
+		for _, id := range strings.Fields(run("ps", "--all", "--quiet", "--filter", "name="+s.project+"-keeper-")) {
+			_ = run("rm", "--force", id)
+		}
+		_ = run("volume", "rm", "--force", "kami-"+s.project+"-data", s.project+"-keeper-go", s.project+"-keeper-cache", s.project+"-keeper-trial")
 		for _, tag := range strings.Fields(run("images", "--format", "{{.Repository}}:{{.Tag}}")) {
-			if strings.HasPrefix(tag, s.project+":") || strings.HasPrefix(tag, "kami-version/") && strings.Contains(tag, ":"+s.project+"-") || strings.HasPrefix(tag, "kami-") && strings.HasSuffix(tag, "/host:"+s.project) || strings.HasPrefix(tag, "kami-") && strings.HasSuffix(tag, "/controller:"+s.project) {
+			if strings.HasPrefix(tag, s.project+":") || tag == "kami-check:"+s.project || strings.HasPrefix(tag, "kami-version/") && strings.Contains(tag, ":"+s.project+"-") || strings.HasPrefix(tag, "kami-") && strings.HasSuffix(tag, "/host:"+s.project) || strings.HasPrefix(tag, "kami-") && strings.HasSuffix(tag, "/controller:"+s.project) {
 				_ = run("rmi", tag)
 			}
 		}

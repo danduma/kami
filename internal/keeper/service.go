@@ -38,6 +38,7 @@ type Service struct {
 
 	building sync.Mutex // guards shop
 	shop     *workshop
+	checks   *lastCheck
 }
 
 // AdminSocket is for the commands of whoever runs the installation, in this container.

@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -144,7 +145,7 @@ func (s *Service) make(ctx context.Context, w *workshop, title string, anyway bo
 	if need := uint64(4 << 30); free < need {
 		return fmt.Errorf("the disk has too little room to build Kami: %d MB more are needed", (need-free)>>20+1)
 	}
-	found, err := s.check(ctx, source)
+	found, err := s.checkOnce(ctx, source)
 	if err != nil {
 		return fmt.Errorf("the checks could not run: %w", err)
 	}
@@ -326,6 +327,34 @@ func streamed(write func(io.Writer) error) io.ReadCloser {
 	reader, writer := io.Pipe()
 	go func() { _ = writer.CloseWithError(write(writer)) }()
 	return reader
+}
+
+// lastCheck keeps what the checks found, because a version that is built although some fail
+// comes a second time.
+type lastCheck struct {
+	sum   [sha256.Size]byte
+	found checked
+}
+
+func (s *Service) checkOnce(ctx context.Context, source string) (checked, error) {
+	file, err := os.Open(source)
+	if err != nil {
+		return checked{}, err
+	}
+	defer file.Close()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return checked{}, err
+	}
+	sum := [sha256.Size]byte(hash.Sum(nil))
+	if s.checks != nil && s.checks.sum == sum { // Only one version is made at a time.
+		return s.checks.found, nil
+	}
+	found, err := s.check(ctx, source)
+	if err == nil {
+		s.checks = &lastCheck{sum, found}
+	}
+	return found, err
 }
 
 // check runs the project's checks on the change, in a container that has the network but
