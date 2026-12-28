@@ -19,14 +19,15 @@ Press your initial and choose **Settings**. There are five groups.
 | | Web search | [How it searches](plugins.md#search-the-web) |
 | | Speech | [How your voice is understood](voice.md#who-listens) |
 | General | General | Language, light or dark, personal or business, sign out, stop Kami |
+| | Quick window | In the Mac and Windows app: [the keys that open it](large-screen.md#kami-from-anywhere) |
 | | Your changes | [What you changed in Kami itself](make-it-yours.md#change-kami-itself), updates, versions and the recovery code |
 | | Server | In the Mac and Windows app: which Kami it uses. **Change server** is also on the sign-in page |
 | | Connect phone | [A code for your phone](phone.md#3-sign-in-with-a-code) |
 
-All permissions at once are under [What Kami may do](what-kami-did.md#what-it-may-do), behind Kami's picture.
+All permissions at once are under [What Kami may do](what-kami-did.md#what-it-may-do), in the menu behind your initial.
 
 Some settings are not here because they belong to one chat, app or topic:
 
-- [Model and permissions of a chat](chats.md#chat-options): the slider button above it
+- [Model and permissions of a chat](chats.md#chat-options): under its message box, or on the phone the slider button above it
 - [Permissions of an app](apps.md#the-app-market): the app's **…** menu
 - [Scheduled tasks of a topic](topics.md#work-without-being-asked): the topic's name above its chat

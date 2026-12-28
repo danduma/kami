@@ -22,6 +22,10 @@ You can write again while Kami is still busy. The message waits its turn. Press 
 
 Kami can also put an emoji on your message when it has something to celebrate, laugh about or thank you for.
 
+## What it looked at
+
+While Kami works, it shows what it is doing. When the answer is there, a [large screen](large-screen.md) keeps one line above it, such as "Checked your calendar · Read your mail". Press the line to see each step and the websites it opened.
+
 ## Under each answer
 
 | Button | What it does |
@@ -44,7 +48,7 @@ Some answers come as a card you can use: a choice between options, your days, a 
 
 ## Chat options
 
-The slider button above a chat holds the settings for that chat only:
+The buttons under the message box hold the settings for that chat only. On the phone they are behind the slider button above the chat.
 
 - **Model and effort.** More effort means longer thinking.
 - **Permissions**, for files and commands on Kami's own computer:

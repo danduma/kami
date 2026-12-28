@@ -28,7 +28,7 @@ A model on your own computer works too, if its program offers one of these two f
 
 ![The Models page in Settings](images/models.png)
 
-You can pick another model for a single chat with the **Chat options** button above it.
+You can pick another model for a single chat with the button under its message box, or on the phone with the slider button above the chat.
 
 ## Give it hands
 

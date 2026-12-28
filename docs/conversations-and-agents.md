@@ -370,8 +370,22 @@ groups: Assistant, Memory, Accounts, AI and General.
   next. The file system of the Host is a developer's tool and stays apart from it.
 - **Apps:** grid, search, filter by topic, "Ask Kami for an app", market.
 
-Web and desktop have the same parts, with Apps replacing both Spaces and Teams in
-the side rail.
+**On a wide screen** (`frontend/src/layout`, `panel`, `day`, `quick`; a phone has none of it):
+
+- **One sidebar** holds search, the places, topics and side chats. Closed, it leaves a strip
+  of icons. Search also finds documents and apps, and asks Kami when nothing fits.
+- **The side panel** shows documents and apps from the chat in tabs, and "At work": what
+  waits, active tasks, what just finished and what comes next. While it shows what waits, the
+  bell and the line above the message box do not say it again. A selected passage goes along
+  with a message as its first lines (`chat/about.ts`), so Kami reads it as the owner does.
+- **The day** stands in the main chat until the owner has written there that day: what
+  waits, the rest of today and what to go on with. It is no message, and nothing in it is
+  made by a model.
+- **One line of work** above an answer says what Kami looked at. The steps are behind it.
+- **The quick window** of the desktop app is its own small page (`/quick`) in a panel over
+  other apps. It shows only what is said since it was opened, and marks nothing older as
+  read. `desktop/electron/front-window.cjs` tells it the name of the app in front, on macOS
+  only, and the title of its window only if Kami may already use this computer.
 
 ## One example
 

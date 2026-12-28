@@ -16,6 +16,12 @@ Research, reports, plans and other long texts become documents in Kami. The chat
 - The speech bubble starts a chat about it.
 - **Google Drive** and **OneDrive** appear here once you [connect them](../connections.md). Their files open at Google or Microsoft.
 
+## Ask for a change to one passage
+
+On a large screen, a document from a chat opens [beside it](large-screen.md#the-work-beside-the-chat). Select a passage, press **Ask Kami** and say what should be different: "Make this shorter." Kami knows which passage you mean. What it changed is marked until you press **Keep** or **Undo**.
+
+![A document beside the chat, with a selected passage](images/passage.png)
+
 ## Pictures
 
 Kami can make and change pictures. For this it needs one of two things:

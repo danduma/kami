@@ -3,7 +3,7 @@ title: What Kami did and may do
 description: Everything Kami finished, changed or sent for you, what comes next, and what it is allowed to do.
 ---
 
-**Press Kami's picture.** It is at the top left in the browser and on the desktop, and above every chat on the phone. In a narrow browser window it is in the menu behind your initial. You see what Kami is doing, what it did and what it may do.
+**Press Kami's name** above the main chat, or on the phone its picture above any chat. It is also in the menu behind your initial. You see what Kami is doing, what it did and what it may do.
 
 ![What Kami did today, beside a chat](images/what-kami-did.png)
 

@@ -20,15 +20,15 @@ Kami is an assistant that lives on your own computer. You talk to it as you woul
 
 ## Five places
 
-- **[Chats](chats.md)** is where you talk to Kami. [Topics](topics.md) keep the parts of your life apart.
+- **[Chats](chats.md)** is where you talk to Kami. On a large screen, the main chat begins with [your day](today.md#your-day). [Topics](topics.md) keep the parts of your life apart.
 - **[Today](today.md)** has ideas for you and a feed about what you care about.
 - **[Plans](plans.md)** holds your goals and everything that runs on a schedule.
 - **[Documents](documents.md)** has every file Kami made for you.
 - **[Apps](apps.md)** has the apps it built for you.
 
-[What Kami did and may do](what-kami-did.md) is behind its picture.
+[What Kami did and may do](what-kami-did.md) is behind its name in the main chat, and on the phone behind its picture.
 
-They look the same in the browser, on the desktop and on the phone. Everything else is in [Settings](settings.md).
+They have the same content in the browser, on the desktop and on the phone. [On a large screen](large-screen.md), work opens beside the chat. Everything else is in [Settings](settings.md).
 
 ## Where to start
 

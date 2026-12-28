@@ -79,7 +79,7 @@ const topics = [topic('development', 'Development', development), topic('persona
 const sessions = [[hotels, 'Hotels near the river', 'travel'], [trains, 'Night trains', 'travel'], [gift, 'A gift for Tom'], [draftChat, 'Message to Anna'], [postChat, 'Bread class'], [habitsChat, 'Habits today'], [agentChat, 'Flour suppliers'], [budgetChat, 'Trip budget', 'travel', uuid(21)], [ruleChat, 'Accounting'], [mailChat, 'Plumber']]
   .map(([sessionId, title, topic, app], i) => ({ sessionId, title, createdAt: iso(now - i * 3_600_000), ...(topic && { topic }), ...(app && { app }) }))
 const app = (n, title, type, more) => ({ id: uuid(n), title, type, projectPath: 'apps/' + n, published: true, pinned: false, updatedAt: iso(now - n * 3_600_000), build: 'b1', undo: 'b0', ...more })
-const apps = [app(21, 'Trip budget', 'travel', { pinned: true, topic: 'travel', tile: '€420 left' }), app(22, 'Habits', 'health', { pinned: true, tile: '3 due today' }), app(23, 'Oven schedule', 'work', { topic: 'work' }), app(24, 'Household spending', 'finance'), app(25, 'Reading list', 'reading'), app(26, 'Chess with Dad', 'game'), app(26, 'Posts', 'other', { id: postsApp, presentation: { name: 'Posts', shows: ['post'], widget: { height: 380 } } })]
+const apps = [app(21, 'Trip budget', 'travel', { pinned: true, topic: 'travel', tile: '€420 left' }), app(22, 'Habits', 'health', { pinned: true, tile: '3 due today' }), app(23, 'Oven schedule', 'work', { topic: 'work' }), app(24, 'Household spending', 'finance'), app(25, 'Reading list', 'reading'), app(28, 'Chess with Dad', 'game'), app(26, 'Posts', 'other', { id: postsApp, presentation: { name: 'Posts', shows: ['post'], widget: { height: 380 } } })]
 const events = [{ id: 'e1', title: 'Call with the florist', starts: '2026-12-28T10:30:00Z', ends: '2026-12-28T11:00:00Z' }, { id: 'e2', title: 'Flour delivery', starts: '2026-12-28T12:00:00Z', ends: '2026-12-28T12:30:00Z' }, { id: 'e3', title: 'Dinner at Tom’s', starts: '2026-12-28T19:30:00Z', ends: '2026-12-28T22:00:00Z' }]
 const goal = (id, title, more) => ({ id, title, category: 'other', done: false, createdAt: now, updatedAt: now, ...more })
 const board = {
@@ -227,18 +227,34 @@ const server = http.createServer(async (request, response) => {
 })
 
 // ---------- the pictures: where to go, and what to do there first. Each is taken twice: NAME.png, and NAME-phone.png,
-// which the website shows on small screens. `phone: true` means only on a phone.
+// which the website shows on small screens. `phone: true` means only on a phone, and `wide: true` only on a large screen.
 const button = (page, name) => page.getByRole('button', { name, exact: typeof name === 'string' }).first()
-const openChats = page => page.locator('.rail-links > button').first().click()
 const openKami = async (page, small) => {
-  if (small) { await button(page, 'Account actions').click(); await page.getByRole('button', { name: 'Kami: what it did and may do' }).last().click() } else await page.locator('.rail-brand').click()
+  await button(page, 'Account actions').click(); await page.getByRole('button', { name: 'Kami: what it did and may do' }).last().click()
   await page.getByText('Morning briefing').first().waitFor()
   await page.mouse.move(0, 0) // No row looks pressed.
 }
+/** The day begins in the main chat when the owner has not written there since yesterday. */
+const yesterday = page => page.route('**/v1/sessions/*/transcript*', async route => { const answer = await route.fetch(), body = await answer.json(); for (const event of body.events) event.time -= day; await route.fulfill({ json: body }) })
+const panelOpen = { 'kami.web-panel-open': 'true' }
+/** The desktop app around the page of its quick window, called over a browser. */
+const quickShell = () => {
+  let tell; const done = async () => {}
+  localStorage.setItem('kami.desktop-account', JSON.stringify({ userId: 'maya', appAccess: 'x' }))
+  window.desktop = { platform: 'darwin', oauth: {}, setLanguage: done, setServer: done, notify: done, configuration: async () => ({ controller: location.origin, version: '1', identity: { type: 'desktop', model: 'Mac' }, language: 'en' }), onCommand: listener => { tell = listener; return () => {} },
+    quick: { keys: done, choose: done, hide: done, open: done, fit: async value => { if (value.starts) tell({ type: 'quick', call: 1, app: 'Safari', title: 'Night trains to Lisbon' }) } } }
+}
+const passage = async page => {
+  await page.locator('.composer').waitFor(); await page.locator('.sidebar-search').click(); await page.locator('.palette input').fill('lisbon plan'); await page.locator('.palette-row', { hasText: 'Lisbon plan' }).first().click()
+  await page.locator('.side-panel .editor-text li p').nth(2).click({ clickCount: 3 }); await page.locator('.editor-ask').click(); await page.keyboard.type('Is there a quieter way up?')
+}
 const shots = {
-  chat: { at: '/chat/' + main, before: (page, small) => small || openChats(page) },
+  day: { at: '/chat/' + main, wide: true, prepare: yesterday, before: page => page.locator('.day-start').waitFor() },
+  'at-work': { at: '/chat/' + main, wide: true, store: panelOpen }, passage: { at: '/chat/' + main, wide: true, before: passage },
+  quick: { at: '/quick', wide: true, size: { width: 680, height: 118 }, shell: true, before: async page => { await page.locator('textarea').fill('What does it cost?') } },
+  chat: { at: '/chat/' + main },
   topic: { at: '/chat/' + travel, before: page => button(page, /Topic: Travel/).click() },
-  draft: { at: '/chat/' + draftChat }, post: { at: '/chat/' + postChat, before: page => page.locator('.post-previews:not(.post-previews-waiting)').waitFor() }, 'app-in-chat': { at: '/chat/' + habitsChat, before: page => page.locator('.app-widget iframe').contentFrame().getByText('2 of 5').waitFor() }, rule: { at: '/chat/' + ruleChat }, lesson: { at: '/chat/' + mailChat, learn: true, before: page => page.locator('[data-request=lesson-1]').evaluate(card => card.scrollIntoView()) }, agents: { at: '/chat/' + agentChat, before: page => page.locator('.agent-line-main').first().click() },
+  draft: { at: '/chat/' + draftChat }, post: { at: '/chat/' + postChat, size: { width: 1200, height: 960 }, before: page => page.locator('.post-previews:not(.post-previews-waiting)').waitFor() }, 'app-in-chat': { at: '/chat/' + habitsChat, before: page => page.locator('.app-widget iframe').contentFrame().getByText('2 of 5').waitFor() }, rule: { at: '/chat/' + ruleChat }, lesson: { at: '/chat/' + mailChat, learn: true, before: page => page.locator('[data-request=lesson-1]').evaluate(card => card.scrollIntoView()) }, agents: { at: '/chat/' + agentChat, before: page => page.locator('.agent-line-main').first().click() },
   bell: { at: '/chat/' + main, before: page => button(page, /Waiting for you/).click() },
   today: { at: '/feed' }, plans: { at: '/goals' }, tasks: { at: '/tasks' }, documents: { at: '/documents' }, apps: { at: '/apps' },
   memory: { at: '/memory', before: page => button(page, /Lisbon trip/).click() },
@@ -256,21 +272,22 @@ const shots = {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   const origin = 'http://127.0.0.1:' + server.address().port
   if (process.env.MANUAL_SERVE) return console.log(origin) // Only the invented account, to look around in.
-  const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) }), problems = []
+  const browser = await chromium.launch({ headless: true, args: ['--disable-features=IsolateSandboxedIframes'], /* An app in a process of its own is drawn at half its size. */ ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) }), problems = []
   try {
     // One after the other, because a newcomer sees another start page.
-    const all = Object.entries(shots).flatMap(([name, shot]) => shot.phone ? [[name, shot]] : [[name, shot], [name + '-phone', { ...shot, phone: true }]])
-    for (const [name, { at, before, phone, fresh, learn }] of all) {
+    const all = Object.entries(shots).flatMap(([name, shot]) => shot.phone || shot.wide ? [[name, shot]] : [[name, shot], [name + '-phone', { ...shot, phone: true }]])
+    for (const [name, { at, before, phone, fresh, learn, prepare, store = {}, size, shell }] of all) {
       if (only && only !== name) continue
       introduced = !fresh; learning = !!learn
-      const context = await browser.newContext({ locale: 'en-GB', timezoneId: 'Europe/London', viewport: phone ? { width: 390, height: 780 } : { width: 1200, height: 760 }, deviceScaleFactor: 2, hasTouch: !!phone, reducedMotion: 'reduce' })
-      await context.addInitScript(() => { if (window === top) localStorage.setItem('kami.web-account', JSON.stringify({ userId: 'maya', appAccess: 'x' })) })
+      const context = await browser.newContext({ locale: 'en-GB', timezoneId: 'Europe/London', viewport: phone ? { width: 390, height: 780 } : size ?? { width: 1200, height: 760 }, deviceScaleFactor: 2, hasTouch: !!phone, reducedMotion: 'reduce' })
+      await context.addInitScript(store => { if (window === top) { localStorage.setItem('kami.web-account', JSON.stringify({ userId: 'maya', appAccess: 'x' })); for (const key in store) localStorage.setItem(key, store[key]) } }, store)
+      if (shell) await context.addInitScript(quickShell)
       await context.route(url => url.origin !== origin, route => route.abort())
       const page = await context.newPage(); page.setDefaultTimeout(6000)
       await page.clock.setFixedTime(now)
       page.on('pageerror', error => problems.push(name + ': ' + error.message))
       try {
-        await page.goto(origin + at); await page.waitForTimeout(700)
+        await prepare?.(page); await page.goto(origin + at); await page.waitForTimeout(700)
         await before?.(page, phone); await page.waitForTimeout(450)
         await page.screenshot({ path: path.join(out, name + '.png') })
       } catch (error) { problems.push(name + ': ' + error.message.split('\n')[0]); await page.screenshot({ path: path.join(out, name + '.png') }).catch(() => {}) }
