@@ -7,8 +7,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"kami/internal/cliagents/driver"
 )
@@ -120,5 +122,64 @@ func TestOverviewNamesTheVersionToGoBackTo(t *testing.T) {
 	}
 	if got := codex(); got.Version != "1.0.0" || got.Previous != "" {
 		t.Fatalf("%+v", got)
+	}
+}
+
+// inFront runs the program in front of agent-browser with a stand-in that prints its
+// variables, as in a shell of Kami.
+func inFront(t *testing.T, directory string, environment []string, arguments ...string) (string, error) {
+	t.Helper()
+	folders, tools := Folders{t.TempDir()}, t.TempDir()
+	must(t, folders.WriteWrappers())
+	must(t, os.WriteFile(filepath.Join(tools, "agent-browser"), []byte("#!/bin/sh\necho \"profile=${AGENT_BROWSER_PROFILE#$AGENT_BROWSER_SOCKET_DIR/} args=$AGENT_BROWSER_ARGS $*\"\n"), 0o700))
+	command := exec.Command(filepath.Join(folders.Front(), "agent-browser"), arguments...)
+	command.Env = append([]string{"PATH=" + folders.Front() + ":" + tools + ":/usr/bin:/bin", "AGENT_BROWSER_SOCKET_DIR=" + directory}, environment...)
+	out, err := command.CombinedOutput()
+	return strings.TrimSpace(string(out)), err
+}
+
+func TestBrowserWrapperKeepsSignIns(t *testing.T) {
+	directory, shell := t.TempDir(), []string{"AGENT_BROWSER_ARGS=--window-size=500,1000"}
+	const lasting = " args=--window-size=500,1000,--restore-last-session "
+	expect := func(want string, environment []string, arguments ...string) {
+		t.Helper()
+		if got, err := inFront(t, directory, environment, arguments...); err != nil || got != want+strings.Join(arguments, " ") {
+			t.Fatalf("%q %v, want %q", got, err, want)
+		}
+	}
+	expect("profile=profiles/default"+lasting, shell, "open", "a.example")
+	expect("profile=profiles/shop"+lasting, shell, "--session", "shop", "open", "a.example")
+	expect("profile=profiles/shop"+lasting, shell, "--session=shop", "open", "a.example")
+	expect("profile=profiles/task-1"+lasting, append(shell, "AGENT_BROWSER_SESSION=task-1"), "open", "a.example")
+	expect("profile= args= ", nil, "--session", "shop", "tab", "t1") // the plugin's own call
+
+	// A browser that was started with its own settings keeps them as long as it runs.
+	own := "profile= args=--window-size=500,1000 "
+	expect(own, shell, "--session", "walled", "--allowed-domains", "a.example", "open", "a.example")
+	must(t, os.WriteFile(filepath.Join(directory, "walled.pid"), []byte(strconv.Itoa(os.Getpid())), 0o600))
+	expect(own, shell, "--session", "walled", "snapshot")
+	must(t, os.WriteFile(filepath.Join(directory, "walled.pid"), []byte("99999999"), 0o600))
+	expect("profile=profiles/walled"+lasting, shell, "--session", "walled", "open", "a.example")
+}
+
+func TestBrowserWrapperWaitsForTheOwner(t *testing.T) {
+	directory, shell := t.TempDir(), []string{"AGENT_BROWSER_ARGS=--window-size=500,1000"}
+	held := filepath.Join(directory, "shop.held")
+	must(t, os.WriteFile(held, []byte("one"), 0o600))
+	if out, err := inFront(t, directory, shell, "--session", "shop", "click", "@e1"); err == nil || !strings.HasPrefix(out, "The owner is using this browser now.") {
+		t.Fatalf("%q %v", out, err)
+	}
+	for _, free := range []struct {
+		environment []string
+		arguments   []string
+	}{{shell, []string{"open", "a.example"}}, {nil, []string{"--session", "shop", "stream", "status"}}} {
+		if out, err := inFront(t, directory, free.environment, free.arguments...); err != nil || !strings.HasPrefix(out, "profile=") {
+			t.Fatalf("%v: %q %v", free, out, err)
+		}
+	}
+	old := time.Now().Add(-11 * time.Minute)
+	must(t, os.Chtimes(held, old, old))
+	if out, err := inFront(t, directory, shell, "--session", "shop", "click", "@e1"); err != nil {
+		t.Fatalf("an old file still holds it: %q %v", out, err)
 	}
 }

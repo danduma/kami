@@ -3,6 +3,7 @@ package cliagents
 import (
 	"context"
 	"crypto/rand"
+	_ "embed"
 	"errors"
 	"fmt"
 	"os"
@@ -49,13 +50,23 @@ func (a *Accounts) Shell(ctx context.Context, session Session, folder string, st
 // CLI on the first account that can work.
 func (f Folders) Wrappers() string { return f.private("bin") }
 
-// WriteWrappers makes the programs in Wrappers.
+// Front is the folder at the start of the owner's PATH. The one of the other wrappers comes
+// after the programs that the owner installed, such as agent-browser.
+func (f Folders) Front() string { return f.private("front") }
+
+//go:embed agent-browser.sh
+var browserWrapper string
+
+// WriteWrappers makes the programs in Wrappers and Front.
 func (f Folders) WriteWrappers() error {
-	if err := durablefs.EnsureDirectory(f.Wrappers()); err != nil {
+	if err := errors.Join(durablefs.EnsureDirectory(f.Wrappers()), durablefs.EnsureDirectory(f.Front())); err != nil {
 		return err
 	}
+	scripts := map[string]string{filepath.Join(f.Front(), "agent-browser"): browserWrapper}
 	for _, spec := range specs {
-		path, script := filepath.Join(f.Wrappers(), string(spec.ID)), "#!/bin/sh\nexec kami agents shell --default "+string(spec.ID)+" -- \"$@\"\n"
+		scripts[filepath.Join(f.Wrappers(), string(spec.ID))] = "#!/bin/sh\nexec kami agents shell --default " + string(spec.ID) + " -- \"$@\"\n"
+	}
+	for path, script := range scripts {
 		if data, err := os.ReadFile(path); err == nil && string(data) == script {
 			continue
 		}

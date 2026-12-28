@@ -29,7 +29,7 @@ type privateData struct{ folder string }
 // permission mode lets them.
 var (
 	privateEditable = []string{"skills", "AGENTS.md"}
-	privateReadable = []string{"attachments", "plugins/profile/node_modules", "agents/bin", "agents/installs"}
+	privateReadable = []string{"attachments", "plugins/profile/node_modules", "agents/bin", "agents/front", "agents/installs"}
 )
 
 const privateSocket = "agents/socket" // of Kami's tools, which know each session

@@ -74,7 +74,10 @@ type Options struct {
 	Began func(enginebridge.SessionRef)
 	// Relayed hears whether an agent got the message of another: delivered or
 	// delivery_failed. It must not call the engine. May be nil.
-	Relayed                 func(Peer, string)
+	Relayed func(Peer, string)
+	// Held tells whether the owner uses the browser of a session now, which ends with its
+	// process. May be nil.
+	Held                    func(enginebridge.SessionRef) bool
 	TurnLimit, ProcessLimit int
 }
 
@@ -384,6 +387,32 @@ func (e *Engine) deleteWhere(ctx context.Context, match func(*session) bool) err
 	return nil
 }
 
+// victim is the idle process that has to go first: that of a quiet conversation, then one
+// with an old background command, and last one whose browser the owner uses. Of the same
+// kind it is the oldest. It is empty if all are busy.
+func (e *Engine) victim() string {
+	rank := func(p *process) int {
+		switch {
+		case e.Held != nil && e.Held(p.owner.ref):
+			return 2
+		case p.background > 0:
+			return 1
+		}
+		return 0
+	}
+	var victim string
+	var least int
+	for key, p := range e.pool {
+		if !p.idle || p.conn == nil {
+			continue
+		}
+		if at := rank(p); victim == "" || at < least || at == least && p.at.Before(e.pool[victim].at) {
+			victim, least = key, at
+		}
+	}
+	return victim
+}
+
 // reserve makes room for a process, and waits until an idle one has gone if there is none.
 func (e *Engine) reserve(ctx context.Context, s *session) error {
 	id := s.ref.Handle
@@ -393,22 +422,8 @@ func (e *Engine) reserve(ctx context.Context, s *session) error {
 		return nil
 	}
 	var victim string
-	var oldest time.Time
 	if len(e.pool) >= e.ProcessLimit {
-		// First close an idle conversation; only then an old background command.
-		for _, background := range []bool{false, true} {
-			for key, p := range e.pool {
-				if !p.idle || (p.background > 0) != background || p.conn == nil {
-					continue
-				}
-				if victim == "" || p.at.Before(oldest) {
-					victim, oldest = key, p.at
-				}
-			}
-			if victim != "" {
-				break
-			}
-		}
+		victim = e.victim()
 		if victim == "" {
 			e.poolMu.Unlock()
 			return enginebridge.NewError(driver.Unavailable, "all CLI process slots are busy")

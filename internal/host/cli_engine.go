@@ -21,6 +21,7 @@ import (
 	"kami/internal/cliagents/driver"
 	"kami/internal/cliagents/tasks"
 	"kami/internal/engineadapters/cliagent"
+	"kami/internal/executor"
 	"kami/internal/hostruntime"
 	"kami/internal/inputattachments"
 	"kami/internal/proactive"
@@ -158,7 +159,7 @@ const maxOutcome = 32 << 10
 // chat's own files, and questions and outcomes go back to it.
 func taskChat(native *hostruntime.NativeHost, store inputattachments.Store) cliagent.Options {
 	deliver := deliverTaskNews(native, nil)
-	return cliagent.Options{Resource: store.Open, Notify: func(ctx context.Context, n cliagent.Notice) error {
+	return cliagent.Options{Held: func(s enginebridge.SessionRef) bool { return executor.TaskBrowserHeld(s.Handle) }, Resource: store.Open, Notify: func(ctx context.Context, n cliagent.Notice) error {
 		return deliver(ctx, tasks.Task{ID: n.Session.Handle}, n)
 	}}
 }

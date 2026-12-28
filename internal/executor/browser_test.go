@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Two processes can start the same Session, and a Host can be killed while it
@@ -103,5 +104,58 @@ func TestTheBrowserOfATaskBelongsToItsChat(t *testing.T) {
 	}
 	if _, err := os.Stat(first); !os.IsNotExist(err) {
 		t.Fatal("the folder is still there")
+	}
+}
+
+func TestADeletedChatTakesItsBrowserWithIt(t *testing.T) {
+	root, tools, chat, other := t.TempDir(), t.TempDir(), uuid.NewString(), uuid.NewString()
+	told := filepath.Join(tools, "told")
+	if err := os.WriteFile(filepath.Join(tools, "agent-browser"), []byte("#!/bin/sh\necho \"$AGENT_BROWSER_SOCKET_DIR $*\" >> "+told+"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := []string{"PATH=" + tools + ":/usr/bin:/bin"}
+	for _, id := range []string{chat, other} {
+		if _, err := browserEnvironment(root, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	directory := browserPath(root, chat)
+	if err := os.WriteFile(filepath.Join(directory, "default.pid"), []byte("1"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // A deletion can be repeated.
+		if err := removeChatBrowser(t.Context(), root, chat, path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(directory); !os.IsNotExist(err) {
+		t.Fatal("the folder is still there")
+	}
+	if err := removeChatBrowser(t.Context(), root, other, path); err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := os.ReadFile(told); err != nil || string(raw) != directory+" close --all\n" {
+		t.Fatalf("closed %q, %v", raw, err)
+	}
+}
+
+func TestABrowserIsHeldForTenMinutes(t *testing.T) {
+	directory := t.TempDir()
+	if browserHeld(directory) {
+		t.Fatal("held without a file")
+	}
+	file := filepath.Join(directory, "task-1.held")
+	if err := os.WriteFile(file, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if !browserHeld(directory) {
+		t.Fatal("not held")
+	}
+	old := time.Now().Add(-holdTime)
+	if err := os.Chtimes(file, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if browserHeld(directory) {
+		t.Fatal("held for ever")
 	}
 }

@@ -191,8 +191,8 @@ func testRestrictedHomeSharesNothingWithTheOwners(t *testing.T, image string) {
 		}
 	}
 	own := shell(t, homes.environment(true), "echo $PATH")
-	want := []string{filepath.Join(homes.owner.python, "bin"), filepath.Join(root, "home", ".local", "bin"), filepath.Join(root, ".dsh", "agents", "bin")}
-	if got := filepath.SplitList(own)[:3]; !slices.Equal(got, want) {
+	want := []string{filepath.Join(root, ".dsh", "agents", "front"), filepath.Join(homes.owner.python, "bin"), filepath.Join(root, "home", ".local", "bin"), filepath.Join(root, ".dsh", "agents", "bin")}
+	if got := filepath.SplitList(own)[:4]; !slices.Equal(got, want) {
 		t.Fatalf("PATH starts with %q, want %q", got, want)
 	}
 }

@@ -20,6 +20,7 @@ import (
 
 	"kami/harness/agent"
 	"kami/harness/clock"
+	"kami/internal/cliagents"
 	"kami/internal/durablefs"
 	"kami/internal/executor"
 	"kami/internal/sessionmeta"
@@ -91,23 +92,23 @@ func openPersistentHomes(ctx context.Context, root, image string) *persistentHom
 		imagePath:  path, status: map[string]restoreStatus{},
 	}
 	h.imageEnvironment = toolEnvironment([]string{"HOME=/root", "PATH=" + path})
-	open := func(home *hostHome, after []string) {
+	open := func(home *hostHome, first, after []string) {
 		if err := home.folder(filepath.Join(home.directory, ".local", "bin")); err != nil {
 			home.problem("Programs you install now may be lost, because their folder could not be prepared: " + err.Error())
 		}
-		var first []string
 		if err := home.openPython(ctx, path); err != nil {
 			home.problem("Python packages you install now are lost at the next update of Kami, because their folder could not be prepared: " + err.Error())
 		} else {
-			first = []string{filepath.Join(home.python, "bin")}
+			first = append(first, filepath.Join(home.python, "bin"))
 		}
 		home.environment = executor.HomeEnvironment(home.directory, first, after, path, nodePath)
 	}
 	var wait sync.WaitGroup
-	// The wrappers in this folder use the owner's accounts, so a restricted
-	// session does not get it.
-	wait.Go(func() { open(&h.owner, []string{filepath.Join(root, ".dsh", "agents", "bin")}) })
-	wait.Go(func() { open(&h.restricted, nil) })
+	// The wrappers in these folders use the owner's accounts and sign-ins, so a
+	// restricted session does not get them.
+	agents := cliagents.Folders{Root: root}
+	wait.Go(func() { open(&h.owner, []string{agents.Front()}, []string{agents.Wrappers()}) })
+	wait.Go(func() { open(&h.restricted, nil, nil) })
 	wait.Wait()
 	if err := h.owner.openPackageList(); err != nil {
 		h.owner.problem("Debian packages you install now are lost at the next update of Kami, because their list could not be prepared: " + err.Error())

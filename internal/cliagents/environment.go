@@ -169,7 +169,7 @@ func (e Environments) Open(s Session) (driver.Environment, error) {
 		if err := e.Folders.WriteWrappers(); err != nil {
 			return none, fmt.Errorf("prepare the programs of the agents: %w", err)
 		}
-		readable = append(readable, e.Folders.Wrappers())
+		readable = append(readable, e.Folders.Wrappers(), e.Folders.Front())
 		if err := kamiskill.Install(e.Folders.Skills()); err != nil {
 			return none, fmt.Errorf("prepare the Kami skill: %w", err)
 		}

@@ -434,7 +434,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	chatDeleted := native.SessionDeleted
 	native.SessionDeleted = func(id string) error {
 		shells.deleted(id)
-		return errors.Join(chatDeleted(id), cliAgents.Load().chatDeleted(id), conversations.chatDeleted(id), conversations.questions.Withdraw(id, true), reads.deleted(id), connectorService.ForgetPosts(id))
+		return errors.Join(executor.RemoveChatBrowser(context.Background(), id, homes.owner.environment), chatDeleted(id), cliAgents.Load().chatDeleted(id), conversations.chatDeleted(id), conversations.questions.Withdraw(id, true), reads.deleted(id), connectorService.ForgetPosts(id))
 	}
 	var titles journalCache[string]
 	var topicService *topics.Service
@@ -1095,9 +1095,14 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		}
 		return native.ReadTitle(id), true
 	}
-	sitesWatched := make(chan struct{})
-	go func() { defer close(sitesWatched); did.watch(runCtx, pluginStreams) }()
-	defer func() { cancel(); <-sitesWatched }()
+	var browsersWatched sync.WaitGroup
+	browsersWatched.Go(func() { did.watch(runCtx, pluginStreams) })
+	browsersWatched.Go(func() {
+		givenBack(runCtx, pluginStreams, func(ctx context.Context, chat, id, text string) error {
+			return native.DeliverTaskOutcome(ctx, chat, "owner", id, text, false)
+		})
+	})
+	defer func() { cancel(); browsersWatched.Wait() }()
 	recovery := conversations.recovery
 	if openedAgents != nil {
 		recovery.status = openedAgents.Manager.Accounts.Status

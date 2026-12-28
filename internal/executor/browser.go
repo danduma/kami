@@ -1,13 +1,18 @@
 package executor
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
+	"time"
 )
 
 const defaultBrowserRoot = "/tmp/agent-browser"
@@ -41,6 +46,52 @@ func TaskBrowser(chat, task string) (directory string, environment []string, err
 // RemoveTaskBrowser deletes the folder after the task's processes were stopped.
 func RemoveTaskBrowser(task string) error {
 	return os.RemoveAll(browserPath(defaultBrowserRoot, taskBrowserKey(task)))
+}
+
+// RemoveChatBrowser closes the browsers of a chat, so that Chrome does not write into the
+// folder again, and deletes it with the sign-ins that it keeps. It is for a chat that was
+// deleted. environment has the PATH with agent-browser, which may be missing.
+func RemoveChatBrowser(ctx context.Context, chat string, environment []string) error {
+	return removeChatBrowser(ctx, defaultBrowserRoot, chat, environment)
+}
+
+func removeChatBrowser(ctx context.Context, root, chat string, environment []string) error {
+	directory := browserPath(root, chat)
+	if _, err := os.Stat(directory); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if running, _ := filepath.Glob(filepath.Join(directory, "*.pid")); len(running) > 0 {
+		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		// env looks for the program in the PATH that it is given.
+		command := exec.CommandContext(ctx, "/usr/bin/env", "agent-browser", "close", "--all")
+		command.Env = append(append(shellEnvironment(), environment...), "AGENT_BROWSER_SOCKET_DIR="+directory)
+		command.WaitDelay = time.Second
+		if out, err := command.CombinedOutput(); err != nil {
+			slog.Warn("close the browsers of a deleted chat", "error", err, "output", string(out))
+		}
+	}
+	return os.RemoveAll(directory)
+}
+
+// The browser plugin writes such a file while the owner uses a browser, and touches it as
+// long as they are there.
+const (
+	heldFiles = "*.held"
+	holdTime  = 10 * time.Minute
+)
+
+// TaskBrowserHeld tells whether the owner uses a browser of the task now.
+func TaskBrowserHeld(task string) bool {
+	return browserHeld(browserPath(defaultBrowserRoot, taskBrowserKey(task)))
+}
+
+func browserHeld(directory string) bool {
+	files, _ := filepath.Glob(filepath.Join(directory, heldFiles))
+	return slices.ContainsFunc(files, func(file string) bool {
+		info, err := os.Stat(file)
+		return err == nil && time.Since(info.ModTime()) < holdTime
+	})
 }
 
 func taskBrowserKey(task string) string { return "task/" + task }

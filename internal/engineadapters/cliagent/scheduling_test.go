@@ -13,6 +13,7 @@ import (
 
 	"kami/enginebridge"
 	"kami/harness/clock"
+	"kami/internal/cliagents"
 	"kami/internal/cliagents/driver"
 )
 
@@ -336,5 +337,23 @@ func TestHelperResultContinuesWaitingOrchestratorBeforePublishing(t *testing.T) 
 	}
 	if r.State.Execution != "completed" || r.Output.ID != "after-helper" || r.Output.Content[0].Text != "Checked the helper's work." {
 		t.Fatal(r)
+	}
+}
+
+func TestTheSessionWhoseBrowserTheOwnerUsesGoesLast(t *testing.T) {
+	now, held := time.Now(), "held"
+	e := &Engine{Options: Options{Held: func(s enginebridge.SessionRef) bool { return s.Handle == held }}, pool: map[string]*process{}}
+	for at, name := range []string{"busy", held, "background", "old", "new"} {
+		p := &process{owner: &session{ref: enginebridge.SessionRef{Handle: name}}, conn: &cliagents.Connection{}, idle: name != "busy", at: now.Add(time.Duration(at) * time.Minute)}
+		if name == "background" {
+			p.background = 1
+		}
+		e.pool[name] = p
+	}
+	for _, want := range []string{"old", "new", "background", held, ""} {
+		if got := e.victim(); got != want {
+			t.Fatalf("%q has to go, want %q", got, want)
+		}
+		delete(e.pool, want)
 	}
 }
