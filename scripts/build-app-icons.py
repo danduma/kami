@@ -17,23 +17,24 @@ SIZE = 1024
 
 
 def adaptive_layer(symbol):
-    """Keep every visible pixel within Android's central 66/108 safe circle."""
-    alpha = symbol.getchannel('A')
-    center = symbol.width / 2
-    radius = 0
-    # Measure the contour rather than shrinking the diagonal mark's bounding
-    # square unnecessarily. Ignore nearly transparent antialiasing fringes.
-    mask = alpha.point(lambda a: 255 if a > 1 else 0)
+    """Fit the drawing in the circle that launchers show, as looks.mjs does for every other look."""
+    mask = symbol.getchannel('A').point(lambda a: 255 if a > 1 else 0)
+    edge = []
     for y in range(symbol.height):
         bounds = mask.crop((0, y, symbol.width, y + 1)).getbbox()
         if bounds:
-            radius = max(radius, *(math.hypot(x - center, y - center)
-                                  for x in (bounds[0], bounds[2])))
-    target_radius = SIZE * 33 / 108 * .98
-    side = round(symbol.width * target_radius / radius)
+            edge += [(bounds[0], y), (bounds[2], y)]
+    # The smallest circle around the drawing, by steps towards its farthest point.
+    x, y = edge[0]
+    for step in range(1, 1001):
+        far = max(edge, key=lambda point: math.dist(point, (x, y)))
+        radius = math.dist(far, (x, y))
+        x, y = x + (far[0] - x) / (step + 1), y + (far[1] - y) / (step + 1)
+    scale = SIZE * 33 / 108 / radius
     layer = Image.new('RGBA', (SIZE, SIZE))
-    scaled = symbol.resize((side, side), Image.Resampling.LANCZOS)
-    layer.alpha_composite(scaled, ((SIZE - side) // 2,) * 2)
+    side = round(symbol.width * scale)
+    layer.paste(symbol.resize((side, side), Image.Resampling.LANCZOS),
+                (round(SIZE / 2 - x * scale), round(SIZE / 2 - y * scale)))
     return layer
 
 
