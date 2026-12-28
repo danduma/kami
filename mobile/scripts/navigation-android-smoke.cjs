@@ -94,7 +94,8 @@ async function run() {
     swipe(.4, .55, .4, .7); assert.ok(!await listShown(), 'scrolling the chat opens nothing')
     checks.push('A swipe to the right anywhere on the chat opens the list')
 
-    swipe(.4, .4, .7, .3); await wait(600) // Back to the end, since the pinned apps fold away further up.
+    // Back to the end, since the pinned apps fold away further up. The swipe begins above the reply that one before has started.
+    for (let left = 6; left && !named(nodes(), /^Family Dashboard/).length; left--) { swipe(.4, .4, .6, .25); await wait(600) }
     // The pinned apps are wider than the phone, so the row keeps its swipes.
     const pinned = async () => (named(nodes(), /^(Family Dashboard|Chess Training|Jolly Mall|Scotland Trip Planner)/).map(n => n['content-desc'] + rect(n)[0])).join()
     const [, top, , bottom] = rect(await find(/^Family Dashboard/)), row = (top + bottom) / 2 / down, before = await pinned()
@@ -129,7 +130,12 @@ async function run() {
     shot('settings-end'); await press(await scrollTo('Devices')); await find('Back'); await find('This device').catch(() => {}); shot('devices')
     await back(); await find(/^(Assistant|General)$/); checks.push('Settings has five groups, and Back returns from a page inside it')
     for (let left = 4; left; left--) { input('swipe', '500', '800', '500', '1500', '300'); await wait(200) }
-    await press(await scrollTo('Connectors')); await find('Search connectors'); shot('connectors'); await tap('Close'); await find(/^(Assistant|Accounts)$/)
+    await press(await scrollTo('Connectors')); await find('Search connectors'); shot('connectors')
+    await press(await scrollTo('More options: Ledger')); await tap('Publish…'); await find('Copyright Mia Berg', () => true, 2).then(() => { throw Error('A file is open at first') }, () => {})
+    await press(await scrollTo('I have looked at them and they may be public')); shot('publish')
+    await press(await scrollTo('LICENSE')); await find('Copyright Mia Berg'); await press(await scrollTo('Publish')); await find('Open on GitHub'); shot('published')
+    await tap('Close'); checks.push('A plugin of the owner is published after they looked at it')
+    await tap('Close'); await find(/^(Assistant|Accounts)$/)
     await back(); await find('Plans')
 
     const errors = adb('logcat', '-d', '-s', 'ReactNativeJS:E', 'AndroidRuntime:E')

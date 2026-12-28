@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"kami/harness/clock"
+	"kami/internal/accountplugins"
 	"kami/internal/approvals"
 	"kami/internal/authorization"
 	"kami/internal/credentials"
@@ -145,6 +146,8 @@ type Options struct {
 	MainChat func() string
 	// RemovePlugin takes a plugin away that did not come with Kami, after its accounts.
 	RemovePlugin func(id string) error
+	// Publication collects what goes out when the owner publishes a plugin of theirs.
+	Publication func(ctx context.Context, id, publisher string, private []accountplugins.Private) (accountplugins.Publication, error)
 	// Web replaces the public Internet in tests, for the previews of links.
 	Web http.RoundTripper
 }

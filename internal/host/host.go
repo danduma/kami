@@ -293,7 +293,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	connectorService, err := connectors.Open(runCtx, connectors.Options{
 		Path: filepath.Join(dshHome, "connectors", "connectors.sqlite"), Credentials: credentialStore, Authorization: commonAuthorization, MCP: mcpManager, Changed: capabilitiesChanged, Transport: sim.google(),
 		Approvals: desk.Service, CallTool: mcpManager.CallTool, Chat: chatConnections, Notify: connectorNotify(backgroundRef.Load), MainChat: func() string { return mainOrigin().Chat },
-		Removing: appStore.RemoveConnectionGrants, RemovePlugin: connectorPlugins.Remove,
+		Removing: appStore.RemoveConnectionGrants, RemovePlugin: connectorPlugins.Remove, Publication: connectorPlugins.Publication,
 		PostChanged: func(chat string) {
 			if err := native.DraftsChanged(chat); err != nil {
 				slog.Error("tell the chat about its posts", "session", chat, "error", err)

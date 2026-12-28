@@ -33,6 +33,14 @@ From then on Kami finds things there, and does what you asked for. Before it cha
 
 The plugin stands with your connectors as **Your own plugin**. Open it to see which servers get your key and what goes ahead without a question. If you want more from it, say so: "Our Odoo plugin should also show the stock." A new version that would send your key to another place, or ask you less often, waits for your approval. "Undo the last change to the Odoo plugin" brings the version before back.
 
+## Publish your plugin
+
+Others may need it too. Under **Settings → Accounts → Connectors**, press **…** beside your plugin and choose **Publish…**. Kami shows you every file that goes out. It also points out what looks private: keys, email addresses, servers in your own network, and names from your connected accounts. Look at those places, enter the name to publish under, and press **Publish**. Nothing goes out before that.
+
+The request then comes from your GitHub account, if Kami is connected with it and may make changes there. The token needs the scope `public_repo`. Without GitHub in Kami, press **Get the file** and attach it to the request page yourself.
+
+The files are public from then on, under the MIT licence unless the plugin brings its own. Each plugin is reviewed before it becomes part of the public plugins. When you publish again, the open request changes to the new version.
+
 ## Teach it something yourself
 
 Explain once how you want a thing done and ask Kami to make it a skill: "Remember how we make the monthly report, and do it like that from now on."

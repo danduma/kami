@@ -31,15 +31,25 @@ func acts(service accounts.Service) bool {
 	return service.Poster != nil || slices.ContainsFunc(service.Actions, func(a accounts.Action) bool { return !a.Reads })
 }
 
-func (s *Service) chatSetup(p chatPending, f *ChatFlow) error {
+// guide adds how to set up the owner's own application or key. Google has guided
+// steps of its own, and its desktop clients need no redirect address.
+func (f *ChatFlow) guide() {
 	service, _ := accounts.Find(f.Service)
-	f.Step, f.Fields = "credentials", service.Fields
-	if service.Plugin != nil {
-		f.Steps, f.Help, f.Trust, f.Acts = service.Steps, service.Help, service.Plugin.Trust, acts(service)
+	if f.Service != "google" {
+		f.Steps, f.Help = service.Steps, service.Help
 	}
 	if service.OAuth != nil {
 		f.Redirect = service.RedirectURI()
 	}
+}
+
+func (s *Service) chatSetup(p chatPending, f *ChatFlow) error {
+	service, _ := accounts.Find(f.Service)
+	f.Step, f.Fields = "credentials", service.Fields
+	if service.Plugin != nil {
+		f.Trust, f.Acts = service.Plugin.Trust, acts(service)
+	}
+	f.guide()
 	if f.Service != "google" {
 		return nil
 	}

@@ -2017,6 +2017,64 @@ paths:
       responses:
         '204': {description: Uninstalled}
         '404': {description: Not found}
+  /v1/connectors/plugins/{id}/publication:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Show all that goes out when the owner publishes their own plugin
+      operationId: readPluginPublication
+      parameters:
+      - {name: publisher, in: query, schema: {type: string}, description: The name to publish under}
+      responses:
+        '200':
+          description: The files of the installed version, and what in them looks private
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PluginPublication'}
+        '400': {description: The plugin cannot be published as it is}
+        '404': {description: The owner has no such installed plugin}
+    post:
+      summary: Ask for the plugin to be put into the reviewed catalogue, from the owner's GitHub account
+      operationId: publishPlugin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [publisher, digest]
+              properties:
+                publisher: {type: string}
+                digest: {type: string, description: The digest of the publication that the owner has seen}
+      responses:
+        '201':
+          description: The request on GitHub
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: {type: string, format: uri}
+        '400': {description: 'The plugin changed meanwhile, GitHub is not connected, or GitHub refused'}
+        '404': {description: The owner has no such installed plugin}
+  /v1/connectors/plugins/{id}/publication/file:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Download what goes out as a ZIP
+      operationId: downloadPluginPublication
+      parameters:
+      - {name: publisher, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: The files
+          content:
+            application/zip:
+              schema: {type: string, format: binary}
+        '404': {description: The owner has no such installed plugin}
   /v1/connectors/posts/{id}:
     parameters:
     - $ref: '#/components/parameters/AccountName'
@@ -5485,6 +5543,38 @@ components:
             properties:
               addresses: {type: array, items: {$ref: '#/components/schemas/AppFetchPermission'}}
   schemas:
+    PluginPublication:
+      type: object
+      required: [id, name, about, version, publisher, digest, files, findings, page]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        about: {type: string}
+        version: {type: string}
+        publisher: {type: string, description: Empty while the owner has given no name}
+        digest: {type: string}
+        files:
+          type: array
+          items:
+            type: object
+            required: [name, size]
+            properties:
+              name: {type: string}
+              size: {type: integer}
+              text: {type: string, description: Missing for a file that is no text}
+        findings:
+          type: array
+          items:
+            type: object
+            required: [file, line, kind, text]
+            properties:
+              file: {type: string}
+              line: {type: integer}
+              kind: {type: string, enum: [key, mine, email, server]}
+              text: {type: string, description: Keys are shortened}
+        problem: {type: string, description: What the plugin's own examples say is wrong}
+        account: {type: string, description: The GitHub account that would make the request}
+        page: {type: string, format: uri, description: Where the owner makes the request without one}
     AgentsVersion:
       type: object
       description: Orders the answers. Of two with the same bootId, the one with the higher revision was read later; ignore the other. A new bootId means that the Host has started again; take its answer whatever the revision is.
@@ -6099,7 +6189,7 @@ components:
         permissions: {type: array, items: {$ref: '#/components/schemas/ConnectorPermission'}}
         changes: {type: boolean, description: The card asks to allow changes, not only reading}
         access: {type: string, enum: [read, ask, write]}
-        steps: {type: array, description: 'How to get the key, for a service from a plugin', items: {type: string}}
+        steps: {type: array, description: 'How to set the service up, until the account is connected', items: {type: string}}
         help: {type: string, description: The page where the key is made}
         trust: {type: array, description: 'What a plugin of the owner does with the account, as "what: detail"', items: {type: string}}
         acts: {type: boolean, description: Kami can change something there after the owner allows it}

@@ -26,6 +26,16 @@ export type Connection = {
   syncing?: boolean; tools?: number; indexed?: { source: string; items: number; at?: string; error?: string }[]
 }
 export type Connections = { services: ConnectionService[]; redirect: string; connections: Connection[] }
+/** All that goes out when the owner publishes a plugin of theirs. */
+export type Publication = {
+  id: string; name: string; about: string; version: string; publisher: string; digest: string
+  files: { name: string; size: number; text?: string }[]
+  findings: { file: string; line: number; kind: 'key' | 'mine' | 'email' | 'server'; text: string }[]
+  problem?: string
+  /** The GitHub account that makes the request. Without one the owner makes it on `page`. */
+  account?: string; page: string
+}
+export const publicationPath = (service: string, publisher: string, file = false) => `${connectors}/plugins/${encodeURIComponent(service)}/publication${file ? '/file' : ''}?publisher=${encodeURIComponent(publisher)}`
 export type ConnectionInput = Partial<Pick<Connection, 'service' | 'method' | 'name' | 'url' | 'values' | 'access' | 'index' | 'shell'>> & { parts?: string[] }
 
 export type ChannelService = { id: string; name: string; tokens: { id: string; label: string; placeholder: string }[]; steps: string[]; help: string }
@@ -72,6 +82,8 @@ export const connectionCalls = (send: Send) => ({
   remove: (id: string) => send<void>(`${connectors}/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   install: (service: string) => send<void>(`${connectors}/plugins/${encodeURIComponent(service)}`, { method: 'PUT' }),
   uninstall: (service: string) => send<void>(`${connectors}/plugins/${encodeURIComponent(service)}`, { method: 'DELETE' }),
+  publication: (service: string, publisher: string, signal?: AbortSignal) => send<Publication>(publicationPath(service, publisher), { signal }),
+  publish: (service: string, publisher: string, digest: string) => send<{ url: string }>(`${connectors}/plugins/${encodeURIComponent(service)}/publication`, body('POST', { publisher, digest })),
   sync: (id: string) => send<unknown>(`${connectors}/${encodeURIComponent(id)}/sync`, body('POST')),
 })
 

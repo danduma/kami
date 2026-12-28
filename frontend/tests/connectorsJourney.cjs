@@ -12,13 +12,15 @@ const root = path.resolve(__dirname, '../..'), src = root + '/frontend/src'
 async function main() {
   const work = await fs.mkdtemp(path.join(os.homedir(), '.kami-connectors-'))
   let browser, server
-  const errors = [], installed = new Set(), connections = []
+  const errors = [], installed = new Set(), connections = [], sent = []
+  let account = 'mia'
   const folders = (await fs.readdir(root + '/extensions/accounts', { withFileTypes: true })).filter(entry => entry.isDirectory())
   const plugins = await Promise.all(folders.map(async folder => JSON.parse(await fs.readFile(`${root}/extensions/accounts/${folder.name}/connector.json`, 'utf8'))))
   // One that Kami made for its owner: the project that its tool begins with.
   const own = JSON.parse((await fs.readFile(root + '/internal/accountplugins/template/connector.json', 'utf8')).replaceAll('plugin-id', 'ledger').replaceAll('Plugin name', 'Ledger'))
   const services = () => [
     { id: 'google', name: 'Google', category: 'Work', about: 'Gmail, Calendar, Drive, Docs, Sheets and Slides', methods: ['app'] },
+    { id: 'dropbox', name: 'Dropbox', category: 'Files', about: 'Files and folders', methods: ['app'], fields: [{ id: 'clientId', label: 'App key' }], steps: ['Create an app with scoped access.', 'Add the redirect address below.'], help: 'https://www.dropbox.com/developers/apps' },
     { id: 'notion', name: 'Notion', category: 'Work', about: 'Pages and databases', methods: ['signin'] },
     ...plugins.map(({ id, name, category, about, fields, steps, help, sources, version, publisher, oauth }) => ({ id, name, category, about, fields, steps, help, sources, methods: [oauth ? 'app' : 'token'], posts: true, plugin: { version, publisher }, installed: installed.has(id) })),
     { ...own, methods: ['token'], installed: true, plugin: { version: '1.0.0', publisher: 'You', own: true, trust: ['Gets your sign-in: the server that you enter', 'Asks you for the secret: API key', 'Can be undone, so it goes ahead without a question: Add a label'] } },
@@ -42,7 +44,15 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><ExtensionDia
         let raw = ''; for await (const chunk of req) raw += chunk
         const body = raw ? JSON.parse(raw) : undefined, plugin = at.match(/^\/v1\/connectors\/plugins\/(\w+)$/)?.[1]
         let value = {}
-        if (plugin) {
+        const published = at.match(/^\/v1\/connectors\/plugins\/ledger\/publication(\/file)?$/)
+        if (published?.[1]) { res.writeHead(200, { 'Content-Type': 'application/zip' }).end('zip'); return }
+        if (published && req.method === 'POST') { sent.push(body); value = { url: 'https://github.com/danduma/kami-plugins/pull/3' } }
+        else if (published) {
+          const publisher = new URL(req.url, 'http://localhost').searchParams.get('publisher')
+          value = { id: 'ledger', name: 'Ledger', about: own.about, version: '1.0.0', publisher, digest: 'd1', account, page: 'https://github.com/danduma/kami-plugins/issues/new',
+            files: [{ name: 'LICENSE', size: 20, text: 'Copyright ' + publisher }, { name: 'connector.json', size: 900, text: JSON.stringify(own, null, 2) }, { name: 'main.mjs', size: 90, text: 'export {}' }],
+            findings: [{ file: 'main.mjs', line: 12, kind: 'key', text: 'tk-9…' }, { file: 'examples.json', line: 4, kind: 'email', text: 'mia@garden.net' }] }
+        } else if (plugin) {
           if (req.method === 'PUT') installed.add(plugin)
           else { assert.equal(req.method, 'DELETE'); installed.delete(plugin); connections.splice(0, connections.length, ...connections.filter(item => item.service !== plugin)) }
         } else if (at === '/v1/connectors' && req.method === 'POST') {
@@ -73,7 +83,23 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><ExtensionDia
     await search.fill('ledger'); await offers.getByText('Your own plugin').waitFor(); await offers.getByRole('button', { name: 'Set up Ledger' }).click()
     await offers.getByText('What this plugin does with your account').click(); await offers.getByText('Can be undone, so it goes ahead without a question').waitFor()
     assert.equal(await offers.getByLabel('What Kami may do').inputValue(), 'ask'); await shot('own')
-    await offers.getByRole('button', { name: 'Set up Ledger' }).click(); await search.fill('')
+    await offers.getByRole('button', { name: 'Set up Ledger' }).click()
+    const publish = async () => { await offers.getByRole('button', { name: 'More options: Ledger' }).click(); await page.getByRole('menuitem', { name: 'Publish…' }).click() }
+    await publish()
+    const panel = page.getByRole('dialog', { name: 'Ledger' }), press = panel.getByRole('button', { name: 'Publish', exact: true })
+    await panel.getByLabel('Name to publish under').fill('Mia Berg'); assert(await press.isDisabled())
+    await panel.getByText('LICENSE').click(); await panel.getByText('Copyright Mia Berg').waitFor(); await shot('publish')
+    await panel.getByLabel('I have looked at them').check()
+    await page.setViewportSize({ width: 390, height: 780 }); await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' }); await page.waitForTimeout(250); await shot('publish-narrow-dark')
+    await page.setViewportSize({ width: 1000, height: 1100 }); await page.evaluate(() => { delete document.documentElement.dataset.theme })
+    await press.click(); await page.getByRole('link', { name: 'Open on GitHub' }).waitFor(); await shot('published')
+    assert.deepEqual(sent, [{ publisher: 'Mia Berg', digest: 'd1' }])
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+    account = undefined; await publish()
+    await panel.getByLabel('Name to publish under').fill('Mia Berg'); await panel.getByLabel('I have looked at them').check()
+    const saved = page.waitForEvent('download'); await panel.getByRole('button', { name: 'Get the file' }).click(); assert.equal((await saved).suggestedFilename(), 'ledger-1.0.0.zip')
+    await panel.getByRole('link', { name: 'Open the request page' }).waitFor(); assert.equal(await press.count(), 0)
+    await panel.getByRole('button', { name: 'Close' }).click(); await search.fill('')
     await offers.getByRole('button', { name: 'Install Bluesky' }).click()
     await offers.getByLabel('Handle').fill('mia.example.com'); await offers.getByLabel('App password', { exact: true }).fill('abcd-efgh')
     await shot('setup')
@@ -88,8 +114,20 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><ExtensionDia
     await shot('uninstall')
     await page.getByRole('dialog').getByRole('button').last().click()
     await offers.getByRole('button', { name: 'Install Bluesky' }).waitFor()
-    assert.equal(connections.length, 0); assert.equal(installed.size, 0); assert.deepEqual(errors, [])
-    console.log('Connectors journey passed: search, install, set up, connect and uninstall')
+    assert.equal(connections.length, 0)
+    // The sign-in with the owner's own app has not worked yet: its steps stay until it has.
+    const dropbox = { id: 'dropbox', service: 'dropbox', method: 'app', name: 'Dropbox', access: 'read', index: [], shell: false, status: 'signin', values: { clientId: 'k' } }
+    connections.push(dropbox); await page.reload()
+    await mine.getByRole('button', { name: 'Sign in', exact: true }).waitFor()
+    await mine.getByText('Add the redirect address below.').waitFor(); await mine.getByText('http://localhost:47215/callback').waitFor()
+    await page.evaluate(() => { delete document.documentElement.dataset.theme }); await page.setViewportSize({ width: 1000, height: 900 }); await shot('unfinished')
+    Object.assign(dropbox, { status: 'connected', account: 'mia@example.com' })
+    await mine.getByText('mia@example.com', { exact: false }).waitFor()
+    assert.equal(await mine.getByText('Add the redirect address below.').count(), 0)
+    await mine.getByRole('button', { name: 'Edit Dropbox' }).click(); await mine.getByText('Replace the credentials').click()
+    await mine.getByText('http://localhost:47215/callback').waitFor()
+    assert.equal(installed.size, 0); assert.deepEqual(errors, [])
+    console.log('Connectors journey passed: search, install, set up, publish, connect and uninstall')
   } catch (error) { if (errors.length) console.error(errors); throw error } finally {
     await browser?.close()
     if (server) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)) }

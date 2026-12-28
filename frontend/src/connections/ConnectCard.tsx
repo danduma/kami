@@ -62,6 +62,7 @@ function CatalogCard({ callId, card }: { callId: string; card: Card }) {
     {signing && !problem && !unreachable && <p className="connect-waiting"><strong>{view ? pt('Finish signing in with {service} to go on.', { service: view.account }) : t(flow?.status === 'connecting' ? 'Connecting…' : 'Sign-in needed')}</strong> {ct('Your task will continue after sign-in, even if you close Kami.')}</p>}
     {problem && !unread && <p role="alert">{problem}</p>}
     {unreachable && <p role="alert">{unread ? pt('Could not reach Kami.') : t('Could not continue the sign-in. Try again.')}</p>}
+    {signing && <><Guide flow={flow!} />{flow?.redirect && !!flow.steps?.length && <p>{t('Redirect address')}: <code>{flow.redirect}</code></p>}</>}
     {/* A failed check keeps the form, with everything typed into it. */}
     {setup ? <Setup key={setup} card={card} flow={flow} busy={busy} check={async values => {
         const next = await check(setup, values)
@@ -89,6 +90,10 @@ function Explanation({ service, onClose }: { service: string; onClose: () => voi
   </dialog>
 }
 
+function Guide({ flow }: { flow: ConnectFlow }) {
+  return flow.steps?.length || flow.help ? <Steps steps={flow.steps ?? []} help={flow.help} /> : null
+}
+
 /** The steps for an account that needs the owner's own application. */
 function Setup({ card, flow, busy, check }: { card: Card; flow: ConnectFlow; busy: boolean; check: (values: Record<string, string>) => Promise<boolean> }) {
   const { t, language } = useLocale(), [values, setValues] = useState<Record<string, string>>({})
@@ -107,7 +112,7 @@ function Setup({ card, flow, busy, check }: { card: Card; flow: ConnectFlow; bus
     {path && <div className="connect-paths" role="tablist">{([['have', 'Have credentials'], ['create', 'Create new']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={path === id} disabled={busy} onClick={() => setPath(id)}>{st(label)}</button>)}</div>}
     {path === 'have' ? <p>{st(setupNotes.existing)}</p>
       : guide && <><strong>{ct(guide.title)}</strong><p>{ct(guide.text)}</p><a href={guide.url} target="_blank" rel="noreferrer">{t('Open the setup page')}</a><p>{st(setupNotes[step])}</p></>}
-    {(!!flow.steps?.length || flow.help) && <Steps steps={flow.steps ?? []} help={flow.help} />}
+    <Guide flow={flow} />
     <Trust lines={flow.trust} />
     {flow.redirect && path !== 'have' && <p>{t('Redirect address')}: <code>{flow.redirect}</code></p>}
     {file ? <JSONFile primary busy={busy} onChoose={json => void check({ [clientFile]: json })} />

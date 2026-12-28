@@ -50,7 +50,8 @@ type ChatFlow struct {
 	Permissions []Permission `json:"permissions,omitempty"`
 	Changes     bool         `json:"changes,omitempty"`
 	Access      string       `json:"access,omitempty"`
-	// Steps, Help and Trust are about a service from a plugin, before its key is entered.
+	// Steps and Help say how to set the service up, until the account is connected.
+	// Trust is about a service from a plugin, before its key is entered.
 	Steps []string `json:"steps,omitempty"`
 	Help  string   `json:"help,omitempty"`
 	Trust []string `json:"trust,omitempty"`
@@ -152,6 +153,11 @@ func (s *Service) chatView(p chatPending) (ChatFlow, error) {
 		}
 		f.Account = c.Account
 		f.Method = c.Method
+		// A sign-in can fail because of a mistake at the service, such as a missing
+		// redirect address, so the steps stay until the first one has succeeded.
+		if c.Method == App && c.Account == "" && (f.Status == "signin" || f.Status == "connecting") {
+			f.guide()
+		}
 	}
 	return f, s.chatPermissions(&f, p.parts)
 }

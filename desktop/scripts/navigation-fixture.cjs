@@ -8,6 +8,15 @@ const board = {
   feed: [{ id: 'p1', title: 'New night train to Lisbon', body: 'A new route opens in spring.', topic: 'Travel', createdAt: day }],
   media: [], feedBrief: '', personality: '', checkIns: 'normal', running: false,
 }
+// A plugin that Kami made for its owner, which they publish.
+const ledger = { id: 'ledger', name: 'Ledger', category: 'Business', about: 'Your invoices', methods: ['token'], fields: [], installed: true, plugin: { version: '1.0.0', publisher: 'You', own: true } }
+function connectors(method, at) {
+  if (at === '/v1/connectors') return [200, { redirect: 'http://localhost:47215/callback', services: [ledger], connections: [] }]
+  if (at !== '/v1/connectors/plugins/ledger/publication') return [404, { error: 'missing' }]
+  if (method === 'POST') return [201, { url: 'https://github.com/danduma/kami-plugins/pull/3' }]
+  return [200, { id: 'ledger', name: 'Ledger', about: ledger.about, version: '1.0.0', publisher: 'Mia Berg', digest: 'd1', account: 'mia', page: 'https://github.com/danduma/kami-plugins/issues/new',
+    files: [{ name: 'LICENSE', size: 20, text: 'Copyright Mia Berg' }, { name: 'main.mjs', size: 90, text: 'export {}' }], findings: [{ file: 'main.mjs', line: 12, kind: 'key', text: 'tk-9…' }] }]
+}
 async function startNavigationFixture() {
   const names = ['Family Dashboard', 'Chess Training', 'Jolly Mall', 'Scotland Trip Planner', 'Reading room', ...Array.from({ length: 16 }, (_, i) => 'Personal app ' + (i + 1))]
   const types = ['dashboard', 'game', 'shopping', 'travel', 'reading']
@@ -24,7 +33,7 @@ async function startNavigationFixture() {
     return reply({ error: 'unexpected app request: ' + req.method + ' ' + url.pathname }, 404)
   })
   await new Promise(resolve => server.listen(0, '0.0.0.0', resolve))
-  const fixture = await startFixture({ webRoot: path.resolve(__dirname, '../../frontend/dist'), board, appBackend: 'http://127.0.0.1:' + server.address().port })
+  const fixture = await startFixture({ webRoot: path.resolve(__dirname, '../../frontend/dist'), board, connectors, appBackend: 'http://127.0.0.1:' + server.address().port })
   fixture.sessions[1].title = 'Project notes'
   for (const [i, title] of ['Weekly review', 'Reading list', 'Travel ideas', ...Array.from({ length: 24 }, (_, i) => 'Conversation ' + (i + 1))].entries()) fixture.sessions.push({ sessionId: '30000000-0000-4000-8000-' + String(i + 1).padStart(12, '0'), title, createdAt: '2026-11-27T10:00:00Z' })
   // An app's chat stands in the list too, under Side chats while the app has no topic.

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronDown, ExternalLink, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, ExternalLink, Plus, RefreshCw, Search, Trash2, Upload } from 'lucide-react'
 import { accessLabels, connectionsAPI, methodLabels, type Connection, type ConnectionAccess, type ConnectionField, type ConnectionInput, type ConnectionMethod, type Connections as Data, type ConnectionService } from '../api/connections'
 import { authorizationAPI, mcpAuthorizationAPI } from '../api/extensions'
 import type { TranscriptCache } from '../chat/transcriptCache'
@@ -14,7 +14,9 @@ import { authorizationURL, useAuthorization } from '../extensions/useAuthorizati
 import { accountName, permissionHints, toggled } from '../connections/permissions'
 import { permissionText } from '../connections/permissionText'
 import { Steps, Trust } from '../connections/PluginFacts'
-import { acts, matches, offers, origin, search, uninstallWarning } from '../connections/market'
+import { Publish } from '../connections/Publish'
+import { publishText } from '../connections/publishText'
+import { acts, matches, neverConnected, offers, origin, search, uninstallWarning } from '../connections/market'
 import { useLocale } from '../locale'
 import { reason } from './reason'
 import './connections.css'
@@ -94,7 +96,7 @@ export function Connections({ userId, cache, mail = false, onAll }: { userId: st
     return <li className="provider-row" key={service.id}>
       <Row title={name} tag={mail ? undefined : origin(service, t)} text={t(service.about)} icon={<Logo id={service.id} mail={mail} />} expanded={adding === service.id} label={t('Set up {name}', { name })} action={t('Set up')} onToggle={() => setAdding(adding === service.id ? undefined : service.id)}
         install={service.plugin && !service.installed ? () => { setAdding(service.id); void installing.change(() => api.install(service.id)) } : undefined}
-        menu={service.plugin && <Uninstall name={name} busy={installing.busy} onUninstall={() => { setAdding(undefined); void installing.change(() => api.uninstall(service.id)) }} />} />
+        menu={service.plugin && <Uninstall userId={userId} service={service} name={name} busy={installing.busy} onUninstall={() => { setAdding(undefined); void installing.change(() => api.uninstall(service.id)) }} />} />
       {adding === service.id && <AddService user={userId} service={service} redirect={data!.redirect} reload={reload} onAdded={connection => {
         setAdding(undefined); setOpen(connection.method === 'signin' ? connection.id : undefined)
         if (connection.method === 'app') signIn(connection.id)
@@ -158,9 +160,10 @@ export function Row({ title, tag, text, icon, expanded, label, action, onToggle,
 }
 
 /** What the three dots of a service from a plugin offer. */
-function Uninstall({ name, busy, onUninstall }: { name: string; busy: boolean; onUninstall: () => void }) {
-  const { t } = useLocale(), confirm = useExtensionConfirm()
-  return <MoreMenu title={name} disabled={busy}><button role="menuitem" className="danger" onClick={() => { void confirm(uninstallWarning).then(sure => { if (sure) onUninstall() }) }}><Trash2 size={16} />{t('Uninstall')}</button></MoreMenu>
+function Uninstall({ userId, service, name, busy, onUninstall }: { userId: string; service: ConnectionService; name: string; busy: boolean; onUninstall: () => void }) {
+  const { t, language } = useLocale(), confirm = useExtensionConfirm(), [publishing, setPublishing] = useState(false)
+  return <><MoreMenu title={name} disabled={busy}>{service.plugin?.own && <button role="menuitem" onClick={() => setPublishing(true)}><Upload size={16} />{publishText(language, 'publish')}</button>}<button role="menuitem" className="danger" onClick={() => { void confirm(uninstallWarning).then(sure => { if (sure) onUninstall() }) }}><Trash2 size={16} />{t('Uninstall')}</button></MoreMenu>
+    {publishing && <Publish userId={userId} id={service.id} name={name} onClose={() => setPublishing(false)} />}</>
 }
 
 function Account({ user, data, connection, expanded, onToggle, onSignIn, signingIn, reload }: { user: string; data: Data; connection: Connection; expanded: boolean; onToggle: () => void; onSignIn: () => void; signingIn: boolean; reload: () => void }) {
@@ -168,6 +171,7 @@ function Account({ user, data, connection, expanded, onToggle, onSignIn, signing
   const api = connectionsAPI(user), { busy, error, change } = useChange(reload)
   const service = data.services.find(service => service.id === connection.service)
   const [values, setValues] = useState<Record<string, string>>({}), [link, setLink] = useState<string>()
+  const unfinished = neverConnected(connection), steps = service && <SetupSteps service={service} app={connection.method === 'app'} redirect={data.redirect} />
   const name = connection.name === service?.name ? t(connection.name) : connection.name
   const update = (input: ConnectionInput) => change(() => api.update(connection.id, input))
   const items = connection.indexed?.reduce((sum, row) => sum + row.items, 0) ?? 0
@@ -181,13 +185,14 @@ function Account({ user, data, connection, expanded, onToggle, onSignIn, signing
   useEffect(() => { if (connection.status === 'connected') setLink(undefined) }, [connection.status])
   return <li className="provider-row">
     <Row title={name} tag={origin(service, t)} text={<>{connection.account && <>{connection.account} · </>}{status}{until}</>} icon={<Logo id={connection.service === 'custom' ? 'mcp' : connection.service} />} expanded={expanded} label={t('Edit {name}', { name })} action={t('Edit')} onToggle={onToggle}
-      menu={service?.plugin && <Uninstall name={name} busy={busy} onUninstall={() => { void change(() => api.uninstall(service.id)) }} />}>
+      menu={service?.plugin && <Uninstall userId={user} service={service} name={name} busy={busy} onUninstall={() => { void change(() => api.uninstall(service.id)) }} />}>
       {connection.status === 'connected' && <Check size={15} className="connection-ok" aria-hidden="true" />}
       {connection.status === 'signin' && connection.method !== 'token' && !link && <button type="button" className="model-secondary" disabled={busy || signingIn} onClick={connection.method === 'app' ? onSignIn : () => { void browse() }}>{t('Sign in')}</button>}
       {link && <a className="model-secondary" href={link} target="_blank" rel="noopener noreferrer">{t('Continue in browser')}<ExternalLink size={14} /></a>}
     </Row>
     {connection.error && <p className="account-error" role="alert">{connection.error === 'Sign in again to allow what you chose.' ? permissionText(language, connection.error) : t(connection.error)}</p>}
     {error && <p className="account-error" role="alert">{error}</p>}
+    {unfinished && steps}
     {expanded && <div className="model-form provider-form"><fieldset disabled={busy}>
       {service?.readOnly ? <ReadOnlyNote /> : <label>{t('What Kami may do')}
         <select value={connection.access} onChange={event => { void update({ access: event.target.value as ConnectionAccess }) }}>
@@ -211,7 +216,8 @@ function Account({ user, data, connection, expanded, onToggle, onSignIn, signing
       </div>}
       {connection.method === 'token' && !service?.readOnly && <div className="connection-checks"><label><input type="checkbox" checked={connection.shell} onChange={() => { void update({ shell: !connection.shell }) }} />
         <span>{t('Share with command-line tools')}<small>{t('Gives the token to commands Kami runs, so skills made for OpenClaw or Hermes work. Commands can then use it without asking you.')}</small></span></label></div>}
-      {service && connection.method !== 'signin' && <details open={connection.method === 'token' && connection.status === 'signin' || undefined}><summary>{t('Replace the credentials')}</summary>
+      {service && connection.method !== 'signin' && <details open={unfinished || connection.method === 'token' && connection.status === 'signin' || undefined}><summary>{t('Replace the credentials')}</summary>
+        {!unfinished && steps}
         <form onSubmit={event => { event.preventDefault(); void update({ values }).then(saved => { if (saved) setValues({}) }) }}>
           <Fields fields={(service.fields ?? []).map(field => field.secret ? { ...field, placeholder: t('Leave blank to keep the saved key'), optional: true } : { ...field, default: connection.values?.[field.id] || field.default })} values={values} onChange={setValues} />
           <button type="submit" className="model-secondary" disabled={!Object.values(values).some(value => value.trim())}>{t('Save')}</button>
@@ -226,6 +232,15 @@ function Account({ user, data, connection, expanded, onToggle, onSignIn, signing
       </div>
     </fieldset></div>}
   </li>
+}
+
+/** How to make the key or application at the service, with the address that it asks for. */
+function SetupSteps({ service, app, redirect }: { service: ConnectionService; app: boolean; redirect: string }) {
+  const { t } = useLocale()
+  return <>
+    <Steps steps={service.steps ?? []} help={service.help}>{app && <p className="model-muted">{t('Redirect address')}: <code>{service.id === 'spotify' ? 'http://127.0.0.1:47215/callback' : redirect}</code></p>}</Steps>
+    {service.id === 'spotify' && <p className="model-muted">{t('Spotify uses PKCE; only your client ID is needed.')}</p>}
+  </>
 }
 
 function ReadOnlyNote() {
@@ -255,8 +270,7 @@ function AddService({ user, service, redirect, reload, onAdded }: { user: string
         <span>{t(methodLabels[option])}<small>{t(option === 'signin' ? 'No setup, but Kami cannot search a copy of your account.' : 'Kami can also search everything in the account.')}</small></span></label>)}
     </div>}
     {method !== 'signin' && <>
-      <Steps steps={service.steps ?? []} help={service.help}>{method === 'app' && <p className="model-muted">{t('Redirect address')}: <code>{service.id === 'spotify' ? 'http://127.0.0.1:47215/callback' : redirect}</code></p>}</Steps>
-      {service.id === 'spotify' && <p className="model-muted">{t('Spotify uses PKCE; only your client ID is needed.')}</p>}
+      <SetupSteps service={service} app={method === 'app'} redirect={redirect} />
       <Trust lines={service.plugin?.trust} />
       <Fields fields={service.fields ?? []} values={values} onChange={setValues} />
       {!!service.permissions?.length && <div className="connection-checks" role="group" aria-label={permissionText(language, 'What Kami may use')}><strong>{permissionText(language, 'What Kami may use')}</strong>

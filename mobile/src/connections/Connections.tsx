@@ -5,7 +5,8 @@ import { accessLabels, connectionCalls, methodLabels, type Connection, type Conn
 import type { TranscriptCache } from '../../../frontend/src/chat/transcriptCache'
 import { permissionHints, accountName, toggled } from '../../../frontend/src/connections/permissions'
 import { permissionText } from '../../../frontend/src/connections/permissionText'
-import { acts, matches, offers, origin, search, uninstallWarning } from '../../../frontend/src/connections/market'
+import { publishText } from '../../../frontend/src/connections/publishText'
+import { acts, matches, neverConnected, offers, origin, search, uninstallWarning } from '../../../frontend/src/connections/market'
 import { offered } from '../../../frontend/src/extensions/catalog'
 import { authorizationURL, useAuthorization } from '../../../frontend/src/extensions/useAuthorization'
 import type { Controller } from '../api'
@@ -17,6 +18,7 @@ import { confirmChange, Fold, TextAction, Toggle, Toolbar } from '../extensions/
 import { useLocale } from '../locale'
 import { Logo } from '../Logo'
 import { Button, Field, Hint, IconButton, ink, muted, s, Sheet, SheetScroll } from '../ui'
+import { Publish } from './Publish'
 import { Card, Link, Remove, sender, Steps, Trust, useChange, usePolled } from './shared'
 
 type Calls = ReturnType<typeof connectionCalls>
@@ -64,7 +66,7 @@ export function Connections({ api, cache, onClose }: { api: Controller; cache: T
           <Text accessibilityRole="header" style={[s.body, { fontWeight: '600', marginTop: 10 }]}>{t('Add a connector')}</Text>
           {data && !found.length && <Hint>{t('Nothing here fits your search. A service that has an MCP server can still be connected.')}</Hint>}
           {found.map(offer => offer.kind === 'plugin' ? plugin(offer.plugin.package) : <Card key={offer.id} title={t(offer.service.name)} tag={origin(offer.service, t)}
-            action={offer.service.plugin && <PluginAction name={t(offer.service.name)} busy={installing.busy} onUninstall={() => { setOpen(undefined); void installing.change(() => calls.uninstall(offer.id)) }}
+            action={offer.service.plugin && <PluginAction api={api} calls={calls} service={offer.service} name={t(offer.service.name)} busy={installing.busy} onUninstall={() => { setOpen(undefined); void installing.change(() => calls.uninstall(offer.id)) }}
               onInstall={offer.service.installed ? undefined : () => { setOpen('add/' + offer.id); void installing.change(() => calls.install(offer.id)) }} />} text={t(offer.service.about)} icon={<Logo id={offer.id} />} open={open === 'add/' + offer.id} onToggle={() => toggle('add/' + offer.id)}>
             <AddService calls={calls} service={offer.service} redirect={data!.redirect} reload={reload} onAdded={connection => { setOpen(connection.method === 'signin' ? connection.id : undefined); if (connection.method === 'app') signIn(connection) }} />
           </Card>)}
@@ -82,6 +84,7 @@ function Account({ api, calls, data, connection, open, onToggle, reload, signing
   const { t, language } = useLocale(), { busy, error, change } = useChange(reload)
   const service = data.services.find(service => service.id === connection.service)
   const [values, setValues] = useState<Record<string, string>>({}), [link, setLink] = useState<string>()
+  const unfinished = neverConnected(connection), steps = service && <SetupSteps service={service} app={connection.method === 'app'} redirect={data.redirect} />
   const update = (input: ConnectionInput) => change(() => calls.update(connection.id, input))
   const number = (value: number) => new Intl.NumberFormat(language).format(value), items = connection.indexed?.reduce((sum, row) => sum + row.items, 0) ?? 0
   const status = connection.status === 'signin' ? t('Sign-in needed') : connection.status === 'failed' ? t('Needs attention') : connection.status === 'connecting' ? t('Connecting…')
@@ -90,10 +93,11 @@ function Account({ api, calls, data, connection, open, onToggle, reload, signing
   useEffect(() => { if (connection.status === 'connected') setLink(undefined) }, [connection.status])
   const browse = () => change(async () => { setLink(authorizationURL((await mcpAuthorizationAPI(api).start(connection.id)).url)) })
   const until = connection.until && connection.status === 'connected' && t('Works until {date}', { date: new Date(connection.until).toLocaleDateString(language, { dateStyle: 'medium' }) })
-  return <Card title={connection.name} tag={origin(service, t)} action={service?.plugin && <PluginAction name={connection.name} busy={busy} onUninstall={() => { void change(() => calls.uninstall(service.id)) }} />} text={[connection.account, status, until].filter(Boolean).join(' · ')} icon={<Logo id={connection.service === 'custom' ? 'mcp' : connection.service} />} open={open} onToggle={onToggle} below={<>
+  return <Card title={connection.name} tag={origin(service, t)} action={service?.plugin && <PluginAction api={api} calls={calls} service={service} name={connection.name} busy={busy} onUninstall={() => { void change(() => calls.uninstall(service.id)) }} />} text={[connection.account, status, until].filter(Boolean).join(' · ')} icon={<Logo id={connection.service === 'custom' ? 'mcp' : connection.service} />} open={open} onToggle={onToggle} below={<>
     <Hint error>{error || (connection.error ? connection.error === 'Sign in again to allow what you chose.' ? permissionText(language, connection.error) : t(connection.error) : undefined)}</Hint>
     {connection.status === 'signin' && connection.method !== 'token' && !link && <Button label={t('Sign in')} busy={busy || signingIn} onPress={connection.method === 'app' ? onSignIn : () => { void browse() }} />}
     {link && <Link label="Continue in browser" url={link} />}
+    {unfinished && steps}
   </>}>
     {service?.readOnly ? <ReadOnlyNote /> : <Choice label="What Kami may do" value={connection.access} options={accessOptions} disabled={busy} onChange={access => { void update({ access }) }} />}
     {!!connection.permissions?.length && <View><Text style={s.caption}>{permissionText(language, 'What Kami may use')}</Text>{connection.permissions.map(part => {
@@ -109,6 +113,7 @@ function Account({ api, calls, data, connection, open, onToggle, reload, signing
     })}</View>}
     {connection.method === 'token' && !service?.readOnly && <View><Toggle label="Share with command-line tools" checked={connection.shell} disabled={busy} onChange={shell => { void update({ shell }) }} /><Text style={s.meta}>{t('Gives the token to commands Kami runs, so skills made for OpenClaw or Hermes work. Commands can then use it without asking you.')}</Text></View>}
     {service && connection.method !== 'signin' && <Fold label="Replace the credentials">
+      {!unfinished && steps}
       <Fields fields={(service.fields ?? []).map(field => field.secret ? { ...field, placeholder: t('Leave blank to keep the saved key') } : { ...field, default: connection.values?.[field.id] || field.default })} values={values} onChange={setValues} />
       <Button label={t('Save')} busy={busy} disabled={!Object.values(values).some(value => value.trim())} onPress={() => { void update({ values }).then(saved => { if (saved) setValues({}) }) }} />
     </Fold>}
@@ -121,13 +126,24 @@ function Account({ api, calls, data, connection, open, onToggle, reload, signing
 }
 
 /** Beside a service from a plugin: Install, and afterwards the three dots to uninstall it. */
-function PluginAction({ name, busy, onInstall, onUninstall }: { name: string; busy: boolean; onInstall?: () => void; onUninstall: () => void }) {
-  const { t } = useLocale(), [menu, setMenu] = useState(false)
+function PluginAction({ api, calls, service, name, busy, onInstall, onUninstall }: { api: Controller; calls: Calls; service: ConnectionService; name: string; busy: boolean; onInstall?: () => void; onUninstall: () => void }) {
+  const { t, language } = useLocale(), [menu, setMenu] = useState(false), [publishing, setPublishing] = useState(false)
   const uninstall = async () => { if (await confirmChange(uninstallWarning, t)) onUninstall() }
   return <>
     {onInstall ? <InstallButton name={name} busy={busy} onPress={onInstall} />
       : <IconButton label={t('More options') + ': ' + name} disabled={busy} onPress={() => setMenu(true)}><MoreHorizontal size={20} color={muted} /></IconButton>}
-    {menu && <Sheet title={name} onClose={() => setMenu(false)} raised={18}>{afterClose => <SheetScroll><TextAction label="Uninstall" destructive onPress={() => afterClose(() => { void uninstall() })} /></SheetScroll>}</Sheet>}
+    {menu && <Sheet title={name} onClose={() => setMenu(false)} raised={18}>{afterClose => <SheetScroll>{service.plugin?.own && <TextAction label={publishText(language, 'publish')} onPress={() => afterClose(() => setPublishing(true))} />}<TextAction label="Uninstall" destructive onPress={() => afterClose(() => { void uninstall() })} /></SheetScroll>}</Sheet>}
+    {publishing && <Publish api={api} calls={calls} id={service.id} name={name} onClose={() => setPublishing(false)} />}
+  </>
+}
+
+/** How to make the key or application at the service, with the address that it asks for. */
+function SetupSteps({ service, app, redirect }: { service: ConnectionService; app: boolean; redirect: string }) {
+  const { t } = useLocale()
+  return <>
+    <Steps steps={service.steps ?? []} help={service.help} />
+    {app && <Text selectable style={s.meta}>{t('Redirect address')}: {service.id === 'spotify' ? 'http://127.0.0.1:47215/callback' : redirect}</Text>}
+    {service.id === 'spotify' && <Hint>{t('Spotify uses PKCE; only your client ID is needed.')}</Hint>}
   </>
 }
 
@@ -152,9 +168,7 @@ function AddService({ calls, service, redirect, reload, onAdded }: { calls: Call
     {service.methods.length > 1 && <><Choice label="How to connect" value={method} options={[...service.methods].reverse().map(value => ({ value, label: methodLabels[value] }))} disabled={busy} onChange={setMethod} />
       <Hint>{t(method === 'signin' ? 'No setup, but Kami cannot search a copy of your account.' : 'Kami can also search everything in the account.')}</Hint></>}
     {method !== 'signin' && <>
-      <Steps steps={service.steps ?? []} help={service.help} />
-      {method === 'app' && <Text selectable style={s.meta}>{t('Redirect address')}: {service.id === 'spotify' ? 'http://127.0.0.1:47215/callback' : redirect}</Text>}
-      {service.id === 'spotify' && <Hint>{t('Spotify uses PKCE; only your client ID is needed.')}</Hint>}
+      <SetupSteps service={service} app={method === 'app'} redirect={redirect} />
       <Trust lines={service.plugin?.trust} />
       <Fields fields={service.fields ?? []} values={values} onChange={setValues} />
       {!!service.permissions?.length && <View><Text style={s.caption}>{permissionText(language, 'What Kami may use')}</Text>{service.permissions.map(part => <View key={part.id}>

@@ -212,3 +212,28 @@ func TestChatCheckHTTPResolvesSavedCard(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// The owner can only correct a mistake at the service while its steps are there.
+func TestChatKeepsSetupStepsUntilTheFirstSignIn(t *testing.T) {
+	f := newFixture(t)
+	f.options.Chat = &ChatOptions{Resolve: func(context.Context, string, string) (ChatRequest, error) {
+		return ChatRequest{Service: "dropbox", Continuation: "Find the synthetic file"}, nil
+	}}
+	guided := func(flow ChatFlow) bool {
+		return len(flow.Steps) > 0 && flow.Help != "" && flow.Redirect == accounts.Redirect
+	}
+	flow, err := f.StartChat(t.Context(), "owner", "card")
+	if err != nil || flow.Status != "setup" || !guided(flow) {
+		t.Fatalf("setup: %+v %v", flow, err)
+	}
+	flow, err = f.CheckChat(t.Context(), "owner", "card", ChatCheck{Step: "credentials", Values: map[string]string{"clientId": "synthetic-app"}})
+	if err != nil || flow.Status != "signin" || !guided(flow) {
+		t.Fatalf("before the sign-in: %+v %v", flow, err)
+	}
+	if _, err := f.store.update(flow.ConnectionID, func(c *Connection) error { c.Account = "mia@example.com"; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if flow, err = f.ReadChat(t.Context(), "owner", "card"); err != nil || len(flow.Steps) > 0 || flow.Redirect != "" {
+		t.Fatalf("after the sign-in: %+v %v", flow, err)
+	}
+}
