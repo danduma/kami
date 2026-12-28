@@ -1,6 +1,6 @@
 HOST_IMAGE ?= ghcr.io/danduma/kami-host:latest
 CONTROLLER_IMAGE ?= ghcr.io/danduma/kami-controller:latest
-.PHONY: build build-web image image-controller test race vet run check ci ci-fast ci-full
+.PHONY: build build-web image image-controller test race vet run check ci ci-changed ci-fast ci-full ci-nightly
 build:
 	mkdir -p bin
 	go build -trimpath -o bin/controller ./cmd/controller
@@ -17,10 +17,9 @@ image:
 image-controller:
 	docker build -f build/Dockerfile.controller -t $(CONTROLLER_IMAGE) .
 test:
-	go test ./...
+	go test -timeout 20m ./...
 race:
-	go test -race ./harness/agent ./harness/session ./harness/schedule ./internal/hostruntime ./internal/controller ./internal/config ./internal/plugins ./internal/mcpclient ./internal/credentials ./internal/authorization
-	go test -race ./enginebridge ./internal/sessionmeta ./internal/engineadapters/nativehost ./internal/httpapi ./internal/host ./internal/board ./internal/proactive ./internal/apps ./internal/appmarket ./internal/modelauth ./internal/channels ./internal/connectors ./thirdparty/accounts
+	./scripts/ci.sh fast --only race
 vet:
 	go vet ./...
 run:
@@ -29,7 +28,13 @@ check:
 	./scripts/check-dependencies.sh
 ci:
 	./scripts/ci.sh all
+# The everyday check: only what the changed files need.
+ci-changed:
+	./scripts/ci.sh changed
 ci-fast:
 	./scripts/ci.sh fast
 ci-full:
 	./scripts/ci.sh full
+# Everything again, whatever passed before. scripts/ci-nightly.sh install runs it every night.
+ci-nightly:
+	./scripts/ci-nightly.sh run

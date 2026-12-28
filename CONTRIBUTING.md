@@ -95,12 +95,28 @@ repository root as the workspace so the tool can discover its project files.
 
 ## Development and verification
 
-There is no hosted CI. Before opening or merging a pull request, run `make ci`
-and record the result in the pull request. It runs every formatting, test,
-vulnerability, race and Docker smoke check; `make ci-fast` skips Docker and
-`make ci-full` adds the full Docker integration suite. You need Go, Node.js 24,
-Python 3, ripgrep, [uv](https://docs.astral.sh/uv/) and a running Docker engine.
-Logs go to `.cache/ci/`.
+There is no hosted CI. Before opening or merging a pull request, run
+`make ci-changed` and record the result in the pull request. You need Go, Node.js 24,
+Python 3, ripgrep and [uv](https://docs.astral.sh/uv/), and a running Docker engine for
+the runs that use it. Logs go to `.cache/ci/`.
+
+| Command | What it runs | When |
+| --- | --- | --- |
+| `make ci-changed` | Formatting, types and ordinary tests whose files changed since they last passed. It has no race run and only the quick simulation tests. A few slow tests, listed as `SLOW` in `scripts/ci.py`, run only after a change to what they cover. | Every change |
+| `make ci-fast` | Every check that needs no Docker | Before a release, without Docker |
+| `make ci` | The same, plus image builds and Docker smoke tests | Before a release or deployment, and after changes to dependencies or the build |
+| `make ci-full` | The same, plus the complete Docker integration suite | After runtime changes |
+| `make ci-nightly` | `ci-full` with nothing left out (`ci-fast` without Docker) | Each night, after `./scripts/ci-nightly.sh install` (macOS) |
+
+All but the nightly run leave out a check that already passed with the same files; add
+`--force` to `./scripts/ci.sh` to run it anyway, or `--list` to see what would run.
+`scripts/ci.py` says which files each check reads. One run at a time uses the checkout,
+and another one waits for it. The large Go packages run in groups side by side, so
+a test must not depend on another test or on a fixed port or path. A wait for something
+to happen needs a limit of a minute, because the computer may be busy.
+
+For `internal/host` and `internal/apps`, `./scripts/ci.sh changed --only race` keeps to tests
+that use concurrency themselves, and `--only sim-go` to tests written for simulated time.
 
 Use Go 1.26. Run `make test vet check` while developing; run race tests for concurrency changes and
 Docker integration for runtime changes. Normal tests must not require credentials,

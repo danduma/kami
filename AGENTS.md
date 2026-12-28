@@ -15,8 +15,25 @@ when the user has not specified a different workflow:
 
 These are project preferences. Follow an explicitly requested branch, commit
 message, or push target. The [contribution guide](CONTRIBUTING.md) also covers
-project structure and verification. There is no hosted CI: run `make ci`
-(`make ci-fast` without Docker) locally before finishing a change.
+project structure and verification. There is no hosted CI.
+
+## Checks
+
+- While working, run only the tests of what you touched.
+- Before finishing a change, run `make ci-changed` once. It takes a few minutes and
+  leaves out every check whose files are the same as when it last passed. A
+  documentation change needs none.
+- `make ci-changed` leaves the race and simulation runs to the nightly one. After a change
+  to locks, channels or goroutines, also run `./scripts/ci.sh changed --only race`. After a
+  change to `sim/` or to simulated time, run the simulation tests that cover it.
+- Run `make ci` (`make ci-fast` without Docker) only before a release or deployment,
+  after changing dependencies, `build/` or the Docker setup, or when the user asks.
+  Plans that say `make ci` for an ordinary change mean `make ci-changed`.
+- Do not run the whole suite by hand or start parts of it beside a run. Several agents
+  share this computer; `scripts/ci.sh` runs one at a time, waits for its turn and reuses
+  results. For one check, use `./scripts/ci.sh changed --only CHECK`.
+- Every check runs again each night. If a run says that the nightly one failed, look at
+  `.cache/ci/nightly.log`, and tell the user if your change is not the cause.
 
 ## Private files
 
