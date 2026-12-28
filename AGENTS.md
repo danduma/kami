@@ -17,6 +17,14 @@ These are project preferences. Follow an explicitly requested branch, commit
 message, or push target. The [contribution guide](CONTRIBUTING.md) also covers
 project structure and verification. There is no hosted CI.
 
+## A copy that Kami gave you
+
+Kami can change itself for its owner. Then a Kami Host gives you a copy of this source, in a
+folder below `.dsh/self/work`, and your task says so. There the Host makes the commits, runs
+the checks and builds. The rules here about `main`, commits, versions, `make ci-changed`, the
+nightly run, private files and Docker do not apply. Everything about how the code is written
+does.
+
 ## Checks
 
 - While working, run only the tests of what you touched.

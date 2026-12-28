@@ -93,6 +93,12 @@ repository root as the workspace so the tool can discover its project files.
 | [GitHub Copilot](https://docs.github.com/en/copilot/reference/custom-instructions-support) | Supported agent modes read `AGENTS.md`. [`.github/copilot-instructions.md`](.github/copilot-instructions.md) also points Chat and review surfaces to the shared files. |
 | [Aider](https://aider.chat/docs/usage/conventions.html) | From the repository root, run `aider --read AGENTS.md --read CONTRIBUTING.md` to load both files as context. |
 
+### Changes that Kami makes for its owner
+
+Everybody can have their own Kami changed from a chat; see
+[Changing Kami](docs/changing-kami.md). Such a change stays in that installation. To offer
+one to everybody, open a pull request from a fork like for any other contribution.
+
 ## Development and verification
 
 There is no hosted CI. Before opening or merging a pull request, run
