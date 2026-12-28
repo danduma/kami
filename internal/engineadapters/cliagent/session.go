@@ -684,7 +684,7 @@ func (s *session) open(r *run) error {
 	for name, value := range s.data.Options.Environment {
 		variables = append(variables, name+"="+value)
 	}
-	o := cliagents.OpenSession{ID: s.ref.Handle, Token: s.data.Token, SessionID: s.data.SessionID, Workspace: s.data.Options.Workspace, Context: s.data.Context, Effort: s.data.Effort, Picked: *s.data.Picked, AlsoWrite: s.data.AlsoWrite, Variables: variables, Channel: s.data.Channel, ReadOnly: s.data.ReadOnly}
+	o := cliagents.OpenSession{ID: s.ref.Handle, Token: s.data.Token, SessionID: s.data.SessionID, Workspace: s.data.Options.Workspace, Context: s.data.Context, Effort: s.data.Effort, Picked: *s.data.Picked, AlsoWrite: s.data.AlsoWrite, Variables: variables, Channel: s.data.Channel, ReadOnly: s.data.ReadOnly, Change: s.data.Options.Change}
 	if s.engine.Tools != nil {
 		o.Tools = s.engine.Tools(s.ref, s.data.Token)
 	}

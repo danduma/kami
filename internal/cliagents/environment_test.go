@@ -253,6 +253,58 @@ func TestBoundsOfTheOwnersTask(t *testing.T) {
 	}
 }
 
+// Kami's own source lies in its private data. The Host sends one session into the folder of one
+// allowed change, and no list of folders that a model can name leads there.
+func TestAChangeOfKamiHasOneFolder(t *testing.T) {
+	e, root := environments(t)
+	change, other := filepath.Join(e.Folders.Changes(), "one"), filepath.Join(e.Folders.Changes(), "two")
+	for _, folder := range []string{change, other, filepath.Join(e.Folders.ChangeTools(), "go", "bin")} {
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	session := ownerSession(root, NewAccount(Codex, "one", SignedIn))
+	session.Workspace, session.Change = change, change
+	environment := open(t, e, session)
+	access := environment.Access
+	if !slices.Contains(access.Own, change) || slices.Contains(access.Write, change) || slices.Contains(access.Look, change) {
+		t.Fatalf("access = %+v", access)
+	}
+	if path := environment.Variable("PATH"); !strings.HasPrefix(path, filepath.Join(e.Folders.ChangeTools(), "go", "bin")+":"+root) {
+		t.Fatalf("PATH = %s", path)
+	}
+	if environment.Variable("GOTOOLCHAIN") != "local" {
+		t.Fatal("the session can fetch another Go")
+	}
+	for _, folder := range slices.Concat(access.Own, access.Read, access.Write, access.Look) {
+		if relative, err := filepath.Rel(folder, other); err == nil && filepath.IsLocal(relative) {
+			t.Errorf("%s gives access to another change", folder)
+		}
+	}
+	session.ReadOnly = true
+	if access = open(t, e, session).Access; slices.Contains(access.Own, change) || !slices.Contains(access.Read, change) {
+		t.Fatalf("access of the reviewer = %+v", access)
+	}
+
+	channel := filepath.Join(root, "workspaces", "channels", "c1")
+	for name, wrong := range map[string]func(*Session){
+		"all changes":    func(s *Session) { s.Change = e.Folders.Changes() },
+		"other records":  func(s *Session) { s.Change = filepath.Join(root, ".dsh", "agents") },
+		"a way out":      func(s *Session) { s.Change = change + "/../../../agents" },
+		"another folder": func(s *Session) { s.Change = filepath.Join(root, "workspaces", "one") },
+		"a chat":         func(s *Session) { s.Chat = "chat" },
+		"a channel": func(s *Session) {
+			s.Channel, s.Workspace, s.Account.ForChannels = channel, channel, true
+		},
+	} {
+		session := session
+		wrong(&session)
+		if _, err := e.Open(session); err == nil {
+			t.Errorf("a session may work on Kami itself with %s", name)
+		}
+	}
+}
+
 func TestAChatSeesTheBrowserOfItsTask(t *testing.T) {
 	e, root := environments(t)
 	session := ownerSession(root, NewAccount(Codex, "one", SignedIn))

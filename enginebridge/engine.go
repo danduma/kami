@@ -119,11 +119,14 @@ type SessionOptions struct {
 	// task for it. Its tools are scoped to the chat, and its answers are the chat's.
 	Chat string `json:"chat,omitempty"`
 	// Task file bounds are enforced by the CLI process environment.
-	Channel   string      `json:"channel,omitempty"`
-	AlsoWrite []string    `json:"alsoWrite,omitempty"`
-	ReadOnly  bool        `json:"readOnly,omitempty"`
-	OneOff    bool        `json:"oneOff,omitempty"`
-	Agent     AgentChoice `json:"agent"`
+	Channel   string   `json:"channel,omitempty"`
+	AlsoWrite []string `json:"alsoWrite,omitempty"`
+	ReadOnly  bool     `json:"readOnly,omitempty"`
+	// Change is the folder of a change to Kami itself that the owner allowed. Only the Host
+	// sets it, and never from what a model says.
+	Change string      `json:"change,omitempty"`
+	OneOff bool        `json:"oneOff,omitempty"`
+	Agent  AgentChoice `json:"agent"`
 	// Workspace is the application-selected working directory. Empty uses the
 	// engine's default. Sessions may share files while retaining separate logs.
 	Workspace   string            `json:"workspace,omitempty"`

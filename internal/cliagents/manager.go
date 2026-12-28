@@ -19,6 +19,7 @@ type OpenSession struct {
 	ID, Token, SessionID, Workspace, Context, Effort string
 	Picked                                           Picked
 	AlsoWrite                                        []string
+	Change                                           string
 	Variables                                        []string
 	Channel, Chat                                    string
 	ReadOnly                                         bool
@@ -80,7 +81,7 @@ func (m *Manager) Open(ctx context.Context, o OpenSession) (*Connection, error) 
 		if err != nil {
 			return driver.Lease{}, err
 		}
-		s := Session{ID: o.ID, Token: o.Token, Account: o.Picked.Account, Version: use.Version, Workspace: o.Workspace, AlsoWrite: o.AlsoWrite, Variables: o.Variables, Channel: o.Channel, Chat: o.Chat, ReadOnly: o.ReadOnly}
+		s := Session{ID: o.ID, Token: o.Token, Account: o.Picked.Account, Version: use.Version, Workspace: o.Workspace, AlsoWrite: o.AlsoWrite, Variables: o.Variables, Channel: o.Channel, Chat: o.Chat, ReadOnly: o.ReadOnly, Change: o.Change}
 		env, err := m.Accounts.Environments.Open(s)
 		if err != nil {
 			use.Done()

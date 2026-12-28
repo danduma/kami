@@ -61,6 +61,13 @@ func (f Folders) ToolSocket() string { return filepath.Join(f.Socket(), "kami.so
 // Skills are those installed in Kami.
 func (f Folders) Skills() string { return filepath.Join(f.Root, ".agents", "skills") }
 
+// Changes has a folder for each change to Kami itself, in the private data: nobody works in
+// one whom the Host did not send there after the owner allowed it.
+func (f Folders) Changes() string { return filepath.Join(f.Root, ".dsh", "self", "work") }
+
+// ChangeTools are what such work needs and the image does not have, such as Go.
+func (f Folders) ChangeTools() string { return filepath.Join(f.Root, ".dsh", "self", "tools") }
+
 func (f Folders) home(shared bool) string {
 	if shared {
 		return filepath.Join(f.Root, "home-restricted")
@@ -84,6 +91,9 @@ type Session struct {
 	AlsoWrite []string
 	// ReadOnly is for tasks started from a chat that may only read.
 	ReadOnly bool
+	// Change is the folder of a change to Kami itself. The session may write in it, or with
+	// ReadOnly only look at it.
+	Change string
 	// Channel is the folder of the channel that started the task, if other people
 	// take part in it. The task then reaches nothing of the owner's and runs as
 	// executor.SharedUser.
@@ -150,6 +160,11 @@ func (e Environments) Open(s Session) (driver.Environment, error) {
 			}
 		}
 	}
+	if s.Change != "" {
+		if relative, err := filepath.Rel(e.Folders.Changes(), s.Change); err != nil || relative == "." || !filepath.IsLocal(relative) || shared || s.Chat != "" {
+			return none, errors.New("this session cannot work on Kami itself")
+		}
+	}
 	program, err := spec.Program(e.Folders.Install(spec.ID, s.Version), runtime.GOARCH)
 	if err != nil {
 		return none, err
@@ -194,6 +209,19 @@ func (e Environments) Open(s Session) (driver.Environment, error) {
 	openRTK(&variables, spec, account, home)
 
 	own := []string{account, files, temporary}
+	if s.Change != "" {
+		if s.ReadOnly {
+			readable = append(readable, s.Change)
+		} else {
+			own = append(own, s.Change)
+		}
+		if _, err := os.Stat(e.Folders.ChangeTools()); err == nil {
+			readable = append(readable, e.Folders.ChangeTools())
+			variables.prefix("PATH", filepath.Join(e.Folders.ChangeTools(), "go", "bin"))
+			// The release names its Go exactly, and nothing else is fetched for it.
+			variables.set("GOTOOLCHAIN=local")
+		}
+	}
 	if s.Chat != "" && !shared {
 		browser, environment, err := executor.TaskBrowser(s.Chat, s.ID)
 		if err != nil {
@@ -228,7 +256,7 @@ func (e Environments) Open(s Session) (driver.Environment, error) {
 		Hidden: []string{e.Folders.private("..")}, Owner: !shared, Groups: groupsOf(s.Token),
 	}
 	folders := append([]string{}, s.AlsoWrite...)
-	if s.Workspace != "" {
+	if s.Workspace != "" && s.Workspace != s.Change { // That one lies in Hidden.
 		folders = append(folders, s.Workspace)
 	}
 	if s.ReadOnly {
@@ -277,6 +305,16 @@ func (v *variableList) set(entries ...string) {
 		v.remove(name)
 		*v = append(*v, entry)
 	}
+}
+
+// prefix puts a folder in front of a list of folders.
+func (v *variableList) prefix(name, folder string) {
+	for _, entry := range *v {
+		if value, found := strings.CutPrefix(entry, name+"="); found && value != "" {
+			folder += string(os.PathListSeparator) + value
+		}
+	}
+	v.set(name + "=" + folder)
 }
 
 func (v *variableList) remove(name string) {

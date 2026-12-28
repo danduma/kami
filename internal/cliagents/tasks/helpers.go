@@ -64,6 +64,8 @@ func (s *Service) StartHelper(ctx context.Context, lead string, in HelperStart) 
 		return Started{}, invalid("job must be a short title")
 	case strings.TrimSpace(in.Prompt) == "" || len(in.Prompt) > maxPrompt:
 		return Started{}, invalid("prompt needs 1 to %d characters", maxPrompt)
+	case in.Worktree && leader.Change != "":
+		return Started{}, invalid("work on Kami itself stays in its folder, so its helpers cannot have a worktree")
 	case in.Worktree && leader.ReadOnly:
 		return Started{}, invalid("this task may only read, so its helpers cannot have a worktree")
 	}
@@ -75,12 +77,12 @@ func (s *Service) StartHelper(ctx context.Context, lead string, in HelperStart) 
 		return Started{}, err
 	}
 	e, err := s.claimHelper(Task{ID: uuid.NewString(), Lead: leader.ID, Name: in.Name, Job: in.Job, Place: leader.Place,
-		Channel: leader.Channel, ReadOnly: leader.ReadOnly, CreatedAt: clock.Now().UTC()})
+		Channel: leader.Channel, ReadOnly: leader.ReadOnly, Change: leader.Change, CreatedAt: clock.Now().UTC()})
 	if err != nil {
 		return Started{}, err
 	}
 	return s.begin(ctx, engine, e, e.task.ID, nil, Start{Channel: leader.Channel, Workspace: leader.Workspace, Environment: session.Options.Environment,
-		ReadOnly: leader.ReadOnly, AlsoWrite: session.Options.AlsoWrite, Prompt: in.Prompt, Agent: in.Agent, Worktree: in.Worktree})
+		ReadOnly: leader.ReadOnly, Change: leader.Change, AlsoWrite: session.Options.AlsoWrite, Prompt: in.Prompt, Agent: in.Agent, Worktree: in.Worktree})
 }
 
 // claimHelper saves a new helper under a name that no other one of the task has.

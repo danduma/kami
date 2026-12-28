@@ -66,10 +66,12 @@ type Task struct {
 	// Askers are other chats that gave it work, as when an app is changed from a topic.
 	Askers []string `json:"askers,omitempty"`
 	Approval
-	Place     Place     `json:"place"`
-	Channel   string    `json:"channel,omitempty"` // the folder of a channel with other people
-	ReadOnly  bool      `json:"readOnly,omitempty"`
-	Workspace string    `json:"workspace"`
+	Place     Place  `json:"place"`
+	Channel   string `json:"channel,omitempty"` // the folder of a channel with other people
+	ReadOnly  bool   `json:"readOnly,omitempty"`
+	Workspace string `json:"workspace"`
+	// Change is the folder of a change to Kami itself, for the work that the Host starts.
+	Change    string    `json:"change,omitempty"`
 	Worktree  *Worktree `json:"worktree,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 

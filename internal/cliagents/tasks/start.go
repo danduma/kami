@@ -33,7 +33,8 @@ type Start struct {
 	Workspace   string // the chat's folder
 	Environment map[string]string
 	ReadOnly    bool
-	Approval    // of the turn that asks
+	Approval           // of the turn that asks
+	Change      string // the folder of a change to Kami itself, which is the task's folder then
 	// Conversation is the chat as the model sees it, for an agent that needs all of it.
 	Conversation string
 
@@ -78,6 +79,8 @@ func (s *Service) Start(ctx context.Context, in Start) (Started, error) {
 		return Started{}, invalid("job must be a short title")
 	case strings.TrimSpace(in.Prompt) == "" || len(in.Prompt) > maxPrompt:
 		return Started{}, invalid("prompt needs 1 to %d characters", maxPrompt)
+	case in.Change != "" && (in.Worktree || in.Channel != "" || in.Place.App != ""):
+		return Started{}, invalid("a change to Kami itself has a folder of its own")
 	case in.Worktree && in.ReadOnly:
 		return Started{}, invalid("this chat may only read, so its tasks cannot have a worktree")
 	}
@@ -91,7 +94,7 @@ func (s *Service) Start(ctx context.Context, in Start) (Started, error) {
 		in.Job = "General assistant"
 	}
 	task := Task{ID: uuid.NewString(), Job: in.Job, Description: in.Description, Parent: in.Parent, Place: in.Place,
-		Channel: in.Channel, ReadOnly: in.ReadOnly, CreatedAt: clock.Now().UTC(), Approval: in.Approval}
+		Channel: in.Channel, ReadOnly: in.ReadOnly, Change: in.Change, CreatedAt: clock.Now().UTC(), Approval: in.Approval}
 	if in.Asker != in.Parent {
 		task.Askers = []string{in.Asker}
 	}
@@ -284,7 +287,7 @@ func (s *Service) launch(ctx context.Context, engine *cliagent.Engine, id string
 	if err != nil {
 		return Started{}, err
 	}
-	folder, alsoWrite, err := in.folders(s.Limit)
+	folder, alsoWrite, err := in.folders(filepath.Join(s.Folders.Root, ".dsh"), s.Limit)
 	if err != nil {
 		return Started{}, err
 	}
@@ -304,7 +307,7 @@ func (s *Service) launch(ctx context.Context, engine *cliagent.Engine, id string
 		return Started{}, err
 	}
 	session, err := engine.CreateAs(ctx, id, enginebridge.SessionOptions{
-		Parent: task.Parent, Channel: task.Channel, AlsoWrite: alsoWrite, ReadOnly: task.ReadOnly, Agent: in.Agent,
+		Parent: task.Parent, Channel: task.Channel, AlsoWrite: alsoWrite, ReadOnly: task.ReadOnly, Change: task.Change, Agent: in.Agent,
 		Workspace: task.Workspace, Environment: in.Environment, Scope: task.scope(), Context: enginebridge.SessionContext{Text: standing},
 	})
 	if err != nil {
@@ -385,8 +388,12 @@ func resolve(base, path string) string {
 
 // folders returns the task's folder and the others that it may write in. The owner's are
 // made if they are missing. In a channel other people could have put a link in the way, so
-// there they must exist, and the environment of the CLI checks where they are.
-func (in Start) folders(limit agentfs.Limit) (folder string, alsoWrite []string, err error) {
+// there they must exist, and the environment of the CLI checks where they are. Kami's own
+// records are private, which that environment holds to as well.
+func (in Start) folders(private string, limit agentfs.Limit) (folder string, alsoWrite []string, err error) {
+	if in.Change != "" { // The environment of the CLI checks that it is one.
+		return in.Change, nil, nil
+	}
 	if !filepath.IsAbs(in.Workspace) {
 		return "", nil, invalid("the chat has no folder")
 	}
@@ -399,6 +406,9 @@ func (in Start) folders(limit agentfs.Limit) (folder string, alsoWrite []string,
 			if relative, err := filepath.Rel(in.Channel, path); err != nil || !filepath.IsLocal(relative) {
 				return "", nil, invalid("a task from a channel can only work in that channel's folder")
 			}
+		}
+		if _, err := agentfs.Inside(private, path); err == nil {
+			return "", nil, invalid("the folder %s holds Kami's own records", path)
 		}
 		if limit != nil {
 			if _, err := limit(path); err != nil {

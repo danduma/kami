@@ -192,7 +192,9 @@ func (s *Service) git(ctx context.Context, task Task, folder string, write []str
 	defer os.RemoveAll(temporary)
 	access := executor.Access{Own: []string{temporary}, Write: write, Look: []string{home}, Owner: owner,
 		Hidden: []string{filepath.Join(s.Folders.Root, ".dsh")}, Groups: cliagents.Groups("git " + uuid.NewString())}
-	if !slices.Contains(write, folder) {
+	if task.Change != "" {
+		access.Read = append(access.Read, task.Change)
+	} else if !slices.Contains(write, folder) {
 		access.Look = append(access.Look, folder)
 	}
 	if !owner { // The repository can begin above the task's folder.
