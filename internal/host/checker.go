@@ -22,6 +22,7 @@ import (
 	"kami/harness/assembly"
 	"kami/harness/clock"
 	"kami/harness/failure"
+	"kami/harness/memory"
 	"kami/harness/recall"
 	sessionformat "kami/harness/session"
 	"kami/harness/tools"
@@ -64,7 +65,9 @@ func checkerPresetDefinition() agentpreset.Definition {
 	}
 }
 
-func internalPreset(id string) bool { return id == proactive.PresetID || id == checkerPresetID }
+func internalPreset(id string) bool {
+	return id == proactive.PresetID || id == checkerPresetID || id == reflectionPresetID
+}
 
 // answerChecker looks at Kami's answers after they are sent, and writes to the owner only if
 // one has to be corrected.
@@ -228,27 +231,37 @@ func cut(text string, limit int) string {
 	return text
 }
 
-// check runs the checker once. Its own session is not kept.
-func (c *answerChecker) check(ctx context.Context, chat string, answer checkedAnswer, turn []sessionformat.Event) error {
-	b := c.b
-	workspace := b.native.WorkspaceForSession(chat)
+// aside prepares a session that looks at the work from outside: nothing of it is kept, and it
+// can change nothing but what the caller gives it in LocalToolSource. The folder has the notes,
+// for reading. The caller sets the model.
+func (b *backgroundService) aside(preset, name, workspace string, steps int) (assembly.NativeFactory, assembly.NativeRuntimeIdentity, *memory.Folder, error) {
 	// One ID for all, so a provider can keep the instructions and tools ready.
-	id := uuid.NewSHA1(uuid.NameSpaceOID, []byte("checker/"+b.service.Snapshot().SessionID)).String()
+	id := uuid.NewSHA1(uuid.NameSpaceOID, []byte(name+"/"+b.service.Snapshot().SessionID)).String()
 	built, err := b.build(id, workspace, "")
 	if err != nil {
-		return err
+		return assembly.NativeFactory{}, assembly.NativeRuntimeIdentity{}, nil, err
 	}
 	factory, identity := built.Factory, built.Identity
-	identity.AgentPreset, factory.TasksReadOnly = checkerPresetID, true
+	identity.AgentPreset, factory.TasksReadOnly = preset, true
 	factory.Storage = unsavedSession{}
-	factory.ResolveTurnModel = func(context.Context) (agent.TurnModel, error) { return b.models.checkerRoute(chat) }
-	// The notes are those that the answer had, and nothing here can change them.
 	folder := factory.Memory
 	factory.Memory, factory.MemoryChanged, factory.MemoryForget = nil, nil, nil
 	factory.ContextSource, factory.SystemContextSource, factory.PromptSource = nil, nil, nil
 	factory.ToolSource, factory.ToolInvocationSource, factory.ExtensionScope = nil, nil, nil
 	factory.WithoutInstructionFiles = true
-	factory.Limits.MaxSteps, factory.Limits.MaxModelCalls = checkSteps, checkSteps
+	factory.Limits.MaxSteps, factory.Limits.MaxModelCalls = steps, steps
+	return factory, identity, folder, nil
+}
+
+// check runs the checker once. Its own session is not kept.
+func (c *answerChecker) check(ctx context.Context, chat string, answer checkedAnswer, turn []sessionformat.Event) error {
+	b := c.b
+	workspace := b.native.WorkspaceForSession(chat)
+	factory, identity, folder, err := b.aside(checkerPresetID, "checker", workspace, checkSteps)
+	if err != nil {
+		return err
+	}
+	factory.ResolveTurnModel = func(context.Context) (agent.TurnModel, error) { return b.models.checkerRoute(chat) }
 	report := &checkerMessage{checker: c, chat: chat, answer: answer}
 	if c.approval != nil {
 		report.approval = c.approval(turn)

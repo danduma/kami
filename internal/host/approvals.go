@@ -48,6 +48,7 @@ type approvalDesk struct {
 	notifyMain  func(ctx context.Context, id, text string) error
 	taskTitles  func() (map[string]string, error) // of the scheduled tasks, by id
 	kamiChange  func(id string) (changeView, error)
+	lessons     *lessons
 
 	pages     *board.Store
 	announced string        // the file with the sign-ins that the phone was told of
@@ -64,7 +65,8 @@ func openApprovals(path string, native *hostruntime.NativeHost, pages *board.Sto
 			slog.Error("tell the chat about its drafts", "session", r.Chat, "error", err)
 		}
 		waitingChanged(native)
-		if added && !d.askPerson(r) {
+		// A lesson can wait until the owner looks, and most come at night.
+		if added && r.Kind != lessonKind && !d.askPerson(r) {
 			if err := pages.AddNotice(r.Chat, r.Title); err != nil {
 				slog.Warn("record phone notice", "error", err)
 			}
@@ -183,6 +185,7 @@ type waitingChange struct {
 	Scheduled string       `json:"scheduled,omitempty"`
 	Always    string       `json:"always,omitempty"`
 	Change    *changeView  `json:"change,omitempty"` // to Kami itself
+	Lesson    *lessonView  `json:"lesson,omitempty"`
 }
 
 func (d *approvalDesk) waitingChanges() ([]waitingChange, error) {
@@ -195,7 +198,8 @@ func (d *approvalDesk) waitingChanges() ([]waitingChange, error) {
 		if !ok && d.channels != nil {
 			draft, ok = d.channels.WaitingDraft(r)
 		}
-		if kami, about := d.changeOf(r); about {
+		if change.Lesson = d.lessons.view(r); change.Lesson != nil {
+		} else if kami, about := d.changeOf(r); about {
 			change.Change = &kami
 		} else if ok {
 			draft.Scheduled, draft.Always = change.Scheduled, change.Always
@@ -228,6 +232,10 @@ func (d *approvalDesk) report(ctx context.Context, r approvals.Request) error {
 		change, _ := d.changeOf(r)
 		text, quiet := kamiOutcome(r, change.Change)
 		return d.native.DeliverOutcome(ctx, r.Chat, r.ID, text, quiet)
+	}
+	if r.Kind == lessonKind {
+		// Nothing has to be done about it, so no turn starts.
+		return errors.Join(d.lessons.answered(r), d.native.DeliverOutcome(ctx, r.Chat, r.ID, lessonOutcome(r), true))
 	}
 	if uuid.Validate(r.Task) == nil { // A CLI agent's task, and not a turn of the chat.
 		return d.native.DeliverTaskOutcome(ctx, r.Chat, r.Task, r.ID, outcomeText(r), quiet)

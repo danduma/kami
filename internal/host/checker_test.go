@@ -42,8 +42,9 @@ type checkDesk struct {
 	answer  func(body string) []any // the chat's answer to the owner
 	correct func(body string) []any // and to what a check found
 	check   func(r checkRequest) []any
-	policy  string // of recall, for the next chat
-	notes   string // the choice for each message
+	look    func(r checkRequest) []any // the nightly look back
+	policy  string                     // of recall, for the next chat
+	notes   string                     // the choice for each message
 }
 
 // checkRequest is one request of the checker, as its model gets it.
@@ -111,6 +112,8 @@ func (d *checkDesk) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case strings.Contains(body, "You check an answer that Kami"):
 		backgroundResponse(w, d.check(d.checkRequest(raw)))
+	case strings.Contains(body, "You look back at the work of Kami"):
+		backgroundResponse(w, d.look(d.checkRequest(raw)))
 	case strings.Contains(body, "Choose memory for this message."):
 		w.Header().Set("Content-Type", "application/json") // It is not streamed.
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": uuid.NewString(), "status": "completed", "output": backgroundText(d.notes)})

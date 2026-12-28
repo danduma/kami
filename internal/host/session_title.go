@@ -35,6 +35,17 @@ func (m *hostModels) generateTitle(ctx context.Context, route agent.ModelRoute, 
 	return result.Content, nil
 }
 
+// judge asks the model that checks the answers of a chat one question, without tools.
+func (m *hostModels) judge(ctx context.Context, chat, instructions, text string) (string, error) {
+	model, err := m.checkerRoute(chat)
+	if err != nil {
+		return "", err
+	}
+	ctx = agent.WithModelCallOptions(agent.WithModelRoute(ctx, model.Route), agent.ModelCallOptions{Purpose: "lesson-check"})
+	result, err := model.Model.Complete(ctx, []agent.Message{{Role: "system", Content: instructions}, {Role: "user", Content: text}}, nil)
+	return result.Content, err
+}
+
 // routedTitle names a chat that a route of the owner runs. A native model names it if one
 // is set up; otherwise the first message does, so that no CLI turn is spent on it.
 func (m *hostModels) routedTitle(ctx context.Context, text string) (string, error) {

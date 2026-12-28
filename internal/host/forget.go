@@ -38,14 +38,15 @@ type cliForgetter interface {
 // forgetting takes a fact out of everything that Kami reads. The owner first sees the
 // exact text on an approval card. Their own view of the chats stays as it is.
 type forgetting struct {
-	root   string
-	folder *memory.Folder
-	chats  *sessionformat.ForgottenStore
-	native *hostruntime.NativeHost
-	topics *topics.Service
-	claim  sessionformat.OwnerClaim
-	desk   *approvals.Service
-	pages  *board.Store
+	lessons *lessons
+	root    string
+	folder  *memory.Folder
+	chats   *sessionformat.ForgottenStore
+	native  *hostruntime.NativeHost
+	topics  *topics.Service
+	claim   sessionformat.OwnerClaim
+	desk    *approvals.Service
+	pages   *board.Store
 	// background gives nil until the background Agent is set up.
 	background func() *backgroundService
 	main       func() string       // the chat for requests of work that the owner does not see
@@ -273,6 +274,13 @@ func (f *forgetting) previewPages(words []string) (pages, plans []memory.NoteCut
 			slog.Error("look for something to forget in the feedback", "error", err)
 		}
 		plans = append(plans, said...)
+		if f.lessons != nil {
+			learned, err := f.lessons.store.PreviewForget(phrases)
+			if err != nil {
+				slog.Error("look for something to forget in the lessons", "error", err)
+			}
+			plans = append(plans, learned...)
+		}
 	}
 	return f.pages.PreviewForget(phrases), plans
 }
@@ -303,7 +311,15 @@ func (f *forgetting) applyPages(scope forgetScope) (removed int, err error) {
 	if saidErr != nil {
 		err = errors.Join(err, fmt.Errorf("the feedback: %w", saidErr))
 	}
-	return len(pages) + len(plans) + len(said), err
+	learned := 0
+	if f.lessons != nil {
+		gone, waiting, goneErr := f.lessons.store.ForgetApproved(phrases, scope.Plans)
+		if goneErr = errors.Join(goneErr, f.lessons.forgotten(waiting)); goneErr != nil {
+			err = errors.Join(err, fmt.Errorf("the lessons: %w", goneErr))
+		}
+		learned = len(gone)
+	}
+	return len(pages) + len(plans) + len(said) + learned, err
 }
 
 // apply carries out an approved request. Notes, pages and plans come first, because only

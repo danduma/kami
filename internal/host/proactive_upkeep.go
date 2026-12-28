@@ -14,6 +14,7 @@ import (
 
 // upkeepDue runs once a day on the service's driver, as everything here does.
 func (b *backgroundService) upkeepDue(ctx context.Context) (bool, error) {
+	b.reflection.start() // Nothing here waits for it.
 	if b.memory == nil {
 		return false, nil
 	}

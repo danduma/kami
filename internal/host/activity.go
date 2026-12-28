@@ -31,6 +31,7 @@ type activityLog struct {
 	publish func(string, any)
 	// Set before the Host serves requests.
 	approvals   *approvals.Service
+	lessons     *lessons
 	tasks       func() *tasks.Service // nil without CLI agents
 	connections func() ([]connectors.Connection, error)
 	schedules   func(context.Context) (schedule.Document, error)
@@ -45,9 +46,11 @@ func (l *activityLog) note(e activity.Entry) {
 		slog.Error("note what Kami did", "kind", e.Kind, "error", err)
 	}
 	if added {
-		l.publish("activity.changed", struct{}{})
+		l.changed()
 	}
 }
+
+func (l *activityLog) changed() { l.publish("activity.changed", struct{}{}) }
 
 // ofAnApp tells whether the work is a regular run of an app. Those have their own list in
 // the app, and would fill this one. The task of a page in a chat is the page's session.
@@ -337,6 +340,7 @@ func (l *activityLog) answered(_ context.Context, before activity.Cursor, limit 
 	for _, r := range requests {
 		out = append(out, entryOf(r))
 	}
+	l.lessons.mark(out)
 	return out, nil
 }
 
@@ -347,6 +351,7 @@ func (l *activityLog) answeredOne(_ context.Context, id string) (activity.Entry,
 	}
 	e := entryOf(r)
 	e.Detail = r.Detail // A request to forget has none any more.
+	l.lessons.describe(&e)
 	return e, err
 }
 

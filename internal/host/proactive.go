@@ -71,6 +71,7 @@ type backgroundService struct {
 	forgotten         *sessionformat.ForgottenStore
 	cuts              contextCuts
 	checker           *answerChecker
+	reflection        *reflection   // nil if Kami does not look back at night
 	lull              time.Duration // how long a chat rests before it is spoken to
 }
 

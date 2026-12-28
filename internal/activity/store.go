@@ -62,6 +62,8 @@ type Entry struct {
 	Name       string `json:"name,omitempty"`
 	Person     string `json:"person,omitempty"` // somebody else who allowed it
 	Detail     string `json:"detail,omitempty"` // only when one entry is asked for
+	Lesson     string `json:"lesson,omitempty"` // names what Kami learned, to undo it
+	Undone     bool   `json:"undone,omitempty"` // the lesson
 }
 
 const schema = `

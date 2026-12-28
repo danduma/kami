@@ -146,6 +146,8 @@ func describeRequest(ctx context.Context) (recordedRequest, error) {
 		request.Purpose = forRecall
 	case "app-ask":
 		request.Purpose = forApp
+	case "lesson-check":
+		request.Purpose = forCheck
 	default:
 		return request, fmt.Errorf("record a model request: %q is a new purpose", purpose)
 	}

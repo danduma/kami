@@ -198,6 +198,9 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	if err := seedPluginBuilder(dshHome, where.agentsHome); err != nil {
 		return fmt.Errorf("initialize plugin-builder: %w", err)
 	}
+	if err := seedReflection(dshHome); err != nil {
+		return fmt.Errorf("initialize self-reflection: %w", err)
+	}
 	if err := seedKamiDeveloper(dshHome, where.agentsHome); err != nil {
 		return fmt.Errorf("initialize kami-developer: %w", err)
 	}
@@ -619,7 +622,24 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	if err != nil {
 		return err
 	}
-	forget := &forgetting{root: root, folder: accountMemory, chats: forgotten, native: native, topics: topicService, claim: claims.Acquire, invalidated: conversations.invalidate,
+	learned := &lessons{store: &proactive.LessonStore{Path: filepath.Join(dshHome, "storages", "lessons.json")}, folder: accountMemory, desk: desk.Service,
+		chat: func(ctx context.Context, id string) ([]sessionformat.Event, error) {
+			artifact, err := native.SessionArtifact(ctx, id)
+			if err == nil && !readableHostSession(artifact.Header) {
+				err = os.ErrNotExist // The owner cannot open it.
+			}
+			return sessionformat.ModelEvents(artifact.Events, forgotten.Cuts(id)), err
+		},
+		name:  func(chat string) string { return native.ReadTitle(chat) },
+		topic: func(slug string) (string, error) { topic, err := topicService.Get(slug); return topic.Title, err },
+		ask: func(ctx context.Context, instructions, text string) (string, error) {
+			return models.judge(ctx, mainOrigin().Chat, instructions, text)
+		},
+		published: did.changed,
+	}
+	learned.register()
+	desk.lessons, did.lessons = learned, learned
+	forget := &forgetting{lessons: learned, root: root, folder: accountMemory, chats: forgotten, native: native, topics: topicService, claim: claims.Acquire, invalidated: conversations.invalidate,
 		pages: pages, background: backgroundRef.Load,
 		desk: desk.Service, main: func() string { return mainOrigin().Chat }, changed: noteBackgroundChange, cli: func() cliForgetter {
 			if agents := cliAgents.Load(); agents != nil {
@@ -824,6 +844,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				conversations.chatTools.Store(sid, func(ctx context.Context, selection agentpreset.Selection) []agent.Tool {
 					available := append(pages.Tools(), chatTasks.tools(selection)...)
 					available = append(available, selfTools(self, sid, func() tasks.Approval { return taskApproval.ofTurn(runtime.OpenTurnEvents()) }, selection)...)
+					available = append(available, learned.tools(sid, selection)...)
 					return append(available, topicTools(topicService, true, selection, native.PublishHostEvent)...)
 				})
 				carry := runtime.JobApproval
@@ -856,6 +877,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				available = append(available, chatTasks.tools(binding.Definition().Tools)...)
 				if !unattended {
 					available = append(available, selfTools(self, sid, func() tasks.Approval { return taskApproval.ofTurn(runtime.OpenTurnEvents()) }, binding.Definition().Tools)...)
+					available = append(available, learned.tools(sid, binding.Definition().Tools)...)
 				}
 				available = append(available, topicTools(topicService, !unattended, binding.Definition().Tools, native.PublishHostEvent)...)
 				return available, nil
@@ -885,6 +907,10 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 			},
 			approval: func(events []sessionformat.Event) json.RawMessage { return carried(taskApproval.ofTurn(events)) }}
 		defer func() { cancel(); background.checker.wait() }()
+	}
+	if sim == nil { // A simulation is about what the owner's own words lead to.
+		background.reflection = &reflection{ctx: runCtx, b: background, lessons: learned, skills: &skills.Registry{DSHHome: dshHome, AgentsHome: where.agentsHome}}
+		defer func() { cancel(); background.reflection.wait() }()
 	}
 	backgroundRef.Store(background)
 	background.pages = pages
@@ -1270,7 +1296,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		document.ChatTitle = native.ReadTitle(document.Chat)
 		document.Topic, _ = topicService.ChatTopic(document.Chat)
 	}}
-	memoryHTTP := background.withFeedback(memoryRoutes(accountMemory))
+	memoryHTTP := learned.routes(background.withFeedback(memoryRoutes(accountMemory)))
 	pluginHTTP := extensions.Handler()
 	mcpHTTP := mcpManager.Handler()
 	channelHTTP, connectorHTTP := channelService.Handler(), connectorService.Handler()

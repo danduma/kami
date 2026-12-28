@@ -186,6 +186,7 @@ type Service struct {
 	lasting map[string]func(Request) (Lasting, bool)
 	private map[string]bool
 	button  map[string]bool
+	untyped map[string]bool // kinds that a typed yes is never about
 	resumes map[string]bool
 	check   func(Request) error
 	started bool
@@ -209,7 +210,7 @@ func Open(options Options) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{options: options, db: db, retryAfter: time.Minute, actions: map[string]Action{}, edits: map[string]Edit{}, lasting: map[string]func(Request) (Lasting, bool){}, private: map[string]bool{}, button: map[string]bool{}, resumes: map[string]bool{}}
+	s := &Service{options: options, db: db, retryAfter: time.Minute, actions: map[string]Action{}, edits: map[string]Edit{}, lasting: map[string]func(Request) (Lasting, bool){}, private: map[string]bool{}, button: map[string]bool{}, untyped: map[string]bool{}, resumes: map[string]bool{}}
 	s.ctx, s.cancel = context.WithCancel(context.Background())
 	return s, nil
 }
@@ -247,6 +248,20 @@ func (s *Service) RegisterButtonOnly(kind string, action Action) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.button[kind] = true
+}
+
+// NotByTyping says that a typed yes is never about requests of this kind, because they can wait
+// in a chat for days. So they also do not keep it from allowing another one.
+func (s *Service) NotByTyping(kind string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.untyped[kind] = true
+}
+
+func (s *Service) isUntyped(r Request) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.untyped[r.Kind]
 }
 
 func (s *Service) buttonOnly(kind string) bool {
@@ -701,6 +716,7 @@ func (s *Service) AnswerTyped(chat, text string, at time.Time) (Request, bool, e
 		return Request{}, false, err
 	}
 	list, err := s.list("state=? AND chat=? AND id NOT IN (SELECT request FROM shared)", Waiting, chat)
+	list = slices.DeleteFunc(list, s.isUntyped)
 	if err != nil || len(list) != 1 || at.UnixMilli() < list[0].ShownAt || s.buttonOnly(list[0].Kind) {
 		return Request{}, false, err
 	}

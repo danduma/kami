@@ -121,3 +121,45 @@ func (f *Folder) Delete(ctx context.Context, name, revision string) error {
 	}
 	return err
 }
+
+// Replace puts other words in the place of old, which the note at name has to say exactly
+// once. Otherwise the error is ErrChanged and nothing is changed. With empty words the old
+// ones are taken out.
+func (f *Folder) Replace(ctx context.Context, source Source, name, old, words string) error {
+	name, err := f.clean(name)
+	if err != nil {
+		return err
+	}
+	old, words = strings.TrimSpace(old), strings.TrimSpace(words)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.with(func(root *os.Root) error {
+		changed, err := f.edit(ctx, root, name, func(note *Note, exists bool) (bool, error) {
+			if !exists {
+				return false, fs.ErrNotExist
+			}
+			if note.Broken || old == "" || strings.Count(note.Text(), old) != 1 {
+				return false, ErrChanged
+			}
+			text := strings.Replace(note.Text(), old, words, 1)
+			for strings.Contains(text, "\n\n\n") {
+				text = strings.ReplaceAll(text, "\n\n\n", "\n\n")
+			}
+			// Never empty, so that a note without any text left is one, too.
+			return note.apply(Note{Body: "# " + cmp.Or(note.Title, nameOf(name)) + "\n\n" + strings.TrimSpace(text)}, source, false)
+		})
+		if err != nil {
+			return err
+		}
+		if changed {
+			if note, err := readNote(root, name); err == nil {
+				f.record(root, "Saved "+noteLink(note))
+			}
+			slog.Info("memory.saved", "path", name)
+		}
+		if _, err := f.scan(root); err != nil { // The note is saved; another file cannot be read.
+			slog.Warn("read the memory", "error", err)
+		}
+		return nil
+	})
+}
