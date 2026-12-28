@@ -612,6 +612,14 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		}
 	}()
 	defer func() { cancel(); <-collected }()
+	var self *selfDesk // nil in a simulation
+	if sim == nil {
+		folders := cliagents.Folders{Root: root}
+		if self, err = openSelf(selfOptions{Folder: filepath.Dir(folders.Changes()), Keeper: selfchange.NewKeeper(filepath.Join(dshHome, "keeper")), Tools: selfchange.NewToolchain(folders.ChangeTools()),
+			Approvals: desk, Native: native, Chats: fixedChats, Topics: topicService, Agents: cliAgents.Load, Cuts: forgotten.Cuts, Resting: safe.resting}); err != nil {
+			return err
+		}
+	}
 	forget := &forgetting{root: root, folder: accountMemory, chats: forgotten, native: native, topics: topicService, claim: claims.Acquire, invalidated: conversations.invalidate,
 		pages: pages, background: backgroundRef.Load,
 		desk: desk.Service, main: func() string { return mainOrigin().Chat }, changed: noteBackgroundChange, cli: func() cliForgetter {
@@ -816,6 +824,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				// A CLI that runs this chat gets the same chat tools as the native runtime.
 				conversations.chatTools.Store(sid, func(ctx context.Context, selection agentpreset.Selection) []agent.Tool {
 					available := append(pages.Tools(), chatTasks.tools(selection)...)
+					available = append(available, selfTools(self, sid, func() tasks.Approval { return taskApproval.ofTurn(runtime.OpenTurnEvents()) }, selection)...)
 					return append(available, topicTools(topicService, true, selection, native.PublishHostEvent)...)
 				})
 				carry := runtime.JobApproval
@@ -846,6 +855,9 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 					return nil, err
 				}
 				available = append(available, chatTasks.tools(binding.Definition().Tools)...)
+				if !unattended {
+					available = append(available, selfTools(self, sid, func() tasks.Approval { return taskApproval.ofTurn(runtime.OpenTurnEvents()) }, binding.Definition().Tools)...)
+				}
 				available = append(available, topicTools(topicService, !unattended, binding.Definition().Tools, native.PublishHostEvent)...)
 				return available, nil
 			}
@@ -1062,7 +1074,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	go func() { defer close(tasksDone); planned.Run(runCtx) }()
 	defer func() { cancel(); <-tasksDone }()
 	if sim == nil {
-		news := selfNews{status: selfchange.NewKeeper(filepath.Join(dshHome, "keeper")).Status, log: noted, note: did.note, deliver: native.DeliverOutcome, resting: safe.resting,
+		news := selfNews{status: self.keeper.Status, changed: native.PublishHostEvent, log: noted, note: did.note, deliver: native.DeliverOutcome, resting: safe.resting,
 			chat: func() string { return mainOrigin().Chat }}
 		newsDone := make(chan struct{})
 		go func() { defer close(newsDone); news.run(runCtx) }()
@@ -1096,7 +1108,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		desk.agentEvent(name, data)
 	}
 	openedAgents, openErr := sim.openAgents(runCtx, root, builder, homes.environment, account, agentEvent, taskChat(native, inputattachments.Store{Files: files, Images: images}), taskHooks{
-		Deliver: appChats.news(deliverTaskNews(native, backgroundRef.Load), backgroundRef.Load), Context: appChats.notes(topicNotes(accountMemory)),
+		Deliver: self.news(appChats.news(deliverTaskNews(native, backgroundRef.Load), backgroundRef.Load)), Context: appChats.notes(topicNotes(accountMemory)),
 		Withdraw: func(task, why string) error { return desk.Withdraw(approvals.Origin{Task: task}, why) },
 		Opened:   taskApproval.tasks.Store,
 		Shells:   shells, Selection: toolSource.selection, ChatTools: conversations.sessionTools,
@@ -1280,6 +1292,9 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	if sim == nil {   // On the owner's computer there is no sandbox.
 		announceApps(appStore, native, jobs.Changed, jobHost.changed)
 		go shipApps(runCtx, appStore, connectorService, wakeShipping)
+		changesDone := make(chan struct{})
+		go func() { defer close(changesDone); self.run(runCtx) }()
+		defer func() { cancel(); <-changesDone }()
 		appStore.OnGrantsChanged = jobs.Replan // Not without a running service, which would hold the simulated clock.
 		stopJobs, err := jobHost.start(runCtx, jobs)
 		if err != nil {
@@ -1290,7 +1305,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	signInsWatched := make(chan struct{})
 	go func() { defer close(signInsWatched); desk.watchSignIns(runCtx) }()
 	defer func() { cancel(); <-signInsWatched }()
-	deskHTTP, didHTTP := desk.handler(), did.list().Handler()
+	deskHTTP, didHTTP, selfHTTP := desk.handler(), did.list().Handler(), self.handler()
 	mayHTTP := permissionsDesk{approvals: desk.Service, connections: connectorService.List, servers: mcpManager.ListViews, registered: mcpManager.RegisteredBy,
 		apps: appStore, market: func(ctx context.Context, app string) (bool, error) { return marketApp(ctx, appStore, account, app) }, rules: channelService.Rules, taskTitles: desk.taskTitles}.handler()
 	agentsHTTP := agentRoutes(root, cliAgents.Load(), shells, native, func() string { return mainOrigin().Chat }, conversations.routesHTTP(native))
@@ -1342,6 +1357,10 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 			}
 			if r.URL.Path == waitingPath || strings.HasPrefix(r.URL.Path, approvals.Path+"/") {
 				deskHTTP.ServeHTTP(w, r)
+				return
+			}
+			if r.URL.Path == selfPath || strings.HasPrefix(r.URL.Path, selfPath+"/") {
+				selfHTTP.ServeHTTP(w, r)
 				return
 			}
 			if r.URL.Path == activity.Path || strings.HasPrefix(r.URL.Path, activity.Path+"/") {

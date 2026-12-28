@@ -22,10 +22,14 @@ type selfNews struct {
 	deliver func(ctx context.Context, chat, id, text string, quiet bool) error
 	chat    func() string
 	resting func() bool
+	// changed tells the clients to look again. May be nil.
+	changed func(kind string, data any)
+	last    *string
 }
 
 func (n selfNews) run(ctx context.Context) {
 	last := ""
+	n.last = new(string)
 	for {
 		if err := n.look(ctx); err != nil && !errors.Is(err, selfchange.ErrNoKeeper) && ctx.Err() == nil && err.Error() != last {
 			last = err.Error()
@@ -34,7 +38,7 @@ func (n selfNews) run(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(15 * time.Second):
+		case <-time.After(5 * time.Second):
 		}
 	}
 }
@@ -45,6 +49,16 @@ func (n selfNews) look(ctx context.Context) error {
 	status, err := n.status(ctx)
 	if err != nil {
 		return err
+	}
+	if n.changed != nil && n.last != nil {
+		now := fmt.Sprint(status.Running, status.Phase, status.Waiting != nil, len(status.Versions), status.Release)
+		if status.Build != nil {
+			now += status.Build.Version + status.Build.State
+		}
+		if *n.last != "" && *n.last != now {
+			n.changed("self.changed", struct{}{})
+		}
+		*n.last = now
 	}
 	titles := map[string]string{}
 	for _, version := range status.Versions {

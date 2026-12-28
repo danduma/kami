@@ -2303,6 +2303,90 @@ paths:
                   questions: {type: array, items: {$ref: '#/components/schemas/WaitingQuestion'}}
                   signIns: {type: array, items: {$ref: '#/components/schemas/WaitingSignIn'}}
         '503': {description: Storage unavailable}
+  /v1/self:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    get:
+      summary: Read the changes to Kami itself and its versions
+      description: '`self.changed` on the Host stream says when to read it again. It works without a recovery service; then nothing can be changed.'
+      operationId: getSelf
+      responses:
+        '200':
+          description: Changes, the newest first, and what the recovery service says
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Self'}
+  /v1/self/ask:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    post:
+      summary: Say what should be different about Kami
+      description: Kami looks into it in its lasting chat Improve Kami. Nothing is written into the chat that asks.
+      operationId: improveKami
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request]
+              properties:
+                request: {type: string}
+                chat: {type: string, format: uuid, description: The chat it is about; its last messages go along}
+      responses:
+        '200': {description: The change, content: {application/json: {schema: {$ref: '#/components/schemas/SelfChange'}}}}
+        '422': {description: 'It could not be asked; error says why'}
+  /v1/self/update:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    post:
+      summary: Bring the changes that are on to the installed release
+      operationId: updateSelf
+      responses:
+        '200': {description: The change that does it, content: {application/json: {schema: {$ref: '#/components/schemas/SelfChange'}}}}
+        '422': {description: 'It is not possible now; error says why'}
+        '503': {description: There is no recovery service}
+  /v1/self/keep:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    post:
+      summary: Keep the version that waits for it
+      operationId: keepSelf
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [version], properties: {version: {type: string}}}}}
+      responses:
+        '200': {description: It stays}
+        '422': {description: 'It does not wait any more; error says why'}
+        '503': {description: There is no recovery service}
+  /v1/self/back:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    post:
+      summary: Go back to the version before
+      description: The Host that answers ends with it.
+      operationId: returnSelf
+      responses:
+        '200': {description: It has begun}
+        '422': {description: 'It is not possible now; error says why'}
+        '503': {description: There is no recovery service}
+  /v1/self/changes/{id}/{action}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: id, in: path, required: true, schema: {type: string}}
+    - name: action
+      in: path
+      required: true
+      description: 'stop ends the work on it. on and off make a new version, which needs the button on a card as well. hide takes it out of the chat that asked.'
+      schema: {type: string, enum: [stop, 'on', 'off', hide]}
+    post:
+      summary: Stop a change, turn it on or off, or hide it
+      operationId: editSelfChange
+      responses:
+        '200': {description: The change that was made or edited, content: {application/json: {schema: {$ref: '#/components/schemas/SelfChange'}}}}
+        '404': {description: There is no such change}
+        '409': {description: The change is past that point}
+        '503': {description: There is no recovery service}
   /v1/approvals/settings:
     parameters:
     - $ref: '#/components/parameters/AccountName'
@@ -5999,6 +6083,63 @@ components:
         shownAt: {type: integer, format: int64, description: When this version of the card appeared}
         answeredAt: {type: integer, format: int64}
         finishedAt: {type: integer, format: int64}
+    SelfChange:
+      type: object
+      description: Something about Kami that the owner wants to be different. One with sets only turns others on or off, or brings them to a new release.
+      required: [id, title, state, created, updated]
+      properties:
+        id: {type: string}
+        title: {type: string, description: Empty until Kami proposes something}
+        request: {type: string, description: In the owner's words}
+        plan: {type: string, description: What the owner reads on the first card}
+        asked: {type: string, description: The chat it was asked in}
+        state:
+          type: string
+          enum: [looking, waiting, making, checking, ready, installing, installed, returned, refused, stopped, settled, failed]
+          description: 'waiting: for the first button. ready: for the second one. returned: Kami went back to the version before. settled: without a new version. Only the recovery service makes it installed.'
+        reason: {type: string}
+        seen: {type: boolean, description: The chat that asked shows it no more}
+        created: {type: string, format: date-time}
+        updated: {type: string, format: date-time}
+        approval: {type: string, description: The card that waits or was answered last}
+        task: {type: string, description: The coding agent that makes it}
+        files: {type: array, items: {type: string}}
+        parts: {type: array, items: {type: string}, description: Parts that protect the owner and are touched}
+        said: {type: string, description: What the coding agent says it did}
+        findings: {type: string, description: What the second agent says}
+        failures:
+          type: array
+          description: Checks that fail with the change and not without it
+          items: {type: object, properties: {check: {type: string}, tests: {type: array, items: {type: string}}, text: {type: string}}}
+        oneWay: {type: boolean, description: The version before cannot read the data afterwards}
+        shared: {type: boolean, description: It changes the part that all accounts of the installation use}
+        version: {type: string}
+        release: {type: string}
+        'on': {type: boolean, description: The running version has it}
+        sets: {type: object, additionalProperties: true}
+    Self:
+      type: object
+      required: [available, changes]
+      properties:
+        available: {type: boolean, description: The installation has a recovery service that answers}
+        problem: {type: string, description: Why it does not answer}
+        chat: {type: string, format: uuid, description: 'The lasting chat, once there is one'}
+        resting: {type: boolean, description: Plugins and scheduled tasks wait until the owner turns them on again}
+        behind: {type: boolean, description: The changes that run belong to an older release than the installed one}
+        changes: {type: array, items: {$ref: '#/components/schemas/SelfChange'}}
+        recovery:
+          type: object
+          properties:
+            running: {type: string}
+            kept: {type: string}
+            release: {type: string}
+            shared: {type: boolean, description: This account may change the shared part too}
+            code: {type: string, description: Opens the recovery page; only for the owner of the installation}
+            phase: {type: string, description: Of a switch under way}
+            versions: {type: array, items: {type: object, properties: {id: {type: string}, title: {type: string}, made: {type: string, format: date-time}}}}
+            waiting: {type: object, description: The running version goes away again unless it is kept, properties: {before: {type: string}, until: {type: string, format: date-time}}}
+            build: {type: object, properties: {version: {type: string}, state: {type: string, enum: [checking, building, trying, ready, found, failed]}, error: {type: string}}}
+            events: {type: array, items: {type: object, properties: {id: {type: string}, kind: {type: string}, version: {type: string}, reason: {type: string}, at: {type: string, format: date-time}}}}
     WaitingApproval:
       description: A waiting request with what an app needs to show all of it anywhere.
       allOf:
@@ -6008,6 +6149,7 @@ components:
           draft: {$ref: '#/components/schemas/MessageDraft'}
           post: {$ref: '#/components/schemas/Post'}
           scheduled: {type: string, description: Title of the scheduled task that it is for}
+          change: {$ref: '#/components/schemas/SelfChange'}
           always: {type: string, description: 'What the owner can allow for every run of that task: the action, or who gets the message. It is missing where they are asked each time.'}
     WaitingQuestion:
       type: object

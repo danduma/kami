@@ -25,6 +25,7 @@ import (
 	"kami/internal/hostruntime"
 	"kami/internal/httpapi"
 	"kami/internal/mcpclient"
+	"kami/internal/selfchange"
 	mcpconfig "kami/mcp"
 )
 
@@ -46,6 +47,7 @@ type approvalDesk struct {
 	posts       *connectors.Service
 	notifyMain  func(ctx context.Context, id, text string) error
 	taskTitles  func() (map[string]string, error) // of the scheduled tasks, by id
+	kamiChange  func(id string) (selfchange.Change, error)
 
 	pages     *board.Store
 	announced string        // the file with the sign-ins that the phone was told of
@@ -180,6 +182,7 @@ type waitingChange struct {
 	Post      *cards.Post  `json:"post,omitempty"`
 	Scheduled string       `json:"scheduled,omitempty"`
 	Always    string       `json:"always,omitempty"`
+	Change    *changeView  `json:"change,omitempty"` // to Kami itself
 }
 
 func (d *approvalDesk) waitingChanges() ([]waitingChange, error) {
@@ -192,7 +195,10 @@ func (d *approvalDesk) waitingChanges() ([]waitingChange, error) {
 		if !ok && d.channels != nil {
 			draft, ok = d.channels.WaitingDraft(r)
 		}
-		if ok {
+		if kami, about := d.changeOf(r); about {
+			view := viewOfChange(kami, nil)
+			change.Change = &view
+		} else if ok {
 			draft.Scheduled, draft.Always = change.Scheduled, change.Always
 			change.Draft = &draft
 		} else if d.posts != nil {
@@ -219,10 +225,25 @@ func (d *approvalDesk) report(ctx context.Context, r approvals.Request) error {
 	if r.Shared != nil {
 		return d.reportShared(ctx, r, quiet)
 	}
+	if selfchange.ChangeOf(r) != "" {
+		change, _ := d.changeOf(r)
+		text, quiet := kamiOutcome(r, change)
+		return d.native.DeliverOutcome(ctx, r.Chat, r.ID, text, quiet)
+	}
 	if uuid.Validate(r.Task) == nil { // A CLI agent's task, and not a turn of the chat.
 		return d.native.DeliverTaskOutcome(ctx, r.Chat, r.Task, r.ID, outcomeText(r), quiet)
 	}
 	return d.native.DeliverOutcome(ctx, r.Chat, r.ID, outcomeText(r), quiet)
+}
+
+// changeOf is the change to Kami that a card is about.
+func (d *approvalDesk) changeOf(r approvals.Request) (selfchange.Change, bool) {
+	id := selfchange.ChangeOf(r)
+	if id == "" || d.kamiChange == nil {
+		return selfchange.Change{}, false
+	}
+	change, err := d.kamiChange(id)
+	return change, err == nil
 }
 
 func outcomeText(r approvals.Request) string {

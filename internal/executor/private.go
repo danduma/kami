@@ -38,7 +38,7 @@ const ProgramFolder = "/kami"
 // permission mode lets them.
 var (
 	privateEditable = []string{"skills", "AGENTS.md"}
-	privateReadable = []string{"attachments", "plugins/profile/node_modules", "agents/bin", "agents/front", "agents/installs", "self/source"}
+	privateReadable = []string{"attachments", "plugins/profile/node_modules", "agents/bin", "agents/front", "agents/installs"}
 )
 
 const privateSocket = "agents/socket" // of Kami's tools, which know each session
