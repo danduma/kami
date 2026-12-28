@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
-import { AppWindow, Globe, KeyRound, Plug, User } from 'lucide-react'
+import { AppWindow, CalendarClock, Globe, KeyRound, Plug, User } from 'lucide-react'
 import { accessLabels, type ConnectionAccess } from '../api/connectionCalls'
 import { Logo } from '../brands/Logo'
 import { useLocale } from '../locale'
@@ -23,7 +23,7 @@ function Problem() { const { t } = useLocale(); return <p className="kami-proble
 
 function Row({ row, all, manager, busy, failed }: { row: Permission; all: Permission[]; manager: PermissionsManager; busy: boolean; failed: boolean }) {
   const { t, language } = useLocale(), [ending, setEnding] = useState(false), name = t('Access to {name}', { name: row.title })
-  const icon: ReactNode = row.kind === 'account' ? <Logo id={row.service ?? ''} /> : row.kind === 'server' ? <Plug size={18} /> : row.kind === 'app' ? <AppWindow size={18} /> : row.kind === 'site' ? <Globe size={18} /> : <User size={18} />
+  const icon: ReactNode = row.kind === 'account' ? <Logo id={row.service ?? ''} /> : row.kind === 'server' ? <Plug size={18} /> : row.kind === 'app' ? <AppWindow size={18} /> : row.kind === 'site' ? <Globe size={18} /> : row.kind === 'task' ? <CalendarClock size={18} /> : <User size={18} />
   return <li className="kami-permission"><span className="kami-icon">{icon}</span><div>
     <strong>{row.title}</strong>{permissionWords(row, all, t, language).map(line => <small key={line}>{line}</small>)}
     {row.shell && <small><KeyRound size={12} aria-hidden="true" /> {t('Command-line tools get its token too')}</small>}
@@ -35,7 +35,8 @@ function Row({ row, all, manager, busy, failed }: { row: Permission; all: Permis
     {ending && <div role="alert"><small>{t('This ends at once. What waits for this person’s approval then waits for you.')}</small>
       <div className="kami-ending"><button type="button" className="kami-undo" disabled={busy} onClick={() => void manager.end(row)}>{t('End')}</button><button type="button" className="kami-undo" autoFocus onClick={() => setEnding(false)}>{t('Cancel')}</button></div></div>}
     {failed && <Problem />}
-  </div>{row.kind === 'person' && !ending && <button type="button" className="kami-undo" aria-label={t('End') + ': ' + row.title} onClick={() => setEnding(true)}>{t('End')}</button>}</li>
+  </div>{row.kind === 'person' && !ending && <button type="button" className="kami-undo" aria-label={t('End') + ': ' + row.title} onClick={() => setEnding(true)}>{t('End')}</button>}
+    {row.kind === 'task' && <button type="button" className="kami-undo" disabled={busy} aria-label={t('End') + ': ' + row.title} onClick={() => void manager.end(row)}>{t('End')}</button>}</li>
 }
 function Switch({ label, name = label, help, on, busy, onChange }: { label: string; name?: string; help?: string; on: boolean; busy: boolean; onChange: (on: boolean) => unknown }) {
   return <div className="kami-switch"><span>{label}{help && <small>{help}</small>}</span>

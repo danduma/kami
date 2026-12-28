@@ -54,7 +54,7 @@ export function ReviewDialog({ list, id, userId, chatTitle, onChat, close }: { l
   return <dialog ref={dialog} className="review-dialog" aria-label={title} onClose={() => { close(); leaving.current?.() }} onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}>
     <div className="review-inside">
       <header><h2>{title}</h2><button type="button" className="icon-button" aria-label={t('Close')} title={t('Close')} onClick={() => dialog.current?.close()}><X size={18} /></button></header>
-      <p className="review-from">{[chatTitle(item.chat), draft && <DraftNote key="from" draft={draft} />, approval?.scheduled && reviewText(language, 'task', approval.scheduled)].filter(Boolean).map((part, index) => <span key={index}>{part}</span>)}
+      <p className="review-from">{[chatTitle(item.chat), draft && <DraftNote key="from" draft={draft} />, !draft && approval?.scheduled && reviewText(language, 'task', approval.scheduled)].filter(Boolean).map((part, index) => <span key={index}>{part}</span>)}
         <button type="button" className="text-button" onClick={() => { leaving.current = () => onChat(item); dialog.current?.close() }}>{t('Open chat')}</button></p>
       {approval && confirmsRule(approval) && <strong>{approval.title}</strong>}
       {draft ? <DraftBody key={draft.hash} draft={draft} userId={userId} /> : post ? <PostReview post={post} userId={userId} calls={postCalls(userId)} />

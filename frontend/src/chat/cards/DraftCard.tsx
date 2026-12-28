@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { MailCheck, Paperclip, Pencil } from 'lucide-react'
 import { answerDraft, saveDraft } from '../../api/controller'
 import { useLocale } from '../../locale'
-import { canSend, draftFields, draftProblem, draftText, editableFields, editedDraft, hasEdits, keepDraft, type DraftText, type SavedDraft } from './draft'
+import { canAlways, canSend, draftFields, draftProblem, draftText, editableFields, editedDraft, hasEdits, keepDraft, type DraftText, type SavedDraft } from './draft'
 import { reviewText } from '../../agents/review'
 import { CardFrame } from './CardView'
 
@@ -15,13 +15,13 @@ export function DraftCard({ draft, userId }: { draft: SavedDraft; userId: string
   return <div className="message" data-request={draft.id} tabIndex={-1}><CardFrame icon={<MailCheck size={17} />} title={reviewText(language, 'send')} note={<DraftNote draft={draft} />}><DraftBody draft={draft} userId={userId} /></CardFrame></div>
 }
 export function DraftNote({ draft }: { draft: SavedDraft }) {
-  const { t } = useLocale()
-  return draft.account && t('From {account}', { account: draft.account })
+  const { t, language } = useLocale()
+  return <>{draft.account && t('From {account}', { account: draft.account })}{draft.account && draft.scheduled && ' · '}{draft.scheduled && reviewText(language, 'task', draft.scheduled)}</>
 }
 
 /** The message, which the owner can edit here, and the buttons. */
 export function DraftBody({ draft, userId }: { draft: SavedDraft; userId: string }) {
-  const { t } = useLocale()
+  const { t, language } = useLocale(), always = !!draft.always
   const [text, setText] = useState(() => editedDraft(draft)), [editing, setEditing] = useState(() => hasEdits(draft))
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
   const message = useRef<HTMLTextAreaElement>(null), opened = useRef(false)
@@ -53,7 +53,7 @@ export function DraftBody({ draft, userId }: { draft: SavedDraft; userId: string
       <p>{text.body}</p>
     </div>}
     {!!draft.attachments?.length && <div>{draft.attachments.map((name, index) => <small key={index}><Paperclip size={12} aria-hidden="true" /> {name}</small>)}</div>}
-    <small>{t('Nothing is sent until you press Send.')}</small>
+    <small>{always ? reviewText(language, 'coversMessages', draft.always) : t('Nothing is sent until you press Send.')}</small>
     {error && <div role="alert" className="feedback">{t(error)}</div>}
     <div className="chat-card-actions">
       {editing
@@ -62,6 +62,7 @@ export function DraftBody({ draft, userId }: { draft: SavedDraft; userId: string
         : <><button type="button" className="model-secondary" disabled={busy} onClick={() => void run(() => answerDraft(userId, draft))}>{t('Don’t send')}</button>
           <button type="button" className="model-secondary" disabled={busy} onClick={() => edit(true)}><Pencil size={14} aria-hidden="true" /> {t('Edit')}</button></>}
       <button type="button" className="primary-button" disabled={busy || !canSend(draft, text)} onClick={() => void run(() => answerDraft(userId, draft, text))}>{t('Send')}</button>
+      {always && <button type="button" className="model-secondary draft-always" disabled={busy || !canSend(draft, text) || !canAlways(draft, text)} onClick={() => void run(() => answerDraft(userId, draft, text, true))}>{reviewText(language, 'always')}</button>}
     </div>
   </>
 }

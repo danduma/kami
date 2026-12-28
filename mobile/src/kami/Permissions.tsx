@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { AppWindow, Globe, Plug, User } from 'lucide-react-native'
+import { AppWindow, CalendarClock, Globe, Plug, User } from 'lucide-react-native'
 import { accessLabels, type ConnectionAccess } from '../../../frontend/src/api/connectionCalls'
 import { grantSwitches, permissionKey, permissionWords, type Permission, type PermissionsManager } from '../../../frontend/src/kami/permissions'
 import { Choice } from '../extensions/Choice'
@@ -29,7 +29,7 @@ export function PermissionsPage({ manager }: { manager: PermissionsManager }) {
 }
 
 function Row({ row, all, manager, busy, failed }: { row: Permission; all: Permission[]; manager: PermissionsManager; busy: boolean; failed: boolean }) {
-  const { t, language } = useLocale(), [ending, setEnding] = useState(false), Icon = { server: Plug, app: AppWindow, site: Globe, person: User, account: Plug }[row.kind]
+  const { t, language } = useLocale(), [ending, setEnding] = useState(false), Icon = { server: Plug, app: AppWindow, site: Globe, person: User, task: CalendarClock, account: Plug }[row.kind]
   return <Panel style={styles.panel}><View style={[s.row, { alignItems: 'flex-start', gap: 12 }]}><View style={styles.icon}>{row.kind === 'account' ? <Logo id={row.service ?? ''} /> : <Icon size={21} color={muted} />}</View>
     <View style={{ flex: 1, minWidth: 0, gap: 2 }}><Text style={x.title}>{row.title}</Text>
       {permissionWords(row, all, t, language).map(line => <Text key={line} style={s.meta}>{line}</Text>)}
@@ -40,6 +40,7 @@ function Row({ row, all, manager, busy, failed }: { row: Permission; all: Permis
     {row.kind === 'person' && (ending ? <View style={{ gap: 8 }}><Hint>{t('This ends at once. What waits for this person’s approval then waits for you.')}</Hint>
       <View style={[s.row, { flexWrap: 'wrap' }]}><Button label={t('End')} dangerTone disabled={busy} onPress={() => void manager.end(row)} /><Button label={t('Cancel')} onPress={() => setEnding(false)} /></View></View>
       : <View style={{ alignItems: 'flex-start' }}><Button label={t('End')} accessibilityLabel={t('End') + ': ' + row.title} onPress={() => setEnding(true)} /></View>)}
+    {row.kind === 'task' && <View style={{ alignItems: 'flex-start' }}><Button label={t('End')} accessibilityLabel={t('End') + ': ' + row.title} disabled={busy} onPress={() => void manager.end(row)} /></View>}
     {failed && <Hint error>{t('Could not save the change. Try again.')}</Hint>}
   </Panel>
 }

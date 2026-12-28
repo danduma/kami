@@ -1,14 +1,17 @@
 // What Kami, apps and people may do now. Each row is changed where it belongs, so this only names the call.
 import { saveFetchPermission } from '../apps/fetchPermissions.ts'
 import { saveAppGrants, type AppGrants } from '../apps/grants.ts'
+import { reviewText } from '../agents/review.ts'
 import { channelCalls, connectionCalls, type ConnectionAccess } from '../api/connectionCalls.ts'
 
 export type Permission = {
-  kind: 'account' | 'server' | 'app' | 'site' | 'person'; id: string; title: string
+  kind: 'account' | 'server' | 'app' | 'site' | 'person' | 'task'; id: string; title: string
   /** `free` changes something without asking. */
   reach: 'free' | 'asks' | 'reads'
   service?: string; account?: string; access?: ConnectionAccess; shell?: boolean
   grants?: AppGrants; address?: string; sentence?: string; until?: string
+  /** What a scheduled task may do each time, or who gets its messages. */
+  always?: string; message?: boolean
 }
 export type Permissions = { permissions: Permission[]; typedYes: boolean }
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>
@@ -22,6 +25,7 @@ export const permissionsApi = (request: Request) => ({
   grants: (id: string, grants: AppGrants) => saveAppGrants(request, id, grants),
   site: (id: string, address: string, allowChanges: boolean) => saveFetchPermission(request, id, { address, allowChanges }),
   end: (id: string) => channelCalls(request).endRule(id),
+  endTask: (id: string) => request<unknown>('/v1/approvals/standing/' + encodeURIComponent(id), { method: 'DELETE' }),
   typedYes: (typedYes: boolean) => request<unknown>('/v1/approvals/settings', body('PUT', { typedYes })),
 })
 
@@ -38,6 +42,7 @@ export function permissionWords(row: Permission, all: Permission[], t: T, langua
   if (row.kind === 'account') return row.account && row.account !== row.title ? [row.account] : []
   if (row.kind === 'server') return [t('Asks before every change')]
   if (row.kind === 'site') return [row.address!]
+  if (row.kind === 'task') return [reviewText(language, row.message ? 'mayMessage' : 'mayAct', row.always)]
   if (row.kind === 'person') return [row.sentence ?? '', row.until ? t('Until {date}', { date: new Date(row.until).toLocaleDateString(language, { dateStyle: 'medium' }) }) : ''].filter(Boolean)
   const { connections = [], networkOrigins = [] } = row.grants ?? {}
   const accounts = connections.map(id => all.find(other => other.kind === 'account' && other.id === id)?.title ?? id)
@@ -103,6 +108,6 @@ export class PermissionsManager {
     return this.change(permissionKey(row), () => this.calls.grants(row.id, grants), { ...row, grants })
   }
   site = (row: Permission, on: boolean) => this.change(permissionKey(row), () => this.calls.site(row.id, row.address!, on), { ...row, reach: on ? 'free' : 'asks' })
-  end = (row: Permission) => this.change(permissionKey(row), () => this.calls.end(row.id))
+  end = (row: Permission) => this.change(permissionKey(row), () => row.kind === 'task' ? this.calls.endTask(row.id) : this.calls.end(row.id))
   typedYes = (on: boolean) => this.change('typedYes', () => this.calls.typedYes(on))
 }

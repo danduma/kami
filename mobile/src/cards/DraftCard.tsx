@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 import { MailCheck, Pencil } from 'lucide-react-native'
-import { canSend, draftFields, draftProblem, draftText, editableFields, editedDraft, hasEdits, keepDraft, type DraftText, type SavedDraft } from '../../../frontend/src/chat/cards/draft'
+import { canAlways, canSend, draftFields, draftProblem, draftText, editableFields, editedDraft, hasEdits, keepDraft, type DraftText, type SavedDraft } from '../../../frontend/src/chat/cards/draft'
 import { reviewText } from '../../../frontend/src/agents/review'
 import type { Controller } from '../api'
 import { useLocale } from '../locale'
@@ -14,12 +14,12 @@ const labels = { to: 'To', cc: 'Cc', bcc: 'Bcc', subject: 'Subject', body: 'Mess
  *  The owner can edit it here, save it for later, or send it at once. */
 export function DraftCard({ draft, api }: { draft: SavedDraft; api: Controller }) {
   const { t, language } = useLocale()
-  return <CardFrame icon={MailCheck} title={reviewText(language, 'send')} note={draft.account && t('From {account}', { account: draft.account })}><DraftBody draft={draft} api={api} /></CardFrame>
+  return <CardFrame icon={MailCheck} title={reviewText(language, 'send')} note={[draft.account && t('From {account}', { account: draft.account }), draft.scheduled && reviewText(language, 'task', draft.scheduled)].filter(Boolean).join(' · ')}><DraftBody draft={draft} api={api} /></CardFrame>
 }
 
 /** The message, which the owner can edit here, and the buttons. `answered` hears that it was sent or refused. */
 export function DraftBody({ draft, api, answered }: { draft: SavedDraft; api: Controller; answered?: () => void }) {
-  const { t } = useLocale()
+  const { t, language } = useLocale(), always = !!draft.always
   const [text, setText] = useState(() => editedDraft(draft)), [editing, setEditing] = useState(() => hasEdits(draft))
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
   function change(patch: Partial<DraftText>) {
@@ -49,7 +49,7 @@ export function DraftBody({ draft, api, answered }: { draft: SavedDraft; api: Co
         <Text selectable style={s.body}>{text.body}</Text>
       </View>}
     {draft.attachments?.map((name, index) => <Text key={index} style={s.meta}>📎 {name}</Text>)}
-    <Hint>{t('Nothing is sent until you press Send.')}</Hint>
+    <Hint>{always ? reviewText(language, 'coversMessages', draft.always) : t('Nothing is sent until you press Send.')}</Hint>
     {!!error && <Hint error>{t(error)}</Hint>}
     <View style={[s.row, { justifyContent: 'flex-end', flexWrap: 'wrap' }]}>
       {editing
@@ -59,5 +59,6 @@ export function DraftBody({ draft, api, answered }: { draft: SavedDraft; api: Co
           <Button label={t('Edit')} disabled={busy} onPress={() => edit(true)}><Pencil size={15} color={accent} /></Button></>}
       <Button primary label={t('Send')} busy={busy} disabled={!canSend(draft, text)} onPress={() => void run(() => api.answerDraft(draft, text), answered)} />
     </View>
+    {always && <Button label={reviewText(language, 'always')} disabled={busy || !canSend(draft, text) || !canAlways(draft, text)} onPress={() => void run(() => api.answerDraft(draft, text, true), answered)} />}
   </>
 }

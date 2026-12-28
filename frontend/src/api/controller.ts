@@ -313,8 +313,8 @@ export function answerApproval(userId: string, approval: SavedApproval, allow: b
   return request<unknown>(path, write('POST', body), userId)
 }
 
-export function answerDraft(userId: string, draft: SavedDraft, text?: DraftText) {
-  const { path, body } = draftAnswer(draft, text)
+export function answerDraft(userId: string, draft: SavedDraft, text?: DraftText, always?: boolean) {
+  const { path, body } = draftAnswer(draft, text, always)
   return request<unknown>(path, write('POST', body), userId)
 }
 

@@ -20,6 +20,8 @@
 .review-inside > .chat-card-actions { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 12px 20px 20px; border-top: 1px solid var(--line); background: var(--canvas); }
 .chat-card-actions.approval-actions { display: grid; grid-template-columns: minmax(0,1fr); justify-content: stretch; }
 .approval-actions button { width: 100%; min-height: 42px; justify-content: center; }
+/* On a line of its own below Send, which is the usual answer. */
+.draft-always { flex: 1 0 100%; justify-content: center; }
 .approval-words { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .approval-detail { padding: 11px 13px; border-radius: 11px; background: var(--surface-2); font: inherit; font-size: 13px; }
 .approval-more { justify-self: start; align-self: flex-start; padding: 0; }

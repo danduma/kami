@@ -299,6 +299,17 @@ async function run(browser, port, host, width, shots) {
     assert.equal(await line.count(), 0, 'a card in sight needs no line')
     await shot('approval'); await button('Allow once', request).click(); await request.waitFor({ state: 'detached' })
 
+    // A message of a scheduled task can be allowed for all of its runs, as long as it goes to the same people.
+    await page.goto(`http://127.0.0.1:${port}/chat/${other}`); await page.getByText('The roses are fine.').waitFor()
+    host.hold({ kind: 'connection.request', title: 'Send “Seed order” to Robin?', scheduled: 'Morning round', always: 'robin@garden.example', draft: { id: 'change-1', hash: 'v1', account: 'lin@garden.example', to: 'robin@garden.example', subject: 'Seed order', body: 'Two bags of beans, please.', scheduled: 'Morning round', always: 'robin@garden.example' } })
+    await line.getByText('Send “Seed order” to Robin?').waitFor(); await line.click()
+    const letter = page.getByRole('dialog', { name: 'Send this message?' }), always = button('Always allow for this scheduled task', letter)
+    await letter.getByText('Scheduled task “Morning round”').waitFor(); await fits('a message that can always be allowed'); await shot('review-always')
+    await button('Edit', letter).click(); await letter.getByLabel('To', { exact: true }).fill('sam@garden.example'); assert.ok(await always.isDisabled())
+    await button('Cancel', letter).click(); await always.click(); await letter.waitFor({ state: 'detached' })
+    assert.deepEqual([host.sent.at(-1).always, host.sent.at(-1).draft.to], [true, 'robin@garden.example']); await quiet()
+    await page.goto(`http://127.0.0.1:${port}/chat/${main}`)
+
     // A command that asks for permission comes as a question of the Host, and is an approval for the owner.
     await page.goto(`http://127.0.0.1:${port}/chat/${other}`); await page.getByText('The roses are fine.').waitFor()
     host.permit(); await button('Waiting for you: 1').click()
@@ -322,7 +333,7 @@ async function run(browser, port, host, width, shots) {
     host.wait(); await bell.getByText('Nothing is waiting for you.').waitFor(); await page.keyboard.press('Escape'); await quiet()
 
     // An account that is in use is removed only after a second question.
-    await page.goto(`http://127.0.0.1:${port}/settings/agents`); await page.getByText('Plus · Ready · Active tasks: 2').waitFor()
+    await page.goto(`http://127.0.0.1:${port}/settings/agents`); await page.getByText('Plus · Ready · Tasks running: 2').waitFor()
     await button('Details of Codex').click(); await button('Remove').click(); await button('Remove').click()
     await page.getByText('Tasks are working on this account. Removing it stops them.').waitFor()
     await button('Stop them and remove').waitFor(); await button('Cancel').click()

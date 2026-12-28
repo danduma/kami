@@ -264,8 +264,8 @@ export class Controller {
     const { path, body } = approvalAnswer(approval, allow, always)
     return this.request<unknown>(path, json('POST', body))
   }
-  answerDraft(draft: SavedDraft, text?: DraftText) {
-    const { path, body } = draftAnswer(draft, text)
+  answerDraft(draft: SavedDraft, text?: DraftText, always?: boolean) {
+    const { path, body } = draftAnswer(draft, text, always)
     return this.request<unknown>(path, json('POST', body))
   }
   saveDraft(draft: SavedDraft, text: DraftText) {

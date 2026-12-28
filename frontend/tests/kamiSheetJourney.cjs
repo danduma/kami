@@ -19,6 +19,7 @@ function kamiHost() {
   let permissions = [
     { kind: 'account', id: 'mail', title: 'Garden mail', reach: 'free', service: 'google', account: 'lin@garden.example', access: 'write', shell: true },
     { kind: 'person', id: 'rule-1', title: 'Robin', reach: 'free', sentence: 'Robin can fully control the seed orders' },
+    { kind: 'task', id: 'standing-1', title: 'Morning round', reach: 'free', always: 'robin@garden.example', message: true },
     { kind: 'server', id: 'notes', title: 'notes', reach: 'asks' },
     { kind: 'app', id: 'watering', title: 'Watering', reach: 'reads', grants },
   ], typedYes = false
@@ -47,6 +48,7 @@ function kamiHost() {
     if (at === '/v1/permissions') return { permissions, typedYes }
     if (at === '/v1/approvals/settings') { typedYes = body.typedYes; return { typedYes } }
     if (at === '/v1/connectors/mail') { saved.push(body); permissions = permissions.map(row => row.id === 'mail' ? { ...row, access: body.access, reach: body.access === 'write' ? 'free' : 'asks' } : row); return {} }
+    if (at === '/v1/approvals/standing/standing-1') { permissions = permissions.filter(row => row.id !== 'standing-1'); return [204] }
     if (at === '/v1/channels/rules/rule-1') { permissions = permissions.filter(row => row.id !== 'rule-1'); return [204] }
     if (at === '/v1/apps/watering/grants') { permissions = permissions.map(row => row.id === 'watering' ? { ...row, grants: body } : row); return body }
     if (at === '/v1/settings/proactive') return { enabled: true, phase: 'waiting', nextRunAt: Date.now() + 90 * 60_000 }
@@ -116,6 +118,7 @@ async function run(browser, port, host, width, shots) {
     await access.waitFor(); await fits('the permissions'); await shot('permissions')
     await access.getByRole('radio', { name: 'Ask before' }).click()
     await access.getByRole('radio', { name: 'Ask before', checked: true }).waitFor(); assert.deepEqual(host.saved, [{ access: 'ask' }])
+    await sheet.getByText('May send messages to robin@garden.example').waitFor(); await button('End: Morning round', sheet).click(); await sheet.getByText('May send messages to').waitFor({ state: 'detached' })
     await button('End: Robin', sheet).click(); await button('End', sheet).click(); await sheet.getByText('Robin can fully control').waitFor({ state: 'detached' })
     await sheet.getByRole('switch', { name: 'Watering: May run by itself' }).click({ force: true })
     await sheet.getByRole('switch', { name: 'Typing yes is enough' }).click({ force: true })
