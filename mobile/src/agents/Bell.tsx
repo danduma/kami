@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { Bell as BellIcon, CircleHelp, KeyRound, ShieldAlert } from 'lucide-react-native'
+import { Bell as BellIcon, CircleHelp, KeyRound, ShieldAlert, Workflow } from 'lucide-react-native'
 import { useTask, useTasks, useTeam } from '../../../frontend/src/agents/useAgents'
 import { taskPose } from '../../../frontend/src/agents/text'
 import type { WaitingItem, WaitingList } from '../../../frontend/src/agents/waiting'
@@ -13,20 +13,21 @@ import { useLocale } from '../locale'
 import { accent, Button, Hint, IconButton, ink, muted, s, Sheet, SheetScroll } from '../ui'
 import { TaskStatus } from './TaskCard'
 
-type Waiting = { api: Controller; list: WaitingList; onOpen: (item: WaitingItem) => void; onTask: (chat: string, task: string) => void; onChat: (chat: string) => void }
+type Waiting = { api: Controller; list: WaitingList; onOpen: (item: WaitingItem) => void; onTask: (chat: string, task: string) => void; /** Opens the sheet about Kami, with the tasks at work. */ onKami: () => void; onChat: (chat: string) => void }
 /** What the bell of every screen shows, and where it leads. */
 export const BellContext = createContext<Waiting | undefined>(undefined)
 
-/** What waits for the owner, and the tasks at work, in the header of every screen. A phone has room for one button.
- *  It comes when it has something to say. The tasks of the open `chat` are in sight there already. */
+/** What waits for the owner, in the header of every screen. While nothing waits but something works in another chat,
+ *  the button is about that. It comes when it has something to say. The tasks of the open `chat` are in sight there already. */
 export function Bell({ color = ink, background, chat }: { color?: string; background?: string; chat?: string }) {
   const waiting = useContext(BellContext)!
   const { t } = useLocale(), { items, error } = useSyncExternalStore(waiting.list.subscribe, waiting.list.get), active = useTasks().rows.filter(row => row.active)
-  const running = active.length, [open, setOpen] = useState(false)
-  const label = [items.length ? t('Waiting for you: {count}', { count: items.length }) : t('Waiting for you'), running > 0 && t('Tasks running: {count}', { count: running })].filter(Boolean).join(', ')
-  if (!open && !error && !items.length && active.every(row => chat && row.chats.includes(chat))) return null
+  const running = active.length, [open, setOpen] = useState(false), rings = open || error || items.length > 0
+  const label = [rings && (items.length ? t('Waiting for you: {count}', { count: items.length }) : t('Waiting for you')), running > 0 && t('Working now: {count}', { count: running })].filter(Boolean).join(', ')
+  if (!rings && active.every(row => chat && row.chats.includes(chat))) return null
+  const Icon = rings ? BellIcon : Workflow
   return <>
-    <Appear as="pop"><IconButton label={label} accessibilityState={{ expanded: open }} style={{ backgroundColor: background }} onPress={() => setOpen(true)}><BellIcon size={21} color={color} strokeWidth={1.75} /></IconButton>
+    <Appear as="pop"><IconButton label={label} accessibilityState={rings ? { expanded: open } : undefined} style={{ backgroundColor: background }} onPress={rings ? () => setOpen(true) : waiting.onKami}><Icon size={21} color={color} strokeWidth={1.75} /></IconButton>
       {items.length > 0 && <Count value={items.length} />}{running > 0 && <Count value={running} work />}</Appear>
     {open && <BellSheet {...waiting} running={running} onClose={() => setOpen(false)} />}
   </>
@@ -40,8 +41,8 @@ function Count({ value, work }: { value: number; work?: boolean }) {
 const icons = { approval: ShieldAlert, question: CircleHelp, 'sign-in': KeyRound }
 const kinds = { approval: 'Approval needed', question: 'Answer needed', 'sign-in': 'Sign-in needed' } as const
 
-function BellSheet({ api, list, onOpen, onTask, running, onClose }: Waiting & { running: number; onClose: () => void }) {
-  const { t } = useLocale(), { items, error } = useSyncExternalStore(list.subscribe, list.get), { rows } = useTasks()
+function BellSheet({ api, list, onOpen, onKami, running, onClose }: Waiting & { running: number; onClose: () => void }) {
+  const { t } = useLocale(), { items, error } = useSyncExternalStore(list.subscribe, list.get)
   const { called } = useChief(), places = usePlaces(), [titles, setTitles] = useState<ReadonlyMap<string, string>>(new Map())
   // Only the names of chats come from here, so the list shows without them.
   useEffect(() => {
@@ -58,11 +59,11 @@ function BellSheet({ api, list, onOpen, onTask, running, onClose }: Waiting & { 
       return <Row key={item.key} onPress={() => afterClose(() => onOpen(item))}><View style={styles.icon}><Icon size={20} color={accent} /></View>
         <View style={x.identity}><Text style={x.title}>{item.title}</Text><Text style={s.meta}>{[t(kinds[item.kind]), item.chat ? place(item.chat) : item.signIn?.account].filter(Boolean).join(' · ')}</Text></View></Row>
     })}
-    {running > 0 && <><Text accessibilityRole="header" style={s.sheetTitle}>{t('Working now')}</Text>
-      {rows.filter(row => row.active).map(row => <Running key={row.id} id={row.id} place={place(row.chats[0])} onPress={row.chats[0] ? () => afterClose(() => onTask(row.chats[0], row.id)) : undefined} />)}</>}
+    {running > 0 && <Row onPress={() => afterClose(onKami)}><View style={styles.icon}><Workflow size={20} color={accent} /></View>
+      <View style={x.identity}><Text style={x.title}>{t('Working now: {count}', { count: running })}</Text></View></Row>}
   </SheetScroll>}</Sheet>
 }
-function Running({ id, place, onPress }: { id: string; place: string; onPress?: () => void }) {
+export function Running({ id, place, onPress }: { id: string; place: string; onPress?: () => void }) {
   const { t } = useLocale(), task = useTask(id), [look] = useTeam(task)
   if (!task) return null
   return <Row onPress={onPress}><View style={styles.icon}><Bit look={look} state={taskPose[task.state]} size={30} /></View>

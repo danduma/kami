@@ -3,7 +3,7 @@ import { MobileAppMedia, AppMediaViewer } from './src/appMedia'
 import { Introduction } from './src/Introduction'
 import { goals } from '../frontend/src/onboarding/steps'
 import { placeText } from '../frontend/src/apps/placeText'
-import { ChiefProvider, ChiefBit, forgetChief, onAppShown, useChief } from './src/Bit'
+import { DesignKami, ChiefProvider, ChiefBit, forgetChief, onAppShown, useChief } from './src/Bit'
 import { useChiefAccount } from '../frontend/src/bots/chief'
 import { COLOURS } from '../frontend/src/bots/bits'
 import { mobileAppCache } from './src/apps/mobile'
@@ -60,13 +60,18 @@ import { routeCalls } from '../frontend/src/api/routeCalls'
 import { useStable } from '../frontend/src/useStable'
 import type { AgentsFocus } from './src/agents/Agents'
 import { Bell, BellContext } from './src/agents/Bell'
+import { activityApi } from '../frontend/src/kami/activity'
+import { ActivityManager } from '../frontend/src/kami/ActivityManager'
+import { PermissionsManager, permissionsApi } from '../frontend/src/kami/permissions'
+import { KamiSheet } from './src/kami/KamiSheet'
+import { Personality } from './src/board/Personality'
 import { noticeTarget, whenWaiting } from './src/agents/notices'
 import { resumeSignIn } from './src/agents/resume'
 import { signInNote } from './src/agents/signInNote'
 import { sender } from './src/connections/shared'
 import { BackgroundWork } from './src/backgroundWork'
 import { trackBackgroundWork, turnNotifier } from './src/turnNotifier'
-import { accent, Ambient, Button, edge, Field, Hint, ink, muted, Panel, s, useReducedMotion } from './src/ui'
+import { accent, Ambient, Button, edge, Field, Hint, ink, muted, Panel, s, Sheet, useReducedMotion } from './src/ui'
 import { accountKindApi, kindHelp, kindLabels, type AccountKind } from '../frontend/src/accounts/kind'
 import { Choices } from './src/board/Personality'
 
@@ -371,6 +376,9 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   const [transcriptCache] = useState(() => new TranscriptCache((id, sid, seq, replay, time) => { void appCache.shown(id, sid, seq, replay, time).catch(() => {}) }))
   const [topics] = useState(() => new TopicsManager((path, options) => api.request(path, options)))
   const [memory] = useState(() => new MemoryManager(memoryApi((path, options) => api.request(path, options)))), [memoryOpen, setMemoryOpen] = useState(false)
+  const [activity] = useState(() => new ActivityManager(activityApi((path, options) => api.request(path, options))))
+  const [permissions] = useState(() => new PermissionsManager(permissionsApi((path, options) => api.request(path, options))))
+  const [kamiOpen, setKamiOpen] = useState(false), [about, setAbout] = useState<'look' | 'personality'>()
   useEffect(() => topics.start(transcriptCache), [topics, transcriptCache])
   const anyUnread = useSyncExternalStore(topics.subscribe, topics.anyUnread)
   const [agents] = useState(() => new AgentsManager(agentCalls(sender(api)), () => AppState.currentState === 'active', routeCalls(sender(api))))
@@ -477,7 +485,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   const openNotice = useStable((key?: string | null) => {
     const target = noticeTarget(key)
     if (!target) return
-    setMemoryOpen(false) // The sheet would cover what opens. An unsaved edit stays in the manager.
+    setKamiOpen(false); setAbout(undefined); setMemoryOpen(false) // The sheet would cover what opens. An unsaved edit stays in the manager.
     looking.current?.()
     if (target.signIn) { showSignIn(target.signIn); return }
     if (target.message) { showRequest(target.chat, target.message, target.seq); return }
@@ -590,7 +598,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   function openConnections() { activate('me'); setMePage('settings'); setSection('connections'); setReturnToChat(true) }
   const bottomInset = keyboard ? Platform.OS === 'ios' ? Math.max(inset.bottom, 8) : 8 : Math.max(inset.bottom, 12) + 76
 
-  return <WorkspaceGestureBlockContext.Provider value={blockWorkspaceGestures}><KeepSwipeContext.Provider value={keepSwipe}><AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><BellContext.Provider value={{ api, list: waiting, onOpen: openWaiting, onTask: showRequest, onChat: showChat }}>{meeting && <Introduction close={(prompt, app) => { setMeeting(false); if (prompt) { activate('chat'); if (app) void askForApp(prompt); else ask(prompt) } }} />}{memoryOpen && <MemorySheet manager={memory} close={() => setMemoryOpen(false)} />}<KeyboardAvoidingView {...panHandlers} style={[styles.app, { overflow: 'hidden', backgroundColor: '#fafafa' }]} behavior="padding">
+  return <WorkspaceGestureBlockContext.Provider value={blockWorkspaceGestures}><KeepSwipeContext.Provider value={keepSwipe}><AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><BellContext.Provider value={{ api, list: waiting, onOpen: openWaiting, onTask: showRequest, onKami: () => setKamiOpen(true), onChat: showChat }}>{meeting && <Introduction close={(prompt, app) => { setMeeting(false); if (prompt) { activate('chat'); if (app) void askForApp(prompt); else ask(prompt) } }} />}{memoryOpen && <MemorySheet manager={memory} close={() => setMemoryOpen(false)} />}<KeyboardAvoidingView {...panHandlers} style={[styles.app, { overflow: 'hidden', backgroundColor: '#fafafa' }]} behavior="padding">
     <Animated.View collapsable={false} pointerEvents={navigationOpen ? 'auto' : 'none'} accessibilityElementsHidden={!navigationVisible} importantForAccessibility={navigationVisible ? 'auto' : 'no-hide-descendants'} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: sidebarWidth, opacity: navigationMotion, transform: [{ translateX: navigationMotion.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }) }] }}>
       <WorkspaceSidebar waiting={waiting} api={api} cache={transcriptCache} active={navigationOpen} selectedChat={session} topInset={inset.top} bottomInset={inset.bottom}
         close={closeNavigation} onSettings={() => { setMePage('settings'); setReturnToChat(true); activate('me') }}
@@ -636,7 +644,11 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     </View>}
     </View>
     </Animated.View>
-  </KeyboardAvoidingView><DocumentHost api={api} ask={text => ask(text)} /><AppMediaViewer media={appCache.media as MobileAppMedia} /></BellContext.Provider></AgentsContext.Provider></PlacesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider></KeepSwipeContext.Provider></WorkspaceGestureBlockContext.Provider>
+  </KeyboardAvoidingView>{kamiOpen && <KamiSheet api={api} activity={activity} permissions={permissions} memory={memory} cache={transcriptCache} browser={browserEvents} close={() => setKamiOpen(false)} chatTitle={id => id === api.mainSessionId ? chief.called : topics.titleOf(id)}
+    onOpen={showRequest} onPlans={() => { setTab('chat'); setSection(null); showTasks() }} onLook={() => setAbout('look')} onPersonality={() => setAbout('personality')} onMemory={() => showMemory()} />}
+  {about === 'look' && <Sheet title={t('Name and look')} onClose={() => setAbout(undefined)}>{afterClose => <DesignKami onIntroduction={() => afterClose(() => setMeeting(true))} />}</Sheet>}
+  {about === 'personality' && <Sheet title={t('Personality')} onClose={() => setAbout(undefined)}>{afterClose => <Personality api={api} close={() => afterClose(() => {})} />}</Sheet>}
+  <DocumentHost api={api} ask={text => ask(text)} /><AppMediaViewer media={appCache.media as MobileAppMedia} /></BellContext.Provider></AgentsContext.Provider></PlacesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider></KeepSwipeContext.Provider></WorkspaceGestureBlockContext.Provider>
 }
 
 /** The icon of the place that was just opened gives a small hop. */

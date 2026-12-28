@@ -68,7 +68,7 @@ test('a plugin sign-in opened from Settings takes the place of the sheet above i
   assert.deepEqual(opened, { tab: 'me', mePage: 'settings', section: 'connections', returnToChat: true })
 })
 
-test('a tapped notification closes the notes above the page it opens', () => {
+test('a tapped notification closes the sheets above the page it opens', () => {
   const names = ['showChat', 'showRequest', 'showSettings', 'showSignIn'], found: string[] = []
   let openNotice = ''
   const visit = (node: ts.Node) => {
@@ -80,18 +80,19 @@ test('a tapped notification closes the notes above the page it opens', () => {
   assert.equal(found.length, names.length)
   // The app's own functions, run on plain values in place of React's state.
   const open = (key: string | null) => new Function('noticeTarget', 'key', ts.transpile(`
-    let memoryOpen = true, session = 'other', tab = 'chat', reveal
-    const setMemoryOpen = next => { memoryOpen = next }, setSession = next => { session = next }, setTab = next => { tab = next }, setReveal = next => { reveal = next }
+    let memoryOpen = true, kamiOpen = true, about = 'look', session = 'other', tab = 'chat', reveal
+    const setMemoryOpen = next => { memoryOpen = next }, setKamiOpen = next => { kamiOpen = next }, setAbout = next => { about = next }, setSession = next => { session = next }, setTab = next => { tab = next }, setReveal = next => { reveal = next }
     const setSection = () => {}, setMePage = () => {}, setReturnToChat = () => {}, setAgentsFocus = () => {}, showPane = () => {}
     const looking = {}, waiting = {}, Keyboard = { dismiss() {} }, useStable = work => work, whenWaiting = () => () => {}
     ${found.join('\n')}
     const ${openNotice}
     openNotice(key)
-    return { memoryOpen, session, tab, reveal }`, { target: ts.ScriptTarget.ES2022 }))(noticeTarget, key)
-  assert.deepEqual(open('chat:main'), { memoryOpen: false, session: 'main', tab: 'chat', reveal: undefined })
-  assert.deepEqual(open('chat:main#msg-7#212'), { memoryOpen: false, session: 'main', tab: 'chat', reveal: { chat: 'main', id: 'msg-7', seq: 212 } })
-  for (const key of ['sign-in:agent:one', 'sign-in:server:plugin']) assert.deepEqual(open(key), { memoryOpen: false, session: 'other', tab: 'me', reveal: undefined })
-  assert.equal(open(null).memoryOpen, true, 'coming back without a notification leaves the notes open')
+    return { memoryOpen, kamiOpen, about, session, tab, reveal }`, { target: ts.ScriptTarget.ES2022 }))(noticeTarget, key)
+  assert.deepEqual(open('chat:main'), { memoryOpen: false, kamiOpen: false, about: undefined, session: 'main', tab: 'chat', reveal: undefined })
+  assert.deepEqual(open('chat:main#msg-7#212'), { memoryOpen: false, kamiOpen: false, about: undefined, session: 'main', tab: 'chat', reveal: { chat: 'main', id: 'msg-7', seq: 212 } })
+  for (const key of ['sign-in:agent:one', 'sign-in:server:plugin']) assert.deepEqual(open(key), { memoryOpen: false, kamiOpen: false, about: undefined, session: 'other', tab: 'me', reveal: undefined })
+  const back = open(null)
+  assert.deepEqual([back.memoryOpen, back.kamiOpen, back.about], [true, true, 'look'], 'coming back without a notification leaves the sheets open')
 })
 
 test('a request for an app is drafted in the Development topic, never in the main chat', async () => {

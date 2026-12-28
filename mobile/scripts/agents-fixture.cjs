@@ -4,7 +4,8 @@
 const http = require('node:http')
 const { fakeHost, main } = require('../../frontend/tests/agentsJourney.cjs')
 
-const host = fakeHost(), user = 'marlo', token = 'synthetic-phone'
+// With `kami` it also has things that Kami did.
+const host = process.argv[2] === 'kami' ? require('../../frontend/tests/kamiSheetJourney.cjs').kamiHost() : fakeHost(), user = 'marlo', token = 'synthetic-phone'
 let origin = ''
 const page = '<!doctype html><meta name="viewport" content="width=device-width"><title>Test sign-in</title><h1>Test sign-in page</h1>'
 
@@ -45,10 +46,13 @@ const controls = {
   },
   /** Both tasks end, and Kami answers. */
   finish() { for (const { task } of host.tasks) host.update(task.job, { state: 'completed', step: undefined, helpers: undefined }, 'completed'); host.say('**Leave on Friday at 9.** The early train costs 40 euros, and the plan has room for lunch.\n\nShall I book it?') },
+  /** A task in the main chat, and one that began in another. */
+  work({ job, chat }) { host.accounts.length || host.accounts.push({ account: { id: 'codex-1', cli: 'codex', name: 'Codex', enabled: true, source: 'signed-in', createdAt: new Date().toISOString() }, signedIn: true, quota: { known: false, blocked: false }, models: [] }); host.start(job, 'Find a rain barrel', 'webSearch: rain barrel', {}); if (chat) host.tasks.at(-1).task.parent = chat },
+  saved: () => host.saved, typed: () => host.typed(),
   hold: () => host.hold(), begin: () => host.begin(), permit: () => host.permit(),
   codes: () => host.codes,
 }
-process.on('message', message => { const result = controls[message.type](message); process.send({ result: message.type === 'codes' ? result : undefined }) })
+process.on('message', message => { const result = controls[message.type](message); process.send({ result: ['codes', 'saved', 'typed'].includes(message.type) ? result : undefined }) })
 
 server.listen(0, '127.0.0.1', () => { origin = 'http://127.0.0.1:' + server.address().port; console.log(origin) })
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { server.closeAllConnections(); server.close(() => process.exit(0)) })

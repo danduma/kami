@@ -17,6 +17,7 @@ import { useWidgetField } from './apps/useWidgetField'
 import { chatGap, chatThreadStyle } from './chatAppearance'
 import { useTransientFeedback } from '../../frontend/src/chat/useTransientFeedback'
 import { BrowserCard } from './BrowserCard'
+import { BellContext } from './agents/Bell'
 import { browserAnchor, useBrowserCards } from '../../frontend/src/browser/useBrowserCards'
 import type { BrowserEvents } from '../../frontend/src/browser/store'
 import { ChiefBit, useChief } from './Bit'
@@ -367,7 +368,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
 /** The name of the chat stands still in the top bar, and Kami floats over it in a circle. In a topic's chats the name is that of the topic and opens what belongs to it. */
 function FloatingLogo({ active, state, main, named, topic, onTopic }: { active: boolean; state: BotState; main: boolean; named: boolean; topic?: string; onTopic: () => void }) {
   const { t } = useLocale(), { width } = useWindowDimensions()
-  const { called } = useChief()
+  const { called } = useChief(), { onKami } = useContext(BellContext)!
   // With several accounts the chat says whose it is.
   const { current, others } = useContext(AccountsContext), account = others.length ? current : undefined
   const reduced = useReducedMotion()
@@ -402,8 +403,9 @@ function FloatingLogo({ active, state, main, named, topic, onTopic }: { active: 
   </>
   // The buttons of the header stand on both sides.
   const place = [styles.brandTitle, { maxWidth: Math.max(96, width - 228) }]
-  return <View accessible={!topic} pointerEvents={topic ? 'box-none' : 'none'} accessibilityLabel={[called, label !== called && label, doing, account].filter(Boolean).join(' · ')} accessibilityLiveRegion="polite" testID={'floating-bit-' + state} style={styles.brandBadge}>
-    <Animated.View pointerEvents="none" style={[styles.brandAvatar, { transform: [{ translateY: offset }] }]}><ChiefBit state={state} shifts={main} still={!active} size={38} /></Animated.View>
+  return <View pointerEvents="box-none" accessibilityLiveRegion="polite" testID={'floating-bit-' + state} style={styles.brandBadge}>
+    <Pressable testID="kami-button" accessibilityRole="button" accessibilityLabel={[t('{name}: what it did and may do', { name: called }), doing, account].filter(Boolean).join(' · ')} onPress={() => { Keyboard.dismiss(); onKami() }} style={({ pressed }) => pressed && s.pressed}>
+      <Animated.View pointerEvents="none" style={[styles.brandAvatar, { transform: [{ translateY: offset }] }]}><ChiefBit state={state} shifts={main} still={!active} size={38} /></Animated.View></Pressable>
     {topic ? <Pressable testID="topic-button" accessibilityRole="button" accessibilityLabel={[t('Topic: {name}', { name: topic }), doing].filter(Boolean).join(', ')} hitSlop={8} onPress={onTopic}
       style={({ pressed }) => [...place, pressed && s.pressed]}>{plate}</Pressable> : named && <View style={place}>{plate}</View>}
   </View>
