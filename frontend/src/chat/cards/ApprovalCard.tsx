@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Hammer, Lightbulb, ShieldAlert } from 'lucide-react'
+import { Hammer, ShieldAlert } from 'lucide-react'
 import { answerApproval, readWaiting } from '../../api/controller'
 import { useLocale } from '../../locale'
 import type { TranscriptCache } from '../transcriptCache'
@@ -7,8 +7,6 @@ import { reviewText } from '../../agents/review'
 import { ChatApprovals, confirmsRule, foldedDetail, visibleApprovals, type SavedApproval } from './approval'
 import { Arrivals } from '../Grow'
 import { CardFrame } from './CardView'
-import { LessonBody } from './LessonCard'
-import { lessonText } from './lesson'
 import { ChangeFacts } from '../../self/ChangeCard'
 import { changesKami } from '../../self/changes'
 import { selfText } from '../../self/words'
@@ -27,17 +25,14 @@ export function WaitingApprovalCards({ chat, userId, cache, drafts, onChange }: 
 
 function ApprovalCard({ request, userId, refresh }: { request: SavedApproval; userId: string; refresh: () => Promise<void> }) {
   const { t, language } = useLocale(), rule = confirmsRule(request)
-  return <div className="message" data-request={request.id} tabIndex={-1}><CardFrame icon={request.lesson ? <Lightbulb size={17} /> : changesKami(request) ? <Hammer size={17} /> : <ShieldAlert size={17} />} title={rule ? t('Who may do what') : request.lesson ? lessonText(language, 'ask') : request.title} note={request.scheduled && reviewText(language, 'task', request.scheduled)}>
-    {(rule || request.lesson) && <strong>{request.title}</strong>}
+  return <div className="message" data-request={request.id} tabIndex={-1}><CardFrame icon={changesKami(request) ? <Hammer size={17} /> : <ShieldAlert size={17} />} title={rule ? t('Who may do what') : request.title} note={request.scheduled && reviewText(language, 'task', request.scheduled)}>
+    {rule && <strong>{request.title}</strong>}
     <ApprovalBody request={request} userId={userId} refresh={refresh} />
   </CardFrame></div>
 }
 
 /** What will be done, and the buttons. The title above it asks the question. */
-export function ApprovalBody(props: { request: SavedApproval; userId: string; refresh: () => Promise<void> }) {
-  return props.request.lesson ? <LessonBody {...props} lesson={props.request.lesson} /> : <ChangeBody {...props} />
-}
-function ChangeBody({ request, userId, refresh }: Parameters<typeof ApprovalBody>[0]) {
+export function ApprovalBody({ request, userId, refresh }: { request: SavedApproval; userId: string; refresh: () => Promise<void> }) {
   const { t, language } = useLocale()
   const held = useRef(false), rule = confirmsRule(request), kami = changesKami(request), plain = rule || !!kami
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [whole, setWhole] = useState(false)
