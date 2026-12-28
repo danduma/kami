@@ -6,7 +6,7 @@
            runs are left to the others, which the nightly run is one of
   fast     every check that does not need Docker
   all      fast, plus image builds and Docker smoke tests
-  full     all, plus the complete Docker integration suite
+  full     all, plus the complete Docker integration suite and the rehearsals of changing Kami
 
 Each check says which files it reads. A check that passed with exactly those files is not run
 again, unless --force is given. --against DIR takes another checkout as one where everything
@@ -57,9 +57,9 @@ READS = {
     "kami-prompt": GO + ["sim/kamisim/", "sim/tests/test_kami_prompt.py", "sim/pyproject.toml", "sim/uv.lock"],
     "sim-quick": ["sim/", "!sim/runs/"],
     "vulnerabilities": ["*.go", "go.mod", "go.sum"],
-    "images": IMAGES, "host-image": IMAGES, "web-chat": IMAGES, "integration": IMAGES, "installer": IMAGES, "compose": IMAGES,
+    "images": IMAGES, "host-image": IMAGES, "web-chat": IMAGES, "integration": IMAGES, "self-change": IMAGES, "installer": IMAGES, "compose": IMAGES,
 }
-KEPT = {"vulnerabilities": DAY, "images": DAY, "host-image": DAY, "web-chat": DAY, "integration": DAY,
+KEPT = {"vulnerabilities": DAY, "images": DAY, "host-image": DAY, "web-chat": DAY, "integration": DAY, "self-change": DAY,
         "installer": DAY, "compose": DAY}  # These also depend on something outside the checkout.
 
 # Go tests that take long. The everyday run leaves them out until one of these files changes; every
@@ -80,7 +80,9 @@ SLOW = {
 READS.update({name: reads for name, (_, _, reads) in SLOW.items()})
 EVERYDAY = ["ci-self", "plugin-runtime", "formatting", "web", "mobile", "app-view", "desktop", "go", *SLOW, "kami-prompt", "sim-quick", "vulnerabilities"]
 WITHIN = {"go": list(SLOW), "sim-python": ["kami-prompt", "sim-quick"]}  # What a whole run of a check includes.
-DOCKER = ["images", "host-image", "web-chat", "integration", "installer", "compose"]
+DOCKER = ["images", "host-image", "web-chat", "integration", "self-change", "installer", "compose"]
+# Kami is changed, built from its source, updated and recovered, each time on an installation of its own.
+REHEARSALS = "^TestDocker(AChange|AKeptKami|AnUpdate|KamiIsChanged|NothingIsSwitched|RecoveryWithout|TwoAccounts)"
 # The tests of the simulator that end within seconds.
 SIM_QUICK = """cases judge life owner_message pilot recall save_google score scheduled_tasks scripted_model stats topic_labels write""".split()
 
@@ -457,7 +459,9 @@ def docker(stages):
         "images": ["make image image-controller image-keeper"],
         "host-image": ["./scripts/smoke-image.sh"],
         "web-chat": ["go test -tags webui ./tests/integration -run '^TestDockerWebChatPreview$' -v"],
-        "integration": [f"go test -tags webui {LIMIT.replace('20', '60')} ./tests/integration -v"],
+        "integration": [f"go test -tags webui {LIMIT.replace('20', '60')} ./tests/integration -skip '{REHEARSALS}' -v"],
+        "self-change": ["go test ./internal/keeper -run '^TestDocker' -v",
+                        f"go test {LIMIT.replace('20', '180')} ./tests/integration -run '{REHEARSALS}' -v"],
         "installer": ["python3 scripts/test-install.py"],
         "compose": ["python3 scripts/smoke-cli.py"],
     }
@@ -515,7 +519,7 @@ def main():
     LOGS.mkdir(parents=True, exist_ok=True)
     stages = [name for name in READS if name in EVERYDAY] if part else [name for name in READS if name not in [*DOCKER, *sum(WITHIN.values(), [])]]
     if mode in ("all", "full"):
-        stages += [name for name in DOCKER if name != ("web-chat" if mode == "full" else "integration")]
+        stages += [name for name in DOCKER if name not in (["web-chat"] if mode == "full" else ["integration", "self-change"])]
     if options.only:
         stages = [name for name in READS if name in options.only]
     environment(stages)

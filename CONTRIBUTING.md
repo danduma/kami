@@ -111,7 +111,7 @@ the runs that use it. Logs go to `.cache/ci/`.
 | `make ci-changed` | Formatting, types and ordinary tests whose files changed since they last passed. It has no race run and only the quick simulation tests. A few slow tests, listed as `SLOW` in `scripts/ci.py`, run only after a change to what they cover. | Every change |
 | `make ci-fast` | Every check that needs no Docker | Before a release, without Docker |
 | `make ci` | The same, plus image builds and Docker smoke tests | Before a release or deployment, and after changes to dependencies or the build |
-| `make ci-full` | The same, plus the complete Docker integration suite | After runtime changes |
+| `make ci-full` | The same, plus the complete Docker integration suite and the rehearsals of [changing Kami](docs/changing-kami.md) | After runtime changes |
 | `make ci-nightly` | `ci-full` with nothing left out (`ci-fast` without Docker) | Each night, after `./scripts/ci-nightly.sh install` (macOS) |
 
 All but the nightly run leave out a check that already passed with the same files; add
