@@ -161,7 +161,7 @@ func (e Environments) Open(s Session) (driver.Environment, error) {
 		}
 	}
 	if s.Change != "" {
-		if relative, err := filepath.Rel(e.Folders.Changes(), s.Change); err != nil || relative == "." || !filepath.IsLocal(relative) || shared || s.Chat != "" {
+		if relative, err := filepath.Rel(e.Folders.Changes(), s.Change); err != nil || relative == "." || !filepath.IsLocal(relative) || shared {
 			return none, errors.New("this session cannot work on Kami itself")
 		}
 	}

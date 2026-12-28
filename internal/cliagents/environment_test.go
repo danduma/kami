@@ -292,7 +292,6 @@ func TestAChangeOfKamiHasOneFolder(t *testing.T) {
 		"other records":  func(s *Session) { s.Change = filepath.Join(root, ".dsh", "agents") },
 		"a way out":      func(s *Session) { s.Change = change + "/../../../agents" },
 		"another folder": func(s *Session) { s.Change = filepath.Join(root, "workspaces", "one") },
-		"a chat":         func(s *Session) { s.Chat = "chat" },
 		"a channel": func(s *Session) {
 			s.Channel, s.Workspace, s.Account.ForChannels = channel, channel, true
 		},

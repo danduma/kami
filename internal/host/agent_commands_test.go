@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"kami/internal/httpapi"
 	"net/http"
 	"net/http/httptest"
@@ -22,8 +23,10 @@ import (
 	"kami/harness/agentpreset"
 	"kami/internal/accountsettings"
 	"kami/internal/cliagents"
+	"kami/internal/cliagents/driver"
 	"kami/internal/cliagents/tasks"
 	"kami/internal/engineadapters/cliagent"
+	"kami/internal/executor"
 	"kami/internal/hostruntime"
 	"kami/internal/inputattachments"
 	"kami/internal/kamitools"
@@ -80,6 +83,18 @@ type agentBench struct {
 	told []string
 }
 
+// benchPrograms starts everything but the sessions with the token "only-begin".
+type benchPrograms struct{ clifixture.Unconfined }
+
+var errBegun = errors.New("the program would run now")
+
+func (p benchPrograms) Program(access executor.Access, environment []string, path string, arguments ...string) (*executor.Program, error) {
+	if slices.Contains(environment, driver.SessionVariable+"=only-begin") {
+		return nil, errBegun
+	}
+	return p.Unconfined.Program(access, environment, path, arguments...)
+}
+
 func newAgentBench(t *testing.T, tape string) *agentBench {
 	t.Helper()
 	native, chat := parentChat(t)
@@ -93,7 +108,7 @@ func newAgentBench(t *testing.T, tape string) *agentBench {
 		Tell: func(e cliagents.Event) { publish(e.Name, e) }})
 	b.must(err)
 	t.Cleanup(installs.Close)
-	environments := cliagents.Environments{Folders: folders, Programs: clifixture.Unconfined{}, Home: func(bool) []string { return []string{"PATH=/usr/bin:/bin"} }}
+	environments := cliagents.Environments{Folders: folders, Programs: benchPrograms{}, Home: func(bool) []string { return []string{"PATH=/usr/bin:/bin"} }}
 	accounts := cliagents.OpenAccounts(t.Context(), cliagents.AccountsOptions{Installs: installs, Environments: environments, Models: cliagents.NewModelLists(installs, environments), Tell: publish})
 	t.Cleanup(accounts.Close)
 

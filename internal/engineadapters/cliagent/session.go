@@ -2,6 +2,7 @@ package cliagent
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -599,6 +600,7 @@ func (s *session) drive() {
 			continue
 		}
 		if err != nil {
+			slog.Warn("start the CLI of an agent", "task", s.ref.Handle, "error", err) // The owner reads only the kind of failure.
 			s.finish(r, "failed", safeFailure(err))
 			if !s.turnLive && r.continues() {
 				s.failWaiting(safeFailure(err))

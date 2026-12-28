@@ -2,9 +2,11 @@ package host
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -256,6 +258,28 @@ func TestRemovingAnAccountStopsItsTasksOnlyWhenTold(t *testing.T) {
 	}
 	if left := b.ask("GET", "", "", 200)["accounts"].([]any); len(left) != 0 {
 		t.Fatal(left)
+	}
+}
+
+// Every task works for a chat, also one that changes Kami. The other tests of changes have agents
+// that never start a program, and so they passed while no real agent could begin.
+func TestAnAgentCanBeginAChangeOfKami(t *testing.T) {
+	tape, _ := heldTurn(t, "start", "Done.")
+	b := newAgentBench(t, tape)
+	b.publish("1.0.0")
+	account := b.saved(b.signIn("Work", "anna"))
+	b.account.Store(&account)
+	change := filepath.Join(cliagents.Folders{Root: b.root}.Changes(), "one")
+	b.must(os.MkdirAll(change, 0o700))
+	backend := &hostCLIBackend{Manager: b.host.Manager, publish: func(string, any) {}}
+	backend.tasks.Store(b.host.Tasks)
+	for _, reviews := range []bool{false, true} {
+		started, err := b.host.Tasks.Start(t.Context(), tasks.Start{Asker: b.chat, Parent: b.chat, Workspace: t.TempDir(), Job: "Coding partner", Description: "Bigger letters", Prompt: "Work.", Change: change, ReadOnly: reviews})
+		b.must(err)
+		_, err = backend.Open(t.Context(), cliagents.OpenSession{ID: started.Task.ID, Token: "only-begin", Workspace: change, Change: change, ReadOnly: reviews, Picked: cliagents.Picked{Account: account}})
+		if !errors.Is(err, errBegun) {
+			t.Fatalf("the agent cannot begin (it only reviews: %v): %v", reviews, err)
+		}
 	}
 }
 
