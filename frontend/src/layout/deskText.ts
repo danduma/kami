@@ -7,6 +7,7 @@ const en = {
   resizePanel: 'Resize side panel', openPanel: 'Show side panel', closePanel: 'Hide side panel', panel: 'Side panel', atWork: 'At work', closeTab: 'Close {name}', fullPage: 'Open as a page',
   askAbout: 'Ask {name}', changedNow: 'This document was just changed.', keepChange: 'Keep',
   activeTasks: 'Active tasks', review: 'Review', answer: 'Answer', signIn: 'Sign in', less: 'Show less', nothingWaits: 'Nothing is waiting for you.', nothingRuns: 'Nothing is running right now.', nothingPlanned: 'Nothing is scheduled.', justDone: 'Just finished',
+  oneNeeds: 'One thing needs you.', manyNeed: '{count} things need you.', noneNeeds: 'Nothing needs you right now.', oneRuns: 'One task is running.', manyRun: '{count} tasks are running.', wholeDay: 'All day', now: 'Now', moreToday: 'And {count} more', pickUp: 'Pick up again',
 }
 export type DeskKey = keyof typeof en
 const copy: Partial<Record<Language, Record<DeskKey, string>>> = { en }

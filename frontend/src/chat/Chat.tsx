@@ -64,6 +64,7 @@ import { reconnectNoticeDelay, useDelayed, useLingering } from '../useDelayed'
 import { usePlaybackPreference } from './usePlaybackPreference'
 import { WorkspaceHeader } from '../layout/WorkspaceHeader'
 import { useWide } from '../layout/wide'
+import { useDayPlace } from '../day/useDayPlace'
 import { attemptMessage, emptyTranscript, groupAssistantReplies, messageResults, messageText, textMessage, visibleQueue, type Message } from './transcript'
 import { prependTranscriptPage, type TranscriptCache } from './transcriptCache'
 
@@ -127,6 +128,7 @@ type ChatProps = {
   onApp: (prompt: string) => void
   isMain: boolean
   /** The main chat has nothing in it but the greeting, with first actions below it if `starters`. */
+  /** How the day begins, in the main chat. */ dayStart?: (greeting: string) => ReactNode
   onNewcomer?: (starters: boolean) => void
   onAccepted: (id: string, text: string) => void
   onUnavailable: (id: string) => void
@@ -134,7 +136,7 @@ type ChatProps = {
   headerActions?: ReactNode
 }
 
-export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, filesOverlay, settingsVersion, onSettings, onConnections, onMail, onApp, isMain, onKami, waitingList, onReview, onNewcomer, onAccepted, onUnavailable, onTitleRefresh, headerActions, onOpenApp, onGoals, onTasks, onNote, outgoing, outgoingTaken, reveal, revealTaken, onClosePanel, onShow }: ChatProps) {
+export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, filesOverlay, settingsVersion, onSettings, onConnections, onMail, onApp, isMain, onKami, waitingList, onReview, dayStart, onNewcomer, onAccepted, onUnavailable, onTitleRefresh, headerActions, onOpenApp, onGoals, onTasks, onNote, outgoing, outgoingTaken, reveal, revealTaken, onClosePanel, onShow }: ChatProps) {
   const { t, language } = useLocale(), wide = useWide()
   const openApp = useStable(onOpenApp)
   const pinned = usePinnedApps(id ?? '', isMain)
@@ -251,6 +253,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   const welcome = t("Hi, I'm {name}, and it's lovely to meet you!", { name: called })
   const reminder = t("Whenever you're ready, just say hello. Tell me about a goal, or ask me to remember something or make you a small app.")
   const replies = isMain && before === null ? greetedBy(grouped, called, reminded ? reminder : welcome) : grouped
+  const dayAfter = useDayPlace(Boolean(dayStart) && isMain && !hidden && !loading && !historyError && !connecting && !newcomer && transcript.messages.length > 1, transcript.ownerAt, replies.at(-1)?.id)
   const { cards, store: browsers, dismiss: dismissBrowser, anchors } = browserCards
   const renderBrowsers = useCallback((after: string | null) => cards.filter(card => card.after === after).map(card => ({ key: card.key, node: <BrowserCard store={browsers} browserKey={card.key} onClose={() => dismissBrowser(card.key)} t={t} /> })), [cards, browsers, dismissBrowser, t])
   const agentCards = useAgentCards(id ?? '', replies, transcript.toolResults, activeTurn, transcript.messages, playback.pending)
@@ -579,7 +582,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
               </div>}
               <MotionContext.Provider value={motion}>
               <Arrivals items={renderBrowsers(null)} />
-              <WidgetContext.Provider value={widgetHost}><CardContext.Provider value={cardHost}><PostContext.Provider value={posts}>{replies.map(message => <Fragment key={message.id}><MessageBubble inlineAnchors={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? inlineAnchors : anchors} renderInline={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? renderInline : renderBrowsers} folds={agentCards.inside(message.id) ? agentCards.folds : undefined} message={message} running={activeTurn !== null && message.turn === activeTurn} place={places.get(message.id)} mark={transcript.marks?.[places.get(message.id) ?? '']} offer={offers.get(message.id)} busy={offers.has(message.id) && submitting} calls={messageCalls} onOpenApp={openApp} tools={messageResults(message, transcript.toolResults)} userId={userId} sessionId={id} />{message.role !== 'assistant' && <Arrivals items={renderBrowsers(browserAnchor(message)!)} />}{agentCards.after(message.id)}</Fragment>)}
+              <WidgetContext.Provider value={widgetHost}><CardContext.Provider value={cardHost}><PostContext.Provider value={posts}>{replies.map(message => <Fragment key={message.id}><MessageBubble inlineAnchors={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? inlineAnchors : anchors} renderInline={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? renderInline : renderBrowsers} folds={agentCards.inside(message.id) ? agentCards.folds : undefined} message={message} running={activeTurn !== null && message.turn === activeTurn} place={places.get(message.id)} mark={transcript.marks?.[places.get(message.id) ?? '']} offer={offers.get(message.id)} busy={offers.has(message.id) && submitting} calls={messageCalls} onOpenApp={openApp} tools={messageResults(message, transcript.toolResults)} userId={userId} sessionId={id} />{message.role !== 'assistant' && <Arrivals items={renderBrowsers(browserAnchor(message)!)} />}{agentCards.after(message.id)}{message.id === dayAfter && /* What opens in it opens downwards. */ <div onClickCapture={() => { following.current = false }}>{dayStart?.(t(greeting()))}</div>}</Fragment>)}
               {starters && <FirstActions onMail={onMail} onApp={onApp} onDraft={(prompt, others) => { composerText.current?.suggest(prompt, others); composer.current?.focus() }} />}
               {id && <WaitingApprovalCards chat={id} userId={userId} cache={cache} drafts={held} onChange={approvalsChanged} />}
               <Arrivals items={agentCards.last} />
@@ -618,7 +621,8 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
             </div> }] : []} /></MotionContext.Provider>}
             {id && <RouteQuestions chat={id} />}
             {id && <AskedLine chat={id} onOpen={onShow} />}
-            {id && waitingList && onReview && <ReviewLine list={waitingList} chat={id} panel={scroll} onOpen={onReview} />}
+            {/* The start of the day shows the same requests. */}
+            {id && waitingList && onReview && !(dayAfter && atBottom && dayAfter === replies.at(-1)?.id) && <ReviewLine list={waitingList} chat={id} panel={scroll} onOpen={onReview} />}
             <Composer handle={composerText} input={composer} draftKey={draftKey} submitting={submitting} blocked={modelSaving || permissionSaving || loading || Boolean(historyError)}
               generating={activeTurn !== null} stopping={stopping} deliver={sendDraft} stop={stopReply} onProblem={setFailure} onResize={followEnd} tools={wide && id ? pickers : undefined} />
           </div>

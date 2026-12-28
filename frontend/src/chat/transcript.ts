@@ -125,6 +125,8 @@ export type Transcript = {
   messages: Message[]
   seenThrough: number
   activeTurn: number | null
+  /** When the owner last wrote here, as far as the chat is loaded. */
+  ownerAt?: number
   /** The latest turns that ended as they should, not by an error or an interruption. */
   completedTurns?: number[]
   // Announce an empty final model step only after the turn completes normally.
@@ -239,7 +241,7 @@ export function applySessionEvent(previous: Transcript, event: SessionEvent): Tr
       if (message.source === 'schedule' || message.source === 'background') {
         return appendMessage(state, 'notice', textMessage(message.id, message.source === 'schedule' ? 'Scheduled task' : 'Background task', 'notice'))
       }
-      return appendMessage(state, 'user', message, state.activeTurn ?? undefined)
+      return appendMessage({ ...state, ownerAt: event.time }, 'user', message, state.activeTurn ?? undefined)
     }
     case 'assistant/message': {
       const { message, turn, step, delivery } = event.data as { message: MessageData; turn: number; step?: number; delivery?: boolean }

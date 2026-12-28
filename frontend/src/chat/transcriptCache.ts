@@ -202,5 +202,6 @@ export function prependTranscriptPage(entry: CachedTranscript, page: TranscriptP
     messages: [...history.messages.filter(message => !ids.has(message.id)), ...current.messages],
     toolResults: { ...history.toolResults, ...current.toolResults },
     ...(page.marks && { marks: mergeMarks(page.marks, current.marks) }),
+    ownerAt: current.ownerAt ?? history.ownerAt,
   }
 }
