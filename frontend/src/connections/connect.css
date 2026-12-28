@@ -21,6 +21,11 @@
 .connect-paths button { flex: 1; min-height: 38px; padding: 6px 10px; border-radius: 6px; font-size: 13px; color: var(--muted); }
 .connect-paths button[aria-selected='true'] { background: var(--canvas); color: var(--ink); font-weight: 600; box-shadow: 0 1px 4px #1414200d; }
 
+.connection-guide { margin: 12px 0 0; font-size: 12px; }
+.model-form .connection-guide, .chat-card .connection-guide { margin: 0; }
+.connection-guide summary { cursor: pointer; }
+.connection-guide .connection-steps { margin-top: 10px; }
+
 .connection-trust summary { cursor: pointer; }
 .connection-trust ul { margin: 8px 0 0; padding-inline-start: 18px; font-size: 13px; line-height: 1.5; }
 .connection-trust li span { overflow-wrap: anywhere; color: var(--muted); }

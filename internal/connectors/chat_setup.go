@@ -31,13 +31,10 @@ func acts(service accounts.Service) bool {
 	return service.Poster != nil || slices.ContainsFunc(service.Actions, func(a accounts.Action) bool { return !a.Reads })
 }
 
-// guide adds how to set up the owner's own application or key. Google has guided
-// steps of its own, and its desktop clients need no redirect address.
+// guide adds how to set up the owner's own application or key.
 func (f *ChatFlow) guide() {
 	service, _ := accounts.Find(f.Service)
-	if f.Service != "google" {
-		f.Steps, f.Help = service.Steps, service.Help
-	}
+	f.Steps, f.Help = service.Steps, service.Help
 	if service.OAuth != nil {
 		f.Redirect = service.RedirectURI()
 	}
@@ -53,6 +50,7 @@ func (s *Service) chatSetup(p chatPending, f *ChatFlow) error {
 	if f.Service != "google" {
 		return nil
 	}
+	f.Steps, f.Help = nil, "" // The card guides through Google's steps one by one.
 	project := ""
 	f.Step = "project"
 	err := s.store.db.QueryRow(`SELECT step,project FROM connector_chat_setup WHERE session=? AND call=?`, p.session, p.call).Scan(&f.Step, &project)

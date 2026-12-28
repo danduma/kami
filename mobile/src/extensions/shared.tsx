@@ -59,8 +59,8 @@ export function Toggle({ label, checked, onChange, disabled }: { label: string; 
   const { t } = useLocale()
   return <Pressable accessibilityRole="switch" accessibilityState={{ checked, disabled }} accessibilityLabel={t(label)} disabled={disabled} onPress={() => onChange(!checked)} style={[s.row, { minHeight: 48, justifyContent: 'space-between', gap: 16 }, disabled && s.disabled]}><Text style={[s.meta, { flex: 1, color: ink }]}>{t(label)}</Text><View style={[x.toggle, checked && { backgroundColor: accent }]}><View style={[x.thumb, checked && { alignSelf: 'flex-end' }]} /></View></Pressable>
 }
-export function Fold({ label, children }: { label: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false); const { t } = useLocale()
+export function Fold({ label, initial = false, children }: { label: string; initial?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(initial); const { t } = useLocale()
   return <View><Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={[s.row, { minHeight: 50 }]}><Text style={[s.caption, { flex: 1 }]}>{t(label)}</Text><ChevronDown size={16} color={muted} style={open ? { transform: [{ rotate: '180deg' }] } : undefined} /></Pressable>{open && <View style={{ gap: 16, paddingVertical: 8 }}>{children}</View>}</View>
 }
 export function confirmChange(message: string, t: (key: string) => string): Promise<boolean> {

@@ -3,7 +3,7 @@ import { ExternalLink } from 'lucide-react'
 import { accountGrant, channelsAPI, connectionsAPI, memoryGrant, pairing, replyLabels, ruleText, type Channel, type ChannelConnection, type ChannelMessage, type ChannelRule, type Channels as Data, type ChannelService, type Connection } from '../api/connections'
 import { useLocale } from '../locale'
 import { RemoveButton, Row, useChange, usePolled } from './Connections'
-import { Steps } from '../connections/PluginFacts'
+import { SetupGuide, Steps } from '../connections/PluginFacts'
 
 export function Channels({ userId }: { userId: string }) {
   const { t } = useLocale()
@@ -77,6 +77,7 @@ function Bot({ user, data, accounts, connection, open, onToggle, reload }: { use
   const status = !connection.enabled ? t('Turned off') : connection.status === 'connected' ? t('Connected') : connection.status === 'error' ? t('Needs attention') : t('Connecting…')
   const name = [service?.name, connection.username].filter(Boolean).join(' ')
   const { command, link } = pairing(connection)
+  const unfinished = !connection.ownerId || connection.status === 'error', guide = service && <SetupGuide open={!connection.ownerId}><Steps steps={service.steps} help={service.help} /></SetupGuide>
   return <li className="provider-row">
     <Row title={name} text={<>{status}{connection.ownerName && <> · {t('You are {name}', { name: connection.ownerName })}</>}</>} expanded={open === connection.id} label={t('Edit {name}', { name })} action={t('Edit')} onToggle={() => onToggle(connection.id)} />
     {connection.error && <p className="account-error" role="alert">{t(connection.error)}</p>}
@@ -86,6 +87,7 @@ function Bot({ user, data, accounts, connection, open, onToggle, reload }: { use
       <p>{t('Show Kami which account is yours. Send the bot this message in a private chat:')} <code className="connection-code">{command}</code></p>
       {link && <p><a className="provider-doc-link" href={link} target="_blank" rel="noreferrer">{t('Open the chat')}<ExternalLink size={13} aria-hidden="true" /></a></p>}
     </div>}
+    {unfinished && guide}
     {open === connection.id && <div className="model-form provider-form"><fieldset disabled={busy}>
       <form onSubmit={event => { event.preventDefault(); void update({ persona }) }}>
         <label>{t('How it behaves everywhere')}<textarea rows={3} maxLength={8000} value={persona} placeholder={t('For example: keep answers short and answer in the language of the group.')} onChange={event => setPersona(event.target.value)} /></label>
@@ -95,6 +97,7 @@ function Bot({ user, data, accounts, connection, open, onToggle, reload }: { use
         <label><input type="checkbox" checked={connection.enabled} onChange={() => { void update({ enabled: !connection.enabled }) }} /><span>{t('Turned on')}</span></label>
         <label><input type="checkbox" checked={connection.guests} onChange={() => { void update({ guests: !connection.guests }) }} /><span>{t('Other people may write to it privately')}<small>{t('Each person gets a separate chat, which waits for your instructions like a group does.')}</small></span></label>
       </div>
+      {!unfinished && guide}
       {service && <details><summary>{t('Replace the credentials')}</summary><form onSubmit={event => { event.preventDefault(); void update({ tokens }).then(saved => { if (saved) setTokens({}) }) }}>
         <Tokens service={service} tokens={tokens} onChange={setTokens} /><button type="submit" className="model-secondary">{t('Save')}</button></form></details>}
       <div className="model-settings-actions">

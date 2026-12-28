@@ -12,7 +12,7 @@ import { connectSetupError } from '../../../frontend/src/connections/setupErrors
 import { connectSetupText, setupNotes } from '../../../frontend/src/connections/setupText'
 import { useConnectFlow } from '../../../frontend/src/connections/useConnectFlow'
 import { useConnectAuthorization } from '../../../frontend/src/connections/useConnectAuthorization'
-import { Steps, Trust } from './shared'
+import { SetupGuide, Steps, Trust } from './shared'
 import { AuthorizationProgress, MCPDetails } from '../extensions/Authorizations'
 import { JSONFile } from '../extensions/JSONFile'
 import { CardFrame } from '../cards/CardView'
@@ -78,7 +78,7 @@ function CatalogCard({ callId, card }: { callId: string; card: Card }) {
     <Hint error>{unread ? undefined : problem}</Hint>
     {linkFailed && <Hint error>{t('Could not open the authorization page.')}</Hint>}
     {unreachable && <Hint error>{unread ? pt('Could not reach Kami.') : t('Could not continue the sign-in. Try again.')}</Hint>}
-    {signing && <><Guide flow={flow!} />{!!flow?.redirect && !!flow.steps?.length && <Text selectable style={s.meta}>{t('Redirect address')}: {flow.redirect}</Text>}</>}
+    {signing && !!flow?.steps?.length && <SetupGuide open={!flow.account}><Steps steps={flow.steps} help={flow.help} />{!!flow.redirect && <Text selectable style={s.meta}>{t('Redirect address')}: {flow.redirect}</Text>}</SetupGuide>}
     {/* A failed check keeps the form, with everything typed into it. */}
     {setup ? <Setup key={setup} card={card} flow={flow} busy={busy} open={open} check={async values => {
         const next = await check(setup, values)
@@ -100,10 +100,6 @@ function CatalogCard({ callId, card }: { callId: string; card: Card }) {
   </CardFrame>
 }
 
-function Guide({ flow }: { flow: ConnectFlow }) {
-  return flow.steps?.length || flow.help ? <Steps steps={flow.steps ?? []} help={flow.help} /> : null
-}
-
 /** The steps for an account that needs the owner's own application. */
 function Setup({ card, flow, busy, open, check }: { card: Card; flow: ConnectFlow; busy: boolean; open: (address: string) => Promise<void>; check: (values: Record<string, string>) => Promise<boolean> }) {
   const { t, language } = useLocale(), [values, setValues] = useState<Record<string, string>>({})
@@ -121,7 +117,7 @@ function Setup({ card, flow, busy, open, check }: { card: Card; flow: ConnectFlo
       onPress={() => setPath(id)} style={[styles.path, path === id && styles.pathOn]}><Text numberOfLines={1} style={[s.caption, path === id && { color: ink, fontWeight: '600' }]}>{st(label)}</Text></Pressable>)}</View>}
     {path === 'have' ? <Text style={s.body}>{st(setupNotes.existing)}</Text>
       : guide && <><Text accessibilityRole="header" style={styles.name}>{ct(guide.title)}</Text><Text style={s.body}>{ct(guide.text)}</Text><Button label={t('Open the setup page')} onPress={() => void open(guide.url)} /><Text style={s.body}>{st(setupNotes[step])}</Text></>}
-    <Guide flow={flow} />
+    {(!!flow.steps?.length || flow.help) && <Steps steps={flow.steps ?? []} help={flow.help} />}
     <Trust lines={flow.trust} />
     {!!flow.redirect && path !== 'have' && <Text selectable style={s.meta}>{t('Redirect address')}: {flow.redirect}</Text>}
     {file ? <JSONFile busy={busy} onChoose={json => void check({ [clientFile]: json })} />

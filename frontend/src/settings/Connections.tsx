@@ -13,10 +13,10 @@ import { Logo } from '../brands/Logo'
 import { authorizationURL, useAuthorization } from '../extensions/useAuthorization'
 import { accountName, permissionHints, toggled } from '../connections/permissions'
 import { permissionText } from '../connections/permissionText'
-import { Steps, Trust } from '../connections/PluginFacts'
+import { SetupGuide, Steps, Trust } from '../connections/PluginFacts'
 import { Publish } from '../connections/Publish'
 import { publishText } from '../connections/publishText'
-import { acts, matches, neverConnected, offers, origin, search, uninstallWarning } from '../connections/market'
+import { acts, matches, offers, origin, search, uninstallWarning } from '../connections/market'
 import { useLocale } from '../locale'
 import { reason } from './reason'
 import './connections.css'
@@ -171,7 +171,9 @@ function Account({ user, data, connection, expanded, onToggle, onSignIn, signing
   const api = connectionsAPI(user), { busy, error, change } = useChange(reload)
   const service = data.services.find(service => service.id === connection.service)
   const [values, setValues] = useState<Record<string, string>>({}), [link, setLink] = useState<string>()
-  const unfinished = neverConnected(connection), steps = service && <SetupSteps service={service} app={connection.method === 'app'} redirect={data.redirect} />
+  const unfinished = connection.status === 'signin' && connection.method === 'app'
+  const guide = service && connection.method !== 'signin' && (!!service.steps?.length || service.help) && <SetupGuide open={connection.status === 'signin' && (connection.method === 'token' || !connection.account)}>
+    <SetupSteps service={service} app={connection.method === 'app'} redirect={data.redirect} /></SetupGuide>
   const name = connection.name === service?.name ? t(connection.name) : connection.name
   const update = (input: ConnectionInput) => change(() => api.update(connection.id, input))
   const items = connection.indexed?.reduce((sum, row) => sum + row.items, 0) ?? 0
@@ -192,7 +194,7 @@ function Account({ user, data, connection, expanded, onToggle, onSignIn, signing
     </Row>
     {connection.error && <p className="account-error" role="alert">{connection.error === 'Sign in again to allow what you chose.' ? permissionText(language, connection.error) : t(connection.error)}</p>}
     {error && <p className="account-error" role="alert">{error}</p>}
-    {unfinished && steps}
+    {unfinished && guide}
     {expanded && <div className="model-form provider-form"><fieldset disabled={busy}>
       {service?.readOnly ? <ReadOnlyNote /> : <label>{t('What Kami may do')}
         <select value={connection.access} onChange={event => { void update({ access: event.target.value as ConnectionAccess }) }}>
@@ -216,8 +218,8 @@ function Account({ user, data, connection, expanded, onToggle, onSignIn, signing
       </div>}
       {connection.method === 'token' && !service?.readOnly && <div className="connection-checks"><label><input type="checkbox" checked={connection.shell} onChange={() => { void update({ shell: !connection.shell }) }} />
         <span>{t('Share with command-line tools')}<small>{t('Gives the token to commands Kami runs, so skills made for OpenClaw or Hermes work. Commands can then use it without asking you.')}</small></span></label></div>}
+      {!unfinished && guide}
       {service && connection.method !== 'signin' && <details open={unfinished || connection.method === 'token' && connection.status === 'signin' || undefined}><summary>{t('Replace the credentials')}</summary>
-        {!unfinished && steps}
         <form onSubmit={event => { event.preventDefault(); void update({ values }).then(saved => { if (saved) setValues({}) }) }}>
           <Fields fields={(service.fields ?? []).map(field => field.secret ? { ...field, placeholder: t('Leave blank to keep the saved key'), optional: true } : { ...field, default: connection.values?.[field.id] || field.default })} values={values} onChange={setValues} />
           <button type="submit" className="model-secondary" disabled={!Object.values(values).some(value => value.trim())}>{t('Save')}</button>

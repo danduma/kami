@@ -73,6 +73,12 @@ export function Steps({ steps, help }: { steps: string[]; help?: string }) {
   return <View style={{ gap: 8 }}>{steps.map((step, index) => <Text selectable key={step} style={s.meta}>{index + 1}. {t(step)}</Text>)}{help && <Link label="Open the setup page" url={help} />}</View>
 }
 
+/** The setup instructions of something that was added already. They are always there, because a mistake at the
+ *  service often shows only later, and they are open until it has worked for the first time. */
+export function SetupGuide({ open, children }: { open: boolean; children: ReactNode }) {
+  return <Fold label="Connection setup" initial={open}>{children}</Fold>
+}
+
 /** What a plugin that did not come with Kami does with the account. */
 export function Trust({ lines }: { lines?: string[] }) {
   const { t } = useLocale()

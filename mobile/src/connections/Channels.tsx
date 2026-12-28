@@ -6,7 +6,7 @@ import { Choice } from '../extensions/Choice'
 import { Fold, TextAction, Toggle } from '../extensions/shared'
 import { useLocale } from '../locale'
 import { Button, Field, Hint, ink, Panel, s, SheetScroll } from '../ui'
-import { Card, Link, Remove, sender, Steps, useChange, usePolled } from './shared'
+import { Card, Link, Remove, sender, SetupGuide, Steps, useChange, usePolled } from './shared'
 
 type Calls = ReturnType<typeof channelCalls>
 const replyOptions = (Object.keys(replyLabels) as Channel['reply'][]).map(value => ({ value, label: replyLabels[value] }))
@@ -68,15 +68,18 @@ function Bot({ calls, data, connection, open, onToggle, reload }: { calls: Calls
   const update = (input: Parameters<Calls['updateConnection']>[1]) => change(() => calls.updateConnection(connection.id, input))
   const status = !connection.enabled ? t('Turned off') : connection.status === 'connected' ? t('Connected') : connection.status === 'error' ? t('Needs attention') : t('Connecting…')
   const { command, link } = pairing(connection)
+  const unfinished = !connection.ownerId || connection.status === 'error', guide = service && <SetupGuide open={!connection.ownerId}><Steps steps={service.steps} help={service.help} /></SetupGuide>
   return <Card title={[service?.name, connection.username].filter(Boolean).join(' ')} text={status + (connection.ownerName ? ' · ' + t('You are {name}', { name: connection.ownerName }) : '')} open={open} onToggle={onToggle} below={<>
     <Hint error>{error || (connection.error ? t(connection.error) : undefined)}</Hint>
     {connection.warning === 'telegram_privacy_mode' && <Hint>{t('In groups, Telegram shows this bot only messages that mention it or reply to it. To change that, write /setprivacy to @BotFather, choose Disable, and add the bot to the group again.')}</Hint>}
     {connection.enabled && !connection.ownerId && !!connection.pairCode && <Panel style={{ backgroundColor: '#f1f2f3' }}><Text style={s.meta}>{t('Show Kami which account is yours. Send the bot this message in a private chat:')}</Text><Text selectable style={[s.body, { fontFamily: 'monospace' }]}>{command}</Text>{link && <Link label="Open the chat" url={link} />}</Panel>}
+    {unfinished && guide}
   </>}>
     <Field label={t('How it behaves everywhere')} multiline autoCapitalize="sentences" maxLength={8000} value={persona} onChangeText={setPersona} placeholder={t('For example: keep answers short and answer in the language of the group.')} />
     {persona !== connection.persona && <Button label={t('Save')} busy={busy} onPress={() => { void update({ persona }) }} />}
     <Toggle label="Turned on" checked={connection.enabled} disabled={busy} onChange={enabled => { void update({ enabled }) }} />
     <View><Toggle label="Other people may write to it privately" checked={connection.guests} disabled={busy} onChange={guests => { void update({ guests }) }} /><Text style={s.meta}>{t('Each person gets a separate chat, which waits for your instructions like a group does.')}</Text></View>
+    {!unfinished && guide}
     {service && <Fold label="Replace the credentials"><Tokens service={service} tokens={tokens} onChange={setTokens} /><Button label={t('Save')} busy={busy} disabled={service.tokens.some(token => !tokens[token.id])} onPress={() => { void update({ tokens }).then(saved => { if (saved) setTokens({}) }) }} /></Fold>}
     {connection.ownerId && <TextAction label="Pair another account" disabled={busy} onPress={() => { void update({ unpair: true }) }} />}
     <Remove busy={busy} warning="This disconnects the bot and deletes its chats, instructions and files from Kami." onRemove={() => { void change(() => calls.removeConnection(connection.id)) }} />

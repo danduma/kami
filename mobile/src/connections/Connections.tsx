@@ -6,7 +6,7 @@ import type { TranscriptCache } from '../../../frontend/src/chat/transcriptCache
 import { permissionHints, accountName, toggled } from '../../../frontend/src/connections/permissions'
 import { permissionText } from '../../../frontend/src/connections/permissionText'
 import { publishText } from '../../../frontend/src/connections/publishText'
-import { acts, matches, neverConnected, offers, origin, search, uninstallWarning } from '../../../frontend/src/connections/market'
+import { acts, matches, offers, origin, search, uninstallWarning } from '../../../frontend/src/connections/market'
 import { offered } from '../../../frontend/src/extensions/catalog'
 import { authorizationURL, useAuthorization } from '../../../frontend/src/extensions/useAuthorization'
 import type { Controller } from '../api'
@@ -19,7 +19,7 @@ import { useLocale } from '../locale'
 import { Logo } from '../Logo'
 import { Button, Field, Hint, IconButton, ink, muted, s, Sheet, SheetScroll } from '../ui'
 import { Publish } from './Publish'
-import { Card, Link, Remove, sender, Steps, Trust, useChange, usePolled } from './shared'
+import { Card, Link, Remove, sender, SetupGuide, Steps, Trust, useChange, usePolled } from './shared'
 
 type Calls = ReturnType<typeof connectionCalls>
 const accessOptions = (Object.keys(accessLabels) as ConnectionAccess[]).map(value => ({ value, label: accessLabels[value] }))
@@ -84,7 +84,9 @@ function Account({ api, calls, data, connection, open, onToggle, reload, signing
   const { t, language } = useLocale(), { busy, error, change } = useChange(reload)
   const service = data.services.find(service => service.id === connection.service)
   const [values, setValues] = useState<Record<string, string>>({}), [link, setLink] = useState<string>()
-  const unfinished = neverConnected(connection), steps = service && <SetupSteps service={service} app={connection.method === 'app'} redirect={data.redirect} />
+  const unfinished = connection.status === 'signin' && connection.method === 'app'
+  const guide = service && connection.method !== 'signin' && (!!service.steps?.length || !!service.help) && <SetupGuide open={connection.status === 'signin' && (connection.method === 'token' || !connection.account)}>
+    <SetupSteps service={service} app={connection.method === 'app'} redirect={data.redirect} /></SetupGuide>
   const update = (input: ConnectionInput) => change(() => calls.update(connection.id, input))
   const number = (value: number) => new Intl.NumberFormat(language).format(value), items = connection.indexed?.reduce((sum, row) => sum + row.items, 0) ?? 0
   const status = connection.status === 'signin' ? t('Sign-in needed') : connection.status === 'failed' ? t('Needs attention') : connection.status === 'connecting' ? t('Connecting…')
@@ -97,7 +99,7 @@ function Account({ api, calls, data, connection, open, onToggle, reload, signing
     <Hint error>{error || (connection.error ? connection.error === 'Sign in again to allow what you chose.' ? permissionText(language, connection.error) : t(connection.error) : undefined)}</Hint>
     {connection.status === 'signin' && connection.method !== 'token' && !link && <Button label={t('Sign in')} busy={busy || signingIn} onPress={connection.method === 'app' ? onSignIn : () => { void browse() }} />}
     {link && <Link label="Continue in browser" url={link} />}
-    {unfinished && steps}
+    {unfinished && guide}
   </>}>
     {service?.readOnly ? <ReadOnlyNote /> : <Choice label="What Kami may do" value={connection.access} options={accessOptions} disabled={busy} onChange={access => { void update({ access }) }} />}
     {!!connection.permissions?.length && <View><Text style={s.caption}>{permissionText(language, 'What Kami may use')}</Text>{connection.permissions.map(part => {
@@ -112,8 +114,8 @@ function Account({ api, calls, data, connection, open, onToggle, reload, signing
         {on && <Text style={s.meta}>{row?.error ? row.error : row?.at ? t('{count} items, updated {time}', { count: number(row.items), time: new Date(row.at).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' }) }) : t('Waiting to be read')}</Text>}</View>
     })}</View>}
     {connection.method === 'token' && !service?.readOnly && <View><Toggle label="Share with command-line tools" checked={connection.shell} disabled={busy} onChange={shell => { void update({ shell }) }} /><Text style={s.meta}>{t('Gives the token to commands Kami runs, so skills made for OpenClaw or Hermes work. Commands can then use it without asking you.')}</Text></View>}
+    {!unfinished && guide}
     {service && connection.method !== 'signin' && <Fold label="Replace the credentials">
-      {!unfinished && steps}
       <Fields fields={(service.fields ?? []).map(field => field.secret ? { ...field, placeholder: t('Leave blank to keep the saved key') } : { ...field, default: connection.values?.[field.id] || field.default })} values={values} onChange={setValues} />
       <Button label={t('Save')} busy={busy} disabled={!Object.values(values).some(value => value.trim())} onPress={() => { void update({ values }).then(saved => { if (saved) setValues({}) }) }} />
     </Fold>}

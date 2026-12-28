@@ -14,6 +14,7 @@ async function main() {
   let browser, server
   const errors = [], installed = new Set(), connections = [], sent = []
   let account = 'mia'
+  const bot = { id: 'b', service: 'telegram', name: 'Kami', persona: '', enabled: true, guests: false, pairCode: '123', status: 'connected', username: 'mia_bot' }
   const folders = (await fs.readdir(root + '/extensions/accounts', { withFileTypes: true })).filter(entry => entry.isDirectory())
   const plugins = await Promise.all(folders.map(async folder => JSON.parse(await fs.readFile(`${root}/extensions/accounts/${folder.name}/connector.json`, 'utf8'))))
   // One that Kami made for its owner: the project that its tool begins with.
@@ -28,9 +29,9 @@ async function main() {
   try {
     await fs.writeFile(work + '/index.html', '<html><head><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"></head><body><div id="root"></div><script type="module" src="/entry.tsx"></script></body></html>')
     await fs.writeFile(work + '/entry.tsx', `import React from 'react'; import {createRoot} from 'react-dom/client'; import {LocaleProvider} from '${src}/locale.tsx'; import {ExtensionDialogs} from '${src}/extensions/Dialogs.tsx';
-import {TranscriptCache} from '${src}/chat/transcriptCache.ts'; import {Connections} from '${src}/settings/Connections.tsx'; import '${src}/styles/app.css';
+import {TranscriptCache} from '${src}/chat/transcriptCache.ts'; import {Connections} from '${src}/settings/Connections.tsx'; import {Channels} from '${src}/settings/Channels.tsx'; import '${src}/styles/app.css';
 const cache = new TranscriptCache();
-createRoot(document.getElementById('root')).render(<LocaleProvider><ExtensionDialogs><main style={{padding: 20, maxWidth: 860, margin: 'auto'}}><Connections userId="qa" cache={cache}/></main></ExtensionDialogs></LocaleProvider>);`)
+createRoot(document.getElementById('root')).render(<LocaleProvider><ExtensionDialogs><main style={{padding: 20, maxWidth: 860, margin: 'auto'}}>{location.search ? <Channels userId="qa"/> : <Connections userId="qa" cache={cache}/>}</main></ExtensionDialogs></LocaleProvider>);`)
     const modules = await fs.realpath(root + '/frontend/node_modules')
     const { build } = await import(pathToFileURL(modules + '/vite/dist/node/index.js'))
     await build({ configFile: false, logLevel: 'error', root: work, resolve: { alias: { 'react-dom': modules + '/react-dom', react: modules + '/react' } }, build: { outDir: work + '/dist', minify: false } })
@@ -60,6 +61,7 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><ExtensionDia
           value = { id: 'bluesky', service: 'bluesky', method: 'token', name: 'Bluesky', account: '@mia.example.com', access: body.access, index: body.index ?? [], shell: false, status: 'connected' }
           connections.push(value)
         } else if (at === '/v1/connectors') value = { services: services(), redirect: 'http://localhost:47215/callback', connections }
+        else if (at === '/v1/channels') value = { services: [{ id: 'telegram', name: 'Telegram', tokens: [{ id: 'token', label: 'Bot token', placeholder: '' }], steps: ['Write /newbot to @BotFather in Telegram and copy the token it gives you.'], help: 'https://t.me/BotFather' }], connections: [bot], channels: [] }
         else if (at === '/v1/settings/plugins') value = { settings: { packages: {} }, status: { packages: [], instances: [] }, catalog: [] }
         else if (at === '/v1/host/extensions/authorization') value = []
         else throw Error('Unexpected endpoint: ' + req.method + ' ' + at)
@@ -124,8 +126,15 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><ExtensionDia
     Object.assign(dropbox, { status: 'connected', account: 'mia@example.com' })
     await mine.getByText('mia@example.com', { exact: false }).waitFor()
     assert.equal(await mine.getByText('Add the redirect address below.').count(), 0)
-    await mine.getByRole('button', { name: 'Edit Dropbox' }).click(); await mine.getByText('Replace the credentials').click()
+    await mine.getByRole('button', { name: 'Edit Dropbox' }).click(); await mine.getByText('Connection setup').click()
     await mine.getByText('http://localhost:47215/callback').waitFor()
+    // So do those of a bot, first until it knows its owner and then behind a tap.
+    await page.goto(page.url() + '?bots')
+    const step = page.getByText('Write /newbot to @BotFather', { exact: false })
+    await page.getByText('/start 123').waitFor(); await step.waitFor(); await shot('bot-unfinished')
+    Object.assign(bot, { ownerId: '7', ownerName: 'Mia', pairCode: undefined }); await page.reload()
+    await page.getByRole('button', { name: 'Edit Telegram mia_bot' }).click(); await page.getByText('Connection setup').waitFor(); assert.equal(await step.isVisible(), false)
+    await page.getByText('Connection setup').click(); await step.waitFor()
     assert.equal(installed.size, 0); assert.deepEqual(errors, [])
     console.log('Connectors journey passed: search, install, set up, publish, connect and uninstall')
   } catch (error) { if (errors.length) console.error(errors); throw error } finally {

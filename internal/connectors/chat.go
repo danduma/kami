@@ -154,8 +154,8 @@ func (s *Service) chatView(p chatPending) (ChatFlow, error) {
 		f.Account = c.Account
 		f.Method = c.Method
 		// A sign-in can fail because of a mistake at the service, such as a missing
-		// redirect address, so the steps stay until the first one has succeeded.
-		if c.Method == App && c.Account == "" && (f.Status == "signin" || f.Status == "connecting") {
+		// redirect address, so the steps stay until it has succeeded.
+		if c.Method == App && (f.Status == "signin" || f.Status == "connecting") {
 			f.guide()
 		}
 	}

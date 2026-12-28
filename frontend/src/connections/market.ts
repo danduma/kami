@@ -1,4 +1,4 @@
-import type { Connection, ConnectionService } from '../api/connectionCalls.ts'
+import type { ConnectionService } from '../api/connectionCalls.ts'
 import type { CatalogEntry } from '../api/extensions.ts'
 import { localize } from '../extensions/catalog.ts'
 
@@ -55,6 +55,3 @@ export function search(all: Offer[], query: string, language: string, t: (text: 
 /** A plugin's description starts with one line that says what it does. Its setup follows. */
 export const firstLine = (plugin: CatalogEntry, language: string) => localize(plugin.description, language).split('\n')[0]
 export const setup = (plugin: CatalogEntry, language: string) => localize(plugin.description, language).split('\n').slice(1).join('\n').trim()
-
-/** The first sign-in with the owner's own app has not succeeded yet, so the setup steps are still needed. */
-export const neverConnected = (connection: Connection) => connection.method === 'app' && connection.status !== 'connected' && !connection.account

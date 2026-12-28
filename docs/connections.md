@@ -69,7 +69,8 @@ allows changes: Kami puts the pictures there for the moment of posting and then 
 ### Your own OAuth app
 
 Google, Microsoft, Dropbox and Box only let registered apps in, so you register
-one for yourself. The settings page lists the steps. Use this redirect address:
+one for yourself. The settings page lists the steps. They stay on the account under
+**Connection setup**, also after it is connected. Use this redirect address:
 
 ```text
 http://localhost:47215/callback

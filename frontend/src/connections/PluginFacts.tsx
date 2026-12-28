@@ -13,6 +13,13 @@ export function Steps({ steps, help, children }: { steps: string[]; help?: strin
   </div>
 }
 
+/** The setup instructions of something that was added already. They are always there, because a mistake at the
+ *  service often shows only later, and they are open until it has worked for the first time. */
+export function SetupGuide({ open, children }: { open: boolean; children: ReactNode }) {
+  const { t } = useLocale()
+  return <details className="connection-guide" open={open || undefined}><summary>{t('Connection setup')}</summary>{children}</details>
+}
+
 /** What a plugin that did not come with Kami does with the account. */
 export function Trust({ lines }: { lines?: string[] }) {
   const { t } = useLocale()
