@@ -1,0 +1,44 @@
+.side-panel { grid-column: 4; grid-row: 1; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-left: 1px solid var(--line); background: var(--canvas); }
+.app.app-panel-open { --panel-space: var(--panel-width); }
+.panel-resize { position: absolute; z-index: 6; top: 0; bottom: 0; left: 0; width: 7px; cursor: col-resize; touch-action: none; -webkit-app-region: no-drag; }
+.panel-resize::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--accent); opacity: 0; transition: opacity 120ms; }
+.panel-resize:hover::after, .panel-resize:focus-visible::after { opacity: 1; } .panel-resize:focus-visible { outline: none; }
+/* A page of an app takes the pointer while the edge is moved over it. */
+.sidebar-resizing iframe { pointer-events: none; }
+.panel-tabs { flex: none; display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 12px 0 10px; }
+.panel-tabs > [role=tablist] { flex: 1; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.panel-tab { position: relative; flex: 0 1 auto; min-width: 74px; display: flex; align-items: center; border-radius: 8px; color: var(--muted); font-size: 13px; }
+.panel-tab:hover { background: var(--surface-2); } .panel-tab.active { background: var(--surface-hover); color: var(--ink); }
+.panel-tab > [role=tab] { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; border-radius: 8px; }
+.panel-tab > [role=tab] > span:last-child { overflow: hidden; max-width: 160px; text-overflow: ellipsis; white-space: nowrap; }
+.panel-tab .file-type-icon { width: 15px; height: 17px; } .panel-tab .file-type-icon :is(img, svg) { width: 15px; height: 17px; }
+.panel-tab:has(.panel-tab-close) > [role=tab] { padding-right: 2px; }
+.panel-tab-close { display: grid; place-items: center; flex: none; width: 22px; height: 22px; margin-right: 4px; border-radius: 6px; color: var(--quiet); } .panel-tab-close:hover { background: var(--line-strong); color: var(--ink); }
+.icon-button.panel-toggle[aria-expanded=true] { background: none; color: var(--muted); } .panel-toggle:hover { background: var(--surface-2); color: var(--ink); }
+.workspace-header-actions .panel-toggle { order: 9; }
+.panel-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.panel-body > .document-pane { flex: 1; }
+.panel-body .document-pane > header, .app-pane > header { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 2px; min-height: 36px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+.panel-body .document-pane > header small { margin: 0 auto 0 8px; font-size: 12px; } .panel-body .document-pane > header .icon-button { width: 30px; height: 30px; }
+.panel-body .document-pane > header svg { width: 16px; height: 16px; }
+.panel-body .editor-text { font-size: 15px; } .panel-body .editor-bar { min-height: 44px; } .panel-body .editor-bar button { min-width: 34px; height: 34px; } .panel-body .editor-bar svg { width: 16px; height: 16px; }
+.app-pane { flex: 1; display: flex; flex-direction: column; min-height: 0; } .app-pane > header strong { flex: 1; min-width: 0; margin-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 550; }
+.app-pane > .app-view { position: relative; }
+
+.at-work { flex: 1; overflow: auto; padding: 4px 12px 24px; scrollbar-width: thin; font-size: 13px; }
+.at-work section { margin-bottom: 20px; } .at-work section > header { display: flex; align-items: center; justify-content: space-between; min-height: 26px; padding: 0 6px; }
+.at-work h3 { margin: 0; font-size: 12px; font-weight: 550; color: var(--muted); } .at-work h3 small { margin-left: 6px; font-size: 11px; font-weight: 500; color: var(--quiet); }
+.work-rows, .waiting-rows { margin: 0; padding: 0; list-style: none; }
+.work-rows button { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 7px 6px; border-radius: 8px; text-align: left; } .work-rows button:hover:not(:disabled) { background: var(--surface-2); } .work-rows button:disabled { opacity: 1; }
+.work-rows button > svg { margin-top: 2px; color: var(--muted); } .work-rows button > .bit-icon { flex: none; }
+.work-rows button > span { min-width: 0; display: grid; gap: 1px; line-height: 1.45; } .work-rows strong { font-weight: 500; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.work-rows small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); } .work-rows small .spinner { margin-right: 5px; vertical-align: -1px; }
+.waiting-rows { border: 1px solid var(--line); border-radius: 12px; background: var(--floating); overflow: hidden; }
+.waiting-rows > li + li { border-top: 1px solid var(--line); }
+.waiting-rows > li > div:first-child { display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 12px; }
+.waiting-icon { display: grid; color: var(--waiting, var(--accent)); } .waiting-words { flex: 1; min-width: 0; display: grid; gap: 1px; line-height: 1.4; }
+.waiting-words strong { font-size: 13px; font-weight: 550; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; } .waiting-words small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.waiting-open { flex: none; height: 28px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--canvas); font-size: 12.5px; font-weight: 500; } .waiting-open:hover { background: var(--surface-2); }
+.waiting-body.review-inside { max-height: none; gap: 10px; padding: 2px 12px 12px; overflow: visible; font-size: 13px; }
+.waiting-body.review-inside > .chat-card-actions { position: static; margin: 0; padding: 0; border: 0; } .waiting-body .approval-actions button, .waiting-body .chat-card-actions button { min-height: 34px; } .waiting-body > .text-button { align-self: flex-start; padding: 0; }
+.waiting-note { margin: 4px 6px; color: var(--muted); font-size: 12.5px; }

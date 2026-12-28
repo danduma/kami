@@ -1,8 +1,6 @@
-.desktop-titlebar { height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--line); -webkit-app-region: drag; user-select: none; }
-[data-platform='darwin'] .desktop-titlebar { padding-left: 86px; }
-.desktop-app-name { font-size: 12px; font-weight: 550; color: var(--muted); }
-.desktop-content, .desktop-content .app { height: calc(100dvh - 38px); }
-.desktop-content .account-page { min-height: calc(100dvh - 38px); }
-.desktop-content { --video-viewport-height: calc(100dvh - 38px); }
-.desktop-content dialog:not(.chat-video-dialog) { translate: 0 19px; }
-.desktop-content .chat-video-dialog.is-fullscreen { top: 38px; height: calc(100dvh - 38px); }
+/* The window has no title bar of its own. The tops of the sidebar and the pages move it, and what can be pressed there does not. */
+.desktop-strip { position: fixed; inset: 0 0 auto; height: 10px; -webkit-app-region: drag; }
+:root:has(.account-page) .desktop-strip { height: 38px; }
+:root[data-platform] :is(.workspace-header, .sidebar-head, .navigation-rail, .app-toolbar, .keep-bar, .panel-tabs) { -webkit-app-region: drag; user-select: none; }
+:root[data-platform] :is(button, a, input, textarea, label, summary, [role=button], [role=tab], dialog, .header-menu-panel, .chat-options-panel, .account-popover) { -webkit-app-region: no-drag; }
+:root[data-platform='darwin'] .keep-bar { padding-left: 86px; }

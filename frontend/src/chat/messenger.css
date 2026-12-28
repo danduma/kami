@@ -88,3 +88,9 @@
 .message-end > .grow-in:has(> .message-footer) { padding-bottom: 14px; }
 .quiet > .message-end > .grow-in { padding-bottom: 6px; }
 @media (prefers-reduced-motion: reduce) { .message-fold, .grow > .grow-in { transition: none; } .generation-row { animation: none; } }
+.about-chip { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: min(100%,460px); padding: 5px 10px; border-radius: 9px; background: var(--accent-soft); font-size: 12px; line-height: 1.5; }
+.about-chip > svg { color: var(--accent); }
+.about-chip > span { flex: 1; min-width: 0; } .about-chip strong { font-weight: 550; } .about-chip strong + span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted); overflow-wrap: anywhere; }
+.about-chip .quote-remove { width: 24px; height: 24px; }
+.composer > .about-chip { flex: 0 0 auto; max-width: 100%; margin: 2px; }
+.user-message .about-chip { margin-bottom: 7px; background: color-mix(in srgb,var(--canvas) 62%,transparent); white-space: normal; }

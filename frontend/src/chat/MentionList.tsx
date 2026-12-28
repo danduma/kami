@@ -35,6 +35,13 @@ export function useMentions(text: string, write: (text: string) => void, box: Re
     choices, selected, choose,
     follow: (field: HTMLTextAreaElement) => setCaret(field.selectionStart === field.selectionEnd ? field.selectionStart : -1),
     close: () => setCaret(-1),
+    /** Types the @ for the owner, where they were writing. */
+    begin() {
+      const field = box.current, at = field ? field.selectionStart : text.length, before = text.slice(0, at), sign = before && !/\s$/.test(before) ? ' @' : '@'
+      placed.current = at + sign.length
+      setDismissed(-1); setCaret(at + sign.length)
+      write(before + sign + text.slice(at))
+    },
     /** Whether the list took the key. */
     key(key: string, shift: boolean) {
       if (!choices.length) return false

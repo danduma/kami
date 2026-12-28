@@ -12,8 +12,8 @@ const key = () => platform.storage + '-sidebar-topics/' + (savedAccount()?.userI
 function savedOpen(): string[] { try { const saved = JSON.parse(localStorage.getItem(key()) ?? '[]'); return Array.isArray(saved) ? saved : [] } catch { return [] } }
 
 /** The topics, each with the chats about one thing within it. */
-export function TopicsList({ selected, landed, asks, creating, chatRow, topicMenu, onChoose, onNewTopic, onNewChat, onBringBack }: {
-  selected?: string; /** The topic that a chat was dragged into. */ landed?: { topic: string }; asks: Asks; creating: boolean; chatRow: (row: SessionRow) => ReactNode; topicMenu: (topic: Topic) => OpenMenu
+export function TopicsList({ selected, landed, asks, working, creating, chatRow, topicMenu, onChoose, onNewTopic, onNewChat, onBringBack }: {
+  selected?: string; /** The topic that a chat was dragged into. */ landed?: { topic: string }; asks: Asks; /** Whether Kami is answering in a chat. */ working: (chat: string) => boolean; creating: boolean; chatRow: (row: SessionRow) => ReactNode; topicMenu: (topic: Topic) => OpenMenu
   onChoose: (id: string) => void; onNewTopic: () => void; onNewChat: (topic: string) => void; onBringBack: (topic: Topic) => void
 }) {
   const { t } = useLocale(), topics = useTopics()
@@ -33,7 +33,7 @@ export function TopicsList({ selected, landed, asks, creating, chatRow, topicMen
       // A folded topic also speaks for the chats that cannot be seen.
       const unread = topics.unread(topic.sessionId) + (unfolded ? 0 : chats.reduce((sum, row) => sum + topics.unread(row.sessionId), 0))
       return <div key={topic.slug} className="sidebar-topic">
-        <ChatRow id={topic.sessionId} line={{ kind: 'topic', id: topic.slug }} title={topic.title} icon={<Hash size={16} strokeWidth={1.65} />} selected={topic.sessionId === selected} asking={waiting} unread={unread} menu={topicMenu(topic)} onChoose={onChoose}
+        <ChatRow id={topic.sessionId} line={{ kind: 'topic', id: topic.slug }} title={topic.title} icon={<Hash size={16} strokeWidth={1.65} />} selected={topic.sessionId === selected} asking={waiting} unread={unread} working={working(topic.sessionId) || !unfolded && chats.some(row => working(row.sessionId))} menu={topicMenu(topic)} onChoose={onChoose}
           action={<button type="button" className="icon-button row-actions" disabled={creating} aria-label={t('New chat in {name}', { name: topic.title })} title={t('New chat in {name}', { name: topic.title })} onClick={() => onNewChat(topic.slug)}><Plus size={16} /></button>}
           before={!chats.length ? <span className="topic-fold" /> : <button type="button" className="topic-fold" aria-expanded={unfolded} aria-controls={inside} aria-label={t('Chats in {name}', { name: topic.title })}
             onClick={() => setOpen(slugs => unfolded ? slugs.filter(slug => slug !== topic.slug) : [...slugs, topic.slug])}><ChevronRight size={14} aria-hidden="true" /></button>} />

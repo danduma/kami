@@ -54,7 +54,7 @@ export function dayTitle(at: number, language: string, t: T, now = new Date()) {
   const date = new Date(at)
   return date.toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'long', ...(date.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })
 }
-export const clock = (at: number, language: string) => new Date(at).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' })
+export const clock = (at: number, language: string) => new Date(at).toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' })
 
 const states = { failed: 'Failed', unclear: 'It is not clear if this happened', refused: 'You refused this', stopped: 'Stopped' } as const
 /** What stands in a row besides its icon. `state` is said in words unless all went well. */
@@ -94,7 +94,7 @@ export function kamiStatus({ connected, tasks, answering, check }: { connected: 
   if (answering) return t('Writing an answer')
   if (check && check > now) {
     const today = dayOf(check) === dayOf(now)
-    return t('Next check at {time}', { time: today ? clock(check, language) : new Date(check).toLocaleString(language, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })
+    return t('Next check at {time}', { time: today ? clock(check, language) : new Date(check).toLocaleString(language, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) })
   }
   return t('Ready')
 }

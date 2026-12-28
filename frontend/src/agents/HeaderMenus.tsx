@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Bell, CircleHelp, KeyRound, ShieldAlert, Workflow } from 'lucide-react'
+import { Bell, CircleHelp, KeyRound, LoaderCircle, ShieldAlert, Workflow } from 'lucide-react'
 import { Bit } from '../bots/Bit'
 import { useLocale } from '../locale'
 import { TaskStatus } from './TaskCard'
@@ -24,9 +24,10 @@ export function HeaderMenu({ icon, label, title, count, quiet, children }: { /**
 }
 
 /** Says how many tasks are at work, in every chat. They are in the sheet about Kami. */
-export function WorkingButton({ onOpen }: { onOpen: () => void }) {
+export function WorkingButton({ onOpen, words }: { onOpen: () => void; /** With room for words, it says them. */ words?: boolean }) {
   const { t } = useLocale(), running = useTasks().rows.filter(row => row.active).length, label = t('Working now: {count}', { count: running })
   if (!running) return null
+  if (words) return <button type="button" className="working-words" onClick={onOpen}><LoaderCircle className="spinner" size={13} aria-hidden="true" />{t('Active tasks: {count}', { count: running })}</button>
   return <div className="header-menu"><button type="button" className="icon-button" aria-haspopup="dialog" aria-label={label} title={label} onClick={onOpen}><Workflow size={18} /><span className="header-count" aria-hidden="true">{running > 99 ? '99+' : running}</span></button></div>
 }
 export function Running({ id, place, onOpen }: { id: string; place: string; onOpen?: () => void }) {

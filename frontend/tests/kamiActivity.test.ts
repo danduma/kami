@@ -46,7 +46,7 @@ test('the line about Kami is true', () => {
   assert.equal(status({ tasks: 2, answering: true }), 'Working on 2 things')
   assert.equal(status({ answering: true }), 'Writing an answer')
   assert.equal(status({ check: noon - 1 }), 'Ready')
-  assert.match(status({ check: noon + hour }), /^Next check at 01:00/)
+  assert.match(status({ check: noon + hour }), /^Next check at 1:00/)
   assert.match(status({ check: noon + 24 * hour }), /Tue/)
 })
 test('the next three tasks come up, without those that are over or paused', () => {

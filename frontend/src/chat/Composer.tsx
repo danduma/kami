@@ -1,47 +1,53 @@
-import { memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref, type RefObject } from 'react'
-import { ArrowUp, FileText, LoaderCircle, Mic, Plus, Square, X } from 'lucide-react'
+import { memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
+import { ArrowUp, AtSign, FileText, LoaderCircle, Mic, Plus, Square, X } from 'lucide-react'
 import { useChief } from '../bots/chief'
 import { useLocale } from '../locale'
 import { addMessageFiles, clipboardMessageFiles, isMessageImage } from './attachments'
 import { Drafts, joinText, MessageIds, storedDrafts } from './drafts'
 import { platform } from '../platform'
 import { DraftTags } from '../topics/MentionText'
+import { placeText } from '../apps/placeText'
 import type { MessageQuote } from './marks'
+import { withAbout, type About } from './about'
+import { AboutChip } from './AboutChip'
 import { Quote } from './MessageParts'
 import { MentionList, useMentions } from './MentionList'
 import { useListening, voiceAvailable } from './voice'
 import { joinSpeech } from './voiceStream'
 import { Waveform } from './Waveform'
 
-export const drafts = new Drafts<{ text: string; files: File[]; replyTo?: MessageQuote }>(storedDrafts(platform.storage + '-draft/', () => localStorage))
+export const drafts = new Drafts<{ text: string; files: File[]; replyTo?: MessageQuote; about?: About }>(storedDrafts(platform.storage + '-draft/', () => localStorage))
 export const messageIds = new MessageIds()
 
 /** What the chat puts into the message box. */
-export type ComposerHandle = { restore: (text: string) => void; suggest: (text: string, others: string[]) => void; quote: (message: MessageQuote) => void; stopDictation: () => void }
+export type ComposerHandle = { restore: (text: string) => void; suggest: (text: string, others: string[]) => void; quote: (message: MessageQuote) => void; about: (about: About) => void; stopDictation: () => void }
 
 /** The message box owns its text, so typing and streaming do not render each other. */
-export const Composer = memo(function Composer({ handle, input: box, draftKey, blocked, submitting, generating, stopping, deliver, stop, onProblem, onResize }: {
+export const Composer = memo(function Composer({ handle, input: box, draftKey, blocked, submitting, generating, stopping, deliver, stop, onProblem, onResize, tools }: {
   handle: Ref<ComposerHandle>; input: RefObject<HTMLTextAreaElement | null>; draftKey: string
   blocked: boolean; submitting: boolean; generating: boolean; stopping: boolean
   deliver: (text: string, files: File[], tapped: number, replyTo?: MessageQuote) => Promise<boolean>; stop: () => void
   onProblem: (message: string) => void; onResize: () => void
+  /** Stand in a row of their own below the text, on a wide screen. */ tools?: ReactNode
 }) {
   const { t, language } = useLocale()
   const { called } = useChief()
   const [input, setInput] = useState(() => drafts.get(draftKey)?.text ?? '')
   const [files, setFiles] = useState<File[]>(() => drafts.get(draftKey)?.files ?? [])
   const [replyTo, setReplyTo] = useState(() => drafts.get(draftKey)?.replyTo)
+  const [about, setAbout] = useState(() => drafts.get(draftKey)?.about)
   const [fileIssues, setFileIssues] = useState<ReturnType<typeof addMessageFiles>['issues']>([])
   const filePicker = useRef<HTMLInputElement>(null)
-  useEffect(() => { drafts.keep(draftKey, input || files.length || replyTo ? { text: input, files, ...(replyTo && { replyTo }) } : undefined) }, [draftKey, input, files, replyTo])
+  useEffect(() => { drafts.keep(draftKey, input || files.length || replyTo || about ? { text: input, files, ...(replyTo && { replyTo }), ...(about && { about }) } : undefined) }, [draftKey, input, files, replyTo, about])
   // Also reaches a chat that was closed and opened again while its message was on the way.
   useEffect(() => drafts.subscribe((chat, sent, returned) => {
     if (chat !== draftKey) return
-    if (returned) { setInput(returned.text); setFiles(returned.files); setReplyTo(returned.replyTo) }
+    if (returned) { setInput(returned.text); setFiles(returned.files); setReplyTo(returned.replyTo); setAbout(returned.about) }
     if (sent === undefined) return
     setInput(value => value === sent ? '' : value)
     setFiles([])
     setReplyTo(undefined)
+    setAbout(undefined)
     setFileIssues([])
   }), [draftKey])
 
@@ -70,7 +76,7 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
     restore: text => setInput(value => value || text),
     // Another suggestion takes the place of an untouched one. The user's own words stay.
     suggest: (text, others) => setInput(value => others.includes(value.trim()) ? text : joinText(value, text)),
-    quote: setReplyTo,
+    quote: setReplyTo, about: setAbout,
     stopDictation: dictation.cancel,
   }), [dictation.cancel])
 
@@ -79,17 +85,17 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
     if ((!input.trim() && !files.length) || submitting || blocked || unheard) return
     dictation.cancel()
     if (files.length) { // An upload can take a while; its files stay visible here.
-      if (await deliver(input.trim(), files, tapped, replyTo)) drafts.sent(draftKey, input)
+      if (await deliver(withAbout(input.trim(), about), files, tapped, replyTo)) drafts.sent(draftKey, input)
       return
     }
     // Text leaves the box at once, and returns only if it cannot be sent.
     drafts.sent(draftKey, input)
-    if (!await deliver(input.trim(), files, tapped, replyTo)) drafts.giveBack(draftKey, { text: input, files, ...(replyTo && { replyTo }) })
+    if (!await deliver(withAbout(input.trim(), about), files, tapped, replyTo)) drafts.giveBack(draftKey, { text: input, files, ...(replyTo && { replyTo }), ...(about && { about }) })
   }
 
   const written = Boolean(input.trim() || files.length)
   const levels = dictation.levels, recording = Boolean(levels)
-  useLayoutEffect(onResize, [files.length, replyTo, recording, onResize])
+  useLayoutEffect(onResize, [files.length, replyTo, about, recording, onResize])
   // Browsers that cannot size the box by its text yet.
   useLayoutEffect(() => {
     const field = box.current
@@ -102,7 +108,7 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
   // Sending now would lose what was said and is not in the box yet.
   const unheard = dictation.silent || dictation.working
   return (
-    <form className={recording ? 'composer recording' : 'composer'} onSubmit={event => { event.preventDefault(); void submit(pressed.current || event.timeStamp); pressed.current = 0 }}
+    <form className={'composer' + (recording ? ' recording' : '') + (tools ? ' has-tools' : '')} onSubmit={event => { event.preventDefault(); void submit(pressed.current || event.timeStamp); pressed.current = 0 }}
       onPaste={event => {
         const incoming = clipboardMessageFiles(event.clipboardData)
         if (!incoming.length) return
@@ -115,6 +121,7 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
         box.current?.focus()
       }} />
       {replyTo && <Quote quote={replyTo} onRemove={() => { setReplyTo(undefined); box.current?.focus() }} />}
+      {about && <AboutChip about={about} onRemove={() => { setAbout(undefined); box.current?.focus() }} />}
       {files.length > 0 && <ul className="draft-files" aria-label={t('Attachments to send')}>
         {files.map((file, index) => <li key={file.name + ':' + file.lastModified + ':' + index}>
           <DraftFilePreview file={file} />
@@ -152,7 +159,9 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
       </div> : <div className="composer-actions">
         <div className="composer-tools">
           <button type="button" className="attachment-button" aria-label={t('Add attachments')} title={t('Add attachments')}
-            disabled={submitting} onClick={() => filePicker.current?.click()}><Plus size={21} /></button>
+            disabled={submitting} onClick={() => filePicker.current?.click()}><Plus size={tools ? 18 : 21} /></button>
+          {tools && <button type="button" className="attachment-button" aria-label={placeText(language, 'tag')} title={placeText(language, 'tag')} disabled={submitting} onClick={mentions.begin}><AtSign size={16} /></button>}
+          {tools}
         </div>
         <div className="composer-submit">
           {generating && <button className="stop-generation" type="button" title={t('Stop generating')}

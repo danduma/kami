@@ -5,7 +5,7 @@ export type DraftStore<T> = { read(chat: string): T | undefined; write(chat: str
 
 /** Keeps the words of drafts in the browser, one entry for each chat, so that two windows do not
  *  replace each other's. Files cannot be kept there. */
-export function storedDrafts<T extends { text: string; files?: unknown[]; replyTo?: unknown }>(prefix: string, storage: () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>): DraftStore<T> {
+export function storedDrafts<T extends { text: string; files?: unknown[]; replyTo?: unknown; about?: unknown }>(prefix: string, storage: () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>): DraftStore<T> {
   // Storage can be disabled or full. Drafts then last as long as the window.
   const attempt = <R,>(action: () => R) => { try { return action() } catch { return undefined } }
   return {
@@ -14,7 +14,7 @@ export function storedDrafts<T extends { text: string; files?: unknown[]; replyT
       return typeof saved?.text === 'string' ? { ...saved, files: [] } : undefined
     }),
     write: (chat, draft) => attempt(() => {
-      if (draft?.text || draft?.replyTo) storage().setItem(prefix + chat, JSON.stringify({ text: draft.text, replyTo: draft.replyTo }))
+      if (draft?.text || draft?.replyTo || draft?.about) storage().setItem(prefix + chat, JSON.stringify({ text: draft.text, replyTo: draft.replyTo, about: draft.about }))
       else storage().removeItem(prefix + chat)
     }),
     forget: chats => attempt(() => {
@@ -26,7 +26,7 @@ export function storedDrafts<T extends { text: string; files?: unknown[]; replyT
 
 /** Unsent messages, kept with their chat.
  *  They outlive the page of the chat, and so does the sending of one. */
-export class Drafts<T extends { text: string; files?: unknown[]; replyTo?: unknown }> {
+export class Drafts<T extends { text: string; files?: unknown[]; replyTo?: unknown; about?: unknown }> {
   private readonly saved = new Map<string, T>()
   private readonly sending = new Set<string>()
   private readonly listeners = new Set<Listener<T>>()

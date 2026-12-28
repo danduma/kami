@@ -13,6 +13,8 @@ import { MessageFooter, MessageLink, OfferButtons, Quote, UpdatedLink, type Mess
 import { quoteOf, type ChatMark, type OfferedReplies } from './marks'
 import { useLanding } from './reaction'
 import { splitReplies } from './replies'
+import { readAbout } from './about'
+import { AboutChip } from './AboutChip'
 import { ChatVideo } from './ChatVideo'
 export { MarkdownText } from './MarkdownText'
 import { fetchChatFile } from '../api/controller'
@@ -55,7 +57,7 @@ export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInli
             case 'card':
               return <CardView key={block.id} callId={block.callId} card={block.card} userId={address.userId} />
             case 'text': {
-              if (!isAssistant) return <div key={block.id}><MentionText text={block.text} /></div>
+              if (!isAssistant) { const { about, text } = readAbout(block.text); return <div key={block.id}>{about && <AboutChip about={about} />}<MentionText text={text} /></div> }
               const { text } = splitReplies(block.text)
               // A text can start to fold later, so the elements are the same for each of them.
               return text.trim() && <div key={block.id} className="message-fold" data-folded={folds?.get(block.id)} inert={folds?.get(block.id)}><div><Roll play={block.play}><MarkdownText text={text} /></Roll></div></div>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import type { WaitingList } from '../agents/waiting'
 import { SidebarResize } from './SidebarResize'
 import { useChief } from '../bots/chief'
+import { HarnessAvatar } from '../HarnessAvatar'
 import { useLocale } from '../locale'
 import { Archive, FolderInput, Hash, Layers2, LogOut, MessageSquare, Pencil, Pin, Plus, Trash2, X } from 'lucide-react'
 import type { SessionRow } from '../api/controller'
@@ -33,6 +34,8 @@ type Props = {
   onArchive: (topic: Topic) => Promise<void>
   onRetry: () => void
   onClose: () => void
+  /** On a wide screen the sidebar is the whole navigation: these stand above and below its chats. */
+  wide?: { top: ReactNode; foot: ReactNode }
 }
 
 type Target = { row: SessionRow; topic?: undefined } | { topic: Topic; row?: undefined }
@@ -45,6 +48,7 @@ export function Sidebar(props: Props) {
   const { called } = useChief()
   const topics = useTopics()
   useSyncExternalStore(props.waiting.subscribe, props.waiting.get)
+  const { wide } = props, running = props.cache.running(), working = (chat: string) => running.includes(chat)
   const asks: Asks = id => props.waiting.asks(id) ?? props.cache.summary(id)?.pending
   const rowTitle = (row: SessionRow) => row.title || t('New chat')
   const [menu, setMenu] = useState<ContextMenu | null>(null)
@@ -54,7 +58,7 @@ export function Sidebar(props: Props) {
   const drawerClose = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    if (props.drawerOpen) drawerClose.current?.focus()
+    if (props.drawerOpen) drawerClose.current?.focus() // Only a drawer has it.
   }, [props.drawerOpen])
 
   useEffect(() => {
@@ -98,7 +102,7 @@ export function Sidebar(props: Props) {
   const others = (row: SessionRow) => topics.active().filter(topic => topic.slug !== row.topic)
   const chatRow = (row: SessionRow) => <ChatRow key={row.sessionId} id={row.sessionId} line={{ kind: 'chat', id: row.sessionId }} title={rowTitle(row)} icon={row.app ? <Layers2 size={16} strokeWidth={1.65} /> : <MessageSquare size={16} strokeWidth={1.65} />} selected={row.sessionId === props.selected}
     note={row.title ? undefined : new Date(row.createdAt).toLocaleString(language, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-    asking={asks(row.sessionId)} unread={topics.unread(row.sessionId)} menu={!row.app || row.topic || others(row).length > 0 ? menuOf({ row }) : undefined} onChoose={props.onChoose} />
+    asking={asks(row.sessionId)} unread={topics.unread(row.sessionId)} when={row.lastMessageAt ?? row.createdAt} working={working(row.sessionId)} menu={!row.app || row.topic || others(row).length > 0 ? menuOf({ row }) : undefined} onChoose={props.onChoose} />
   const side = topics.side().filter(row => row.sessionId !== props.mainChat)
   const error = props.error || (topics.failed ? 'Could not load chats.' : '')
 
@@ -119,24 +123,24 @@ export function Sidebar(props: Props) {
 
   return (
     <>
-      {props.drawerOpen && <button type="button" className="scrim" onClick={props.onClose} aria-label={t('Close chats')} />}
+      {props.drawerOpen && !wide && <button type="button" className="scrim" onClick={props.onClose} aria-label={t('Close chats')} />}
       <aside id="chat-sidebar" className={props.drawerOpen ? 'sidebar drawer-open' : 'sidebar'} aria-label={t('Chats')}
         inert={!props.drawerOpen || props.filesOverlay} aria-hidden={!props.drawerOpen}
-        onKeyDown={event => { if (event.key === 'Escape' && !menu && !doing && !event.defaultPrevented) props.onClose() }}>
-        <div className="sidebar-header">
+        onKeyDown={event => { if (event.key === 'Escape' && !wide && !menu && !doing && !event.defaultPrevented) props.onClose() }}>
+        {wide ? wide.top : <><div className="sidebar-header">
           <h2>{t('Chats')}</h2>
           <button ref={drawerClose} type="button" className="icon-button drawer-close" onClick={props.onClose} aria-label={t('Close chats')}><X size={18} /></button>
         </div>
         <button type="button" className="new-chat" onClick={() => props.onCreate()} disabled={props.creating}>
           <Plus size={18} strokeWidth={1.7} /><span>{t('New chat')}</span>
-        </button>
+        </button></>}
         <div ref={list} className="session-list">
           {error && <p className="sidebar-feedback" role="alert">{t(error)} <button type="button" className="text-button" onClick={props.needsModel ? props.onSettings : () => { topics.refresh(); props.onRetry() }}>{props.needsModel ? t('Open model settings') : t('Retry')}</button></p>}
           {problem && <p className="sidebar-feedback" role="alert">{t(problem)}</p>}
-          {props.mainChat && <ChatRow id={props.mainChat} title={called} icon={<MessageSquare size={16} strokeWidth={1.65} />} selected={props.mainChat === props.selected} asking={asks(props.mainChat)} unread={topics.unread(props.mainChat)} onChoose={props.onChoose}
+          {props.mainChat && <ChatRow id={props.mainChat} title={called} working={working(props.mainChat)} icon={wide ? <HarnessAvatar className="main-chat-avatar" size={20} /> : <MessageSquare size={16} strokeWidth={1.65} />} selected={props.mainChat === props.selected} asking={asks(props.mainChat)} unread={topics.unread(props.mainChat)} onChoose={props.onChoose}
             mark={<span className="main-chat-mark" role="img" aria-label={t('Main chat')} title={t('Main chat')}><Pin size={14} strokeWidth={1.6} aria-hidden="true" /></span>} />}
           {topics.loaded && <>
-            <TopicsList selected={props.selected} landed={landed} asks={asks} creating={props.creating} chatRow={chatRow} topicMenu={topic => menuOf({ topic })} onChoose={props.onChoose}
+            <TopicsList selected={props.selected} landed={landed} asks={asks} working={working} creating={props.creating} chatRow={chatRow} topicMenu={topic => menuOf({ topic })} onChoose={props.onChoose}
               onNewTopic={() => setDoing({ kind: 'new-topic', anchor: document.activeElement as HTMLElement })} onNewChat={props.onCreate}
               onBringBack={topic => void attempt(() => topics.archive(topic.slug, false), 'Could not save the topic. Try again.')} />
             <section aria-labelledby="side-heading">
@@ -147,6 +151,7 @@ export function Sidebar(props: Props) {
           </>}
           {topics.hasMore && <LoadMore key={topics.rows.length} more={topics.more} />}
         </div>
+        {wide?.foot}
         <SidebarResize active={props.drawerOpen && !props.filesOverlay} />
       </aside>
       {menu && (

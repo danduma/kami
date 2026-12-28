@@ -22,7 +22,7 @@ import { TopicsContext } from './topics/useTopics'
 import type { Topic } from './topics/topic'
 import { useCallback, useMemo, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocale } from './locale'
-import { ArrowLeft, FolderOpen, X } from 'lucide-react'
+import { ArrowLeft, PanelRight, X } from 'lucide-react'
 import { request, APIError, archiveSession, renameSession, createSession, openAccount, readWaiting, accountStartError, readHostStream, getProactiveSettings, stopHost, onSignedOut, signOut, type SessionRow } from './api/controller'
 import { AccountEntry } from './AccountEntry'
 import { forgetAccount, onAccountsChanged, saveAccount, savedAccount, savedAccounts, type SavedAccount } from './savedAccount'
@@ -54,7 +54,18 @@ import { routesAPI } from './api/routes'
 import { memoryApi } from './memory/memory'
 import { MemoryManager } from './memory/MemoryManager'
 import { fetchPagesWhenIdle, Page, separate } from './layout/Page'
-import { NavigationRail, type RailPage } from './layout/NavigationRail'
+import { NavigationRail } from './layout/NavigationRail'
+import type { RailPage } from './layout/places'
+import { AccountDock, type AccountProps } from './layout/AccountDock'
+import { SidebarTop } from './layout/SidebarParts'
+import { remember, remembered, shortcutOf } from './layout/shortcuts'
+import { useAtLeast, useWide } from './layout/wide'
+import { shortcutLabel } from './layout/shortcuts'
+import { deskText } from './layout/deskText'
+import { SidePanel } from './panel/SidePanel'
+import { PanelTabs } from './panel/tabs'
+import { openDocument, useOpenedDocument } from './documents/open'
+import { readAbout, type About } from './chat/about'
 import { PlansTabs } from './layout/PlansTabs'
 import { SettingsNav } from './settings/SettingsNav'
 import { settingsPage, type SettingsPage } from './settings/groups'
@@ -62,6 +73,7 @@ import { WorkspaceHeader } from './layout/WorkspaceHeader'
 import { activityApi } from './kami/activity'
 import { ActivityManager } from './kami/ActivityManager'
 import { PermissionsManager, permissionsApi } from './kami/permissions'
+import { useStable } from './useStable'
 
 const BoardView = separate(() => import('./board/Pages').then(module => module.BoardView))
 const Personality = separate(() => import('./board/Personality').then(module => module.Personality))
@@ -77,6 +89,7 @@ const Channels = separate(() => import('./settings/Channels').then(module => mod
 const MemoryPage = separate(() => import('./memory/MemoryPage').then(module => module.MemoryPage))
 const DocumentsView = separate(() => import('./documents/DocumentsView').then(module => module.DocumentsView))
 const KamiSheet = separate(() => import('./kami/KamiSheet').then(module => module.KamiSheet))
+const Palette = separate(() => import('./layout/Palette').then(module => module.default))
 const Tasks = separate(() => import('./tasks/Tasks').then(module => module.Tasks))
 
 function currentRoute(): AppRoute {
@@ -257,7 +270,21 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [filesOpen, setFilesOpen] = useState(false)
   const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 1199px)').matches)
-  const [small, setSmall] = useState(() => window.matchMedia('(max-width: 760px)').matches)
+  const wide = useWide(), small = !wide
+  /** On a wide screen the sidebar stays as the owner left it, on every page. The drawer of a phone is there until a chat is chosen. */
+  const [sidebarOpen, setSidebarOpen] = useState(() => remembered('sidebar-open', true))
+  /** A document or an app beside the chat needs the place of the sidebar in a small window, unless the owner opens it again. */
+  const [sidebarHeld, setSidebarHeld] = useState(false)
+  const [panel] = useState(() => new PanelTabs(remembered('panel-open', false), open => remember('panel-open', open))), panelState = useSyncExternalStore(panel.subscribe, panel.get)
+  const roomForPanel = useAtLeast(900), roomForWork = useAtLeast(1100), roomForAll = useAtLeast(1500)
+  /** Settings, memory and the page of an app have no place beside them. There a document opens over the page. */
+  const besides = wide && roomForPanel && !filesOpen && (section === 'chats' || section === 'documents' || section === 'board' || section === 'tasks'), panelShown = besides && panelState.open
+  const yields = panelShown && !sidebarHeld && !(panelState.active === 'work' ? roomForWork : roomForAll)
+  useEffect(() => { if (!panelShown) setSidebarHeld(false) }, [panelShown])
+  const chatsShown = wide ? sidebarOpen && !yields : drawerOpen
+  const openedDocument = useOpenedDocument()
+  useEffect(() => { if (openedDocument && besides) { panel.document(openedDocument); openDocument() } }, [openedDocument, besides, panel])
+  const [searching, setSearching] = useState(false), closeSearch = useCallback(() => setSearching(false), [])
   const filesOverlay = filesOpen && compact
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
@@ -332,15 +359,20 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
     return () => window.removeEventListener('popstate', pop)
   }, [hostReady, mainSessionId])
 
-  useEffect(() => {
-    const desktop = window.matchMedia('(min-width: 761px)')
-    function closeAtDesktop() {
-      if (desktop.matches) setDrawerOpen(false)
-      setSmall(!desktop.matches)
-    }
-    desktop.addEventListener('change', closeAtDesktop)
-    return () => desktop.removeEventListener('change', closeAtDesktop)
+  useEffect(() => { if (wide) setDrawerOpen(false) }, [wide])
+  const keepSidebar = useCallback((open: boolean) => {
+    setSidebarHeld(open); setSidebarOpen(open); remember('sidebar-open', open)
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.sidebar-toggle')?.focus())
   }, [])
+  const shortcut = useStable((event: KeyboardEvent) => {
+    const { target } = event, name = wide && shortcutOf(event, target instanceof HTMLElement && target.isContentEditable)
+    if (!name || event.defaultPrevented || document.querySelector('dialog[open]')) return
+    event.preventDefault()
+    if (name === 'search') { if (hostReady) setSearching(true) }
+    else if (name === 'sidebar') keepSidebar(!chatsShown)
+    else if (name === 'panel' && besides) panel.toggle()
+  })
+  useEffect(() => { document.addEventListener('keydown', shortcut); return () => document.removeEventListener('keydown', shortcut) }, [shortcut])
 
   useEffect(() => {
     const layout = window.matchMedia('(max-width: 1199px)')
@@ -356,7 +388,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
 
   function closeFiles() {
     setFilesOpen(false)
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('.header-files')?.focus())
+    requestAnimationFrame(() => document.getElementById('account-menu-toggle')?.focus())
   }
 
   function toggleFiles() {
@@ -365,6 +397,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
       return
     }
     setDrawerOpen(false)
+    panel.show(false)
     setFilesOpen(true)
   }
 
@@ -374,7 +407,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
       if (window.location.pathname !== path) window.history.pushState(null, '', path)
       setSelected(id)
       setRoute({ section: 'chats', id })
-      setDrawerOpen(revealChats || (!small && !workspaceOpen && drawerOpen))
+      setDrawerOpen(small && revealChats)
       if (workspaceOpen) {
         setSettingsVersion(value => value + 1)
       }
@@ -417,6 +450,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
     if (signIn.kind === 'agent') setAgentAccount({ id: signIn.id })
     openTab(signIn.kind === 'agent' ? 'agents' : signIn.kind === 'connection' || signIn.kind === 'server' ? 'connections' : 'models')
   }
+  const chatRef = useRef(selected); chatRef.current = section === 'chats' ? selected : undefined
   const chatTitle = (id: string) => id === mainSessionId ? chief.called : topics.titleOf(id)
 
   function showTasks(topic?: string) {
@@ -495,6 +529,24 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
     if (settingsNavigationAllowed(complete)) complete()
   }
 
+  /** Beside a chat an app opens there, and otherwise as a page. */
+  function openApp(id: string, from?: AppFrom) {
+    if (!besides || section !== 'chats') { showApps(id, from); return }
+    panel.app(id, from)
+    void appCache.visit(id).catch(() => {})
+  }
+  /** Something to say in the chat on the screen, or in the main chat. */
+  function askAbout(about: About) {
+    const chat = section === 'chats' && selected ? selected : mainSessionId
+    setOutgoing({ session: chat, text: '', send: false, about })
+    if (chat !== selected || section !== 'chats') choose(chat)
+  }
+  const chatOf = (from?: AppFrom) => from && {
+    chat: from.chat,
+    send: async (text: string) => { setOutgoing({ session: from.chat, text, send: true, card: true }); if (chatRef.current !== from.chat) choose(from.chat); return true },
+    fill: (text: string) => { setOutgoing({ session: from.chat, text, send: false }); if (chatRef.current !== from.chat) choose(from.chat) },
+  }
+
   function backToChat() {
     if (!appFrom) return
     if (window.history.state?.returnTo) window.history.back()
@@ -503,13 +555,12 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
   /** What an app says on the full screen is said in the chat that it was opened from. */
   const fromChat = appFrom && appFrom.app === appId ? {
     input: appFrom.input, back: backToChat,
-    chat: { chat: appFrom.chat,
-      send: async (text: string) => { setOutgoing({ session: appFrom.chat, text, send: true, card: true }); choose(appFrom.chat); return true },
-      fill: (text: string) => { setOutgoing({ session: appFrom.chat, text, send: false }); choose(appFrom.chat) } },
+    chat: chatOf(appFrom)!,
   } : undefined
 
- function toggleChats() {
+  function toggleChats() {
     if (workspaceOpen) choose(selected || mainSessionId, true)
+    else if (wide) keepSidebar(!chatsShown)
     else setDrawerOpen(value => !value)
   }
 
@@ -541,7 +592,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
   function markTitle(id: string, text: string) {
     // The main chat receives its initial model selection on the first send.
     if (id === mainSessionId) setSettingsVersion(value => value + 1)
-    const clean = text.trim().replace(/\s+/g, ' ')
+    const clean = readAbout(text).text.trim().replace(/\s+/g, ' ')
     const runes = Array.from(clean)
     const title = runes.length > 56 ? runes.slice(0, 55).join('') + '…' : clean
     if (!topics.titleOf(id)) topics.titled(id, title)
@@ -620,20 +671,23 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
   }
   const topicChat = (slug?: string) => topics.active().find(topic => topic.slug === slug)?.sessionId
 
-  const headerActions = <>{accounts.others.length > 0 && <span className="header-account" title={userId}>{userId}</span>}<WorkingButton onOpen={openKami} /><WaitingMenu list={waiting} chatTitle={chatTitle} onOpen={openWaiting} /><button type="button" className="icon-button header-files" aria-label={t('File system')} title={t('File system')} disabled={!hostReady} aria-expanded={filesOpen} onClick={toggleFiles}><FolderOpen size={18} /></button></>
+  const headerActions = <>{small && accounts.others.length > 0 && <span className="header-account" title={userId}>{userId}</span>}<WorkingButton words={wide} onOpen={() => besides ? panel.work() : openKami()} />{!(panelShown && panelState.active === 'work') && <WaitingMenu list={waiting} chatTitle={chatTitle} onOpen={openWaiting} />}
+    {besides && !panelShown && <button type="button" className="icon-button panel-toggle" aria-expanded={false} aria-label={deskText(language, 'openPanel')} title={deskText(language, 'openPanel') + ' ' + shortcutLabel('panel')} onClick={() => panel.show(true)}><PanelRight size={18} /></button>}</>
   const railPage: RailPage | undefined = section === 'chats' || section === 'apps' || section === 'documents' ? section : boardPage === 'goals' || section === 'tasks' ? 'plans' : boardPage === 'feed' ? 'today' : undefined
   const openPage = (page: RailPage) => page === 'chats' ? toggleChats() : page === 'apps' ? showApps() : page === 'documents' ? showDocuments() : showBoard(page === 'today' ? 'feed' : 'goals')
+  const account: AccountProps = { userId, accounts, settingsOpen: settings !== undefined, ready: hostReady, stopping: stoppingHost, error: stopHostError, onFiles: toggleFiles, onKami: openKami, onSettings: () => openSettings('companion'), onSignOut, onStop: () => void exitHost() }
+  const unread = { chats: chatsUnread, apps: appsUnread }, newChat = () => { void start().catch(() => {}) }
   const plansTabs = (value: 'goals' | 'tasks', topic?: string) => <PlansTabs value={value} onChange={next => { if (next !== value) next === 'goals' ? showBoard('goals', topic) : showTasks(topic) }} />
   return (
     <AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><SelfContext.Provider value={self}>
     <KeepBar />
-    <div className={'app' + (filesOpen ? ' app-files-open' : '') + (drawerOpen ? ' app-sidebar-open' : '') + (section === 'apps' ? ' app-apps' : '') + (talking ? ' app-talking' : '')}>
-      <NavigationRail userId={userId} accounts={accounts} page={railPage} settingsOpen={settings !== undefined} chatsOpen={drawerOpen} ready={hostReady} unread={{ chats: chatsUnread, apps: appsUnread }} stopping={stoppingHost} error={stopHostError}
-        onOpen={openPage} onFiles={toggleFiles} onKami={openKami} onSettings={() => openSettings('companion')} onSignOut={onSignOut} onStop={() => void exitHost()} />
+    <div className={'app' + (filesOpen ? ' app-files-open' : '') + (chatsShown ? ' app-sidebar-open' : '') + (panelShown ? ' app-panel-open' : '') + (section === 'apps' ? ' app-apps' : '') + (talking ? ' app-talking' : '')}>
+      {(small || !chatsShown) && <NavigationRail {...account} page={railPage} chatsOpen={drawerOpen} unread={unread} onOpen={openPage} onSidebar={wide ? () => keepSidebar(true) : undefined} />}
       <div className="sidebar-slot">
-      <Sidebar waiting={waiting} cache={transcriptCache} mainChat={mainSessionId} selected={selected} creating={creating || !hostReady}
+      <Sidebar waiting={waiting} cache={transcriptCache} mainChat={mainSessionId} selected={wide && workspaceOpen && !talking ? undefined : selected} creating={creating || !hostReady}
+        wide={wide ? { top: <SidebarTop page={railPage} unread={unread} ready={hostReady} creating={creating || !hostReady} onOpen={openPage} onSearch={() => setSearching(true)} onCreate={newChat} onClose={() => keepSidebar(false)} />, foot: chatsShown && <div className="sidebar-foot"><AccountDock {...account} named /></div> } : undefined}
         filesOverlay={filesOverlay}
-        error={error} needsModel={needsModel} drawerOpen={drawerOpen} onSettings={showSettings} onCreate={topic => { void start(topic).catch(() => {}) }} onChoose={id => choose(id)}
+        error={error} needsModel={needsModel} drawerOpen={chatsShown} onSettings={showSettings} onCreate={topic => { void start(topic).catch(() => {}) }} onChoose={id => choose(id)}
         onDelete={remove} onRename={async (row, title) => {
           const updated = await renameSession(userId, row.sessionId, title)
           topics.titled(row.sessionId, updated.title)
@@ -681,12 +735,17 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
       </div>}
       {modelRequired && <ModelRequiredDialog onClose={() => setModelRequired(false)} onSettings={() => { setModelRequired(false); showSettings() }} />}
       {meeting && <Introduction starters={meeting === 'first'} close={(prompt, app) => { setMeeting(undefined); if (prompt) app ? void askForApp(prompt) : ask(prompt) }} />}
+      {searching && hostReady && <Page name="search"><Palette userId={userId} mainChat={mainSessionId} close={closeSearch} onChat={id => choose(id)} onPlace={openPage} onApp={id => showApps(id)} onSettings={page => page === 'memory' ? showMemory() : openTab(page)} onCreate={newChat} onAsk={text => ask(text, true)} /></Page>}
       {kamiOpen && hostReady && <Page name="kami"><KamiSheet activity={activity} permissions={permissions} memory={memory} cache={transcriptCache} browser={browserEvents} proactive={proactive} chatTitle={chatTitle} close={closeKami}
         onOpen={showRequest} onPlans={() => showTasks()} onLook={() => openTab('companion')} onPersonality={() => openTab('personality')} onMemory={() => showMemory()} /></Page>}
       {review && <ReviewDialog key={review} list={waiting} id={review} userId={userId} chatTitle={chatTitle} onChat={item => showRequest(item.chat, item.request)} close={closeReview} />}
-      {hostReady && <Chat onKami={openKami} waitingList={waiting} onReview={openWaiting} reveal={reveal} revealTaken={revealTaken} onNewcomer={greet} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} browserEvents={browserEvents} onOpenApp={showApps} onGoals={topic => showBoard('goals', topic)} onTasks={showTasks} onNote={showMemory} onShow={showRequest} onClosePanel={talking ? () => { setAppTalk(undefined); requestAnimationFrame(() => document.querySelector<HTMLElement>('.app-actions > summary')?.focus()) } : undefined} hidden={workspaceOpen && !talking} userId={userId} cache={transcriptCache} settingsVersion={settingsVersion} onSettings={showSettings} onConnections={() => openSettings('connections')} onMail={() => openSettings('connections', true)} onApp={prompt => void askForApp(prompt)} isMain={(talking ?? selected) === mainSessionId} drawerOpen={drawerOpen && small} filesOverlay={filesOverlay} headerActions={headerActions} key={talking ?? selected ?? 'welcome'} id={talking ?? selected}
-        onOpenMenu={toggleChats} onAccepted={(id, text) => { markTitle(id, text); if (appId && id === talking) appCache.expectChange(appId) }} onUnavailable={unavailable} onTitleRefresh={topics.refresh} />}
-      {hostReady && <DocumentHost userId={userId} ask={text => ask(text)} />}
+      {hostReady && <Chat onKami={openKami} waitingList={waiting} onReview={panelShown && panelState.active === 'work' ? undefined : openWaiting} reveal={reveal} revealTaken={revealTaken} onNewcomer={greet} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} browserEvents={browserEvents} onOpenApp={openApp} onGoals={topic => showBoard('goals', topic)} onTasks={showTasks} onNote={showMemory} onShow={showRequest} onClosePanel={talking ? () => { setAppTalk(undefined); requestAnimationFrame(() => document.querySelector<HTMLElement>('.app-actions > summary')?.focus()) } : undefined} hidden={workspaceOpen && !talking} userId={userId} cache={transcriptCache} settingsVersion={settingsVersion} onSettings={showSettings} onConnections={() => openSettings('connections')} onMail={() => openSettings('connections', true)} onApp={prompt => void askForApp(prompt)} isMain={(talking ?? selected) === mainSessionId} drawerOpen={drawerOpen && small} filesOverlay={filesOverlay} headerActions={headerActions} key={talking ?? selected ?? 'welcome'} id={talking ?? selected}
+        onAccepted={(id, text) => { markTitle(id, text); if (appId && id === talking) appCache.expectChange(appId)
+          const app = appCache.list.rows?.find(row => row.chat === id); if (app && panelState.tabs.some(tab => tab.kind === 'app' && tab.app === app.id)) appCache.expectChange(app.id) }} onUnavailable={unavailable} onTitleRefresh={topics.refresh} />}
+      {hostReady && !besides && <DocumentHost userId={userId} ask={askAbout} />}
+      {hostReady && wide && <SidePanel tabs={panel} hidden={!besides} request={appRequest} userId={userId} waiting={waiting} activity={activity} cache={transcriptCache} chatTitle={chatTitle} hostOf={chatOf}
+        onAsk={askAbout} onAppPage={(id, from) => showApps(id, from)} onTalk={(chat, text) => { if (text) setOutgoing({ session: chat, text, send: true }); if (chat !== selected || section !== 'chats') choose(chat) }}
+        onChat={(chat, id, seq) => showRequest(chat, id, seq)} onSignIn={openWaiting} onPlans={() => showTasks()} onAll={openKami} />}
       {hostReady && <HostFiles userId={userId} open={filesOpen} overlay={filesOverlay} onClose={closeFiles} />}
     </div></SelfContext.Provider></AgentsContext.Provider></PlacesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider>
   )

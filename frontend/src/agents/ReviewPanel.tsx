@@ -1,14 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { X } from 'lucide-react'
-import { postCalls } from '../api/controller'
 import { useChief } from '../bots/chief'
-import { ApprovalBody } from '../chat/cards/ApprovalCard'
 import { confirmsRule } from '../chat/cards/approval'
-import { DraftBody, DraftNote } from '../chat/cards/DraftCard'
-import { PostReview } from '../chat/cards/PostCard'
-import { ApprovalPanel } from '../chat/PermissionControls'
-import { QuestionPanel } from '../chat/QuestionPanel'
+import { DraftNote } from '../chat/cards/DraftCard'
 import { useLocale } from '../locale'
+import { RequestBody } from './RequestBody'
 import { reviewText, toReview, type ReviewItem } from './review'
 import type { WaitingList } from './waiting'
 import './review.css'
@@ -56,10 +52,7 @@ export function ReviewDialog({ list, id, userId, chatTitle, onChat, close }: { l
       <header><h2>{title}</h2><button type="button" className="icon-button" aria-label={t('Close')} title={t('Close')} onClick={() => dialog.current?.close()}><X size={18} /></button></header>
       <p className="review-from">{[chatTitle(item.chat), draft && <DraftNote key="from" draft={draft} />, !draft && approval?.scheduled && reviewText(language, 'task', approval.scheduled)].filter(Boolean).map((part, index) => <span key={index}>{part}</span>)}
         <button type="button" className="text-button" onClick={() => { leaving.current = () => onChat(item); dialog.current?.close() }}>{t('Open chat')}</button></p>
-      {approval && confirmsRule(approval) && <strong>{approval.title}</strong>}
-      {draft ? <DraftBody key={draft.hash} draft={draft} userId={userId} /> : post ? <PostReview post={post} userId={userId} calls={postCalls(userId)} />
-        : approval ? <ApprovalBody key={approval.hash} request={approval} userId={userId} refresh={list.refresh} />
-        : question?.approval ? <ApprovalPanel bare item={question} userId={userId} sessionId={item.chat} /> : question && <QuestionPanel item={question} userId={userId} sessionId={item.chat} />}
+      <RequestBody item={item} userId={userId} refresh={list.refresh} />
     </div>
   </dialog>
 }

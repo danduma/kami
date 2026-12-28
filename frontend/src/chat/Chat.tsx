@@ -9,7 +9,7 @@ import { useChief } from '../bots/chief'
 import { FirstActions } from './FirstActions'
 import { greetedBy, isGreeting } from './welcome'
 import { useLocale } from '../locale'
-import { Hammer, PanelLeft, Phone, X } from 'lucide-react'
+import { Hammer, Phone, X } from 'lucide-react'
 import { HarnessAvatar } from '../HarnessAvatar'
 import { useChiefState } from '../bots/useChiefState'
 import { APIError, logChatTiming, postCalls, readTranscript, saveReaction, sendMessage, stopTurn, updateQueue } from '../api/controller'
@@ -28,6 +28,7 @@ import { PostCard } from './cards/PostCard'
 import { PostContext } from './cards/usePost'
 import { useAgentCards } from '../agents/ChatCards'
 import { cardReplies } from './cards/replies'
+import { readAbout, type About } from './about'
 import { CardContext } from './cards/useCards'
 import { webCardCalls } from './cards/webCalls'
 import { Composer, drafts, messageIds, type ComposerHandle } from './Composer'
@@ -62,6 +63,7 @@ import { useStable } from '../useStable'
 import { reconnectNoticeDelay, useDelayed, useLingering } from '../useDelayed'
 import { usePlaybackPreference } from './usePlaybackPreference'
 import { WorkspaceHeader } from '../layout/WorkspaceHeader'
+import { useWide } from '../layout/wide'
 import { attemptMessage, emptyTranscript, groupAssistantReplies, messageResults, messageText, textMessage, visibleQueue, type Message } from './transcript'
 import { prependTranscriptPage, type TranscriptCache } from './transcriptCache'
 
@@ -84,7 +86,7 @@ function sendError(error: unknown) {
 }
 
 /** Text another page hands to a chat, as a draft or as a message. */
-export type Outgoing = { session: string; text: string; send: boolean; /** Pressed in an app, not typed. */ card?: boolean; /** Suggestions that this text takes the place of, if untouched. */ others?: string[] }
+export type Outgoing = { session: string; text: string; send: boolean; /** Pressed in an app, not typed. */ card?: boolean; /** Suggestions that this text takes the place of, if untouched. */ others?: string[]; /** What it is about, shown above the message box. */ about?: About }
 export type Reveal = { chat: string; id: string; seq?: number }
 
 const watchDrafts = (changed: () => void) => drafts.subscribe(changed)
@@ -126,15 +128,14 @@ type ChatProps = {
   isMain: boolean
   /** The main chat has nothing in it but the greeting, with first actions below it if `starters`. */
   onNewcomer?: (starters: boolean) => void
-  onOpenMenu: () => void
   onAccepted: (id: string, text: string) => void
   onUnavailable: (id: string) => void
   onTitleRefresh: () => void
   headerActions?: ReactNode
 }
 
-export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, filesOverlay, settingsVersion, onSettings, onConnections, onMail, onApp, isMain, onKami, waitingList, onReview, onNewcomer, onOpenMenu, onAccepted, onUnavailable, onTitleRefresh, headerActions, onOpenApp, onGoals, onTasks, onNote, outgoing, outgoingTaken, reveal, revealTaken, onClosePanel, onShow }: ChatProps) {
-  const { t, language } = useLocale()
+export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, filesOverlay, settingsVersion, onSettings, onConnections, onMail, onApp, isMain, onKami, waitingList, onReview, onNewcomer, onAccepted, onUnavailable, onTitleRefresh, headerActions, onOpenApp, onGoals, onTasks, onNote, outgoing, outgoingTaken, reveal, revealTaken, onClosePanel, onShow }: ChatProps) {
+  const { t, language } = useLocale(), wide = useWide()
   const openApp = useStable(onOpenApp)
   const pinned = usePinnedApps(id ?? '', isMain)
   const app = useKnownApps().find(row => row.chat && row.chat === id)
@@ -346,7 +347,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
     if (!outgoing || outgoing.session !== id || loading || hidden) return
     outgoingTaken()
     if (outgoing.send) void deliver(outgoing.text, [], undefined, outgoing.card).then(sent => { if (!sent) composerText.current?.restore(outgoing.text) })
-    else { composerText.current?.suggest(outgoing.text, outgoing.others ?? []); composer.current?.focus() }
+    else { if (outgoing.about) composerText.current?.about(outgoing.about); if (outgoing.text) composerText.current?.suggest(outgoing.text, outgoing.others ?? []); composer.current?.focus() }
   }, [outgoing, id, loading, hidden])
 
   // What the person sees, for the timings only. The dots are the first sign that Kami is working.
@@ -521,23 +522,25 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   }, [reveal, revealTaken, before])
   const approvalsChanged = useCallback(() => { followEnd(); showRequest() }, [followEnd, showRequest])
 
+  const openModels = useStable(onSettings), answering = activeTurn !== null, permission = transcript.permission
+  // Below the message box on a wide screen, and among the options of the chat on a phone.
+  const pickers = useMemo(() => <>
+    <ModelPicker generating={answering} userId={userId} id={id} settingsVersion={settingsVersion} onSettings={openModels} onSaving={setModelSaving} />
+    {id && <PermissionPicker key={id} userId={userId} sessionId={id} streamState={permission} disabled={answering || submitting} onSaving={setPermissionSaving} />}
+  </>, [answering, userId, id, settingsVersion, openModels, permission, submitting])
+  const phone = id && voiceAvailable && <button type="button" className="icon-button" aria-label={t('Talk to {name}', { name: called })} title={t('Talk to {name}', { name: called })} onClick={() => { composerText.current?.stopDictation(); setCalling(true) }}><Phone size={wide ? 17 : 18} /></button>
+  const improve = id && <button type="button" className="chat-improve" onClick={() => { setOptionsOpen(false); setImproving(true) }}><Hammer size={16} />{selfText(language, 'improve')}</button>
+  const options = (!wide || improve) && <ChatOptions open={optionsOpen} setOpen={setOptionsOpen} more={wide}>{!wide && pickers}{improve}</ChatOptions>
   return (
     <main className="workspace" hidden={hidden} inert={drawerOpen || filesOverlay}>
-      <WorkspaceHeader title="New chat" name={isMain ? called : app?.title ?? (topics.titleOf(id ?? '') || undefined)} onTitle={isMain ? onKami : undefined} actions={!onClosePanel && headerActions} start={<>
-        {onClosePanel ? <button className="icon-button" type="button" onClick={onClosePanel} aria-label={changeText(language, 'close')} title={changeText(language, 'close')}><X size={18} /></button>
-        : <button className="icon-button drawer-toggle" type="button" onClick={onOpenMenu} aria-controls="chat-sidebar" aria-label={t('Open chats')} title={t('Open chats')}><PanelLeft size={18} /></button>}
+      <WorkspaceHeader title="New chat" name={isMain ? called : app?.title ?? (topics.titleOf(id ?? '') || undefined)} onTitle={isMain ? onKami : undefined} actions={!onClosePanel ? <>{headerActions}{wide && <>{phone}{options}</>}</> : wide && options} start={<>
+        {onClosePanel && <button className="icon-button" type="button" onClick={onClosePanel} aria-label={changeText(language, 'close')} title={changeText(language, 'close')}><X size={18} /></button>}
         {topic && id && <TopicMenu key={topic.slug} userId={userId} topic={topic} chat={id} go={{ chat: showChat, goals: onGoals, tasks: onTasks, app: openApp }} />}
-        <ChatOptions open={optionsOpen} setOpen={setOptionsOpen}>
-        <ModelPicker generating={activeTurn !== null} userId={userId} id={id} settingsVersion={settingsVersion} onSettings={onSettings} onSaving={setModelSaving} />
-        {id && <PermissionPicker key={id} userId={userId} sessionId={id} streamState={transcript.permission}
-          disabled={activeTurn !== null || submitting} onSaving={setPermissionSaving} />}
-        {id && <button type="button" className="chat-improve" onClick={() => { setOptionsOpen(false); setImproving(true) }}><Hammer size={16} />{selfText(language, 'improve')}</button>}
-        </ChatOptions>
-        {id && voiceAvailable && <button type="button" className="icon-button" aria-label={t('Talk to {name}', { name: called })} title={t('Talk to {name}', { name: called })} onClick={() => { composerText.current?.stopDictation(); setCalling(true) }}><Phone size={18} /></button>}
+        {!wide && <>{options}{phone}</>}
       </>} />
       {modelRequired && <ModelRequiredDialog selection={modelRequired === 'selection'} onClose={() => setModelRequired(undefined)}
         onSettings={() => { setModelRequired(undefined); onSettings() }} onChoose={() => {
-          setModelRequired(undefined); setOptionsOpen(true); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.model-picker-trigger')?.click())
+          setModelRequired(undefined); if (!wide) setOptionsOpen(true); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.model-picker-trigger')?.click())
         }} />}
       {improving && id && <ImproveKami key={id} chat={id} close={() => setImproving(false)} />}
       {rating && id && <FeedbackDialog userId={userId} chat={id} message={rating} close={() => setRating(undefined)} />}
@@ -599,7 +602,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
             }}>{t('Back to latest')}</button>}
             {queue.length > 0 && <ul className="message-queue" aria-label={t('Queued messages')}>
               {queue.map(item => <li key={item.id}>
-                <span className="queue-summary">{messageText(item) || t('Attachment')}</span>
+                <span className="queue-summary">{readAbout(messageText(item)).text || t('Attachment')}</span>
                 {item.placement === 'steering' ? <small>{t('Waiting to steer')}</small> : <>
                   <button type="button" className="text-button" disabled={actionId === item.id}
                     onClick={() => { void queueAction(item.id, 'steer') }}>{t('Steer')}</button>
@@ -617,7 +620,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
             {id && <AskedLine chat={id} onOpen={onShow} />}
             {id && waitingList && onReview && <ReviewLine list={waitingList} chat={id} panel={scroll} onOpen={onReview} />}
             <Composer handle={composerText} input={composer} draftKey={draftKey} submitting={submitting} blocked={modelSaving || permissionSaving || loading || Boolean(historyError)}
-              generating={activeTurn !== null} stopping={stopping} deliver={sendDraft} stop={stopReply} onProblem={setFailure} onResize={followEnd} />
+              generating={activeTurn !== null} stopping={stopping} deliver={sendDraft} stop={stopReply} onProblem={setFailure} onResize={followEnd} tools={wide && id ? pickers : undefined} />
           </div>
         </div>
       )}
