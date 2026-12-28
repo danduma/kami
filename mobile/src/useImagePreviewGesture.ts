@@ -3,7 +3,7 @@ import { Animated, PanResponder, type GestureResponderEvent } from 'react-native
 import { imageDismissIntent, imagePan, imageZoom, shouldDismissImage } from './imagePreviewGesture'
 
 type Size = { width: number; height: number }
-type Options = { close: () => void; disabled: boolean; reduced: boolean; image: Size; viewport: Size }
+type Options = { close: () => void; disabled: boolean; reduced: boolean; image: Size; viewport: Size; /** One finger is for the page below. */ onlyTwo?: boolean }
 
 export function useImagePreviewGesture(options: Options) {
   const current = useRef(options); current.current = options
@@ -43,6 +43,7 @@ export function useImagePreviewGesture(options: Options) {
       onMoveShouldSetPanResponderCapture: (_event, gesture) => {
         if (current.current.disabled || drag.current.closing) return false
         if (gesture.numberActiveTouches === 2) return true
+        if (current.current.onlyTwo) return false
         if (drag.current.blocked) return false
         if (position.current.scale > 1 && Math.hypot(gesture.dx, gesture.dy) > 4) return true
         const intent = imageDismissIntent(gesture)

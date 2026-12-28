@@ -15,6 +15,7 @@ async function serve() {
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) }), pages = await pictures(browser)
   await browser.close()
   const kami = story(event => host.tell('plugin.event', event), main), site = 'https://www.stay.example/rooms/'
+  const asked = []
   const steps = {
     start() { kami.does('navigate', { url: site + 1 }) },
     page() { kami.at(site + 1); kami.frame(pages.first); kami.does('snapshot', {}, { refs: { e1: { name: 'Reserve' } } }); kami.does('click', { selector: '@e1' }) },
@@ -28,10 +29,16 @@ async function serve() {
     const url = new URL(request.url, 'http://127.0.0.1'), at = url.pathname
     let text = ''; for await (const chunk of request) text += chunk
     const reply = (status, value) => response.writeHead(status, { 'Content-Type': 'application/json' }).end(status === 204 ? undefined : JSON.stringify(value))
+    if (at === '/test/asked') return reply(200, asked.splice(0))
     if (at.startsWith('/test/')) { steps[at.slice(6)](); return reply(200, {}) }
     if (at === '/v1/session') return request.method === 'DELETE' ? reply(204) : reply(200, { userId: 'marlo', token, appAccess: '' })
     if (at === '/readyz') return reply(200, {})
     if (request.headers.authorization !== 'Bearer ' + token) return reply(401, { error: 'sign_in_required' })
+    if (at === '/v1/host/plugins/streams/request') {
+      const { message } = JSON.parse(text)
+      if (message.action === 'show') return reply(200, { browsers: [] })
+      asked.push(...message.action === 'input' ? message.events : [message.action]); return reply(200, { accepted: true })
+    }
     if (at === '/v1/host/stream') return host.stream(request, response, url)
     if (at === '/v1/host') return reply(200, { status: 'running' })
     if (at === '/v1/board/notices') return reply(200, { latest: 0, notices: [] })
@@ -93,6 +100,21 @@ async function run() {
     await wait(1500); await step('next'); await find('Typing on the page'); assert.ok(!named(nodes(), /hunter2/).length, 'what is typed is never shown'); await wait(700); shot('next-page')
     press(await find('Open browser')); await find('Collapse browser'); await wait(900); shot('open'); input('keyevent', 'KEYCODE_BACK'); await find('Open browser')
     passed('it opens on the full screen, and Back closes it')
+
+    const asked = async () => { await wait(900); return (await fetch(origin + '/test/asked')).json() }, typed = events => events.filter(event => event.eventType === 'char').map(event => event.text).join(''), keys = events => events.filter(event => event.eventType === 'keyDown').map(event => event.key)
+    press(await find('Open browser')); await asked(); press(await find('Take over')); await find('You are using the browser. Kami waits.'); assert.deepEqual(await asked(), ['hold'])
+    const area = await find(/browser-page$/), [left, top, right, bottom] = rect(area), at = [Math.round(left + (right - left) * .5), Math.round(top + (bottom - top) * .25)]
+    input('tap', ...at); let got = await asked(); assert.deepEqual(got.map(event => event.eventType), ['mousePressed', 'mouseReleased']); assert.ok(Math.abs(got[0].x - 250) < 6 && Math.abs(got[0].y - 207) < 8, JSON.stringify(got[0]))
+    input('swipe', at[0], Math.round(top + (bottom - top) * .7), ...at, 400); got = await asked(); assert.ok(got.length && got.every(event => event.eventType === 'mouseWheel') && got.reduce((all, event) => all + event.deltaY, 0) > 250, JSON.stringify(got))
+    press(await find('Keyboard')); await wait(900); input('text', 'horse7'); got = await asked(); assert.equal(typed(got), 'horse7'); shot('taken')
+    input('keyevent', '67'); assert.deepEqual(keys(await asked()), ['Backspace']); input('keyevent', '66'); assert.deepEqual(keys(await asked()), ['Enter'])
+    press(await find('Tab')); press(await find('Delete the last letter')); assert.deepEqual(keys(await asked()), ['Tab', 'Backspace'])
+    assert.ok(!named(nodes(), /horse/).length, 'what is typed is only on the page')
+    passed('the owner uses the page: presses, scrolls and types')
+    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME'); await wait(1500); adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.MainActivity'); await find('Give back'); assert.ok(!(await asked()).includes('release'), 'the app behind another one keeps the browser')
+    press(await find('Give back')); await find('Take over'); assert.deepEqual(await asked(), ['release'])
+    press(await find('Take over')); await find('Give back'); await asked(); press(await find('Collapse browser')); await find('Open browser'); assert.deepEqual(await asked(), ['release'])
+    passed('Give back and closing the view return it, another app in front does not')
     await step('wide'); await find('ledger.example'); await find('Scrolling'); await wait(900); shot('wide')
     await open('dark'); await find(words); await wait(1500); await step('page'); await find('Pressing “Reserve”'); await wait(900); shot('dark'); await step('wide'); await find('Scrolling'); await wait(900); shot('wide-dark')
     passed('a desktop page, and the dark theme')

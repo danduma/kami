@@ -1,18 +1,22 @@
 import { chatCardSurface } from './chatAppearance'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Animated, AppState, Easing, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Globe, X, ZoomIn, ZoomOut } from 'lucide-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { browserTitle, siteOf, type BrowserSession, type SessionBrowserState } from '../../frontend/src/browser/store'
+import { useTakeOver } from '../../frontend/src/browser/hands'
+import { browserText } from '../../frontend/src/browser/words'
+import { useChief } from '../../frontend/src/bots/chief'
 import { browserShape, useBrowserFrames, useBrowserWords, type BrowserFrame } from '../../frontend/src/browser/useBrowserView'
 import { useLocale } from './locale'
 import { Appear } from './motion'
+import { TakenKeys, TakenPage } from './BrowserControl'
 import { ink, line, muted, useReducedMotion } from './ui'
 import { useImagePreviewGesture } from './useImagePreviewGesture'
 import { useBlockWorkspaceGestures } from './WorkspaceGestures'
 
 /** The page as the Agent sees it. A new page fades in, and every other picture takes the place of the last one unseen. */
-function LivePage({ session }: { session: BrowserSession }) {
+export function LivePage({ session }: { session: BrowserSession }) {
   const { t } = useLocale(), { frames, settled } = useBrowserFrames(session)
   return <View accessible accessibilityRole="image" accessibilityLabel={t('Live browser page')} style={StyleSheet.absoluteFill}>
     {!frames.length && <View style={styles.placeholder}><Globe size={28} color={muted} strokeWidth={1.5} /><Text style={{ color: muted, fontSize: 12 }}>{t('Waiting for page…')}</Text></View>}
@@ -31,32 +35,37 @@ function Sentence({ session }: { session: BrowserSession }) {
   const text = t(sentence.text, sentence.name === undefined ? undefined : { name: sentence.name })
   return <Appear key={text} as="step" still={first.current}><Text accessibilityLiveRegion="polite" numberOfLines={1} style={styles.subtitle}>{text}</Text></Appear>
 }
-function BrowserPage({ session, close }: { session: BrowserSession; close: () => void }) {
-  const { t } = useLocale(), reduced = useReducedMotion()
+type Hold = ReturnType<typeof useTakeOver>
+function BrowserPage({ session, close, hold }: { session: BrowserSession; close: () => void; hold: Hold }) {
+  const { t } = useLocale(), reduced = useReducedMotion(), mine = hold.state === 'using'
   const [viewport, setViewport] = useState({ width: 1, height: 1 }), [scale, setScale] = useState(1)
   const fit = Math.min(viewport.width / session.width, viewport.height / session.height)
   const size = { width: session.width * fit, height: session.height * fit }
-  const gesture = useImagePreviewGesture({ close, disabled: false, reduced, image: size, viewport })
+  const gesture = useImagePreviewGesture({ close, disabled: false, reduced, image: size, viewport, onlyTwo: mine })
   const zoom = (next: number) => { next = Math.max(1, Math.min(4, next)); setScale(next); gesture.setScale(next) }
   return <View style={{ flex: 1 }}>
     <View style={styles.viewport} onLayout={({ nativeEvent: { layout } }) => setViewport({ width: layout.width, height: layout.height })} {...gesture.panHandlers}>
-      <Animated.View style={[size, { transform: [{ translateX: gesture.pan.x }, { translateY: gesture.pan.y }, { scale: gesture.zoom }] }]}><LivePage session={session} /></Animated.View>
+      <Animated.View style={[size, { transform: [{ translateX: gesture.pan.x }, { translateY: gesture.pan.y }, { scale: gesture.zoom }] }]}><LivePage session={session} />{mine && <TakenPage session={session} act={hold.act} size={size} />}</Animated.View>
     </View>
-    <View style={styles.footer}><View style={{ flex: 1 }}><Sentence session={session} /></View><Pressable onPress={() => zoom(scale - 1)} accessibilityRole="button" accessibilityLabel={t('Zoom out')} style={styles.icon}><ZoomOut size={20} color={ink}/></Pressable><Pressable onPress={() => zoom(scale + 1)} accessibilityRole="button" accessibilityLabel={t('Zoom in')} style={styles.icon}><ZoomIn size={20} color={ink}/></Pressable></View>
+    {mine ? <TakenKeys act={hold.act} /> : <View style={styles.footer}><View style={{ flex: 1 }}><Sentence session={session} /></View><Pressable onPress={() => zoom(scale - 1)} accessibilityRole="button" accessibilityLabel={t('Zoom out')} style={styles.icon}><ZoomOut size={20} color={ink}/></Pressable><Pressable onPress={() => zoom(scale + 1)} accessibilityRole="button" accessibilityLabel={t('Zoom in')} style={styles.icon}><ZoomIn size={20} color={ink}/></Pressable></View>}
   </View>
 }
 function BrowserDetail({ session, store, close }: { session: BrowserSession; store: SessionBrowserState; close: () => void }) {
-  const inset = useSafeAreaInsets(), { t } = useLocale()
+  const inset = useSafeAreaInsets(), { t, language } = useLocale(), { called } = useChief()
+  const hold = useTakeOver(store, session, () => AppState.currentState === 'active'), mine = hold.state === 'using'
   const [switching, setSwitching] = useState(false), [failed, setFailed] = useState(false)
   useBlockWorkspaceGestures()
   const select = async (tabId: string) => { setSwitching(true); setFailed(false); try { await store.selectTab(session.key, tabId) } catch { setFailed(true) } finally { setSwitching(false) } }
-  return <Modal visible animationType="slide" onRequestClose={close} supportedOrientations={['portrait', 'landscape']}><View style={{ flex: 1, paddingTop: inset.top, paddingBottom: inset.bottom, backgroundColor: '#fff' }}>
+  return <Modal visible animationType="slide" onRequestClose={close} supportedOrientations={['portrait', 'landscape']}><KeyboardAvoidingView behavior="padding" style={{ flex: 1, paddingTop: inset.top, paddingBottom: inset.bottom, backgroundColor: '#fff' }}>
     <View style={styles.header}><Globe size={20} color={ink}/><Text style={[styles.title, { flex: 1 }]} numberOfLines={1}>{browserTitle(session, t('Browser'))}</Text><Pressable onPress={close} style={styles.icon} accessibilityRole="button" accessibilityLabel={t('Collapse browser')}><X size={22} color={ink}/></Pressable></View>
     <View><ScrollView horizontal contentContainerStyle={styles.tabs}>{session.tabs.map(tab => <Pressable key={tab.tabId} disabled={switching} onPress={() => void select(tab.tabId)} accessibilityRole="tab" accessibilityState={{ selected: tab.active, disabled: switching }} accessibilityLabel={tab.title || tab.label || tab.url || tab.tabId} style={[styles.tab, tab.active && styles.activeTab]}><Text style={{ fontSize: 12, color: tab.active ? ink : muted }} numberOfLines={1}>{tab.label || tab.title || tab.url || tab.tabId}</Text></Pressable>)}</ScrollView></View>
     <Text style={styles.address} numberOfLines={1}>{session.url || t('Waiting for page…')}</Text>
+    <View style={[styles.hold, mine && styles.mine]}><Text accessibilityLiveRegion="polite" style={[styles.holdText, mine && { color: '#ffffff' }]}>{mine ? browserText(language, 'using', called) : hold.problem ? browserText(language, hold.problem, called) : ''}</Text>
+      <Pressable testID="browser-hold" accessibilityRole="button" disabled={!mine && (!session.connected || !session.frame || hold.state === 'asking')} onPress={mine ? hold.giveBack : () => void hold.take()} style={({ pressed }) => [styles.holdButton, mine && { backgroundColor: '#ffffff' }, (pressed || !mine && (!session.connected || !session.frame || hold.state === 'asking')) && { opacity: .6 }]}><Text style={[styles.openText, mine && { color: '#174ea6' }]}>{browserText(language, mine ? 'back' : 'take')}</Text></Pressable></View>
     {failed && <Text style={styles.error}>{t('Could not switch browser tab. Try again.')}</Text>}
-    <BrowserPage key={session.tabs.find(tab => tab.active)?.tabId ?? 'page'} session={session} close={close}/>
-  </View></Modal>
+    <BrowserPage key={session.tabs.find(tab => tab.active)?.tabId ?? 'page'} session={session} close={close} hold={hold}/>
+    {mine && <View pointerEvents="none" style={styles.edge} />}
+  </KeyboardAvoidingView></Modal>
 }
 export function BrowserCard({ store, browserKey, onClose }: { store: SessionBrowserState; browserKey: string; onClose: () => void }) {
   const session = useSyncExternalStore(store.subscribe, () => store.get(browserKey))
@@ -84,6 +93,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, gap: 10 }, title: { color: ink, fontSize: 15, fontWeight: '600' },
   tabs: { paddingHorizontal: 12, gap: 5 }, tab: { minWidth: 80, maxWidth: 220, padding: 10, borderTopLeftRadius: 8, borderTopRightRadius: 8, backgroundColor: '#f8f8fa' }, activeTab: { backgroundColor: '#e9ebeb' },
   address: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#e9ebeb', color: muted, fontSize: 12 }, error: { color: '#a54343', padding: 12 },
+  hold: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 16, paddingVertical: 7 }, mine: { backgroundColor: '#2f7cf6' }, holdText: { flex: 1, color: ink, fontSize: 14, fontWeight: '500' }, holdButton: { minHeight: 38, paddingHorizontal: 18, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: '#dcdfdf' },
+  edge: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderWidth: 3, borderColor: '#2f7cf6' },
   viewport: { flex: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f3f4f4' }, placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
   footer: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 5, gap: 12, backgroundColor: '#fff' }, icon: { padding: 9 },
 })
