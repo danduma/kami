@@ -21,7 +21,7 @@ The line under the name says what is going on: how many things Kami is working o
 
 Each line says how it went: done, failed, stopped, or refused by you. If nobody can tell whether something went through, it says that too.
 
-**Press a line** to go to its place in the chat. A request or a change opens first and shows exactly what was sent. The newest work on an app has **Undo**. **Show everything** has the days before.
+**Press a line** to go to its place in the chat. A request or a change opens first and shows exactly what was sent. The newest work on an app has **Undo**, and so does everything that you let Kami [learn](memory.md#what-it-wants-to-learn). **Show everything** has the days before.
 
 What Kami only read or looked up is not here, and neither are the regular runs of an app, which are in the app's **…** menu. If you ask Kami to forget something, the request stays in the list, without what it was about.
 

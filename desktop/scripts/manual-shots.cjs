@@ -238,7 +238,7 @@ const openKami = async (page, small) => {
 const shots = {
   chat: { at: '/chat/' + main, before: (page, small) => small || openChats(page) },
   topic: { at: '/chat/' + travel, before: page => button(page, /Topic: Travel/).click() },
-  draft: { at: '/chat/' + draftChat }, post: { at: '/chat/' + postChat, before: page => page.locator('.post-previews:not(.post-previews-waiting)').waitFor() }, 'app-in-chat': { at: '/chat/' + habitsChat, before: page => page.locator('.app-widget iframe').contentFrame().getByText('2 of 5').waitFor() }, rule: { at: '/chat/' + ruleChat }, lesson: { at: '/chat/' + mailChat, learn: true }, agents: { at: '/chat/' + agentChat, before: page => page.locator('.agent-line-main').first().click() },
+  draft: { at: '/chat/' + draftChat }, post: { at: '/chat/' + postChat, before: page => page.locator('.post-previews:not(.post-previews-waiting)').waitFor() }, 'app-in-chat': { at: '/chat/' + habitsChat, before: page => page.locator('.app-widget iframe').contentFrame().getByText('2 of 5').waitFor() }, rule: { at: '/chat/' + ruleChat }, lesson: { at: '/chat/' + mailChat, learn: true, before: page => page.locator('[data-request=lesson-1]').evaluate(card => card.scrollIntoView()) }, agents: { at: '/chat/' + agentChat, before: page => page.locator('.agent-line-main').first().click() },
   bell: { at: '/chat/' + main, before: page => button(page, /Waiting for you/).click() },
   today: { at: '/feed' }, plans: { at: '/goals' }, tasks: { at: '/tasks' }, documents: { at: '/documents' }, apps: { at: '/apps' },
   memory: { at: '/memory', before: page => button(page, /Lisbon trip/).click() },

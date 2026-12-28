@@ -782,6 +782,7 @@ what the user wants and `me/core.md` what Kami knows about them:
 | `PUT /v1/memory/notes?path=` | Save `text` and `description` with the `revision` that was read |
 | `PUT /v1/memory/private` | `{path,private}`: make a note private or take it out of there. It gets another path; `409 note_exists` if one is there |
 | `DELETE /v1/memory/notes?path=&revision=` | Delete the note and the links to it |
+| `DELETE /v1/memory/lessons/{id}` | Undo what Kami learned. `409 memory_changed` if the note says something else by now, or it was undone already |
 
 `GET` and `PUT /v1/settings/account` read and set the account's `kind`, `personal` or `business`.
 Notes with `movable` can be made private, and `heardFrom` names other people who have said something

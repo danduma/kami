@@ -13,6 +13,7 @@ It then:
 - moves your goals forward and prepares what you will need
 - writes [ideas and the feed](today.md)
 - tells you when something matters
+- looks back at your chats once a night and [suggests what it could learn](memory.md#what-it-wants-to-learn)
 
 ## When it writes to you
 

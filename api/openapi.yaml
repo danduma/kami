@@ -4210,6 +4210,18 @@ paths:
                         text: {type: string}
                         unasked: {type: boolean, description: Kami started the message}
         '503': {description: feedback_unavailable}
+  /v1/memory/lessons/{id}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: id, in: path, required: true, schema: {type: string}, description: The `lesson` of an entry in /v1/activity}
+    delete:
+      summary: Undo what Kami learned
+      operationId: undoLesson
+      responses:
+        '204': {description: The note is as it was before}
+        '404': {description: lesson_not_found}
+        '409': {description: 'memory_changed: the note says something else by now, or the lesson was undone already'}
+        '503': {description: memory_unavailable}
   /v1/memory/search:
     parameters:
     - $ref: '#/components/parameters/AccountName'
@@ -5697,6 +5709,8 @@ components:
         state: {type: string, enum: [done, failed, unclear, refused, stopped]}
         chat: {type: string, description: Absent if that chat cannot be opened}
         chatTitle: {type: string}
+        lesson: {type: string, description: 'What Kami learned. DELETE /v1/memory/lessons/{id} undoes it'}
+        undone: {type: boolean, description: The lesson was undone}
         task: {type: string, description: The agent task that did it}
         job: {type: string}
         app: {type: string, description: The app that a task worked on}
@@ -6310,6 +6324,16 @@ components:
           post: {$ref: '#/components/schemas/Post'}
           scheduled: {type: string, description: Title of the scheduled task that it is for}
           change: {$ref: '#/components/schemas/SelfChange'}
+          lesson:
+            type: object
+            description: What Kami wants to learn, for kind memory.lesson. The owner's own words go back as `draft.body` with the answer.
+            required: [kind, text, said]
+            properties:
+              kind: {type: string, enum: [rule, how, change], description: 'rule: a preference. how: how to do a job that comes again. change: other words for something in a note'}
+              text: {type: string, description: What holds from now on. Empty takes old out}
+              old: {type: string}
+              topic: {type: string, description: Without it the lesson holds everywhere}
+              said: {type: array, items: {type: object, required: [text, chat, at], properties: {text: {type: string}, chat: {type: string}, at: {type: integer, format: int64}}}}
           always: {type: string, description: 'What the owner can allow for every run of that task: the action, or who gets the message. It is missing where they are asked each time.'}
     WaitingQuestion:
       type: object

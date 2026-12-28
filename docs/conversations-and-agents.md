@@ -85,7 +85,7 @@ Personal and business.
 
 ## Kami evolves with its owner
 
-The owner's wish of 25 December 2026. It is a note, not a design yet.
+The owner's wish of 25 December 2026.
 
 **Wanted:** the owner names Kami, designs it and picks a personality in the first setup step.
 From there Kami evolves with them, through some built-in self-improvement.
@@ -104,16 +104,28 @@ two buttons and a way back ([Changing Kami](changing-kami.md)). Channels, the ba
 checker have prompts of their own; the checker's names the same abilities, so that it does not
 "correct" a true answer about them.
 
-**To decide before building:**
+**What it learns from its mistakes** (built on 29 December 2026, after the owner asked for a skill
+for self-reflection and warned that it may learn the wrong thing):
 
-- What may evolve: tone, how much it says, when it speaks up, its routines, skills it writes for
-  itself, its look?
-- Does it change by itself and say so, or does it ask first?
-- Where does the owner see what changed, and how do they undo it?
+- Once a night, with the daily upkeep, `internal/host/reflection.go` starts a session of its own
+  that is not kept. It reads what was said since the last time, the rules, the feedback and what
+  became of earlier suggestions. It can only read, and suggest with `propose_lesson`. The method is
+  the skill `self-reflection`, which the owner can edit, and which a chat loads when they ask what
+  Kami could do better.
+- A lesson is a rule, a way of working, or other words for one of them. All are ordinary notes. No
+  lesson widens permissions, approvals or connections, or makes a scheduled task.
+- Three things stand between a wrong lesson and the notes. The Host compares every quote with the
+  chat: it has to be the owner's own message, and there have to be two unless they said outright
+  that it should last. A second model then looks for a better reading and can turn it down. Last,
+  the owner saves, edits or refuses the card (`internal/host/lesson.go`).
+- A refused or undone lesson is not suggested again in the same words. At most three wait at once.
+  A card makes no notice on the phone. The undo is in "What Kami did".
 
-**Suggested limits, not yet agreed:** the personality text the owner chose or wrote stays theirs,
-and what Kami learned is kept beside it. Every change can be seen and undone. Kami never widens
-its own permissions, approvals or connections.
+What a chat learns directly while the owner corrects it stays as it was: it saves the rule, says so
+once, and the owner can change it in Memory.
+
+**Still open:** whether its look, routines or when it speaks up should evolve too. The
+personality text the owner chose or wrote stays theirs.
 
 ## Functions: marketing, support, finance
 
