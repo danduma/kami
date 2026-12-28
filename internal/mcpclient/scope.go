@@ -47,6 +47,7 @@ type Scope struct {
 	loaded  map[string]map[string]bool
 	closed  bool
 	guard   Guard
+	called  Called
 	owner   string // Optional registration owner, independent of the server name.
 	// allowServer, if any, is asked again at every call, so taking a server away also
 	// counts for tools that were already given out. The others do not exist here.
@@ -70,6 +71,13 @@ func (m *Manager) NewFilteredGuardedScope(allowServer func(string) bool, guard G
 		}
 		return guard(ctx, server, tool, args)
 	}
+	return s
+}
+
+// OnCalled sets what hears of the calls that this scope's tools made. Set it before the
+// scope gives out tools.
+func (s *Scope) OnCalled(called Called) *Scope {
+	s.called = called
 	return s
 }
 
@@ -100,7 +108,7 @@ func (s *Scope) Tools(_ context.Context, _ string) ([]agent.Tool, error) {
 	for _, view := range views {
 		if view.loading == "eager" {
 			for _, tool := range view.tools {
-				result = append(result, tool.guarded(s.guard))
+				result = append(result, tool.guarded(s.guard, s.called))
 			}
 			continue
 		}
@@ -116,7 +124,7 @@ func (s *Scope) Tools(_ context.Context, _ string) ([]agent.Tool, error) {
 			}
 			offered[raw] = true
 			if s.loaded[view.name][raw] {
-				result = append(result, tool.guarded(s.guard))
+				result = append(result, tool.guarded(s.guard, s.called))
 			}
 		}
 		for raw := range s.loaded[view.name] {

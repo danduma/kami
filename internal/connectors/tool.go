@@ -446,7 +446,11 @@ func (t apiTool) Execute(ctx context.Context, raw json.RawMessage) (string, erro
 				return result, err
 			}
 		}
-		return t.service.callWebsite(ctx, c, in)
+		text, err := t.service.callWebsite(ctx, c, in)
+		if err == nil && a.Method != "GET" && a.Method != "HEAD" {
+			t.made(c, a.Reason, in.Method+" "+c.Service, requestDetail(a, in))
+		}
+		return text, err
 	}
 	client, err := t.service.client(c)
 	if err != nil {
@@ -484,6 +488,9 @@ func (t apiTool) Execute(ctx context.Context, raw json.RawMessage) (string, erro
 	out, err := client.Do(ctx, in)
 	if err != nil {
 		return "", err
+	}
+	if change && settled(c.Service, in.URL, out.Status, out.Body) == nil {
+		t.made(c, a.Reason, in.Method+" "+hostOf(in.URL), requestDetail(a, in))
 	}
 	return describe(out, t.scope.Workspace, a.SaveAs)
 }

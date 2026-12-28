@@ -27,7 +27,12 @@ type ToolOptions struct {
 	Images   ImageWriter
 	Lifetime context.Context
 	Guard    Guard
+	Called   Called
 }
+
+// Called hears that a tool which can change something came back without an error. A call
+// that a Guard held or refused was never made.
+type Called func(ctx context.Context, server string, tool ToolDefinition, args json.RawMessage)
 
 type Tool struct {
 	connection *Connection
@@ -47,12 +52,12 @@ func NewTool(connection *Connection, definition ToolDefinition, options ToolOpti
 }
 
 // guarded returns the tool as one chat may use it.
-func (t *Tool) guarded(guard Guard) *Tool {
-	if guard == nil {
+func (t *Tool) guarded(guard Guard, called Called) *Tool {
+	if guard == nil && called == nil {
 		return t
 	}
 	copied := *t
-	copied.options.Guard = guard
+	copied.options.Guard, copied.options.Called = guard, called
 	return &copied
 }
 
@@ -148,6 +153,9 @@ func (t *Tool) ExecuteResult(ctx context.Context, args json.RawMessage) (modelda
 	}
 	if result == nil {
 		return output, fail("MCP_INVALID_RESULT", "MCP tool returned no result")
+	}
+	if t.options.Called != nil && !result.IsError && !t.definition.ReadOnly {
+		t.options.Called(ctx, t.connection.Name, t.definition, args)
 	}
 	if !result.IsError && t.definition.output != nil {
 		if result.StructuredContent == nil {

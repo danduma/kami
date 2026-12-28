@@ -141,9 +141,13 @@ func (t actionTool) Execute(ctx context.Context, raw json.RawMessage) (string, e
 			}
 		}
 	}
-	out, err := client.Service.Act(ctx, client, action, a.Input, &accounts.Run{})
+	run := accounts.Run{}
+	out, err := client.Service.Act(ctx, client, action, a.Input, &run)
 	if err != nil {
 		return "", err
+	}
+	if !action.Reads && run.Sent > 0 {
+		t.made(c, a.Reason, action.Name, actionDetail(action, a.Input, run.Shown, run.First))
 	}
 	return answerText(out), nil
 }

@@ -126,6 +126,9 @@ type Options struct {
 	// CallTool runs a tool of a registered server for an allowed change, without a
 	// Guard. An error wraps approvals.ErrNotMade when the tool was not called.
 	CallTool func(ctx context.Context, server, tool string, args json.RawMessage) (string, error)
+	// Made hears of every change that a session made without a request to the owner that is
+	// kept: what may go ahead, and what they allowed with a question in the chat. Optional.
+	Made func(scope Scope, c Connection, title, detail string)
 	// Removing clears references to this connection before its identity is deleted.
 	Removing func(context.Context, string) error
 	// Changed runs when agents should look at their tools again.

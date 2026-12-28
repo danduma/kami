@@ -145,9 +145,9 @@ func (s Service) Action(id string) (Action, bool) {
 // Run is how one action goes.
 type Run struct {
 	// Trial ends the action at the first request that changes something, before it is
-	// sent, and keeps it in First. So an owner can see what they are asked to allow.
+	// sent. So an owner can see what they are asked to allow.
 	Trial bool
-	First *Request
+	First *Request // the first one that changes something, also when it was sent
 	// Shown is what the program looked up for the owner before that, such as the name
 	// that belongs to a number.
 	Shown []Shown
@@ -205,6 +205,9 @@ func (p program) act(ctx context.Context, c *Client, a Action, input json.RawMes
 				}
 				cancel()
 				return nil, errTrial
+			}
+			if run.First == nil {
+				run.First = &in
 			}
 			run.Sent++
 			return func(status int) {

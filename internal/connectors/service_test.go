@@ -102,6 +102,7 @@ type fixture struct {
 	approvals *approvals.Service
 	callTool  func(ctx context.Context, server, tool string, args json.RawMessage) (string, error)
 	postNews  func(ctx context.Context, chat, id, text string) error
+	made      func(scope Scope, c Connection, title, detail string)
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -119,7 +120,7 @@ func newFixture(t *testing.T) *fixture {
 
 func (f *fixture) open(t *testing.T) {
 	t.Helper()
-	s, err := Open(context.Background(), Options{Path: filepath.Join(f.dir, "connectors.sqlite"), Credentials: f.credentials, Authorization: f.authorization, MCP: f.mcp, Transport: f.web, Every: time.Hour, Items: 50, Approvals: f.approvals, CallTool: f.callTool, PostNews: f.postNews, MainChat: func() string { return "main" }, Web: f.web})
+	s, err := Open(context.Background(), Options{Path: filepath.Join(f.dir, "connectors.sqlite"), Credentials: f.credentials, Authorization: f.authorization, MCP: f.mcp, Transport: f.web, Every: time.Hour, Items: 50, Approvals: f.approvals, CallTool: f.callTool, PostNews: f.postNews, MainChat: func() string { return "main" }, Web: f.web, Made: f.made})
 	if err != nil {
 		t.Fatal(err)
 	}
