@@ -123,6 +123,12 @@ const permissions = { typedYes: false, permissions: [
   { kind: 'account', id: 'stripe', title: 'Stripe', reach: 'free', service: 'stripe', account: 'Juniper Bakery', access: 'write' }, { kind: 'person', id: 'r1', title: 'Bob', reach: 'free', sentence: 'Bob can fully control accounting' },
   { kind: 'account', id: 'google', title: 'Google', reach: 'asks', service: 'google', account: 'maya@example.com', access: 'ask' },
   { kind: 'app', id: uuid(23), title: 'Oven schedule', reach: 'reads', grants: { allowAsk: true, allowJobs: true, networkOrigins: [], connections: [], allowConnectionWrites: false } }] }
+// What the owner changed about Kami itself.
+const self = { available: true, chat: development, changes: [
+  { id: 'c1', title: 'Show the time next to every message', state: 'installed', on: true, created: iso(now - 6 * day), updated: iso(now - 6 * day), version: 'v1' },
+  { id: 'c2', title: 'A larger font in long answers', state: 'installed', on: true, created: iso(now - 2 * day), updated: iso(now - 2 * day), version: 'v2' }],
+  recovery: { running: 'v2', kept: 'v2', release: 'one', code: 'K7QM-2XPD-9RTW', published: true, looked: iso(now - 3_600_000), versions: [
+    { id: 'factory', title: 'Kami 1.0', release: 'one', made: iso(now - 9 * day) }, { id: 'v1', title: 'Show the time next to every message', made: iso(now - 6 * day) }, { id: 'v2', title: 'A larger font in long answers', made: iso(now - 2 * day) }] } }
 const channels = { business: true, connections: [], rules: [{ id: 'r1', person: 'Bob', sentence: 'Bob can fully control accounting', members: [{ connection: 's', sender: 'b', name: 'Bob Hughes' }], accounts: [{ id: 'stripe', name: 'Stripe', account: 'Juniper Bakery' }], decides: true }, { id: 'r2', person: 'Maria', sentence: 'Maria can change the calendar until Friday', members: [{ connection: 's', sender: 'm', name: 'Maria' }], accounts: [{ id: 'google', name: 'Google', account: 'maya@example.com' }], decides: false, lastDay: '2027-01-01' }], services: [['telegram', 'Telegram'], ['slack', 'Slack'], ['discord', 'Discord']].map(([id, name]) => ({ id, name, steps: [], tokens: [] })) }
 
 // The page of the Posts App as one file, with the script that the Host puts into every page.
@@ -153,6 +159,7 @@ function answer(method, url) {
   if (at === '/v1/activity') return { entries: did }
   if (at.startsWith('/v1/activity/')) return did.find(entry => entry.id === decodeURIComponent(at.slice(13))) ?? [404, {}]
   if (at === '/v1/permissions') return permissions
+  if (at === '/v1/self') return self
   if (at === '/v1/memory/notes') return notes.find(note => note.path === url.searchParams.get('path')) ?? [404, {}]
   if (at === '/v1/memory/feedback') return { feedback: [] }
   if (at === '/v1/documents') return { documents, locations }
@@ -223,7 +230,7 @@ const shots = {
   today: { at: '/feed' }, plans: { at: '/goals' }, tasks: { at: '/tasks' }, documents: { at: '/documents' }, apps: { at: '/apps' },
   memory: { at: '/memory', before: page => button(page, /Lisbon trip/).click() },
   connections: { at: '/settings/connections' }, 'who-may-do-what': { at: '/settings/channels' }, 'agent-accounts': { at: '/settings/agents' },
-  proactive: { at: '/settings/proactive' }, personality: { at: '/settings/personality' }, look: { at: '/settings/companion' }, models: { at: '/settings/models' },
+  proactive: { at: '/settings/proactive' }, personality: { at: '/settings/personality' }, look: { at: '/settings/companion' }, models: { at: '/settings/models' }, 'your-changes': { at: '/settings/changes', before: async page => { await page.getByText('Versions you can go to').click(); await page.getByRole('heading', { name: 'Your changes' }).evaluate(node => node.scrollIntoView()) } },
   'welcome-look': { at: '/', fresh: true, before: page => button(page, 'Continue').click() },
   feedback: { at: '/chat/' + main, before: page => page.getByRole('button', { name: 'Give feedback' }).last().click({ force: true }) },
   'why-this': { at: '/chat/' + main, before: page => page.getByRole('button', { name: 'Why this?' }).last().click({ force: true }) },

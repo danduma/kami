@@ -44,6 +44,8 @@ It needs an account for a [coding agent](agents.md). The phone app doesn't chang
 
 **Settings → General → Your changes** lists everything you changed. The switch turns a change off or on. Under **Versions you can go to** you go back to an earlier one. [Updates of Kami](backup-and-update.md#update) are there too, and keep your changes.
 
+![Two changes with their switches, and the versions to go to](images/your-changes.png)
+
 ### If Kami doesn't open any more
 
 On the computer that Kami runs on, open `http://127.0.0.1:8081` and enter your recovery code. There you choose the last version that worked, or Kami as it was released. The code is under **Your changes**. Save it now, outside Kami.
