@@ -1096,7 +1096,11 @@ func TestNativeRuntimeRepairsEmptyInboxInterruptedTurnAfterResume(t *testing.T) 
 	}
 	defer resumed.Close()
 	waitNativeTurn(t, resumed, 1)
+	// The turn is written down a moment before the runtime rests.
 	activity, err := resumed.Activity()
+	for deadline := time.Now().Add(5 * time.Second); err == nil && !activity.Idle && time.Now().Before(deadline); activity, err = resumed.Activity() {
+		time.Sleep(time.Millisecond)
+	}
 	if err != nil || !activity.Idle {
 		t.Fatalf("repaired activity = %+v, %v", activity, err)
 	}
