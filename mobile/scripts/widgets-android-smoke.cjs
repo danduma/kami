@@ -34,7 +34,7 @@ const input = (...args) => { assert.match(adb('shell', 'dumpsys', 'activity', 'a
 const press = node => { const [x, y] = middle(node); input('swipe', x, y, x + 10, y + 5, 100) }
 const tap = async (what, also) => press(await find(what, also))
 const keyboard = () => /mInputShown=true/.test(adb('shell', 'dumpsys', 'input_method'))
-const open = async (theme, stop = true) => { if (stop) adb('shell', 'am', 'force-stop', app); if (theme) write('theme.txt', theme); adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.MainActivity') }
+const open = async (theme, stop = true) => { if (stop) adb('shell', 'am', 'force-stop', app); if (theme) write('theme.txt', theme); adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.KamiActivity') }
 const composer = /^Message /
 
 async function run() {
