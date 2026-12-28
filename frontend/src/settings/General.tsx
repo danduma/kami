@@ -7,6 +7,7 @@ import { request } from '../api/controller'
 import { useLocale } from '../locale'
 import { platform } from '../platform'
 import { ServerChoice } from '../ServerChoice'
+import { QuickKeys } from '../quick/QuickKeys'
 import { Language } from './Language'
 import { PhonePairing } from './PhonePairing'
 import { YourChanges } from './YourChanges'
@@ -19,6 +20,7 @@ export function General({ userId, part, account, onChat }: { userId: string; /**
   return <div className="settings-general">
     <Language />
     <section><h2 className="settings-section-title">{t('Appearance')}</h2><ThemeChoice /><AccentChoice /></section>
+    <QuickKeys />
     <div ref={pairing}><PhonePairing userId={userId} /></div>
     <div ref={changes}>{account.ready && <YourChanges onChat={onChat} />}</div>
     {platform.changeServer && <section><h2 className="settings-section-title">{t('Server')}</h2><div className="settings-server"><ServerChoice /></div></section>}

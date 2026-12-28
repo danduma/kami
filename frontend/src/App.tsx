@@ -108,6 +108,9 @@ function currentSession() {
   return route.section === 'chats' ? route.id : undefined
 }
 
+/** Written in the quick window, for the message box of the chat that opens next. */
+let handedOver = ''
+
 function errorDeleting(error: unknown) {
   if (error instanceof APIError && error.message === 'session_busy') return 'This chat is busy. Try again when it finishes.'
   if (error instanceof APIError && error.message === 'session_has_schedule') return 'This chat still has scheduled reminders. Remove them before deleting it.'
@@ -155,7 +158,8 @@ export function App() {
   // A notification of the desktop app opens a chat, perhaps of another account.
   useEffect(() => {
     const go = (event: Event) => {
-      const { account, path } = (event as CustomEvent<{ account?: string; path: string }>).detail
+      const { account, path, text } = (event as CustomEvent<{ account?: string; path: string; text?: string }>).detail
+      if (text) handedOver = text
       if (account && account !== userId) return switchTo(account, path)
       window.history.pushState(null, '', path)
       window.dispatchEvent(new PopStateEvent('popstate'))
@@ -451,6 +455,11 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
     if (signIn.kind === 'agent') setAgentAccount({ id: signIn.id })
     openTab(signIn.kind === 'agent' ? 'agents' : signIn.kind === 'connection' || signIn.kind === 'server' ? 'connections' : 'models')
   }
+  // It comes with the chat, or with the account that it belongs to.
+  useEffect(() => {
+    if (!handedOver || !hostReady || !selected || section !== 'chats') return
+    setOutgoing({ session: selected, text: handedOver, send: false }); handedOver = ''
+  })
   const chatRef = useRef(selected); chatRef.current = section === 'chats' ? selected : undefined
   const chatTitle = (id: string) => id === mainSessionId ? chief.called : topics.titleOf(id)
 

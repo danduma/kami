@@ -1,0 +1,19 @@
+:root:has(.quick), :root:has(.quick) :is(body, #root) { height: 100%; background: var(--canvas); overflow: hidden; }
+.quick { max-height: 100dvh; overflow: hidden; background: var(--canvas); -webkit-app-region: drag; user-select: none; }
+.quick :is(button, a, input, textarea, .transcript, .composer, .question-dock, dialog) { -webkit-app-region: no-drag; user-select: auto; } .quick button { user-select: none; }
+.quick-inside { display: flex; flex-direction: column; max-height: 640px; }
+.quick-chat { display: flex; align-items: flex-start; gap: 12px; min-height: 0; padding: 14px 16px 0; } .quick-face { flex: none; width: 40px; height: 40px; margin-top: 8px; }
+.quick .workspace { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; max-height: 580px; background: none; } .quick .workspace-header, .quick .welcome-copy, .quick .message-footer .message-actions { display: none; }
+.quick .conversation { flex: 0 1 auto; min-height: 0; overflow: visible; }
+.quick .chat-input { order: 0; width: 100%; margin: 0; padding: 0; } .quick .chat-input::before { display: none; }
+.quick .transcript-scroll { order: 1; position: relative; inset: auto; flex: 0 1 auto; min-height: 0; margin-top: 10px; border-top: 1px solid var(--line); } .quick .is-quiet .transcript-scroll { display: none; }
+.quick .transcript { width: 100%; padding: 16px 4px 8px; font-size: 15px; } .quick .generation-row { position: static; min-height: 34px; }
+.quick .message-end > .grow-in:has(> .message-footer) { padding-bottom: 6px; } .quick .user-message { font-size: 14px; }
+/* There is no room above the box, so names to choose from stand below it. */
+.quick .mention-list { position: static; order: 4; flex: 0 0 100%; background: none; max-width: none; max-height: 220px; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; animation: none; }
+.quick .composer { box-shadow: none; } .quick .composer .composer-tools { order: 0; }
+.quick .composer .about-chip { order: 1; flex: 0 1 auto; align-self: center; max-width: 45%; margin: 0 4px; } .quick .composer .about-chip > span { display: flex; align-items: baseline; gap: 6px; min-width: 0; } .quick .composer .about-chip > span > span { flex: 1; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 16px 0; padding: 7px 0 9px; border-top: 1px solid var(--line); }
+.quick-foot button { display: inline-flex; align-items: center; gap: 7px; padding: 3px 6px; border-radius: 6px; color: var(--muted); font-size: 12.5px; } .quick-foot button:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
+.quick-foot kbd { font: inherit; font-size: 11.5px; color: var(--quiet); }
+.quick-note, .quick-waits { display: flex; align-items: center; gap: 14px; } .quick-note { padding: 20px 18px; } .quick-note p { flex: 1; margin: 0; } .quick-waits { flex: 1; min-height: 56px; color: var(--muted); } .quick-problem { margin: 8px 16px 0; }

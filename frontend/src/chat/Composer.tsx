@@ -20,7 +20,7 @@ export const drafts = new Drafts<{ text: string; files: File[]; replyTo?: Messag
 export const messageIds = new MessageIds()
 
 /** What the chat puts into the message box. */
-export type ComposerHandle = { restore: (text: string) => void; suggest: (text: string, others: string[]) => void; quote: (message: MessageQuote) => void; about: (about: About) => void; stopDictation: () => void }
+export type ComposerHandle = { restore: (text: string) => void; suggest: (text: string, others: string[]) => void; quote: (message: MessageQuote) => void; about: (about?: About) => void; stopDictation: () => void }
 
 /** The message box owns its text, so typing and streaming do not render each other. */
 export const Composer = memo(function Composer({ handle, input: box, draftKey, blocked, submitting, generating, stopping, deliver, stop, onProblem, onResize, tools }: {

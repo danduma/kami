@@ -555,6 +555,7 @@
   "Only OpenAI-compatible Responses API endpoints are supported.": "Seuls les points de terminaison de l’API Responses compatibles avec OpenAI sont pris en charge.",
   "Only overrides are shown. Bundle defaults remain in the package. Use credential references for secrets.": "Seuls les remplacements sont affichés. Les valeurs par défaut du bundle restent dans le package. Utilisez des références d’informations d’identification pour les secrets.",
   "Open Kami": "Ouvrir Kami",
+  "Quick Window": "Fenêtre rapide",
   "Open chat": "Ouvrir le chat",
   "Open chat list": "Ouvrir la liste de discussion",
   "Open chats": "Discussions ouvertes",

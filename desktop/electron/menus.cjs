@@ -1,6 +1,6 @@
 const { nativeText } = require('./locale.cjs')
 /** `changed` is there only while the Controller has pages that the owner changed. */
-function menuTemplate(language, platform, newChat, releases, changed) {
+function menuTemplate(language, platform, newChat, releases, changed, quick) {
   const label = key => nativeText(language, key)
   const role = (name, key) => ({ role: name, label: label(key) })
   const mac = platform === 'darwin'
@@ -12,7 +12,7 @@ function menuTemplate(language, platform, newChat, releases, changed) {
       { type: 'separator' }, role('quit', 'Quit Kami'),
     ] }] : []),
     { label: label('File'), submenu: [
-      { label: label('New Chat'), accelerator: 'CmdOrCtrl+N', click: newChat },
+      { label: label('New Chat'), accelerator: 'CmdOrCtrl+N', click: newChat }, { label: label('Quick Window'), click: quick },
       { type: 'separator' }, role('close', 'Close Window'),
       ...(!mac ? [role('quit', 'Quit')] : []),
     ] },
@@ -29,7 +29,7 @@ function menuTemplate(language, platform, newChat, releases, changed) {
     { label: label('Help'), submenu: [{ label: label('Download Updates'), click: releases }] },
   ]
 }
-function trayTemplate(language, show) {
-  return [{ label: nativeText(language, 'Open Kami'), click: show }, { type: 'separator' }, { role: 'quit', label: nativeText(language, 'Quit') }]
+function trayTemplate(language, show, quick) {
+  return [{ label: nativeText(language, 'Open Kami'), click: show }, { label: nativeText(language, 'Quick Window'), click: quick }, { type: 'separator' }, { role: 'quit', label: nativeText(language, 'Quit') }]
 }
 module.exports = { menuTemplate, trayTemplate }

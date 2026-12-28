@@ -1,6 +1,8 @@
-const { app, BrowserWindow, Menu, Tray, nativeImage, Notification, ipcMain, protocol, net, shell, session, powerMonitor, screen } = require('electron')
+const { app, BrowserWindow, Menu, Tray, nativeImage, Notification, ipcMain, protocol, net, shell, session, powerMonitor, screen, globalShortcut, systemPreferences, nativeTheme } = require('electron')
 const fs = require('node:fs')
 const { microphonePermission } = require('./voice-permission.cjs')
+const { createQuick } = require('./quick.cjs')
+const { frontWindow } = require('./front-window.cjs')
 const path = require('node:path')
 const { APP_ORIGIN, changedInterface, controllerURL, externalURL, gateway, mayRequest } = require('./gateway.cjs')
 const { isLanguage, resolveLanguage, nativeText } = require('./locale.cjs')
@@ -11,7 +13,10 @@ if (process.env.KAMI_DESKTOP_USER_DATA) app.setPath('userData', path.resolve(pro
 protocol.registerSchemesAsPrivileged([{ scheme: 'kami', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }])
 
 const oauth = require('./oauth-loopback.cjs').createLoopbackReceiver({ openExternal: url => shell.openExternal(url) })
-let win, windowContents, tray, config = {}, quitting = false
+let win, tray, quick, config = {}, quitting = false, tucked = false
+/** The windows of Kami itself. Requests can still arrive while the app quits, after they are gone. */
+const own = new Set()
+const ofKami = contents => !!contents && (contents === win?.webContents || contents === quick?.contents)
 let identity
 let language = 'en'
 const { menuTemplate, trayTemplate } = require('./menus.cjs')
@@ -40,29 +45,34 @@ function persist() {
   fs.writeFileSync(temporary, JSON.stringify(config, null, 2), { mode: 0o600 })
   fs.renameSync(temporary, configFile())
 }
-function show() { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus() } }
+function show() { tucked = false; if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus() } }
+/** macOS shows all windows of a hidden app when one of them comes. The large one waits until the owner goes to Kami. */
+function alone() { if (process.platform === 'darwin' && app.isHidden() && win?.isVisible() === false) { win.hide(); tucked = true } }
 function command(value) { show(); win?.webContents.send('desktop:command', value) }
-function validSender(event) {
-  if (event.sender !== win?.webContents || event.senderFrame !== win.webContents.mainFrame || !event.senderFrame.url.startsWith(APP_ORIGIN + '/')) throw new Error('Untrusted sender')
+function validSender(event, small) {
+  const contents = small && quick?.contents === event.sender ? quick.contents : win?.webContents
+  if (!contents || event.sender !== contents || event.senderFrame !== contents.mainFrame || !event.senderFrame.url.startsWith(APP_ORIGIN + '/')) throw new Error('Untrusted sender')
 }
-function handle(name, fn) { ipcMain.handle(name, async (event, ...args) => { validSender(event); return fn(...args) }) }
+/** `small`: the quick window may ask for it too. */
+function handle(name, fn, small = false) { ipcMain.handle(name, async (event, ...args) => { validSender(event, small); return fn(...args) }) }
 function openExternal(value) { const url = externalURL(value); if (url) void shell.openExternal(url) }
 
 function syncTray() {
-  if (process.platform === 'darwin') return // macOS restores the window from its Dock icon.
+  const mac = process.platform === 'darwin', menu = () => Menu.buildFromTemplate(trayTemplate(language, show, () => { void quick.show() }))
   if (!tray) {
-    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '../dist/tray.png')).resize({ width: 18, height: 18 }))
+    // The one of macOS is a template, which takes the colour of the menu bar.
+    tray = new Tray(mac ? nativeImage.createFromPath(path.join(__dirname, '../assets/trayTemplate.png')) : nativeImage.createFromPath(path.join(__dirname, '../dist/tray.png')).resize({ width: 18, height: 18 }))
     tray.setToolTip('Kami')
-    tray.on('click', show)
-
+    // There a click opens the quick window, and Kami itself is in the Dock.
+    if (mac) { tray.on('click', () => { void quick.toggle() }); tray.on('right-click', () => tray.popUpContextMenu(menu())) } else tray.on('click', show)
   }
-  tray.setContextMenu(Menu.buildFromTemplate(trayTemplate(language, show)))
+  if (!mac) tray.setContextMenu(menu())
 }
 
 function useChanged() {
   if (usesChanged()) delete config.changedInterface
   else config.changedInterface = controller
-  persist(); updateMenus(); win?.webContents.reload()
+  persist(); updateMenus(); win?.webContents.reload(); quick.contents?.reload()
 }
 async function lookForChanged() {
   const asked = controller, found = await changedInterface(asked, (...args) => net.fetch(...args))
@@ -70,7 +80,7 @@ async function lookForChanged() {
 }
 
 function updateMenus() {
-  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(language, process.platform, () => command({ type: 'new-chat' }), () => openExternal('https://github.com/kamiagent/kami/releases'), changed && { on: usesChanged(), toggle: useChanged })))
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(language, process.platform, () => command({ type: 'new-chat' }), () => openExternal('https://github.com/kamiagent/kami/releases'), changed && { on: usesChanged(), toggle: useChanged }, () => { void quick.show() })))
   syncTray()
 }
 
@@ -80,8 +90,18 @@ function setupIPC() {
   handle('desktop:language', value => {
     if (!isLanguage(value)) throw new Error('Invalid language')
     if (value !== language) { language = value; config.language = value; persist(); updateMenus() }
-  })
-  handle('desktop:configuration', () => ({ controller, version: app.getVersion(), identity, language }))
+  }, true)
+  handle('desktop:configuration', () => ({ controller, version: app.getVersion(), identity, language }), true)
+  handle('desktop:quick-keys', () => quick.state())
+  handle('desktop:quick-choose', value => quick.choose(value))
+  handle('desktop:quick-fit', value => quick.fit(value), true)
+  handle('desktop:quick-hide', () => quick.hide(), true)
+  // Goes on in the window of Kami itself, with what was written so far.
+  handle('desktop:quick-open', value => {
+    if (!value || !/^\/(?:(?:chat|apps)\/[\da-f-]{36}|settings\/[a-z-]+|tasks|goals|memory)?$/i.test(value.path)) throw new Error('Unknown page')
+    quick.hide()
+    command({ type: 'navigate', path: value.path, ...(typeof value.account === 'string' && { account: value.account }), ...(typeof value.text === 'string' && value.text && { text: value.text.slice(0, 100_000) }) })
+  }, true)
   // Changes to a server that answers, and starts the interface anew there. It returns what is wrong, if anything.
   handle('desktop:server', async value => {
     let next
@@ -97,7 +117,7 @@ function setupIPC() {
     persist()
     updateMenus()
     void lookForChanged()
-    win.webContents.reload()
+    win.webContents.reload(); quick.contents?.reload()
   })
   const notifications = new Map()
   handle('desktop:notify', value => {
@@ -115,6 +135,31 @@ function setupIPC() {
   })
 }
 
+const webPreferences = { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, backgroundThrottling: false }
+/** Pages of Kami stay in its windows, and all others open in the browser. */
+function contain({ webContents }) {
+  own.add(webContents.id)
+  webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' } })
+  webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith(APP_ORIGIN + '/')) { event.preventDefault(); openExternal(url) }
+  })
+  webContents.on('will-attach-webview', event => event.preventDefault())
+}
+function createQuickWindow(bounds) {
+  const mac = process.platform === 'darwin', small = new BrowserWindow({
+    ...bounds, show: false, frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, title: 'Kami',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1c1b20' : '#ffffff',
+    // A panel takes the keyboard without bringing the other windows of Kami to the front.
+    ...(mac ? { type: 'panel' } : {}), webPreferences,
+  })
+  contain(small)
+  small.setAlwaysOnTop(true, 'floating')
+  if (mac) small.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
+  small.on('close', event => { if (!quitting) { event.preventDefault(); small.hide() } })
+  void small.loadURL(APP_ORIGIN + '/quick')
+  return small
+}
+
 function createWindow() {
   const bounds = config.bounds
   const usableBounds = bounds && Number.isInteger(bounds.width) && Number.isInteger(bounds.height) && bounds.width >= 960 && bounds.height >= 680 &&
@@ -123,19 +168,13 @@ function createWindow() {
     width: 1440, height: 960, minWidth: 960, minHeight: 680,
     ...(usableBounds ? bounds : {}),
     title: 'Kami', icon: path.join(__dirname, '../assets/icon.png'), backgroundColor: '#ffffff', show: false,
-    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 12 } } : {}),
-    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, backgroundThrottling: false },
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 17 } } : {}),
+    webPreferences,
   })
-  // Requests can still arrive while the app quits, after the window object is gone.
-  windowContents = win.webContents.id
+  contain(win)
   win.on('closed', () => { win = undefined })
   win.webContents.on('render-process-gone', () => { void oauth.cancel() })
   win.webContents.on('did-start-navigation', (_event, _url, _inPlace, mainFrame) => { if (mainFrame) void oauth.cancel() })
-  win.webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' } })
-  win.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith(APP_ORIGIN + '/')) { event.preventDefault(); openExternal(url) }
-  })
-  win.webContents.on('will-attach-webview', event => event.preventDefault())
   win.on('close', event => {
     if (!quitting) { event.preventDefault(); win.hide() }
     if (!win.isMaximized() && !win.isFullScreen()) { config.bounds = win.getBounds(); persist() }
@@ -148,29 +187,31 @@ function createWindow() {
 if (installerStartup || !app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', show)
-  app.on('before-quit', () => { quitting = true; void oauth.cancel() })
+  app.on('before-quit', () => { quitting = true; quick?.stop(); void oauth.cancel() })
   app.on('activate', show)
+  app.on('did-become-active', () => { if (tucked) show() })
   // Closing a window never quits the app; only an explicit Quit does.
   app.on('window-all-closed', () => {})
   app.whenReady().then(async () => {
     await loadConfig()
     const ses = session.defaultSession
-    ses.setPermissionRequestHandler((contents, permission, callback, details) => callback(permission === 'clipboard-sanitized-write' || microphonePermission(contents, win?.webContents, permission, details, details.isMainFrame)))
-    ses.setPermissionCheckHandler((contents, permission, origin, details) => permission === 'clipboard-sanitized-write' || microphonePermission(contents, win?.webContents, permission, { ...details, securityOrigin: origin }, details.isMainFrame))
+    ses.setPermissionRequestHandler((contents, permission, callback, details) => callback(permission === 'clipboard-sanitized-write' || microphonePermission(contents, ofKami(contents) && contents, permission, details, details.isMainFrame)))
+    ses.setPermissionCheckHandler((contents, permission, origin, details) => permission === 'clipboard-sanitized-write' || microphonePermission(contents, ofKami(contents) && contents, permission, { ...details, securityOrigin: origin }, details.isMainFrame))
     // All remote data passes through the gateway to the chosen Controller. Remote HTML executes only
     // after the owner chose their changed interface in the menu, and then under the same policy.
     // Write a new sign-in to disk at once; a crash must not sign the user out.
     ses.cookies.on('changed', () => { void ses.cookies.flushStore().catch(console.error) })
     ses.webRequest.onBeforeRequest((details, callback) => {
-      const remote = details.resourceType !== 'mainFrame' && !['kami:', 'blob:', 'data:'].some(scheme => details.url.startsWith(scheme)) && !!windowContents && details.webContentsId === windowContents // The app's own requests have no ID.
-      const shell = !!details.frame && details.frame === win?.webContents.mainFrame
+      const remote = details.resourceType !== 'mainFrame' && !['kami:', 'blob:', 'data:'].some(scheme => details.url.startsWith(scheme)) && own.has(details.webContentsId) // The app's own requests have no ID.
+      const shell = !!details.frame && (details.frame === win?.webContents.mainFrame || details.frame === quick?.contents?.mainFrame)
       callback({ cancel: remote || !mayRequest(details.url, shell) })
     })
     protocol.handle('kami', gateway({ root: path.join(__dirname, '../dist'), getController: () => controller, usesChanged, fetchImpl: (...args) => net.fetch(...args) }))
     const looked = lookForChanged()
     if (config.changedInterface === controller) await looked // Or the app's own pages would show first.
-    setupIPC(); createWindow(); syncTray()
-    updateMenus()
-    powerMonitor.on('resume', () => win?.webContents.send('desktop:command', { type: 'resume' }))
+    quick = createQuick({ config, persist, create: createQuickWindow, screen, globalShortcut, alone, front: frontWindow({ trusted: () => systemPreferences.isTrustedAccessibilityClient(false) }) })
+    setupIPC(); createWindow(); updateMenus()
+    quick.register()
+    powerMonitor.on('resume', () => { for (const contents of [win?.webContents, quick.contents]) contents?.send('desktop:command', { type: 'resume' }) })
   }).catch(error => { console.error(error); app.exit(1) })
 }

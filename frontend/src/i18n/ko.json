@@ -555,6 +555,7 @@
   "Only OpenAI-compatible Responses API endpoints are supported.": "OpenAI 호환 Responses API 엔드포인트만 지원합니다.",
   "Only overrides are shown. Bundle defaults remain in the package. Use credential references for secrets.": "재정의만 표시됩니다. 번들 기본값은 패키지에 남아 있습니다. 비밀에 대한 자격 증명 참조를 사용합니다.",
   "Open Kami": "Kami 열기",
+  "Quick Window": "빠른 창",
   "Open chat": "오픈채팅",
   "Open chat list": "채팅 목록 열기",
   "Open chats": "오픈채팅",

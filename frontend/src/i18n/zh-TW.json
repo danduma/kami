@@ -555,6 +555,7 @@
   "Only OpenAI-compatible Responses API endpoints are supported.": "僅支援 OpenAI 相容的 Responses API 端點。",
   "Only overrides are shown. Bundle defaults remain in the package. Use credential references for secrets.": "這裡只顯示覆蓋項，組合預設值仍由外掛包提供。私密值請使用憑證引用。",
   "Open Kami": "開啟 Kami",
+  "Quick Window": "快速視窗",
   "Open chat": "開啟對話",
   "Open chat list": "開啟對話列表",
   "Open chats": "開啟對話列表",

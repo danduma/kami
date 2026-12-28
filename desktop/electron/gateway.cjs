@@ -133,7 +133,7 @@ function gateway({ root, getController, usesChanged = () => false, fetchImpl = f
       if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405 })
       let name = decodeURIComponent(url.pathname)
       if (name.includes('\0') || name.includes('\\')) return new Response('Forbidden', { status: 403 })
-      if (name === '/' || /^\/(?:(?:chat|apps)\/[\da-f-]{36}|settings\/(?:speech|models|personality|web-search|image-generation|proactive|companion|connections|channels|agents|phone|language|changes)|tasks|apps|documents|memory|plugins|feed|ideas|goals|library)$/.test(name)) name = '/index.html'
+      if (name === '/' || /^\/(?:(?:chat|apps)\/[\da-f-]{36}|settings\/(?:speech|models|personality|web-search|image-generation|proactive|companion|connections|channels|agents|phone|language|changes)|quick|tasks|apps|documents|memory|plugins|feed|ideas|goals|library)$/.test(name)) name = '/index.html'
       const file = path.resolve(root, '.' + name)
       if (!file.startsWith(path.resolve(root) + path.sep)) return new Response('Forbidden', { status: 403 })
       const changed = usesChanged() && await changedFile(getController(), name, fetchImpl).catch(error => { console.warn(error.message); return undefined })

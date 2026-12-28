@@ -7,6 +7,13 @@ contextBridge.exposeInMainWorld('desktop', {
   setServer: value => ipcRenderer.invoke('desktop:server', value),
   configuration: () => ipcRenderer.invoke('desktop:configuration'),
   notify: value => ipcRenderer.invoke('desktop:notify', value),
+  quick: {
+    keys: () => ipcRenderer.invoke('desktop:quick-keys'),
+    choose: value => ipcRenderer.invoke('desktop:quick-choose', value),
+    fit: value => ipcRenderer.invoke('desktop:quick-fit', value),
+    hide: () => ipcRenderer.invoke('desktop:quick-hide'),
+    open: value => ipcRenderer.invoke('desktop:quick-open', value),
+  },
   onCommand: listener => {
     const handler = (_event, value) => listener(value)
     ipcRenderer.on('desktop:command', handler)

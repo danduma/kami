@@ -4,7 +4,10 @@ import type { LoopbackReceiver } from '../extensions/useLoopbackAuthorization'
 import type { Language } from '../i18n/languages.cjs'
 import { setPlatform, type ServerProblem } from '../platform'
 
-export type DesktopCommand = { type: 'new-chat' | 'resume' | 'navigate'; path?: string; account?: string }
+export type DesktopCommand = { type: 'new-chat' | 'resume' | 'navigate' | 'quick' | 'quick-gone'; path?: string; account?: string; /** What was written in the quick window. */ text?: string
+  /** The quick window was called for the `call`th time, over this app and window. */ call?: number; app?: string; title?: string }
+/** The keys that open the quick window. None if the owner wants none. */
+export type QuickKeys = { shortcut: string; standard: string; /** The system gave them to Kami. */ works: boolean; /** Another app has these. */ taken?: string }
 export type Configuration = { controller: string; version: string; identity: ClientIdentity; language: Language }
 
 declare global {
@@ -17,6 +20,11 @@ declare global {
       setServer(value: string): Promise<ServerProblem | undefined>
       configuration(): Promise<Configuration>
       notify(value: { sessionId: string; kind: 'approval' | 'question' | 'completed'; account: string; named: boolean }): Promise<boolean>
+      /** An app from before it had a quick window has none of this. */
+      quick?: {
+        keys(): Promise<QuickKeys>; choose(value?: string | false): Promise<QuickKeys>
+        fit(value: { height: number; busy: boolean; /** The page listens from now on, and what it missed is told again. */ starts?: boolean }): Promise<void>; hide(): Promise<void>; open(value: { path: string; account?: string; text?: string }): Promise<void>
+      }
       onCommand(listener: (command: DesktopCommand) => void): () => void
     }
   }

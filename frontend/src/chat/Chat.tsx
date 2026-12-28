@@ -92,6 +92,9 @@ export type Reveal = { chat: string; id: string; seq?: number }
 
 const watchDrafts = (changed: () => void) => drafts.subscribe(changed)
 
+/** `opening` is another one each time it begins anew. `reads`: what is seen there counts as read. */
+export type Quick = { opening: number; about?: About; reads: boolean; onTalk: (talking: boolean) => void }
+
 type ChatProps = {
   /** Set while the chat of an app stands over the running app. */
   onClosePanel?: () => void
@@ -128,6 +131,7 @@ type ChatProps = {
   onApp: (prompt: string) => void
   isMain: boolean
   /** The main chat has nothing in it but the greeting, with first actions below it if `starters`. */
+  /** The small window that opens over other apps. It shows what is said there since it was opened, and has no more around it. */ quick?: Quick
   /** How the day begins, in the main chat. */ dayStart?: (greeting: string) => ReactNode
   onNewcomer?: (starters: boolean) => void
   onAccepted: (id: string, text: string) => void
@@ -136,7 +140,7 @@ type ChatProps = {
   headerActions?: ReactNode
 }
 
-export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, filesOverlay, settingsVersion, onSettings, onConnections, onMail, onApp, isMain, onKami, waitingList, onReview, dayStart, onNewcomer, onAccepted, onUnavailable, onTitleRefresh, headerActions, onOpenApp, onGoals, onTasks, onNote, outgoing, outgoingTaken, reveal, revealTaken, onClosePanel, onShow }: ChatProps) {
+export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, filesOverlay, settingsVersion, onSettings, onConnections, onMail, onApp, isMain, onKami, waitingList, onReview, quick, dayStart, onNewcomer, onAccepted, onUnavailable, onTitleRefresh, headerActions, onOpenApp, onGoals, onTasks, onNote, outgoing, outgoingTaken, reveal, revealTaken, onClosePanel, onShow }: ChatProps) {
   const { t, language } = useLocale(), wide = useWide()
   const openApp = useStable(onOpenApp)
   const pinned = usePinnedApps(id ?? '', isMain)
@@ -159,7 +163,8 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [modelSaving, setModelSaving] = useState(false)
   const [permissionSaving, setPermissionSaving] = useState(false)
-  const draftKey = userId + '/' + id
+  // What is being written there is not what is being written in the chat itself.
+  const draftKey = userId + (quick ? '/quick/' : '/') + id
   const submitting = useSyncExternalStore(watchDrafts, () => drafts.isSending(draftKey))
   const [awaitingMessage, setAwaitingMessage] = useState('')
   const [stopping, setStopping] = useState(false)
@@ -267,7 +272,12 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   const chiefState = useChiefState(id ?? '', transcript, waiting)
   const generating = (activeTurn !== null || playback.pending) && transcript.questions.length === 0
   useEffect(() => { if (newcomer) onNewcomer?.(starters) }, [newcomer, starters, onNewcomer])
-  const showWelcome = browserCards.cards.length === 0 && !agentCards.last.length && !loading && !historyError && transcript.messages.length === 0 && pendingMessages.length === 0 &&
+  const said = useRef<{ opening: number; before: Set<string> }>(undefined)
+  if (quick && !loading && !historyError && said.current?.opening !== quick.opening && (replies.length > 0 || !transcript.messages.length)) said.current = { opening: quick.opening, before: new Set(replies.map(message => message.id)) }
+  const shown = !quick ? replies : said.current?.opening === quick.opening ? replies.filter(message => !said.current!.before.has(message.id)) : [], talks = shown.length > 0 || pendingMessages.length > 0
+  useEffect(() => { quick?.onTalk(talks) }, [talks, quick?.opening])
+  useEffect(() => { if (quick) { composerText.current?.about(quick.about); composer.current?.focus() } }, [quick?.opening, quick?.about, loading])
+  const showWelcome = !quick && browserCards.cards.length === 0 && !agentCards.last.length && !loading && !historyError && transcript.messages.length === 0 && pendingMessages.length === 0 &&
     !draft && !waiting && activeTurn === null && transcript.questions.length === 0
   useEffect(() => {
     if (awaitingMessage && !awaiting) setAwaitingMessage('')
@@ -367,7 +377,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   useLayoutEffect(() => id ? () => timings.leave(id) : undefined, [timings, id])
   useOpened(userId, id, scroll, transcript.messages, replies, places, inView && !loading && !historyError && !connecting)
   // While a message is sought, the end of the chat is only passed by.
-  useReading(id ?? '', id ? cache.get(id)?.cursor ?? -1 : -1, inView && atBottom && !reveal && !loading && !historyError && !connecting)
+  useReading(id ?? '', id ? cache.get(id)?.cursor ?? -1 : -1, inView && (!quick || quick.reads) && atBottom && !reveal && !loading && !historyError && !connecting)
 
   /** `tapped` is when the person sent it by hand, if they did. */
   async function deliver(text: string, files: File[], tapped?: number, fromCard = false, replyTo?: MessageQuote) {
@@ -554,8 +564,8 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
           <HarnessAvatar className="welcome-avatar" size={128} state="idle" />
         </div>
       ) : (
-        <div className={'conversation' + (showWelcome ? ' is-welcome' : '') + (pinned.length ? ' has-pinned-apps' : '')}>
-          {pinned.length > 0 && <PinnedApps apps={pinned} folded={!atBottom} onOpen={openApp} />}
+        <div className={'conversation' + (showWelcome ? ' is-welcome' : '') + (quick && !talks ? ' is-quiet' : '') + (pinned.length ? ' has-pinned-apps' : '')}>
+          {!quick && pinned.length > 0 && <PinnedApps apps={pinned} folded={!atBottom} onOpen={openApp} />}
           <div className="welcome-copy" aria-hidden={!showWelcome}>
             <HarnessAvatar className="welcome-avatar" size={128} state="idle" />
             <h1>{t(greeting())}</h1>
@@ -572,22 +582,22 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
             setAtBottom(following.current)
           }}>
             <div className="transcript" ref={thread} aria-label={t('Conversation')}>
-              {loading && <p className="chat-status" role="status">{t('Loading chat…')}</p>}
+              {loading && !quick && <p className="chat-status" role="status">{t('Loading chat…')}</p>}
               {historyError && <div className="chat-status" role="alert">{t(historyError)} <button type="button" className="text-button" onClick={() => setLoadAttempt(attempt => attempt + 1)}>{t('Retry')}</button></div>}
-              {before !== null && <div className="history-actions">
+              {!quick && before !== null && <div className="history-actions">
                 <button type="button" className="text-button" onClick={() => { void loadOlder() }} disabled={loadingOlder}>
                   {loadingOlder ? t('Loading…') : t('Load earlier messages')}
                 </button>
                 {olderError && <p className="feedback" role="alert">{t(olderError)}</p>}
               </div>}
               <MotionContext.Provider value={motion}>
-              <Arrivals items={renderBrowsers(null)} />
-              <WidgetContext.Provider value={widgetHost}><CardContext.Provider value={cardHost}><PostContext.Provider value={posts}>{replies.map(message => <Fragment key={message.id}><MessageBubble inlineAnchors={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? inlineAnchors : anchors} renderInline={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? renderInline : renderBrowsers} folds={agentCards.inside(message.id) ? agentCards.folds : undefined} message={message} running={activeTurn !== null && message.turn === activeTurn} place={places.get(message.id)} mark={transcript.marks?.[places.get(message.id) ?? '']} offer={offers.get(message.id)} busy={offers.has(message.id) && submitting} calls={messageCalls} onOpenApp={openApp} tools={messageResults(message, transcript.toolResults)} userId={userId} sessionId={id} />{message.role !== 'assistant' && <Arrivals items={renderBrowsers(browserAnchor(message)!)} />}{agentCards.after(message.id)}{message.id === dayAfter && /* What opens in it opens downwards. */ <div onClickCapture={() => { following.current = false }}>{dayStart?.(t(greeting()))}</div>}</Fragment>)}
+              {!quick && <Arrivals items={renderBrowsers(null)} />}
+              <WidgetContext.Provider value={widgetHost}><CardContext.Provider value={cardHost}><PostContext.Provider value={posts}>{shown.map(message => <Fragment key={message.id}><MessageBubble inlineAnchors={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? inlineAnchors : anchors} renderInline={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? renderInline : renderBrowsers} folds={agentCards.inside(message.id) ? agentCards.folds : undefined} message={message} running={activeTurn !== null && message.turn === activeTurn} place={places.get(message.id)} mark={transcript.marks?.[places.get(message.id) ?? '']} offer={offers.get(message.id)} busy={offers.has(message.id) && submitting} calls={messageCalls} onOpenApp={openApp} tools={messageResults(message, transcript.toolResults)} userId={userId} sessionId={id} />{message.role !== 'assistant' && <Arrivals items={renderBrowsers(browserAnchor(message)!)} />}{agentCards.after(message.id)}{message.id === dayAfter && /* What opens in it opens downwards. */ <div onClickCapture={() => { following.current = false }}>{dayStart?.(t(greeting()))}</div>}</Fragment>)}
               {starters && <FirstActions onMail={onMail} onApp={onApp} onDraft={(prompt, others) => { composerText.current?.suggest(prompt, others); composer.current?.focus() }} />}
-              {id && <WaitingApprovalCards chat={id} userId={userId} cache={cache} drafts={held} onChange={approvalsChanged} />}
-              <Arrivals items={agentCards.last} />
+              {id && (!quick || talks) && <WaitingApprovalCards chat={id} userId={userId} cache={cache} drafts={held} onChange={approvalsChanged} />}
+              {(!quick || talks) && <><Arrivals items={agentCards.last} />
               <Arrivals items={[...transcript.waitingDrafts?.map(item => ({ key: item.id, node: <DraftCard key={item.hash} draft={item} userId={userId} /> })) ?? [],
-                ...transcript.openPosts?.map(item => ({ key: item.id, node: <PostCard post={item} userId={userId} calls={posts.calls} /> })) ?? []]} />
+                ...transcript.openPosts?.map(item => ({ key: item.id, node: <PostCard post={item} userId={userId} calls={posts.calls} /> })) ?? []]} /></>}
               </PostContext.Provider></CardContext.Provider></WidgetContext.Provider></MotionContext.Provider>
               {signStays && <div className={signShown ? 'generation-row' : 'generation-row leaves'} role="status">
                 <HarnessAvatar className="reply-mark" size={30} state={chiefState} shifts={isMain} />
@@ -599,7 +609,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
             {app && <AppChatBar app={app} onOpen={onClosePanel ? undefined : openApp} />}
             {reconnecting && <p className="chat-status reconnecting" role="status">{t('Reconnecting…')}</p>}
             {failure && <p className="feedback" role="alert">{t(failure)}</p>}
-            {!atBottom && <button type="button" className="text-button" onClick={() => {
+            {!atBottom && !quick && <button type="button" className="text-button" onClick={() => {
               const panel = scroll.current
               if (panel) panel.scrollTop = panel.scrollHeight
             }}>{t('Back to latest')}</button>}
@@ -624,7 +634,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
             {/* The start of the day shows the same requests. */}
             {id && waitingList && onReview && !(dayAfter && atBottom && dayAfter === replies.at(-1)?.id) && <ReviewLine list={waitingList} chat={id} panel={scroll} onOpen={onReview} />}
             <Composer handle={composerText} input={composer} draftKey={draftKey} submitting={submitting} blocked={modelSaving || permissionSaving || loading || Boolean(historyError)}
-              generating={activeTurn !== null} stopping={stopping} deliver={sendDraft} stop={stopReply} onProblem={setFailure} onResize={followEnd} tools={wide && id ? pickers : undefined} />
+              generating={activeTurn !== null} stopping={stopping} deliver={sendDraft} stop={stopReply} onProblem={setFailure} onResize={followEnd} tools={quick ? <></> : wide && id ? pickers : undefined} />
           </div>
         </div>
       )}
