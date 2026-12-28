@@ -17,4 +17,7 @@ type View struct {
 	CatalogError string   `json:"catalogError,omitempty"`
 	Settings     Settings `json:"settings"`
 	Status       Status   `json:"status"`
+	// Resting says that no plugin runs until the owner resumes them, after Kami had to
+	// start without what was added to it. Settings still says which are on.
+	Resting bool `json:"resting,omitempty"`
 }

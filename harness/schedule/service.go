@@ -118,6 +118,7 @@ type Service struct {
 	started            bool
 	closed             bool
 	poisoned           bool
+	resting            bool      // nothing is delivered on time
 	unsaved            taskTable // state to write before a poisoned service resumes
 	retryEvery         time.Duration
 }
@@ -240,6 +241,15 @@ func (s *Service) Close() {
 }
 
 func (s *Service) signal() { send(s.wake) }
+
+// Rest makes every task wait, whatever its time, until it is called with false. What was due
+// meanwhile comes then, as after a time when the program did not run. RunNow still works.
+func (s *Service) Rest(on bool) {
+	s.mu.Lock()
+	s.resting = on
+	s.mu.Unlock()
+	s.signal()
+}
 
 // ExecutionEnded tells that a Session has nothing more to do, so a schedule
 // that waited for it may go on. It never blocks.
@@ -791,7 +801,7 @@ func (s *Service) run(ctx context.Context, release func()) {
 		}
 		var earliest time.Time
 		for _, task := range s.tasks {
-			if _, held := s.executing[task.Record.ID]; held || !task.runs() {
+			if _, held := s.executing[task.Record.ID]; held || s.resting || !task.runs() {
 				continue
 			}
 			target, err := time.Parse("2006-01-02T15:04:05.000Z", task.Record.ScheduledAt)

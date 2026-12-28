@@ -35,6 +35,8 @@ type Options struct {
 	Node     string
 	Private  string // The Host's own folder, closed to every program.
 	Programs driver.Programs
+	// Resting leaves out the plugins that did not come with Kami, until Resume.
+	Resting bool
 }
 
 // Plugins are the plugins for accounts that this Kami has.
@@ -57,14 +59,32 @@ func Load(o Options) (*Plugins, error) {
 	if err := os.CopyFS(programs, o.Shipped); err != nil {
 		return nil, err
 	}
-	own := filepath.Join(o.Folder, "own")
-	if err := os.MkdirAll(own, 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(o.Folder, "own"), 0o700); err != nil {
 		return nil, err
 	}
-	for _, parent := range []string{own, programs} { // Kami's own replace others of the same name.
+	parents := []string{filepath.Join(o.Folder, "own"), programs} // Kami's own replace others of the same name.
+	if o.Resting {
+		parents = parents[1:]
+	}
+	if err := p.loadAll(parents); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// Resume loads the owner's plugins that Resting left out.
+func (p *Plugins) Resume() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.loadAll([]string{filepath.Join(p.Folder, "own")})
+}
+
+func (p *Plugins) loadAll(parents []string) error {
+	programs := filepath.Join(p.Folder, "programs")
+	for _, parent := range parents {
 		entries, err := os.ReadDir(parent)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, entry := range entries {
 			if !entry.IsDir() {
@@ -72,13 +92,15 @@ func Load(o Options) (*Plugins, error) {
 			}
 			if parent == programs {
 				p.shipped[entry.Name()] = true
+			} else if p.shipped[entry.Name()] {
+				continue
 			}
-			if _, err := p.load(filepath.Join(parent, entry.Name()), parent == own); err != nil {
+			if _, err := p.load(filepath.Join(parent, entry.Name()), parent != programs); err != nil {
 				slog.Error("load a plugin for accounts", "plugin", entry.Name(), "error", err)
 			}
 		}
 	}
-	return p, nil
+	return nil
 }
 
 func describe(folder, id string) (accounts.Description, error) {

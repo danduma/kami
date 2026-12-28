@@ -188,3 +188,31 @@ func TestAMistakeSaysWhereItIs(t *testing.T) {
 		t.Fatalf("%+v %v", report, err)
 	}
 }
+
+func TestPluginsOfTheOwnerCanBeLeftOut(t *testing.T) {
+	p := owner(t)
+	defer accounts.Unplug("ledger")
+	if _, err := p.Create("ledger", "Ledger"); err != nil {
+		t.Fatal(err)
+	}
+	install(t, p, "ledger")
+	accounts.Unplug("ledger")
+	options := p.Options
+	options.Resting = true
+	again, err := Load(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, found := accounts.Find("ledger"); found {
+		t.Fatal("it was loaded")
+	}
+	if _, found := accounts.Find("bluesky"); !found {
+		t.Fatal("Kami's own plugins are missing")
+	}
+	if err := again.Resume(); err != nil {
+		t.Fatal(err)
+	}
+	if _, found := accounts.Find("ledger"); !found {
+		t.Fatal("it did not come back")
+	}
+}

@@ -62,6 +62,7 @@ import (
 	"kami/internal/proactive"
 	"kami/internal/responsesocket"
 	"kami/internal/scheduled"
+	"kami/internal/selfchange"
 	"kami/internal/sessionmeta"
 	"kami/internal/speech"
 	"kami/internal/topics"
@@ -154,6 +155,13 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		return err
 	}
 	defer credentialStore.Close()
+	safe, err := openSafeStart(filepath.Join(dshHome, "storages", "safe-start"), os.Getenv("KAMI_SAFE_START") == "1")
+	if err != nil {
+		return fmt.Errorf("start without what was added: %w", err)
+	}
+	if safe.resting() {
+		slog.Warn("Kami starts without the plugins that were added, and scheduled tasks wait")
+	}
 	marketURL := os.Getenv("KAMI_PLUGIN_CATALOG_URL")
 	if marketURL == "" {
 		marketURL = catalog.DefaultURL
@@ -300,10 +308,11 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	mcpManager := mcpclient.NewManager(runCtx, mcpclient.ManagerOptions{Authorization: commonAuthorization, Credentials: credentialStore, Images: images, CWD: root, Changed: capabilitiesChanged, Approvals: desk.Service, Connection: mcpclient.ConnectionOptions{Environment: homes.owner.environment}})
 	defer mcpManager.Close()
 	chatConnections := connectChatOptions(native, metadata)
-	connectorPlugins, err := accountplugins.Load(accountplugins.Options{Shipped: accountfiles.Files, Folder: filepath.Join(dshHome, "connectors", "plugins"), Projects: filepath.Join(root, "workspaces", "plugins"), Node: "/usr/local/bin/node", Private: dshHome, Programs: builder})
+	connectorPlugins, err := accountplugins.Load(accountplugins.Options{Shipped: accountfiles.Files, Folder: filepath.Join(dshHome, "connectors", "plugins"), Projects: filepath.Join(root, "workspaces", "plugins"), Node: "/usr/local/bin/node", Private: dshHome, Programs: builder, Resting: safe.resting()})
 	if err != nil {
 		return fmt.Errorf("load the plugins for accounts: %w", err)
 	}
+	safe.onEnd(func(context.Context) error { return connectorPlugins.Resume() })
 	connectorService, err := connectors.Open(runCtx, connectors.Options{
 		Path: filepath.Join(dshHome, "connectors", "connectors.sqlite"), Credentials: credentialStore, Authorization: commonAuthorization, MCP: mcpManager, Changed: capabilitiesChanged, Transport: sim.google(),
 		Approvals: desk.Service, CallTool: mcpManager.CallTool, Made: did.made, Chat: chatConnections, Notify: connectorNotify(backgroundRef.Load), MainChat: func() string { return mainOrigin().Chat },
@@ -1042,12 +1051,23 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		slog.Error("carry the scheduled tasks over to notes", "error", err)
 		failure.Report(runCtx, err, "carrying the scheduled tasks over to notes")
 	}
+	if safe.resting() {
+		native.Schedule.Rest(true)
+		safe.onEnd(func(context.Context) error { native.Schedule.Rest(false); return nil })
+	}
 	if err = native.Schedule.Start(runCtx); err != nil {
 		return err
 	}
 	tasksDone := make(chan struct{})
 	go func() { defer close(tasksDone); planned.Run(runCtx) }()
 	defer func() { cancel(); <-tasksDone }()
+	if sim == nil {
+		news := selfNews{status: selfchange.NewKeeper(filepath.Join(dshHome, "keeper")).Status, log: noted, note: did.note, deliver: native.DeliverOutcome, resting: safe.resting,
+			chat: func() string { return mainOrigin().Chat }}
+		newsDone := make(chan struct{})
+		go func() { defer close(newsDone); news.run(runCtx) }()
+		defer func() { cancel(); <-newsDone }()
+	}
 	reminder := firstReminder{background: background, connections: connectorService.List, channels: channelService.Overview}
 	reminderDone := make(chan struct{})
 	go func() {
@@ -1170,7 +1190,8 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		}
 		return search.configure(account.ProviderSettings(false).Current(webproviders.Default))
 	}
-	accountPlugins := &hostPluginSettings{store: account, runtime: extensions, market: market}
+	accountPlugins := &hostPluginSettings{store: account, runtime: extensions, market: market, safe: safe}
+	safe.onEnd(func(ctx context.Context) error { return accountPlugins.restore(ctx) })
 	marketDone := make(chan struct{})
 	go func() {
 		defer close(marketDone)

@@ -31,6 +31,7 @@ type hostPluginSettings struct {
 	entries    []catalog.Entry
 	assets     *assets.Cache
 	assetsOnce sync.Once
+	safe       *safeStart
 }
 
 func (m *hostPluginSettings) marketEntries(ctx context.Context) ([]catalog.Entry, error) {
@@ -89,7 +90,7 @@ func (m *hostPluginSettings) resolvePlugins(ctx context.Context, settings plugin
 		} else {
 			return resolved, errors.New("selected_plugin_release_unavailable")
 		}
-		resolved.Instances = append(resolved.Instances, plugin.InstanceConfig{ID: selection.CatalogID, Package: name, Enabled: selection.Enabled})
+		resolved.Instances = append(resolved.Instances, plugin.InstanceConfig{ID: selection.CatalogID, Package: name, Enabled: selection.Enabled && !m.safe.resting()})
 	}
 
 	sort.Slice(resolved.Instances, func(i, j int) bool { return resolved.Instances[i].ID < resolved.Instances[j].ID })
@@ -140,6 +141,7 @@ func (m *hostPluginSettings) pluginView(ctx context.Context, settings plugin.Set
 	if marketErr != nil {
 		view.CatalogError = pluginCatalogUnavailable
 	}
+	view.Resting = m.safe.resting()
 	return view
 }
 
@@ -163,6 +165,16 @@ func (m *hostPluginSettings) savePlugins(w http.ResponseWriter, r *http.Request,
 }
 
 func (m *hostPluginSettings) pluginsHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost && r.URL.Path == plugin.SettingsPath+"/resume" {
+		if m.safe != nil {
+			if err := m.safe.end(context.WithoutCancel(r.Context())); err != nil {
+				m.pluginReply(w, r, err)
+				return
+			}
+		}
+		m.pluginReply(w, r, nil)
+		return
+	}
 	releases, marketErr := m.marketEntries(r.Context())
 	// Installing and updating need the catalog. Installed plugins are managed
 	// from local state, and the view reports the missing catalog itself, even
