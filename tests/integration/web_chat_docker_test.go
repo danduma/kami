@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -34,7 +36,11 @@ func TestDockerWebChatPreview(t *testing.T) {
 			return
 		}
 		var request struct{ Tools []struct{ Name string } }
-		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		body, err := io.ReadAll(r.Body)
+		if err == nil {
+			err = json.Unmarshal(body, &request)
+		}
+		if err != nil {
 			t.Error(err)
 			http.Error(w, "invalid request", 400)
 			return
@@ -43,8 +49,12 @@ func TestDockerWebChatPreview(t *testing.T) {
 		for _, tool := range request.Tools {
 			tools[tool.Name] = true
 		}
+		// Those that are needed rarely are only listed in the system prompt.
+		for _, name := range []string{"generateimage", "readimage", "present"} {
+			tools[name] = tools[name] || strings.Contains(string(body), `\n- `+name+`: `)
+		}
 		if tools["generateimage"] || !tools["readimage"] || !tools["present"] {
-			t.Error("Host must retain image reading and delivery without registering native generation")
+			t.Errorf("the Host must offer image reading and delivery, and no image generation of its own: %v", slices.Sorted(maps.Keys(tools)))
 		}
 		call := modelCalls.Add(1)
 		if call == 1 {
