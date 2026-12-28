@@ -1,3 +1,5 @@
+import { reviewText } from '../agents/review'
+import { useChief } from '../bots/chief'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useLocale } from '../locale'
 import { Check, ChevronDown, Shield, ShieldAlert } from 'lucide-react'
@@ -70,8 +72,8 @@ export function PermissionPicker({ userId, sessionId, streamState, disabled, onS
   </div>
 }
 
-export function ApprovalPanel({ item, userId, sessionId }: { item: PendingQuestion; userId: string; sessionId: string }) {
-  const { t } = useLocale()
+export function ApprovalPanel({ item, userId, sessionId, bare }: { item: PendingQuestion; userId: string; sessionId: string; /** The question stands above it already. */ bare?: boolean }) {
+  const { t, language } = useLocale(), { called } = useChief()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const info = item.approval
@@ -84,10 +86,10 @@ export function ApprovalPanel({ item, userId, sessionId }: { item: PendingQuesti
     catch { setError('The decision could not be sent. Try again.'); setBusy(false) }
   }
 
-  return <section className="question-panel permission-approval" data-request={item.callId} tabIndex={-1} role="dialog" aria-label={t('Tool approval')}>
-    <header><span className="permission-icon"><ShieldAlert size={18} /></span>
-      <div><strong>{t('Approval required')}</strong><small>{info.tool}{info.target && ' · ' + t(permissionLabel(info.target) ?? 'Permissions')}</small></div>
-    </header>
+  return <section className="question-panel permission-approval" data-request={item.callId} tabIndex={-1} role={bare ? undefined : 'dialog'} aria-label={t('Tool approval')}>
+    {!bare && <header><span className="permission-icon"><ShieldAlert size={18} /></span>
+      <div><strong>{reviewText(language, 'may', called)}</strong>{info.target && <small>{t(permissionLabel(info.target) ?? 'Permissions')}</small>}</div>
+    </header>}
     <p>{info.reason}</p>
     {info.detail && <pre>{info.detail}</pre>}
     <small className="permission-note">{t('Allow once applies to this operation only.')}</small>

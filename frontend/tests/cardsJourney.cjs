@@ -90,9 +90,9 @@ async function main() {
   }
   try {
     await fs.writeFile(path.join(work, 'index.html'), '<html><head><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22/%3E"></head><body><div id="root"></div><script type="module" src="/entry.tsx"></script></body></html>')
-    await fs.writeFile(path.join(work, 'entry.tsx'), `import React, { useState } from 'react';import { createRoot } from 'react-dom/client';import { LocaleProvider } from '${src}/locale.tsx';import { Chat } from '${src}/chat/Chat.tsx';import { TranscriptCache } from '${src}/chat/transcriptCache.ts';import { HostConnection } from '${src}/chat/hostConnection.ts';import { readHostStream } from '${src}/api/controller.ts';import { BrowserEvents } from '${src}/browser/store.ts';import '${src}/styles/app.css';
-const cache = new TranscriptCache();new HostConnection(cache, (cursors, signal, opened, receive, traffic) => readHostStream('qa', cursors, signal, opened, receive, traffic)).start();const events = new BrowserEvents(async () => ({}));const none = () => {};
-function Journey(){const [away,setAway]=useState(false);return <LocaleProvider><div className="app">{away&&<button onClick={()=>setAway(false)}>Back to chat</button>}<Chat hidden={away} onConnections={()=>setAway(true)} outgoingTaken={none} browserEvents={events} userId="qa" cache={cache} id="${chat}" drawerOpen={false} filesOverlay={false} settingsVersion={0} onOpenApp={none} onSettings={none} onPlugins={none} isMain={false} onOpenMenu={none} onAccepted={none} onUnavailable={none} onTitleRefresh={none}/></div></LocaleProvider>}
+    await fs.writeFile(path.join(work, 'entry.tsx'), `import React, { useState } from 'react';import { createRoot } from 'react-dom/client';import { LocaleProvider } from '${src}/locale.tsx';import { Chat } from '${src}/chat/Chat.tsx';import { TranscriptCache } from '${src}/chat/transcriptCache.ts';import { HostConnection } from '${src}/chat/hostConnection.ts';import { readHostStream } from '${src}/api/controller.ts';import { BrowserEvents } from '${src}/browser/store.ts';import { WaitingList } from '${src}/agents/waiting.ts';import { ReviewDialog } from '${src}/agents/ReviewPanel.tsx';import { readWaiting } from '${src}/api/controller.ts';import '${src}/styles/app.css';
+const cache = new TranscriptCache();new HostConnection(cache, (cursors, signal, opened, receive, traffic) => readHostStream('qa', cursors, signal, opened, receive, traffic)).start();const events = new BrowserEvents(async () => ({}));const none = () => {};const waiting = new WaitingList(() => readWaiting('qa'));waiting.follow(cache);
+function Journey(){const [away,setAway]=useState(false),[review,setReview]=useState('');return <LocaleProvider>{review&&<ReviewDialog list={waiting} id={review} userId="qa" chatTitle={()=>'Work'} onChat={none} close={()=>setReview('')}/>}<div className="app">{away&&<button onClick={()=>setAway(false)}>Back to chat</button>}<Chat waitingList={waiting} onReview={item=>setReview(item.key)} hidden={away} onConnections={()=>setAway(true)} outgoingTaken={none} browserEvents={events} userId="qa" cache={cache} id="${chat}" drawerOpen={false} filesOverlay={false} settingsVersion={0} onOpenApp={none} onSettings={none} onPlugins={none} isMain={false} onOpenMenu={none} onAccepted={none} onUnavailable={none} onTitleRefresh={none}/></div></LocaleProvider>}
 createRoot(document.getElementById('root')).render(<Journey/>);`)
     const modules = await fs.realpath(path.join(root, 'frontend/node_modules'))
     const { build } = await import(pathToFileURL(path.join(modules, 'vite/dist/node/index.js')))
@@ -245,7 +245,7 @@ createRoot(document.getElementById('root')).render(<Journey/>);`)
     assert.equal(await page.evaluate(() => { const list = document.querySelector('.transcript-scroll'); return list.scrollWidth > list.clientWidth }), false)
 
     // Send approves the text on the screen; a version that changed meanwhile is not sent.
-    const mail = card('Ready to send')
+    const mail = card('Send this message?')
     await mail.getByText('See you at 9.').waitFor()
     assert.equal(await mail.getByRole('textbox').count(), 0)
     await button(mail, 'Edit').click()
@@ -269,9 +269,13 @@ createRoot(document.getElementById('root')).render(<Journey/>);`)
     const held = { id: 'change-1', hash: 'v1', chat, kind: 'channel.post', state: 'waiting', title: 'Post to Work', detail: 'channel: Work\ntext: Hello <everyone>', reason: 'Share the update' }
     approvals = [held, { ...held, id: 'elsewhere', chat: 'another-chat', title: 'Another chat only' }]
     tell('approval.changed', held)
-    const approval = card('Approval required').filter({ hasText: 'Post to Work' })
+    const approval = card('Post to Work')
     await approval.getByText(held.detail, { exact: true }).waitFor()
-    assert.equal(await page.getByText('Another chat only', { exact: true }).count(), 0)
+    // The request of another chat has no card here. The line above the message box names it, and opens it over this chat.
+    const line = page.locator('.review-line')
+    await line.getByText('Another chat only').waitFor(); assert.equal(await card('Another chat only').count(), 0)
+    await line.click(); const over = page.getByRole('dialog', { name: 'Another chat only' })
+    await button(over, 'Allow once').waitFor(); await page.keyboard.press('Escape'); await over.waitFor({ state: 'detached' })
     const beforeAnswer = calls.filter(call => call.path === '/v1/approvals/change-1').length
     assert.equal(beforeAnswer, 0, 'rendering never answers a request')
     // Reload reads the saved waiting list, without a live event or active turn.

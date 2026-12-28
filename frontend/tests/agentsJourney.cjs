@@ -258,6 +258,9 @@ async function run(browser, port, host, width, shots) {
     await button('Waiting for you: 1').click()
     await fits('the bell'); await shot('bell')
     await page.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: /Which day do you leave/ }).click()
+    // It opens over this chat, and leads to the one that it comes from.
+    const asked = page.getByRole('dialog', { name: 'Answer needed' }); await asked.getByText('Friday').waitFor(); await fits('the question over the chat'); await shot('review-question')
+    await button('Open chat', asked).click()
     await plan.getByText('Waiting for an answer').waitFor()
     const question = page.locator('[data-request="ask-1"]')
     await settled(() => question.evaluate(item => item.contains(document.activeElement)), 'focus on the question')
@@ -278,15 +281,20 @@ async function run(browser, port, host, width, shots) {
     // Still in place: the later messages come after the cards.
     assert.ok(await page.evaluate(() => { const card = document.querySelector('.agent-task'), text = [...document.querySelectorAll('.message')].find(item => item.textContent.includes('I told the researcher.')); return Boolean(card.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING) }))
 
-    // The bell also finds a request to allow, which its card loads on its own.
+    // A request of another chat is named above the message box, and is answered over this chat.
     await page.goto(`http://127.0.0.1:${port}/chat/${other}`); await page.getByText('The roses are fine.').waitFor()
-    host.hold(); await button('Waiting for you: 1').click(); await button(/Run a command/).click()
+    host.hold(); const line = page.locator('.review-line'); await line.getByText('Run a command').waitFor(); await shot('review-line'); await line.click()
+    const review = page.getByRole('dialog', { name: 'Run a command' }); await review.getByText('npm publish --dry-run').waitFor(); await fits('the request over the chat'); await shot('review')
+    await page.keyboard.press('Escape'); await review.waitFor({ state: 'detached' })
+    // The bell opens the same, which also leads to the card in the chat.
+    await button('Waiting for you: 1').click(); await button(/Run a command/).last().click(); await button('Open chat', review).click()
     const request = page.locator('[data-request="change-1"]')
     await request.getByText('npm publish --dry-run').waitFor()
     await settled(() => request.evaluate(item => item === document.activeElement), 'focus on the request')
     await page.waitForTimeout(300) // Cards above it have loaded by now.
     assert.ok(await request.evaluate(item => { const box = item.getBoundingClientRect(), panel = item.closest('.transcript-scroll').getBoundingClientRect(); return box.top >= panel.top && box.bottom <= panel.bottom + 1 }), 'the request is in view')
     assert.ok(await request.getByRole('button', { name: 'Don’t allow' }).isVisible())
+    assert.equal(await line.count(), 0, 'a card in sight needs no line')
     await shot('approval'); await button('Allow once', request).click(); await request.waitFor({ state: 'detached' })
 
     // A command that asks for permission comes as a question of the Host, and is an approval for the owner.
@@ -312,7 +320,7 @@ async function run(browser, port, host, width, shots) {
     host.wait(); await bell.getByText('Nothing is waiting for you.').waitFor(); await page.keyboard.press('Escape'); await quiet()
 
     // An account that is in use is removed only after a second question.
-    await page.goto(`http://127.0.0.1:${port}/settings/agents`); await page.getByText('Plus · Ready · Tasks running: 2').waitFor()
+    await page.goto(`http://127.0.0.1:${port}/settings/agents`); await page.getByText('Plus · Ready · Active tasks: 2').waitFor()
     await button('Details of Codex').click(); await button('Remove').click(); await button('Remove').click()
     await page.getByText('Tasks are working on this account. Removing it stops them.').waitFor()
     await button('Stop them and remove').waitFor(); await button('Cancel').click()

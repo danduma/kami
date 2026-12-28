@@ -45,6 +45,7 @@ import { AgentsManager } from './agents/AgentsManager'
 import { AgentsContext } from './agents/useAgents'
 import { WaitingMenu, WorkingButton } from './agents/HeaderMenus'
 import { WaitingList, type WaitingItem } from './agents/waiting'
+import { ReviewDialog } from './agents/ReviewPanel'
 import { agentsAPI } from './api/agents'
 import { routesAPI } from './api/routes'
 import { memoryApi } from './memory/memory'
@@ -179,6 +180,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
   const [activity] = useState(() => new ActivityManager(activityApi(appRequest)))
   const [permissions] = useState(() => new PermissionsManager(permissionsApi(appRequest)))
   const [kamiOpen, setKamiOpen] = useState(false), openKami = useCallback(() => setKamiOpen(true), []), closeKami = useCallback(() => setKamiOpen(false), [])
+  const [review, setReview] = useState(''), closeReview = useCallback(() => setReview(''), [])
   const proactive = useCallback(() => getProactiveSettings(userId), [userId])
   const chatsUnread = useSyncExternalStore(topics.subscribe, topics.chatsUnread), appsUnread = useSyncExternalStore(topics.subscribe, topics.appsUnread)
   const board = useMemo(() => boardClient(userId), [userId])
@@ -404,8 +406,9 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
 
   const openTab = (tab: SettingsTab) => settings ? selectSettings(tab) : openSettings(tab)
   function showRequest(chat: string, id?: string, seq?: number) { setReveal(id ? { chat, id, seq } : undefined); if (chat !== talking && (workspaceOpen || selected !== chat)) choose(chat) }
-  function openWaiting({ chat, request, signIn }: WaitingItem) {
-    if (!signIn) { showRequest(chat, request); return }
+  function openWaiting({ key, chat, request, question, signIn }: WaitingItem) {
+    // A question of the chat in view has its place above the message box.
+    if (!signIn) { if (question && chat === (talking ?? (workspaceOpen ? undefined : selected))) showRequest(chat, request); else setReview(key); return }
     if (signIn.kind === 'agent') setAgentAccount({ id: signIn.id })
     openTab(signIn.kind === 'agent' ? 'agents' : signIn.kind === 'connection' || signIn.kind === 'server' ? 'connections' : 'models')
   }
@@ -674,7 +677,8 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
       {meeting && <Introduction starters={meeting === 'first'} close={(prompt, app) => { setMeeting(undefined); if (prompt) app ? void askForApp(prompt) : ask(prompt) }} />}
       {kamiOpen && hostReady && <Page name="kami"><KamiSheet activity={activity} permissions={permissions} memory={memory} cache={transcriptCache} browser={browserEvents} proactive={proactive} chatTitle={chatTitle} close={closeKami}
         onOpen={showRequest} onPlans={() => showTasks()} onLook={() => openTab('companion')} onPersonality={() => openTab('personality')} onMemory={() => showMemory()} /></Page>}
-      {hostReady && <Chat onKami={openKami} reveal={reveal} revealTaken={revealTaken} onNewcomer={greet} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} browserEvents={browserEvents} onOpenApp={showApps} onGoals={topic => showBoard('goals', topic)} onTasks={showTasks} onNote={showMemory} onShow={showRequest} onClosePanel={talking ? () => { setAppTalk(undefined); requestAnimationFrame(() => document.querySelector<HTMLElement>('.app-actions > summary')?.focus()) } : undefined} hidden={workspaceOpen && !talking} userId={userId} cache={transcriptCache} settingsVersion={settingsVersion} onSettings={showSettings} onConnections={() => openSettings('connections')} onMail={() => openSettings('connections', true)} onApp={prompt => void askForApp(prompt)} isMain={(talking ?? selected) === mainSessionId} drawerOpen={drawerOpen && small} filesOverlay={filesOverlay} headerActions={headerActions} key={talking ?? selected ?? 'welcome'} id={talking ?? selected}
+      {review && <ReviewDialog key={review} list={waiting} id={review} userId={userId} chatTitle={chatTitle} onChat={item => showRequest(item.chat, item.request)} close={closeReview} />}
+      {hostReady && <Chat onKami={openKami} waitingList={waiting} onReview={openWaiting} reveal={reveal} revealTaken={revealTaken} onNewcomer={greet} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} browserEvents={browserEvents} onOpenApp={showApps} onGoals={topic => showBoard('goals', topic)} onTasks={showTasks} onNote={showMemory} onShow={showRequest} onClosePanel={talking ? () => { setAppTalk(undefined); requestAnimationFrame(() => document.querySelector<HTMLElement>('.app-actions > summary')?.focus()) } : undefined} hidden={workspaceOpen && !talking} userId={userId} cache={transcriptCache} settingsVersion={settingsVersion} onSettings={showSettings} onConnections={() => openSettings('connections')} onMail={() => openSettings('connections', true)} onApp={prompt => void askForApp(prompt)} isMain={(talking ?? selected) === mainSessionId} drawerOpen={drawerOpen && small} filesOverlay={filesOverlay} headerActions={headerActions} key={talking ?? selected ?? 'welcome'} id={talking ?? selected}
         onOpenMenu={toggleChats} onAccepted={(id, text) => { markTitle(id, text); if (appId && id === talking) appCache.expectChange(appId) }} onUnavailable={unavailable} onTitleRefresh={topics.refresh} />}
       {hostReady && <DocumentHost userId={userId} ask={text => ask(text)} />}
       {hostReady && <HostFiles userId={userId} open={filesOpen} overlay={filesOverlay} onClose={closeFiles} />}

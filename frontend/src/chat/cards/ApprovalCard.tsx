@@ -3,7 +3,8 @@ import { ShieldAlert } from 'lucide-react'
 import { answerApproval, readWaiting } from '../../api/controller'
 import { useLocale } from '../../locale'
 import type { TranscriptCache } from '../transcriptCache'
-import { ChatApprovals, confirmsRule, visibleApprovals, type SavedApproval } from './approval'
+import { reviewText } from '../../agents/review'
+import { ChatApprovals, confirmsRule, foldedDetail, visibleApprovals, type SavedApproval } from './approval'
 import { Arrivals } from '../Grow'
 import { CardFrame } from './CardView'
 
@@ -20,24 +21,35 @@ export function WaitingApprovalCards({ chat, userId, cache, drafts, onChange }: 
 }
 
 function ApprovalCard({ request, userId, refresh }: { request: SavedApproval; userId: string; refresh: () => Promise<void> }) {
-  const { t } = useLocale()
+  const { t, language } = useLocale(), rule = confirmsRule(request)
+  return <div className="message" data-request={request.id} tabIndex={-1}><CardFrame icon={<ShieldAlert size={17} />} title={rule ? t('Who may do what') : request.title} note={request.scheduled && reviewText(language, 'task', request.scheduled)}>
+    {rule && <strong>{request.title}</strong>}
+    <ApprovalBody request={request} userId={userId} refresh={refresh} />
+  </CardFrame></div>
+}
+
+/** What will be done, and the buttons. The title above it asks the question. */
+export function ApprovalBody({ request, userId, refresh }: { request: SavedApproval; userId: string; refresh: () => Promise<void> }) {
+  const { t, language } = useLocale()
   const held = useRef(false), rule = confirmsRule(request)
-  const [busy, setBusy] = useState(false), [error, setError] = useState('')
-  async function decide(allow: boolean) {
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [whole, setWhole] = useState(false)
+  const detail = request.detail ?? '', shown = whole || rule ? detail : foldedDetail(detail)
+  async function decide(allow: boolean, always?: boolean) {
     if (held.current) return
     held.current = true; setBusy(true); setError('')
-    try { await answerApproval(userId, request, allow); await refresh() }
+    try { await answerApproval(userId, request, allow, always); await refresh() }
     catch { setError('The decision could not be sent. Try again.'); await refresh(); held.current = false; setBusy(false) }
   }
-  return <div className="message" data-request={request.id} tabIndex={-1}><CardFrame icon={<ShieldAlert size={17} />} title={t(rule ? 'Who may do what' : 'Approval required')} note={request.connection}>
-    <strong>{request.title}</strong>
+  return <>
     {request.reason && <p>{request.reason}</p>}
-    {request.detail && (rule ? <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{request.detail}</p> : <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{request.detail}</pre>)}
-    <small>{t(rule ? 'To change it, tell Kami in this chat.' : 'Allow once applies to this operation only.')}</small>
+    {shown && (rule ? <p className="approval-words">{shown}</p> : <pre className="approval-words approval-detail">{shown}</pre>)}
+    {shown !== detail && <button type="button" className="text-button approval-more" onClick={() => setWhole(true)}>{t('Show everything')}</button>}
+    <small>{rule ? t('To change it, tell Kami in this chat.') : request.always ? reviewText(language, 'covers', request.always) : t('Allow once applies to this operation only.')}</small>
     {error && <div role="alert" className="feedback">{t(error)}</div>}
-    <div className="chat-card-actions">
-      <button type="button" className="model-secondary" disabled={busy} onClick={() => void decide(false)}>{t('Don’t allow')}</button>
+    <div className="chat-card-actions approval-actions">
       <button type="button" className="primary-button" disabled={busy} onClick={() => void decide(true)}>{t(rule ? 'Confirm' : 'Allow once')}</button>
+      {request.always && <button type="button" className="model-secondary" disabled={busy} onClick={() => void decide(true, true)}>{reviewText(language, 'always')}</button>}
+      <button type="button" className="model-secondary" disabled={busy} onClick={() => void decide(false)}>{t('Don’t allow')}</button>
     </div>
-  </CardFrame></div>
+  </>
 }

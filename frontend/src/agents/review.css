@@ -1,0 +1,32 @@
+/* It lies half under the message box, as if it grew out of it. */
+.review-line { display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: -22px; padding: 9px 18px 31px; border: 1px solid var(--line); border-radius: 22px 22px 0 0; background: var(--surface-2); color: var(--muted); font-size: 13px; text-align: left; animation: review-in 220ms var(--ease); }
+.review-line > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-line strong { color: var(--ink); font-weight: 600; }
+.review-line small { padding: 1px 7px; border-radius: 9px; background: var(--accent-soft); font-size: 11px; }
+.review-line:hover strong { text-decoration: underline; }
+.review-line + .composer { position: relative; }
+@keyframes review-in { from { opacity: 0; translate: 0 8px; } }
+.review-dialog { width: min(500px,calc(100vw - 32px)); max-width: none; max-height: min(86dvh,760px); margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--canvas); color: var(--ink); box-shadow: var(--popover-shadow); overflow: hidden; animation: review-in 220ms var(--ease); }
+.review-inside { display: flex; flex-direction: column; gap: 12px; max-height: inherit; padding: 20px; overflow: auto; font-size: 14px; line-height: 1.55; }
+.review-inside > header { display: flex; align-items: flex-start; gap: 12px; }
+.review-inside h2 { flex: 1; min-width: 0; margin: 0; font-size: 18px; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; }
+.review-inside > header .icon-button { margin: -4px -6px 0 0; }
+.review-inside p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-inside > small { color: var(--muted); font-size: 12px; }
+.review-from { display: flex; flex-wrap: wrap; gap: 3px 10px; color: var(--muted); font-size: 13px; }
+.review-from .text-button { padding: 0; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.review-inside .question-panel { padding: 0; border: 0; background: none; box-shadow: none; }
+/* The buttons stay in sight below a long request. */
+.review-inside > .chat-card-actions { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 12px 20px 20px; border-top: 1px solid var(--line); background: var(--canvas); }
+.chat-card-actions.approval-actions { display: grid; grid-template-columns: minmax(0,1fr); justify-content: stretch; }
+.approval-actions button { width: 100%; min-height: 42px; justify-content: center; }
+.approval-words { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.approval-detail { padding: 11px 13px; border-radius: 11px; background: var(--surface-2); font: inherit; font-size: 13px; }
+.approval-more { justify-self: start; align-self: flex-start; padding: 0; }
+@media (max-width: 760px) {
+  .review-dialog { width: 100vw; margin: auto 0 0; border-width: 1px 0 0; border-radius: 24px 24px 0 0; }
+  .review-inside { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .review-inside > .chat-card-actions { bottom: calc(-20px - env(safe-area-inset-bottom)); margin-bottom: calc(-20px - env(safe-area-inset-bottom)); padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .approval-actions button { min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .review-line, .review-dialog { animation: none; } }

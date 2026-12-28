@@ -1,14 +1,30 @@
 import type { TranscriptCache } from '../transcriptCache.ts'
+import type { SavedDraft } from './draft.ts'
+import type { SavedPost } from './post.ts'
 
 /** Only the signed-in Host waiting endpoint supplies these; tool cards never do. */
 export type SavedApproval = {
   id: string; hash: string; chat: string; kind: string; state: string
   title: string; detail?: string; reason?: string; connection?: string
+  /** A message or a post, which the owner can also change before it goes out. */
+  draft?: SavedDraft; post?: SavedPost
+  /** The scheduled task that the work is for. */
+  scheduled?: string
+  /** What the owner can allow for every run of that task, in the words of its plugin. The Host leaves it out where it must ask each time. */
+  always?: string
 }
 export type WaitingApprovals = { approvals: SavedApproval[] }
 
-export function approvalAnswer(request: SavedApproval, allow: boolean) {
-  return { path: '/v1/approvals/' + encodeURIComponent(request.id), body: { allow, hash: request.hash } }
+export function approvalAnswer(request: SavedApproval, allow: boolean, always = false) {
+  return { path: '/v1/approvals/' + encodeURIComponent(request.id), body: { allow, hash: request.hash, ...(always && { always }) } }
+}
+
+/** Long details are folded, so that the buttons stay near the question. */
+export function foldedDetail(detail: string, lines = 12, length = 700) {
+  const start = detail.split('\n').slice(0, lines).join('\n')
+  const short = start.length > length ? start.slice(0, length).trimEnd() : start
+  // A few more lines are shown at once.
+  return detail.length - short.length > 80 ? short + '…' : detail
 }
 
 /** Asks whether a rule for another person holds from now on, not whether to do something once. */

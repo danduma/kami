@@ -19,6 +19,9 @@ import { brisk, Glide } from './glide'
 import { Arrivals, MotionContext } from './Grow'
 import { ApprovalPanel, PermissionPicker } from './PermissionControls'
 import { QuestionPanel } from './QuestionPanel'
+import { ReviewLine } from '../agents/ReviewPanel'
+import type { ReviewItem } from '../agents/review'
+import type { WaitingList } from '../agents/waiting'
 import { WaitingApprovalCards } from './cards/ApprovalCard'
 import { DraftCard } from './cards/DraftCard'
 import { PostCard } from './cards/PostCard'
@@ -91,6 +94,8 @@ type ChatProps = {
   /** A request, task or message of this chat to bring into view. With `seq` it is a message that can be on an older page. */
   /** What Kami did and may do. */
   onKami: () => void
+  /** Everything that waits for the owner, and a way to open one of it here. */
+  waitingList?: WaitingList; onReview?: (item: ReviewItem) => void
   reveal?: Reveal
   revealTaken?: () => void
   outgoing?: Outgoing
@@ -125,7 +130,7 @@ type ChatProps = {
   headerActions?: ReactNode
 }
 
-export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, filesOverlay, settingsVersion, onSettings, onConnections, onMail, onApp, isMain, onKami, onNewcomer, onOpenMenu, onAccepted, onUnavailable, onTitleRefresh, headerActions, onOpenApp, onGoals, onTasks, onNote, outgoing, outgoingTaken, reveal, revealTaken, onClosePanel, onShow }: ChatProps) {
+export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, filesOverlay, settingsVersion, onSettings, onConnections, onMail, onApp, isMain, onKami, waitingList, onReview, onNewcomer, onOpenMenu, onAccepted, onUnavailable, onTitleRefresh, headerActions, onOpenApp, onGoals, onTasks, onNote, outgoing, outgoingTaken, reveal, revealTaken, onClosePanel, onShow }: ChatProps) {
   const { t, language } = useLocale()
   const openApp = useStable(onOpenApp)
   const pinned = usePinnedApps(id ?? '', isMain)
@@ -603,6 +608,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
                 : <QuestionPanel key={item.callId} item={item} userId={userId} sessionId={id} />)}
             </div> }] : []} /></MotionContext.Provider>}
             {id && <RouteQuestions chat={id} />}
+            {id && waitingList && onReview && <ReviewLine list={waitingList} chat={id} panel={scroll} onOpen={onReview} />}
             <Composer handle={composerText} input={composer} draftKey={draftKey} submitting={submitting} blocked={modelSaving || permissionSaving || loading || Boolean(historyError)}
               generating={activeTurn !== null} stopping={stopping} deliver={sendDraft} stop={stopReply} onProblem={setFailure} onResize={followEnd} />
           </div>

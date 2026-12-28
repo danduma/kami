@@ -5,6 +5,7 @@ import { AppWidget } from '../../apps/AppWidget'
 import { WidgetContext } from '../../apps/widgetHost'
 import { Logo } from '../../brands/Logo'
 import { useLocale } from '../../locale'
+import { reviewText } from '../../agents/review'
 import { CardFrame } from './CardView'
 import { canPost, chosen, postLabel, postPicture, type PostCalls, type PostForm, type PostTarget, type SavedPost } from './post'
 import { useFinishedPost, usePost } from './usePost'
@@ -14,14 +15,19 @@ type Post = ReturnType<typeof usePost>
 /** A post for social networks. It waits here until the owner presses Post, who can first write in it.
  *  Afterwards it shows what became of it on each network, until nothing is left to do. */
 export function PostCard({ post: sent, userId, calls }: { post: SavedPost; userId: string; calls: PostCalls }) {
-  const { t } = useLocale()
-  const state = usePost(sent, calls), { post, form, busy, error, drawing, previews } = state
+  const { t, language } = useLocale(), state = usePost(sent, calls), { post } = state
+  const title = post.state === 'waiting' ? reviewText(language, 'post') : t(post.state === 'posting' ? 'Posting…' : 'Not posted everywhere')
+  return <div className="message" data-request={post.id} tabIndex={-1}><CardFrame icon={<Share2 size={17} />} title={title}><PostBody state={state} userId={userId} /></CardFrame></div>
+}
+export function PostReview({ post, userId, calls }: { post: SavedPost; userId: string; calls: PostCalls }) { return <PostBody state={usePost(post, calls)} userId={userId} /> }
+
+function PostBody({ state, userId }: { state: Post; userId: string }) {
+  const { t } = useLocale(), { post, form, busy, error, drawing, previews } = state
   // The previews are taller than the text they replace; a chat at its end stays there.
   const grown = useContext(WidgetContext)?.grown
   useLayoutEffect(() => { grown?.() }, [grown, previews])
   const waiting = post.state === 'waiting'
-  const title = waiting ? 'Ready to post' : post.state === 'posting' ? 'Posting…' : 'Not posted everywhere'
-  return <div className="message" data-request={post.id} tabIndex={-1}><CardFrame icon={<Share2 size={17} />} title={t(title)}>
+  return <>
     {post.reason && <p className="chat-card-reason">{post.reason}</p>}
     {drawing.app && <div className={previews ? 'post-previews' : 'post-previews post-previews-waiting'} aria-hidden={!previews}>
       <AppWidget app={drawing.app} place={'post/' + post.id} input={drawing.input} flush onSaving={drawing.onSaving} onProblem={drawing.onProblem} /></div>}
@@ -41,7 +47,7 @@ export function PostCard({ post: sent, userId, calls }: { post: SavedPost; userI
           {!previews && <button type="button" className="model-secondary" disabled={busy} onClick={state.edit}><Pencil size={14} aria-hidden="true" /> {t('Edit')}</button>}</>}
       <button type="button" className="primary-button" disabled={busy || !form && !canPost(post)} onClick={state.send}>{form ? t('Post') : postLabel(post, t)}</button>
     </div>}
-  </CardFrame></div>
+  </>
 }
 
 function Problem({ target }: { target: PostTarget }) {

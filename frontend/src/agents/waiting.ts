@@ -6,17 +6,17 @@ export type WaitingQuestion = PendingQuestion & { sessionId: string }
 /** `server` is a tool server of a plugin, and `model` a sign-in of the model settings. */
 export type WaitingSignIn = { kind: 'connection' | 'server' | 'agent' | 'model'; id: string; name: string; service?: string; account?: string; error?: string }
 export type WaitingPage = WaitingApprovals & { questions?: WaitingQuestion[]; signIns?: WaitingSignIn[] }
-/** `request` finds the card or question in its chat. */
+/** `request` finds the card or question in its chat. One of `approval` and `question` has all of it. */
 export type WaitingItem = { key: string; title: string } & (
-  | { kind: 'approval' | 'question'; chat: string; request: string; signIn?: undefined }
-  | { kind: 'sign-in'; chat?: undefined; request?: undefined; signIn: WaitingSignIn })
+  | { kind: 'approval' | 'question'; chat: string; request: string; approval?: SavedApproval; question?: WaitingQuestion; signIn?: undefined }
+  | { kind: 'sign-in'; chat?: undefined; request?: undefined; approval?: undefined; question?: undefined; signIn: WaitingSignIn })
 
 function itemsOf(page: WaitingPage): WaitingItem[] {
   return [
-    ...(page.approvals ?? []).filter((request: SavedApproval) => request.state === 'waiting').map(({ id, chat, title }) => ({ key: 'approval/' + id, kind: 'approval' as const, chat, request: id, title })),
-    ...(page.questions ?? []).map(({ sessionId, callId, questions, approval }) => ({
-      key: 'question/' + sessionId + '/' + callId, kind: approval ? 'approval' as const : 'question' as const, chat: sessionId, request: callId,
-      title: approval ? approval.reason || approval.tool : questions[0]?.question ?? '',
+    ...(page.approvals ?? []).filter((request: SavedApproval) => request.state === 'waiting').map(approval => ({ key: 'approval/' + approval.id, kind: 'approval' as const, chat: approval.chat, request: approval.id, title: approval.title, approval })),
+    ...(page.questions ?? []).map(question => ({
+      key: 'question/' + question.sessionId + '/' + question.callId, kind: question.approval ? 'approval' as const : 'question' as const, chat: question.sessionId, request: question.callId, question,
+      title: question.approval ? question.approval.reason || question.approval.tool : question.questions[0]?.question ?? '',
     })),
     ...(page.signIns ?? []).map(signIn => ({ key: 'sign-in/' + signIn.kind + '/' + signIn.id, kind: 'sign-in' as const, signIn, title: signIn.name })),
   ]

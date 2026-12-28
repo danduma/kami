@@ -3,6 +3,7 @@ import { MailCheck, Paperclip, Pencil } from 'lucide-react'
 import { answerDraft, saveDraft } from '../../api/controller'
 import { useLocale } from '../../locale'
 import { canSend, draftFields, draftProblem, draftText, editableFields, editedDraft, hasEdits, keepDraft, type DraftText, type SavedDraft } from './draft'
+import { reviewText } from '../../agents/review'
 import { CardFrame } from './CardView'
 
 const labels = { to: 'To', cc: 'Cc', bcc: 'Bcc', subject: 'Subject', body: 'Message' } as const
@@ -10,6 +11,16 @@ const labels = { to: 'To', cc: 'Cc', bcc: 'Bcc', subject: 'Subject', body: 'Mess
 /** A message the Host holds until the owner sends it. What the card shows is what goes out.
  *  The owner can edit it here, save it for later, or send it at once. */
 export function DraftCard({ draft, userId }: { draft: SavedDraft; userId: string }) {
+  const { language } = useLocale()
+  return <div className="message" data-request={draft.id} tabIndex={-1}><CardFrame icon={<MailCheck size={17} />} title={reviewText(language, 'send')} note={<DraftNote draft={draft} />}><DraftBody draft={draft} userId={userId} /></CardFrame></div>
+}
+export function DraftNote({ draft }: { draft: SavedDraft }) {
+  const { t } = useLocale()
+  return draft.account && t('From {account}', { account: draft.account })
+}
+
+/** The message, which the owner can edit here, and the buttons. */
+export function DraftBody({ draft, userId }: { draft: SavedDraft; userId: string }) {
   const { t } = useLocale()
   const [text, setText] = useState(() => editedDraft(draft)), [editing, setEditing] = useState(() => hasEdits(draft))
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
@@ -31,7 +42,7 @@ export function DraftCard({ draft, userId }: { draft: SavedDraft; userId: string
     catch (cause) { setError(draftProblem(cause)) }
     setBusy(false)
   }
-  return <div className="message" data-request={draft.id} tabIndex={-1}><CardFrame icon={<MailCheck size={17} />} title={t('Ready to send')} note={draft.account && t('From {account}', { account: draft.account })}>
+  return <>
     {draft.reason && <p className="chat-card-reason">{draft.reason}</p>}
     {editing ? <div className="draft-fields">
       {editableFields(draft).map(field => <label key={field}>{t(labels[field])}{field === 'body'
@@ -52,5 +63,5 @@ export function DraftCard({ draft, userId }: { draft: SavedDraft; userId: string
           <button type="button" className="model-secondary" disabled={busy} onClick={() => edit(true)}><Pencil size={14} aria-hidden="true" /> {t('Edit')}</button></>}
       <button type="button" className="primary-button" disabled={busy || !canSend(draft, text)} onClick={() => void run(() => answerDraft(userId, draft, text))}>{t('Send')}</button>
     </div>
-  </CardFrame></div>
+  </>
 }

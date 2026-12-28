@@ -113,7 +113,7 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><AppCacheCont
     }
     await go()
 
-    const ready = card('Ready to post')
+    const ready = card('Post this?')
     await ready.getByRole('img', { name: 'A full room' }).waitFor()
     assert.equal(await page.getByText('Not to be seen beside its card').count(), 0)
     assert.equal(await ready.getByRole('textbox').count(), 0)

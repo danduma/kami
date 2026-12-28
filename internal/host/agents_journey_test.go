@@ -173,6 +173,21 @@ func (j *journey) handler(web string) http.Handler {
 			files.ServeHTTP(w, r)
 			return
 		}
+		// The sheet of what Kami did and may do, which opens from the tasks at work, has a journey of its own.
+		switch path {
+		case "/v1/activity":
+			settingsJSON(w, 200, map[string]any{"entries": []any{}})
+			return
+		case permissionsPath:
+			settingsJSON(w, 200, map[string]any{"permissions": []any{}, "typedYes": false})
+			return
+		case memoryPath:
+			settingsJSON(w, 200, map[string]any{"notes": []any{}})
+			return
+		case "/v1/settings/proactive":
+			settingsJSON(w, 200, map[string]any{"enabled": false, "phase": "off"})
+			return
+		}
 		for prefix, handler := range j.routes {
 			if path == prefix || strings.HasPrefix(path, prefix+"/") {
 				handler.ServeHTTP(w, r)

@@ -308,8 +308,8 @@ export function readWaiting(userId: string) {
   return request<WaitingPage>('/v1/waiting', undefined, userId)
 }
 
-export function answerApproval(userId: string, approval: SavedApproval, allow: boolean) {
-  const { path, body } = approvalAnswer(approval, allow)
+export function answerApproval(userId: string, approval: SavedApproval, allow: boolean, always?: boolean) {
+  const { path, body } = approvalAnswer(approval, allow, always)
   return request<unknown>(path, write('POST', body), userId)
 }
 

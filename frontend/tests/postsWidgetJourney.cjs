@@ -94,7 +94,7 @@ async function main() {
       page.setDefaultTimeout(9000)
       await page.addInitScript(theme => { if (window === top) { localStorage.setItem('kami.web-theme', theme); localStorage.setItem('kami.web-account', JSON.stringify({ userId: 'qa', appAccess: 'key' })); localStorage.setItem('kami.web-accounts', JSON.stringify([{ userId: 'qa', appAccess: 'key' }])) } }, theme)
       await page.goto(`http://127.0.0.1:${server.address().port}/`)
-      const card = page.getByRole('region', { name: 'Ready to post', exact: true })
+      const card = page.getByRole('region', { name: 'Post this?', exact: true })
       return { context, page, card, inside: card.frameLocator('.app-frame'), shot: async name => { if (pictures) { await page.waitForTimeout(400); await page.screenshot({ path: `${pictures}/posts-widget-${name}-${theme}-${width}.png` }) } } }
     }
     const answers = () => calls.filter(call => call.path.startsWith('/v1/approvals')).map(call => call.body.hash)

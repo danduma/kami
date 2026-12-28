@@ -112,10 +112,10 @@ async function run(browser, host, width, shots) {
     await tool('Trip planner', 'ask_kami', { question: 'Which day do you leave?' })
     await button('Waiting for you: 1').click(); await fits('the bell'); await shot('bell')
     await page.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: /Which day do you leave/ }).click()
+    // It is answered over the chat that the owner is in.
+    const over = page.locator('.review-dialog'); await over.getByText('Friday').click(); await button('Send answer', over).click()
+    await over.waitFor({ state: 'detached' }); await quiet(); await page.getByText('The roses are fine.').waitFor()
     const question = page.locator('.workspace form[data-request]')
-    await settled(() => question.evaluate(item => item.contains(document.activeElement)), 'focus on the question')
-    await question.getByText('Friday').click(); await button('Send answer', question).click()
-    await plan.getByText('Changing files').waitFor(); await quiet()
 
     // A second question, another chat and back, then a reload. Both still run.
     await tool('Trip planner', 'ask_kami', { question: 'Which day do you return?' })
@@ -135,9 +135,8 @@ async function run(browser, host, width, shots) {
     await tool('Researcher', 'connected_api', { connection: 'todoist', method: 'DELETE', url: 'https://api.todoist.com/api/v1/tasks/7', reason: 'Delete item 7' })
     assert.deepEqual(await host.act('changes') ?? [], [])
     await button('Waiting for you: 1').click(); await page.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: /Approval needed/ }).click()
-    const request = page.locator('.workspace [data-request]', { hasText: 'Approval required' })
+    const request = page.locator('.review-dialog')
     await request.getByText(/tasks\/7/).first().waitFor()
-    await settled(() => request.evaluate(item => item === document.activeElement), 'focus on the request')
     assert.ok(await button('Don’t allow', request).isVisible()); await fits('the request'); await shot('approval')
     await button('Allow once', request).click(); await request.waitFor({ state: 'detached' })
     await quiet()
@@ -145,7 +144,7 @@ async function run(browser, host, width, shots) {
     assert.deepEqual(await host.act('changes'), ['DELETE /api/v1/tasks/7'])
 
     // An account that is in use is removed only after a second question.
-    await page.goto(host.address + '/settings/agents'); await page.getByText('plus · Ready · Tasks running: 2').waitFor()
+    await page.goto(host.address + '/settings/agents'); await page.getByText('plus · Ready · Active tasks: 2').waitFor()
     await button('Details of Codex').click(); await button('Remove').click(); await button('Remove').click()
     await button('Stop them and remove').waitFor(); await button('Cancel').click()
 
