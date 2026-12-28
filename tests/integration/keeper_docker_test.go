@@ -169,7 +169,9 @@ func newSite(t *testing.T, more ...string) *site {
 		}
 		_ = run("volume", "rm", "--force", "kami-"+s.project+"-data", s.project+"-keeper-go", s.project+"-keeper-cache", s.project+"-keeper-trial")
 		for _, tag := range strings.Fields(run("images", "--format", "{{.Repository}}:{{.Tag}}")) {
-			if strings.HasPrefix(tag, s.project+":") || tag == "kami-check:"+s.project || strings.HasPrefix(tag, "kami-version/") && strings.Contains(tag, ":"+s.project+"-") || strings.HasPrefix(tag, "kami-") && strings.HasSuffix(tag, "/host:"+s.project) || strings.HasPrefix(tag, "kami-") && strings.HasSuffix(tag, "/controller:"+s.project) {
+			repository, name, _ := strings.Cut(tag, ":")
+			ours := name == s.project || strings.HasPrefix(name, s.project+"-") // The second is a version, or of another account.
+			if repository == s.project || ours && (repository == "kami-check" || strings.HasPrefix(repository, "kami-") && strings.Contains(repository, "/")) {
 				_ = run("rmi", tag)
 			}
 		}

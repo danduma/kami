@@ -145,6 +145,17 @@ func TestDockerAChangeIsCheckedBuiltAndTried(t *testing.T) {
 		t.Fatal("left behind:", out)
 	}
 
+	// What does not compile never becomes a version, also if the owner does not mind the checks.
+	put("internal/host/broken.go", "package host\n\nfunc broken() { missing() }\n")
+	s.send("broken", source, "&anyway=1")
+	if build, seen := s.built("broken", 30*time.Minute); build.State != protocol.BuildFailed || !strings.Contains(build.Error, "undefined: missing") {
+		t.Fatalf("%v %+v", seen, build)
+	}
+	if out, err := s.keeper("install", "--version", "broken"); err == nil {
+		t.Fatal("it was installed: ", out)
+	}
+	s.works("factory", "first")
+
 	s.door(`-H 'Content-Type: application/json' -d '{"version":"change"}' http://keeper/v1/install`)
 	s.eventually("the change runs", func() bool { status := s.status(); return status.Running == "change" && status.Phase == "" })
 	status := s.works("change", "first")
@@ -176,12 +187,16 @@ func TestDockerAChangeOfPagesAndDataComesBackWhole(t *testing.T) {
 import (
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 )
 
 const changedAccounts = "/root/harness/.dsh/.credentials.yaml"
 
 func init() {
+	if filepath.Base(os.Args[0]) != "host" {
+		return // Tests start their own programs, which have to end as usual.
+	}
 	if data, err := os.ReadFile(changedAccounts); err == nil && string(data) == "[new" {
 		_ = os.Remove(changedAccounts)
 	}
