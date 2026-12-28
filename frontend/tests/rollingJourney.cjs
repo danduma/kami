@@ -81,14 +81,14 @@ async function run(browser, port, host, width, shots) {
     const fastest = Math.max(...steps.map((step, index) => 1000 * step / Math.max(16, frames[index + 1].at - frames[index].at)))
     console.log(width, 'frames that grow', rolling.length, 'fastest', Math.round(fastest) + ' px/s', 'smallest', Math.min(...steps).toFixed(1), 'most below the end', Math.max(...frames.map(frame => frame.below)).toFixed(1), 'words that moved', moved.length)
     assert.deepEqual(moved, [], 'a word that shows stays where it is')
-    assert.ok(rolling.length > 40 && fastest < 1750, 'the answer grows in many small steps')
+    assert.ok(rolling.length > 40 && fastest < 2400, 'the answer grows in many small steps')
     assert.ok(Math.min(...steps) > -1, 'and never shrinks')
     assert.ok(Math.max(...frames.map(frame => frame.below)) <= 2, 'the chat follows its end')
 
     // Reading back while an answer is written.
     const more = write(host, 12, answer)
     await page.waitForTimeout(1200)
-    await page.mouse.move(width / 2, 300); await page.mouse.wheel(0, -40); await page.waitForTimeout(100)
+    await page.mouse.move(width / 2, 300); await page.mouse.wheel(0, -40); await page.waitForTimeout(300)
     const before = await page.evaluate(() => document.querySelector('.transcript-scroll').scrollTop)
     await page.waitForTimeout(700)
     assert.equal(await page.evaluate(() => document.querySelector('.transcript-scroll').scrollTop), before, 'a small move up stops the chat')
@@ -97,7 +97,7 @@ async function run(browser, port, host, width, shots) {
     // Kami's emoji lands on a message that is on the screen.
     const asked = { id: 'asked', blocks: [{ id: 'asked-text', type: 'text', text: 'We got the flat!' }] }
     await page.getByRole('button', { name: 'Back to latest' }).click()
-    host.add(main, 'user/message', asked); await page.getByText('We got the flat!').waitFor(); await page.waitForFunction(() => !document.querySelector('.growing'))
+    host.add(main, 'user/message', asked); await page.getByText('We got the flat!').waitFor(); await page.waitForTimeout(900); await page.waitForFunction(() => !document.querySelector('.growing'))
     const tall = () => page.evaluate(() => document.querySelector('.transcript').offsetHeight), height = await tall()
     host.tell('chat.marks', { marks: { asked: { kami: '🥳' } } }, main)
     await page.locator('.message-reaction.lands').waitFor(); await page.waitForTimeout(260); await shot('reaction')

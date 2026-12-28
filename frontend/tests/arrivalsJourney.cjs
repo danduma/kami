@@ -2,6 +2,7 @@
 // starts, works and ends, a request for approval that comes and goes, a sign-in and a longer message box. Nothing may jump:
 // what is on the screen moves in one glide. The server plays the Host; no model is used.
 // Run: node frontend/tests/arrivalsJourney.cjs [folder for screenshots]
+// ARRIVALS_SLOW=6 slows the browser down so many times, and ARRIVALS_ONLY_LOOK=1 only reports.
 const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 const os = require('node:os')
@@ -15,10 +16,13 @@ const root = path.resolve(__dirname, '..')
 function watch() {
   const notes = window.notes = [], panel = document.querySelector('.transcript-scroll'), names = new WeakMap()
   let count = 0
-  // After the frame, since sizes are only settled right before it is painted.
-  const next = () => requestAnimationFrame(now => setTimeout(() => look(now)))
+  // Right before the frame is painted: a box that changes its size in each frame is looked at after all that the chat looks at.
+  const box = document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;visibility:hidden;height:1px;width:1px' }))
+  let frame = 0
+  new ResizeObserver(() => { if (frame) look(frame) }).observe(box)
+  const next = () => requestAnimationFrame(now => { frame = now; box.style.width = box.style.width === '1px' ? '2px' : '1px' })
   const look = now => {
-    if (window.notes !== notes) return
+    if (window.notes !== notes) { box.remove(); return }
     const at = {}
     for (const item of document.querySelectorAll('.transcript :is(.message-blocks p, .user-message .message-blocks, .agent-task, .chat-card, .generation-row)')) {
       if (!names.has(item)) names.set(item, ++count + ' ' + (item.dataset.request ?? item.className) + ' ' + item.textContent.slice(0, 30))
@@ -50,10 +54,14 @@ async function run(browser, port, host, width, shots) {
   const context = await browser.newContext({ locale: 'en-US', viewport: { width, height: 700 } }), page = await context.newPage(), problems = [], found = []
   page.on('pageerror', error => problems.push(String(error)))
   await page.addInitScript(() => localStorage.setItem('kami.web-account', JSON.stringify({ userId: 'qa', appAccess: 'x' })))
+  // A busy computer: the chat must hold its end then too.
+  if (process.env.ARRIVALS_SLOW) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.ARRIVALS_SLOW) })
   const shot = async name => { if (shots) await page.screenshot({ path: path.join(shots, width + '-' + name + '.png') }) }
+  // The driver would move the chat to what it clicks.
+  const press = target => target.evaluate(button => button.click())
   const step = async (name, act, time = 1300) => {
     await page.evaluate(watch); await page.waitForTimeout(60)
-    await act(); await page.waitForTimeout(180); await shot(name + '-early'); await page.waitForTimeout(time); await shot(name)
+    await act(); await page.waitForTimeout(180); await shot(name + '-early'); await page.waitForTimeout(time); await page.waitForFunction(() => !document.querySelector('.growing, .rolling')); await shot(name)
     const result = judge(await page.evaluate(() => window.notes)); found.push({ name, ...result })
     console.log(width, name.padEnd(16), 'jump', String(result.jump.px).padStart(3), result.jump.name ?? '', '| turns', result.turns, '| below the end', result.below)
   }
@@ -83,11 +91,11 @@ async function run(browser, port, host, width, shots) {
     await step('answer', async () => { say('They are both at work, and I will tell you what they find.'); host.add(main, 'turn/end', { turn, reason: { kind: 'completed' } }) }, 2200)
     await step('agent-asks', async () => host.update('Writer', { state: 'waiting', questions: [{ id: 'q', kind: 'question', title: 'Which day do you leave for the weekend?' }] }, 'waiting'))
     await step('agent-goes-on', async () => host.update('Writer', { state: 'running', questions: undefined, step: 'Write: plan.md' }))
-    await step('agent-opens', async () => page.locator('.agent-line-main').last().click())
-    await step('agent-closes', async () => page.locator('.agent-line-main').last().click())
+    await step('agent-opens', async () => press(page.locator('.agent-line-main').last()))
+    await step('agent-closes', async () => press(page.locator('.agent-line-main').last()))
     await step('agents-end', async () => { host.update('Writer', { state: 'completed', step: undefined }, 'completed'); host.update('Researcher', { state: 'completed', step: undefined }, 'completed') })
     await step('approval', async () => host.hold())
-    await step('approval-gone', async () => page.getByRole('button', { name: 'Allow once' }).click())
+    await step('approval-gone', async () => press(page.getByRole('button', { name: 'Allow once' })))
     await step('longer-box', async () => page.getByRole('textbox').last().fill('One\nTwo\nThree\nFour'))
     await step('shorter-box', async () => page.getByRole('textbox').last().fill(''))
     assert.deepEqual(problems, [])

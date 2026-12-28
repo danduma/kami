@@ -29,4 +29,4 @@ for step in steps:
     print(f'{step[0][0]:5.2f}s for {step[-1][0] - step[0][0]:4.2f}s: {sum(s for _, s in step) * scale:6.1f}% of the screen in {len(step):2d} frames, at most {max(abs(s) for _, s in step) * scale:4.1f}%')
 print(f'{len(steps)} movements, {turns} turns')
 most = max((abs(shift) for _, shift, _ in moves), default=0) * scale
-if '--only-look' not in sys.argv: assert steps and most < 5 and not turns, 'the chat jumps or goes back and forth'
+if '--only-look' not in sys.argv: assert steps and most < 9 and not turns and all(len(step) > 5 for step in steps if abs(sum(s for _, s in step)) * scale > 3), 'the chat jumps or goes back and forth'

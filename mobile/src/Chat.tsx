@@ -476,10 +476,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   // An agent stands where Kami called it, between what was said before and the answer.
   const inlineAnchors = useMemo(() => new Set([...anchors, ...work.at.keys()]), [anchors, work])
   const renderInline = useCallback((after: string) => [...(work.at.get(after) ?? []).map(task => ({ key: task, node: <TaskCard id={task} /> })), ...renderBrowsers(after)], [work, renderBrowsers])
-  // Only what comes while the chat is open moves in, and only at its end: older pages are simply there.
-  const settled = useRef(false)
-  useEffect(() => { if (!loading) settled.current = true }, [loading])
-  // What loads right behind the history is simply there too, like an older page.
+  // Only what comes while the chat is open moves in. Older pages, and what loads right behind the history, are simply there.
   const watched = useRef(false), page = useRef({ before, until: 0 }), ready = active && foreground && !reduced && !loading && !error && !connecting
   if (page.current.before !== before) page.current = { before, until: Date.now() + 400 }
   useEffect(() => {
@@ -586,7 +583,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   function message(item: Message) {
     const place = places.get(item.id), offer = offers.get(item.id)
     const tasks = work.tasks.get(item.id)
-    return <MessageView fresh={settled.current && replies.indexOf(item) >= replies.length - 2} tasks={tasks?.join(' ')} folds={tasks && work.folds} highlighted={!!place && highlight?.id === place} place={place} mark={place === undefined ? undefined : state.marks?.[place]} offer={offer} busy={offer && sending} screenReader={screenReader} frame={opened.frame} react={react} act={act} reply={reply} choose={choose} openLink={openLink} openUpdate={openUpdate} inlineAnchors={item.role !== 'assistant' ? undefined : tasks ? inlineAnchors : anchors} renderInline={item.role !== 'assistant' ? undefined : tasks ? renderInline : renderBrowsers} onOpenApp={openApp} api={api} id={id} key={item.id} message={item} results={messageResults(item, state.toolResults)} openImage={setPreview} />
+    return <MessageView tasks={tasks?.join(' ')} folds={tasks && work.folds} highlighted={!!place && highlight?.id === place} place={place} mark={place === undefined ? undefined : state.marks?.[place]} offer={offer} busy={offer && sending} screenReader={screenReader} frame={opened.frame} react={react} act={act} reply={reply} choose={choose} openLink={openLink} openUpdate={openUpdate} inlineAnchors={item.role !== 'assistant' ? undefined : tasks ? inlineAnchors : anchors} renderInline={item.role !== 'assistant' ? undefined : tasks ? renderInline : renderBrowsers} onOpenApp={openApp} api={api} id={id} key={item.id} message={item} results={messageResults(item, state.toolResults)} openImage={setPreview} />
   }
 
   // A streamed reply renders many times a second; the composer only when its own state changes.

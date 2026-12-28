@@ -66,22 +66,25 @@
 .message-fold .markdown-text { display: flow-root; }
 .message-fold .markdown-text > :first-child { margin-top: 0; }
 .message-fold .markdown-text > :last-child { margin-bottom: 0; }
-/* New text is uncovered from above, with a soft edge. */
-.roll.rolling { overflow: clip; mask-image: linear-gradient(to top, transparent, #000 var(--roll-edge)); }
-/* Whatever else comes into the chat opens over its own room, and closes again. */
+/* New text comes as a whole. What is written after it is uncovered from above, with a soft edge. */
+.roll.arrives > div { animation: grow-in 200ms var(--ease); }
+.roll.rolling > div { overflow: clip; mask-image: linear-gradient(to top, transparent, #000 var(--roll-edge)); }
+/* Whatever else comes into the chat pops up from its lower corner while the chat makes room, and closes again. */
 .grow { min-width: 0; }
 .grow-in { display: flow-root; min-width: 0; }
-.grow.growing { overflow-y: clip; }
-.grow.arrives > .grow-in { animation: grow-in 320ms var(--ease); }
+.grow.growing:not(.arriving) { overflow-y: clip; }
+.grow.arrives > .grow-in { transform-origin: left bottom; animation: grow-in 200ms var(--ease), grow-pop 260ms var(--ease); }
+.grow.arrives > .grow-in:has(> .user-message) { transform-origin: right bottom; }
 .grow > .grow-in { transition: opacity 180ms; }
 .grow.leaves > .grow-in { opacity: 0; }
 @keyframes grow-in { from { opacity: 0; } }
+@keyframes grow-pop { from { transform: scale(.94); } }
 /* The distances belong to what they stand above, so that they open with it. */
-.assistant-message { margin-bottom: 0; }
+.message.assistant-message { margin-bottom: 0; }
 .assistant-message > .message-blocks { gap: 0; }
 .assistant-message > .message-blocks > .grow:not(:first-child) > .grow-in:not(:empty) { padding-top: 14px; }
 .assistant-message > .message-blocks > .message-fold:not(:first-child) .markdown-text { padding-top: 14px; }
 .message-end > .grow-in { padding-bottom: 30px; }
 .message-end > .grow-in:has(> .message-footer) { padding-bottom: 14px; }
 .quiet > .message-end > .grow-in { padding-bottom: 6px; }
-@media (prefers-reduced-motion: reduce) { .message-fold, .grow > .grow-in { transition: none; } .grow.arrives > .grow-in, .generation-row { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .message-fold, .grow > .grow-in { transition: none; } .grow.arrives > .grow-in, .roll.arrives > div, .generation-row { animation: none; } }

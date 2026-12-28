@@ -2,7 +2,7 @@
 /* The chat fills the place and goes on under the message box. --dock is the height of the box and what stands on it. */
 .transcript-scroll { position: absolute; inset: 0; scroll-padding-bottom: var(--dock,96px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 /* The dots have a place of their own at its end, so that nothing moves when they come and go. */
-.transcript { position: relative; width: min(var(--content-width),100%); margin: 0 auto; padding: 35px 30px calc(40px + var(--dock,96px)); }
+.transcript { position: relative; isolation: isolate; overflow-y: clip; width: min(var(--content-width),100%); margin: 0 auto; padding: 35px 30px calc(40px + var(--dock,96px)); }
 .message { margin: 0 0 30px; min-width: 0; }
 .reply-mark { display: block; width: 29px; height: 29px; object-fit: contain; flex: none; }
 .message-blocks { display: flex; flex-direction: column; gap: 14px; min-width: 0; font-size: 15px; line-height: 1.8; }
@@ -100,7 +100,7 @@
 .is-welcome .transcript-scroll { opacity: 0; pointer-events: none; }
 .transcript-scroll { transition: opacity 250ms 120ms; }
 .chat-empty .welcome-avatar { width: 128px; height: 128px; }
-.generation-row { position: absolute; left: 30px; bottom: calc(5px + var(--dock,96px)); display: flex; align-items: center; gap: 10px; animation: message-arrive 240ms var(--ease); transition: opacity 200ms; }
+.generation-row { position: absolute; z-index: -1; left: 30px; bottom: calc(5px + var(--dock,96px)); display: flex; align-items: center; gap: 10px; animation: message-arrive 240ms var(--ease); transition: opacity 200ms; }
 .generation-row.leaves { opacity: 0; }
 .typing-bubble { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 30px; border-radius: 15px; background: var(--surface-2); }
 .typing-dots { display: inline-flex; gap: 4px; align-items: center; }

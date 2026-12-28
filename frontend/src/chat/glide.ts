@@ -1,16 +1,21 @@
-const pull = 7, fastest = 1600 // per second
+const fastest = 1600 // per second
+export const calm = 7
+/** How firmly the chat makes room for something new. Text that is still being written grows more calmly. */
+export const brisk = 13
 
 /** A length that follows another one: it starts and ends gently, and stays in motion while its goal moves on. */
 export class Glide {
   at: number
   private speed = 0
-  constructor(at: number) { this.at = at }
+  pull: number
+  constructor(at: number, pull = calm) { this.at = at; this.pull = pull }
 
   jump(to: number) { this.at = to; this.speed = 0 }
 
   /** Moves on by `seconds`, and says whether there is still a way to go. */
   step(to: number, seconds: number) {
-    seconds = Math.min(seconds, .05) // A frame that came late must not show as a jump.
+    const { pull } = this
+    seconds = Math.min(seconds, 1 / 30) // A frame that came late must not show as a jump.
     const away = this.at - to, change = (this.speed + pull * away) * seconds, fade = Math.exp(-pull * seconds)
     const next = to + (away + change) * fade, most = fastest * seconds
     if (Math.abs(next - this.at) > most) { this.speed = Math.sign(next - this.at) * fastest; this.at += Math.sign(next - this.at) * most; return true }

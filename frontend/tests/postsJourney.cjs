@@ -167,7 +167,7 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><AppCacheCont
 
     // What stays is at the place where Kami wrote it, with the links.
     await card('Posted').getByRole('link', { name: 'X' }).waitFor()
-    assert.equal(await rest.count(), 0)
+    await rest.waitFor({ state: 'detached' })
     await shot('posted')
     assert.equal(await page.evaluate(() => { const list = document.querySelector('.transcript-scroll'); return list.scrollWidth > list.clientWidth }), false)
     assert.deepEqual(problems, [])

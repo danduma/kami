@@ -4,7 +4,7 @@ import { useLocale } from './locale'
 import { memo, useState, type ComponentRef, type ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { MarkdownText } from './MarkdownText'
-import { Appear, Arrivals, BubbleGlow, Fold, Grow, Nudge, Roll } from './motion'
+import { Arrivals, BubbleGlow, Fold, Grow, Nudge, Roll } from './motion'
 import type { Arrival } from '../../frontend/src/chat/arrivals'
 import { hasPanel } from './markdownSource'
 import { useMentionable } from './topics/DraftTags'
@@ -42,8 +42,6 @@ type MessageContentProps = { api: Controller; fileBase?: string; id: string; mes
 
 /** `place` is the saved ID of a message. One that is still arriving has none, and nothing can be put on it. */
 type MessageViewProps = Omit<MessageContentProps, 'topic' | 'below'> & {
-  /** Came while the chat was open. */
-  fresh?: boolean
   /** The tasks that stand in the message, with spaces between them. */
   tasks?: string
   highlighted?: boolean; place?: string; mark?: ChatMark & { updated?: MessageUpdate }; offer?: OfferedReplies; busy?: boolean; screenReader: boolean
@@ -55,7 +53,7 @@ type MessageViewProps = Omit<MessageContentProps, 'topic' | 'below'> & {
   openUpdate: (update: MessageUpdate) => void
 }
 
-export const MessageView = memo(function MessageView({ fresh, tasks, highlighted, place, mark, offer, busy, screenReader, frame, react, act, reply, choose, openLink, openUpdate, ...props }: MessageViewProps) {
+export const MessageView = memo(function MessageView({ tasks, highlighted, place, mark, offer, busy, screenReader, frame, react, act, reply, choose, openLink, openUpdate, ...props }: MessageViewProps) {
   const { t } = useLocale(), placed = useRequestPlace(props.message.role === 'user' ? undefined : place, props.message.role === 'user' ? undefined : tasks), lands = useLanding(mark?.kami)
   const { message } = props
   if (message.role === 'notice') return <Grow after={chatGap}><View style={styles.notice}><Hint>{message.blocks.map(block => block.type === 'text' ? t(block.text) : '').join(' ')}</Hint></View></Grow>
@@ -64,7 +62,7 @@ export const MessageView = memo(function MessageView({ fresh, tasks, highlighted
   const emoji = user ? undefined : mark?.user
   const open = place ? () => act(message, place) : undefined
   // Not one element for a screen reader, which would hide the links and buttons inside.
-  const body = <SwipeToReply onLayout={placed} reply={place ? () => reply(message, place) : undefined}><Appear still={user || !fresh}><Pressable ref={!user && place ? view => frame(place, view) : undefined} accessible={false} onLongPress={open}>
+  const body = <SwipeToReply onLayout={placed} reply={place ? () => reply(message, place) : undefined}><Pressable ref={!user && place ? view => frame(place, view) : undefined} accessible={false} onLongPress={open}>
     <Nudge on={!!highlighted} side={user ? 'right' : 'left'}>    <MessageLayout user={user} wide={user && message.blocks.some(block => block.type === 'text' && hasPanel(block.text))}>
       <MessageContent {...props} folds={mark?.user ? undefined : props.folds} topic={mark?.link && { link: mark.link, open: openLink }}
         below={offer && <Replies offer={offer} disabled={busy} choose={text => choose(text, performance.now(), offer.apart && place ? quoteOf(message, place) : undefined)} />} />
@@ -74,9 +72,9 @@ export const MessageView = memo(function MessageView({ fresh, tasks, highlighted
       {!!emoji && <Reaction emoji={emoji} remove={!user && place ? () => react(place, emoji) : undefined} />}
       {screenReader && open && <Pressable accessibilityRole="button" accessibilityLabel={t('Message actions')} onPress={open} style={styles.more}><Ellipsis size={18} color={muted} /></Pressable>}
     </View></Grow>}
-  </Pressable></Appear></SwipeToReply>
+  </Pressable></SwipeToReply>
   // What Kami says rolls in, and makes its own room.
-  return user ? <Grow after={chatGap} place={place} inner={tasks}>{body}</Grow> : <>{body}<Grow><View style={{ height: chatGap }} /></Grow></>
+  return user ? <Grow side="right" after={chatGap} place={place} inner={tasks}>{body}</Grow> : <>{body}<Grow><View style={{ height: chatGap }} /></Grow></>
 })
 
 /** What Kami says stands in bubbles. Cards, media and tools have a look of their own and stand between them. */

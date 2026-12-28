@@ -15,7 +15,7 @@ import { useChiefState } from '../bots/useChiefState'
 import { APIError, logChatTiming, postCalls, readTranscript, saveReaction, sendMessage, stopTurn, updateQueue } from '../api/controller'
 import { MessageBubble } from './ChatContent'
 import { partOpacity } from './partOpacity'
-import { Glide } from './glide'
+import { brisk, Glide } from './glide'
 import { Arrivals, MotionContext } from './Grow'
 import { ApprovalPanel, PermissionPicker } from './PermissionControls'
 import { QuestionPanel } from './QuestionPanel'
@@ -447,7 +447,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   // The chat ends above the message box, whatever its height is.
   const dock = useCallback((box: HTMLDivElement | null) => {
     if (!box) return
-    const glide = new Glide(box.offsetHeight)
+    const glide = new Glide(box.offsetHeight, brisk)
     let frame = 0, last = 0
     const show = () => { box.parentElement?.style.setProperty('--dock', glide.at + 'px'); followEnd() }
     const tick = (now: number) => {
@@ -546,7 +546,9 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
             const panel = event.currentTarget
             const { top, height } = scrolled.current, atEnd = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 88
             // An answer that grows pulls the chat to its end. A small move up is enough to stop that.
-            following.current = atEnd && !(generating && panel.scrollHeight >= height && (panel.scrollTop < top || !following.current && panel.scrollTop === top))
+            // Something may have come below since the chat was moved to its end. Only a move up leaves it.
+            const stays = following.current && panel.scrollTop >= top
+            following.current = stays || atEnd && !(generating && panel.scrollHeight >= height && (panel.scrollTop < top || !following.current && panel.scrollTop === top))
             scrolled.current = { top: panel.scrollTop, height: panel.scrollHeight }
             setAtBottom(following.current)
           }}>
