@@ -20,16 +20,19 @@ for role in "${roles[@]}"; do
     echo "$image:$version is already published; choose a new version." >&2; exit 1
   fi
 done
+# Exactly the commit: the image of the Host has all that it was built from.
+clean="$(mktemp -d)"; anonymous="$(mktemp -d)"; trap 'rm -rf "$clean" "$anonymous"' EXIT
+git archive HEAD | tar -x -C "$clean"
 for role in "${roles[@]}"; do
   file="$role" target=()
   [[ "$role" != computer ]] || file=host target=(--target computer)
   docker buildx build --platform linux/amd64,linux/arm64 --push \
-    -f "build/Dockerfile.$file" ${target[@]+"${target[@]}"} -t "ghcr.io/$namespace/kami-$role:$version" \
+    -f "$clean/build/Dockerfile.$file" ${target[@]+"${target[@]}"} -t "ghcr.io/$namespace/kami-$role:$version" \
     --label "org.opencontainers.image.source=https://github.com/danduma/kami" \
     --label "org.opencontainers.image.version=$version" \
     --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
     --label "io.kami.keeper-protocol=$protocol" \
-    --label "org.opencontainers.image.licenses=AGPL-3.0-or-later" .
+    --label "org.opencontainers.image.licenses=AGPL-3.0-or-later" "$clean"
 done
 # Move latest only after all of them are published for both architectures.
 if [[ "$latest" == true ]]; then
@@ -39,7 +42,6 @@ if [[ "$latest" == true ]]; then
   done
 fi
 # An empty Docker configuration checks anonymous access without logging you out.
-anonymous="$(mktemp -d)"; trap 'rm -rf "$anonymous"' EXIT
 for role in "${roles[@]}"; do
   DOCKER_CONFIG="$anonymous" docker manifest inspect "ghcr.io/$namespace/kami-$role:$version" >/dev/null ||
     { echo "Published, but kami-$role is not public. Make the package public in its GitHub settings." >&2; exit 1; }

@@ -16,6 +16,8 @@ done
 for path in .local .git .omniharness .ultrapowers; do
   grep -qx "$path" .dockerignore || say ".dockerignore no longer covers $path"
 done
+# The image of the Host has the whole build context in it, so what Git ignores may not be there.
+built="$(python3 scripts/image-context.py)" || say "ignored by Git, but .dockerignore lets it into an image: $built"
 # Ignoring does nothing for a file that Git has already.
 tracked="$(git ls-files -ci --exclude-standard)"
 [[ -z "$tracked" ]] || say "ignored, but in Git all the same: $tracked"

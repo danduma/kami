@@ -2,6 +2,8 @@
 # The system that Kami works in. The recovery service names a published kami-computer image
 # here, so that a change to Kami's own program needs no Debian packages.
 ARG COMPUTER=computer
+# A changed Host whose change is only in Go code lies over the image of the release.
+ARG RELEASE=host
 FROM node:24.22.3-trixie-slim AS node
 # Node aborts under emulation, so everything npm does runs on the build machine
 # and asks for the target's packages instead.
@@ -56,6 +58,13 @@ FROM source AS compile
 ARG TARGETOS=linux TARGETARCH
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -o /out/ ./cmd/host ./cmd/kami
+
+# What an owner's change begins from; see internal/selfchange. Nobody can change it there.
+FROM scratch AS self
+COPY --from=compile /out/host /kami/host
+# CLI workers start this by name for Kami's tools.
+COPY --from=compile /out/kami /kami/bin/kami
+COPY --from=source /src /kami/source
 
 FROM debian:trixie-slim AS computer
 ENV DEBIAN_FRONTEND=noninteractive
@@ -115,9 +124,7 @@ RUN echo 'kami-shared:x:60600:' >> /etc/group \
 # The Host sets the same for itself and adds Python; this is for `docker exec`.
 ENV HOME=/root/harness/home NPM_CONFIG_PREFIX=/root/harness/home/.local PATH="/root/harness/home/.local/bin:${PATH}"
 COPY build/host-launcher /kami/launcher
-COPY --from=compile /out/host /kami/host
-# CLI workers start this by name for Kami's tools.
-COPY --from=compile /out/kami /kami/bin/kami
+COPY --from=self / /
 # No chat can change /kami; see ProgramFolder in internal/executor. The names from before
 # stay for the ECI start command, skills and folders on the volume that link to them.
 RUN ln -s /kami /usr/share/kami && ln -s /kami /usr/local/lib/kami \
@@ -127,3 +134,11 @@ COPY build/web-markdown/NOTICES /usr/share/doc/kami/web-markdown-NOTICES
 WORKDIR /root/harness
 EXPOSE 8080
 ENTRYPOINT ["/kami/launcher"]
+
+# Not part of an ordinary build. The recovery service names the release's image in RELEASE.
+FROM ${RELEASE} AS changed
+RUN rm -rf /kami/source
+COPY build/host-launcher /kami/launcher
+COPY --from=self / /
+
+FROM host

@@ -36,12 +36,40 @@ configs/local.yaml
 **/*.log
 sim/runs
 sim/.venv
+sim/.cache
 docs/*
-!docs/providers.md
+!docs/*.md
+!docs/manual
 frontend/dist
 
-mobile
+# The image of the Host has the source, which the owner's changes begin from. Nothing private
+# may get there: scripts/check-private.sh looks after that.
+**/.claude/settings.local.json
+**/.ruff_cache
+**/.pytest_cache
+**/.expo
+**/.gradle
+**/*.keystore
+**/*.jks
+**/*.mobileprovision
+**/*.p12
+**/*.p8
+**/credentials.json
+**/*.apk
+**/*.aab
+**/*.ipa
+**/*.xcarchive
+**/*.xcresult
+mobile/android
+mobile/ios
+mobile/modules/*/android/build
+mobile/dist
+mobile/out
+mobile/web-build
+mobile/assets
+mobile/design
 
+desktop/electron/locales
 desktop/out
 desktop/dist
 .keeper-test-*
