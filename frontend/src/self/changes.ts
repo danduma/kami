@@ -11,9 +11,12 @@ export type SelfChange = {
   parts?: ProtectingPart[]; failures?: { check: string; tests: string[]; text?: string }[]
   oneWay?: boolean; shared?: boolean; team?: boolean; version?: string; release?: string; on?: boolean; sets?: { update?: boolean }
 }
-export type KamiVersion = { id: string; title?: string; made?: string }
+/** `release` is set for one that the owner did not change. */
+export type KamiVersion = { id: string; title?: string; release?: string; made?: string }
 export type Recovery = {
   running: string; kept: string; release?: string; shared?: boolean; code?: string; phase?: string
+  /** `published` says that newer releases can be looked for, and `newer` is one that was found. */
+  published?: boolean; looked?: string; newer?: { id: string }
   versions: KamiVersion[]; waiting?: { before: string; until: string }
   build?: { version: string; state: string; error?: string }
 }
@@ -29,6 +32,10 @@ export type SelfCalls = {
   update(): Promise<unknown>
   keep(version: string): Promise<unknown>
   back(): Promise<unknown>
+  /** Goes to a version that was there before. */
+  choose(version: string): Promise<unknown>
+  /** Asks now whether there is a newer release. */
+  look(): Promise<unknown>
   /** Turns on again what the owner added and is paused. */
   resume(): Promise<unknown>
 }
@@ -43,6 +50,8 @@ export function selfCalls(request: <T>(path: string, init?: { method: string; bo
     update: () => post(root + '/update'),
     keep: version => post(root + '/keep', { version }),
     back: () => post(root + '/back'),
+    choose: version => post(root + '/choose', { version }),
+    look: () => post(root + '/look'),
     resume: () => post('/v1/settings/plugins/resume'),
   }
 }
@@ -55,6 +64,15 @@ export const askedIn = (self: Self | undefined, chat: string) => (self?.changes 
 
 /** The version before the owner added anything. */
 export const factory = 'factory'
+
+/** The versions that the owner can go to, the newest first. After an update two of them can be the same release. */
+export function goodVersions(recovery: Recovery) {
+  return recovery.versions.filter(version => version.id !== recovery.running && !(version.id !== factory && version.release && version.release === recovery.release)).reverse()
+    .filter(version => version.id !== factory || recovery.versions.find(one => one.id === recovery.running)?.release !== recovery.release)
+}
+
+/** Whether a new selection or an update is being made, and nothing else can begin. */
+export const composing = (self: Self) => self.changes.some(change => change.sets && !isOver(change))
 
 /** Whether a card is about Kami itself, and which button of the two it has. */
 export const changesKami = (request: Pick<SavedApproval, 'kind'>): 'make' | 'install' | undefined =>
@@ -78,10 +96,11 @@ export function factsOf(change: SelfChange, say: (key: 'oneWay' | 'shared' | 'te
 /** Whether the owner can turn a change off or on. That makes a new version with the others. */
 export const canSwitch = (change: SelfChange) => !change.sets && !!change.version && (!!change.on || change.state === 'installed')
 
-/** Minutes and seconds until a moment, such as 9:05. */
-export function timeLeft(until: string, now: number) {
+/** The time until a moment, in whole minutes such as 9 min, and only at the end in seconds such as 0:45.
+ *  A text that changes all the time is hard to read, above all for a screen reader. */
+export function timeLeft(until: string, now: number, minutes: (count: string) => string) {
   const seconds = Math.max(0, Math.round((Date.parse(until) - now) / 1000))
-  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+  return seconds > 60 ? minutes(String(Math.round(seconds / 60))) : '0:' + String(Math.min(59, seconds)).padStart(2, '0')
 }
 
 /** What the clients know of the changes. The Host's stream says when to read them again. */

@@ -28,6 +28,11 @@
 .change-actions .text-button { padding: 0; }
 .change-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-2); font-size: 14px; }
 .change-notice > span { flex: 1 1 220px; }
+.change-notice small, .change-others small { display: block; color: var(--muted); font-size: 13px; }
+.change-others summary { cursor: pointer; font-size: 14px; }
+.change-others ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.change-others li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.change-others li > .change-notice { flex-basis: 100%; }
 .change-versions { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 14px; }
 .change-versions dt { color: var(--muted); }
 .change-versions dd { margin: 0; overflow-wrap: anywhere; }

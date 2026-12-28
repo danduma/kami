@@ -13,9 +13,9 @@ const root = path.resolve(__dirname, '..'), work = '22222222-2222-4222-8222-2222
 
 function selfHost() {
   const host = fakeHost(), calls = [], now = new Date().toISOString()
-  let self = { available: true, changes: [], recovery: { running: 'factory', kept: 'factory', versions: [{ id: 'factory' }], code: 'K7QM-2XPD-9RTW' } }, away = false
+  let self = { available: true, changes: [], recovery: { running: 'factory', kept: 'factory', release: 'one', versions: [{ id: 'factory', title: 'Kami 1.0', release: 'one' }], code: 'K7QM-2XPD-9RTW' } }, away = false
   const set = more => { self = { ...self, ...more }; host.tell('self.changed', {}) }
-  const change = more => { const [first, ...rest] = self.changes; set({ changes: [{ ...first, ...more }, ...rest] }) }
+  const change = more => set({ changes: self.changes.map(one => one.id === 'one' ? { ...one, ...more } : one) })
   host.add(main, 'user/message', { id: 'ask-1', blocks: [{ id: 'a1', type: 'text', text: 'Show me the walk on a map.' }] })
   host.say('Here is the walk.')
   const answer = (method, url, body) => {
@@ -30,11 +30,33 @@ function selfHost() {
     if (edit === 'hide') { change({ seen: true }); return self.changes[0] }
     if (edit === 'off') { change({ on: false }); return self.changes[0] }
     if (at === '/v1/self/keep') { set({ recovery: { ...self.recovery, waiting: undefined, kept: body.version } }); return {} }
-    if (at === '/v1/self/back') { set({ recovery: { ...self.recovery, running: 'factory' } }); return {} }
+    if (at === '/v1/self/back') { set({ recovery: { ...self.recovery, running: 'factory', waiting: undefined } }); return {} }
+    if (at === '/v1/self/choose') { set({ recovery: { ...self.recovery, running: body.version, waiting: undefined } }); return {} }
+    if (at === '/v1/self/look') { set({ recovery: { ...self.recovery, looked: now, newer: { id: 'release-2' } } }); return self }
+    if (at === '/v1/self/update') { set({ changes: [{ id: 'two', title: 'Update to Kami 1.1', state: 'checking', sets: { update: true }, created: now, updated: now }, ...self.changes] }); return self.changes[0] }
     if (at === '/v1/settings/plugins/resume') { set({ resting: false }); return {} }
     return host.answer(method, url, body)
   }
-  return { ...host, answer, calls, set, change, now: () => self, leave: gone => { away = gone; host.tell('self.changed', {}) } }
+  const card = more => host.hold({ chat: work, change: self.changes[0], ...more })
+  /** What happens to the change, one after the other. */
+  const steps = {
+    found() {
+      change({ title: 'A map that fills the card', state: 'waiting' })
+      card({ kind: 'kami.write', title: 'A map that fills the card', detail: 'What is wrong: the map is a fixed 160 pixels high.\n\nWhat I would change: it gets as high as the card allows, and a tap opens it over the whole page.' })
+    },
+    made() {
+      change({ state: 'ready', version: 'v1', said: 'The map now fills the card. A tap opens it over the whole page.', parts: ['approvals'], shared: true, failures: [{ check: 'go', tests: ['TestMapHeight'] }], findings: 'The map is loaded again each time the card is drawn.' })
+      card({ kind: 'kami.install', title: 'Install: A map that fills the card' })
+    },
+    restarting() { change({ state: 'installing' }); set({ recovery: { ...self.recovery, phase: 'switching' } }) },
+    gone() { away = true; host.tell('self.changed', {}) },
+    trying() {
+      away = false; change({ state: 'installed', on: true })
+      set({ resting: true, recovery: { running: 'v1', kept: 'factory', release: 'one', published: true, versions: [{ id: 'factory', title: 'Kami 1.0', release: 'one', made: '2026-11-02T10:00:00Z' }, { id: 'v1', title: 'A map that fills the card' }], code: 'K7QM-2XPD-9RTW', waiting: { before: 'factory', until: new Date(Date.now() + 600_000).toISOString() } } })
+    },
+    without() { set({ available: false, recovery: undefined, changes: [] }) },
+  }
+  return { ...host, answer, calls, steps }
 }
 
 async function run(browser, port, host, width, shots) {
@@ -47,7 +69,7 @@ async function run(browser, port, host, width, shots) {
   const shot = async name => {
     if (!shots) return
     await page.waitForTimeout(350); await page.screenshot({ path: path.join(shots, width + '-' + name + '.png') })
-    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' }); await page.screenshot({ path: path.join(shots, width + '-' + name + '-dark.png') }); await page.evaluate(() => { delete document.documentElement.dataset.theme })
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' }); await page.waitForTimeout(350); await page.screenshot({ path: path.join(shots, width + '-' + name + '-dark.png') }); await page.evaluate(() => { delete document.documentElement.dataset.theme })
   }
   const fits = async what => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, what + ' is wider than the page')
   const line = page.locator('.asked-line'), bar = page.locator('.keep-bar'), url = 'http://127.0.0.1:' + port
@@ -64,24 +86,19 @@ async function run(browser, port, host, width, shots) {
     assert.equal(await page.locator('.transcript, main').first().getByText('The map is too small to read').count() - await line.getByText('The map is too small to read').count(), 0)
 
     // The card about the change waits in the chat Improve Kami, and in the line of any other chat.
-    host.change({ title: 'A map that fills the card', state: 'waiting' }); await line.getByText('Waiting for you').waitFor()
-    host.hold({ kind: 'kami.write', chat: work, title: 'A map that fills the card', detail: 'What is wrong: the map is a fixed 160 pixels high.\n\nWhat I would change: it gets as high as the card allows, and a tap opens it over the whole page.', change: host.now().changes[0] })
+    host.steps.found(); await line.getByText('Waiting for you').waitFor()
     await button('Open', line).click(); await page.waitForURL(url + '/chat/' + work)
     await button('Make this change').waitFor(); await page.getByText('Nothing changes in your Kami until you install it.').waitFor(); await fits('the first card'); await shot('make')
     await button('Make this change').click(); await button('Make this change').waitFor({ state: 'detached' })
 
     // The second card says what the owner should know.
-    host.change({ state: 'ready', version: 'v1', said: 'The map now fills the card. A tap opens it over the whole page.', parts: ['approvals'], shared: true, failures: [{ check: 'go', tests: ['TestMapHeight'] }], findings: 'The map is loaded again each time the card is drawn.' })
-    host.hold({ kind: 'kami.install', chat: work, title: 'Install: A map that fills the card', change: host.now().changes[0] })
+    host.steps.made()
     await button('Install').waitFor(); await page.getByText('This check fails: go · TestMapHeight').waitFor(); await page.getByText('It touches parts that protect you: approvals.').waitFor(); await fits('the second card'); await shot('install')
     await button('Install').click()
 
     // Kami restarts, and then has to be kept.
-    host.change({ state: 'installing' }); host.set({ recovery: { ...host.now().recovery, phase: 'switching' } })
-    await bar.getByText('Kami is restarting…').waitFor(); host.leave(true)
-    host.leave(false); host.change({ state: 'installed', on: true })
-    host.set({ resting: true, recovery: { running: 'v1', kept: 'factory', versions: [{ id: 'factory' }, { id: 'v1', title: 'A map that fills the card' }], code: 'K7QM-2XPD-9RTW', waiting: { before: 'factory', until: new Date(Date.now() + 600_000).toISOString() } } })
-    await bar.getByText(/goes back in \d+:\d\d/).waitFor(); await fits('the bar'); await shot('keep')
+    host.steps.restarting(); await bar.getByText('Kami is restarting…').waitFor(); host.steps.gone(); host.steps.trying()
+    await bar.getByText(/goes back in \d+\smin/).waitFor(); await fits('the bar'); await shot('keep')
     const place = await bar.boundingBox(); assert.ok(place.x >= 0 && place.x + place.width <= width && place.y >= 0 && place.y + place.height <= 900)
 
     // The page has it all, also while the bar is there.
@@ -94,14 +111,18 @@ async function run(browser, port, host, width, shots) {
     await button('Show', section).click(); await section.getByText('K7QM-2XPD-9RTW').waitFor()
     await section.getByRole('switch', { name: 'On: A map that fills the card' }).click({ force: true })
     await section.getByRole('switch', { name: 'On: A map that fills the card', checked: false }).waitFor()
-    await button('Go back', section).click(); await section.getByText(/Go back to the version before/).waitFor(); await button('Go back', section).click()
-    await section.getByText('Kami as it was released').waitFor(); assert.equal(host.calls.at(-1)[0], '/v1/self/back')
+    // A newer release is looked for and prepared, and nothing else can begin meanwhile.
+    await button('Look for a newer version', section).click(); await section.getByText('There is a newer Kami.').waitFor(); await section.getByText('There is a newer Kami.').scrollIntoViewIfNeeded()
+    await section.getByText('Versions you can go to').click(); await fits('the versions'); await shot('versions')
+    await button('Update', section).click(); await section.getByText('Update to Kami 1.1').waitFor(); await button('Update', section).waitFor({ state: 'detached' })
+    await button('Go back: Kami 1.0', section).click(); await section.getByText(/^Go to this version/).waitFor(); await fits('the question'); await button('Go back', section).click()
+    await section.locator('.change-versions').getByText('Kami 1.0').waitFor(); assert.deepEqual(host.calls.at(-1), ['/v1/self/choose', { version: 'factory' }])
 
     // The chat that asked says how it ended, until the owner has read it.
     await page.goto(url + '/chat/' + main); await line.getByText('Installed').waitFor(); await button('Hide', line).click(); await line.waitFor({ state: 'detached' })
 
     // Without the service the page says how to get it.
-    host.set({ available: false, recovery: undefined, changes: [] }); await page.goto(url + '/settings/changes'); await section.getByText(/no recovery service/).waitFor(); await fits('the page without'); await shot('without')
+    host.steps.without(); await page.goto(url + '/settings/changes'); await section.getByText(/no recovery service/).waitFor(); await fits('the page without'); await shot('without')
     assert.deepEqual(problems, [])
   } catch (error) {
     if (shots) await page.screenshot({ path: path.join(shots, width + '-failed.png') })

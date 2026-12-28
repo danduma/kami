@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { languages } from '../src/i18n/languages.cjs'
-import { askedIn, canSwitch, changesKami, factsOf, findingsOf, isOver, SelfStore, selfCalls, timeLeft, type Self, type SelfChange } from '../src/self/changes.ts'
+import { askedIn, canSwitch, composing, goodVersions, changesKami, factsOf, findingsOf, isOver, SelfStore, selfCalls, timeLeft, type Self, type SelfChange } from '../src/self/changes.ts'
 import { selfText } from '../src/self/words.ts'
 
 const change = (more: Partial<SelfChange> = {}): SelfChange => ({ id: 'one', title: 'Bigger map', state: 'looking', created: '', updated: '', ...more })
@@ -18,8 +18,8 @@ test('a wish goes to the Host with its chat, and never into the chat', async () 
   const sent: unknown[] = []
   const calls = selfCalls(async (path, init) => { sent.push([path, init && JSON.parse(init.body)]); return undefined as never })
   await calls.ask('The map is too small', 'chat')
-  await calls.edit('a/b', 'hide'); await calls.keep('v2'); await calls.back(); await calls.resume()
-  assert.deepEqual(sent, [['/v1/self/ask', { request: 'The map is too small', chat: 'chat' }], ['/v1/self/changes/a%2Fb/hide', {}], ['/v1/self/keep', { version: 'v2' }], ['/v1/self/back', {}], ['/v1/settings/plugins/resume', {}]])
+  await calls.edit('a/b', 'hide'); await calls.keep('v2'); await calls.back(); await calls.choose('v1'); await calls.look(); await calls.resume()
+  assert.deepEqual(sent, [['/v1/self/ask', { request: 'The map is too small', chat: 'chat' }], ['/v1/self/changes/a%2Fb/hide', {}], ['/v1/self/keep', { version: 'v2' }], ['/v1/self/back', {}], ['/v1/self/choose', { version: 'v1' }], ['/v1/self/look', {}], ['/v1/settings/plugins/resume', {}]])
 })
 
 test('while Kami is restarted, what was known stays with a mark that the Host is away', async () => {
@@ -62,13 +62,21 @@ test('only an installed change is turned off and on', () => {
   assert.equal(canSwitch(change({ state: 'installed', version: 'v', on: true, sets: { update: true } })), false)
 })
 
-test('the countdown ends at zero', () => {
-  const now = Date.parse('2026-01-01T10:00:00Z')
-  assert.deepEqual([timeLeft('2026-01-01T10:09:05Z', now), timeLeft('2026-01-01T10:00:04.6Z', now), timeLeft('2026-01-01T09:00:00Z', now)], ['9:05', '0:05', '0:00'])
+test('the owner can go to every version but the one that runs, and sees each release once', () => {
+  const recovery = { running: 'mine', kept: 'mine', release: 'two', versions: [{ id: 'factory', release: 'two' }, { id: 'release-one', release: 'one' }, { id: 'release-two', release: 'two' }, { id: 'mine' }] }
+  assert.deepEqual(goodVersions(recovery).map(version => version.id), ['release-one', 'factory'])
+  assert.deepEqual(goodVersions({ ...recovery, running: 'release-two' }).map(version => version.id), ['mine', 'release-one'])
+  assert.deepEqual(goodVersions({ running: 'factory', kept: 'factory', release: 'two', versions: [{ id: 'factory', release: 'two' }] }), [])
+  assert.deepEqual([composing(self(change({ sets: { update: true }, state: 'checking' }))), composing(self(change({ sets: {}, state: 'installed' }), change()))], [true, false])
+})
+
+test('the time left is in minutes, and in seconds only at the end', () => {
+  const now = Date.parse('2026-01-01T10:00:00Z'), left = (until: string) => timeLeft('2026-01-01T' + until + 'Z', now, count => count + ' min')
+  assert.deepEqual([left('10:10:00'), left('10:09:05'), left('10:01:01'), left('10:01:00'), left('10:00:04.6'), left('09:00:00')], ['10 min', '9 min', '1 min', '0:59', '0:05', '0:00'])
 })
 
 test('every language has its own words, with the same places for names', () => {
-  const keys = ['improve', 'wish', 'send', 'looking', 'waiting', 'ready', 'install', 'keep', 'back', 'page', 'parts', 'fails', 'trying', 'problem'] as const
+  const keys = ['improve', 'wish', 'send', 'looking', 'waiting', 'ready', 'install', 'keep', 'back', 'page', 'parts', 'fails', 'trying', 'problem', 'makeHint', 'newer', 'update', 'look', 'newest', 'others', 'goBackAsk'] as const
   for (const { id } of languages) for (const key of keys) {
     const text = selfText(id, key, '#')
     assert.ok(text)

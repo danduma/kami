@@ -18,14 +18,15 @@ export function useBelowKeepBar(store: SelfStore, inset: EdgeInsets) {
  *  room above the page, because the changed Kami is to be tried meanwhile. */
 export function KeepBar() {
   const { language } = useLocale(), { store, self, error } = useSelf(), inset = useSafeAreaInsets()
-  const [now, setNow] = useState(Date.now), [busy, setBusy] = useState(false), [failed, setFailed] = useState('')
+  const [left, setLeft] = useState(''), [busy, setBusy] = useState(false), [failed, setFailed] = useState('')
   const recovery = self?.recovery, waiting = recovery?.waiting, until = waiting?.until, away = !!recovery?.phase || error
   useEffect(() => {
     if (!until) return
-    setNow(Date.now())
-    const timer = setInterval(() => setNow(Date.now()), 1000)
+    const look = () => setLeft(timeLeft(until, Date.now(), count => selfText(language, 'minutes', count)))
+    look()
+    const timer = setInterval(look, 1000)
     return () => clearInterval(timer)
-  }, [until])
+  }, [until, language])
   useEffect(() => { if (!waiting) { setBusy(false); setFailed('') } }, [waiting])
   if (!store || !waiting && !recovery?.phase) return null
   async function act(what: () => Promise<unknown>) {
@@ -33,7 +34,7 @@ export function KeepBar() {
     try { await what(); await store!.refresh() } catch (reason) { setFailed(problem(reason)); setBusy(false) }
   }
   return <View testID="keep-bar" style={[styles.bar, { paddingTop: inset.top + 10 }]}>
-    <Text accessibilityLiveRegion="none" style={styles.words}>{away ? selfText(language, 'restarting') : selfText(language, 'trying', timeLeft(until!, now))}</Text>
+    <Text accessibilityLiveRegion="none" style={styles.words}>{away ? selfText(language, 'restarting') : selfText(language, 'trying', left)}</Text>
     {!!waiting && !away && <View style={styles.buttons}>
       <View style={{ flex: 1 }}><Button label={selfText(language, 'back')} disabled={busy} onPress={() => void act(store.calls.back)} /></View>
       <View style={{ flex: 1 }}><Button primary label={selfText(language, 'keep')} disabled={busy} onPress={() => void act(() => store.calls.keep(recovery!.running))} /></View>

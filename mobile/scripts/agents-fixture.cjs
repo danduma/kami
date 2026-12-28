@@ -4,8 +4,8 @@
 const http = require('node:http')
 const { fakeHost, main } = require('../../frontend/tests/agentsJourney.cjs')
 
-// With `kami` it also has things that Kami did.
-const host = process.argv[2] === 'kami' ? require('../../frontend/tests/kamiSheetJourney.cjs').kamiHost() : fakeHost(), user = 'marlo', token = 'synthetic-phone'
+// With `kami` it also has things that Kami did, and with `self` Kami can be changed.
+const host = process.argv[2] === 'kami' ? require('../../frontend/tests/kamiSheetJourney.cjs').kamiHost() : process.argv[2] === 'self' ? require('../../frontend/tests/selfJourney.cjs').selfHost() : fakeHost(), user = 'marlo', token = 'synthetic-phone'
 let origin = ''
 const page = '<!doctype html><meta name="viewport" content="width=device-width"><title>Test sign-in</title><h1>Test sign-in page</h1>'
 
@@ -51,8 +51,9 @@ const controls = {
   saved: () => host.saved, typed: () => host.typed(),
   hold: ({ more }) => host.hold(more), sent: () => host.sent, talk: () => { for (let line = 1; line < 25; line++) host.say('Bed ' + line + ' has water.') }, begin: () => host.begin(), permit: () => host.permit(),
   codes: () => host.codes,
+  step: ({ name }) => host.steps[name](), calls: () => host.calls,
 }
-process.on('message', message => { const result = controls[message.type](message); process.send({ result: ['codes', 'saved', 'sent', 'typed'].includes(message.type) ? result : undefined }) })
+process.on('message', message => { const result = controls[message.type](message); process.send({ result: ['calls', 'codes', 'saved', 'sent', 'typed'].includes(message.type) ? result : undefined }) })
 
 server.listen(0, '127.0.0.1', () => { origin = 'http://127.0.0.1:' + server.address().port; console.log(origin) })
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { server.closeAllConnections(); server.close(() => process.exit(0)) })
