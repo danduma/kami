@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useReducer, useR
 import { Animated, Easing, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { keepLeaving, type Arrival, type Kept } from '../../frontend/src/chat/arrivals'
-import { brisk, calm, Glide, rollGoal } from '../../frontend/src/chat/glide'
+import { brisk, calm, Glide, Pop, rollGoal, solid } from '../../frontend/src/chat/glide'
 import type { Play } from '../../frontend/src/chat/transcript'
 import { useRequestPlace } from './cards/requests'
 import { useReducedMotion } from './ui'
@@ -91,10 +91,14 @@ export function Fold({ folded, gap, style, children }: { folded: boolean; gap: n
 /** Says whether what comes into the chat now is new. What is there when a chat opens does not move. */
 export const LiveContext = createContext<() => boolean>(() => false)
 
+/** The look of something that comes: `at` is its size from 0 to 1, and `before` the distance above it, which opens with it. */
+const popped = (at: Animated.Value, side: 'left' | 'right', before: number) => ({
+  opacity: at.interpolate({ inputRange: [0, .2, .8667, 1], outputRange: [0, .2, .8667, 1].map(solid) }), transformOrigin: side + ' top',
+  transform: [{ translateY: at.interpolate({ inputRange: [0, 1], outputRange: [-before, 0] }) }, { scale: at.interpolate({ inputRange: [0, 1], outputRange: [.01, 1] }) }],
+})
+
 /** Makes room for something in the chat in one gentle movement: when it comes, when its size changes and when it goes.
- *  What is new shows as a whole, and
- *  pops up from its lower corner while the chat slides up, like a message in a messenger. Several at once still add up to one
- *  movement. `side` is the corner. `before` and `after`
+ *  What is new grows from its corner on this `side` while the chat opens for it, like a message in WhatsApp. `before` and `after`
  *  are the distances around it. They open with it, and something without a height has none.
  *  With a `place`, and the `inner` ones in it, it must stand directly in the chat, which can then be moved to it. */
 export function Grow({ gone = false, onGone, before = 0, after = 0, place, inner, side = 'left', children }: { side?: 'left' | 'right'; gone?: boolean; onGone?: () => void; before?: number; after?: number; place?: string; inner?: string; children: ReactNode }) {
@@ -102,11 +106,12 @@ export function Grow({ gone = false, onGone, before = 0, after = 0, place, inner
   // From its first size on, the height is always given. Otherwise a new size would show before it can glide there.
   const [held, setHeld] = useState(arrives), [moving, setMoving] = useState(arrives), [arriving, setArriving] = useState(arrives)
   const height = useRef(new Animated.Value(0)).current, seen = useRef(new Animated.Value(arrives ? 0 : 1)).current
-  const grow = useRef({ glide: new Glide(0, brisk), size: 0, width: 0, frame: 0, last: 0, gone, onGone }).current
+  const grow = useRef({ glide: new Glide(0, brisk), size: 0, width: 0, frame: 0, last: 0, gone, onGone, pop: arrives ? new Pop() : undefined }).current
   grow.gone = gone; grow.onGone = onGone
   const goal = () => grow.gone ? 0 : grow.size
   const end = () => {
     cancelAnimationFrame(grow.frame); grow.frame = 0
+    if (grow.pop && grow.size) { grow.pop = undefined; if (!grow.gone) seen.setValue(1) }
     grow.glide.jump(goal()); height.setValue(grow.glide.at); setMoving(false); if (grow.size) setArriving(false)
     if (grow.gone) grow.onGone?.()
   }
@@ -115,6 +120,12 @@ export function Grow({ gone = false, onGone, before = 0, after = 0, place, inner
     if (!live() || Math.abs(goal() - grow.glide.at) < .5) { end(); return }
     setMoving(true); grow.last = performance.now()
     const tick = (now: number) => {
+      if (grow.gone) grow.pop = undefined
+      if (grow.pop?.step(grow.size, Math.max(0, now - grow.last) / 1000)) {
+        grow.last = now; grow.glide.jump(grow.size * grow.pop.at)
+        height.setValue(grow.glide.at); seen.setValue(grow.pop.at); grow.frame = requestAnimationFrame(tick); return
+      }
+      if (grow.pop) { grow.pop = undefined; seen.setValue(1); grow.glide.jump(grow.size) }
       grow.glide.pull = goal() < grow.glide.at ? calm : brisk // On Android a chat that shrinks fast trembles.
       const more = grow.glide.step(goal(), Math.max(0, now - grow.last) / 1000)
       grow.last = now
@@ -123,18 +134,17 @@ export function Grow({ gone = false, onGone, before = 0, after = 0, place, inner
     }
     grow.frame = requestAnimationFrame(tick)
   }
-  useEffect(() => { if (gone) { Animated.timing(seen, { toValue: 0, duration: 160, easing: out, useNativeDriver: true }).start(); run() } }, [gone])
+  useEffect(() => { if (gone) { Animated.timing(seen, { toValue: 0, duration: 160, easing: out, useNativeDriver: false }).start(); run() } }, [gone])
   useEffect(() => () => { cancelAnimationFrame(grow.frame); grow.frame = 0 }, [grow])
   const measure = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
-    const first = !grow.width, turned = !first && layout.width !== grow.width
+    const turned = grow.width > 0 && layout.width !== grow.width
     grow.width = layout.width; grow.size = layout.height > 0 ? before + layout.height + after : 0
-    if (first && arrives) Animated.timing(seen, { toValue: 1, duration: 220, easing: out, useNativeDriver: true }).start()
     if (!held) { grow.glide.jump(grow.size); height.setValue(grow.size); setHeld(true) }
     else if (turned) end()
     else run()
   }
   return <Animated.View onLayout={placed} pointerEvents={gone ? 'none' : 'auto'} accessibilityElementsHidden={gone} importantForAccessibility={gone ? 'no-hide-descendants' : 'auto'} style={held ? [{ height }, moving && (gone || !arriving) && { overflow: 'hidden' }] : { paddingTop: before, paddingBottom: after }}>
-    <Animated.View onLayout={measure} style={[{ opacity: seen }, arrives && !gone && { transform: [{ scale: seen.interpolate({ inputRange: [0, 1], outputRange: [.94, 1] }) }], transformOrigin: side + ' bottom' }, held && { position: 'absolute', left: 0, right: 0, top: before }]}>{children}</Animated.View>
+    <Animated.View onLayout={measure} style={[arrives && !gone ? popped(seen, side, before) : { opacity: seen }, held && { position: 'absolute', left: 0, right: 0, top: before }]}>{children}</Animated.View>
   </Animated.View>
 }
 
@@ -161,8 +171,7 @@ export function Fade({ on, style, children }: { on: boolean; style?: StyleProp<V
 
 const lastLine = 30, soft = 28
 
-/** A bubble of Kami. It comes as a whole and pops up from its lower corner while the chat slides up, like a message in a
- *  messenger. While more is written it grows downwards. Its words are laid out at once and only uncovered, so that no word
+/** A bubble of Kami. It grows from its corner while the chat opens for it, like a message in WhatsApp. While more is written it grows downwards. Its words are laid out at once and only uncovered, so that no word
  *  moves while it is read. A bubble that was there before the chat was opened is as large as its words and does not move.
  *  `before` is the distance above it, which opens with it. `surface` is the look of the bubble, `inside` the room around the
  *  words, and `fade` its colour, clear and full. */
@@ -171,11 +180,11 @@ export function Roll({ play, before = 0, wide, surface, inside, fade, back, chil
   if (play) moves.current = true
   const value = (at: number) => useRef(new Animated.Value(at)).current
   const room = value(0), height = value(0), width = value(0), edge = value(0), seen = value(play ? 0 : 1)
-  // `tall` is how much of the bubble shows, and `closed` how much of that has no room in the chat yet.
-  const roll = useRef({ tall: new Glide(0), closed: new Glide(0, brisk), size: { width: 0, height: 0 }, here: !play, play, space: 0, frame: 0, last: 0 }).current
+  // `tall` is how much of the bubble shows once it is there.
+  const roll = useRef({ tall: new Glide(0), pop: undefined as Pop | undefined, size: { width: 0, height: 0 }, here: !play, play, space: 0, frame: 0, last: 0 }).current
   roll.play = play
   const draw = () => {
-    room.setValue(roll.here ? Math.max(0, before + roll.tall.at - roll.closed.at) : 0); height.setValue(roll.tall.at); width.setValue(roll.size.width)
+    room.setValue(roll.here ? (before + roll.tall.at) * (roll.pop?.at ?? 1) : 0); seen.setValue(roll.here ? roll.pop?.at ?? 1 : 0); height.setValue(roll.tall.at); width.setValue(roll.size.width)
     edge.setValue(Math.max(0, Math.min(1, (roll.size.height - roll.tall.at) / soft)))
   }
   const run = () => {
@@ -184,11 +193,9 @@ export function Roll({ play, before = 0, wide, surface, inside, fade, back, chil
     const tick = (now: number) => {
       const seconds = Math.max(0, now - roll.last) / 1000, goal = rollGoal(roll.size.height, roll.play !== 'part', lastLine, roll.tall.at)
       roll.last = now
-      if (!roll.here && goal > 0) {
-        roll.here = true; roll.tall.jump(goal); roll.closed.jump(before + goal)
-        Animated.timing(seen, { toValue: 1, duration: 220, easing: out, useNativeDriver: true }).start()
-      }
-      const more = [roll.tall.step(goal, seconds), roll.closed.step(0, seconds)].some(Boolean)
+      if (!roll.here && goal > 0) { roll.here = true; roll.tall.jump(goal); roll.pop = new Pop() }
+      const comes = roll.pop?.step(before + roll.tall.at, seconds), more = roll.tall.step(goal, seconds) || comes
+      if (!comes) roll.pop = undefined
       draw()
       roll.frame = more ? requestAnimationFrame(tick) : 0
     }
@@ -201,7 +208,7 @@ export function Roll({ play, before = 0, wide, surface, inside, fade, back, chil
   if (moves.current && !began.current) { began.current = true; draw() }
   const rolling = moves.current, most = wide ? { width: '90%' as const } : { maxWidth: '90%' as const }
   return <Animated.View style={[{ alignSelf: 'stretch' }, rolling ? { height: room } : { paddingTop: before }]} onLayout={({ nativeEvent }) => { const next = nativeEvent.layout.width; if (next !== roll.space) { roll.space = next; setSpace(next) } }}>
-    <Animated.View style={[rolling && { position: 'absolute', left: 0, right: 0, top: before }, { opacity: seen, transform: [{ scale: seen.interpolate({ inputRange: [0, 1], outputRange: [.94, 1] }) }], transformOrigin: 'left bottom' }]}>
+    <Animated.View style={[rolling && { position: 'absolute', left: 0, right: 0, top: before }, rolling && popped(seen, 'left', before)]}>
       <Animated.View style={[surface, rolling ? { width, height } : [{ alignSelf: 'flex-start' }, most]]}>
         {back}
         {/* Without a width the words would be measured one below the other, and the bubble would shoot up. */}

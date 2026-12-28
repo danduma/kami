@@ -1,6 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useReducer, useRef, type ReactNode } from 'react'
 import { keepLeaving, type Arrival, type Kept } from './arrivals'
-import { brisk, calm, Glide } from './glide'
+import { brisk, calm, Glide, Pop } from './glide'
 
 /** `live` says whether what comes now is new. What is there when a chat opens does not move. `moved` keeps the end of the chat in view. */
 type Motion = { live: () => boolean; moved: () => void }
@@ -8,8 +8,7 @@ const still: Motion = { live: () => false, moved: () => {} }
 export const MotionContext = createContext(still)
 
 /** Makes room for something in the chat in one gentle movement: when it comes, when its size changes and when it goes.
- *  What is new shows as a whole and slides up
- *  with the chat, like a message in a messenger. Several at once still add up to one movement. */
+ *  What is new grows from its corner while the chat opens for it, like a message in WhatsApp. */
 export function Grow({ gone = false, onGone, className, children }: { gone?: boolean; onGone?: () => void; className?: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null), motion = useContext(MotionContext)
   const now = useRef({ gone, onGone, motion }), move = useRef<() => void>(undefined)
@@ -17,16 +16,22 @@ export function Grow({ gone = false, onGone, className, children }: { gone?: boo
   useLayoutEffect(() => {
     const outside = box.current!, content = outside.firstElementChild as HTMLElement, arrives = now.current.motion.live()
     const glide = new Glide(arrives ? 0 : content.offsetHeight, brisk)
-    let frame = 0, last = 0, width = content.offsetWidth
+    let frame = 0, last = 0, width = content.offsetWidth, pop = arrives ? new Pop() : undefined
     const goal = () => now.current.gone ? 0 : content.offsetHeight
+    const whole = () => { pop = undefined; outside.classList.remove('arriving'); content.style.transform = content.style.opacity = '' }
     const stop = () => {
-      cancelAnimationFrame(frame); frame = 0; glide.jump(goal())
-      outside.classList.remove('growing', 'arriving'); outside.style.height = now.current.gone ? '0' : ''
+      cancelAnimationFrame(frame); frame = 0; glide.jump(goal()); whole()
+      outside.classList.remove('growing'); outside.style.height = now.current.gone ? '0' : ''
       now.current.motion.moved()
       if (now.current.gone) now.current.onGone?.()
     }
-    const draw = () => { outside.style.height = glide.at + 'px'; now.current.motion.moved() }
+    const draw = () => {
+      if (pop) { glide.jump(goal() * pop.at); content.style.transform = 'scale(' + pop.at + ')'; content.style.opacity = String(pop.seen) }
+      outside.style.height = glide.at + 'px'; now.current.motion.moved()
+    }
     const tick = (time: number) => {
+      if (pop && !now.current.gone && pop.step(goal(), Math.max(0, time - last) / 1000)) { last = time; draw(); frame = requestAnimationFrame(tick); return }
+      if (pop) { if (!now.current.gone) glide.jump(goal()); whole() }
       glide.pull = goal() < glide.at ? calm : brisk // As on the phone, where a chat that shrinks fast trembles.
       const more = glide.step(goal(), Math.max(0, time - last) / 1000)
       last = time
@@ -41,11 +46,11 @@ export function Grow({ gone = false, onGone, className, children }: { gone?: boo
       outside.classList.add('growing'); draw()
       last = performance.now(); frame = requestAnimationFrame(tick)
     }
-    if (arrives) { outside.classList.add('arrives', 'arriving'); change() }
+    if (arrives) { outside.classList.add('arriving'); change() }
     const growth = new ResizeObserver(change)
     growth.observe(content)
     move.current = change
-    return () => { growth.disconnect(); cancelAnimationFrame(frame); outside.classList.remove('growing', 'arrives', 'arriving'); outside.style.height = '' }
+    return () => { growth.disconnect(); cancelAnimationFrame(frame); whole(); outside.classList.remove('growing'); outside.style.height = '' }
   }, [])
   useLayoutEffect(() => { if (gone) move.current?.() }, [gone])
   return <div ref={box} className={'grow' + (className ? ' ' + className : '') + (gone ? ' leaves' : '')} inert={gone}><div className="grow-in">{children}</div></div>

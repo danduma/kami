@@ -28,6 +28,21 @@ export class Glide {
   }
 }
 
+/** How something new comes, as a message does in WhatsApp: it grows from its corner to its full size, quickly at first and
+ *  softly at the end, and the chat opens for it in step with that. Something tall takes longer, so that the chat does not jump. */
+export class Pop {
+  private time = 0
+  /** Its size now, from 0 to 1. The room it takes in the chat is this part of its height. */
+  get at() { return 1 - (1 - Math.min(1, this.time)) ** 3 }
+  /** How much of it can be seen. It is solid before it has its full size. */
+  get seen() { return solid(this.at) }
+  step(height: number, seconds: number) {
+    this.time += Math.min(seconds, 1 / 30) / Math.max(.2, Math.min(.5, height / 560))
+    return this.time < 1
+  }
+}
+export const solid = (at: number) => Math.max(0, Math.min(1, at * 1.5 - .3))
+
 /** How much of a text `height` tall may show. The last line of one that is still arriving can change, so it waits below the edge. */
 export function rollGoal(height: number, whole: boolean, line: number, at: number) {
   if (whole) return height

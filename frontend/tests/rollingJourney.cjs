@@ -44,7 +44,8 @@ function watch() {
     if (window.notes !== notes) return
     const article = [...document.querySelectorAll('.assistant-message')].at(-1), box = article?.querySelector('.roll')
     notes.frames.push({ at: now, height: box?.getBoundingClientRect().height ?? 0, below: panel.scrollHeight - panel.scrollTop - panel.clientHeight, rolling: box?.classList.contains('rolling') })
-    if (box?.classList.contains('rolling') || seen.size) {
+    // For its first moments the bubble grows as a whole, with its words.
+    if (box && !box.firstElementChild.style.transform && (box.classList.contains('rolling') || seen.size)) {
       const top = box.getBoundingClientRect().top, edge = box.getBoundingClientRect().height, walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT)
       let place = 0
       for (let node; (node = walk.nextNode());) for (const { 0: word, index } of node.data.matchAll(/\S+/g)) {

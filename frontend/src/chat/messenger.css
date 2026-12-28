@@ -67,18 +67,16 @@
 .message-fold .markdown-text > :first-child { margin-top: 0; }
 .message-fold .markdown-text > :last-child { margin-bottom: 0; }
 /* New text comes as a whole. What is written after it is uncovered from above, with a soft edge. */
-.roll.arrives > div { animation: grow-in 200ms var(--ease); }
+.roll > div { transform-origin: left top; }
 .roll.rolling > div { overflow: clip; mask-image: linear-gradient(to top, transparent, #000 var(--roll-edge)); }
-/* Whatever else comes into the chat pops up from its lower corner while the chat makes room, and closes again. */
+/* Whatever else comes into the chat grows from its corner while the chat makes room, and closes again. */
 .grow { min-width: 0; }
 .grow-in { display: flow-root; min-width: 0; }
 .grow.growing:not(.arriving) { overflow-y: clip; }
-.grow.arrives > .grow-in { transform-origin: left bottom; animation: grow-in 200ms var(--ease), grow-pop 260ms var(--ease); }
-.grow.arrives > .grow-in:has(> .user-message) { transform-origin: right bottom; }
-.grow > .grow-in { transition: opacity 180ms; }
+.grow > .grow-in { transform-origin: left top; }
+.grow > .grow-in:has(> .user-message) { transform-origin: right top; }
+.grow:not(.arriving) > .grow-in { transition: opacity 180ms; }
 .grow.leaves > .grow-in { opacity: 0; }
-@keyframes grow-in { from { opacity: 0; } }
-@keyframes grow-pop { from { transform: scale(.94); } }
 /* The distances belong to what they stand above, so that they open with it. */
 .message.assistant-message { margin-bottom: 0; }
 .assistant-message > .message-blocks { gap: 0; }
@@ -87,4 +85,4 @@
 .message-end > .grow-in { padding-bottom: 30px; }
 .message-end > .grow-in:has(> .message-footer) { padding-bottom: 14px; }
 .quiet > .message-end > .grow-in { padding-bottom: 6px; }
-@media (prefers-reduced-motion: reduce) { .message-fold, .grow > .grow-in { transition: none; } .grow.arrives > .grow-in, .roll.arrives > div, .generation-row { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .message-fold, .grow > .grow-in { transition: none; } .generation-row { animation: none; } }

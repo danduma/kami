@@ -33,12 +33,12 @@ function watch() {
   }
   next()
 }
-/** The largest jump of one thing in one frame, beyond what a glide does in that time, and how often things turned round. */
+/** The largest jump of one thing in one frame, beyond what a glide or something that grows does in that time, and how often things turned round. */
 function judge(notes) {
   let jump = { px: 0 }, turns = 0
   const way = new Map(), when = new Map(), turned = []
   for (let index = 1; index < notes.length; index++) {
-    const time = Math.max(16, notes[index].now - notes[index - 1].now), most = 1.6 * Math.min(time, 50) + 3
+    const time = Math.max(16, notes[index].now - notes[index - 1].now), most = 2 * Math.min(time, 50) + 3
     for (const [name, top] of Object.entries(notes[index].at)) {
       const before = notes[index - 1].at[name]
       if (before === undefined) continue
