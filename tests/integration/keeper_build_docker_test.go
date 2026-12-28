@@ -56,8 +56,9 @@ func (s *site) built(version string, limit time.Duration) (protocol.Build, []str
 	return protocol.Build{}, nil
 }
 
-// source takes the source of the release out, as the Host does, and gives its folder and a way to change files in it.
-func (s *site) source() (string, func(name, text string)) {
+// source takes the source of a release out, as the Host does, and gives its folder and a way to
+// change files in it. Without a name it is the installed one.
+func (s *site) source(release string) (string, func(name, text string)) {
 	t := s.t
 	t.Helper()
 	s.eventually("the Host has its door", func() bool {
@@ -77,7 +78,7 @@ func (s *site) source() (string, func(name, text string)) {
 	if err := os.Mkdir(source, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	s.door("-o source.tar http://keeper/v1/source")
+	s.door("-o source.tar http://keeper/v1/source?release=" + release)
 	s.docker("cp", s.host()+":/tmp/source.tar", filepath.Join(folder, "source.tar"))
 	if out, err := exec.CommandContext(t.Context(), "tar", "-xf", filepath.Join(folder, "source.tar"), "-C", source).CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
@@ -96,7 +97,7 @@ func (s *site) source() (string, func(name, text string)) {
 func TestDockerAChangeIsCheckedBuiltAndTried(t *testing.T) {
 	s := newSite(t)
 	s.write("first")
-	source, put := s.source()
+	source, put := s.source("")
 	put("internal/speech/failure/changed_test.go", "package failure\n\nimport \"testing\"\n\nfunc TestBrokenOnPurpose(t *testing.T) { t.Fatal(\"on purpose\") }\n")
 	put("internal/speech/failure/changed.go", "package failure\n\n// Changed is what the owner wanted.\nconst Changed = true\n")
 	running := s.host()
@@ -163,7 +164,7 @@ func TestDockerAChangeIsCheckedBuiltAndTried(t *testing.T) {
 func TestDockerAChangeOfPagesAndDataComesBackWhole(t *testing.T) {
 	s := newSite(t)
 	s.write("first")
-	source, put := s.source()
+	source, put := s.source("")
 	title, err := os.ReadFile(filepath.Join(source, "frontend/index.html"))
 	if err != nil {
 		t.Fatal(err)

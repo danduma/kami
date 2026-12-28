@@ -144,7 +144,11 @@ func newSite(t *testing.T, more ...string) *site {
 	t.Setenv("KAMI_CONFIG_FILE", filepath.Join(root, "configs/default.yaml"))
 	// The Controller's image has a name of its own, because a switch gives it to another one.
 	name := s.project + ":controller"
-	s.docker("tag", s.images["CONTROLLER"], name)
+	if strings.HasPrefix(s.images["CONTROLLER"], "localhost:") {
+		name = s.images["CONTROLLER"] // It comes from a registry of the test.
+	} else {
+		s.docker("tag", s.images["CONTROLLER"], name)
+	}
 	own := put("own.yaml", fmt.Sprintf("services:\n  controller:\n    image: %s\n    ports: !override [\"127.0.0.1::8080\"]\n  redis:\n    ports: !override []\n  keeper:\n    image: %s\n    ports: !override [\"127.0.0.1::8081\"]\n", name, s.images["KEEPER"])+strings.Join(more, ""))
 	s.compose = []string{"compose", "--project-name", s.project, "--env-file", "/dev/null", "-f", filepath.Join(root, "compose.yaml"), "-f", filepath.Join(root, "compose.keeper.yaml"), "-f", own}
 	t.Cleanup(func() {
