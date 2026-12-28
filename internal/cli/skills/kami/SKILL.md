@@ -52,7 +52,15 @@ its result goes to the chat. For a part of your own work use `start_helper`.
 
 With `agent-browser` the owner can watch the page in their chat. It opens as wide as
 a phone; `agent-browser set viewport 1280 800` shows a site as on a desktop, if it
-needs that.
+needs that. Sign-ins stay when the browser closes, which it does after ten idle
+minutes; open the page again to go on.
+
+The owner can take over that browser. For a sign-in, a captcha, a code, or the last
+press that pays, publishes or sends, get the page ready up to there and leave the
+browser open. End your turn, saying which page it is and what is left for the owner.
+Never ask for a password or a code. While the owner uses the browser, commands for it
+are refused; do not try again. You hear when they have finished: take a new snapshot,
+because the page has changed, and go on.
 
 The Host preserves connector access and owner approval requirements. A worker
 cannot approve on the owner's behalf. Ask the owner before actions outside

@@ -1,6 +1,6 @@
 ---
 title: Web, browser and plugins
-description: Web search, a browser that you can watch, and plugins that teach Kami more.
+description: Web search, a browser that you can watch and take over, and plugins that teach Kami more.
 ---
 
 ## Search the web
@@ -10,6 +10,20 @@ Choose a service under **Settings → AI → Web search** and press **Use provid
 ## Use websites
 
 Kami has a browser of its own. It can open pages, fill in forms and take pictures of what it sees. While it works, a card in the chat shows the page and says what happens on it, such as "Pressing “Search”". What Kami types is never named. This works for the coding agents too that Kami sends out. Press **Open browser** to watch on the full screen.
+
+### Take over the browser
+
+Some steps are yours: a password, a code from your phone, the last press that pays. Kami gets the page ready, asks you, and waits.
+
+1. Press **Open browser** on the card, then **Take over**.
+2. Use the page as in any browser. On the phone, a tap presses, one finger scrolls and two fingers zoom. The blue button opens the keyboard.
+3. Press **Give back**. Kami looks at the page and goes on.
+
+What you type goes only to the page. It is in no chat and no list of what Kami did. Kami can see the page again when you give it back.
+
+You can switch to another app to fetch a code. After ten minutes without you, the browser goes back to Kami by itself. In a drop-down list on a page, use the arrow keys: the open list is not in the picture.
+
+You stay signed in on the websites, separately for each chat and each browser in it. The browser itself closes after ten quiet minutes. If the page is gone when you come, tell Kami to open it again. The sign-ins go when you delete the chat or update Kami.
 
 ## Plugins
 

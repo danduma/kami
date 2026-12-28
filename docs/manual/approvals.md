@@ -31,7 +31,7 @@ If Kami can't tell whether an approved change went through, it says so and doesn
 
 The lock works for everything that goes through Kami's connections. In these cases Kami is only *told* to ask first:
 
-- buttons on websites where you signed in with Kami's browser
+- buttons on websites where you signed in with Kami's browser. Kami leaves the last press that pays, publishes or sends to you, and you can [take over](plugins.md#take-over-the-browser) at any time
 - commands that use a sign-in you put on Kami's computer
 - a token for which you turned on **Share with command-line tools**
 - files on Kami's own computer, for which a chat has [its own setting](chats.md#chat-options)

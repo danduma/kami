@@ -21,7 +21,7 @@ uses `agent-browser set viewport 1280 800`.
 The agent-browser plugin owns discovery, upstream daemon WebSockets, reconnection,
 and browser cleanup. It scans the owned directories for `.stream`/`.pid`, attaches
 the directory's Agent identity to observations and configures the daemon's native
-30 minute idle timeout. Agent CLI commands can close browsers explicitly. Plugin
+10 minute idle timeout. Agent CLI commands can close browsers explicitly. Plugin
 disposal closes browsers in each known directory. Small owner records remain so
 still-running Agent environments continue to work after plugin reactivation.
 The Host does not poll or connect to browser daemons.
@@ -47,8 +47,9 @@ Harness Session, `browserSession` is the CLI name inside its isolated directory,
 and `event.id` pairs an operation with its result. No chat/turn data is added to
 the upstream browser protocol.
 
-There is no browser `sessions` snapshot or `initial()` registration. Opening an
-SSE connection never asks the browser plugin for a list. `session.added` is still
+There is no `initial()` registration. Opening an SSE connection never asks the
+browser plugin for a list. A chat that comes on the screen does, with `show`
+(below), because Kami may have asked its owner to use a browser before that. `session.added` is still
 pushed when a daemon is discovered or reconnected, and is idempotent. A real
 operation can create state before `session.added`; no business ordering or replay
 is required. Pending frames may be coalesced, queues are bounded and discovery
@@ -74,8 +75,8 @@ The first real operation inserts a browser card at the current content-block
 boundary in the chat timeline. Display-block grouping respects that boundary while keeping a single Assistant
 reply and avatar; later steps render after the inline card. The card stays at that position;
 new messages follow it. There is no separate browser region. Hidden pages do not
-create cards. Returning to a page or reconnecting does not restore cards from
-live instances or old history. Dismissal suppresses that operation's late result;
+create cards. Returning to a chat brings back the card of a browser that is still open, after the
+last message, and never one from old history. Dismissal suppresses that operation's late result;
 a new operation can show the card again.
 
 State keeps only `latestOperation` and the names of the elements that the last
@@ -122,3 +123,53 @@ browser and live tab, then calls the CLI with that directory. This does not
 create an Agent tool call or conversation event. It can change the active tab,
 so a person viewing tabs and an Agent operating the same browser see the same
 page. It does not expose arbitrary CLI execution.
+
+`{"action":"show","agentSessionId":"…"}` returns what a client would have seen of the
+open browsers of one chat: for each its `browserSession`, whether it is `held`, and the
+last `command`, `url`, `tabs` and `frame` event.
+
+## Sign-ins
+
+`internal/cliagents/agent-browser.sh` stands in front of `agent-browser` in the owner's
+shells, in `.dsh/agents/front`, the first folder of their PATH. Every named browser of a
+chat gets a lasting profile in the chat's browser directory, so a sign-in outlives a
+closed Chrome. A browser that was started with settings of its own, such as
+`--allowed-domains`, runs without one, and `<name>.lasting` remembers which it is. The
+plugin's calls set no `AGENT_BROWSER_ARGS` and pass through unchanged. A deleted chat
+takes its browser directory with it, and a task's goes when the task is removed.
+Sessions with other people have none of this. The directory is not on the data volume, so
+a new container starts without sign-ins.
+
+## The owner takes over
+
+`{"action":"hold"}`, `{"action":"input","events":[…]}` and `{"action":"release"}` name a
+browser like `select-tab` does.
+
+- `hold` writes `<name>.held` in the browser's directory, asks the daemon for 12 pictures
+  a second and announces `session.held` with an id. The program in front of
+  `agent-browser` ends every command of the agent for that browser at once.
+- `input` passes on `input_mouse` (press, release, move, wheel) and `input_keyboard`
+  (`char`, and `keyDown`/`keyUp` of keys such as Enter), in order, with the known fields
+  only. An Enter needs the character `\r` to send a form; the plugin adds it. Each call
+  touches the file, and clients send an empty list every minute while the app is in front.
+- A file older than 10 minutes counts as gone. The plugin deletes it, asks for 4 pictures
+  a second again and announces `session.released`, as it does for `release` and when a
+  held browser closes. The file survives a restart of the plugin.
+- Only input and commands restart the daemon's idle time, watching does not. The plugin
+  runs `stream status` once a minute during a hold and once after it, so the agent finds
+  the page open.
+- A task's browser ends with the task's CLI process. When the pool of processes is full,
+  one whose browser is held is closed last.
+
+On `session.released` the Host posts “The owner has finished with the browser.” to the
+chat of the browser, once for each hold, and wakes it (`internal/host/browser_hold.go`).
+
+What the owner types is in no event: the daemon reports no command for this input, and
+the plugin would drop one. An open native drop-down list is not in the picture, because
+Chrome draws it outside the page; the arrow keys work on it.
+
+Clients send one request at a time (`frontend/src/browser/hands.ts`). What comes meanwhile
+goes together in the next one, moves are thinned out and letters never. Typing goes
+through a hidden field whose changes become letters and Backspace, so keyboards that
+correct words or join letters work. Closing the view releases the browser; sending the app
+to the background does not.
