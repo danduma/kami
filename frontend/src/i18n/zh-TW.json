@@ -1601,6 +1601,7 @@
   "New messages": "有新訊息",
   "Topic actions": "話題操作",
   "Could not save the topic. Try again.": "無法儲存話題，請重試。",
+  "Could not save the order. Try again.": "無法儲存順序，請重試。",
   "Could not move the chat. Try again.": "無法移動對話，請重試。",
   "Filter by topic": "依話題篩選",
   "Topic: {name}": "話題：{name}",

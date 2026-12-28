@@ -10,6 +10,7 @@ import type { Topic } from '../tasks/duties'
 import { ChatRow, type Asks, type OpenMenu } from '../topics/ChatRow'
 import { MoveDialog, NameDialog } from '../topics/NameDialog'
 import { TopicsList } from '../topics/TopicsList'
+import { useDragging } from '../topics/useDragging'
 import { useTopics } from '../topics/useTopics'
 import '../topics/topics.css'
 
@@ -60,7 +61,9 @@ export function Sidebar(props: Props) {
     if (!menu) return
     const node = menuRef.current!, box = node.getBoundingClientRect()
     node.style.left = Math.max(8, Math.min(menu.x, window.innerWidth - box.width - 8)) + 'px'
-    node.style.top = Math.max(8, Math.min(menu.y, window.innerHeight - box.height - 8)) + 'px'
+    // On a small screen the tabs stand below the list, and above the menu.
+    const tabs = document.querySelector('.navigation-rail')?.getBoundingClientRect().top || window.innerHeight
+    node.style.top = Math.max(8, Math.min(menu.y, tabs - box.height - 8)) + 'px'
     node.querySelector('button')?.focus()
     function dismiss(event: PointerEvent) {
       if (!node.contains(event.target as Node)) setMenu(null)
@@ -85,9 +88,15 @@ export function Sidebar(props: Props) {
     try { await action() } catch { setProblem(failed) }
   }
 
+  const list = useRef<HTMLDivElement>(null), [landed, setLanded] = useState<{ topic: string }>()
+  useDragging(list, {
+    topic: (slug, after) => void attempt(() => topics.arrangeTopic(slug, after), 'Could not save the order. Try again.'),
+    chat: (id, topic, after) => { setLanded({ topic }); void attempt(() => topics.arrangeChat(id, topic, after), 'Could not save the order. Try again.') },
+  })
+
   // A chat cannot be moved into the topic where it already is.
   const others = (row: SessionRow) => topics.active().filter(topic => topic.slug !== row.topic)
-  const chatRow = (row: SessionRow) => <ChatRow key={row.sessionId} id={row.sessionId} title={rowTitle(row)} icon={row.app ? <Layers2 size={16} strokeWidth={1.65} /> : <MessageSquare size={16} strokeWidth={1.65} />} selected={row.sessionId === props.selected}
+  const chatRow = (row: SessionRow) => <ChatRow key={row.sessionId} id={row.sessionId} line={{ kind: 'chat', id: row.sessionId }} title={rowTitle(row)} icon={row.app ? <Layers2 size={16} strokeWidth={1.65} /> : <MessageSquare size={16} strokeWidth={1.65} />} selected={row.sessionId === props.selected}
     note={row.title ? undefined : new Date(row.createdAt).toLocaleString(language, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
     asking={asks(row.sessionId)} unread={topics.unread(row.sessionId)} menu={!row.app || row.topic || others(row).length > 0 ? menuOf({ row }) : undefined} onChoose={props.onChoose} />
   const side = topics.side().filter(row => row.sessionId !== props.mainChat)
@@ -121,19 +130,19 @@ export function Sidebar(props: Props) {
         <button type="button" className="new-chat" onClick={() => props.onCreate()} disabled={props.creating}>
           <Plus size={18} strokeWidth={1.7} /><span>{t('New chat')}</span>
         </button>
-        <div className="session-list">
+        <div ref={list} className="session-list">
           {error && <p className="sidebar-feedback" role="alert">{t(error)} <button type="button" className="text-button" onClick={props.needsModel ? props.onSettings : () => { topics.refresh(); props.onRetry() }}>{props.needsModel ? t('Open model settings') : t('Retry')}</button></p>}
           {problem && <p className="sidebar-feedback" role="alert">{t(problem)}</p>}
           {props.mainChat && <ChatRow id={props.mainChat} title={called} icon={<MessageSquare size={16} strokeWidth={1.65} />} selected={props.mainChat === props.selected} asking={asks(props.mainChat)} unread={topics.unread(props.mainChat)} onChoose={props.onChoose}
             mark={<span className="main-chat-mark" role="img" aria-label={t('Main chat')} title={t('Main chat')}><Pin size={14} strokeWidth={1.6} aria-hidden="true" /></span>} />}
           {topics.loaded && <>
-            <TopicsList selected={props.selected} asks={asks} creating={props.creating} chatRow={chatRow} topicMenu={topic => menuOf({ topic })} onChoose={props.onChoose}
+            <TopicsList selected={props.selected} landed={landed} asks={asks} creating={props.creating} chatRow={chatRow} topicMenu={topic => menuOf({ topic })} onChoose={props.onChoose}
               onNewTopic={() => setDoing({ kind: 'new-topic', anchor: document.activeElement as HTMLElement })} onNewChat={props.onCreate}
               onBringBack={topic => void attempt(() => topics.archive(topic.slug, false), 'Could not save the topic. Try again.')} />
             <section aria-labelledby="side-heading">
-              <div className="section-heading"><h3 id="side-heading">{t('Side chats')}</h3></div>
+              <div className="section-heading" data-line="side"><h3 id="side-heading">{t('Side chats')}</h3></div>
               {side.map(chatRow)}
-              {!side.length && !topics.hasMore && <p className="sidebar-feedback">{t('No side chats yet')}</p>}
+              {!side.length && !topics.hasMore && <p className="sidebar-feedback" data-line="other">{t('No side chats yet')}</p>}
             </section>
           </>}
           {topics.hasMore && <LoadMore key={topics.rows.length} more={topics.more} />}

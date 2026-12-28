@@ -416,6 +416,7 @@ export const chinese: Readonly<Record<string, string>> = {
   "Add account": "添加账号",
   "Topic actions": "话题操作",
   "Could not save the topic. Try again.": "无法保存话题，请重试。",
+  "Could not save the order. Try again.": "无法保存顺序，请重试。",
   "Could not move the chat. Try again.": "无法移动会话，请重试。",
   "Filter by topic": "按话题筛选",
   "Topic: {name}": "话题：{name}",

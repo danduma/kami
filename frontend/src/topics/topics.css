@@ -12,6 +12,14 @@
 .topic-fold[aria-expanded=true] svg { transform: rotate(90deg); }
 .topic-chats { margin-left: 23px; padding-left: 6px; border-left: 1px solid var(--line); }
 .topic-chats .chat-link { padding: 8px; }
+[data-line=topic], [data-line=chat] { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.is-dragging, .is-dragging * { cursor: grabbing !important; }
+.is-dragging :is([data-line], .sidebar-topic):not(.dragged) { transition: transform 180ms var(--ease); }
+.is-dragging .chat-row:not(.dragged):not(.selected):hover { background: none; }
+.dragged { position: relative; z-index: 2; transition: translate 160ms var(--ease); border-radius: 8px; background: var(--canvas); box-shadow: var(--popover-shadow); }
+.dragged.chat-row, .dragged > .chat-row:not(.selected) { background: var(--surface-2); }
+.chat-row.drop-here { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.section-heading.drop-here { color: var(--accent); }
 .archived-topics { margin: 6px 9px 0; color: var(--muted); font-size: 12px; }
 .archived-topics summary { padding: 6px 0; cursor: pointer; }
 .archived-topics ul, .topic-choices { margin: 0; padding: 0; list-style: none; }
@@ -56,4 +64,4 @@
   .workspace-header .header-menu > .icon-button:has(.topic-menu-name) { max-width: 116px; }
   .workspace-header-start .header-menu-panel { left: 12px; right: 12px; }
 }
-@media (prefers-reduced-motion: reduce) { .topic-fold svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .topic-fold svg, .is-dragging :is([data-line], .sidebar-topic):not(.dragged) { transition: none; } }

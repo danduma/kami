@@ -1601,6 +1601,7 @@
   "New messages": "Neue Nachrichten",
   "Topic actions": "Aktionen für das Thema",
   "Could not save the topic. Try again.": "Das Thema konnte nicht gespeichert werden. Versuche es erneut.",
+  "Could not save the order. Try again.": "Die Reihenfolge konnte nicht gespeichert werden. Versuche es erneut.",
   "Could not move the chat. Try again.": "Der Chat konnte nicht verschoben werden. Versuche es erneut.",
   "Filter by topic": "Nach Thema filtern",
   "Topic: {name}": "Thema: {name}",

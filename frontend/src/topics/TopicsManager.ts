@@ -2,6 +2,7 @@ import type { SessionRow } from '../api/controller.ts'
 import { appPath } from '../apps/bridge.ts'
 import type { PlacesView } from '../apps/places.ts'
 import { topicsPath, type Topic } from '../tasks/duties.ts'
+import { arranged, placedAfter, type Order } from './order.ts'
 
 type Request = <T>(path: string, options?: RequestInit) => Promise<T>
 type Events = { connecting: boolean; onRead?: (chat: string, data: unknown) => void; subscribe(key: string, listener: () => void): () => void }
@@ -25,6 +26,11 @@ export class TopicsManager implements PlacesView {
   /** Both lists have been read at least once. */
   loaded = false
   private topicsKnown = false
+  private order: Order = {}
+  // The order of the Host counts again once it has all that was arranged here.
+  private arrangedAt = -1
+  private arranging = 0
+  private saving: Promise<unknown> = Promise.resolve()
   private cursor = ''
   private counts = new Map<string, number>()
   // A tick for each thing that happens, to tell what is older.
@@ -54,6 +60,7 @@ export class TopicsManager implements PlacesView {
   snapshot = () => this.version
   private changed() { this.version++; for (const listener of this.listeners) listener() }
 
+  private sortTopics() { this.topics = arranged(this.topics, this.order.topics, topic => topic.slug) }
   active() { return this.topics.filter(topic => !topic.archived) }
   title(slug: string) { return this.topics.find(topic => topic.slug === slug)?.title ?? slug }
   topicOfChat(chat: string) { return this.topics.find(topic => topic.sessionId === chat) }
@@ -64,7 +71,11 @@ export class TopicsManager implements PlacesView {
   }
   titleOf(chat: string) { return this.topicOfChat(chat)?.title ?? this.rows.find(row => row.sessionId === chat)?.title ?? '' }
   get hasMore() { return Boolean(this.cursor) }
-  private listed(topic: string) { return this.rows.filter(row => !row.isMain && !row.topicChat && (row.topic ?? '') === topic && !this.topicOfChat(row.sessionId)) }
+  /** Newest first, until the owner arranges them. A new chat then still comes on top. */
+  private listed(topic: string) {
+    const rows = this.rows.filter(row => !row.isMain && !row.topicChat && (row.topic ?? '') === topic && !this.topicOfChat(row.sessionId))
+    return arranged(rows, this.order.chats?.[topic], row => row.sessionId, (row, known) => known.every(other => row.createdAt > other.createdAt))
+  }
   /** The chats about one thing within a topic, and those of its apps, besides its lasting chat. */
   inside(slug: string) { return this.listed(slug) }
   /** The chats that belong to no topic. */
@@ -145,11 +156,13 @@ export class TopicsManager implements PlacesView {
       return { rows, cursor }
     }
     // One list is still of use when the other cannot be read.
-    const [topics, chats] = await Promise.allSettled([this.request<{ topics: Topic[] }>(topicsPath, { signal }), sessions()])
+    const [topics, chats] = await Promise.allSettled([this.request<{ topics: Topic[]; order?: Order }>(topicsPath, { signal }), sessions()])
     if (signal.aborted) return
     if (topics.status === 'fulfilled') {
       this.topicsKnown = true
       this.topics = merged(topics.value.topics, this.topicNews, since, topic => topic.slug)
+      if (!this.arranging && this.arrangedAt < since) this.order = topics.value.order ?? {}
+      this.sortTopics()
       for (const topic of topics.value.topics) this.count(topic.sessionId, topic.unread, since)
     }
     if (chats.status === 'fulfilled') {
@@ -250,6 +263,42 @@ export class TopicsManager implements PlacesView {
     await this.request(app ? appPath(app) : chatPath(chat), json('PATCH', { topic }))
     const row = this.rows.find(row => row.sessionId === chat)
     if (row) this.place(chat, { ...row, topic: topic || undefined })
+  }
+
+  // ---- The order of the list. It shows at once, and the Host is told after that.
+
+  /** Puts a topic right below another one, or first. */
+  async arrangeTopic(slug: string, after?: string) {
+    const topics = placedAfter(this.topics.map(topic => topic.slug), slug, after)
+    this.order = { ...this.order, topics }
+    this.sortTopics()
+    await this.arrange(() => this.request('/v1/topics', json('PUT', { topics })))
+  }
+  /** Puts a chat into a topic, or with '' among the side chats, right below another chat there or first. */
+  async arrangeChat(chat: string, topic: string, after?: string) {
+    const row = this.rows.find(row => row.sessionId === chat)
+    if (!row) return
+    const moves = (row.topic ?? '') !== topic
+    const chats = placedAfter(this.listed(topic).map(row => row.sessionId), chat, after)
+    this.order = { ...this.order, chats: { ...this.order.chats, [topic]: chats } }
+    if (moves) this.place(chat, { ...row, topic: topic || undefined })
+    await this.arrange(async () => {
+      if (moves) await this.move(chat, topic)
+      await this.request('/v1/topics', json('PUT', { topic, chats }))
+    })
+  }
+  /** One after the other, so that the last one stays. */
+  private async arrange(save: () => Promise<unknown>) {
+    this.arranging++
+    this.changed()
+    const saved = this.saving.then(save)
+    this.saving = saved.catch(() => {})
+    try { await saved } finally {
+      this.arrangedAt = this.tick++
+      this.arranging--
+      // After a failure the list goes back to what the Host has.
+      this.refresh()
+    }
   }
 }
 

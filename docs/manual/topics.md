@@ -17,6 +17,14 @@ A topic holds:
 
 Press **+** beside **Topics** and give it a name, or tell Kami. A side chat can become a topic, or move into one, from its **…** menu. Topics can't hold other topics. When you are done with one, archive it: its duties rest, and you can bring it back.
 
+## Put them in your order
+
+Drag a topic to where you want it. Its chats come along. You can drag chats the same way: within a topic, among the side chats, or from one to the other. A chat that you drag onto a topic goes into it, and uses its notes and rules from then on.
+
+On the phone, hold your finger on a topic or chat until it lifts, then move it. If you let go without moving it, its menu opens. With a keyboard, **Alt** and the up or down arrow move the topic or chat that is selected.
+
+The order is the same on all of your devices. A new chat still comes on top.
+
 You don't have to sort things yourself. If you mention a flight in Work, Kami keeps it under Travel.
 
 ## Duties

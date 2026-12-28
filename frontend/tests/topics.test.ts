@@ -7,6 +7,7 @@ import { mentionable, mentionParts } from '../src/chat/mentions.ts'
 import { parseRoute, routePath, type AppRoute } from '../src/navigation/routes.ts'
 import { boardApi } from '../src/board/board.ts'
 import { byTopic } from '../src/topics/filter.ts'
+import { dragTo, landing, restOf, wayFor, type Line } from '../src/topics/order.ts'
 import type { SessionRow } from '../src/api/controller.ts'
 
 type Sent = { path: string; method: string; body: any; answer: (value: unknown) => void; fail: (error: unknown) => void }
@@ -281,4 +282,48 @@ test('a goal is saved with its topic', async () => {
   const api = boardApi(async (path, init) => { sent.push([init?.method, path, JSON.parse(String(init?.body))]); return {} as never })
   await api.createGoal({ title: 'See Lisbon', topic: 'travel' }); await api.updateGoal('g', { topic: '' })
   assert.deepEqual(sent, [['POST', '/v1/board/goals', { title: 'See Lisbon', topic: 'travel' }], ['PATCH', '/v1/board/goals/g', { topic: '' }]])
+})
+
+test('the owner arranges topics and chats, new ones still come on top, and a chat can be dragged into another topic', async () => {
+  const host: any = { order: { topics: ['work', 'travel'], chats: { travel: ['a', 'b'] } }, topics: [topic('home'), topic('travel'), topic('work')], sessions: [
+    chat('new', 9, { topic: 'travel' }), chat('b', 8, { topic: 'travel' }), chat('a', 7, { topic: 'travel' }), chat('old', 2, { topic: 'travel' }), chat('s1', 6), chat('s2', 5)] }
+  const sent: any[] = []; let fail = false
+  const manager = new TopicsManager(async <T>(path: string, options?: RequestInit) => {
+    const body = options?.body && JSON.parse(String(options.body)), method = options?.method ?? 'GET'
+    if (method === 'GET') return structuredClone(path.startsWith('/v1/topics') ? { topics: host.topics, order: host.order } : { sessions: host.sessions }) as T
+    if (fail) throw Error('away')
+    sent.push({ method, path, body })
+    if (method === 'PUT') { if (body.topics) host.order.topics = body.topics; else host.order.chats[body.topic] = body.chats }
+    else { const row = host.sessions.find((row: SessionRow) => path.endsWith('/' + row.sessionId)); row.topic = body.topic || undefined }
+    return {} as T
+  }, 0)
+  const stop = manager.start(new TranscriptCache()), names = () => manager.active().map(item => item.slug), inside = (slug: string) => manager.inside(slug).map(row => row.sessionId)
+  await settle()
+  assert.deepEqual(names(), ['work', 'travel', 'home']); assert.deepEqual(inside('travel'), ['new', 'a', 'b', 'old'])
+
+  const first = manager.arrangeTopic('home'), second = manager.arrangeTopic('work', 'travel')
+  assert.deepEqual(names(), ['home', 'travel', 'work'], 'it shows at once'); await Promise.all([first, second]); await settle()
+  assert.deepEqual(names(), ['home', 'travel', 'work']); assert.deepEqual(host.order.topics, ['home', 'travel', 'work'])
+
+  const moved = manager.arrangeChat('s1', 'travel', 'a')
+  assert.deepEqual(inside('travel'), ['new', 'a', 's1', 'b', 'old']); assert.deepEqual(manager.side().map(row => row.sessionId), ['s2'])
+  await moved; await settle()
+  assert.deepEqual(sent.slice(-2), [{ method: 'PATCH', path: '/v1/sessions/s1', body: { topic: 'travel' } }, { method: 'PUT', path: '/v1/topics', body: { topic: 'travel', chats: ['new', 'a', 's1', 'b', 'old'] } }])
+  assert.deepEqual(inside('travel'), ['new', 'a', 's1', 'b', 'old'])
+
+  fail = true
+  await assert.rejects(manager.arrangeChat('b', '', 's2')); await settle()
+  assert.deepEqual(inside('travel'), ['new', 'a', 's1', 'b', 'old'], 'what was not saved goes back'); assert.deepEqual(manager.side().map(row => row.sessionId), ['s2'])
+  stop()
+})
+
+test('a dragged row passes another one at its half, and a chat always lands under a title', () => {
+  const lines: Line[] = (['topic home', 'topic travel', 'chat a', 'chat b', 'side ', 'chat s'] as const).map((line, at) => { const [kind, id] = line.split(' '); return { kind: kind as Line['kind'], id, top: at * 40, height: 40 } })
+  assert.equal(dragTo(lines, 2, 19), 2); assert.equal(dragTo(lines, 2, 21), 3); assert.equal(dragTo(lines, 2, 999), 5)
+  assert.equal(dragTo(lines, 2, -40), 2, 'onto the topic above it'); assert.equal(dragTo(lines, 2, -51), 1); assert.equal(dragTo(lines, 2, -999), 1, 'not above the first topic')
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(at => wayFor(lines, 2, 4, at)), [0, 0, 0, -40, -40, 0])
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(at => wayFor(lines, 3, 1, at)), [0, 40, 40, 0, 0, 0])
+  assert.deepEqual(landing(lines, 2, 1), { topic: 'home', after: undefined }); assert.deepEqual(landing(lines, 2, 3), { topic: 'travel', after: 'b' })
+  assert.deepEqual(landing(lines, 2, 4), { topic: '', after: undefined }); assert.deepEqual(landing(lines, 2, 5), { topic: '', after: 's' })
+  assert.equal(restOf(lines, 2, 5), 120); assert.equal(restOf(lines, 3, 1), -80)
 })

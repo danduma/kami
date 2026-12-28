@@ -1601,6 +1601,7 @@
   "New messages": "New messages",
   "Topic actions": "Topic actions",
   "Could not save the topic. Try again.": "Could not save the topic. Try again.",
+  "Could not save the order. Try again.": "Could not save the order. Try again.",
   "Could not move the chat. Try again.": "Could not move the chat. Try again.",
   "Filter by topic": "Filter by topic",
   "Topic: {name}": "Topic: {name}",

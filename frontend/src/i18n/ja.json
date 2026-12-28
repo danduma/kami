@@ -1601,6 +1601,7 @@
   "New messages": "新しいメッセージ",
   "Topic actions": "トピックの操作",
   "Could not save the topic. Try again.": "トピックを保存できませんでした。もう一度お試しください。",
+  "Could not save the order. Try again.": "並び順を保存できませんでした。もう一度お試しください。",
   "Could not move the chat. Try again.": "チャットを移動できませんでした。もう一度お試しください。",
   "Filter by topic": "トピックで絞り込む",
   "Topic: {name}": "トピック：{name}",

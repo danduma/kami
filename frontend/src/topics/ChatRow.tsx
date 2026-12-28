@@ -12,17 +12,17 @@ export function UnreadMark({ count }: { count: number }) {
 }
 
 /** One line in the list of chats. With `menu` it has a menu, also on a right click and from the keyboard. */
-export function ChatRow({ id, title, icon, note, selected, asking, unread, mark, before, action, menu, onChoose }: {
-  id: string; title: string; icon?: ReactNode; note?: string; selected: boolean; asking?: 'approval' | 'question' | null; unread: number
+export function ChatRow({ id, line, title, icon, note, selected, asking, unread, mark, before, action, menu, onChoose }: {
+  id: string; /** With it the row can be dragged. */ line?: { kind: 'topic' | 'chat'; id: string }; title: string; icon?: ReactNode; note?: string; selected: boolean; asking?: 'approval' | 'question' | null; unread: number
   mark?: ReactNode; before?: ReactNode; /** A button beside the menu. */ action?: ReactNode; menu?: OpenMenu; onChoose: (id: string) => void
 }) {
   const { t } = useLocale()
-  return <div className={'chat-row' + (selected ? ' selected' : '') + (unread ? ' is-unread' : '')} onContextMenu={menu && (event => {
+  return <div className={'chat-row' + (selected ? ' selected' : '') + (unread ? ' is-unread' : '')} data-line={line?.kind} data-line-id={line?.id} onContextMenu={menu && (event => {
     event.preventDefault()
     menu(event.currentTarget.querySelector<HTMLElement>('.chat-link')!, event.clientX, event.clientY)
   })}>
     {before}
-    <button type="button" className="chat-link" aria-current={selected ? 'page' : undefined} title={title} onClick={() => onChoose(id)}
+    <button type="button" className="chat-link" aria-current={selected ? 'page' : undefined} title={title} aria-keyshortcuts={line && 'Alt+ArrowUp Alt+ArrowDown'} onClick={() => onChoose(id)}
       onKeyDown={menu && (event => {
         if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
         event.preventDefault()

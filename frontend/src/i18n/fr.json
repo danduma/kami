@@ -1601,6 +1601,7 @@
   "New messages": "Nouveaux messages",
   "Topic actions": "Actions du sujet",
   "Could not save the topic. Try again.": "Impossible d’enregistrer le sujet. Réessayez.",
+  "Could not save the order. Try again.": "Impossible d’enregistrer l’ordre. Réessayez.",
   "Could not move the chat. Try again.": "Impossible de déplacer la discussion. Réessayez.",
   "Filter by topic": "Filtrer par sujet",
   "Topic: {name}": "Sujet : {name}",
