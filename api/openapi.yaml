@@ -1987,6 +1987,38 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Connector'}
         '400': {description: Invalid request, with a readable message}
+  /v1/connectors/calendar:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    get:
+      summary: List what the connected calendars have between two times
+      operationId: listCalendarEntries
+      description: Reads the synced copy, without asking the services. An entry that is in two accounts is listed once.
+      parameters:
+      - {name: from, in: query, required: true, description: With the offset of the owner's device, schema: {type: string, format: date-time}}
+      - {name: to, in: query, required: true, description: At most 32 days later, schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: The earliest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, title, starts]
+                      properties:
+                        id: {type: string}
+                        title: {type: string}
+                        starts: {type: string, description: 'A time, or a date if it lasts whole days'}
+                        ends: {type: string, description: 'Of whole days it is the day after the last'}
+                        wholeDay: {type: boolean}
+                        free: {type: boolean, description: 'It takes none of the owner''s time, such as a birthday'}
+        '400': {description: The times are missing or too far apart}
   /v1/connectors/chat/{sessionId}/{callId}:
     parameters:
     - $ref: '#/components/parameters/AccountName'
