@@ -31,7 +31,7 @@ func TestDockerAppDesignReferencesInitialization(t *testing.T) {
 	}
 	check := `
 const fs=require('fs'),p=require('path'),assert=require('assert');
-const source='/usr/share/kami/design/awesome-design-md';
+const source='/kami/design/awesome-design-md';
 function files(dir,prefix='') { return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(p.join(dir,e.name),prefix+e.name+'/'):[prefix+e.name]).sort(); }
 const names=files(source);
 assert(names.includes('README.md') && names.includes('LICENSE'));

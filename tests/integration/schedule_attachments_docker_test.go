@@ -229,6 +229,8 @@ func TestDockerRestoresScheduleAndHostAttachments(t *testing.T) {
 	if err := manager.Ensure(ctx); err != nil {
 		t.Fatal(err)
 	}
+	// A Host that starts again gets a new container on the same data.
+	remote = manager.Instance(ctx).Ref.ID + ":" + dsh + "/storages/schedule.json"
 	for _, item := range []struct {
 		ref  attachments.FileRef
 		want []byte

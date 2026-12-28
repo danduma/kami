@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -68,8 +70,9 @@ func TestDockerBrowserSkillIsolatedSessionsAndLivePluginStream(t *testing.T) {
 		for _, tool := range body.Tools {
 			tools[tool.Name] = true
 		}
-		if tools["generateimage"] || !tools["readimage"] || !tools["present"] || !tools["web_search"] || !tools["skill"] {
-			t.Error("expected built-in tools were not registered")
+		// readimage and present are among those that load_tools brings when they are needed.
+		if tools["generateimage"] || !tools["load_tools"] || !tools["web_search"] || !tools["skill"] {
+			t.Errorf("the built-in tools are not the expected ones: %v", slices.Sorted(maps.Keys(tools)))
 		}
 		var userMessage string
 		outputs := map[string]string{}
