@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"kami/internal/scheduled"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -52,6 +53,7 @@ type backgroundFixture struct {
 	native    *hostruntime.NativeHost
 	history   *sessionsearch.Index
 	models    *hostModels
+	tasks     *scheduled.Tasks // a test that needs it starts its Run
 	ctx       context.Context
 	cancel    context.CancelFunc
 	done      chan error
@@ -155,7 +157,7 @@ func newBackgroundFixture(t *testing.T, root, main, endpoint string, prepareMain
 			t.Fatal(err)
 		}
 	}
-	fixture := &backgroundFixture{b: b, native: native, history: history, models: models, ctx: ctx, cancel: cancel, done: make(chan error, 1)}
+	fixture := &backgroundFixture{b: b, native: native, history: history, models: models, tasks: planned, ctx: ctx, cancel: cancel, done: make(chan error, 1)}
 	go func() { fixture.done <- b.service.Run(ctx) }()
 	t.Cleanup(func() { fixture.close(t) })
 	return fixture

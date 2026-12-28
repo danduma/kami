@@ -96,6 +96,10 @@ func TestEverythingShowsTheSimulatedDate(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(f.ctx, 60*time.Second)
 	defer cancel()
+	// As in the Host. Simulated time waits until a change of the tasks was followed.
+	followed := make(chan struct{})
+	go func() { defer close(followed); f.tasks.Run(ctx) }()
+	defer func() { cancel(); <-followed }()
 	// A schedule only puts a message in the inbox. The turn runs on its own.
 	settle := func(ctx context.Context) error {
 		for {
