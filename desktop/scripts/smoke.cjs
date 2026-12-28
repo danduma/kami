@@ -109,7 +109,7 @@ async function run() {
     assert.ok(identities.every(identity => identity.type === 'desktop' && identity.model && !('id' in identity) && identity.model === identities[0].model))
     const saved = JSON.parse(await fs.readFile(path.join(profile, 'desktop.json'), 'utf8'))
     assert.equal(saved.clientId, undefined)
-    const api = fixture.records.filter(record => record.path.startsWith('/v1/') && !['/v1/capabilities', '/v1/session'].includes(record.path))
+    const api = fixture.records.filter(record => record.path.startsWith('/v1/') && !['/v1/capabilities', '/v1/interface', '/v1/session'].includes(record.path))
     assert.ok(api.every(record => record.headers['x-user-id'] === 'desktop-fixture'))
     assert.ok(api.every(record => record.headers['x-kami-controller-origin'] === fixture.origin), 'all OAuth origins refer to the Controller')
     const isolation = await app.evaluate(({ BrowserWindow }) => { const settings = BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences(); return { sandbox: settings.sandbox, contextIsolation: settings.contextIsolation, nodeIntegration: settings.nodeIntegration } })

@@ -162,12 +162,13 @@ else {
     // Write a new sign-in to disk at once; a crash must not sign the user out.
     ses.cookies.on('changed', () => { void ses.cookies.flushStore().catch(console.error) })
     ses.webRequest.onBeforeRequest((details, callback) => {
-      const remote = details.resourceType !== 'mainFrame' && !['kami:', 'blob:', 'data:'].some(scheme => details.url.startsWith(scheme)) && details.webContentsId === windowContents
+      const remote = details.resourceType !== 'mainFrame' && !['kami:', 'blob:', 'data:'].some(scheme => details.url.startsWith(scheme)) && !!windowContents && details.webContentsId === windowContents // The app's own requests have no ID.
       const shell = !!details.frame && details.frame === win?.webContents.mainFrame
       callback({ cancel: remote || !mayRequest(details.url, shell) })
     })
     protocol.handle('kami', gateway({ root: path.join(__dirname, '../dist'), getController: () => controller, usesChanged, fetchImpl: (...args) => net.fetch(...args) }))
-    if (config.changedInterface === controller) await lookForChanged()
+    const looked = lookForChanged()
+    if (config.changedInterface === controller) await looked // Or the app's own pages would show first.
     setupIPC(); createWindow(); syncTray()
     updateMenus()
     powerMonitor.on('resume', () => win?.webContents.send('desktop:command', { type: 'resume' }))

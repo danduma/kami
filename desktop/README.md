@@ -3,7 +3,7 @@
 Independent Electron + React + TypeScript + Vite desktop client for macOS and
 Windows. Linux makers are retained for future use. It renders the Web interface
 from `frontend/`; `renderer/` holds only the window frame and
-`renderer/src/desktop/platform.ts`, which sets what differs on the desktop: the
+`frontend/src/desktop/platform.ts`, which sets what differs on the desktop: the
 Controller address, device identity, notifications, language and the native OAuth
 receiver. Building from source requires installing both clients’ dependencies;
 the packaged desktop app runs independently and does not need a Web server.
