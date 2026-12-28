@@ -34,7 +34,7 @@ class Choosing(unittest.TestCase):
         self.check("internal/apps/runtime.go", *everything_go, "mobile", "desktop")
         self.check("internal/host/prompts/kami.md", "go", "race", "sim-go", "sim-python", "kami-prompt")
         self.check("internal/host/persistent_home.go", *everything_go, "slow-home")
-        self.check("internal/apps/check_runtime.mjs", "web", "mobile", "desktop", "go", "race", "sim-go", "sim-python", "kami-prompt", "slow-app-checks")
+        self.check("internal/apps/check_runtime.mjs", "web", "mobile", "desktop", "go", "race", "sim-go", "sim-python", "kami-prompt", "slow-app-checks", "slow-app-refusal")
         self.check("mobile/modules/app-view/ios/AppPage.swift", "ci-self", "web", "mobile", "app-view", "desktop")
 
     def test_what_only_the_everyday_run_has_is_part_of_a_whole_check(self):
