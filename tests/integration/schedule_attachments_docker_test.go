@@ -72,8 +72,8 @@ func TestDockerRestoresScheduleAndHostAttachments(t *testing.T) {
 		output := []map[string]any{{"type": "message", "id": "message-test", "role": "assistant",
 			"content": []map[string]string{{"type": "output_text", "text": "OK"}}}}
 		if bytes.Contains(body, []byte("Arm fixture schedule.")) && !bytes.Contains(body, []byte("function_call_output")) {
-			output = []map[string]any{webCall("create-reminder", "schedule_create",
-				`{"title":"Test reminder","prompt":"persisted reminder","rrule":"DTSTART:`+time.Now().UTC().Add(time.Hour).Format("20060102T150405Z")+`\nRRULE:FREQ=DAILY;COUNT=1","target":"new_once"}`)}
+			output = []map[string]any{webCall("create-reminder", "scheduled_tasks",
+				`{"action":"set","title":"Test reminder","instructions":"persisted reminder","rrule":"DTSTART:`+time.Now().UTC().Add(time.Hour).Format("20060102T150405Z")+`\nRRULE:FREQ=DAILY;COUNT=1","chat":"new_once"}`)}
 		}
 		if bytes.Contains(body, []byte("Continue using the attachments.")) && !bytes.Contains(body, []byte("copy-attachment")) {
 			args, _ := json.Marshal(map[string]string{

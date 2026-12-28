@@ -86,19 +86,19 @@ func TestAnotherNameOfTheModelInUseChangesNothing(t *testing.T) {
 }
 
 // What a duty asks for stays with the work: through more messages, a restart and another agent.
-func TestADutysApprovalStaysWithItsTask(t *testing.T) {
+func TestAScheduledTasksApprovalStaysWithItsTask(t *testing.T) {
 	root := t.TempDir()
 	a := &accounts{recordings: map[string][]string{
 		"first":  {session(t, begin(3), end(3, "One.")), resumed(t, begin(3), end(3, "Two."), begin(4), end(4, "Three."))},
 		"second": {session(t, begin(3), end(3, "Four."))}}}
 	h := start(t, root, a)
-	posts, mails := "topics/work/duties/posts.md", "topics/work/duties/mails.md"
+	posts, mails := "topics/work/scheduled/posts.md", "topics/work/scheduled/mails.md"
 	in := work(t, "chat")
-	in.Place.App, in.Approval = "budget", Approval{Duties: []string{posts}, AskFirst: true}
+	in.Place.App, in.Approval = "budget", Approval{Notes: []string{posts}, AskFirst: true}
 	id := h.begin(in).Task.ID
-	holds := func(id string, duties ...string) {
+	holds := func(id string, tasks ...string) {
 		t.Helper()
-		if task, ok := h.Task(id); !ok || !task.AskFirst || !slices.Equal(task.Duties, duties) {
+		if task, ok := h.Task(id); !ok || !task.AskFirst || !slices.Equal(task.Notes, tasks) {
 			t.Fatalf("%+v", task)
 		}
 	}
@@ -113,7 +113,7 @@ func TestADutysApprovalStaysWithItsTask(t *testing.T) {
 	}
 	holds(id, posts)
 	eventually(t, "the second result", func() bool { return slices.Contains(h.answers(), "Two.") })
-	in.Approval = Approval{Duties: []string{mails}}
+	in.Approval = Approval{Notes: []string{mails}}
 	h.begin(in)
 	holds(id, posts, mails)
 	eventually(t, "the third result", func() bool { return slices.Contains(h.answers(), "Three.") })

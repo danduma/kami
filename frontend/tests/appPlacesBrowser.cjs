@@ -21,7 +21,7 @@ async function main_() {
   function answer(method, url, body) {
     const at = url.pathname
     if (at === '/v1/host/start') return { mainSessionId: main }
-    if (at === '/v1/topics') return { topics: [['travel', 'Travel', travel], ['development', 'Development', development], ['work', 'Work', work_]].map(([slug, title, sessionId]) => ({ slug, title, sessionId, path: '', archived: false, duties: [] })) }
+    if (at === '/v1/topics') return { topics: [['travel', 'Travel', travel], ['development', 'Development', development], ['work', 'Work', work_]].map(([slug, title, sessionId]) => ({ slug, title, sessionId, path: '', archived: false })) }
     if (at === '/v1/sessions') return { sessions: [[travel, 'Travel', 'travel'], [inTravel, 'Lisbon in May', 'travel'], [plain, 'Something else']].map(([sessionId, title, topic]) => ({ sessionId, title, topic: placed[sessionId] ?? topic, createdAt: new Date().toISOString() })) }
     if (at.endsWith('/transcript')) return { events, before: null, throughSeq: events.length, queue: [], questions: [] }
     if (at.endsWith('/messages')) { sent.push({ chat: at.split('/').at(-2), text: body.content }); return { messageId: url.searchParams.get('id') } }

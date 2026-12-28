@@ -11,8 +11,6 @@ import (
 
 func TestUpstreamToolParameterRootsRemainOpen(t *testing.T) {
 	specs := []agent.ToolSpec{
-		(NativeSchedule{Name: "schedule_create"}).Spec(), (NativeSchedule{Name: "schedule_list"}).Spec(),
-		(NativeSchedule{Name: "schedule_view"}).Spec(), (NativeSchedule{Name: "schedule_edit"}).Spec(),
 		(NativeTodoWrite{}).Spec(), (ReadImage{}).Spec(),
 		(RipgrepSearch{Name: "glob"}).Spec(), (RipgrepSearch{Name: "grep"}).Spec(),
 		(JobOutput{}).Spec(), (JobList{}).Spec(), (JobKill{}).Spec(),
@@ -29,9 +27,6 @@ func TestUpstreamToolParameterRootsRemainOpen(t *testing.T) {
 }
 
 func TestOpenRootDoesNotOpenNestedToolObjects(t *testing.T) {
-	if _, err := (NativeSchedule{Name: "schedule_view"}).decode(json.RawMessage(`{"id":"task","extra":null}`)); err != nil {
-		t.Fatalf("open Schedule root rejected extra null: %v", err)
-	}
 	if _, err := decodeNativeTodoArgs(json.RawMessage(`{"todos":[{"content":"step","status":"pending"}],"extra":true}`), true); err != nil {
 		t.Fatalf("open Todo root rejected extra field: %v", err)
 	}

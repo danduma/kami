@@ -42,7 +42,7 @@ type Scope struct {
 	// Unattended says that nobody is there to answer a question at once.
 	Unattended bool
 	// AskFirst asks before a change that cannot be undone also where the owner allows
-	// changes without asking. A duty can want that.
+	// changes without asking. A scheduled task can want that.
 	AskFirst bool
 	// MarketApp limits MCP calls to registered connections, even if a manually
 	// configured server has the same name.

@@ -12,7 +12,7 @@ import type { SessionRow } from '../src/api/controller.ts'
 
 type Sent = { path: string; method: string; body: any; answer: (value: unknown) => void; fail: (error: unknown) => void }
 const settle = async () => { for (let n = 0; n < 20; n++) await new Promise(resolve => setImmediate(resolve)) }
-const topic = (slug: string, more = {}) => ({ slug, title: slug[0].toUpperCase() + slug.slice(1), sessionId: slug + '-chat', path: '', archived: false, duties: [], unread: 0, ...more })
+const topic = (slug: string, more = {}) => ({ slug, title: slug[0].toUpperCase() + slug.slice(1), sessionId: slug + '-chat', path: '', archived: false, unread: 0, ...more })
 const chat = (sessionId: string, day: number, more: Partial<SessionRow> = {}): SessionRow => ({ sessionId, createdAt: `2026-12-${String(day).padStart(2, '0')}T10:00:00Z`, unread: 0, ...more })
 
 /** Holds every request until the test answers it. */
@@ -326,4 +326,13 @@ test('a dragged row passes another one at its half, and a chat always lands unde
   assert.deepEqual(landing(lines, 2, 1), { topic: 'home', after: undefined }); assert.deepEqual(landing(lines, 2, 3), { topic: 'travel', after: 'b' })
   assert.deepEqual(landing(lines, 2, 4), { topic: '', after: undefined }); assert.deepEqual(landing(lines, 2, 5), { topic: '', after: 's' })
   assert.equal(restOf(lines, 2, 5), 120); assert.equal(restOf(lines, 3, 1), -80)
+})
+
+test('a change of a topic or its tasks asks for the topics again', () => {
+  const cache = new TranscriptCache()
+  let changes = 0
+  cache.subscribe('@topics', () => { changes++ })
+  cache.receive({ type: 'topics.changed', data: { slug: 'work' } })
+  cache.receive({ type: 'schedule/changed', data: {} })
+  assert.equal(changes, 1)
 })

@@ -40,10 +40,10 @@ func TestAPostWaitsForTheOwner(t *testing.T) {
 		}
 	}
 	ch := f.activate()
-	duty := approvals.Origin{Chat: "main", Duty: "news"}
+	task := approvals.Origin{Chat: "main", Note: "news"}
 	ask := func(text string) approvals.Request {
 		t.Helper()
-		out, err := f.service.HeldOwnerTools(duty, true)[0].Execute(t.Context(), []byte(`{"action":"post","channel":"`+ch.ID+`","text":"`+text+`"}`))
+		out, err := f.service.HeldOwnerTools(task, true)[0].Execute(t.Context(), []byte(`{"action":"post","channel":"`+ch.ID+`","text":"`+text+`"}`))
 		if err != nil || out != approvals.WaitText {
 			t.Fatal(out, err)
 		}
@@ -54,7 +54,7 @@ func TestAPostWaitsForTheOwner(t *testing.T) {
 		return list[0]
 	}
 	r := ask("We are closed today.")
-	if r.Chat != "main" || r.Duty != "news" || r.Detail != "We are closed today." || r.Title != `Post in "Support" on Telegram?` || f.count("-5") != 0 {
+	if r.Chat != "main" || r.Note != "news" || r.Detail != "We are closed today." || r.Title != `Post in "Support" on Telegram?` || f.count("-5") != 0 {
 		t.Fatalf("%+v", r)
 	}
 	if _, err := desk.Answer(r.ID, r.Hash, true); err != nil {
@@ -67,7 +67,7 @@ func TestAPostWaitsForTheOwner(t *testing.T) {
 	f.chat.write(t, Incoming{ID: "1", Chat: team, From: bob, Text: "@kami hello", ToMe: true})
 	f.expect("-5", "hello")
 
-	if _, err := f.service.HeldOwnerTools(duty, true)[0].Execute(t.Context(), []byte(`{"action":"configure","channel":"`+ch.ID+`","reply":"all"}`)); err == nil {
+	if _, err := f.service.HeldOwnerTools(task, true)[0].Execute(t.Context(), []byte(`{"action":"configure","channel":"`+ch.ID+`","reply":"all"}`)); err == nil {
 		t.Error("background work changed a channel")
 	}
 	f.idle("-5")

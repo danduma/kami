@@ -17,6 +17,7 @@ import (
 	"kami/harness/permission"
 	"kami/harness/schedule"
 	"kami/harness/session"
+	"kami/internal/scheduled"
 	"kami/internal/testsupport/session"
 )
 
@@ -266,7 +267,7 @@ func TestNativeFactoryOffersSchedulesAndTheClock(t *testing.T) {
 	factory := NativeFactory{
 		Storage: &nativeMemoryStorage{}, Builder: nativeTestBuilder{newContainerTestBuilder(t, t.TempDir())}, Model: model,
 		Provider: "test-provider", ModelID: "test-model", SystemPrompt: "Help with the user's task.",
-		Limits: agent.Limits{MaxSteps: 2, MaxToolCalls: 2}, Schedule: &schedule.Service{},
+		Limits: agent.Limits{MaxSteps: 2, MaxToolCalls: 2}, Schedule: &schedule.Service{}, Tasks: &scheduled.Tasks{},
 	}
 	live, err := factory.Activate(t.Context(), NativeRuntimeIdentity{UserID: "alice", SessionID: "root-session", Workspace: "/workspace"})
 	if err != nil {
@@ -285,7 +286,7 @@ func TestNativeFactoryOffersSchedulesAndTheClock(t *testing.T) {
 	if clocks != 1 {
 		t.Fatalf("clock samples = %d", clocks)
 	}
-	for _, name := range []string{"schedule_create", "schedule_list", "schedule_view", "schedule_edit", "show_card"} {
+	for _, name := range []string{"scheduled_tasks", "show_card"} {
 		if !slices.ContainsFunc(model.specs[0], func(spec agent.ToolSpec) bool { return spec.Name == name }) {
 			t.Errorf("the model was not offered %s", name)
 		}

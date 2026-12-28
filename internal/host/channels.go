@@ -196,7 +196,7 @@ func (h *channelHosts) engine(id, workspace string) *nativehost.Engine {
 		r.TitleGenerator = nil
 		r.Factory.Storage = executor.NativeFileStorage{Store: sessionformat.FileStore{Root: h.sessions(id), ProjectCWD: workspace, Claim: h.claim}, SessionID: sid}
 		// Schedules deliver to sessions of the app, which this one is not.
-		r.Factory.Schedule = nil
+		r.Factory.Schedule, r.Factory.Tasks = nil, nil
 		if h.extensions != nil {
 			r.Factory.ExtensionScope = func() assembly.NativeExtensionScope { return h.extensions(ch) }
 		}

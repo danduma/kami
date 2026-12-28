@@ -115,7 +115,7 @@ func TestTwoDevicesReportReadingOutOfOrderAndAgree(t *testing.T) {
 		}
 		return runtime, err
 	}
-	options := httpapi.NativeWorkerHTTPOptions{Topics: service, Duties: dutiesFor(t, service), ReadState: reads}
+	options := httpapi.NativeWorkerHTTPOptions{Topics: service, Scheduled: scheduledFor(t, root, service), ReadState: reads}
 	server := httptest.NewServer(httpapi.NewNativeHostHTTP(f.native, options))
 	t.Cleanup(server.Close)
 	phone, laptop := followReads(t, server, topic.SessionID), followReads(t, server, topic.SessionID)

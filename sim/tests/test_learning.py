@@ -231,8 +231,8 @@ def test_three_ignored_or_dismissed_messages_of_a_kind_become_one_rule(host, mod
 
     def chat(asked):
         if asked.said == "Send me fare updates":
-            return "Done." if asked.results else Call("schedule_create", {
-                "title": "Fares", "prompt": "Send the fare update", "target": "this_session", "rrule": f"DTSTART:20310305T080000Z\nRRULE:FREQ=DAILY;COUNT={sent}"})
+            return "Done." if asked.results else Call("scheduled_tasks", {
+                "action": "set", "title": "Fares", "instructions": "Send the fare update", "rrule": f"DTSTART:20310305T080000Z\nRRULE:FREQ=DAILY;COUNT={sent}"})
         if "Send the fare update" in asked.said or asked.said == "Any news?":
             return "Nothing about fares." if "NO-FARES" in told(asked) else "Lisbon costs 90 euros."
 

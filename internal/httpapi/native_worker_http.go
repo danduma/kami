@@ -23,6 +23,7 @@ import (
 	"kami/harness/schedule"
 	"kami/harness/session"
 	"kami/internal/hostruntime"
+	"kami/internal/scheduled"
 	"kami/internal/topics"
 
 	"github.com/gin-gonic/gin"
@@ -59,7 +60,7 @@ type permissionRuntime interface {
 
 type NativeWorkerHTTPOptions struct {
 	Topics           *topics.Service
-	Duties           *topics.Duties
+	Scheduled        *scheduled.Tasks
 	ReadState        ReadState
 	CanMoveTopicChat func(context.Context, string) error
 	// AppOfChat names the App whose own chat this is. May be nil.

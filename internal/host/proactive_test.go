@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 	"kami/harness/agent"
 	"kami/harness/assembly"
+	"kami/harness/memory"
 	"kami/harness/schedule"
 	sessionformat "kami/harness/session"
 	"kami/harness/sessionsearch"
@@ -30,6 +31,7 @@ import (
 	"kami/internal/hostruntime"
 	"kami/internal/modelsettings"
 	"kami/internal/proactive"
+	"kami/internal/topics"
 	"kami/providers/model/mainmodel"
 )
 
@@ -99,6 +101,8 @@ func newBackgroundFixture(t *testing.T, root, main, endpoint string, prepareMain
 	if err != nil {
 		t.Fatal(err)
 	}
+	folder := memory.NewFolder(filepath.Join(root, "memory"))
+	planned := openScheduled(t, folder, topics.New(folder, filepath.Join(root, ".dsh", "storages", "topics.json"), topicChats{native: native, root: root, claim: claims.Acquire}), native.Schedule, root)
 	if err := native.Schedule.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +120,7 @@ func newBackgroundFixture(t *testing.T, root, main, endpoint string, prepareMain
 				PresetToolProviders: map[string]assembly.NativePresetToolProvider{"app": newAppToolProvider(nil)},
 				Presets:             presets,
 				ResolveTurnModel:    func(context.Context) (agent.TurnModel, error) { return models.backgroundRoute(main) }, ResolveSelectedModel: models.selected,
-				Provider: "test", ModelID: "test-model", SystemPrompt: assembly.DefaultCoreSystemPrompt, Schedule: native.Schedule, SessionSearch: history, Limits: agent.Limits{MaxSteps: 8, MaxToolCalls: 16, MaxModelCalls: 16}},
+				Provider: "test", ModelID: "test-model", SystemPrompt: assembly.DefaultCoreSystemPrompt, Schedule: native.Schedule, Tasks: planned, TasksReadOnly: preset != "", SessionSearch: history, Limits: agent.Limits{MaxSteps: 8, MaxToolCalls: 16, MaxModelCalls: 16}},
 			Identity: assembly.NativeRuntimeIdentity{UserID: "test", SessionID: id, Workspace: cwd, AgentPreset: preset}, HostOwnsSchedule: true,
 			UserMessageAccepted: func() {
 				if b != nil {
@@ -247,12 +251,12 @@ func TestBackgroundPresetCanSaveWorkWithoutPresentingOrNotifyingMain(t *testing.
 		for _, spec := range req.Tools {
 			names[spec.Name] = true
 		}
-		for _, name := range []string{"writefile", "readfile", "shellexecute", "skill", "schedule_list", "schedule_view", "app", "background_progress", "message_owner", "stay_quiet"} {
+		for _, name := range []string{"writefile", "readfile", "shellexecute", "skill", "scheduled_tasks", "app", "background_progress", "message_owner", "stay_quiet"} {
 			if !names[name] {
 				t.Errorf("missing capability %s", name)
 			}
 		}
-		for _, name := range []string{"present", "show_card", "askuserquestion", "ask_user_question", "subagent", "send_message", "schedule_create", "schedule_edit", "structured_output"} {
+		for _, name := range []string{"present", "show_card", "askuserquestion", "ask_user_question", "subagent", "send_message", "structured_output"} {
 			if names[name] {
 				t.Errorf("unexpected capability %s", name)
 			}

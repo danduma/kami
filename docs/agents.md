@@ -282,7 +282,7 @@ chat. A single `-` reads the prompt or the message from the input.
 
 - A chat sees and directs its own tasks. An agent sees and directs those that it started.
 - A command is off where the owner has turned off the tool that does the same.
-- A task that an agent starts has the agent's folder and access, its duties and its approval
+- A task that an agent starts has the agent's folder and access, its scheduled tasks and its approval
   rules. Helpers cannot start tasks.
 - There is no command that removes an account. Kami asks the owner for that in the chat.
 

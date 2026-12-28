@@ -60,8 +60,12 @@ type HistoryPage struct {
 }
 
 type Task struct {
-	// Topic is the slug of the topic it belongs to, and Duty the note it follows.
-	Topic              string           `json:"topic,omitempty"`
+	// Topic is the slug of the topic it belongs to, Note the one it follows, and Chat
+	// what that note says about its chat.
+	Topic string `json:"topic,omitempty"`
+	Note  string `json:"note,omitempty"`
+	Chat  string `json:"chat,omitempty"`
+	// Duty is the note of a task that was saved before all tasks had one.
 	Duty               string           `json:"duty,omitempty"`
 	Target             *Target          `json:"target,omitempty"`
 	InvolvedSessionIDs []string         `json:"involvedSessionIds,omitempty"`
@@ -74,6 +78,10 @@ type Task struct {
 	LastDelivery       *Receipt         `json:"lastDelivery,omitempty"`
 	DeliveryHistory    History          `json:"deliveryHistory"`
 }
+
+// runs is false for a duty whose note could not be carried over. What it asks for, such as
+// the owner's approval, is not known without the note.
+func (task Task) runs() bool { return task.Status == "active" && task.Duty == "" }
 
 type Deliver func(context.Context, string) (messageID string, err error)
 type HostDeliver func(context.Context, string, string) (messageID string, err error)
@@ -89,8 +97,7 @@ type Service struct {
 	checkSessionTarget HostPrepare
 	observeExecution   HostExecution
 	notifyChange       HostNotice
-	resolveTopic       TopicResolver
-	duties             DutyHooks
+	notes              NoteHooks
 	notices            chan struct{}
 	noticeQueue        []changeNotice
 	noticesDone        chan struct{}
@@ -440,7 +447,9 @@ func (s *Service) create(ctx context.Context, sessionID string, target *Target, 
 	if err := s.mutateLocked(ctx, record.ID, &task, true); err != nil {
 		return Task{}, err
 	}
-	s.queueNoticeLocked(task, sessionID, "created")
+	if task.Note == "" { // Whoever changes a note tells of it.
+		s.queueNoticeLocked(task, sessionID, "created")
+	}
 	return cloneTask(task), nil
 }
 
@@ -719,7 +728,9 @@ func (s *Service) editLocked(ctx context.Context, task Task, actor, action strin
 	if err := s.mutateLocked(ctx, id, &task, true); err != nil {
 		return Task{}, err
 	}
-	s.queueNoticeLocked(task, actor, "updated")
+	if task.Note == "" { // Whoever changes a note tells of it.
+		s.queueNoticeLocked(task, actor, "updated")
+	}
 	return cloneTask(task), nil
 }
 
@@ -780,7 +791,7 @@ func (s *Service) run(ctx context.Context, release func()) {
 		}
 		var earliest time.Time
 		for _, task := range s.tasks {
-			if _, held := s.executing[task.Record.ID]; held || task.Status != "active" {
+			if _, held := s.executing[task.Record.ID]; held || !task.runs() {
 				continue
 			}
 			target, err := time.Parse("2006-01-02T15:04:05.000Z", task.Record.ScheduledAt)
@@ -820,7 +831,7 @@ func (s *Service) run(ctx context.Context, release func()) {
 		if earliest.IsZero() {
 			timer.Stop()
 		} else if delay <= 0 {
-			s.syncDuties(ctx)
+			s.syncNotes(ctx)
 			for id := range s.dispatchDue(ctx, failed) {
 				failed[id] = true
 				s.mu.Lock()
@@ -864,7 +875,7 @@ func (s *Service) dispatchDue(ctx context.Context, skip map[string]bool) map[str
 	var due []Task
 	for _, id := range s.order {
 		task := s.tasks[id]
-		if task.Status != "active" || skip[task.Record.ID] {
+		if !task.runs() || skip[task.Record.ID] {
 			continue
 		}
 		target, err := time.Parse("2006-01-02T15:04:05.000Z", task.Record.ScheduledAt)
@@ -1002,9 +1013,9 @@ func (s *Service) deliverRecurringGroup(ctx context.Context, sessionID string, r
 			logFailure(ctx, err, "Schedule: resolve the due occurrence of %s", task.Record.ID)
 			continue
 		}
-		items = append(items, reminder{task.Record.ID, occurrence.OccurrenceAt, task.Record.Prompt, task.Duty})
-		if task.Duty != "" && len(instruction) < len(instructionFor(task.Duty)) {
-			instruction = instructionFor(task.Duty)
+		items = append(items, reminder{task.Record.ID, occurrence.OccurrenceAt, task.Record.Prompt, task.Note})
+		if text := instructionFor(task); len(instruction) < len(text) {
+			instruction = text
 		}
 		advances = append(advances, occurrence)
 	}
@@ -1085,6 +1096,9 @@ func (s *Service) commitReceipt(ctx context.Context, task Task, sessionID, occur
 	}
 	if s.observes(task) {
 		s.executing[task.Record.ID] = receipt
+	}
+	if isEnded(task.Status) && s.notes.Ended != nil {
+		s.notes.Ended()
 	}
 	return nil
 }

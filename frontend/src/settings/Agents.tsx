@@ -63,7 +63,7 @@ function Account({ id, cli, place, last, expanded, onToggle, onStep }: { id: str
   if (!account) return null
   const { account: { name, login, enabled, source }, signIn, quota } = account
   const signingIn = signIn && !signInEnded(signIn), own = source === 'signed-in'
-  const text = [login?.plan || quota.plan, accountState(account, t, language), running > 0 && t('Tasks running: {count}', { count: running })].filter(Boolean).join(' · ')
+  const text = [login?.plan || quota.plan, accountState(account, t, language), running > 0 && t('Active tasks: {count}', { count: running })].filter(Boolean).join(' · ')
   return <li className={enabled ? 'provider-row' : 'provider-row agent-off'}>
     <Row title={place + '. ' + name} text={text} icon={<Logo id={account.account.cli} />} expanded={expanded} label={t('Details of {name}', { name })} action={t('Details')} onToggle={onToggle}>
       {signingIn ? <button type="button" className="model-secondary" onClick={() => onStep({ step: 'attempt', id: signIn.id })}>{t('Continue sign-in')}</button>

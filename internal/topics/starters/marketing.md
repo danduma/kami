@@ -1,7 +1,7 @@
 ---
 title: Marketing
 description: Posts, launches and how they do.
-duties:
+tasks:
 - title: Draft posts
   when: schedule
   repeat: FREQ=WEEKLY;BYDAY=MO

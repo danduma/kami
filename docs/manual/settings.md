@@ -28,4 +28,4 @@ Some settings are not here because they belong to one chat, app or topic:
 
 - [Model and permissions of a chat](chats.md#chat-options): the slider button above it
 - [Permissions of an app](apps.md#the-app-market): the app's **…** menu
-- [Duties of a topic](topics.md#duties): the topic's name above its chat
+- [Scheduled tasks of a topic](topics.md#work-without-being-asked): the topic's name above its chat

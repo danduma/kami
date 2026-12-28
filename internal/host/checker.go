@@ -51,7 +51,7 @@ const (
 
 // checkerTools can only read and search. Tools of the chat that are not listed, also those
 // of plug-ins and MCP servers, are not there.
-var checkerTools = []string{"readfile", "readimage", "listfiles", "glob", "grep", "web_search", "web_fetch", "session_search", "schedule_list", "schedule_view"}
+var checkerTools = []string{"readfile", "readimage", "listfiles", "glob", "grep", "web_search", "web_fetch", "session_search", "scheduled_tasks"}
 
 func checkerPresetDefinition() agentpreset.Definition {
 	names, none, noSources, withContext := slices.Clone(checkerTools), []string{}, []agentpreset.SourceRef{}, false
@@ -239,7 +239,7 @@ func (c *answerChecker) check(ctx context.Context, chat string, answer checkedAn
 		return err
 	}
 	factory, identity := built.Factory, built.Identity
-	identity.AgentPreset = checkerPresetID
+	identity.AgentPreset, factory.TasksReadOnly = checkerPresetID, true
 	factory.Storage = unsavedSession{}
 	factory.ResolveTurnModel = func(context.Context) (agent.TurnModel, error) { return b.models.checkerRoute(chat) }
 	// The notes are those that the answer had, and nothing here can change them.

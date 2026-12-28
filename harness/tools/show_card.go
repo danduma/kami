@@ -10,13 +10,14 @@ import (
 	"kami/harness/agent"
 	"kami/harness/schedule"
 	"kami/internal/cards"
+	"kami/internal/scheduled"
 	"kami/thirdparty/accounts"
 )
 
 // ShowCard puts a card in the chat. The card is kept in the metadata of the result,
 // so it is there again after a restart.
 type ShowCard struct {
-	Tasks     *schedule.Service
+	Tasks     *scheduled.Tasks
 	Delegated bool // Used by a helper, which has no chat with the owner.
 }
 
@@ -60,8 +61,8 @@ func (t ShowCard) ExecutePresented(_ context.Context, raw json.RawMessage) (stri
 	}
 	switch card["component"] {
 	case "Schedule":
-		if _, err := t.Tasks.ViewTask(card["scheduleId"].(string)); errors.Is(err, schedule.ErrNotFound) {
-			return "", nil, errors.New("there is no scheduled task with this ID; find it with schedule_list")
+		if _, err := t.Tasks.Row(card["scheduleId"].(string)); errors.Is(err, schedule.ErrNotFound) {
+			return "", nil, errors.New("there is no scheduled task with this ID; find its id with scheduled_tasks")
 		} else if err != nil {
 			return "", nil, err
 		}

@@ -78,7 +78,7 @@ function Account({ id, cli, place, last, open, onToggle, onStep }: { id: string;
   if (!account) return null
   const { account: { name, login, source }, signIn, quota } = account
   const signingIn = signIn && !signInEnded(signIn), own = source === 'signed-in'
-  const text = [login?.plan || quota.plan, accountState(account, t, language), running > 0 && t('Tasks running: {count}', { count: running })].filter(Boolean).join(' · ')
+  const text = [login?.plan || quota.plan, accountState(account, t, language), running > 0 && t('Active tasks: {count}', { count: running })].filter(Boolean).join(' · ')
   return <Card title={place + '. ' + name} text={text} icon={<Logo id={account.account.cli} />} open={open} onToggle={onToggle} below={<>
     {account.signedIn && <Quota quota={quota} name={name} paid={account.account.cli === 'opencode'} />}
     {signingIn ? <Button label={t('Continue sign-in')} onPress={() => onStep({ step: 'attempt', id: signIn.id })} />

@@ -51,11 +51,11 @@ func listedUnread(ctx context.Context, options NativeWorkerHTTPOptions, id strin
 // listedTopic has the marks of the topic's lasting chat, which can be too old
 // for the first page of chats.
 type listedTopic struct {
-	topics.TopicDuties
+	topics.Topic
 	ChatUnread
 }
 
-func listedTopics(ctx context.Context, options NativeWorkerHTTPOptions, rows []topics.TopicDuties) []listedTopic {
+func listedTopics(ctx context.Context, options NativeWorkerHTTPOptions, rows []topics.Topic) []listedTopic {
 	listed := make([]listedTopic, len(rows))
 	for i, row := range rows {
 		listed[i] = listedTopic{row, listedUnread(ctx, options, row.SessionID)}

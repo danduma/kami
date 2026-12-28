@@ -43,7 +43,7 @@ type taskDesk struct {
 	files        agent.NativeFilePathResolver
 	approve      *approvals.Service
 	origin       func() approvals.Origin
-	// approval is what the duties behind the work under ctx ask for. May be nil.
+	// approval is what the scheduled tasks behind the work under ctx ask for. May be nil.
 	approval func(ctx context.Context) tasks.Approval
 	// routes is the shared catalog of harnesses. May be nil.
 	routes *routesCatalog

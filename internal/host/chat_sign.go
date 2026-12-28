@@ -296,7 +296,7 @@ var toolSigns = map[string]string{
 	"web_search": "🔎", "web_fetch": "🌐",
 	"connected_search": "🔎", "connected_read": "📖", "connected_api": "🔗",
 	"memory": "🧠", "session_search": "🗂️",
-	"schedule_create": "⏰", "schedule_list": "⏰", "schedule_view": "⏰", "schedule_edit": "⏰",
+	"scheduled_tasks": "⏰", "schedule_create": "⏰", "schedule_list": "⏰", "schedule_view": "⏰", "schedule_edit": "⏰",
 	"glob": "📁", "grep": "🔎", "readfile": "📖", "readimage": "🖼️", "writefile": "✍️", "editfile": "✍️",
 	"shellexecute": "💻", "job_output": "💻", "generateimage": "🎨", "app": "🛠️", "channels": "💬",
 	"subagent": "🤖", "skill": "📚", "todo_write": "📝",

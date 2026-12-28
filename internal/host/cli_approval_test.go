@@ -27,6 +27,7 @@ import (
 	"kami/internal/connectors"
 	"kami/internal/credentials"
 	"kami/internal/hostruntime"
+	"kami/internal/scheduled"
 	"kami/internal/topics"
 )
 
@@ -87,19 +88,19 @@ func deleteItem(number int) map[string]string {
 	return map[string]string{"connection": "todoist", "method": "DELETE", "url": fmt.Sprintf("https://api.todoist.com/api/v1/tasks/%d", number), "reason": fmt.Sprintf("Delete item %d", number)}
 }
 
-// dutyDesk is a Host with a topic, and a connection that allows changes without asking.
-type dutyDesk struct {
+// plannedDesk is a Host with a topic, and a connection that allows changes without asking.
+type plannedDesk struct {
 	*backgroundFixture
 	root     string
 	desk     *approvalDesk
 	web      *todoist
 	accounts *connectors.Service
 	folder   *memory.Folder
-	duties   *topics.Duties
+	planned  *scheduled.Tasks
 	topics   *topics.Service
 }
 
-func newDutyDesk(t *testing.T, endpoint string) *dutyDesk {
+func newPlannedDesk(t *testing.T, endpoint string) *plannedDesk {
 	t.Helper()
 	root := t.TempDir()
 	f := newBackgroundFixture(t, root, uuid.NewString(), endpoint)
@@ -137,25 +138,21 @@ func newDutyDesk(t *testing.T, endpoint string) *dutyDesk {
 		t.Fatal(err)
 	}
 	f.native.Schedule.SetSessionTargetCheck(f.native.ValidateScheduleDestination)
-	duties, err := topics.NewDuties(service, f.native.Schedule, filepath.Join(root, ".dsh", "storages", "duties.json"), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return &dutyDesk{backgroundFixture: f, root: root, desk: desk, web: web, accounts: accounts, folder: folder, topics: service, duties: duties}
+	return &plannedDesk{backgroundFixture: f, root: root, desk: desk, web: web, accounts: accounts, folder: folder, topics: service, planned: openScheduled(t, folder, service, f.native.Schedule, root)}
 }
 
-// set makes or changes a duty of the topic.
-func (d *dutyDesk) set(t *testing.T, title string, askFirst bool) topics.Duty {
+// set makes or changes a scheduled task of the topic.
+func (d *plannedDesk) set(t *testing.T, title string, askFirst bool) scheduled.Task {
 	t.Helper()
-	duty, err := d.duties.Set(t.Context(), "work", topics.DutyChange{Title: title, When: topics.OnSchedule, Instructions: "Tidy the list.", AskFirst: &askFirst, Schedule: "DTSTART:20990105T090000Z\nRRULE:FREQ=WEEKLY"})
+	task, err := d.planned.Set(t.Context(), scheduled.Change{Topic: "work", Title: title, When: scheduled.OnSchedule, Instructions: "Tidy the list.", AskFirst: &askFirst, Times: "DTSTART:20990105T090000Z\nRRULE:FREQ=WEEKLY"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return duty
+	return task
 }
 
 // waiting is the newest of the changes that wait, once there are this many.
-func (d *dutyDesk) waiting(t *testing.T, count int) approvals.Request {
+func (d *plannedDesk) waiting(t *testing.T, count int) approvals.Request {
 	t.Helper()
 	var list []approvals.Request
 	eventually(t, fmt.Sprint(count, " changes wait"), func() bool {
@@ -171,10 +168,10 @@ func (d *dutyDesk) waiting(t *testing.T, count int) approvals.Request {
 	return list[count-1]
 }
 
-// A duty asks first, and the connection allows changes without asking. The agent that the
-// duty's turn gives the work to has to ask as well, also after a restart and when somebody
+// A scheduled task asks first, and the connection allows changes without asking. The agent that the
+// task's turn gives the work to has to ask as well, also after a restart and when somebody
 // else tells it to go on, and so does the chat when it acts on the agent's news.
-func TestADutysAgentAsksFirst(t *testing.T) {
+func TestAScheduledTasksAgentAsksFirst(t *testing.T) {
 	endpoint := scriptedModel(t, func(number int, body string) []any {
 		switch number {
 		case 1:
@@ -187,11 +184,11 @@ func TestADutysAgentAsksFirst(t *testing.T) {
 		}
 		return backgroundText("Noted.")
 	})
-	d := newDutyDesk(t, endpoint)
-	f, root, desk, web, accounts, folder, duties := d.backgroundFixture, d.root, d.desk, d.web, d.accounts, d.folder, d.duties
-	duty := d.set(t, "Tidy up", true)
+	d := newPlannedDesk(t, endpoint)
+	f, root, desk, web, accounts, planned := d.backgroundFixture, d.root, d.desk, d.web, d.accounts, d.planned
+	task := d.set(t, "Tidy up", true)
 
-	approval := taskApprovals{duties: duties, folder: folder, requests: desk.Get, tasks: new(atomic.Pointer[tasks.Service])}
+	approval := taskApprovals{planned: planned, requests: desk.Get, tasks: new(atomic.Pointer[tasks.Service])}
 	source := &cliToolSource{root: root, presets: newHostPresetRegistry(), connectors: accounts, approvals: approval}
 	hooks := taskHooks{Deliver: deliverTaskNews(f.native, nil), Opened: approval.tasks.Store}
 	tape, finish := heldTurn(t, "start", "I asked for item 1.")
@@ -238,11 +235,11 @@ func TestADutysAgentAsksFirst(t *testing.T) {
 		}
 	}
 
-	if _, err := f.native.DeliverSchedule(t.Context(), chat, "[SCHEDULE REMINDER]\nThis is\nschedule_id_json: \""+duty.ScheduleID+"\"\n"); err != nil {
+	if _, err := f.native.DeliverSchedule(t.Context(), chat, "[SCHEDULE REMINDER]\nThis is\nschedule_id_json: \""+task.ID+"\"\n"); err != nil {
 		t.Fatal(err)
 	}
 	var id string
-	eventually(t, "the duty gives the work away", func() bool {
+	eventually(t, "the scheduled task gives the work away", func() bool {
 		list, err := host.Tasks.List(t.Context(), chat)
 		if err != nil || len(list) != 1 {
 			return false
@@ -252,25 +249,25 @@ func TestADutysAgentAsksFirst(t *testing.T) {
 	})
 	change(id, 1)
 	first := d.waiting(t, 1)
-	if first.Chat != chat || first.Task != id || first.Duty != duty.Path || len(web.made()) != 0 {
+	if first.Chat != chat || first.Task != id || first.Note != task.Note || !slices.Equal(first.TaskIDs, []string{task.ID}) || len(web.made()) != 0 {
 		t.Fatalf("%+v; changed: %v", first, web.made())
 	}
-	// The news has to come after the duty's own turn, and starts one that has no reminder.
-	eventually(t, "the duty's turn is over", func() bool {
+	// The news has to come after the task's own turn, and starts one that has no reminder.
+	eventually(t, "the task's turn is over", func() bool {
 		runtime, ok := f.native.Session(chat)
 		return ok && runtime.OpenTurn() == 0 && strings.Contains(chatSaid(t, f.native, chat), "Noted.")
 	})
 	finish()
-	if second := d.waiting(t, 2); second.Chat != chat || second.Duty != duty.Path || !strings.Contains(second.Detail, "tasks/2") || len(web.made()) != 0 {
+	if second := d.waiting(t, 2); second.Chat != chat || second.Note != task.Note || !strings.Contains(second.Detail, "tasks/2") || len(web.made()) != 0 {
 		t.Fatalf("what the chat did with the result: %+v; changed: %v", second, web.made())
 	}
 
-	// The Host starts again, the duty is removed, and a turn without a duty sends more work.
+	// The Host starts again, the scheduled task is removed, and a turn without one sends more work.
 	if err := host.Engine.Close(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	approval.tasks.Store(nil)
-	if err := duties.Remove(t.Context(), "work", duty.Slug); err != nil {
+	if _, err := planned.Remove(t.Context(), task.Note, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	tape, finish = heldTurn(t, "resume", "I asked for item 3.")
@@ -281,7 +278,7 @@ func TestADutysAgentAsksFirst(t *testing.T) {
 	}
 	change(id, 3)
 	third := d.waiting(t, 3)
-	if third.Task != id || third.Duty != duty.Path || len(web.made()) != 0 {
+	if third.Task != id || third.Note != task.Note || len(web.made()) != 0 {
 		t.Fatalf("%+v; changed: %v", third, web.made())
 	}
 	finish()
@@ -306,18 +303,18 @@ func TestADutysAgentAsksFirst(t *testing.T) {
 	}
 }
 
-// The outcome of what a duty's turn asked for starts a turn without a reminder. What the
-// chat does then is still the duty's work, however often that repeats. The owner's own
+// The outcome of what a task's turn asked for starts a turn without a reminder. What the
+// chat does then is still the task's work, however often that repeats. The owner's own
 // messages have nothing to do with it.
-func TestADutyAsksAgainAfterAnOutcome(t *testing.T) {
-	d := newDutyDesk(t, scriptedModel(t, func(number int, _ string) []any {
+func TestAScheduledTaskAsksAgainAfterAnOutcome(t *testing.T) {
+	d := newPlannedDesk(t, scriptedModel(t, func(number int, _ string) []any {
 		if number%2 == 1 { // Every turn makes one change and ends.
 			return backgroundCall("connected_api", deleteItem((number+1)/2))
 		}
 		return backgroundText("Noted.")
 	}))
-	report, duty := d.set(t, "Report", false), d.set(t, "Tidy up", true)
-	approval := taskApprovals{duties: d.duties, folder: d.folder, requests: d.desk.Get}
+	report, task := d.set(t, "Report", false), d.set(t, "Tidy up", true)
+	approval := taskApprovals{planned: d.planned, requests: d.desk.Get}
 	chat, build := uuid.NewString(), d.native.Build
 	d.native.Build = func(id string, resume bool) (*hostruntime.NativeRuntime, error) {
 		runtime, err := build(id, resume)
@@ -357,7 +354,7 @@ func TestADutyAsksAgainAfterAnOutcome(t *testing.T) {
 	}
 	remind := func() {
 		t.Helper()
-		items, _ := json.Marshal([]map[string]string{{"schedule_id": report.ScheduleID}, {"schedule_id": duty.ScheduleID}})
+		items, _ := json.Marshal([]map[string]string{{"schedule_id": report.ID}, {"schedule_id": task.ID}})
 		if _, err := d.native.DeliverSchedule(t.Context(), chat, "[SCHEDULE REMINDER BATCH]\nThis is\nreminders_json: "+string(items)+"\n"); err != nil {
 			t.Fatal(err)
 		}
@@ -366,7 +363,7 @@ func TestADutyAsksAgainAfterAnOutcome(t *testing.T) {
 	held := func(number int) approvals.Request {
 		t.Helper()
 		r := d.waiting(t, 1)
-		if r.Chat != chat || r.Duty != duty.Path || !strings.Contains(r.Detail, fmt.Sprint("tasks/", number)) {
+		if r.Chat != chat || r.Note != task.Note || !strings.Contains(r.Detail, fmt.Sprint("tasks/", number)) {
 			t.Fatalf("item %d: %+v", number, r)
 		}
 		return r
@@ -405,7 +402,7 @@ func TestADutyAsksAgainAfterAnOutcome(t *testing.T) {
 	d.set(t, "Tidy up", true)
 	remind()
 	fifth := held(5)
-	if err := d.duties.Remove(t.Context(), "work", duty.Slug); err != nil {
+	if _, err := d.planned.Remove(t.Context(), task.Note, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	answer(fifth, false)

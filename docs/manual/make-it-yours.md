@@ -31,4 +31,4 @@ Press **Give feedback** under a message and choose **More like this**, **Not use
 
 Kami's program is open source, and Kami knows its way around it. If you miss a button or want something to work differently, tell it. In the phone app, **Improve Kami** in the menu of a chat does the same. An agent makes the change on a copy, tests it and gives you the steps to install it. The running program never changes without you.
 
-Often there is an easier way. Ask for [an app](apps.md), a [duty](topics.md#duties) or a skill first.
+Often there is an easier way. Ask for [an app](apps.md), a [scheduled task](plans.md#scheduled-tasks) or a skill first.

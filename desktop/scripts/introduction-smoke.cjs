@@ -112,7 +112,7 @@ async function run() {
     // From Apps too, with All or another topic chosen. An untouched request is replaced, and the user's own words stay.
     await askForApp(); await drafted('Make me an app that '); assert.equal(at(), '/chat/' + development().sessionId)
     await box().fill('A half-written thought')
-    fixture.topics.push({ slug: 'work', title: 'Work', sessionId: '30000000-0000-4000-8000-000000000003', path: '', archived: false, duties: [] }); await page.goto(fixture.origin + '/apps')
+    fixture.topics.push({ slug: 'work', title: 'Work', sessionId: '30000000-0000-4000-8000-000000000003', path: '', archived: false }); await page.goto(fixture.origin + '/apps')
     await page.getByRole('group', { name: 'Show the apps of a topic' }).getByRole('button', { name: 'Work', exact: true }).click(); await shot('apps-page')
     await page.getByRole('button', { name: 'Ask Luna for an app', exact: true }).click(); await drafted('A half-written thought\n\nMake me an app that '); assert.equal(at(), '/chat/' + development().sessionId)
     // A topic that was put away comes back with its chat.

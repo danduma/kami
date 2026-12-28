@@ -31,10 +31,10 @@ func Private(name string) bool { return within(name, privateFolder) }
 // OwnerOnly reports whether a note stays out of every conversation with other people.
 func OwnerOnly(name string) bool { return Private(name) || within(name, "me") }
 
-// CanBePrivate reports whether SetPrivate can move a note. Rules, duties and the
+// CanBePrivate reports whether SetPrivate can move a note. Rules, scheduled tasks and the
 // description of a topic are found by their path, and me/ is for the owner anyway.
 func CanBePrivate(n Note) bool {
-	return !within(n.Path, "me") && !fixed(n.Path) && n.Type != "Duty" && path.Base(n.Path) != "preferences.md"
+	return !within(n.Path, "me") && !fixed(n.Path) && n.Type != ScheduledTask && path.Base(n.Path) != "preferences.md"
 }
 
 // SetPrivate moves a note into the private folder, or back to where it was.

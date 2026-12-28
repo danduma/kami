@@ -9,7 +9,7 @@ import (
 	"kami/harness/agent"
 	"kami/harness/clock"
 	sessionformat "kami/harness/session"
-	"kami/internal/topics"
+	"kami/internal/scheduled"
 )
 
 // scheduleText is what a reminder of the schedule says to the agent.
@@ -28,12 +28,12 @@ func scheduleText(event sessionformat.Event) (string, bool) {
 	return text, text != ""
 }
 
-// remindedDuties names the duties that the schedule messages of a turn ask for.
-func remindedDuties(duties *topics.Duties, events []sessionformat.Event) []string {
+// remindedTasks names the scheduled tasks that the schedule messages of a turn ask for.
+func remindedTasks(planned *scheduled.Tasks, events []sessionformat.Event) []string {
 	var paths []string
 	for _, event := range events {
 		if text, ok := scheduleText(event); ok {
-			paths = append(paths, duties.Reminded(text)...)
+			paths = append(paths, planned.Reminded(text)...)
 		}
 	}
 	return paths
@@ -77,36 +77,36 @@ func outcomeOfTurn(events []sessionformat.Event) turnOutcome {
 	return out
 }
 
-// recordDuties keeps the end of a turn as the result of the duties it was for.
-func recordDuties(duties *topics.Duties, sessionID string, events []sessionformat.Event) {
-	paths := remindedDuties(duties, events)
+// recordTasks keeps the end of a turn as the result of the scheduled tasks it was for.
+func recordTasks(planned *scheduled.Tasks, sessionID string, events []sessionformat.Event) {
+	paths := remindedTasks(planned, events)
 	if len(paths) == 0 {
 		return
 	}
 	outcome := outcomeOfTurn(events)
-	result := topics.DutyResult{Outcome: "completed", SessionID: sessionID, At: clock.Now().UTC().Format(time.RFC3339),
+	result := scheduled.Result{Outcome: "completed", SessionID: sessionID, At: clock.Now().UTC().Format(time.RFC3339),
 		Seq: outcome.seq, MessageID: outcome.message, Text: outcome.text}
 	if outcome.end != "completed" {
 		result.Outcome, result.Error = "failed", cmp.Or(outcome.failure, outcome.end)
 	}
 	for _, path := range paths {
-		if err := duties.Record(path, result); err != nil {
-			slog.Error("record the result of a duty", "duty", path, "error", err)
+		if err := planned.Record(path, result); err != nil {
+			slog.Error("record the result of a scheduled task", "note", path, "error", err)
 		}
 	}
 }
 
-// newsDuties tells the background Agent what the owner wants done when something comes in,
-// and gives the duties that it told of.
-func newsDuties(duties *topics.Duties) (agent.RuntimeContextSection, []topics.Duty) {
-	section := agent.RuntimeContextSection{Name: "proactive:duties"}
-	rows, err := duties.News()
+// newsTasks tells the background Agent what the owner wants done when something comes in,
+// and gives the scheduled tasks that it told of.
+func newsTasks(planned *scheduled.Tasks) (agent.RuntimeContextSection, []scheduled.Task) {
+	section := agent.RuntimeContextSection{Name: "proactive:tasks"}
+	rows, err := planned.News()
 	if err != nil {
-		slog.Error("read the duties for background work", "error", err)
-		section.Text = "The owner's standing duties could not be read in this run."
+		slog.Error("read the scheduled tasks for background work", "error", err)
+		section.Text = "The owner's scheduled tasks for news could not be read in this run."
 		return section, nil
 	}
 	data, _ := json.Marshal(rows)
-	section.Text = "Standing duties that the owner set up in their topics or, with the topic main, in the main chat, to be done when news fits them. This list replaces earlier ones. For each new mail, event or other item in this run, decide whether it fits a duty; if so do what its instructions say, now, and tell the user what came of it with message_owner, giving the path of the duty as duty. Do nothing for a duty that nothing fits. Whatever its instructions say needs approval must not be done without it. lastResult is what came of it before: " + string(data)
+	section.Text = "Scheduled tasks that the owner set up in their topics or, with the topic main, in the main chat, to be done when news fits them. This list replaces earlier ones. For each new mail, event or other item in this run, decide whether it fits a task; if so do what its instructions say, now, and tell the user what came of it with message_owner, giving the note of the task as task. Do nothing for a task that nothing fits. Whatever its instructions say needs approval must not be done without it. lastResult is what came of it before: " + string(data)
 	return section, rows
 }

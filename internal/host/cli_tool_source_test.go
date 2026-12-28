@@ -14,13 +14,14 @@ import (
 	"kami/harness/agentpreset"
 	"kami/harness/clock"
 	"kami/harness/memory"
-	"kami/harness/schedule"
 	sessionformat "kami/harness/session"
+	"kami/harness/sessionsearch"
 	"kami/harness/tools"
 	"kami/internal/channels"
 	"kami/internal/connectors"
 	"kami/internal/engineadapters/cliagent"
 	"kami/internal/kamitools"
+	"kami/internal/scheduled"
 )
 
 func TestCLIChannelCannotReadPrivateConnector(t *testing.T) {
@@ -108,49 +109,23 @@ func TestCLIChannelCannotReadPrivateConnector(t *testing.T) {
 	}
 }
 
-func TestCLIWorkerScheduleReads(t *testing.T) {
-	store := schedule.FileStore{Path: filepath.Join(t.TempDir(), "schedule.json")}
-	record, err := schedule.NewAfter("fixture", "Fixture", "Synthetic reminder", 3600, clock.Now())
+func TestAWorkerOnlyLooksAtScheduledTasks(t *testing.T) {
+	root, service := topicFixture(t)
+	planned := scheduledFor(t, root, service)
+	if _, err := planned.Set(t.Context(), scheduled.Change{Topic: "travel", Title: "Fares", When: scheduled.OnNews, Instructions: "Synthetic reminder"}); err != nil {
+		t.Fatal(err)
+	}
+	source := &cliToolSource{scheduled: planned}
+	available, err := (&cliToolCatalog{source: source.tools}).tools(t.Context(), cliagent.ToolSession{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Save(t.Context(), schedule.Document{Version: 1, Tasks: []schedule.Task{{
-		SessionID: "parent", Record: record, Status: "inactive", DeliveryHistory: schedule.History{Records: []schedule.Receipt{}},
-	}}}); err != nil {
-		t.Fatal(err)
+	tool := cliSourceTestTool(t, available, "scheduled_tasks")
+	if result, err := tool.Execute(t.Context(), json.RawMessage(`{"action":"list"}`)); err != nil || !strings.Contains(result, `"Synthetic reminder"`) {
+		t.Fatalf("%s, %v", result, err)
 	}
-	service, err := schedule.NewService(store, func(context.Context, string) (string, error) {
-		t.Error("reading schedules must not deliver a reminder")
-		return "", nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := service.Start(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(service.Close)
-	source := &cliToolSource{schedule: service}
-	catalog := cliToolCatalog{source: source.tools}
-	available, err := catalog.tools(t.Context(), cliagent.ToolSession{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"schedule_list", "schedule_view"} {
-		tool := cliSourceTestTool(t, available, name)
-		raw := json.RawMessage(`{}`)
-		if name == "schedule_view" {
-			raw = json.RawMessage(`{"id":"fixture"}`)
-		}
-		result, err := tool.Execute(t.Context(), raw)
-		if err != nil || !strings.Contains(result, `"Synthetic reminder"`) || strings.Contains(result, "subagent_session") {
-			t.Fatalf("%s: %s, %v", name, result, err)
-		}
-	}
-	for _, tool := range available {
-		if name := tool.Spec().Name; name == "schedule_create" || name == "schedule_edit" {
-			t.Fatalf("worker advertised root-only tool %s", name)
-		}
+	if _, err := tool.Execute(t.Context(), json.RawMessage(`{"action":"remove","task":"Fares"}`)); err == nil {
+		t.Fatal("a worker removed a scheduled task")
 	}
 }
 
@@ -234,7 +209,7 @@ func TestCLIChannelOwnerAndMemberTools(t *testing.T) {
 					t.Fatal("member resolved owner plugins")
 				}
 				for _, tool := range available {
-					if name := tool.Spec().Name; name == "memory" || name == "channels" || strings.HasPrefix(name, "schedule_") {
+					if name := tool.Spec().Name; name == "memory" || name == "channels" || name == "scheduled_tasks" {
 						t.Fatalf("member received owner tool: %s", name)
 					}
 				}
@@ -282,7 +257,7 @@ func cliSourceTestTool(t *testing.T, available []agent.Tool, name string) agent.
 func TestCLIWorkerHonorsParentToolRestrictions(t *testing.T) {
 	root := t.TempDir()
 	registry := newHostPresetRegistry()
-	definition := agentpreset.Definition{ID: "restricted", Tools: agentpreset.Selection{DenyNames: []string{"schedule_list", "memory"}}}
+	definition := agentpreset.Definition{ID: "restricted", Tools: agentpreset.Selection{DenyNames: []string{"scheduled_tasks", "memory"}}}
 	if _, err := registry.Register(definition); err != nil {
 		t.Fatal(err)
 	}
@@ -298,26 +273,16 @@ func TestCLIWorkerHonorsParentToolRestrictions(t *testing.T) {
 	if err := journal.Close(); err != nil {
 		t.Fatal(err)
 	}
-	service, err := schedule.NewService(schedule.FileStore{Path: filepath.Join(t.TempDir(), "schedule.json")}, func(context.Context, string) (string, error) {
-		t.Error("listing tools must not deliver a reminder")
-		return "", nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := service.Start(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(service.Close)
-	source := &cliToolSource{root: root, presets: registry, schedule: service, memory: memory.NewFolder(t.TempDir())}
+	topicRoot, service := topicFixture(t)
+	source := &cliToolSource{root: root, presets: registry, scheduled: scheduledFor(t, topicRoot, service), history: &sessionsearch.Index{}, memory: memory.NewFolder(t.TempDir())}
 	catalog := cliToolCatalog{source: source.tools}
 	available, err := catalog.tools(t.Context(), cliagent.ToolSession{Options: enginebridge.SessionOptions{Parent: id}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	cliSourceTestTool(t, available, "schedule_view")
+	cliSourceTestTool(t, available, "session_search")
 	for _, tool := range available {
-		if name := tool.Spec().Name; name == "schedule_list" || name == "memory" {
+		if name := tool.Spec().Name; name == "scheduled_tasks" || name == "memory" {
 			t.Fatalf("parent's disabled tool was advertised: %s", name)
 		}
 	}

@@ -60,8 +60,8 @@ def at(record):
     return datetime.fromisoformat(record["at"])
 
 
-def remind(when, target="this_session"):
-    return Call("schedule_create", {"title": "Pack", "prompt": "Time to pack", "target": target,
+def remind(when, chat="this"):
+    return Call("scheduled_tasks", {"action": "set", "title": "Pack", "instructions": "Time to pack", "chat": chat,
                                     "rrule": f"DTSTART:{when:%Y%m%dT%H%M%SZ}\nRRULE:FREQ=DAILY;COUNT=1"})
 
 
@@ -125,8 +125,8 @@ def test_a_repeated_and_a_refused_request(host):
 def test_idle_means_that_nothing_happens_any_more(host, model):
     """Every kind of work is slow here. After each wait, a pause in real time must change nothing."""
     model.pause = 0.15
-    model.when("Remind me tomorrow", Call("schedule_create", {
-        "title": "Pack", "prompt": "Time to pack", "target": "this_session", "rrule": "DTSTART:20310305T090000Z\nRRULE:FREQ=DAILY;COUNT=1"}))
+    model.when("Remind me tomorrow", Call("scheduled_tasks", {
+        "action": "set", "title": "Pack", "instructions": "Time to pack", "rrule": "DTSTART:20310305T090000Z\nRRULE:FREQ=DAILY;COUNT=1"}))
     model.when("Look into it", Call("subagent", {"description": "Look", "job": "Researcher", "prompt": "Find the tickets"}))
     model.lines["background"] = lambda asked: "Nothing." if asked.results else Call("background_progress", {
         "operation": "create", "at": (host.now + timedelta(days=2)).isoformat(), "purpose": "Look again"})

@@ -189,7 +189,7 @@ func TestWhereANoteGoes(t *testing.T) {
 		{Note{Type: "Profile", Title: "Work history", Body: "Carpenter."}, "me/work-history.md"},
 		{Note{Place: "topics/travel", Title: "Night trains", Body: "Likes them."}, "topics/travel/night-trains.md"},
 		{Note{Place: "/topics/Travel/", Title: "日本の旅", Body: "Maybe."}, "topics/travel/日本の旅.md"},
-		{Note{Place: "topics/travel", Type: "Duty", Title: "Fares", Body: "Watch."}, "topics/travel/duties/fares.md"},
+		{Note{Place: "topics/travel", Type: "Scheduled task", Title: "Fares", Body: "Watch."}, "topics/travel/scheduled/fares.md"},
 		{Note{Place: "topics/travel", Title: "🎉", Body: "Party."}, "topics/travel/note.md"},
 		{Note{Path: "topics/travel/packing", Title: "Packing", Body: "Light."}, "topics/travel/packing.md"},
 		{Note{Path: f.Root() + "/people/bob.md", Title: "Bob", Body: "Plumber."}, "people/bob.md"},

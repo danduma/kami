@@ -40,91 +40,13 @@ func (s *workerScheduleStore) Save(_ context.Context, document schedule.Document
 
 type scheduledTurnModel struct{}
 
-func (scheduledTurnModel) Complete(_ context.Context, messages []agent.Message, specs []agent.ToolSpec) (session.AssistantMessage, error) {
-	for _, name := range []string{"schedule_create", "schedule_list", "schedule_view", "schedule_edit"} {
-		found := false
-		for _, spec := range specs {
-			if spec.Name == name {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return session.AssistantMessage{}, errors.New("native Schedule tool missing: " + name)
-		}
-	}
+func (scheduledTurnModel) Complete(_ context.Context, messages []agent.Message, _ []agent.ToolSpec) (session.AssistantMessage, error) {
 	for _, message := range messages {
 		if message.Role == "user" && strings.Contains(message.Content, "[SCHEDULE REMINDER") {
 			return session.AssistantMessage{Content: "The scheduled reminder arrived."}, nil
 		}
 	}
 	return session.AssistantMessage{}, errors.New("Schedule followup absent from model surface")
-}
-
-type scheduleToolTurnModel struct{}
-
-func (scheduleToolTurnModel) Complete(_ context.Context, messages []agent.Message, _ []agent.ToolSpec) (session.AssistantMessage, error) {
-	for _, message := range messages {
-		if message.Role == "user" && strings.Contains(message.Content, "[SCHEDULE REMINDER") {
-			return session.AssistantMessage{Content: "Scheduled followup completed."}, nil
-		}
-	}
-	for _, message := range messages {
-		if message.Role == "tool" && message.ToolName == "schedule_create" {
-			return session.AssistantMessage{Content: "Reminder created."}, nil
-		}
-	}
-	return session.AssistantMessage{ToolCalls: []session.ToolRequest{{
-		ID: "schedule-call", Name: "schedule_create",
-		Arguments: `{"title":"Check","prompt":"Check the report","rrule":"DTSTART:` + time.Now().UTC().Add(2*time.Second).Format("20060102T150405Z") + `\nRRULE:FREQ=DAILY;COUNT=1","target":"this_session"}`,
-	}}}, nil
-}
-
-func TestNativeScheduleModelCreatesThenReceivesReminder(t *testing.T) {
-	ctx := context.Background()
-	journal := &nativeRuntimeStore{}
-	store := &workerScheduleStore{document: schedule.Document{Version: 1}}
-	worker := &NativeRuntime{}
-	service, err := schedule.NewService(store, worker.DeliverSchedule)
-	if err != nil {
-		t.Fatal(err)
-	}
-	worker.Factory = nativeRuntimeTestFactory(t, journal, scheduleToolTurnModel{})
-	worker.Factory.Schedule = service
-	worker.Identity = assembly.NativeRuntimeIdentity{UserID: "alice", SessionID: "native-schedule-tool", Workspace: "/workspace"}
-	if err := worker.Start(ctx, false); err != nil {
-		t.Fatal(err)
-	}
-	defer worker.Close()
-	if _, err := worker.SubmitText(ctx, "Remind me to check the report"); err != nil {
-		t.Fatal(err)
-	}
-	deadline := time.After(8 * time.Second)
-	for {
-		journal.mu.Lock()
-		events := append([]sessionformat.Event(nil), journal.events...)
-		journal.mu.Unlock()
-		var created, delivered, followup bool
-		for _, event := range events {
-			if event.Type == "tool/call" && strings.Contains(string(event.Data), `"name":"schedule_create"`) {
-				created = true
-			}
-			if event.Type == "user/message" && strings.Contains(string(event.Data), `"kind":"schedule"`) {
-				delivered = true
-			}
-			if event.Type == "assistant/message" && strings.Contains(string(event.Data), "Scheduled followup completed") {
-				followup = true
-			}
-		}
-		if created && delivered && followup {
-			break
-		}
-		select {
-		case <-deadline:
-			t.Fatalf("model-to-schedule-to-model incomplete: create=%v delivery=%v followup=%v lastErr=%v", created, delivered, followup, worker.LastError())
-		case <-time.After(10 * time.Millisecond):
-		}
-	}
 }
 
 func TestNativeScheduleTimerDeliversIntoOriginalSession(t *testing.T) {

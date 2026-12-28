@@ -143,7 +143,7 @@ func (s *Service) more(ctx context.Context, engine *cliagent.Engine, e *entry, t
 		return started, true, err
 	}
 	// Another agent cannot open this one's conversation, so it gets Kami's record of it. The
-	// chats that gave the app work, and what its duties ask for, stay with the app.
+	// chats that gave the app work, and what its scheduled tasks ask for, stay with the app.
 	approval := lasting.Approval
 	approval.Add(task.Approval)
 	task.Approval = approval

@@ -9,7 +9,7 @@ Kami is open source: https://github.com/danduma/kami (AGPL-3.0). You can change 
 
 ## 1. Choose the lightest way
 
-Most wishes need no new program. Check in this order: a setting that exists, a preference in memory, a skill (`skill-creator`), a schedule or duty, an App (`app-builder`), a plugin (Settings → Accounts → Connectors). They work at once and survive every update. Change the source only if none of them does what the user wants. If one nearly does, offer both and say what differs.
+Most wishes need no new program. Check in this order: a setting that exists, a preference in memory, a skill (`skill-creator`), a scheduled task, an App (`app-builder`), a plugin (Settings → Accounts → Connectors). They work at once and survive every update. Change the source only if none of them does what the user wants. If one nearly does, offer both and say what differs.
 
 If the user only asks whether this is possible, answer from this page, in two or three sentences, and ask what they want to change. Do not start work.
 

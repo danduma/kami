@@ -2,14 +2,11 @@ package schedule
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 var (
@@ -31,35 +28,9 @@ type Timing struct {
 	RRule        *string         `json:"rrule,omitempty"`
 }
 
-type CreateRequest struct {
-	Title  string  `json:"title"`
-	Prompt string  `json:"prompt"`
-	Timing Timing  `json:"timing"`
-	Target *Target `json:"target,omitempty"`
-	// Topic is a slug. The task is delivered in that topic's chat, whatever Target says.
-	Topic string `json:"topic,omitempty"`
-}
-
-type Patch struct {
-	Title  *string `json:"title,omitempty"`
-	Prompt *string `json:"prompt,omitempty"`
-	Timing *Timing `json:"timing,omitempty"`
-	Target *Target `json:"target,omitempty"`
-	Active *bool   `json:"active,omitempty"`
-	// Topic moves the task to another topic. An empty one takes the label off.
-	Topic *string `json:"topic,omitempty"`
-}
-
-type EditRequest struct {
-	ID                string          `json:"id"`
-	Action            string          `json:"action"`
-	Patch             *Patch          `json:"patch,omitempty"`
-	ExpectedUpdatedAt json.RawMessage `json:"expectedUpdatedAt,omitempty"`
-}
-
 type Entry struct {
 	Topic               string   `json:"topic,omitempty"`
-	Duty                string   `json:"duty,omitempty"`
+	Note                string   `json:"note,omitempty"`
 	Record              Record   `json:"record"`
 	Target              *Target  `json:"target,omitempty"`
 	Status              string   `json:"status"`
@@ -71,14 +42,6 @@ type Entry struct {
 	ScheduledAtLocal    string   `json:"scheduledAtLocal"`
 	ExecutionActive     bool     `json:"executionActive,omitempty"`
 	DeliveryFloorEndsAt string   `json:"deliveryFloorEndsAt,omitempty"`
-}
-
-type ListPage struct {
-	Items  []Entry `json:"items"`
-	Shown  int     `json:"shown"`
-	Total  int     `json:"total"`
-	Limit  int     `json:"limit"`
-	Offset int     `json:"offset"`
 }
 
 func isEnded(status string) bool { return status == "ended" || status == "inactive" }
@@ -100,7 +63,7 @@ func (s *Service) entryLocked(task Task) Entry {
 	if task.Target != nil && task.Target.Kind != "session" {
 		sessionID = ""
 	}
-	entry := Entry{Topic: task.Topic, Duty: task.Duty, Record: task.Record, Target: task.Target, Status: status, SessionID: sessionID,
+	entry := Entry{Topic: task.Topic, Note: task.Note, Record: task.Record, Target: task.Target, Status: status, SessionID: sessionID,
 		InvolvedSessionIDs: task.InvolvedSessionIDs, CreatedAt: task.CreatedAt, UpdatedAt: task.UpdatedAt,
 		LastDelivery: task.LastDelivery, ScheduledAtLocal: localScheduledAt(task.Record)}
 	if _, held := s.executing[task.Record.ID]; held {
@@ -169,29 +132,6 @@ func recentTaskAt(entry Entry) string {
 	return entry.Record.ScheduledAt
 }
 
-func validTargetRequest(target *Target) bool {
-	return target == nil || (target.Kind == "session" || target.SessionID == "") && validateTarget(*target) == nil
-}
-
-func (s *Service) ListTasks(active *bool, limit, offset int) (ListPage, error) {
-	if limit < 1 || limit > 500 || offset < 0 {
-		return ListPage{}, ErrInvalid
-	}
-	entries, err := s.Catalog()
-	if err != nil {
-		return ListPage{}, err
-	}
-	matching := entries[:0]
-	for _, entry := range entries {
-		if active == nil || (entry.Status == "active") == *active {
-			matching = append(matching, entry)
-		}
-	}
-	start := min(offset, len(matching))
-	page := matching[start : start+min(limit, len(matching)-start)]
-	return ListPage{Items: page, Shown: len(page), Total: len(matching), Limit: limit, Offset: offset}, nil
-}
-
 func (s *Service) ViewTask(id string) (Entry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -209,135 +149,6 @@ func (s *Service) History(id string, limit int, before *string) (HistoryPage, er
 	return s.historyFor("", id, limit, before, true)
 }
 
-func (s *Service) CreateTask(ctx context.Context, actor string, request CreateRequest) (Entry, error) {
-	if !validTargetRequest(request.Target) {
-		return Entry{}, ErrInvalid
-	}
-	target := request.Target
-	if request.Topic != "" {
-		var err error
-		if target, err = s.topicTarget(ctx, request.Topic); err != nil {
-			return Entry{}, err
-		}
-	}
-	task, err := s.create(ctx, actor, target, func(now time.Time) (Record, error) {
-		record, err := request.Timing.build(uuid.NewString(), request.Title, request.Prompt, now)
-		if err != nil {
-			return Record{}, errors.Join(ErrInvalid, err)
-		}
-		return record, nil
-	}, true, func(task *Task) { task.Topic = request.Topic })
-	if err != nil {
-		return Entry{}, err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if current, ok := s.tasks[task.Record.ID]; ok {
-		task = current
-	}
-	return s.entryLocked(task), nil
-}
-
-func (s *Service) EditTask(ctx context.Context, actor string, request EditRequest) (Entry, error) {
-	if entry, handled, err := s.editDutyTask(ctx, actor, request); handled {
-		return entry, err
-	}
-	if patch := request.Patch; patch != nil && patch.Topic != nil && *patch.Topic != "" {
-		target, err := s.topicTarget(ctx, *patch.Topic)
-		if err != nil {
-			return Entry{}, err
-		}
-		moved := *patch
-		moved.Target, request.Patch = target, &moved
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.started || s.closed || s.poisoned {
-		return Entry{}, ErrUnavailable
-	}
-	task, ok := s.tasks[request.ID]
-	if !ok {
-		return Entry{}, ErrNotFound
-	}
-	if err := ctx.Err(); err != nil {
-		return Entry{}, err
-	}
-	if request.ExpectedUpdatedAt != nil {
-		var expected string
-		if err := json.Unmarshal(request.ExpectedUpdatedAt, &expected); err != nil {
-			return Entry{}, ErrInvalid
-		}
-		if expected != task.UpdatedAt {
-			return Entry{}, ErrConflict
-		}
-	}
-	patch := request.Patch
-	if request.Action == "delete" && patch == nil {
-		if err := s.mutateLocked(ctx, request.ID, nil, true); err != nil {
-			return Entry{}, err
-		}
-		delete(s.executing, request.ID)
-		s.queueNoticeLocked(task, actor, "deleted")
-		return Entry{}, nil
-	}
-	if request.Action != "update" || patch == nil || *patch == (Patch{}) || !validTargetRequest(patch.Target) {
-		return Entry{}, ErrInvalid
-	}
-	if patch.Topic != nil {
-		task.Topic = *patch.Topic
-	} else if patch.Target != nil {
-		task.Topic = "" // It goes to another place now.
-	}
-	action := ""
-	if patch.Active != nil {
-		action = "pause"
-		if *patch.Active {
-			action = "resume"
-		}
-	}
-	updated, err := s.editLocked(ctx, task, actor, action, patch.Target, func(previous Record, now time.Time) (Record, error) {
-		record, err := applyTimingPatch(previous, *patch, now)
-		if err != nil {
-			return Record{}, errors.Join(ErrInvalid, err)
-		}
-		return record, nil
-	}, true)
-	if err != nil {
-		return Entry{}, err
-	}
-	return s.entryLocked(updated), nil
-}
-
-func (s *Service) DeleteInactive(ctx context.Context) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.started || s.closed || s.poisoned {
-		return 0, ErrUnavailable
-	}
-	next := make(map[string]Task, len(s.tasks))
-	order := make([]string, 0, len(s.order))
-	var removed []string
-	for _, id := range s.order {
-		task := s.tasks[id]
-		if isEnded(task.Status) {
-			removed = append(removed, id)
-		} else {
-			next[id] = task
-			order = append(order, id)
-		}
-	}
-	if len(removed) == 0 {
-		return 0, nil
-	}
-	if err := s.saveLocked(ctx, next, order, false); err != nil {
-		return 0, err
-	}
-	for _, id := range removed {
-		delete(s.executing, id)
-	}
-	return len(removed), nil
-}
-
 func recordTiming(record Record) Record {
 	record.ID, record.Title, record.Prompt = "", "", ""
 	if record.Kind != "at" && record.Kind != "after" {
@@ -346,30 +157,27 @@ func recordTiming(record Record) Record {
 	return record
 }
 
-func applyTimingPatch(previous Record, patch Patch, now time.Time) (Record, error) {
-	title, prompt := previous.Title, previous.Prompt
-	if patch.Title != nil {
-		title = *patch.Title
-	}
-	if patch.Prompt != nil {
-		prompt = *patch.Prompt
-	}
-	text, err := newRecord(previous.ID, title, prompt, previous.Kind)
+// recordChange is what a note says now about a task that is there already.
+type recordChange struct {
+	title, prompt string
+	timing        Timing
+	resume        bool
+}
+
+func (c recordChange) apply(previous Record, now time.Time) (Record, error) {
+	text, err := newRecord(previous.ID, c.title, c.prompt, previous.Kind)
 	if err != nil {
 		return Record{}, err
 	}
 	previous.Title, previous.Prompt = text.Title, text.Prompt
-	resume := patch.Active != nil && *patch.Active
-	if patch.Timing != nil {
-		equal, err := patch.Timing.equivalent(previous)
-		if err != nil {
-			return Record{}, err
-		}
-		if !equal {
-			return patch.Timing.build(previous.ID, text.Title, text.Prompt, now)
-		}
+	equal, err := c.timing.equivalent(previous)
+	if err != nil {
+		return Record{}, err
 	}
-	if !resume {
+	if !equal {
+		return c.timing.build(previous.ID, text.Title, text.Prompt, now)
+	}
+	if !c.resume {
 		return previous, nil
 	}
 	switch previous.Kind {

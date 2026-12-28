@@ -14,16 +14,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"kami/harness/agent"
-	"kami/harness/agentpreset"
 	"kami/harness/assembly"
 	"kami/harness/jobs"
 	"kami/harness/memory"
-	"kami/harness/schedule"
 	sessionformat "kami/harness/session"
 	"kami/internal/board"
 	"kami/internal/hostruntime"
-	"kami/internal/topics"
+	"kami/internal/scheduled"
 )
 
 // mannersModel is the model of every chat and of the background Agent. An answer to
@@ -82,27 +79,22 @@ func (m *mannersModel) scheduled() []string {
 	return slices.Clone(m.reminded)
 }
 
-// openMannersDesk is openMemoryDesk with duties, as the Host wires them.
+// openMannersDesk is openMemoryDesk with scheduled tasks, as the Host wires them.
 func openMannersDesk(t *testing.T, root, main, model string) *messageDesk {
 	t.Helper()
 	d, _ := openMemoryDesk(t, root, main, model)
 	d.native.Schedule.SetSessionTargetCheck(d.native.ValidateScheduleDestination)
-	duties, err := topics.NewDuties(d.topics, d.native.Schedule, filepath.Join(root, ".dsh", "storages", "duties.json"), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	d.duties, d.b.duties = duties, duties
-	d.b.serveMainDuties()
+	d.planned = openScheduled(t, d.folder, d.topics, d.native.Schedule, root)
+	d.b.planned = d.planned
+	d.b.serveMainTasks()
 	d.b.lull = 1500 * time.Millisecond
 	build := d.native.Build
 	d.native.Build = func(id string, resume bool) (*hostruntime.NativeRuntime, error) {
 		runtime, err := build(id, resume)
 		if err == nil {
-			runtime.Factory.LocalToolSource = func(context.Context, string) ([]agent.Tool, error) {
-				return topicTools(d.topics, duties, agentpreset.Selection{}), nil
-			}
+			runtime.Factory.Tasks = d.planned
 			committed := runtime.TurnCommitted
-			runtime.TurnCommitted = func(events []sessionformat.Event) { committed(events); recordDuties(duties, id, events) }
+			runtime.TurnCommitted = func(events []sessionformat.Event) { committed(events); recordTasks(d.planned, id, events) }
 		}
 		return runtime, err
 	}
@@ -162,13 +154,13 @@ func TestAMorningMessageKnowsWhenToStayQuiet(t *testing.T) {
 
 	due := time.Now().UTC().Add(4 * time.Second)
 	rule := "DTSTART:" + due.Format("20060102T150405") + "Z\nRRULE:FREQ=DAILY"
-	model.chat["every morning"] = backgroundCall("topics", map[string]any{"action": "set_duty", "slug": "main", "title": "Morning", "when": "schedule", "rrule": rule, "instructions": "Say what today brings."})
+	model.chat["Tell me every morning"] = backgroundCall("scheduled_tasks", map[string]any{"action": "set", "title": "Morning", "when": "schedule", "rrule": rule, "instructions": "Say what today brings."})
 	model.chat["[SCHEDULE REMINDER"] = backgroundText("You have one meeting.")
 	d.say(t, d.main, "Tell me every morning what the day brings.")
 	d.idle(t, d.main)
-	duties, err := d.duties.List(topics.MainChat)
-	if err != nil || len(duties) != 1 || duties[0].Path != "me/duties/morning.md" || duties[0].Problem != "" || duties[0].NextRun == "" {
-		t.Fatalf("%+v %v", duties, err)
+	made := ofTopic(t, d.planned, scheduled.MainChat)
+	if len(made) != 1 || made[0].Note != "me/scheduled/morning.md" || made[0].Problem != "" || made[0].NextRun == "" {
+		t.Fatalf("%+v", made)
 	}
 
 	d.say(t, d.main, "Think about it.")
@@ -185,12 +177,8 @@ func TestAMorningMessageKnowsWhenToStayQuiet(t *testing.T) {
 	close(model.thinking)
 	d.idle(t, d.main)
 	ended := exchangeEnd(journal(t, d, d.main))
-	last := func() *topics.DutyResult {
-		duties, err := d.duties.List(topics.MainChat)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return duties[0].Last
+	last := func() *scheduled.Result {
+		return ofTopic(t, d.planned, scheduled.MainChat)[0].Last
 	}
 	eventually(t, "the morning message is there", func() bool { return last() != nil })
 	if got := last(); got.SessionID != d.main || got.Text != "You have one meeting." {
@@ -220,7 +208,7 @@ func TestAMorningMessageKnowsWhenToStayQuiet(t *testing.T) {
 	model.chat["[SCHEDULE REMINDER"] = backgroundText("")
 	model.mu.Unlock()
 	d.b.lull = 0
-	message := "[SCHEDULE REMINDER]\nschedule_id_json: \"" + duties[0].ScheduleID + "\"\nduty_note: \"me/duties/morning.md\""
+	message := "[SCHEDULE REMINDER]\nschedule_id_json: \"" + made[0].ID + "\"\ntask_note: \"me/scheduled/morning.md\""
 	if _, err := d.native.DeliverSchedule(t.Context(), d.main, message); err != nil {
 		t.Fatal(err)
 	}
@@ -238,11 +226,8 @@ func TestAMorningMessageKnowsWhenToStayQuiet(t *testing.T) {
 		t.Fatal("the rules of the morning message stayed")
 	}
 
-	if paused, err := d.duties.Pause(t.Context(), topics.MainChat, "morning", true); err != nil || !paused.Paused || paused.NextRun != "" {
+	if paused, err := d.planned.Pause(t.Context(), "morning", true); err != nil || paused.State != scheduled.Paused || paused.NextRun != "" {
 		t.Fatalf("%+v %v", paused, err)
-	}
-	if rows, err := d.duties.Topics(true); err != nil || slices.ContainsFunc(rows, func(row topics.TopicDuties) bool { return row.Slug == topics.MainChat }) {
-		t.Fatalf("clients are told of a topic that is none: %+v %v", rows, err)
 	}
 }
 
@@ -292,8 +277,8 @@ func (b heldJobs) BuildNative(ctx context.Context, id assembly.NativeRuntimeIden
 }
 
 // A command that runs in the background for hours is not an exchange, and neither is a
-// turn that a stop cut off. A duty of the chat comes all the same.
-func TestADutyDoesNotWaitForABackgroundJob(t *testing.T) {
+// turn that a stop cut off. A scheduled task of the chat comes all the same.
+func TestAScheduledTaskDoesNotWaitForABackgroundJob(t *testing.T) {
 	model := &mannersModel{thinking: make(chan struct{}), chat: map[string][]any{"[SCHEDULE REMINDER": backgroundText("You have one meeting.")}}
 	backend := httptest.NewServer(model)
 	t.Cleanup(backend.Close)
@@ -335,12 +320,12 @@ func TestADutyDoesNotWaitForABackgroundJob(t *testing.T) {
 		t.Fatalf("the job does not run: %+v %v", activity, err)
 	}
 	due := time.Now().UTC().Add(2 * time.Second)
-	if _, err := d.duties.Set(t.Context(), topics.MainChat, topics.DutyChange{Title: "Morning", When: topics.OnSchedule, Schedule: "DTSTART:" + due.Format("20060102T150405") + "Z\nRRULE:FREQ=DAILY", Instructions: "Say what today brings."}); err != nil {
+	if _, err := d.planned.Set(t.Context(), scheduled.Change{Topic: scheduled.MainChat, Title: "Morning", When: scheduled.OnSchedule, Times: "DTSTART:" + due.Format("20060102T150405") + "Z\nRRULE:FREQ=DAILY", Instructions: "Say what today brings."}); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, "the morning message is there", func() bool {
-		rows, err := d.duties.List(topics.MainChat)
-		return err == nil && len(rows) == 1 && rows[0].Last != nil && rows[0].Last.Text == "You have one meeting."
+		rows := ofTopic(t, d.planned, scheduled.MainChat)
+		return len(rows) == 1 && rows[0].Last != nil && rows[0].Last.Text == "You have one meeting."
 	})
 	if activity, err := runtime.Activity(); err != nil || activity.Idle {
 		t.Fatalf("the job ended before the message: %+v %v", activity, err)
@@ -370,32 +355,11 @@ func TestFirstWeekTipsLeaveOutWhatIsKnown(t *testing.T) {
 	}
 	d.say(t, d.topic(t, "travel").SessionID, "I like trains.")
 	d.idle(t, d.topic(t, "travel").SessionID)
-	if _, err := d.duties.Set(t.Context(), topics.MainChat, topics.DutyChange{Title: "Evening", When: topics.OnSchedule, Schedule: "DTSTART:20990105T190000Z\nRRULE:FREQ=DAILY", Instructions: "Sum up the day."}); err != nil {
-		t.Fatal(err)
-	}
-	// Kami's own schedule and that of a duty say nothing about the owner. A reminder that they
-	// made on the Tasks page does, also if it is for a chat that Kami made one for.
-	d.native.Schedule.SetDestinationCreator(func(context.Context, string, schedule.TargetCreate, string) error { return nil }) // None is due here.
-	hour := int64(3600)
-	reminder := schedule.CreateRequest{Title: "Water", Prompt: "Water the plants.", Timing: schedule.Timing{Kind: "after", AfterSeconds: &hour}, Target: &schedule.Target{Kind: "session", SessionID: d.main}}
-	if _, err := d.native.Schedule.CreateTask(t.Context(), d.main, reminder); err != nil {
-		t.Fatal(err)
-	}
-	if got := tips(time.Now()); !strings.Contains(got, "Reminders and tasks") {
+	if got := tips(time.Now()); !strings.Contains(got, "every morning") {
 		t.Fatal(got)
 	}
-	for _, target := range []*schedule.Target{reminder.Target, {Kind: "new"}} {
-		reminder.Target = target
-		made, err := d.native.Schedule.CreateTask(t.Context(), "", reminder) // as the Tasks page does
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := tips(time.Now()); strings.Contains(got, "Reminders and tasks") {
-			t.Fatal(got)
-		}
-		if _, err := d.native.Schedule.EditTask(t.Context(), "", schedule.EditRequest{ID: made.Record.ID, Action: "delete"}); err != nil {
-			t.Fatal(err)
-		}
+	if _, err := d.planned.Set(t.Context(), scheduled.Change{Topic: scheduled.MainChat, Title: "Evening", When: scheduled.OnSchedule, Times: "DTSTART:20990105T190000Z\nRRULE:FREQ=DAILY", Instructions: "Sum up the day."}); err != nil {
+		t.Fatal(err)
 	}
 	title := "Learn Portuguese"
 	if _, err := pages.CreateGoal(board.GoalChange{Title: &title}); err != nil {
@@ -416,19 +380,19 @@ func TestFirstWeekTipsLeaveOutWhatIsKnown(t *testing.T) {
 	}
 }
 
-// A news duty of the main chat is told there, and that message is its result.
-func TestANewsDutyOfTheMainChat(t *testing.T) {
+// A news task of the main chat is told there, and that message is its result.
+func TestANewsTaskOfTheMainChat(t *testing.T) {
 	d := newMessageDesk(t)
 	if err := d.b.service.Configure(false, d.main); err != nil {
 		t.Fatal(err)
 	}
 	d.b.settings.Store(&backgroundSettings{Enabled: true, MainSessionID: d.main})
-	d.b.serveMainDuties()
-	duty := d.news(t, topics.MainChat, "Parcels", false)
-	d.run(t, backgroundCall("message_owner", ownerMessage("The parcel is here.", map[string]any{"duty": duty.Path})))
+	d.b.serveMainTasks()
+	task := d.news(t, scheduled.MainChat, "Parcels", false)
+	d.run(t, backgroundCall("message_owner", ownerMessage("The parcel is here.", map[string]any{"task": task.Note})))
 	d.arrived(t)
-	rows, err := d.duties.List(topics.MainChat)
-	if err != nil || len(rows) != 1 || rows[0].Last == nil || rows[0].Last.SessionID != d.main || rows[0].Last.Text != "Noted." || len(d.relays(t, d.main)) != 1 {
-		t.Fatalf("%+v %v", rows, err)
+	rows := ofTopic(t, d.planned, scheduled.MainChat)
+	if len(rows) != 1 || rows[0].Last == nil || rows[0].Last.SessionID != d.main || rows[0].Last.Text != "Noted." || len(d.relays(t, d.main)) != 1 {
+		t.Fatalf("%+v", rows)
 	}
 }

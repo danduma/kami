@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Hash } from 'lucide-react'
 import { useLocale } from '../locale'
-import type { Topic } from '../tasks/duties'
+import type { Topic } from './topic'
 
 function SmallDialog({ title, busy, close, children }: { title: string; busy: boolean; close: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)

@@ -13,17 +13,17 @@ import (
 //go:embed starters/*.md
 var starterFiles embed.FS
 
-// Starter is a topic that is offered with duties. The owner chooses which to turn on.
+// Starter is a topic that is offered with scheduled tasks. The owner chooses which to turn on.
 type Starter struct {
 	Slug        string          `json:"-" yaml:"-"`
 	Title       string          `json:"title" yaml:"title"`
 	Description string          `json:"description" yaml:"description"`
-	Duties      []SuggestedDuty `json:"suggestedDuties" yaml:"duties"`
+	Tasks       []SuggestedTask `json:"suggestedTasks" yaml:"tasks"`
 	Advice      string          `json:"advice" yaml:"-"`
 }
 
-// SuggestedDuty has the times as an RRULE part; DTSTART needs the owner's time zone.
-type SuggestedDuty struct {
+// SuggestedTask has the times as an RRULE part; DTSTART needs the owner's time zone.
+type SuggestedTask struct {
 	Title        string `json:"title" yaml:"title"`
 	When         string `json:"when" yaml:"when"`
 	Repeat       string `json:"repeat,omitempty" yaml:"repeat"`
@@ -32,7 +32,7 @@ type SuggestedDuty struct {
 	Instructions string `json:"instructions" yaml:"instructions"`
 }
 
-// Starters lists the topics that come with suggested duties.
+// Starters lists the topics that come with suggested tasks.
 func Starters() ([]Starter, error) {
 	entries, err := starterFiles.ReadDir("starters")
 	if err != nil {

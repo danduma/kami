@@ -187,8 +187,8 @@ func (e Engine) Recall(ctx context.Context, policy string, turn Turn) (Result, e
 		// It changes only with the notes, so the prompt stays stable.
 		var others strings.Builder
 		for _, n := range notes {
-			// The rules of a topic hold only there.
-			if !always[n.Path] && n.Type != "Topic" && path.Base(n.Path) != "preferences.md" {
+			// The rules of a topic hold only there. Scheduled tasks have a tool that lists them.
+			if !always[n.Path] && n.Type != "Topic" && n.Type != memory.ScheduledTask && path.Base(n.Path) != "preferences.md" {
 				fmt.Fprintf(&others, "[%s] %s\n", n.Path, strings.TrimSuffix(n.Title+": "+n.Summary(), ": "))
 			}
 		}

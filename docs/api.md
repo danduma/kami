@@ -63,13 +63,11 @@ Serve a custom browser UI from the same origin as the Controller API, or use the
 | POST /v1/sessions | Create, returning sessionId |
 | GET /v1/sessions?limit=&cursor= | Page through unarchived top-level sessions, newest first by creation time, with an optional derived title. Chats of archived topics are left out. `unread` counts Kami's messages that no device has read |
 | GET /v1/sessions?latest=true | Return only the newest unarchived top-level session by creation time, or an empty list |
-| GET /v1/topics?archived=true | List topics with their `duties` and the `unread` count of their lasting chat; archived ones only with `archived=true` |
+| GET /v1/topics?archived=true | List topics with the `unread` count of their lasting chat; archived ones only with `archived=true` |
 | POST /v1/topics | Create a topic from `{"title":"…"}`; add `sessionId` to turn that chat into the topic |
 | GET /v1/topics/{slug} | One topic |
 | PATCH /v1/topics/{slug} | Rename with `{"title":"…"}`, or archive or restore with `{"archived":true}` or `false`. The slug never changes |
 | DELETE /v1/topics/{slug} | Archive: the topic and its chats leave the lists, the notes and messages stay |
-| PATCH /v1/topics/{slug}/duties/{duty} | Pause a duty with `{"paused":true}` or resume it with `false`. Its note and schedule follow. The slug `main` stands for the main chat |
-| DELETE /v1/topics/{slug}/duties/{duty} | Remove a duty: its note and schedule go, the chats stay |
 | PATCH /v1/sessions/{id} | Move a chat into a topic with `{"topic":"slug"}`, or out of it with an empty string |
 | GET /v1/sessions/{id} | Active session state |
 | PUT /v1/sessions/{id}/title | Rename an ordinary chat with `{"title":"…"}`; returns the normalized title |
@@ -97,10 +95,9 @@ Serve a custom browser UI from the same origin as the Controller API, or use the
 | POST /v1/accounts | Create an account from the web page. A duplicate name returns 409, a request for a token 403 |
 | GET /v1/host | Runtime state for the selected account |
 | GET /v1/host/files?path=&offset= | Read-only directory listing under the selected account's Host data root |
-| GET /v1/host/schedules | Host task catalog with timing, destination, status, revision and execution activity |
-| POST /v1/host/schedules | Create a task with a typed time rule and optional destination. With a `topic` slug it is delivered in that topic's chat |
-| GET /v1/host/schedules/list | Page and filter by activity |
-| GET, PATCH /v1/host/schedules/{scheduleId} | Read one task, or change it with a PATCH action (`update` or `delete`; `active` in the patch pauses or resumes). For a task with `duty` this changes or deletes the duty's note |
+| GET /v1/host/schedules | All scheduled tasks, also those that wait for news and those of archived topics, with timing, destination, status, note, last result and any `problem` that keeps one from running |
+| POST /v1/host/schedules | Create a task with a typed time rule, or with `"when":"news"`, and an optional destination. With a `topic` slug it is delivered in that topic's chat |
+| GET, PATCH /v1/host/schedules/{scheduleId} | Read one task, or change it with a PATCH action (`update` or `delete`; `active` in the patch pauses or resumes, `askFirst` has what cannot be undone wait for the user). It changes or deletes the task's note |
 | POST /v1/host/schedules/{scheduleId}/run | Deliver now without advancing the planned occurrence |
 | GET /v1/host/schedules/{scheduleId}/history | Cursor page of delivered instructions and target sessions |
 | DELETE /v1/host/schedules/ended | Remove ended tasks and their histories |
@@ -721,7 +718,7 @@ most 100. `next` is the `before` of the page after it. The kinds are:
 |---|---|
 | `task` | A task of a coding agent that is over. One that goes on again moves up when it ends |
 | `approval` | A request that the user answered: `done`, `failed`, `unclear` or `refused` |
-| `scheduled` | What came of a scheduled task or a duty, unless it had nothing to say |
+| `scheduled` | What came of a scheduled task, unless it had nothing to say |
 | `change` | A change in an account that Kami made without asking, because it can be undone or the user allows it |
 | `site` | A website where Kami filled something in, once a day for each chat. Only the name of the site is kept |
 

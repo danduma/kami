@@ -10,7 +10,7 @@ import { scheduleProblem } from '../../frontend/src/tasks/schedules'
 import { Button, Field, Hint, SheetScroll, accent, edge, glass, ink, muted, s, wash } from './ui'
 
 export const timingLabels: Record<ScheduleKind, string> = {
-  at: '指定时间', after: '延时一次', every: '固定间隔', daily: '每天', weekly: '每周', cron: 'Cron', rrule: 'RRULE',
+  at: '指定时间', after: '延时一次', every: '固定间隔', daily: '每天', weekly: '每周', cron: 'Cron', rrule: 'RRULE', news: 'When something new comes in',
 }
 export const targetLabels: Record<ScheduleTarget['kind'], string> = {
   session: '已有会话', new_once: '首次新建，之后复用', new: '每次新建会话',
@@ -20,7 +20,7 @@ export function WeekdayLabels(language: Language) {
   return weekdayLabels(language)
 }
 const kinds: { kind: SimpleScheduleKind; label: string }[] = [
-  { kind: 'at', label: '仅一次' }, { kind: 'daily', label: '每天' }, { kind: 'weekly', label: '每周' }, { kind: 'every', label: '固定间隔' },
+  { kind: 'at', label: '仅一次' }, { kind: 'daily', label: '每天' }, { kind: 'weekly', label: '每周' }, { kind: 'every', label: '固定间隔' }, { kind: 'news', label: 'When something new comes in' },
 ]
 const unitLabels = { minutes: '分钟', hours: '小时', days: '天' } as const
 export function ScheduleEditor({ api, task, onSaved, onCancel }: {
@@ -44,7 +44,7 @@ export function ScheduleEditor({ api, task, onSaved, onCancel }: {
   const days = WeekdayLabels(language)
   const summary = form.kind === 'at' ? `${dateLabel} ${timeLabel}` : form.kind === 'daily' ? `${t('每天')} ${timeLabel}`
     : form.kind === 'weekly' ? `${t('每周')} ${form.weekdays.slice().sort((a,b) => a-b).map(day => days[day - 1]).join(' · ')} ${timeLabel}`
-    : form.kind === 'every' ? intervalLabel(t, language, Number(form.interval) || 0, { minutes: 'minute', hours: 'hour', days: 'day' }[form.unit] as 'minute' | 'hour' | 'day') : ''
+    : form.kind === 'every' ? intervalLabel(t, language, Number(form.interval) || 0, { minutes: 'minute', hours: 'hour', days: 'day' }[form.unit] as 'minute' | 'hour' | 'day') : form.kind === 'news' ? t('When something new comes in') : ''
   function chooseKind(kind: SimpleScheduleKind) {
     if (form.kind === kind) return
     setPicker(undefined)
@@ -85,7 +85,7 @@ export function ScheduleEditor({ api, task, onSaved, onCancel }: {
       <Text style={s.caption}>{t('执行时间')}</Text>
       {form.kind === 'custom' ? <>
         <Text style={s.body}>{t('保留现有时间安排')}</Text>
-        <Hint>{t(task?.status === 'active' ? '下次运行' : '触发时间') + ' · ' + dateLabel + ' ' + timeLabel}</Hint>
+        {!!task?.record.scheduledAt && <Hint>{t(task.status === 'active' ? '下次运行' : '触发时间') + ' · ' + dateLabel + ' ' + timeLabel}</Hint>}
         <Hint>{t('只修改任务内容或名称，不会改变原来的时间安排。')}</Hint>
         <Button label={t('修改执行时间')} disabled={busy} onPress={() => chooseKind('at')} />
       </> : <>

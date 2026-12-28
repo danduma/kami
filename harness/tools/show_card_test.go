@@ -1,38 +1,17 @@
 package tools
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
-	"path/filepath"
 	"strings"
 	"testing"
-
-	"kami/harness/schedule"
 )
 
 func showCardFixture(t *testing.T) (ShowCard, string) {
 	t.Helper()
-	service, err := schedule.NewHostService(schedule.FileStore{Path: filepath.Join(t.TempDir(), "schedule.json")},
-		func(context.Context, string) error { return nil },
-		func(context.Context, string, string) (string, error) { return "", errors.New("unexpected delivery") })
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := service.Start(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(service.Close)
-	out, err := (NativeSchedule{Service: service, SessionID: "chat", Name: "schedule_create"}).Execute(t.Context(),
-		json.RawMessage(`{"title":"News","prompt":"Read the news","rrule":"DTSTART:20990101T080000Z\nRRULE:FREQ=DAILY","target":"this_session"}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	list, err := service.ListTasks(nil, 10, 0)
-	if err != nil || len(list.Items) != 1 {
-		t.Fatalf("no task: %s, %v", out, err)
-	}
-	return ShowCard{Tasks: service}, list.Items[0].Record.ID
+	tasks, _ := openTasks(t)
+	var made shownTask
+	callTasks(t, ScheduledTasks{Tasks: tasks, SessionID: "chat"}, `{"action":"set","title":"News","instructions":"Read the news","rrule":"`+daily+`"}`, &made)
+	return ShowCard{Tasks: tasks}, made.ID
 }
 
 func TestShowCardKeepsTheCardInItsMetadata(t *testing.T) {
@@ -61,7 +40,7 @@ func TestShowCardKeepsTheCardInItsMetadata(t *testing.T) {
 func TestShowCardNamesOnlyThingsThatExist(t *testing.T) {
 	tool, _ := showCardFixture(t)
 	for arguments, problem := range map[string]string{
-		`{"component":"Schedule","text":"The news.","scheduleId":"none"}`:   "schedule_list",
+		`{"component":"Schedule","text":"The news.","scheduleId":"none"}`:   "scheduled_tasks",
 		`{"component":"Connect","text":"Connect it.","service":"nonesuch"}`: "google",
 	} {
 		if _, meta, err := tool.ExecutePresented(t.Context(), json.RawMessage(arguments)); err == nil || meta != nil || !strings.Contains(err.Error(), problem) {

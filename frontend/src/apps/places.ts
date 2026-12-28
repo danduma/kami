@@ -1,5 +1,5 @@
-import type { Topic } from '../tasks/duties.ts'
-import { topicsPath } from '../tasks/duties.ts'
+import type { Topic } from '../topics/topic.ts'
+import { topicsPath } from '../topics/topic.ts'
 import type { AppRequest } from './bridge.ts'
 
 type Listed = { sessionId: string; topic?: string }

@@ -1,7 +1,7 @@
 ---
 title: Competitor watch
 description: What named competitors change, and what it means.
-duties:
+tasks:
 - title: Check competitors
   when: schedule
   repeat: FREQ=WEEKLY;BYDAY=MO,TH

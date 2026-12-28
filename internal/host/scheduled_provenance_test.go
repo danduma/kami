@@ -18,11 +18,11 @@ import (
 	"kami/internal/approvals"
 	"kami/internal/connectors"
 	"kami/internal/hostruntime"
-	"kami/internal/topics"
+	"kami/internal/scheduled"
 )
 
 // holdChat gives a chat the tools for accounts that it has in the Host.
-func (d *dutyDesk) holdChat(runtime *hostruntime.NativeRuntime, approval taskApprovals) {
+func (d *plannedDesk) holdChat(runtime *hostruntime.NativeRuntime, approval taskApprovals) {
 	approval.follow(runtime)
 	runtime.Factory.LocalToolSource = func(ctx context.Context, _ string) ([]agent.Tool, error) {
 		return heldTools(nil, d.accounts, func() connectors.Scope {
@@ -34,7 +34,7 @@ func (d *dutyDesk) holdChat(runtime *hostruntime.NativeRuntime, approval taskApp
 }
 
 // openChat opens a chat with those tools, after prepare.
-func (d *dutyDesk) openChat(t *testing.T, prepare func(*hostruntime.NativeRuntime)) *hostruntime.NativeRuntime {
+func (d *plannedDesk) openChat(t *testing.T, prepare func(*hostruntime.NativeRuntime)) *hostruntime.NativeRuntime {
 	t.Helper()
 	build := d.native.Build
 	d.native.Build = func(id string, resume bool) (*hostruntime.NativeRuntime, error) {
@@ -42,7 +42,7 @@ func (d *dutyDesk) openChat(t *testing.T, prepare func(*hostruntime.NativeRuntim
 		if err != nil {
 			return nil, err
 		}
-		d.holdChat(runtime, taskApprovals{duties: d.duties, folder: d.folder, requests: d.desk.Get})
+		d.holdChat(runtime, taskApprovals{planned: d.planned, requests: d.desk.Get})
 		if prepare != nil {
 			prepare(runtime)
 		}
@@ -55,11 +55,11 @@ func (d *dutyDesk) openChat(t *testing.T, prepare func(*hostruntime.NativeRuntim
 	return runtime
 }
 
-func (d *dutyDesk) remind(t *testing.T, chat string, duties ...topics.Duty) {
+func (d *plannedDesk) remind(t *testing.T, chat string, planned ...scheduled.Task) {
 	t.Helper()
 	var items []map[string]string
-	for _, duty := range duties {
-		items = append(items, map[string]string{"schedule_id": duty.ScheduleID})
+	for _, task := range planned {
+		items = append(items, map[string]string{"schedule_id": task.ID})
 	}
 	list, _ := json.Marshal(items)
 	if _, err := d.native.DeliverSchedule(t.Context(), chat, "[SCHEDULE REMINDER BATCH]\nThis is\nreminders_json: "+string(list)+"\n"); err != nil {
@@ -84,10 +84,10 @@ func turnsEnded(t *testing.T, runtime *hostruntime.NativeRuntime, count int) {
 	})
 }
 
-// A turn is for two duties that ask first. The owner is told of one of them and switches it
+// A turn is for two scheduled tasks that ask first. The owner is told of one of them and switches it
 // off before answering. The other still holds for what the chat does then.
-func TestAnOutcomeKeepsEveryDuty(t *testing.T) {
-	d := newDutyDesk(t, scriptedModel(t, func(number int, _ string) []any {
+func TestAnOutcomeKeepsEveryTask(t *testing.T) {
+	d := newPlannedDesk(t, scriptedModel(t, func(number int, _ string) []any {
 		if number%2 == 1 { // Every turn makes one change and ends.
 			return backgroundCall("connected_api", deleteItem((number+1)/2))
 		}
@@ -106,13 +106,13 @@ func TestAnOutcomeKeepsEveryDuty(t *testing.T) {
 	d.remind(t, runtime.Identity.SessionID, report, tidy)
 	turnsEnded(t, runtime, 1)
 	first := d.waiting(t, 1)
-	if first.Duty != report.Path || !slices.Equal(first.Duties, []string{report.Path, tidy.Path}) {
+	if first.Note != report.Note || !slices.Equal(first.Notes, []string{report.Note, tidy.Note}) {
 		t.Fatalf("%+v", first)
 	}
 	d.set(t, "Report", false)
 	refuse(first, 2)
 	second := d.waiting(t, 1)
-	if second.Duty != tidy.Path || !strings.Contains(second.Detail, "tasks/2") || !slices.Equal(second.Duties, first.Duties) {
+	if second.Note != tidy.Note || !strings.Contains(second.Detail, "tasks/2") || !slices.Equal(second.Notes, first.Notes) {
 		t.Fatalf("%+v", second)
 	}
 
@@ -155,10 +155,10 @@ func (b jobBuilder) BuildNative(ctx context.Context, id assembly.NativeRuntimeId
 	return resources, err
 }
 
-// The end of a background command starts a turn of its own. If a duty's turn started the
-// command, that turn is still the duty's work; if the owner's did, it is not.
-func TestADutysBackgroundCommandAsksFirst(t *testing.T) {
-	d := newDutyDesk(t, scriptedModel(t, func(number int, _ string) []any {
+// The end of a background command starts a turn of its own. If a task's turn started the
+// command, that turn is still the task's work; if the owner's did, it is not.
+func TestAScheduledTasksBackgroundCommandAsksFirst(t *testing.T) {
+	d := newPlannedDesk(t, scriptedModel(t, func(number int, _ string) []any {
 		switch number % 4 {
 		case 1:
 			return backgroundCall("shellexecute", map[string]any{"command": "collect the list", "run_in_background": true})
@@ -167,20 +167,20 @@ func TestADutysBackgroundCommandAsksFirst(t *testing.T) {
 		}
 		return backgroundText("Noted.")
 	}))
-	duty := d.set(t, "Tidy up", true)
+	task := d.set(t, "Tidy up", true)
 	shell := jobShell{finish: make(chan struct{})}
 	runtime := d.openChat(t, func(runtime *hostruntime.NativeRuntime) {
 		runtime.Factory.Builder = jobBuilder{runtime.Factory.Builder, shell}
 	})
 
-	d.remind(t, runtime.Identity.SessionID, duty)
+	d.remind(t, runtime.Identity.SessionID, task)
 	turnsEnded(t, runtime, 1)
 	shell.finish <- struct{}{}
 	turnsEnded(t, runtime, 2)
 	if made := d.web.made(); len(made) != 0 {
 		t.Fatalf("changed without asking: %v", made)
 	}
-	if r := d.waiting(t, 1); r.Duty != duty.Path || !strings.Contains(r.Detail, "tasks/1") {
+	if r := d.waiting(t, 1); r.Note != task.Note || !strings.Contains(r.Detail, "tasks/1") {
 		t.Fatalf("%+v", r)
 	}
 

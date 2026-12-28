@@ -4,7 +4,7 @@ import type { SessionRow } from '../api/controller'
 import { useLocale } from '../locale'
 import { platform } from '../platform'
 import { savedAccount } from '../savedAccount'
-import type { Topic } from '../tasks/duties'
+import type { Topic } from './topic'
 import { ChatRow, type Asks, type OpenMenu } from './ChatRow'
 import { useTopics } from './useTopics'
 

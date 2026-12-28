@@ -122,13 +122,17 @@ chat. An important message in a topic also gets one line in the main chat. Befor
 sent, the connected accounts that the run used are read again, and the Agent gets what is
 new instead of sending. No message joins a chat while an answer is being written there, and one
 that is not important also waits until two minutes after the user's last exchange. Every message has one to three answers for the user to tap, except
-that the result of a duty may have none. `stay_quiet` records what it looked at and left out. `background_progress` creates, lists, updates, or cancels multiple future
+that the result of a scheduled task may have none. `stay_quiet` records what it looked at and left out. `background_progress` creates, lists, updates, or cancels multiple future
 arrangements for this same Agent. Each has a time and a purpose, and tool changes
 persist even if later work fails. A successful run retires its due arrangements
 unless rescheduled. With no arrangements it waits for external information.
 
-The main chat can have duties, such as a morning message, as topics do. Their notes are in
-`me/duties/` of the memory folder. They need no background work to be on. When one is due, it
+Every scheduled task is one Markdown note in the memory folder: `me/scheduled/` for the main chat,
+such as a morning message, and `topics/<topic>/scheduled/` for a topic. The note is the truth, so a
+change in the file changes the task. `x-when` is `schedule` or `news`, `x-schedule` has the times as
+`DTSTART` and `RRULE`, `x-state` is `active`, `paused` or `done`, `x-ask-first` has what cannot be
+undone wait for the user, `x-chat` names a chat other than the one of its folder, and `x-id` is its
+lasting ID. Tasks with set times need no background work to be on; those on news do. When one of the main chat is due, it
 waits for the same pause, the connected accounts are read again, and the turn gets the
 preferences of every topic, so a muted subject stays out. With nothing left to say it ends
 without a message. In the first week, the background Agent also gets a list of what the user has not

@@ -10,7 +10,7 @@ import locale from '../src/i18n/languages.cjs'
 
 const storage: AppStorage = { read: async () => undefined, write: async () => {}, remove: async () => {} }
 const row = (id: string, changes: Partial<AppRow> = {}): AppRow => ({ id, title: id, type: 'other', projectPath: '', published: true, pinned: false, updatedAt: 'now', build: 'b1', position: 0, ...changes })
-const topic = (slug: string, title: string, sessionId = slug + '-chat', archived = false) => ({ slug, title, sessionId, path: '', archived, duties: [] })
+const topic = (slug: string, title: string, sessionId = slug + '-chat', archived = false) => ({ slug, title, sessionId, path: '', archived })
 const settle = async () => { for (let n = 0; n < 10; n++) await new Promise(resolve => setImmediate(resolve)) }
 
 test("a page's live line shows at once, waits for the Host and survives a list read meanwhile", async () => {

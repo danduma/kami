@@ -40,7 +40,7 @@ func (a *NativeLoop) EnableTimeContext(zone string, refresh time.Duration) error
 	return nil
 }
 
-// FollowTimeZone names the zone for a turn that no app started, such as a duty or background work.
+// FollowTimeZone names the zone for a turn that no app started, such as a scheduled task or background work.
 func (a *NativeLoop) FollowTimeZone(owner func() string) {
 	if a.timeContext != nil {
 		a.timeContext.owner = owner

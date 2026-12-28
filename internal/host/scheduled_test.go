@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -16,10 +17,12 @@ import (
 	"kami/harness/agent"
 	"kami/harness/agentpreset"
 	"kami/harness/memory"
+	"kami/harness/schedule"
 	sessionformat "kami/harness/session"
 	"kami/internal/approvals"
 	"kami/internal/board"
 	"kami/internal/hostruntime"
+	"kami/internal/scheduled"
 	"kami/internal/topics"
 )
 
@@ -40,10 +43,10 @@ func (t publishTool) Execute(context.Context, json.RawMessage) (string, error) {
 }
 
 // The owner tells Kami in one chat; the work, the button and the result are in the topic's.
-func TestADutyRunsInItsTopicAndAsksThere(t *testing.T) {
+func TestAScheduledTaskRunsInItsTopicAndAsksThere(t *testing.T) {
 	root, main := t.TempDir(), uuid.NewString()
 	rule := "DTSTART:" + time.Now().UTC().Add(4*time.Second).Format("20060102T150405") + "Z\nRRULE:FREQ=WEEKLY"
-	set, _ := json.Marshal(map[string]any{"action": "set_duty", "slug": "work", "title": "Draft posts", "when": "schedule", "rrule": rule,
+	set, _ := json.Marshal(map[string]any{"action": "set", "topic": "work", "title": "Draft posts", "when": "schedule", "rrule": rule,
 		"instructions": "Draft a post. Ask before publishing.", "ask_first": true})
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
@@ -60,7 +63,7 @@ func TestADutyRunsInItsTopicAndAsksThere(t *testing.T) {
 		case answered >= 0:
 			backgroundResponse(w, backgroundText("I will do that."))
 		default:
-			backgroundResponse(w, backgroundCall("topics", json.RawMessage(set)))
+			backgroundResponse(w, backgroundCall("scheduled_tasks", json.RawMessage(set)))
 		}
 	}))
 	t.Cleanup(func() { backend.CloseClientConnections(); backend.Close() })
@@ -80,15 +83,13 @@ func TestADutyRunsInItsTopicAndAsksThere(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = desk.Close(context.Background()) })
 
-	service := topics.New(memory.NewFolder(filepath.Join(root, "memory")), filepath.Join(root, ".dsh", "storages", "topics.json"), topicChats{native: f.native, root: root, claim: (&sessionformat.ProcessClaims{}).Acquire})
+	folder := memory.NewFolder(filepath.Join(root, "memory"))
+	service := topics.New(folder, filepath.Join(root, ".dsh", "storages", "topics.json"), topicChats{native: f.native, root: root, claim: (&sessionformat.ProcessClaims{}).Acquire})
 	if err := service.Prepare(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	f.native.Schedule.SetSessionTargetCheck(f.native.ValidateScheduleDestination)
-	duties, err := topics.NewDuties(service, f.native.Schedule, filepath.Join(root, ".dsh", "storages", "duties.json"), func(topic topics.Topic) { f.native.PublishHostEvent("topics.changed", topic) })
-	if err != nil {
-		t.Fatal(err)
-	}
+	planned := openScheduled(t, folder, service, f.native.Schedule, root)
 	build := f.native.Build
 	f.native.Build = func(id string, resume bool) (*hostruntime.NativeRuntime, error) {
 		runtime, err := build(id, resume)
@@ -96,15 +97,16 @@ func TestADutyRunsInItsTopicAndAsksThere(t *testing.T) {
 			return nil, err
 		}
 		runtime.Factory.LocalToolSource = func(context.Context, string) ([]agent.Tool, error) {
-			return append(topicTools(service, duties, agentpreset.Selection{}), publishTool{desk, func() approvals.Origin {
+			return []agent.Tool{publishTool{desk, func() approvals.Origin {
 				origin := approvals.Origin{Chat: id}
-				if paths := remindedDuties(duties, runtime.OpenTurnEvents()); len(paths) > 0 && duties.AskFirst(paths) {
-					origin.Duty = paths[0]
+				if paths := remindedTasks(planned, runtime.OpenTurnEvents()); len(paths) > 0 && planned.AskFirst(paths) {
+					origin.Note = paths[0]
 				}
 				return origin
-			}}), nil
+			}}}, nil
 		}
-		runtime.TurnCommitted = func(events []sessionformat.Event) { recordDuties(duties, id, events) }
+		runtime.Factory.Tasks = planned
+		runtime.TurnCommitted = func(events []sessionformat.Event) { recordTasks(planned, id, events) }
 		return runtime, nil
 	}
 
@@ -123,13 +125,13 @@ func TestADutyRunsInItsTopicAndAsksThere(t *testing.T) {
 	var waiting []approvals.Request
 	waitBackground(t, func() bool { waiting, _ = desk.Waiting(); return len(waiting) == 1 })
 	r := waiting[0]
-	if r.Chat != topic.SessionID || r.Duty != "topics/work/duties/draft-posts.md" || made.Load() != 0 {
+	if r.Chat != topic.SessionID || r.Note != "topics/work/scheduled/draft-posts.md" || made.Load() != 0 {
 		t.Fatalf("%+v, made %d times", r, made.Load())
 	}
-	result := func() *topics.DutyResult {
-		rows, err := duties.List("work")
-		if err != nil || len(rows) != 1 {
-			t.Fatal(rows, err)
+	result := func() *scheduled.Result {
+		rows := ofTopic(t, planned, "work")
+		if len(rows) != 1 {
+			t.Fatal(rows)
 		}
 		return rows[0].Last
 	}
@@ -152,79 +154,89 @@ func TestADutyRunsInItsTopicAndAsksThere(t *testing.T) {
 	}
 	waitBackground(t, func() bool { return strings.Contains(journal(topic.SessionID), "The post is out.") })
 	if made.Load() != 1 || strings.Contains(journal(asked), "SCHEDULE REMINDER") {
-		t.Fatal("made", made.Load(), "times, or the duty ran in the chat that set it")
+		t.Fatal("made", made.Load(), "times, or the task ran in the chat that set it")
 	}
 }
 
-func TestAFailedDutySaysSo(t *testing.T) {
-	_, service := topicFixture(t)
-	duties := dutiesFor(t, service)
-	duty, err := duties.Set(t.Context(), "work", topics.DutyChange{Title: "Posts", When: "schedule", Instructions: "Draft.", Schedule: "DTSTART:20990105T090000Z\nRRULE:FREQ=WEEKLY"})
+func TestAFailedTaskSaysSo(t *testing.T) {
+	root, service := topicFixture(t)
+	planned := scheduledFor(t, root, service)
+	task, err := planned.Set(t.Context(), scheduled.Change{Topic: "work", Title: "Posts", When: "schedule", Instructions: "Draft.", Times: "DTSTART:20990105T090000Z\nRRULE:FREQ=WEEKLY"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	message, _ := json.Marshal(map[string]any{"id": "m", "source": map[string]string{"kind": "schedule"},
-		"content": []map[string]string{{"type": "text", "text": "[SCHEDULE REMINDER]\nThis is\nschedule_id_json: \"" + duty.ScheduleID + "\"\n"}}})
-	recordDuties(duties, "chat", []sessionformat.Event{{Type: "user/message", Data: message},
+		"content": []map[string]string{{"type": "text", "text": "[SCHEDULE REMINDER]\nThis is\nschedule_id_json: \"" + task.ID + "\"\n"}}})
+	recordTasks(planned, "chat", []sessionformat.Event{{Type: "user/message", Data: message},
 		{Type: "turn/end", Seq: 1, Data: json.RawMessage(`{"turn":1,"reason":{"kind":"error","error":{"message":"the model is not available"}}}`)}})
-	rows, err := duties.List("work")
-	if err != nil || rows[0].Last == nil || rows[0].Last.Outcome != "failed" || rows[0].Last.Error != "the model is not available" {
-		t.Fatalf("%+v %v", rows, err)
+	rows := ofTopic(t, planned, "work")
+	if rows[0].Last == nil || rows[0].Last.Outcome != "failed" || rows[0].Last.Error != "the model is not available" {
+		t.Fatalf("%+v", rows)
 	}
 }
 
-func TestTheTopicsToolSetsDutiesOnlyForTheOwner(t *testing.T) {
-	_, service := topicFixture(t)
-	duties := dutiesFor(t, service)
-	set := json.RawMessage(`{"action":"set_duty","slug":"travel","title":"Fares","when":"news","instructions":"Tell me when fares fall."}`)
-	background := topicTools(service, nil, agentpreset.Selection{})[0]
-	if _, err := background.Execute(t.Context(), set); err == nil || strings.Contains(string(background.Spec().Parameters), "set_duty") {
-		t.Fatal("the background Agent set a duty")
+func TestOnlyTheOwnersChatIsOfferedStarters(t *testing.T) {
+	root, service := topicFixture(t)
+	planned := scheduledFor(t, root, service)
+	create := json.RawMessage(`{"action":"create","starter":"marketing"}`)
+	if _, err := topicTools(service, false, agentpreset.Selection{})[0].Execute(t.Context(), create); err == nil {
+		t.Fatal("the background Agent used a starter")
 	}
-	tool := topicTools(service, duties, agentpreset.Selection{})[0]
-	call := func(args string) string {
-		t.Helper()
-		out, err := tool.Execute(t.Context(), json.RawMessage(args))
-		if err != nil {
-			t.Fatal(args, err)
-		}
-		return out
+	tool := topicTools(service, true, agentpreset.Selection{})[0]
+	out, err := tool.Execute(t.Context(), create)
+	if err != nil || !strings.Contains(out, `"title":"Marketing"`) || !strings.Contains(out, `"suggestedTasks":[{"title":"Draft posts"`) {
+		t.Fatal(out, err)
 	}
-	call(string(set))
-	if section, _ := newsDuties(duties); !strings.Contains(section.Text, "Tell me when fares fall.") {
-		t.Fatal(section.Text)
+	if rows := ofTopic(t, planned, "marketing"); len(rows) != 0 {
+		t.Fatal("suggested tasks were turned on", rows)
 	}
-	call(`{"action":"pause_duty","slug":"travel","duty":"fares"}`)
-	if section, _ := newsDuties(duties); strings.Contains(section.Text, "fares fall") {
-		t.Fatal("a paused duty reached the background Agent")
-	}
-	if out := call(`{"action":"list"}`); !strings.Contains(out, `"paused":true`) {
-		t.Fatal(out)
-	}
-	call(`{"action":"remove_duty","slug":"travel","duty":"fares"}`)
-	if out := call(`{"action":"list"}`); strings.Contains(out, "fares") {
-		t.Fatal(out)
-	}
-	if out := call(`{"action":"create","starter":"marketing"}`); !strings.Contains(out, `"title":"Marketing"`) || !strings.Contains(out, "Draft posts") {
-		t.Fatal(out)
-	}
-	if rows, err := duties.List("marketing"); err != nil || len(rows) != 0 {
-		t.Fatal("suggested duties were turned on", rows, err)
-	}
-	for _, args := range []string{`{"action":"pause_duty","slug":"travel"}`, `{"action":"set_duty","title":"x"}`, `{"action":"list","starter":"marketing"}`} {
+	for _, args := range []string{`{"action":"rename","name":"x"}`, `{"action":"set_duty","slug":"travel","title":"x"}`, `{"action":"list","starter":"marketing"}`} {
 		if err := tool.(topicTool).Validate(json.RawMessage(args)); err == nil {
 			t.Error("accepted", args)
 		}
 	}
 }
 
-func dutiesFor(t *testing.T, service *topics.Service) *topics.Duties {
-	t.Helper()
-	root := t.TempDir()
-	f := newBackgroundFixture(t, root, uuid.NewString(), "http://127.0.0.1:1", false)
-	duties, err := topics.NewDuties(service, f.native.Schedule, filepath.Join(root, "duties.json"), nil)
+func TestTheBackgroundAgentHearsOfTasksForNews(t *testing.T) {
+	root, service := topicFixture(t)
+	planned := scheduledFor(t, root, service)
+	task, err := planned.Set(t.Context(), scheduled.Change{Topic: "travel", Title: "Fares", When: scheduled.OnNews, Instructions: "Tell me when fares fall."})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return duties
+	if section, told := newsTasks(planned); !strings.Contains(section.Text, "Tell me when fares fall.") || !strings.Contains(section.Text, task.Note) || len(told) != 1 {
+		t.Fatal(section.Text)
+	}
+	if _, err := planned.Pause(t.Context(), task.Note, true); err != nil {
+		t.Fatal(err)
+	}
+	if section, told := newsTasks(planned); strings.Contains(section.Text, "fares fall") || len(told) != 0 {
+		t.Fatal("a paused task reached the background Agent")
+	}
+}
+
+// openScheduled is for a schedule service that starts later.
+func openScheduled(t *testing.T, folder *memory.Folder, service *topics.Service, schedules *schedule.Service, root string) *scheduled.Tasks {
+	t.Helper()
+	planned, err := scheduled.New(folder, service, schedules, filepath.Join(root, ".dsh", "storages"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return planned
+}
+
+// scheduledFor is for the notes and topics of a topicFixture.
+func scheduledFor(t *testing.T, root string, service *topics.Service) *scheduled.Tasks {
+	t.Helper()
+	f := newBackgroundFixture(t, t.TempDir(), uuid.NewString(), "http://127.0.0.1:1", false)
+	return openScheduled(t, memory.NewFolder(filepath.Join(root, "memory")), service, f.native.Schedule, root)
+}
+
+func ofTopic(t *testing.T, planned *scheduled.Tasks, topic string) []scheduled.Task {
+	t.Helper()
+	all, err := planned.List(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return slices.DeleteFunc(all, func(task scheduled.Task) bool { return task.Topic != topic })
 }

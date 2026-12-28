@@ -15,6 +15,8 @@ import (
 	"kami/harness/session"
 	"kami/harness/skills"
 	"kami/internal/modeldata"
+	"kami/internal/scheduled"
+	"kami/internal/topics"
 )
 
 type presetModelFunc func(context.Context, []agent.Message, []agent.ToolSpec) (modeldata.AssistantMessage, error)
@@ -49,6 +51,10 @@ func TestReplacedPresetAppliesOnlyToChatsOpenedLater(t *testing.T) {
 	}
 }
 
+type noChats struct{}
+
+func (noChats) EnsureTopicChat(context.Context, string, string, string) error { return nil }
+
 func TestScheduleCreationCapturesEffectivePresetAfterBlankSelection(t *testing.T) {
 	f, id, _ := presetFixture(t, agentpreset.Definition{ID: "original"})
 	if _, err := f.Presets.Register(agentpreset.Definition{ID: "research"}); err != nil {
@@ -64,7 +70,13 @@ func TestScheduleCreationCapturesEffectivePresetAfterBlankSelection(t *testing.T
 		t.Fatal(err)
 	}
 	defer service.Close()
-	f.Schedule = service
+	folder := memory.NewFolder(t.TempDir())
+	planned, err := scheduled.New(folder, topics.New(folder, filepath.Join(t.TempDir(), "topics.json"), noChats{}), service, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	planned.Main = func() string { return "main" }
+	f.Schedule, f.Tasks = service, planned
 	live, err := f.Activate(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
@@ -79,7 +91,7 @@ func TestScheduleCreationCapturesEffectivePresetAfterBlankSelection(t *testing.T
 	f.Model = presetModelFunc(func(context.Context, []agent.Message, []agent.ToolSpec) (modeldata.AssistantMessage, error) {
 		step++
 		if step == 1 {
-			return modeldata.AssistantMessage{ToolCalls: []modeldata.ToolRequest{{ID: "create", Name: "schedule_create", Arguments: `{"title":"Review","prompt":"Read current notes","rrule":"DTSTART:20990101T090000Z\nRRULE:FREQ=DAILY;COUNT=1","target":"new_once"}`}}}, nil
+			return modeldata.AssistantMessage{ToolCalls: []modeldata.ToolRequest{{ID: "create", Name: "scheduled_tasks", Arguments: `{"action":"set","title":"Review","instructions":"Read current notes","rrule":"DTSTART:20990101T090000Z\nRRULE:FREQ=DAILY;COUNT=1","chat":"new_once"}`}}}, nil
 		}
 		return modeldata.AssistantMessage{Content: "Scheduled."}, nil
 	})

@@ -148,35 +148,28 @@ async function startFixture({ newcomer = false, webRoot, videos = false, appBack
     if (url.pathname === '/v1/host/schedules') return send({ tasks: schedules })
     if (url.pathname === '/v1/topics' && req.method === 'POST') {
       if (topicsFail) return send({ error: 'unavailable' }, 503)
-      const { title } = JSON.parse(body), topic = { slug: title.toLowerCase(), title, sessionId: randomUUID(), path: '', archived: false, duties: [] }
+      const { title } = JSON.parse(body), topic = { slug: title.toLowerCase(), title, sessionId: randomUUID(), path: '', archived: false }
       topics.push(topic); emitHost('topics.changed', topic); return send(topic)
     }
     if (url.pathname === '/v1/topics') return send({ topics })
     if (req.method === 'PATCH' && /^\/v1\/topics\/[^/]+$/.test(url.pathname)) {
       const topic = topics.find(row => row.slug === url.pathname.split('/').at(-1)); Object.assign(topic, JSON.parse(body)); emitHost('topics.changed', topic); return send(topic)
     }
-    if (/^\/v1\/topics\/[^/]+\/duties\/[^/]+$/.test(url.pathname)) {
-      const [, , , slug, , name] = url.pathname.split('/').map(decodeURIComponent)
-      const topic = topics.find(row => row.slug === slug), duty = topic?.duties.find(row => row.slug === name)
-      if (!duty) return send({ error: 'duty_not_found' }, 404)
-      if (req.method === 'DELETE') topic.duties.splice(topic.duties.indexOf(duty), 1)
-      else duty.paused = JSON.parse(body).paused
-      emitHost('topics.changed', topic)
-      if (req.method === 'DELETE') { res.writeHead(204); res.end(); return }
-      return send(duty)
-    }
     if (url.pathname.startsWith('/v1/host/schedules/')) {
       const task = schedules.find(row => url.pathname.split('/')[4] === row.record.id)
       if (!task) return send({ error: 'schedule_not_found' }, 404)
       if (url.pathname.endsWith('/run')) { task.lastDelivery = { scheduledAt: new Date().toISOString(), deliveredAt: new Date().toISOString(), messageId: 'run', targetSessionId: id }; return send(task) }
       const { action, expectedUpdatedAt, patch } = JSON.parse(body)
-      if (expectedUpdatedAt !== task.updatedAt) return send({ error: 'schedule_conflict' }, 409)
+      if (expectedUpdatedAt !== (task.updatedAt ?? null)) return send({ error: 'schedule_conflict' }, 409)
       if (action === 'delete') { schedules.splice(schedules.indexOf(task), 1); return send({}) }
       if ('active' in patch) task.status = patch.active ? 'active' : 'paused'
       if (patch.title) task.record.title = patch.title
       if (patch.prompt) task.record.prompt = patch.prompt
+      if ('askFirst' in patch) task.askFirst = patch.askFirst
+      if (patch.when === 'news') { task.when = 'news'; task.record = { ...task.record, kind: 'news', scheduledAt: '' } }
+      if (patch.timing) task.when = 'schedule'
       if (patch.timing) Object.assign(task.record, { kind: patch.timing.kind, ...patch.timing.daily, ...patch.timing.weekly, timeZone: (patch.timing.daily ?? patch.timing.weekly)?.time_zone ?? task.record.timeZone })
-      task.updatedAt = new Date(Date.parse(task.updatedAt) + 1000).toISOString()
+      if (task.updatedAt) task.updatedAt = new Date(Date.parse(task.updatedAt) + 1000).toISOString()
       return send(task)
     }
     if (url.pathname === '/v1/settings/plugins' || url.pathname === '/v1/host/plugins/prepare') return send(plugins)

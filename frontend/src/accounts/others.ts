@@ -1,6 +1,6 @@
 import type { SessionRow } from '../api/controller.ts'
 import type { WaitingPage } from '../agents/waiting.ts'
-import type { Topic } from '../tasks/duties.ts'
+import type { Topic } from '../topics/topic.ts'
 
 export type Mark = 'waiting' | 'unread'
 export type News = { account: string; chat: string; kind: 'approval' | 'question' | 'completed' }

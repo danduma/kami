@@ -65,8 +65,8 @@ func NewNativeHostHTTP(host *hostruntime.NativeHost, options NativeWorkerHTTPOpt
 			return
 		}
 		if r.URL.Path == hostSchedulePath || strings.HasPrefix(r.URL.Path, hostSchedulePath+"/") {
-			if host != nil && host.Schedule != nil {
-				manageHostSchedules(w, r, host.Schedule)
+			if host != nil && host.Schedule != nil && options.Scheduled != nil {
+				manageHostSchedules(w, r, host.Schedule, options.Scheduled)
 			} else if r.Method == http.MethodGet && r.URL.Path == hostSchedulePath {
 				serveHostSchedules(w, r, options)
 			} else {

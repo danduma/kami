@@ -35,7 +35,7 @@ function scriptedModel() {
     if (said.includes('already written to the user in the topic')) return 'Your Friday flight is cancelled.'
     if (said.includes('[SCHEDULE REMINDER')) return 'Fares to Lisbon went down to 89 euros.'
     if (said.includes('Check the fares every Monday') && body.input.at(-1).type !== 'function_call_output') {
-      return call('topics', { action: 'set_duty', slug: 'travel-2', title: 'Check fares', when: 'schedule', rrule: RULE, instructions: 'Check the fares to Lisbon.' })
+      return call('scheduled_tasks', { action: 'set', topic: 'travel-2', title: 'Check fares', rrule: RULE, instructions: 'Check the fares to Lisbon.' })
     }
     return 'You wrote: ' + said
   }
@@ -115,7 +115,7 @@ async function journey(browser, program, work, width, shots) {
   page.setDefaultTimeout(8_000)
   page.on('pageerror', error => problems.push(String(error)))
   // This Host runs without the image, where the coding agents and plugins are.
-  const absent = /\/v1\/(agents(\/tasks)?|host\/plugins\/prepare)$/
+  const absent = /\/v1\/(agents(\/tasks)?|host\/plugins\/(prepare|streams\/request))$/
   page.on('console', message => { if (message.type() === 'error' && !absent.test(message.location().url)) problems.push(message.text() + ' ' + message.location().url) })
   await context.route(url => url.origin !== origin, route => { problems.push('outside request ' + route.request().url()); return route.abort() })
   await page.addInitScript(() => localStorage.setItem('kami.web-account', JSON.stringify({ userId: 'owner', appAccess: 'x' })))
@@ -138,6 +138,7 @@ async function journey(browser, program, work, width, shots) {
   const inView = async (item, what) => { await item.waitFor(); await settled(() => item.evaluate(node => { const box = node.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight }), what) }
   const slugAt = () => new URL(page.url()).pathname
   const topic = async title => (await host.api('GET', '/v1/topics?archived=true')).topics.find(item => item.title === title)
+  const tasks = async () => (await host.api('GET', '/v1/host/schedules')).tasks.filter(item => item.topic === 'travel-2')
   try {
     // A new account has a few topics. The one in the way gets another name and is put away.
     await page.goto(origin); await button('Skip').click(); await chats()
@@ -156,7 +157,7 @@ async function journey(browser, program, work, width, shots) {
     await settled(() => slugAt() === '/chat/' + travel.sessionId, 'the chat of the new topic is open')
     await say('I fly to Lisbon on Friday')
     await say('Check the fares every Monday').catch(async error => { if (!await page.getByText('Check the fares every Monday').count()) throw error })
-    await settled(async () => (await topic('Travel')).duties.length === 1, 'the duty is made')
+    await settled(async () => (await tasks()).length === 1, 'the task is made')
     await host.idle()
 
     // One more chat inside it, which stays in the topic.
@@ -200,9 +201,9 @@ async function journey(browser, program, work, width, shots) {
     assert.equal(slugAt().includes(travel.sessionId), false)
     await chats(); await settled(async () => await unread('Travel') === 0, 'the topic was read')
 
-    // The duty runs while the owner is elsewhere. After a reload it is still unread, and the draft is still there.
+    // The task runs while the owner is elsewhere. After a reload it is still unread, and the draft is still there.
     await host.api('POST', '/internal/sim/clock', { to: '2031-03-10T09:01:00Z', within: '60s' })
-    await settled(async () => await unread('Travel') > 0, 'the result of the duty is unread')
+    await settled(async () => await unread('Travel') > 0, 'the result of the task is unread')
     const waiting = await unread('Travel')
     await page.reload(); await field.waitFor(); await chats()
     await settled(async () => await unread('Travel') === waiting, 'the result is still unread')
@@ -223,10 +224,10 @@ async function journey(browser, program, work, width, shots) {
     // The header opens what belongs to the topic.
     const panel = page.locator('.topic-panel'), open = async () => { await button('Topic: Travel').click(); await panel.waitFor() }
     await open(); await panel.getByText(/Last result .*Fares to Lisbon went down/).waitFor(); await fits('the panel'); await shot('panel')
-    const running = panel.getByRole('switch', { name: 'Run this duty: Check fares' })
-    await running.evaluate(item => item.click()); await settled(async () => (await topic('Travel')).duties[0].paused, 'the duty is paused')
+    const running = panel.getByRole('switch', { name: 'Run this task: Check fares' })
+    await running.evaluate(item => item.click()); await settled(async () => (await tasks())[0].status === 'paused', 'the task is paused')
     await settled(async () => !await running.isChecked() && await running.isEnabled(), 'the switch shows it')
-    await running.evaluate(item => item.click()); await settled(async () => !(await topic('Travel')).duties[0].paused, 'the duty runs again')
+    await running.evaluate(item => item.click()); await settled(async () => (await tasks())[0].status === 'active', 'the task runs again')
     await button(/^Goals/, panel).click(); await page.getByText('No goals in this topic yet.').waitFor()
     assert.equal(new URL(page.url()).search, '?topic=travel-2')
     await host.api('POST', '/v1/board/goals', { title: 'See Lisbon', category: 'fun', topic: 'travel-2' }); await host.api('POST', '/v1/board/goals', { title: 'Tidy the desk', category: 'fun', topic: 'work' })
@@ -235,7 +236,7 @@ async function journey(browser, program, work, width, shots) {
     const filter = page.getByRole('group', { name: 'Filter by topic' })
     await button('All', filter).click(); await page.getByText('Tidy the desk').waitFor(); assert.equal(new URL(page.url()).search, '')
     await button('Work', filter).click(); await page.getByText('See Lisbon').waitFor({ state: 'detached' })
-    await go('Travel'); await open(); await button(/^Tasks/, panel).click(); await page.locator('.tasks-page').getByText('Check fares').first().waitFor()
+    await go('Travel'); await open(); await button(/^Scheduled tasks/, panel).click(); await page.locator('.tasks-page').getByText('Check fares').first().waitFor()
     await fits('the tasks'); await shot('tasks')
     await button('Work', filter).click(); await page.getByText('Nothing is planned in this topic.').waitFor()
 

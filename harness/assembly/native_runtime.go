@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"kami/internal/scheduled"
 	"log/slog"
 	"path/filepath"
 	"slices"
@@ -99,6 +100,8 @@ type NativeFactory struct {
 	PromptIdentity     func() string
 	Limits             agent.Limits
 	Schedule           *schedule.Service
+	Tasks              *scheduled.Tasks // what the chat's own tools show and change of it
+	TasksReadOnly      bool             // for work without the owner, which may only look at them
 	FileAttachments    attachments.FileStore
 	Memory             *memory.Folder
 	RecallPolicy       string
@@ -280,14 +283,11 @@ func (f NativeFactory) publish(ctx context.Context, identity NativeRuntimeIdenti
 	toolset = append(toolset,
 		tools.NativeAskUserQuestion{Questions: questions},
 	)
-	if f.Schedule != nil {
-		for _, name := range []string{"schedule_create", "schedule_list", "schedule_view", "schedule_edit"} {
-			toolset = append(toolset, tools.NativeSchedule{Service: f.Schedule, SessionID: identity.SessionID,
-				Name: name, Delegated: s.Header().Origin == "subagent",
-				CWD: s.Header().CWD, AgentPreset: f.Preset.ID()})
-		}
+	if f.Tasks != nil {
+		toolset = append(toolset, tools.ScheduledTasks{Tasks: f.Tasks, SessionID: identity.SessionID, ReadOnly: f.TasksReadOnly || s.Header().Origin == "subagent",
+			CWD: s.Header().CWD, AgentPreset: f.Preset.ID()})
 		// Only chats of the Kami apps have schedules, and only those apps draw cards.
-		toolset = append(toolset, tools.ShowCard{Tasks: f.Schedule, Delegated: s.Header().Origin == "subagent"})
+		toolset = append(toolset, tools.ShowCard{Tasks: f.Tasks, Delegated: s.Header().Origin == "subagent"})
 	}
 	toolset = append(toolset, resource.ExtraTools...)
 	if f.Memory != nil {

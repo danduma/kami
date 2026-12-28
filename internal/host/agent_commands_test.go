@@ -278,7 +278,7 @@ func TestATaskOfAnAgentKeepsItsBounds(t *testing.T) {
 	tape, finish := heldTurn(t, "start", "Done.")
 	b := newAgentBench(t, tape)
 	folder, more := t.TempDir(), t.TempDir()
-	approval := tasks.Approval{Duties: []string{"duties/tidy.md"}, AskFirst: true}
+	approval := tasks.Approval{Notes: []string{"scheduled/tidy.md"}, AskFirst: true}
 	started, err := b.host.Tasks.Start(t.Context(), tasks.Start{Asker: b.chat, Workspace: folder, AlsoWrite: []string{more}, Environment: map[string]string{"GIVEN": "yes"}, ReadOnly: true,
 		Approval: approval, Place: tasks.Place{Topic: "garden"}, Job: "Operations", Description: "Lead", Prompt: "Work."})
 	b.must(err)
@@ -286,7 +286,7 @@ func TestATaskOfAnAgentKeepsItsBounds(t *testing.T) {
 	agent := b.ofTask(lead.ID)
 	id := b.run(agent, work("Look up the plants"))
 	task := b.task(id)
-	if task.Parent != b.chat || !slices.Contains(task.Askers, lead.ID) || !task.ReadOnly || !task.AskFirst || !slices.Equal(task.Duties, approval.Duties) || task.Place.Topic != "garden" || task.Workspace != lead.Workspace {
+	if task.Parent != b.chat || !slices.Contains(task.Askers, lead.ID) || !task.ReadOnly || !task.AskFirst || !slices.Equal(task.Notes, approval.Notes) || task.Place.Topic != "garden" || task.Workspace != lead.Workspace {
 		t.Fatalf("%+v", task)
 	}
 	session, err := b.host.Engine.ToolSessionFor(t.Context(), enginebridge.SessionRef{Version: enginebridge.Version, EngineRef: "cli", Handle: id})
@@ -328,18 +328,18 @@ func TestAnAgentUsesOnlyWhatItsChatMay(t *testing.T) {
 	}
 }
 
-// What a duty's turn left running in the background still asks first in a later turn.
+// What a task's turn left running in the background still asks first in a later turn.
 func TestAJobOfADutyStartsTasksThatAskFirst(t *testing.T) {
 	tape, _ := heldTurn(t, "start", "Done.")
 	b := newAgentBench(t, tape)
-	desk, turn := b.desk(b.chat), tasks.Approval{Duties: []string{"duties/a.md"}}
+	desk, turn := b.desk(b.chat), tasks.Approval{Notes: []string{"scheduled/a.md"}}
 	desk.approval = func(context.Context) tasks.Approval { return turn }
 	b.shells.open(b.chat, desk, nil)
-	if task := b.task(b.run(b.ofChat(b.chat), work("One"))); !slices.Equal(task.Duties, turn.Duties) || task.AskFirst {
+	if task := b.task(b.run(b.ofChat(b.chat), work("One"))); !slices.Equal(task.Notes, turn.Notes) || task.AskFirst {
 		t.Fatalf("%+v", task)
 	}
-	b.shells.leaves(b.chat, tasks.Approval{Duties: []string{"duties/b.md"}, AskFirst: true})
-	if task := b.task(b.run(b.ofChat(b.chat), work("Two"))); !task.AskFirst || len(task.Duties) != 2 {
+	b.shells.leaves(b.chat, tasks.Approval{Notes: []string{"scheduled/b.md"}, AskFirst: true})
+	if task := b.task(b.run(b.ofChat(b.chat), work("Two"))); !task.AskFirst || len(task.Notes) != 2 {
 		t.Fatalf("%+v", task)
 	}
 }

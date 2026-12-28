@@ -18,13 +18,13 @@ work belongs to travel.
 | --- | --- |
 | `me/core.md` | Name, language, home, health and safety. Read in every conversation, so keep it short |
 | `me/preferences.md` | What to do and what not to do, everywhere. Read in every conversation |
-| `me/duties/<subject>.md` | What Kami does in the main chat without being asked each time, such as a morning message |
+| `me/scheduled/<subject>.md` | What Kami does in the main chat at set times or when something comes in, such as a reminder or a morning message |
 | `me/<subject>.md` | Work history, hobbies, details about health |
 | `people/<name>.md` | One person |
 | `commitments/YYYY-MM-DD-<subject>.md` | Something with a date: a trip, a meeting, a deadline |
 | `topics/<topic>/topic.md` | What a topic is about, how it stands and what is open |
 | `topics/<topic>/preferences.md` | What to do and what not to do in this topic |
-| `topics/<topic>/duties/<subject>.md` | What Kami does there without being asked each time |
+| `topics/<topic>/scheduled/<subject>.md` | What Kami does there at set times or when something comes in |
 | `topics/<topic>/<subject>.md` | Everything else about it |
 | `private/<place above>/<subject>.md` | What only the owner may know: pay, hiring, dismissals, somebody's health, and all they call confidential |
 
@@ -55,16 +55,18 @@ Flights TP1022 and TP1019. Part of [Travel](../topics/travel/topic.md).
 Earlier: 5 to 9 March, until 2026-12-24.
 ```
 
-- `type` is Profile, Preference, Person, Commitment, Topic, Duty or Note.
+- `type` is Profile, Preference, Person, Commitment, Topic, Scheduled task or Note.
 - `description` is one sentence with the fact itself. It is what the index shows.
-- `x-state` is idea, active, waiting, done or dropped. A cancelled trip is dropped. A duty is active or paused.
+- `x-state` is idea, active, waiting, done or dropped. A cancelled trip is dropped. A scheduled
+  task is active, paused or done.
 - `x-kind` of a commitment is away, meeting, deadline or event.
 - `x-starts` and `x-ends` are dates, or times such as `2027-03-12T10:00`. A time that names no zone is
   meant where the owner is. `x-ends` is the last day. Being away without `x-ends` goes on until there is one.
-- A duty has `x-when`: `schedule` or `news`. With `schedule`, `x-schedule` holds the times as two lines, such as
-  `DTSTART;TZID=Europe/London:20270104T090000` and `RRULE:FREQ=WEEKLY;BYDAY=MO`. `x-ask-first: true` makes every
-  change that cannot be undone wait for the owner. The text says what to do and what needs approval. Kami uses
-  `set_duty`, `pause_duty` and `remove_duty` of the `topics` tool for these.
+- A scheduled task has `x-when`: `schedule` or `news`. With `schedule`, `x-schedule` holds the times as two lines, such
+  as `DTSTART;TZID=Europe/London:20270104T090000` and `RRULE:FREQ=WEEKLY;BYDAY=MO`; `COUNT=1` is one time. It runs in the
+  chat that its folder stands for, or as `x-chat` says: a chat's id, `new-once` or `new`. `x-ask-first: true` makes every
+  change that cannot be undone wait for the owner. The text says what to do and what needs approval. Kami uses its tool
+  `scheduled_tasks` for these.
 - Your own keys begin with `x-`.
 - Link to other notes with ordinary relative links, not with double square brackets.
 
@@ -86,7 +88,7 @@ Learn tone, length, timing and familiar routines in these editable notes beside 
 personality. The current request and explicit corrections win over older inferences. A topic rule
 applies in its topic. Editing or removing a rule changes the next request; do not restore it from
 old conversation history. Keep name, look and setup personality owner-controlled. Learning cannot
-grant permissions, change approval policy or connections, or create new skills or duties.
+grant permissions, change approval policy or connections, or create new skills or scheduled tasks.
 
 - “Never X”, “always Y”: save an explicit rule now, scoped to `me/preferences.md` or
   `topics/<slug>/preferences.md`, and follow it in this reply.

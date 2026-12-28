@@ -285,7 +285,7 @@ func TestOnlyTasksInOnePlaceSeeEachOther(t *testing.T) {
 	}
 
 	// What a duty asks for goes along with a message, and holds for helpers too.
-	if err := h.approve(one, Approval{Duties: []string{"duty.md"}, AskFirst: true}); err != nil {
+	if err := h.approve(one, Approval{Notes: []string{"duty.md"}, AskFirst: true}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.Tell(t.Context(), one.ID, two.ID, "Delete the old list."); err != nil {
@@ -298,7 +298,7 @@ func TestOnlyTasksInOnePlaceSeeEachOther(t *testing.T) {
 	}
 	helper := h.helps(two.ID, HelperStart{Name: "Cleaner"})
 	for _, id := range []string{two.ID, helper.ID} {
-		if task, _ := h.Task(id); !task.AskFirst || !slices.Equal(task.Duties, []string{"duty.md"}) {
+		if task, _ := h.Task(id); !task.AskFirst || !slices.Equal(task.Notes, []string{"duty.md"}) {
 			t.Fatalf("the duty was lost on the way: %+v", task.Approval)
 		}
 	}

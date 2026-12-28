@@ -62,7 +62,7 @@ forget: only when the user asks for it. The user sees what would go and decides;
 			"phrases":{"type":"array","items":{"type":"string"},"description":"forget: words that identify what to remove."},
 			"place":{"type":"string","description":"save: folder of a new note: me, people, commitments, topics/<topic> or private/<one of these>."},
 			"title":{"type":"string"},
-			"type":{"type":"string","enum":["Profile","Preference","Person","Commitment","Topic","Duty","Note"]},
+			"type":{"type":"string","enum":["Profile","Preference","Person","Commitment","Topic","Note"]},
 			"description":{"type":"string","description":"save: one sentence with the fact itself, for the index."},
 			"body":{"type":"string","description":"save: the text in Markdown. Replaces the text of an existing note."},
 			"add":{"type":"string","description":"save: a paragraph to add to an existing note."},

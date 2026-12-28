@@ -22,6 +22,10 @@ import (
 	"kami/internal/localstate"
 )
 
+// MainChat stands for the main chat where something else would name a topic. No topic
+// gets this slug.
+const MainChat = "main"
+
 // Topic keeps its slug and session even when its title changes.
 type Topic struct {
 	Slug      string `json:"slug"`

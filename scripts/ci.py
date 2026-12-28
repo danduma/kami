@@ -80,7 +80,7 @@ EVERYDAY = ["ci-self", "plugin-runtime", "formatting", "web", "mobile", "app-vie
 WITHIN = {"go": list(SLOW), "sim-python": ["kami-prompt", "sim-quick"]}  # What a whole run of a check includes.
 DOCKER = ["images", "host-image", "web-chat", "integration", "installer", "compose"]
 # The tests of the simulator that end within seconds.
-SIM_QUICK = """cases duties judge life owner_message pilot recall save_google score scripted_model stats topic_labels write""".split()
+SIM_QUICK = """cases judge life owner_message pilot recall save_google score scheduled_tasks scripted_model stats topic_labels write""".split()
 
 # Go remembers results by the files that a test opens itself. Programs that tests start read others
 # in these folders unseen, so a package that names one runs again after a change there.

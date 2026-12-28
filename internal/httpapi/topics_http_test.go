@@ -40,7 +40,7 @@ func TestTopicsHTTPRealNotesAndChats(t *testing.T) {
 	chats := topicTestChats{sessionformat.FileStore{Root: filepath.Join(root, "sessions"), ProjectCWD: root, Claim: (&sessionformat.ProcessClaims{}).Acquire}}
 	service := topics.New(memory.NewFolder(filepath.Join(root, "memory")), filepath.Join(root, "topics.json"), chats)
 	host := &hostruntime.NativeHost{}
-	handler := NewNativeHostHTTP(host, NativeWorkerHTTPOptions{Topics: service, Duties: testDuties(t, service, root, nil), CanMoveTopicChat: func(ctx context.Context, id string) error { _, err := chats.store.ReadHeader(ctx, id); return err }})
+	handler := NewNativeHostHTTP(host, NativeWorkerHTTPOptions{Topics: service, CanMoveTopicChat: func(ctx context.Context, id string) error { _, err := chats.store.ReadHeader(ctx, id); return err }})
 	call := func(method, path, body string, want int) *httptest.ResponseRecorder {
 		t.Helper()
 		out := httptest.NewRecorder()
@@ -251,7 +251,7 @@ func TestTheOwnersOrderOfTopicsAndChatsIsKept(t *testing.T) {
 	chats := topicTestChats{sessionformat.FileStore{Root: filepath.Join(root, "sessions"), ProjectCWD: root, Claim: (&sessionformat.ProcessClaims{}).Acquire}}
 	folder, state := memory.NewFolder(filepath.Join(root, "memory")), filepath.Join(root, "topics.json")
 	service := topics.New(folder, state, chats)
-	handler := NewNativeHostHTTP(&hostruntime.NativeHost{}, NativeWorkerHTTPOptions{Topics: service, Duties: testDuties(t, service, root, nil)})
+	handler := NewNativeHostHTTP(&hostruntime.NativeHost{}, NativeWorkerHTTPOptions{Topics: service})
 	call := func(method, body string, want int) string {
 		t.Helper()
 		out := httptest.NewRecorder()

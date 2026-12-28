@@ -33,7 +33,7 @@ import (
 // checkDesk is a Host whose model is scripted for each of its parts: the chat, the choice of
 // notes, and the checker. The rest is what the Host itself runs.
 type checkDesk struct {
-	*dutyDesk
+	*plannedDesk
 	mu     sync.Mutex
 	asked  string // the owner's last words
 	checks []checkRequest
@@ -68,9 +68,9 @@ func newCheckDesk(t *testing.T) *checkDesk {
 	d.check = func(checkRequest) []any { return backgroundText("ok") }
 	server := httptest.NewServer(d)
 	t.Cleanup(func() { server.CloseClientConnections(); server.Close() })
-	d.dutyDesk = newDutyDesk(t, server.URL)
-	approval := taskApprovals{duties: d.duties, folder: d.folder, requests: d.desk.Get, tasks: new(atomic.Pointer[tasks.Service])}
-	d.b.duties, d.b.approvals = d.duties, approval
+	d.plannedDesk = newPlannedDesk(t, server.URL)
+	approval := taskApprovals{planned: d.planned, requests: d.desk.Get, tasks: new(atomic.Pointer[tasks.Service])}
+	d.b.planned, d.b.approvals = d.planned, approval
 	d.b.checker = &answerChecker{ctx: d.ctx, b: d.b,
 		accounts: func(workspace string) []agent.Tool {
 			return d.accounts.Tools(connectors.Scope{All: true, ReadOnly: true, Unattended: true, Workspace: workspace})
@@ -78,7 +78,7 @@ func newCheckDesk(t *testing.T) *checkDesk {
 		approval: func(events []sessionformat.Event) json.RawMessage { return carried(approval.ofTurn(events)) }}
 	t.Cleanup(func() { d.cancel(); d.b.checker.wait() })
 	withNotes := func(runtime *hostruntime.NativeRuntime) {
-		runtime.Factory.Memory, runtime.Factory.RecallPolicy = d.folder, d.policy
+		runtime.Factory.Memory, runtime.Factory.RecallPolicy, runtime.Factory.Tasks = d.folder, d.policy, d.planned
 	}
 	build := d.native.Build
 	d.native.Build = func(id string, resume bool) (*hostruntime.NativeRuntime, error) {
@@ -453,7 +453,7 @@ func TestTheCheckerHasTheSameNotesAndOnlyReads(t *testing.T) {
 		backgroundCall("writefile", map[string]any{"file_path": "x.txt", "content": "x"}),
 		backgroundCall("shellexecute", map[string]any{"command": "touch x.txt"}),
 		backgroundCall("connected_api", deleteItem(1)),
-		backgroundCall("schedule_create", map[string]any{"title": "x", "prompt": "x"}),
+		backgroundCall("scheduled_tasks", map[string]any{"action": "set", "title": "x", "instructions": "x", "when": "news"}),
 		backgroundCall("memory", map[string]any{"action": "read", "path": "people/anna.md"}),
 	}
 	d.check = func(r checkRequest) []any {
@@ -494,6 +494,9 @@ func TestTheCheckerHasTheSameNotesAndOnlyReads(t *testing.T) {
 	}
 	if made := d.web.made(); len(made) != 0 {
 		t.Fatalf("the checker changed an account: %v", made)
+	}
+	if all, err := d.planned.List(true); err != nil || len(all) != 0 {
+		t.Fatalf("the checker made a scheduled task: %+v %v", all, err)
 	}
 	if turns := d.turns(t, chat); len(turns) != 1 {
 		t.Fatalf("%+v", turns)

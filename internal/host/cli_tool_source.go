@@ -10,7 +10,6 @@ import (
 	"kami/harness/agent"
 	"kami/harness/agentpreset"
 	"kami/harness/memory"
-	"kami/harness/schedule"
 	sessionformat "kami/harness/session"
 	"kami/harness/sessionsearch"
 	"kami/harness/tools"
@@ -20,6 +19,7 @@ import (
 	"kami/internal/connectors"
 	"kami/internal/engineadapters/cliagent"
 	"kami/internal/mcpclient"
+	"kami/internal/scheduled"
 )
 
 // cliToolSource binds the existing implementations to the task's originating
@@ -32,15 +32,15 @@ type cliToolSource struct {
 	making     *pluginMaker
 	memory     *memory.Folder
 	// forget asks the owner before the memory tool forgets something.
-	forget   func(ctx context.Context, origin approvals.Origin, path string, phrases []string) (any, error)
-	history  *sessionsearch.Index
-	schedule *schedule.Service
-	presets  *agentpreset.Registry
-	plugins  agent.ToolSource
-	mcp      *mcpclient.Manager
-	did      *activityLog // nil in tests
-	search   tools.WebSearcher
-	fetch    tools.WebFetcher
+	forget    func(ctx context.Context, origin approvals.Origin, path string, phrases []string) (any, error)
+	history   *sessionsearch.Index
+	scheduled *scheduled.Tasks
+	presets   *agentpreset.Registry
+	plugins   agent.ToolSource
+	mcp       *mcpclient.Manager
+	did       *activityLog // nil in tests
+	search    tools.WebSearcher
+	fetch     tools.WebFetcher
 	// background tells whether a parent is the background Agent, whose tasks ask the owner
 	// in the main chat.
 	background func(string) bool
@@ -81,7 +81,7 @@ func (s *cliToolSource) scope(ctx context.Context, task cliagent.ToolSession) (c
 		}
 	} else if s.background != nil && s.background(originChat(options)) {
 		scope.Origin = s.mainOrigin()
-		scope.Origin.Task, scope.Origin.Duty = task.Session.Handle, backgroundDuty
+		scope.Origin.Task, scope.Origin.Note = task.Session.Handle, backgroundNote
 		s.approvals.holdBackground(&scope, approval)
 		binding, err := s.presets.Resolve(ctx, agentpreset.Standard)
 		if err != nil {
@@ -185,15 +185,9 @@ func (s *cliToolSource) tools(ctx context.Context, task cliagent.ToolSession) ([
 	if s.history != nil {
 		available = append(available, tools.NativeSessionSearch{Index: s.history, SessionID: originChat(task.Options)})
 	}
-	if s.schedule != nil {
-		// Workers may inspect schedules; creation and editing stay with whoever runs a chat.
-		names := []string{"schedule_list", "schedule_view"}
-		if task.Options.Chat != "" {
-			names = append(names, "schedule_create", "schedule_edit")
-		}
-		for _, name := range names {
-			available = append(available, tools.NativeSchedule{Service: s.schedule, SessionID: originChat(task.Options), Name: name, CWD: workspace})
-		}
+	if s.scheduled != nil {
+		// Workers may look at scheduled tasks; changing them stays with whoever runs a chat.
+		available = append(available, tools.ScheduledTasks{Tasks: s.scheduled, SessionID: originChat(task.Options), ReadOnly: task.Options.Chat == "", CWD: workspace})
 	}
 	if s.apps != nil {
 		available = append(available, appTool{store: s.apps, fileRoot: workspace, origin: func() approvals.Origin { return scope.Origin }}, showAppTool{store: s.apps})

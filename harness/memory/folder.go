@@ -30,11 +30,18 @@ const (
 	CorePath        = "me/core.md"
 	PreferencesPath = "me/preferences.md"
 
+	// ScheduledTask is the type of the notes in the folders with this name.
+	ScheduledTask   = "Scheduled task"
+	ScheduledFolder = "scheduled"
+
 	emptyLog = "# Changes\n"
 )
 
 //go:embed guide.md
 var guide []byte
+
+// Nothing takes a key out of a note that is there already.
+var Nothing *string
 
 // ErrChanged reports an edit of a text that is no longer the saved one.
 var ErrChanged = errors.New("memory changed")
@@ -160,7 +167,8 @@ func (f *Folder) Notes() (notes []Note, err error) {
 }
 
 // Save writes a new note, or changes the note at its Path. The empty fields of a note
-// that is there already stay as they are, and so do all keys that Kami does not know.
+// that is there already stay as they are, and so do all keys that Kami does not know. A
+// key that is set to Nothing is taken out.
 func (f *Folder) Save(ctx context.Context, n Note, source Source) (saved string, clashes []Clash, err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -285,8 +293,8 @@ func (f *Folder) place(root *os.Root, n *Note) (name string, create bool, err er
 		return place + "/preferences.md", false, nil
 	case n.Title == "":
 		return "", false, errors.New("a new note needs a title")
-	case n.Type == "Duty" && path.Base(place) != "duties":
-		place += "/duties"
+	case n.Type == ScheduledTask && path.Base(place) != ScheduledFolder:
+		place += "/" + ScheduledFolder
 	}
 	base := place + "/" + slug(n.Title)
 	if n.Type == "Commitment" && strings.TrimPrefix(place, privateFolder+"/") == "commitments" {
@@ -366,10 +374,15 @@ func (n *Note) apply(next Note, source Source, create bool) (bool, error) {
 	if next.front != nil {
 		for i := 0; i+1 < len(next.front.Content); i += 2 {
 			key := next.front.Content[i].Value
-			if known(key) || same(n.value(key), next.front.Content[i+1]) {
+			value := next.front.Content[i+1]
+			if known(key) || same(n.value(key), value) {
 				continue
 			}
-			if err := n.Set(key, next.front.Content[i+1]); err != nil {
+			var now any = value
+			if value.Tag == "!!null" {
+				now = nil
+			}
+			if err := n.Set(key, now); err != nil {
 				return false, err
 			}
 		}
@@ -428,8 +441,8 @@ func typeOf(name string) string {
 	if path.Base(name) == "topic.md" {
 		return "Topic"
 	}
-	if path.Base(path.Dir(name)) == "duties" {
-		return "Duty"
+	if path.Base(path.Dir(name)) == ScheduledFolder {
+		return ScheduledTask
 	}
 	return cmp.Or(map[string]string{"me": "Profile", "people": "Person", "commitments": "Commitment"}[path.Dir(name)], "Note")
 }

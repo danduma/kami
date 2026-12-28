@@ -75,7 +75,7 @@ func (m *latencyModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if callTool {
 		record(latencyCall{received: received, finished: time.Now()})
-		backgroundResponse(w, backgroundCall(m.tool, map[string]any{"questions": []any{map[string]any{"id": "q1", "question": "Which one?", "options": []any{map[string]string{"label": "A"}, map[string]string{"label": "B"}}}}}))
+		backgroundResponse(w, backgroundCall(m.tool, map[string]any{"action": "list", "questions": []any{map[string]any{"id": "q1", "question": "Which one?", "options": []any{map[string]string{"label": "A"}, map[string]string{"label": "B"}}}}}))
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -184,7 +184,7 @@ func TestChatLatency(t *testing.T) {
 	scenarios := []latencyScenario{
 		{name: "short chat"},
 		{name: "chat with 200 earlier turns", history: 200},
-		{name: "reply that uses a tool", tool: "schedule_list"},
+		{name: "reply that uses a tool", tool: "scheduled_tasks"},
 		{name: "reply that asks a question card", tool: "ask_user_question"},
 		{name: "first message of a new chat", fresh: true},
 		{name: "200-turn chat reopened after idle", history: 200, cold: true},

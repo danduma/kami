@@ -160,7 +160,7 @@ func TestWhatCannotBeUndoneWaitsInTheChatThatAsked(t *testing.T) {
 	d := newDesk(t)
 	for name, origin := range map[string]approvals.Origin{
 		"chat": {Chat: "main"}, "worker": {Chat: "travel", Task: "task-1"},
-		"job": {Chat: "app", Job: "job-1"}, "duty": {Chat: "main", Duty: "news"},
+		"job": {Chat: "app", Job: "job-1"}, "duty": {Chat: "main", Note: "news"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			before := len(d.sent())

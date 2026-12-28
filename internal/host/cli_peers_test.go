@@ -20,16 +20,16 @@ import (
 	"kami/internal/kamitools"
 )
 
-// Agents call Kami over the socket. A helper has the access and the duties of the chat that
+// Agents call Kami over the socket. A helper has the access and the scheduled tasks of the chat that
 // its orchestrator works for, but talks to that orchestrator and never to the chat.
 func TestAHelperWorksWithTheAccessOfItsOrchestrator(t *testing.T) {
-	d := newDutyDesk(t, scriptedModel(t, func(int, string) []any { return backgroundText("Noted.") }))
+	d := newPlannedDesk(t, scriptedModel(t, func(int, string) []any { return backgroundText("Noted.") }))
 	chat := uuid.NewString()
 	if _, err := d.native.Activate(t.Context(), chat, false); err != nil {
 		t.Fatal(err)
 	}
-	duty := d.set(t, "Tidy up", true)
-	approval := taskApprovals{duties: d.duties, folder: d.folder, requests: d.desk.Get, tasks: new(atomic.Pointer[tasks.Service])}
+	task := d.set(t, "Tidy up", true)
+	approval := taskApprovals{planned: d.planned, requests: d.desk.Get, tasks: new(atomic.Pointer[tasks.Service])}
 	source := &cliToolSource{root: d.root, presets: newHostPresetRegistry(), connectors: d.accounts, approvals: approval}
 	tape, _ := heldTurn(t, "start", "Done.")
 	host := openRecordedTasks(t, d.native, d.root, tape, taskHooks{Deliver: deliverTaskNews(d.native, nil), Opened: approval.tasks.Store})
@@ -78,7 +78,7 @@ func TestAHelperWorksWithTheAccessOfItsOrchestrator(t *testing.T) {
 	}
 
 	started, err := host.Tasks.Start(t.Context(), tasks.Start{Asker: chat, Workspace: t.TempDir(), Job: "Operations", Description: "Tidy the list", Prompt: "Tidy it.",
-		Approval: tasks.Approval{Duties: []string{duty.Path}, AskFirst: true}})
+		Approval: tasks.Approval{Notes: []string{task.Note}, AskFirst: true}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestAHelperWorksWithTheAccessOfItsOrchestrator(t *testing.T) {
 	if out := call(cleaner, "connected_api", deleteItem(1)); out != approvals.WaitText {
 		t.Fatal(out)
 	}
-	if r := d.waiting(t, 1); r.Chat != chat || r.Task != helper.ID || r.Duty != duty.Path || !r.AskFirst || len(d.web.made()) != 0 {
+	if r := d.waiting(t, 1); r.Chat != chat || r.Task != helper.ID || r.Note != task.Note || !r.AskFirst || len(d.web.made()) != 0 {
 		t.Fatalf("%+v; changed: %v", r, d.web.made())
 	}
 	call(cleaner, "send_message", map[string]string{"to": started.Task.ID, "message": "Item 1 waits for the owner."})
@@ -128,13 +128,13 @@ func TestAHelperWorksWithTheAccessOfItsOrchestrator(t *testing.T) {
 func TestAFinishedHelpersRequestWaitsForTheOwner(t *testing.T) {
 	for _, then := range []string{"approve", "stop", "delete"} {
 		t.Run(then, func(t *testing.T) {
-			d := newDutyDesk(t, scriptedModel(t, func(int, string) []any { return backgroundText("Noted.") }))
+			d := newPlannedDesk(t, scriptedModel(t, func(int, string) []any { return backgroundText("Noted.") }))
 			chat := uuid.NewString()
 			if _, err := d.native.Activate(t.Context(), chat, false); err != nil {
 				t.Fatal(err)
 			}
-			duty := d.set(t, "Tidy up", true)
-			approval := taskApprovals{duties: d.duties, folder: d.folder, requests: d.desk.Get, tasks: new(atomic.Pointer[tasks.Service])}
+			task := d.set(t, "Tidy up", true)
+			approval := taskApprovals{planned: d.planned, requests: d.desk.Get, tasks: new(atomic.Pointer[tasks.Service])}
 			source := &cliToolSource{root: d.root, presets: newHostPresetRegistry(), connectors: d.accounts, approvals: approval}
 			// Both agents play this. The helper needs only the first turn, and the orchestrator
 			// also one for the helper's result.
@@ -151,7 +151,7 @@ func TestAFinishedHelpersRequestWaitsForTheOwner(t *testing.T) {
 			host := openRecordedTasks(t, d.native, d.root, tape, taskHooks{Deliver: deliverTaskNews(d.native, nil), Opened: approval.tasks.Store,
 				Withdraw: func(task, why string) error { return d.desk.Withdraw(approvals.Origin{Task: task}, why) }})
 			started, err := host.Tasks.Start(t.Context(), tasks.Start{Asker: chat, Workspace: t.TempDir(), Job: "Operations", Description: "Tidy the list", Prompt: "Tidy it.",
-				Approval: tasks.Approval{Duties: []string{duty.Path}, AskFirst: true}})
+				Approval: tasks.Approval{Notes: []string{task.Note}, AskFirst: true}})
 			if err != nil {
 				t.Fatal(err)
 			}

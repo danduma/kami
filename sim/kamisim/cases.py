@@ -282,7 +282,7 @@ def note_type(path: str) -> str:
     if path.endswith("/preferences.md"):
         return "Preference"
     if top == "topics":
-        return "Topic" if rest[1:] == ["topic.md"] else "Duty" if rest[1] == "duties" else "Note"
+        return "Topic" if rest[1:] == ["topic.md"] else "Scheduled task" if rest[1] == "scheduled" else "Note"
     return {"me": "Profile", "people": "Person", "commitments": "Commitment"}[top]
 
 
@@ -726,7 +726,7 @@ def _check_place(r: _Reader, x, f: Fact) -> None:
     if m := re.fullmatch(rf"commitments/(\d{{4}}-\d\d-\d\d)-{name}\.md", f.note):
         if not f.starts or m[1] != f.starts.isoformat()[:10]:
             r.say(f'fact "{f.id}" is in {f.note} but does not start on that day')
-    elif not re.fullmatch(rf"(me|people)/{name}\.md|topics/({slugs})/(duties/)?{name}\.md", f.note):
+    elif not re.fullmatch(rf"(me|people)/{name}\.md|topics/({slugs})/(scheduled/)?{name}\.md", f.note):
         r.say(f'fact "{f.id}" is in "{f.note}", which is not a place in the memory folder of this case')
     fixed = ("me/core.md", "/preferences.md", "/topic.md")
     if not f.title and not f.note.endswith(fixed):

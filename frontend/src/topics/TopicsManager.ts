@@ -1,7 +1,7 @@
 import type { SessionRow } from '../api/controller.ts'
 import { appPath } from '../apps/bridge.ts'
 import type { PlacesView } from '../apps/places.ts'
-import { topicsPath, type Topic } from '../tasks/duties.ts'
+import { topicsPath, type Topic } from './topic.ts'
 import { arranged, placedAfter, type Order } from './order.ts'
 
 type Request = <T>(path: string, options?: RequestInit) => Promise<T>
@@ -236,13 +236,12 @@ export class TopicsManager implements PlacesView {
 
   private keep(topic: Topic) {
     const known = this.topics.find(item => item.slug === topic.slug)
-    const next = { ...topic, duties: topic.duties ?? known?.duties ?? [] }
-    this.topicNews.set(topic.slug, { at: this.tick++, row: next })
-    this.topics = known ? this.topics.map(item => item === known ? next : item) : [...this.topics, next]
+    this.topicNews.set(topic.slug, { at: this.tick++, row: topic })
+    this.topics = known ? this.topics.map(item => item === known ? topic : item) : [...this.topics, topic]
     this.changed()
     // Archiving hides chats, and bringing back shows them again.
     this.refresh()
-    return next
+    return topic
   }
   /** Makes a topic, with a new chat or from one that is there. */
   async create(title: string, sessionId?: string) { return this.keep(await this.request<Topic>('/v1/topics', json('POST', { title, sessionId }))) }

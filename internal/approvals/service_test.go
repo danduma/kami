@@ -405,10 +405,10 @@ func TestRequestsSavedBeforeAskFirstAreKept(t *testing.T) {
 		t.Fatalf("typed yes = %v, %v", on, err)
 	}
 	waiting, err := d.Waiting()
-	if err != nil || len(waiting) != 1 || waiting[0].ID != "waits" || waiting[0].Duty != "posts.md" || waiting[0].AskFirst {
+	if err != nil || len(waiting) != 1 || waiting[0].ID != "waits" || waiting[0].Note != "posts.md" || waiting[0].AskFirst {
 		t.Fatalf("waiting = %+v, %v", waiting, err)
 	}
-	asked := d.ask(with(mail("work", "third"), Origin{Chat: "work", Duty: "posts.md", AskFirst: true, Duties: []string{"news.md", "posts.md"}}))
+	asked := d.ask(with(mail("work", "third"), Origin{Chat: "work", Note: "posts.md", AskFirst: true, Notes: []string{"news.md", "posts.md"}}))
 	d.allow(waiting[0])
 	if r := d.reported(Done); r.ID != "waits" || d.sent() != "second\nfirst" {
 		t.Fatalf("reported %+v, sent %q", r, d.sent())
@@ -416,7 +416,7 @@ func TestRequestsSavedBeforeAskFirstAreKept(t *testing.T) {
 
 	d = d.reopen()
 	d.start()
-	if r := d.state(asked.ID); r.State != Waiting || !r.AskFirst || !slices.Equal(r.Duties, []string{"news.md", "posts.md"}) {
+	if r := d.state(asked.ID); r.State != Waiting || !r.AskFirst || !slices.Equal(r.Notes, []string{"news.md", "posts.md"}) {
 		t.Fatalf("after a restart: %+v", r)
 	}
 	d.allow(asked)

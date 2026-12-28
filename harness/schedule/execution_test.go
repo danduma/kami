@@ -35,8 +35,11 @@ func TestReusedScheduleWaitsAndCoalescesAfterAgentIdle(t *testing.T) {
 	}
 	defer service.Close()
 	every := int64(60)
-	entry, err := service.CreateTask(t.Context(), "source", CreateRequest{Title: "Test", Prompt: "Instructions",
-		Target: &Target{Kind: "session", SessionID: "source"}, Timing: Timing{Kind: "every", EverySeconds: &every}})
+	times, err := Timing{Kind: "every", EverySeconds: &every}.Times(start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, err := service.Put(t.Context(), NoteTask{ID: "task", Title: "Test", Prompt: "Instructions", SessionID: "source", Times: times, Active: true})
 	if err != nil {
 		t.Fatal(err)
 	}

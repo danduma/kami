@@ -1,17 +1,28 @@
 import { weekdayLabels } from '../i18n/format.ts'
 
 export type ScheduleState = 'active' | 'paused' | 'ended'
-export type ScheduleKind = 'after' | 'at' | 'every' | 'daily' | 'weekly' | 'cron' | 'rrule'
+export type ScheduleKind = 'after' | 'at' | 'every' | 'daily' | 'weekly' | 'cron' | 'rrule' | 'news'
 export type ScheduleTarget = { kind: 'session' | 'new' | 'new_once'; sessionId?: string; create?: { cwd?: string; agentPreset?: string } }
 export type ScheduleReceipt = { scheduledAt: string; deliveredAt: string; messageId: string; targetSessionId?: string; prompt?: string }
+export type TaskResult = { at: string; outcome: 'completed' | 'failed'; text?: string; error?: string }
+/** A scheduled task. Its note on the Host is the truth. */
 export type Schedule = {
   record: { id: string; title: string; prompt: string; kind: ScheduleKind; scheduledAt: string; time?: string; timeZone?: string; weekdays?: number[]; expression?: string; afterSeconds?: number; everySeconds?: number; rrule?: string }
   status: ScheduleState
   target?: ScheduleTarget
   sessionId?: string
-  /** Slug of its topic, and the note of the duty it follows. */
+  /** Slug of its topic, and the path of its note. */
   topic?: string
-  duty?: string
+  note?: string
+  /** One that waits for news has no times and no next run. */
+  when?: 'schedule' | 'news'
+  /** What cannot be undone waits for the owner's button. */
+  askFirst?: boolean
+  /** Why it cannot run. */
+  problem?: string
+  /** Its topic is in the archive. */
+  resting?: boolean
+  lastResult?: TaskResult
   updatedAt?: string
   lastDelivery?: ScheduleReceipt
   executionActive?: boolean
@@ -25,8 +36,8 @@ export type ScheduleTiming =
   | { kind: 'weekly'; weekly: { time: string; time_zone: string; weekdays: number[] } }
   | { kind: 'cron'; cron: { expression: string; time_zone: string } }
   | { kind: 'rrule'; rrule: string }
-export type SchedulePatch = { title?: string; prompt?: string; timing?: ScheduleTiming; target?: ScheduleTarget; active?: boolean }
-export type ScheduleCreate = Required<Omit<SchedulePatch, 'active'>>
+export type SchedulePatch = { title?: string; prompt?: string; timing?: ScheduleTiming; target?: ScheduleTarget; active?: boolean; when?: 'schedule' | 'news'; askFirst?: boolean }
+export type ScheduleCreate = Omit<SchedulePatch, 'active'> & { title: string; prompt: string; target: ScheduleTarget }
 /** What to say when changing a schedule fails, from the server's error code. */
 export function scheduleProblem(code?: string) {
   switch (code) {
@@ -46,8 +57,16 @@ export function scheduleTime(value: string | undefined, language: string, timeZo
   return date && Number.isFinite(date.getTime()) && date.getFullYear() > 1
     ? date.toLocaleString(language, { timeZone, month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'
 }
+/** Orders tasks by their next run. Those without one come last. */
+export const byNextRun = (a: Schedule, b: Schedule) => Number(!a.record.scheduledAt) - Number(!b.record.scheduledAt) || a.record.scheduledAt.localeCompare(b.record.scheduledAt)
+/** Its next run, or how it stands if it has none. */
+export function scheduleNext(task: Schedule, language: string, t: (value: string) => string) {
+  if (task.status === 'active' && task.record.scheduledAt) return t('Next run') + ' ' + scheduleTime(task.record.scheduledAt, language, task.record.timeZone)
+  return t({ active: 'Active', paused: 'Paused', ended: 'Completed' }[task.status])
+}
 export function scheduleRule(task: Schedule, language: string, t: (value: string) => string) {
   const rule = task.record
+  if (rule.kind === 'news') return t('When something new comes in')
   if (rule.kind === 'after' || rule.kind === 'at') return t('One time')
   if (rule.kind === 'every') {
     const seconds = rule.everySeconds ?? 0

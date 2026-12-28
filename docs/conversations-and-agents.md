@@ -16,8 +16,9 @@ answering one question:
 | Place | What is this about? | The main chat, a topic, a chat inside a topic, a side chat, or an app's chat. None of them disappears by itself |
 | Task | What is being done? | One job, led by a CLI agent that can start helpers. A small animated bot stands for each while it runs |
 
-A topic can also have **duties**: work Kami does there without being asked each
-time. That is what "a marketing team" or "someone in charge of support" becomes.
+There are two names for work. An **active task** is what an agent does now. A **scheduled
+task** is work Kami does without being asked each time, at set times or when something new comes
+in. It belongs to the main chat or a topic. That is what "a marketing team" or "someone in charge of support" becomes.
 
 ## Places
 
@@ -122,13 +123,12 @@ marketing handled. Three different needs hide in that:
 | Need | Example | In Kami |
 | --- | --- | --- |
 | Somewhere to think about it | "What should we post for the launch?" | The Marketing topic |
-| Someone responsible for it | Draft three posts every Monday, watch two competitors, warn me if sign-ups drop | Duties on the Marketing topic |
+| Someone responsible for it | Draft three posts every Monday, watch two competitors, warn me if sign-ups drop | Scheduled tasks on the Marketing topic |
 | Someone other people talk to | Customers asking about an order | Kami on a channel, with its own instructions and access |
 
-**Duties.** A duty says when to act, what to do, and what needs the owner's approval
-first. It is set by telling Kami, and listed in the topic's header with its last
-result and a pause switch. Schedules, mail wake-ups and skills already do the work;
-a duty is the one place where they are seen together.
+**Scheduled tasks.** One says when to act, what to do, and what needs the owner's approval
+first. It is set by telling Kami, and listed under Plans and in the topic's header with its
+last result and a pause switch. Each is one Markdown note in the memory folder.
 
 **No other face.** In every topic you talk to Kami, with the name and look the owner gave it.
 
@@ -164,7 +164,7 @@ belong to the Support topic, where Kami brings questions that need the owner.
 - Named employees clearly sell. No evidence was found that they work better than one
   assistant with the same knowledge.
 
-If owners turn out to want named employees, a topic with duties is already most of one. Separate access could be added to a topic later without
+If owners turn out to want named employees, a topic with scheduled tasks is already most of one. Separate access could be added to a topic later without
 changing the model.
 
 ## Agents doing the work
@@ -253,7 +253,7 @@ changes the earlier choice that only Kami's native runtime talks with the owner.
   a new choice. Kami warns ahead of time when a quota runs low.
 - **Questions do not hold a turn.** A CLI asks through Kami's question tool. The card shows on every
   device, the turn ends, and the answer comes back as a message, even after a restart or a switch.
-- **Channels, duties and the background Agent** keep the native coordinator. When no native model
+- **Channels, scheduled tasks and the background Agent** keep the native coordinator. When no native model
   is set up, a one-off CLI session does their turn under the same grants.
 
 What is known of providers: the CLIs carry images, files, Kami's tools and their own resume. None
@@ -269,7 +269,7 @@ They are removed. What was useful in them has a better home:
 
 | In Teams | Now |
 | --- | --- |
-| The room and its instructions | A topic with duties |
+| The room and its instructions | A topic with scheduled tasks |
 | Bot roles and built-in teams | Skills, and topic starters such as "Marketing" and "Competitor watch" |
 | The coordinator | One orchestrator per task, a real CLI |
 | Bots writing to each other | Agent messages, only when the work needs them |
@@ -303,7 +303,7 @@ approve it.
   and asks once more before its first change. "Make changes without asking" stays
   as a choice per connection that only the owner can make.
 - **Where it appears:** in the chat that started the work, whoever does it: Kami, a CLI
-  worker, a duty or an app's job. In the owner's Telegram, Slack or Discord, a line
+  worker, a scheduled task or an app's job. In the owner's Telegram, Slack or Discord, a line
   says that something is waiting in Kami.
 - **The chat gets a mark, and a bell lists everything waiting for the owner**, from
   every chat: approvals, questions, and sign-ins that need them. An item opens its chat
@@ -399,7 +399,7 @@ plan already has.
 | Decisions | "Helper Bots are outside this plan" becomes "Bots are tasks; see this document" |
 | Memory folder | No folder per app; its rules are in its source. An app's topic decides which notes its chat starts with |
 | Recall | `Turn` also carries the app, so its chat gets the topic's rules |
-| Tasks 8, 9 | `topic` on chats and channels as well as goals and schedules; the Apps plan adds it to apps. Duties and topic starters. `@` brings in a topic |
+| Tasks 8, 9 | `topic` on chats and channels as well as goals and schedules; the Apps plan adds it to apps. Scheduled tasks and topic starters. `@` brings in a topic |
 | Tasks 13, 15 | Sidebar is the main chat, Topics with their chats, Side chats. "New chat", "Move to a topic" and "Make this a topic". No chat leaves the list by itself |
 | Tasks 4, 22 | No migration: the owner has never used Kami |
 | Task 21 | There are no real Kami chats to test on. Gmail still works; chats need another source |
@@ -423,7 +423,7 @@ order, and names who builds each shared part. All four are released together.
 - Kami takes other shapes only in the main chat. Elsewhere it looks as the owner designed and named it (25 December).
 - Messages show a bot's picture only in chats with several bots: a still picture, with its name at the top (25 December).
 - The introduction keeps "I bring a whole team" for now. How much people care about the team will show in use (25 December).
-- Topics with duties replace Teams entirely. No tokens spent on bots chatting in rooms.
+- Topics with scheduled tasks replace Teams entirely. No tokens spent on bots chatting in rooms.
 - Work is done by CLIs, led by an orchestrator that is also a CLI. One per task, not per topic, is the working choice.
 - Agents can message each other and see each other's work.
 - Agents have bounded access to files.

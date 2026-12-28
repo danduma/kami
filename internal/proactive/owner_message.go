@@ -21,7 +21,7 @@ type OwnerMessage struct {
 	ID        string  `json:"id"` // the same in the topic and in the main chat
 	Text      string  `json:"text"`
 	Topic     string  `json:"topic,omitempty"`
-	Duty      string  `json:"duty,omitempty"` // the path of the duty whose result this is
+	Note      string  `json:"duty,omitempty"` // the path of the scheduled task whose result this is
 	Important bool    `json:"important"`
 	Chance    float64 `json:"chance"` // that the owner would want to know
 	Reason    string  `json:"reason"`

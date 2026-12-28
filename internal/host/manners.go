@@ -10,8 +10,8 @@ import (
 	"kami/harness/agent"
 	"kami/harness/clock"
 	"kami/harness/failure"
-	"kami/harness/schedule"
 	sessionformat "kami/harness/session"
+	"kami/harness/tools"
 	"kami/internal/connectors"
 )
 
@@ -22,24 +22,24 @@ const (
 	firstWeek = 7 * 24 * time.Hour
 )
 
-// serveMainDuties lets the main chat have duties, such as a morning message. Call it
+// serveMainTasks lets the main chat have scheduled tasks, such as a morning message. Call it
 // before the schedules start.
-func (b *backgroundService) serveMainDuties() {
-	b.duties.Main = func() string {
+func (b *backgroundService) serveMainTasks() {
+	b.planned.Main = func() string {
 		if settings := b.settings.Load(); settings != nil {
 			return settings.MainSessionID
 		}
 		return ""
 	}
-	b.duties.Rests = b.rests
-	b.duties.Refresh = func(ctx context.Context) {
+	b.planned.Rests = b.rests
+	b.planned.Refresh = func(ctx context.Context) {
 		if b.copies == nil {
 			return
 		}
 		ctx, cancel := context.WithTimeout(ctx, refreshTimeout)
 		defer cancel()
 		if err := b.copies.Refresh(ctx); err != nil {
-			slog.Warn("look for changes before a duty of the main chat", "error", err)
+			slog.Warn("look for changes before a scheduled task of the main chat", "error", err)
 		}
 	}
 }
@@ -86,8 +86,7 @@ func exchangeEnd(events []sessionformat.Event) time.Time {
 // tips are what a new owner may not have found yet, by what shows that they have.
 var tips = []struct{ feature, text string }{
 	{"topics", "Topics such as Travel or Work: each is a lasting chat with its own notes, and @ brings one into any chat."},
-	{"duties", "Work that you do without being asked each time, such as a short message every morning or evening."},
-	{"reminders", "Reminders and tasks at set times, by just saying so in a chat."},
+	{"tasks", "Scheduled tasks: reminders, and work that you do without being asked each time, such as a short message every morning, by just saying so in a chat."},
 	{"goals", "The Goals page, where you keep the progress of what they want to reach."},
 	{"connections", "Connecting mail or a calendar, which you can then read for them."},
 	{"apps", "Small apps that you make for them on request, such as a budget or a packing list."},
@@ -126,21 +125,12 @@ func (b *backgroundService) usedFeatures(ctx context.Context) (map[string]bool, 
 	if b.pages != nil && len(b.pages.Snapshot().Goals) > 0 {
 		used["goals"] = true
 	}
-	if b.duties != nil {
-		rows, err := b.duties.All(true)
+	if b.planned != nil {
+		all, err := b.planned.List(true)
 		if err != nil {
 			return nil, err
 		}
-		for _, row := range rows {
-			used["duties"] = used["duties"] || len(row.Duties) > 0
-		}
-	}
-	if b.native.Schedule != nil {
-		made, err := ownerMadeReminder(b.native.Schedule)
-		if err != nil {
-			return nil, err
-		}
-		used["reminders"] = made
+		used["tasks"] = len(all) > 0
 	}
 	if accounts, ok := b.copies.(interface {
 		List() ([]connectors.Connection, error)
@@ -179,31 +169,6 @@ func (b *backgroundService) usedFeatures(ctx context.Context) (map[string]bool, 
 	}
 }
 
-// ownerMadeReminder reports whether the owner made a schedule on the Tasks page. Those that
-// were asked for in a chat are found there, since Kami also makes some unasked.
-func ownerMadeReminder(schedules *schedule.Service) (bool, error) {
-	entries, err := schedules.Catalog()
-	if err != nil {
-		return false, err
-	}
-	for _, entry := range entries {
-		if entry.Duty != "" {
-			continue
-		}
-		if len(entry.InvolvedSessionIDs) == 0 {
-			return true, nil // A chat that makes one is always involved.
-		}
-		task, found, err := schedules.LookupFor(entry.InvolvedSessionIDs[0], entry.Record.ID)
-		if err != nil {
-			return false, err
-		}
-		if found && task.SessionID == "" { // the chat that made it
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
 // featuresIn adds what one chat shows. Only turns in which the owner wrote count, since
 // Kami also works there by itself.
 func featuresIn(events []sessionformat.Event, inTopic bool, used map[string]bool) {
@@ -232,10 +197,9 @@ func featuresIn(events []sessionformat.Event, inTopic bool, used map[string]bool
 				continue
 			}
 			switch {
-			case call.Name == "schedule_create":
-				used["reminders"] = true
-			case call.Name == "topics" && strings.Contains(call.Arguments, "set_duty"):
-				used["duties"] = true
+			case call.Name == tools.ScheduledTasksName && !strings.Contains(call.Arguments, `"list"`),
+				call.Name == "schedule_create", call.Name == "topics" && strings.Contains(call.Arguments, "set_duty"): // before 2027
+				used["tasks"] = true
 			case call.Name == "goals" && !strings.Contains(call.Arguments, `"list"`):
 				used["goals"] = true
 			case call.Name == "app" && !strings.Contains(call.Arguments, `"list"`):

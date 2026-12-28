@@ -66,7 +66,7 @@ func (s *chatShells) open(chat string, desk taskDesk, selection func(context.Con
 	shell.desk, shell.selection = &desk, selection
 }
 
-// leaves keeps what the duties behind a turn ask for when it starts a background command.
+// leaves keeps what the scheduled tasks behind a turn ask for when it starts a background command.
 // That command can go on after the turn, and nothing in its call says where it is from.
 func (s *chatShells) leaves(chat string, approval tasks.Approval) {
 	s.mu.Lock()
@@ -98,7 +98,7 @@ func (s *chatShells) caller(token string) (agentCaller, bool) {
 			continue
 		}
 		desk, asks, jobs := *shell.desk, shell.desk.approval, shell.jobs
-		jobs.Duties = slices.Clone(jobs.Duties)
+		jobs.Notes = slices.Clone(jobs.Notes)
 		desk.approval = func(ctx context.Context) tasks.Approval {
 			approval := jobs
 			if asks != nil {

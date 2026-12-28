@@ -15,7 +15,7 @@ The line under the name says what is going on: how many things Kami is working o
 
 - work that an [agent](agents.md) finished, or could not finish
 - requests that you [allowed or refused](approvals.md)
-- answers from [scheduled tasks](plans.md) and duties
+- answers from [scheduled tasks](plans.md)
 - changes that Kami made in an account without asking, such as labels. Several in a row are one line
 - websites where it filled something in, by name only. What it typed is never kept
 

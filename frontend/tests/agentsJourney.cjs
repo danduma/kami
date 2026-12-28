@@ -333,7 +333,7 @@ async function run(browser, port, host, width, shots) {
     host.wait(); await bell.getByText('Nothing is waiting for you.').waitFor(); await page.keyboard.press('Escape'); await quiet()
 
     // An account that is in use is removed only after a second question.
-    await page.goto(`http://127.0.0.1:${port}/settings/agents`); await page.getByText('Plus · Ready · Tasks running: 2').waitFor()
+    await page.goto(`http://127.0.0.1:${port}/settings/agents`); await page.getByText('Plus · Ready · Active tasks: 2').waitFor()
     await button('Details of Codex').click(); await button('Remove').click(); await button('Remove').click()
     await page.getByText('Tasks are working on this account. Removing it stops them.').waitFor()
     await button('Stop them and remove').waitFor(); await button('Cancel').click()

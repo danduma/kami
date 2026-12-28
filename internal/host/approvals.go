@@ -375,7 +375,7 @@ func heldTools(hosts *channelHosts, accounts *connectors.Service, scope func() c
 
 // toolAtCall works out what holds for a tool when it is called. The first step of a turn
 // gets its tools before the message that started the turn is in the chat, and that message
-// says which duty the turn is for.
+// says which scheduled task the turn is for.
 type toolAtCall struct {
 	agent.Tool
 	now func() []agent.Tool

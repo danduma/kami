@@ -1,11 +1,11 @@
 ---
-title: Topics and duties
+title: Topics
 description: Keep parts of your life apart, and give Kami work to do there without being asked.
 ---
 
 A topic is a part of your life with a chat of its own: Travel, Work, a move, a client. Personal, Work, Travel and Development are there from the start.
 
-![The Travel topic with its goals, tasks, an app and a duty](images/topic.png)
+![The Travel topic with its goals, tasks, an app and a scheduled task](images/topic.png)
 
 A topic holds:
 
@@ -15,7 +15,7 @@ A topic holds:
 
 ## Make one
 
-Press **+** beside **Topics** and give it a name, or tell Kami. A side chat can become a topic, or move into one, from its **…** menu. Topics can't hold other topics. When you are done with one, archive it: its duties rest, and you can bring it back.
+Press **+** beside **Topics** and give it a name, or tell Kami. A side chat can become a topic, or move into one, from its **…** menu. Topics can't hold other topics. When you are done with one, archive it: its scheduled tasks rest, and you can bring it back.
 
 ## Put them in your order
 
@@ -27,17 +27,17 @@ The order is the same on all of your devices. A new chat still comes on top.
 
 You don't have to sort things yourself. If you mention a flight in Work, Kami keeps it under Travel.
 
-## Duties
+## Work without being asked
 
-A duty is work Kami does in a topic without being asked each time. You set one up by saying it:
+A topic can have [scheduled tasks](plans.md#scheduled-tasks): work Kami does there without being asked each time. You set one up by saying it:
 
 > Check the fares every Monday and tell me if they drop.
 
 > When a customer writes about a late order, draft an answer.
 
-The first runs at set times. The second runs when something new comes in. Under the topic's name you see each duty with its last result and a switch to pause it.
+The first runs at set times. The second runs when something new comes in. Under the topic's name you see each task with its last result and a switch to pause it.
 
-Two kinds of topics come with duties to choose from. Say "I want a marketing topic" for posts, weekly results and mentions, or "watch our competitors".
+Two kinds of topics come with tasks to choose from. Say "I want a marketing topic" for posts, weekly results and mentions, or "watch our competitors".
 
 ## News from a topic
 

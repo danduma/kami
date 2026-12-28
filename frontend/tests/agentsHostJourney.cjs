@@ -144,7 +144,7 @@ async function run(browser, host, width, shots) {
     assert.deepEqual(await host.act('changes'), ['DELETE /api/v1/tasks/7'])
 
     // An account that is in use is removed only after a second question.
-    await page.goto(host.address + '/settings/agents'); await page.getByText('plus · Ready · Tasks running: 2').waitFor()
+    await page.goto(host.address + '/settings/agents'); await page.getByText('plus · Ready · Active tasks: 2').waitFor()
     await button('Details of Codex').click(); await button('Remove').click(); await button('Remove').click()
     await button('Stop them and remove').waitFor(); await button('Cancel').click()
 

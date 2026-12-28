@@ -1,5 +1,5 @@
 import type { AppRow, AppType } from '../apps/bridge.ts'
-import type { Topic } from '../tasks/duties.ts'
+import type { Topic } from '../topics/topic.ts'
 
 export type Mention = { kind: 'app' | 'topic'; id: string; name: string; type?: AppType }
 

@@ -133,8 +133,8 @@ func TestAMergedNoteKeepsEveryFactAndBothSources(t *testing.T) {
 
 	// What is no duplicate file, or is needed elsewhere, stays.
 	save(t, f, Note{Path: "topics/travel/topic.md", Title: "Travel", Body: "Trips."})
-	save(t, f, Note{Path: "topics/travel/duties/fares.md", Title: "Fares", Body: "Watch fares."})
-	for _, name := range []string{CorePath, "topics/travel/topic.md", "topics/travel/duties/fares.md", "people/anna.md"} {
+	save(t, f, Note{Path: "topics/travel/scheduled/fares.md", Title: "Fares", Body: "Watch fares."})
+	for _, name := range []string{CorePath, "topics/travel/topic.md", "topics/travel/scheduled/fares.md", "people/anna.md"} {
 		if err := f.Merge(t.Context(), upkeep, name, "people/anna.md"); err == nil {
 			t.Errorf("%s was merged away", name)
 		}

@@ -97,7 +97,7 @@ func (c *hostConversations) turnModel(chat string, native func() (agent.TurnMode
 }
 
 // backgroundTurnModel is for work without the owner, such as the background Agent and
-// duties: their native coordinator stays, and only when it cannot work does a one-off
+// scheduled tasks: their native coordinator stays, and only when it cannot work does a one-off
 // CLI session do the turn, under the same grants.
 func (c *hostConversations) backgroundTurnModel(chat string, native func() (agent.TurnModel, error)) (agent.TurnModel, error) {
 	model, err := native()

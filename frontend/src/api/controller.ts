@@ -1,7 +1,7 @@
 import { timeZone, timeZoneHeader } from './timeZone.ts'
 import { documentContent } from '../documents/documents.ts'
 import type { Schedule, SchedulePatch } from '../tasks/schedules.ts'
-import { dutyURL, topicsPath, type Duty, type Topic } from '../tasks/duties.ts'
+import { topicsPath, type Topic } from '../topics/topic.ts'
 import { platform } from '../platform.ts'
 import type { ReasoningEffort } from '../settings/effort'
 import type { ModelProtocol } from "../settings/modelProtocol"
@@ -126,12 +126,6 @@ export function runSchedule(userId: string, id: string) {
 
 export function getTopics(userId: string, signal?: AbortSignal) {
   return request<{ topics: Topic[] }>(topicsPath, { signal }, userId)
-}
-export function pauseDuty(userId: string, duty: Duty, paused: boolean) {
-  return request<Duty>(dutyURL(duty), write('PATCH', { paused }), userId)
-}
-export function removeDuty(userId: string, duty: Duty) {
-  return request<void>(dutyURL(duty), { method: 'DELETE' }, userId)
 }
 
 export function getProactiveSettings(userId: string, signal?: AbortSignal) {

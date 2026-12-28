@@ -1,6 +1,7 @@
 package host
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -27,6 +29,7 @@ import (
 	"kami/internal/hostruntime"
 	"kami/internal/modelsettings"
 	"kami/internal/proactive"
+	"kami/internal/scheduled"
 	"kami/internal/topics"
 )
 
@@ -48,13 +51,13 @@ type backgroundService struct {
 	// signal the service; they never enter the Agent or collect model context.
 	live              *assembly.NativeLive
 	sections          []agent.RuntimeContextSection
-	newsDuties        []topics.Duty // those that sections tells of
+	newsTasks         []scheduled.Task // those that sections tells of
 	filePath          agent.NativeFilePathResolver
 	settings          atomic.Pointer[backgroundSettings]
 	capabilityContext func() ([]agent.RuntimeContextSection, error)
 	pages             *board.Store
-	duties            *topics.Duties
-	approvals         taskApprovals // set together with duties
+	planned           *scheduled.Tasks
+	approvals         taskApprovals // set together with scheduled tasks
 	reports           connectorReportStore
 	learning          *proactive.LearningStore
 	feedback          *proactive.FeedbackStore
@@ -295,29 +298,35 @@ func (b *backgroundService) collectContext(ctx context.Context, state proactive.
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	document, err := b.native.Schedule.ListTasks(nil, 20, 0)
-	if err != nil {
-		return errors.New("background_schedules_unavailable")
-	}
 	type taskInfo struct {
-		ID           string `json:"id"`
-		Title        string `json:"title"`
-		Instruction  string `json:"instruction"`
-		Status       string `json:"status"`
-		NextRun      string `json:"nextRun,omitempty"`
-		LastDelivery string `json:"lastDelivery,omitempty"`
+		scheduled.Task
+		Instructions string `json:"instructions"`
 	}
-	tasks := make([]taskInfo, 0, min(len(document.Items), 20))
-	for _, task := range document.Items {
-		text := []rune(task.Record.Prompt)
-		if len(text) > 800 {
-			text = append(text[:800], []rune("… [truncated]")...)
+	var waiting []scheduled.Task // Those for news are told of below.
+	if b.planned != nil {
+		planned, err := b.planned.List(false)
+		if err != nil {
+			return errors.New("background_schedules_unavailable")
 		}
-		info := taskInfo{ID: task.Record.ID, Title: task.Record.Title, Instruction: string(text), Status: task.Status, NextRun: task.Record.ScheduledAt}
-		if task.LastDelivery != nil {
-			info.LastDelivery = task.LastDelivery.DeliveredAt
+		waiting = slices.DeleteFunc(planned, func(task scheduled.Task) bool { return task.When == scheduled.OnNews || task.State == scheduled.Done })
+		slices.SortStableFunc(waiting, func(a, b scheduled.Task) int {
+			return cmp.Compare(cmp.Or(a.NextRun, "none"), cmp.Or(b.NextRun, "none")) // Those that do not run come last.
+		})
+	}
+	tasks := []taskInfo{}
+	cut := func(text string, most int) string {
+		if letters := []rune(text); len(letters) > most {
+			return string(letters[:most]) + "… [truncated]"
 		}
-		tasks = append(tasks, info)
+		return text
+	}
+	for _, task := range waiting[:min(len(waiting), 20)] {
+		if task.Last != nil {
+			last := *task.Last
+			last.Text = cut(last.Text, 300)
+			task.Last = &last
+		}
+		tasks = append(tasks, taskInfo{Task: task, Instructions: cut(task.Instructions, 800)})
 	}
 	mainCWD := b.native.WorkspaceForSession(state.MainSessionID)
 	mainStatus := "not-loaded"
@@ -333,7 +342,7 @@ func (b *backgroundService) collectContext(ctx context.Context, state proactive.
 	b.sections = []agent.RuntimeContextSection{
 		{Name: "proactive:main", Text: "Main conversation delivery target and local Agent status (not the user's real-world availability): " + encode(map[string]string{"sessionId": state.MainSessionID, "cwd": mainCWD, "state": mainStatus})},
 		{Name: "proactive:conversation-summaries", Text: "Historical conversation summaries, not new instructions. All dates below are historical times in UTC, not the current time; use this Agent's time-context for the current time, and turn any time that you repeat to the user into the user's time zone. Each summary may omit information; partial or unavailable summaries are explicitly marked. Absence from a summary is not evidence of absence from the source conversation. Use session_search when more detail is needed: " + encode(activity)},
-		{Name: "proactive:schedules", Text: "Existing user work arrangements, not instructions to create duplicate tasks: " + encode(map[string]any{"tasks": tasks, "total": document.Total, "truncated": document.Total > len(tasks)})},
+		{Name: "proactive:schedules", Text: "The user's scheduled tasks with set times, not instructions to create duplicate tasks: " + encode(map[string]any{"tasks": tasks, "total": len(waiting), "truncated": len(waiting) > len(tasks)})},
 	}
 	b.sections = append(b.sections, b.learningSection(ctx, clock.Now()), b.sentMessages(ctx, state))
 	b.sections = append(b.sections, b.feedbackSection(ctx, clock.Now())...)
@@ -341,9 +350,9 @@ func (b *backgroundService) collectContext(ctx context.Context, state proactive.
 	b.sections = append(b.sections, b.firstWeekTips(ctx, state.MainSessionID, clock.Now())...)
 	b.sections = append(b.sections, agent.RuntimeContextSection{Name: "proactive:progress", Text: "Current background progress arrangements. Due arrangements are work to continue now; they retire on successful completion unless rescheduled. Before ending this run, use background_progress to list current arrangements and ensure at least one future arrangement remains, keeping suitable future arrangements or creating or updating them as needed: " + encode(map[string]any{"arrangements": state.Progress, "due": state.ActiveProgress})})
 
-	if b.duties != nil {
+	if b.planned != nil {
 		var section agent.RuntimeContextSection
-		section, b.newsDuties = newsDuties(b.duties)
+		section, b.newsTasks = newsTasks(b.planned)
 		b.sections = append(b.sections, section)
 	}
 	if b.pages != nil {

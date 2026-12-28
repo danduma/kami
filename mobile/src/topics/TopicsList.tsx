@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native'
 import { ChevronDown, ChevronRight, Hash, Plus } from 'lucide-react-native'
-import type { Topic } from '../../../frontend/src/tasks/duties'
+import type { Topic } from '../../../frontend/src/topics/topic'
 import { useTopics } from '../../../frontend/src/topics/useTopics'
 import type { SessionRow } from '../api'
 import { useLocale } from '../locale'

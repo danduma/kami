@@ -7,52 +7,44 @@ import (
 	"slices"
 	"sync/atomic"
 
-	"kami/harness/memory"
 	sessionformat "kami/harness/session"
 	"kami/internal/approvals"
 	"kami/internal/cliagents/tasks"
 	"kami/internal/connectors"
 	"kami/internal/hostruntime"
-	"kami/internal/topics"
+	"kami/internal/scheduled"
 )
 
-// backgroundDuty names the background Agent's own work, which is no duty of the owner's.
-const backgroundDuty = "background"
+// backgroundNote names the background Agent's own work, which is no scheduled task of the owner's.
+const backgroundNote = "background"
 
-// taskApprovals works out what the duties behind a piece of work ask for, so that a duty
+// taskApprovals works out what the scheduled tasks behind a piece of work ask for, so that a scheduled task
 // that wants the owner asked first also gets that from the agents it gives work to.
 type taskApprovals struct {
-	duties *topics.Duties
-	folder *memory.Folder
-	tasks  *atomic.Pointer[tasks.Service] // empty while there are no CLI agents
+	planned *scheduled.Tasks
+	tasks   *atomic.Pointer[tasks.Service] // empty while there are no CLI agents
 	// requests finds what the owner was asked, by the id that its outcome has as a message.
 	requests func(id string) (approvals.Request, error)
 }
 
-// hold puts work for duties under what they ask for, and names the first duty that asks.
+// hold puts work for scheduled tasks under what they ask for, and names the first scheduled task that asks.
 // The others are kept too: the owner can change that one before the outcome.
 func (a taskApprovals) hold(scope *connectors.Scope, of tasks.Approval) {
-	if len(of.Duties) == 0 {
+	if len(of.Notes) == 0 {
 		return
 	}
-	scope.Origin.Duties = of.Duties
-	scope.Origin.Duty, scope.Origin.AskFirst, scope.AskFirst = of.Duties[0], of.AskFirst, of.AskFirst
+	scope.Origin.Notes, scope.Origin.TaskIDs = of.Notes, a.planned.IDs(of.Notes)
+	scope.Origin.Note, scope.Origin.AskFirst, scope.AskFirst = of.Notes[0], of.AskFirst, of.AskFirst
 	if !of.AskFirst {
 		return
 	}
-	i := slices.IndexFunc(of.Duties, func(path string) bool { return a.duties.AskFirst([]string{path}) })
+	i := slices.IndexFunc(of.Notes, func(path string) bool { return a.planned.AskFirst([]string{path}) })
 	if i < 0 {
-		i = slices.IndexFunc(of.Duties, a.gone)
+		i = slices.IndexFunc(of.Notes, a.planned.Gone)
 	}
 	if i > 0 {
-		scope.Origin.Duty = of.Duties[i]
+		scope.Origin.Note = of.Notes[i]
 	}
-}
-
-// gone tells whether the note of a duty cannot be read any more.
-func (a taskApprovals) gone(path string) bool {
-	_, err := a.folder.Read(path)
-	return err != nil
 }
 
 // ofTask is what holds for a task now.
@@ -69,27 +61,27 @@ func (a taskApprovals) ofTask(id string) tasks.Approval {
 func (a taskApprovals) ofRequest(id string) tasks.Approval {
 	request, err := a.requests(id)
 	if err != nil && !errors.Is(err, approvals.ErrNotFound) {
-		slog.Error("look for the duty behind an outcome", "request", id, "error", err)
+		slog.Error("look for the scheduled task behind an outcome", "request", id, "error", err)
 	}
-	paths := request.Duties
-	if len(paths) == 0 && request.Duty != "" && request.Duty != backgroundDuty {
-		paths = []string{request.Duty} // Saved before requests kept all of them.
+	paths := request.Notes
+	if len(paths) == 0 && request.Note != "" && request.Note != backgroundNote {
+		paths = []string{request.Note} // Saved before requests kept all of them.
 	}
-	return a.now(tasks.Approval{Duties: paths, AskFirst: request.AskFirst})
+	return a.now(tasks.Approval{Notes: paths, AskFirst: request.AskFirst})
 }
 
-// now brings what was saved up to date. The owner can change a duty while its work goes on.
-// If the duty's note is gone, what it asked for when it gave the work still counts.
+// now brings what was saved up to date. The owner can change a scheduled task while its work goes on.
+// If the scheduled task's note is gone, what it asked for when it gave the work still counts.
 func (a taskApprovals) now(approval tasks.Approval) tasks.Approval {
-	if len(approval.Duties) > 0 {
-		approval.AskFirst = a.duties.AskFirst(approval.Duties) || approval.AskFirst && slices.ContainsFunc(approval.Duties, a.gone)
+	if len(approval.Notes) > 0 {
+		approval.AskFirst = a.planned.AskFirst(approval.Notes) || approval.AskFirst && slices.ContainsFunc(approval.Notes, a.planned.Gone)
 	}
 	return approval
 }
 
 // carried is what a message takes along of this, or nil if there is nothing.
 func carried(approval tasks.Approval) json.RawMessage {
-	if len(approval.Duties) == 0 {
+	if len(approval.Notes) == 0 {
 		return nil
 	}
 	data, _ := json.Marshal(approval) // Strings and a bool.
@@ -101,13 +93,13 @@ func (a taskApprovals) follow(runtime *hostruntime.NativeRuntime) {
 	runtime.JobApproval = func() json.RawMessage { return carried(a.ofTurn(runtime.OpenTurnEvents())) }
 }
 
-// ofTurn is for a turn of a chat: from the duties it was started for, from what its messages
+// ofTurn is for a turn of a chat: from the scheduled tasks it was started for, from what its messages
 // take along, from the tasks whose news it answers, and from the requests whose outcome it
 // hears.
 func (a taskApprovals) ofTurn(events []sessionformat.Event) tasks.Approval {
 	var approval tasks.Approval
-	approval.Add(tasks.Approval{Duties: remindedDuties(a.duties, events)})
-	approval.AskFirst = a.duties.AskFirst(approval.Duties)
+	approval.Add(tasks.Approval{Notes: remindedTasks(a.planned, events)})
+	approval.AskFirst = a.planned.AskFirst(approval.Notes)
 	for _, event := range events {
 		var message struct {
 			ID     string `json:"id"`

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, Text } from 'react-native'
 import { Archive, FolderInput, Hash, LogOut, Pencil } from 'lucide-react-native'
-import type { Topic } from '../../../frontend/src/tasks/duties'
+import type { Topic } from '../../../frontend/src/topics/topic'
 import type { SessionRow } from '../api'
 import { MenuRow } from '../apps/AppHistory'
 import { useLocale } from '../locale'

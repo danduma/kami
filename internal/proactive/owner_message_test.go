@@ -228,7 +228,7 @@ func TestTheToolsThatWriteToTheOwnerCheckTheirArguments(t *testing.T) {
 			t.Errorf("accepted %s", raw)
 		}
 	}
-	for _, raw := range []string{`{"text":"x","answers":[{"text":"It was me"},{"text":"Never again","stop":true}],"important":true,"chance":0.5,"reason":"y"}`, `{"text":"x","answers":[],"duty":"d","important":true,"chance":0.5,"reason":"y"}`} {
+	for _, raw := range []string{`{"text":"x","answers":[{"text":"It was me"},{"text":"Never again","stop":true}],"important":true,"chance":0.5,"reason":"y"}`, `{"text":"x","answers":[],"task":"d","important":true,"chance":0.5,"reason":"y"}`} {
 		if err := tools[1].Validate(json.RawMessage(raw)); err != nil {
 			t.Errorf("refused %s: %v", raw, err)
 		}

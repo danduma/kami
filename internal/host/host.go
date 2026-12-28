@@ -61,6 +61,7 @@ import (
 	"kami/internal/plugins"
 	"kami/internal/proactive"
 	"kami/internal/responsesocket"
+	"kami/internal/scheduled"
 	"kami/internal/sessionmeta"
 	"kami/internal/speech"
 	"kami/internal/topics"
@@ -351,12 +352,12 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	native.MCPChanges = mcpManager.Changes
 	scheduleStore := schedule.FileStore{Path: filepath.Join(dshHome, "storages", "schedule.json")}
 	did.schedules = scheduleStore.Load
-	var duties *topics.Duties
+	var planned *scheduled.Tasks
 	native.Schedule, err = schedule.NewHostService(scheduleStore, native.PrepareSchedule, func(ctx context.Context, sid, text string) (string, error) {
 		id, err := native.DeliverSchedule(ctx, sid, text)
 		if err == nil {
-			for _, path := range duties.Reminded(text) {
-				slog.Info("duty.started", "duty", path, "session", sid)
+			for _, path := range planned.Reminded(text) {
+				slog.Info("task.started", "note", path, "session", sid)
 			}
 		}
 		return id, err
@@ -552,8 +553,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		slog.Error("remember the first notes", "error", err)
 		failure.Report(runCtx, err, "remembering the first notes")
 	}
-	duties, err = topics.NewDuties(topicService, native.Schedule, filepath.Join(dshHome, "storages", "duties.json"),
-		func(topic topics.Topic) { native.PublishHostEvent("topics.changed", topic) })
+	planned, err = scheduled.New(accountMemory, topicService, native.Schedule, filepath.Join(dshHome, "storages"))
 	if err != nil {
 		return err
 	}
@@ -605,7 +605,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 			return nil
 		}}
 	forget.register()
-	taskApproval := taskApprovals{duties: duties, folder: accountMemory, requests: desk.Get, tasks: new(atomic.Pointer[tasks.Service])}
+	taskApproval := taskApprovals{planned: planned, requests: desk.Get, tasks: new(atomic.Pointer[tasks.Service])}
 	assembleRuntime := func(sid, workspace, preset string, unattended bool) (*hostruntime.NativeRuntime, error) {
 		ownerRecord, err := sessionmeta.Read(root, sid)
 		if err != nil {
@@ -623,7 +623,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 			switch {
 			case personal && unattended:
 				scope.Origin = mainOrigin()
-				scope.Origin.Duty = backgroundDuty
+				scope.Origin.Note = backgroundNote
 				taskApproval.holdBackground(&scope, backgroundRef.Load().asks())
 			case personal:
 				scope.Origin.Chat = sid
@@ -717,7 +717,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				Provider: "unconfigured", ModelID: "unconfigured", SystemPrompt: prompt, PromptVariables: persona.variables, PromptIdentity: persona.begin,
 				Limits: agent.Limits{MaxSteps: 256, MaxToolCalls: 512, MaxModelCalls: 320, MaxParallelToolCalls: 4,
 					ContextWindowTokens: config.ModelContextWindow, ReservedOutputTokens: 16 * 1024, ContextHeadroomTokens: 8 * 1024},
-				Schedule: native.Schedule, FileAttachments: files, Memory: accountMemory, MemoryCalendar: connectorService.Calendar(connectors.Scope{All: personal}), SessionSearch: history, Forgotten: forgotten,
+				Schedule: native.Schedule, Tasks: planned, TasksReadOnly: unattended, FileAttachments: files, Memory: accountMemory, MemoryCalendar: connectorService.Calendar(connectors.Scope{All: personal}), SessionSearch: history, Forgotten: forgotten,
 				MemoryPlace: func(id string) string {
 					if native.IsMainSession(id) {
 						return "Main chat"
@@ -755,7 +755,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 					}
 				}
 				if personal {
-					recordDuties(duties, sid, events)
+					recordTasks(planned, sid, events)
 					did.scheduled(context.WithoutCancel(runCtx), sid, events)
 					desk.withdrawStopped(sid, events)
 					conversations.turnEnded(sid, events)
@@ -800,7 +800,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				// A CLI that runs this chat gets the same chat tools as the native runtime.
 				conversations.chatTools.Store(sid, func(ctx context.Context, selection agentpreset.Selection) []agent.Tool {
 					available := append(pages.Tools(), chatTasks.tools(selection)...)
-					return append(available, topicTools(topicService, duties, selection, native.PublishHostEvent)...)
+					return append(available, topicTools(topicService, true, selection, native.PublishHostEvent)...)
 				})
 				carry := runtime.JobApproval
 				runtime.JobApproval = func() json.RawMessage {
@@ -830,11 +830,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 					return nil, err
 				}
 				available = append(available, chatTasks.tools(binding.Definition().Tools)...)
-				own := duties
-				if unattended {
-					own = nil // Only the owner's word in a chat makes or changes a duty.
-				}
-				available = append(available, topicTools(topicService, own, binding.Definition().Tools, native.PublishHostEvent)...)
+				available = append(available, topicTools(topicService, !unattended, binding.Definition().Tools, native.PublishHostEvent)...)
 				return available, nil
 			}
 		}
@@ -851,10 +847,10 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	}
 	background.reports = connectorService
 	background.forgotten = forgotten
-	background.duties, background.approvals = duties, taskApproval
+	background.planned, background.approvals = planned, taskApproval
 	background.topics, background.copies = topicService, connectorService
 	background.memory = accountMemory
-	background.serveMainDuties()
+	background.serveMainTasks()
 	if sim.checks() {
 		background.checker = &answerChecker{ctx: runCtx, b: background,
 			accounts: func(workspace string) []agent.Tool {
@@ -1035,12 +1031,16 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	}
 	channelRef.Store(channelAgents)
 	defer func() { _ = channelService.Close(); channelAgents.Close() }()
+	if err := planned.CarryOver(runCtx, scheduleStore); err != nil {
+		slog.Error("carry the scheduled tasks over to notes", "error", err)
+		failure.Report(runCtx, err, "carrying the scheduled tasks over to notes")
+	}
 	if err = native.Schedule.Start(runCtx); err != nil {
 		return err
 	}
-	dutiesDone := make(chan struct{})
-	go func() { defer close(dutiesDone); duties.Run(runCtx) }()
-	defer func() { cancel(); <-dutiesDone }()
+	tasksDone := make(chan struct{})
+	go func() { defer close(tasksDone); planned.Run(runCtx) }()
+	defer func() { cancel(); <-tasksDone }()
 	reminder := firstReminder{background: background, connections: connectorService.List, channels: channelService.Overview}
 	reminderDone := make(chan struct{})
 	go func() {
@@ -1049,7 +1049,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	}()
 	defer func() { cancel(); <-reminderDone }()
 	toolSource := &cliToolSource{root: root, channels: channelService, connectors: connectorService,
-		apps: appStore, making: pluginMaking, memory: accountMemory, forget: forget.ask, history: history, schedule: native.Schedule, presets: presets,
+		apps: appStore, making: pluginMaking, memory: accountMemory, forget: forget.ask, history: history, scheduled: planned, presets: presets,
 		plugins: extensions.Tools, mcp: mcpManager, did: did, search: builder.WebSearcher, fetch: builder.WebFetcher,
 		background: background.owns, mainOrigin: mainOrigin, approvals: taskApproval, presented: presented,
 		chatTurn: func(chat string) uint64 {
@@ -1142,7 +1142,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		ExtraActivity:    withSpeech(speechService, cliAgents.Load().Activity(channelAgents.Activity)),
 		HostFilesRoot:    root,
 		Topics:           topicService,
-		Duties:           duties,
+		Scheduled:        planned,
 		ReadState:        reads,
 		AppOfChat:        func(id string) (string, bool) { app, ok := appChats.of(id); return app.ID, ok },
 		CanMoveTopicChat: func(ctx context.Context, id string) error { return movableTopicChat(ctx, root, native, id) },

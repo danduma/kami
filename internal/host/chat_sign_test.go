@@ -250,7 +250,7 @@ func TestASlowEmojiIsDroppedAndHoldsNothingUp(t *testing.T) {
 func TestAToolHasItsOwnEmojiWithoutAModel(t *testing.T) {
 	chat := newSignChat(t, &signModel{
 		sign: func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "no", http.StatusInternalServerError) },
-		chat: [][]any{backgroundCall("schedule_list", map[string]any{})},
+		chat: [][]any{backgroundCall("scheduled_tasks", map[string]any{"action": "list"})},
 	})
 	id := chat.say("What did I plan?")
 	sign := chat.sign()
@@ -268,7 +268,7 @@ func TestASeriousMessageKeepsPlainDotsWhileToolsRun(t *testing.T) {
 			time.Sleep(300 * time.Millisecond)
 			signAnswer("serious")(w, r)
 		},
-		chat: [][]any{backgroundCall("schedule_list", map[string]any{})},
+		chat: [][]any{backgroundCall("scheduled_tasks", map[string]any{"action": "list"})},
 	}
 	chat := newSignChat(t, model)
 	chat.finished(chat.say("My father died. What did I plan this week?"))
@@ -276,7 +276,7 @@ func TestASeriousMessageKeepsPlainDotsWhileToolsRun(t *testing.T) {
 
 	// The next turn is judged by itself.
 	model.mu.Lock()
-	model.sign, model.chat = signAnswer("none"), [][]any{backgroundCall("schedule_list", map[string]any{})}
+	model.sign, model.chat = signAnswer("none"), [][]any{backgroundCall("scheduled_tasks", map[string]any{"action": "list"})}
 	model.mu.Unlock()
 	id := chat.say("And what is for dinner?")
 	if sign := chat.sign(); sign.CallID == "" || sign.Emoji != "⏰" {
@@ -302,7 +302,7 @@ func TestAResumedMessageIsJudgedWithoutHoldingUpTheReply(t *testing.T) {
 					case <-r.Context().Done():
 					}
 				},
-				chat: [][]any{backgroundCall("schedule_list", map[string]any{})},
+				chat: [][]any{backgroundCall("scheduled_tasks", map[string]any{"action": "list"})},
 			}
 			const id = "restored-owner-message"
 			chat := newSignChat(t, model, json.RawMessage(`{"id":"`+id+`","role":"user","source":{"kind":"user"},"content":[{"type":"text","text":"My father died. What did I plan this week?"}]}`))

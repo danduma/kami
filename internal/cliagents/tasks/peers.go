@@ -211,7 +211,7 @@ func (s *Service) tellOf(what string, from, to Task) {
 
 func (s *Service) relay(ctx context.Context, engine *cliagent.Engine, from, target Task, text string) error {
 	if target.team() != from.team() {
-		// What a duty asks of an agent also holds for work that builds on its message, as it
+		// What a scheduled task asks of an agent also holds for work that builds on its message, as it
 		// does for the chat that hears its result.
 		view, err := engine.View(ctx, Task{ID: target.team()}.ref(), 0)
 		if err != nil {

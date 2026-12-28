@@ -71,14 +71,17 @@ type Origin struct {
 	Chat       string `json:"chat"`
 	Task       string `json:"task,omitempty"`
 	Job        string `json:"job,omitempty"`
-	Duty       string `json:"duty,omitempty"`
+	Note       string `json:"duty,omitempty"`
 	Connection string `json:"connection,omitempty"`
-	// AskFirst: a duty behind this work wants the owner asked before every change. The
+	// AskFirst: a scheduled task behind this work wants the owner asked before every change. The
 	// Host keeps that for the work that goes on after the outcome.
 	AskFirst bool `json:"-"`
-	// Duties are all duties behind this work, with their notes' paths. Duty is the one
+	// Notes are all scheduled tasks behind this work, with their notes' paths. Note is the one
 	// that the owner is told of.
-	Duties []string `json:"-"`
+	Notes []string `json:"-"`
+	// TaskIDs are the ids of the same tasks in the same order. An id is empty if its task was
+	// gone. Unlike a path, it is never that of a later task.
+	TaskIDs []string `json:"-"`
 	// Shared is set when the change was asked for in a chat with other people.
 	Shared *Shared `json:"shared,omitempty"`
 }
@@ -532,7 +535,7 @@ func (s *Service) late(id string) (Request, error) {
 // are already being carried out go on. why is reported as their outcome.
 func (s *Service) Withdraw(which Origin, why string) error {
 	where, args := []string{}, []any{}
-	for _, field := range []struct{ column, value string }{{"chat", which.Chat}, {"task", which.Task}, {"job", which.Job}, {"duty", which.Duty}, {"connection", which.Connection}} {
+	for _, field := range []struct{ column, value string }{{"chat", which.Chat}, {"task", which.Task}, {"job", which.Job}, {"duty", which.Note}, {"connection", which.Connection}} {
 		if field.value != "" {
 			where, args = append(where, field.column+"=?"), append(args, field.value)
 		}

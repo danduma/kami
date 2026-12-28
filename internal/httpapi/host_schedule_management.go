@@ -12,11 +12,12 @@ import (
 	"time"
 
 	"kami/harness/schedule"
+	"kami/internal/scheduled"
 )
 
 const hostSchedulePath = "/v1/host/schedules"
 
-func manageHostSchedules(w http.ResponseWriter, r *http.Request, service *schedule.Service) {
+func manageHostSchedules(w http.ResponseWriter, r *http.Request, service *schedule.Service, tasks *scheduled.Tasks) {
 	w.Header().Set("Cache-Control", "no-store")
 	path := strings.TrimPrefix(r.URL.Path, hostSchedulePath)
 	var result any
@@ -24,44 +25,21 @@ func manageHostSchedules(w http.ResponseWriter, r *http.Request, service *schedu
 	status := http.StatusOK
 	switch {
 	case path == "" && r.Method == http.MethodGet:
-		var tasks []schedule.Entry
-		tasks, err = service.Catalog()
-		result = map[string]any{"tasks": tasks}
+		var rows []scheduled.Row
+		rows, err = tasks.Rows()
+		result = map[string]any{"tasks": rows}
 	case path == "" && r.Method == http.MethodPost:
-		var input schedule.CreateRequest
+		var input scheduled.Create
 		if !decodeScheduleRequest(w, r, &input) {
 			return
 		}
-		result, err = service.CreateTask(r.Context(), "", input)
+		result, err = tasks.Make(r.Context(), input)
 		status = http.StatusCreated
-	case path == "/list" && r.Method == http.MethodGet:
-		query := r.URL.Query()
-		limit, offset := 100, 0
-		var active *bool
-		for key, target := range map[string]*int{"limit": &limit, "offset": &offset} {
-			if values, present := query[key]; present {
-				num, parseErr := strconv.Atoi(values[0])
-				if parseErr != nil {
-					writeScheduleError(w, schedule.ErrInvalid)
-					return
-				}
-				*target = num
-			}
-		}
-		if values, present := query["active"]; present {
-			if values[0] != "true" && values[0] != "false" {
-				writeScheduleError(w, schedule.ErrInvalid)
-				return
-			}
-			value := values[0] == "true"
-			active = &value
-		}
-		result, err = service.ListTasks(active, limit, offset)
 	case path == "/limits" && r.Method == http.MethodGet:
 		result = map[string]int{"newSessionIntervalSeconds": service.DeliveryLimits().NewSessionIntervalSeconds}
 	case path == "/ended" && r.Method == http.MethodDelete:
 		var deleted int
-		deleted, err = service.DeleteInactive(r.Context())
+		deleted, err = tasks.ClearDone(r.Context())
 		result = map[string]int{"deleted": deleted}
 	case path == "/stream" && r.Method == http.MethodGet:
 		streamScheduleChanges(w, r, service)
@@ -74,9 +52,9 @@ func manageHostSchedules(w http.ResponseWriter, r *http.Request, service *schedu
 		}
 		switch {
 		case action == "" && r.Method == http.MethodGet:
-			result, err = service.ViewTask(id)
+			result, err = tasks.Row(id)
 		case action == "" && r.Method == http.MethodPatch:
-			var input schedule.EditRequest
+			var input scheduled.Edit
 			if !decodeScheduleRequest(w, r, &input) {
 				return
 			}
@@ -85,7 +63,7 @@ func manageHostSchedules(w http.ResponseWriter, r *http.Request, service *schedu
 				return
 			}
 			input.ID = id
-			result, err = service.EditTask(r.Context(), "", input)
+			result, err = tasks.Edit(r.Context(), input)
 			if input.Action == "delete" {
 				result = map[string]any{"id": id, "deleted": true}
 			}
@@ -144,7 +122,7 @@ func writeScheduleError(w http.ResponseWriter, err error) {
 	case errors.Is(err, schedule.ErrInvalid), errors.Is(err, os.ErrNotExist):
 		status, code = http.StatusBadRequest, schedule.ErrInvalid.Error()
 		if err != schedule.ErrInvalid {
-			body["detail"] = err.Error()
+			body["detail"] = strings.TrimPrefix(err.Error(), schedule.ErrInvalid.Error()+"\n")
 		}
 	}
 	body["error"] = code

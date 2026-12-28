@@ -13,7 +13,7 @@ const root = path.resolve(__dirname, '..')
 /** The Host of the agents' journey, with topics and chats that can be arranged. */
 function orderHost() {
   const host = fakeHost(), id = number => String(number).padStart(8, '0') + '-2222-4222-8222-222222222222'
-  const topics = ['Garden', 'Travel', 'Work'].map((title, at) => ({ slug: title.toLowerCase(), title, sessionId: id(100 + at), path: '', archived: false, duties: [], unread: 0 }))
+  const topics = ['Garden', 'Travel', 'Work'].map((title, at) => ({ slug: title.toLowerCase(), title, sessionId: id(100 + at), path: '', archived: false, unread: 0 }))
   const rows = [['Night trains', 'travel'], ['Packing list', 'travel'], ['Hotels by the sea', 'travel'], ['Old roses'], ['A cake for Robin'], ['Bicycle repair'], ['Chess openings']]
     .map(([title, topic], at) => ({ sessionId: id(at + 1), title, topic, createdAt: new Date(Date.UTC(2026, 11, 20) - at * 3_600_000).toISOString(), unread: 0 }))
   const order = {}, state = { fail: false }, saved = []

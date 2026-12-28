@@ -15,14 +15,14 @@ import (
 	"kami/internal/cliagents/tasks"
 	"kami/internal/connectors"
 	"kami/internal/hostruntime"
-	"kami/internal/topics"
+	"kami/internal/scheduled"
 )
 
-// newsDesk is a dutyDesk whose background Agent has the tools that it has in the Host. In
+// newsDesk is a plannedDesk whose background Agent has the tools that it has in the Host. In
 // each run it makes the call that is ready, if any, and ends. Chats only say "Noted.", unless they
 // have an answer ready.
 type newsDesk struct {
-	*dutyDesk
+	*plannedDesk
 	main     string
 	approval taskApprovals
 	host     *hostCLIAgents
@@ -34,7 +34,7 @@ type newsDesk struct {
 func newNewsDesk(t *testing.T) *newsDesk {
 	t.Helper()
 	n := &newsDesk{}
-	n.dutyDesk = newDutyDesk(t, scriptedModel(t, func(_ int, body string) []any {
+	n.plannedDesk = newPlannedDesk(t, scriptedModel(t, func(_ int, body string) []any {
 		if strings.Contains(body, `"background_progress"`) {
 			if call := n.ready.Swap(nil); call != nil {
 				return *call
@@ -55,8 +55,8 @@ func newNewsDesk(t *testing.T) *newsDesk {
 			n.main = chat.ID
 		}
 	}
-	n.approval = taskApprovals{duties: n.duties, folder: n.folder, requests: n.desk.Get, tasks: new(atomic.Pointer[tasks.Service])}
-	n.b.duties, n.b.approvals = n.duties, n.approval
+	n.approval = taskApprovals{planned: n.planned, requests: n.desk.Get, tasks: new(atomic.Pointer[tasks.Service])}
+	n.b.planned, n.b.approvals = n.planned, n.approval
 	openChat := n.native.Build
 	n.native.Build = func(id string, resume bool) (*hostruntime.NativeRuntime, error) {
 		runtime, err := openChat(id, resume)
@@ -75,7 +75,7 @@ func newNewsDesk(t *testing.T) *newsDesk {
 		runtime.Factory.LocalToolSource = func(context.Context, string) ([]agent.Tool, error) {
 			held := heldTools(nil, n.accounts, func() connectors.Scope {
 				scope := connectors.Scope{All: true, Unattended: true, Workspace: workspace, Origin: n.origin()}
-				scope.Origin.Duty = "background"
+				scope.Origin.Note = "background"
 				n.approval.holdBackground(&scope, n.b.asks())
 				return scope
 			})
@@ -89,13 +89,13 @@ func newNewsDesk(t *testing.T) *newsDesk {
 
 func (n *newsDesk) origin() approvals.Origin { return approvals.Origin{Chat: n.main} }
 
-func (n *newsDesk) news(t *testing.T, slug, title string, askFirst bool) topics.Duty {
+func (n *newsDesk) news(t *testing.T, slug, title string, askFirst bool) scheduled.Task {
 	t.Helper()
-	duty, err := n.duties.Set(t.Context(), slug, topics.DutyChange{Title: title, When: topics.OnNews, Instructions: "Tidy the list.", AskFirst: &askFirst})
+	task, err := n.planned.Set(t.Context(), scheduled.Change{Topic: slug, Title: title, When: scheduled.OnNews, Instructions: "Tidy the list.", AskFirst: &askFirst})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return duty
+	return task
 }
 
 func (n *newsDesk) ended(t *testing.T) {
@@ -135,28 +135,28 @@ func (n *newsDesk) made(t *testing.T, want ...int) {
 	}
 }
 
-func (n *newsDesk) chatOf(t *testing.T, duty topics.Duty) string {
+func (n *newsDesk) chatOf(t *testing.T, task scheduled.Task) string {
 	t.Helper()
-	chat := n.duties.Chat([]string{duty.Path})
+	chat := n.planned.Chat([]string{task.Note})
 	if chat == "" || chat == n.main {
 		t.Fatal("the topic has no chat of its own")
 	}
 	return chat
 }
 
-// The connection allows changes without asking, and a news duty asks first. So what the
-// background Agent changes waits in the topic's chat while it has that duty, and only then.
-func TestANewsDutyAsksFirst(t *testing.T) {
+// The connection allows changes without asking, and a news task asks first. So what the
+// background Agent changes waits in the topic's chat while it has that task, and only then.
+func TestANewsTaskAsksFirst(t *testing.T) {
 	n := newNewsDesk(t)
 	remove := func(number int) []any { return backgroundCall("connected_api", deleteItem(number)) }
 	n.news(t, "travel", "Fares", false)
 	n.run(t, remove(1))
 	n.made(t, 1)
 
-	duty := n.news(t, "work", "Tidy up", true)
+	task := n.news(t, "work", "Tidy up", true)
 	n.run(t, remove(2))
 	r := n.waiting(t, 1)
-	if r.Chat != n.chatOf(t, duty) || r.Duty != duty.Path {
+	if r.Chat != n.chatOf(t, task) || r.Note != task.Note {
 		t.Fatalf("%+v", r)
 	}
 	n.made(t, 1)
@@ -168,13 +168,13 @@ func TestANewsDutyAsksFirst(t *testing.T) {
 	eventually(t, "the topic's chat hears of it", func() bool { return strings.Contains(chatSaid(t, n.native, r.Chat), "Kami made it") })
 	n.made(t, 1, 2)
 
-	if _, err := n.duties.Pause(t.Context(), "work", duty.Slug, true); err != nil {
+	if _, err := n.planned.Pause(t.Context(), task.Note, true); err != nil {
 		t.Fatal(err)
 	}
 	n.run(t, remove(3))
 	n.made(t, 1, 2, 3)
 
-	if _, err := n.duties.Pause(t.Context(), "work", duty.Slug, false); err != nil {
+	if _, err := n.planned.Pause(t.Context(), task.Note, false); err != nil {
 		t.Fatal(err)
 	}
 	n.news(t, "travel", "Fares", true) // Which of the two topics it is for, nobody can tell.
@@ -185,7 +185,7 @@ func TestANewsDutyAsksFirst(t *testing.T) {
 	n.made(t, 1, 2, 3)
 
 	n.news(t, "travel", "Fares", false)
-	if err := n.duties.Remove(t.Context(), "work", duty.Slug); err != nil {
+	if _, err := n.planned.Remove(t.Context(), task.Note, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	n.run(t, remove(5))
@@ -193,10 +193,10 @@ func TestANewsDutyAsksFirst(t *testing.T) {
 }
 
 // The agent that the background Agent gives the work to has to ask as well, and so does the
-// background Agent when it acts on that agent's news, also after the duty was paused.
-func TestANewsDutysAgentAsksFirst(t *testing.T) {
+// background Agent when it acts on that agent's news, also after the task was paused.
+func TestANewsTasksAgentAsksFirst(t *testing.T) {
 	n := newNewsDesk(t)
-	duty := n.news(t, "work", "Tidy up", true)
+	task := n.news(t, "work", "Tidy up", true)
 	source := &cliToolSource{root: n.root, presets: newHostPresetRegistry(), connectors: n.accounts, approvals: n.approval, background: n.b.owns, mainOrigin: n.origin}
 	tape, finish := heldTurn(t, "start", "I asked for item 1.")
 	n.host = openRecordedTasks(t, n.native, n.root, tape, taskHooks{Deliver: deliverTaskNews(n.native, func() *backgroundService { return n.b }), Opened: n.approval.tasks.Store})
@@ -224,24 +224,24 @@ func TestANewsDutysAgentAsksFirst(t *testing.T) {
 		t.Fatalf("%q %v; changed: %v", out, err, n.web.made())
 	}
 	first := n.waiting(t, 1)
-	if first.Chat != n.chatOf(t, duty) || first.Duty != duty.Path || first.Task != id {
+	if first.Chat != n.chatOf(t, task) || first.Note != task.Note || first.Task != id {
 		t.Fatalf("%+v", first)
 	}
 	n.made(t)
 
-	if _, err := n.duties.Pause(t.Context(), "work", duty.Slug, true); err != nil {
+	if _, err := n.planned.Pause(t.Context(), task.Note, true); err != nil {
 		t.Fatal(err)
 	}
 	call := backgroundCall("connected_api", deleteItem(2))
 	n.ready.Store(&call)
-	finish() // Its news starts a run, which no longer has the duty.
+	finish() // Its news starts a run, which no longer has the task.
 	n.ended(t)
-	if second := n.waiting(t, 2); second.Chat != first.Chat || second.Duty != duty.Path || !strings.Contains(second.Detail, "tasks/2") {
+	if second := n.waiting(t, 2); second.Chat != first.Chat || second.Note != task.Note || !strings.Contains(second.Detail, "tasks/2") {
 		t.Fatalf("%+v", second)
 	}
 	n.made(t)
 
-	// A run that has nothing to do with the duty.
+	// A run that has nothing to do with the task.
 	n.run(t, backgroundCall("connected_api", deleteItem(3)))
 	n.made(t, 3)
 	if _, err := n.desk.Answer(first.ID, first.Hash, true); err != nil {
@@ -251,12 +251,12 @@ func TestANewsDutysAgentAsksFirst(t *testing.T) {
 	n.made(t, 3, 1)
 }
 
-// What the background Agent sends to the main chat can be for the duty, and the chat goes on
-// with it. The owner's own messages, and what a run without such a duty sends, have nothing
+// What the background Agent sends to the main chat can be for the task, and the chat goes on
+// with it. The owner's own messages, and what a run without such a task sends, have nothing
 // to do with it.
-func TestANewsDutysMessageToTheMainChatAsksFirst(t *testing.T) {
+func TestANewsTasksMessageToTheMainChatAsksFirst(t *testing.T) {
 	n := newNewsDesk(t)
-	duty := n.news(t, "work", "Tidy up", true)
+	task := n.news(t, "work", "Tidy up", true)
 	then := func(number int) {
 		call := backgroundCall("connected_api", deleteItem(number))
 		n.answer.Store(&call)
@@ -268,7 +268,7 @@ func TestANewsDutysMessageToTheMainChatAsksFirst(t *testing.T) {
 	then(1)
 	n.run(t, tell())
 	r := n.waiting(t, 1)
-	if r.Chat != n.main || r.Duty != duty.Path || !strings.Contains(r.Detail, "tasks/1") {
+	if r.Chat != n.main || r.Note != task.Note || !strings.Contains(r.Detail, "tasks/1") {
 		t.Fatalf("%+v", r)
 	}
 	n.made(t)

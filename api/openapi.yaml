@@ -3436,6 +3436,8 @@ paths:
                 timing: {$ref: "#/components/schemas/ScheduleTiming"}
                 target: {$ref: "#/components/schemas/ScheduleTarget"}
                 topic: {type: string, description: 'Slug of an active topic. The task is delivered in its chat, whatever target says.'}
+                when: {type: string, enum: [schedule, news], description: '`news` needs no timing: the task runs when something fitting comes in.'}
+                askFirst: {type: boolean}
       responses:
         '201':
           description: Task stored
@@ -3443,18 +3445,6 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/ScheduleEntry"}
         '400': {description: 'Invalid rule or destination, or an unknown or archived topic'}
-  /v1/host/schedules/list:
-    parameters:
-    - $ref: "#/components/parameters/AccountName"
-    get:
-      summary: List a page from the Host task catalog
-      parameters:
-      - {name: active, in: query, schema: {type: boolean}}
-      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
-      - {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
-      responses:
-        '200': {description: Page with items, shown, total, limit and offset}
-        '400': {description: Invalid page options}
   /v1/host/schedules/limits:
     parameters:
     - $ref: "#/components/parameters/AccountName"
@@ -3597,7 +3587,7 @@ paths:
         '404': {description: Task missing}
     patch:
       summary: Edit or delete a scheduled task
-      description: For a task with `duty`, the change is made in the duty's note and delete removes the note. Such a task refuses target and topic, because a duty runs in the chat of its topic.
+      description: The change is made in the task's note in the memory folder, and delete removes the note. Chats keep their messages. The task of an archived topic can only be deleted.
       requestBody:
         required: true
         content:
@@ -3615,8 +3605,10 @@ paths:
                     prompt: {type: string}
                     target: {$ref: "#/components/schemas/ScheduleTarget"}
                     timing: {$ref: "#/components/schemas/ScheduleTiming"}
+                    when: {type: string, enum: [schedule, news]}
+                    askFirst: {type: boolean}
                     active: {type: boolean}
-                    topic: {type: string, description: Slug of an active topic to deliver in. An empty string takes the label off and leaves the target.}
+                    topic: {type: string, description: Slug of an active topic to move the task to. An empty string moves it to the main chat.}
       responses:
         '200': {description: Updated task or deletion receipt}
         '400': {description: Invalid edit}
@@ -4097,7 +4089,7 @@ paths:
     parameters:
     - $ref: '#/components/parameters/AccountName'
     get:
-      summary: List topics with their lasting chats and duties
+      summary: List topics with their lasting chats
       operationId: listTopics
       parameters:
       - {name: archived, in: query, schema: {type: boolean, default: false}, description: Include archived topics.}
@@ -4112,8 +4104,8 @@ paths:
                 properties:
                   topics:
                     type: array
-                    items: {$ref: '#/components/schemas/TopicWithDuties'}
-        '503': {description: Topic storage or Schedule unavailable}
+                    items: {$ref: '#/components/schemas/ListedTopic'}
+        '503': {description: Topic storage unavailable}
     post:
       summary: Create a topic with a new chat, or turn an existing personal chat into one
       operationId: createTopic
@@ -4187,41 +4179,6 @@ paths:
         '204': {description: 'Topic archived, including a repeated request'}
         '404': {description: Topic not found}
         '503': {description: Topic storage unavailable}
-  /v1/topics/{slug}/duties/{duty}:
-    parameters:
-    - $ref: '#/components/parameters/AccountName'
-    - {name: slug, in: path, required: true, schema: {type: string}, description: Immutable topic slug.}
-    - {name: duty, in: path, required: true, schema: {type: string}, description: The duty's slug.}
-    patch:
-      summary: Pause or resume a duty
-      description: Changes the duty's note and brings its schedule in line. A duty of an archived topic rests either way. The slug `main` stands for the main chat.
-      operationId: pauseTopicDuty
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [paused]
-              properties:
-                paused: {type: boolean}
-      responses:
-        '200':
-          description: The duty as it is now
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/Duty'}
-        '400': {description: Missing or invalid paused}
-        '404': {description: Topic or duty not found}
-        '503': {description: 'Topic storage or Schedule unavailable. The note may already say so; its schedule follows it as soon as possible.'}
-    delete:
-      summary: Remove a duty
-      description: Deletes the duty's note and its schedule. Chats keep their messages.
-      operationId: removeTopicDuty
-      responses:
-        '204': {description: Duty removed}
-        '404': {description: Topic or duty not found}
-        '503': {description: 'Topic storage or Schedule unavailable. The note may already be gone; its schedule follows it as soon as possible.'}
   /v1/sessions:
     parameters:
     - $ref: "#/components/parameters/AccountName"
@@ -5832,13 +5789,12 @@ components:
         sessionId: {type: string, format: uuid}
         path: {type: string, description: Topic note path relative to the memory folder.}
         archived: {type: boolean}
-    TopicWithDuties:
+    ListedTopic:
       allOf:
       - $ref: '#/components/schemas/Topic'
       - type: object
-        required: [duties, unread]
+        required: [unread]
         properties:
-          duties: {type: array, items: {$ref: '#/components/schemas/Duty'}}
           unread: {type: integer, minimum: 0, description: 'Unread messages in the topic''s lasting chat, as in /v1/sessions. Other chats in the topic have their own.'}
           lastMessageAt: {type: string, format: date-time}
     ChatRead:
@@ -5848,25 +5804,7 @@ components:
         readSeq: {type: integer, minimum: 0, description: How far the user has read on any device. Absent until one has reported it.}
         unread: {type: integer, minimum: 0}
         lastMessageAt: {type: string, format: date-time}
-    Duty:
-      type: object
-      description: Work that Kami does in a topic or the main chat without being asked each time. Its note is the truth.
-      required: [path, topic, slug, title, when, instructions, paused, askFirst]
-      properties:
-        path: {type: string, description: Duty note path relative to the memory folder.}
-        topic: {type: string, description: 'Topic slug, or `main` for a duty of the main chat. Those are not in the list of topics; the ones with set times are in /v1/host/schedules.'}
-        slug: {type: string, description: Name of the note, used in the duty's route.}
-        title: {type: string}
-        when: {type: string, description: '`schedule` runs at set times and `news` when something fitting comes in. Any other value is a mistake in the note, which problem explains.', example: schedule}
-        schedule: {type: string, description: DTSTART and RRULE lines of a duty with set times.}
-        instructions: {type: string}
-        paused: {type: boolean}
-        askFirst: {type: boolean, description: 'Every change that cannot be undone waits for the owner, also where a connection allows changes without asking.'}
-        scheduleId: {type: string, description: 'The task of a duty with set times, as in /v1/host/schedules.'}
-        nextRun: {type: string, format: date-time, description: Only while its schedule is active.}
-        problem: {type: string, description: Why the duty does not run although it should.}
-        lastResult: {$ref: '#/components/schemas/DutyResult'}
-    DutyResult:
+    TaskResult:
       type: object
       required: [at, outcome]
       properties:
@@ -5924,7 +5862,7 @@ components:
       properties:
         path: {type: string, description: Path from the memory folder. The folder tells what the note is about.}
         title: {type: string}
-        type: {type: string, description: 'Profile, Preference, Person, Commitment, Topic, Duty, Note or another word'}
+        type: {type: string, description: 'Profile, Preference, Person, Commitment, Topic, Scheduled task, Note or another word'}
         description: {type: string}
         state: {type: string}
         starts: {type: string}
@@ -6016,7 +5954,7 @@ components:
         chat: {type: string, format: uuid, description: The chat that shows the card and gets the outcome}
         task: {type: string, description: 'What asked for it, such as turn:12 for a turn of the chat'}
         job: {type: string}
-        duty: {type: string, description: Work that Kami does by itself}
+        duty: {type: string, description: Path of the note of the scheduled task that it is for}
         connection: {type: string, description: The connected account, tool server or channel that is changed}
         title: {type: string}
         reason: {type: string, description: Why, in the words of the agent. A claim and not a fact.}
@@ -6823,7 +6761,12 @@ components:
       required: [record, status, scheduledAtLocal]
       properties:
         topic: {type: string, description: Slug of the topic it belongs to.}
-        duty: {type: string, description: 'Path of the duty note that this schedule follows, as in Duty.path.'}
+        note: {type: string, description: 'Path of its note in the memory folder. The note is the truth.'}
+        when: {type: string, description: '`schedule` runs at set times and `news` when something fitting comes in. Any other value is a mistake in the note, which problem explains.', example: schedule}
+        askFirst: {type: boolean, description: 'Every change that cannot be undone waits for the owner, also where a connection allows changes without asking.'}
+        problem: {type: string, description: Why the task does not run although it should.}
+        resting: {type: boolean, description: Its topic is archived.}
+        lastResult: {$ref: '#/components/schemas/TaskResult'}
         record:
           type: object
           required: [id, title, prompt, kind, scheduledAt]
@@ -6831,8 +6774,8 @@ components:
             id: {type: string}
             title: {type: string}
             prompt: {type: string}
-            kind: {type: string, enum: [after, at, every, daily, weekly, cron, rrule]}
-            scheduledAt: {type: string, format: date-time}
+            kind: {type: string, enum: [after, at, every, daily, weekly, cron, rrule, news]}
+            scheduledAt: {type: string, description: Date and time of the next run. Empty for a task that waits for news.}
             afterSeconds: {type: integer}
             everySeconds: {type: integer}
             time: {type: string}

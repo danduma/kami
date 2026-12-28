@@ -14,7 +14,6 @@ import (
 	"kami/harness/agent"
 	"kami/harness/clock"
 	"kami/harness/memory"
-	"kami/harness/schedule"
 	sessionformat "kami/harness/session"
 	"kami/internal/engineadapters/cliagent"
 	"kami/internal/sessionmeta"
@@ -38,18 +37,12 @@ func conversationChat(t *testing.T, root string) string {
 func TestConversationToolsScopeACLIToTheChatItRuns(t *testing.T) {
 	root := t.TempDir()
 	chat := conversationChat(t, root)
-	service, err := schedule.NewService(schedule.FileStore{Path: filepath.Join(t.TempDir(), "schedule.json")}, func(context.Context, string) (string, error) { return "", nil })
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := service.Start(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(service.Close)
+	topicRoot, service := topicFixture(t)
 	notes := memory.NewFolder(t.TempDir())
-	source := &cliToolSource{root: root, presets: newHostPresetRegistry(), schedule: service, memory: notes, chatTurn: func(string) uint64 { return 7 }}
+	source := &cliToolSource{root: root, presets: newHostPresetRegistry(), scheduled: scheduledFor(t, topicRoot, service), memory: notes, chatTurn: func(string) uint64 { return 7 }}
 	settings, _ := hostTestAccount(t)
 	conversations := newHostConversations(settings, &sessionmeta.Store{Root: t.TempDir()}, func() *hostCLIAgents { return nil }, nil, nil, nil)
+	var err error
 	conversations.questions, err = openChatQuestions(filepath.Join(t.TempDir(), "q.json"), nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +57,7 @@ func TestConversationToolsScopeACLIToTheChatItRuns(t *testing.T) {
 	for _, tool := range available {
 		names[tool.Spec().Name] = tool
 	}
-	for _, want := range []string{"memory", "schedule_create", "schedule_edit", "ask_owner", "list_routes"} {
+	for _, want := range []string{"memory", "scheduled_tasks", "ask_owner", "list_routes"} {
 		if names[want] == nil {
 			t.Fatalf("a CLI that runs a chat lacks %s; it has %v", want, keys(names))
 		}

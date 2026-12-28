@@ -136,7 +136,7 @@ func TestTheOwnerDirectsTasks(t *testing.T) {
 	b.shells.open(b.chat, func() taskDesk {
 		desk := b.desk(b.chat)
 		desk.approval = func(context.Context) tasks.Approval {
-			return tasks.Approval{Duties: []string{"duties/a.md"}, AskFirst: true}
+			return tasks.Approval{Notes: []string{"scheduled/a.md"}, AskFirst: true}
 		}
 		return desk
 	}(), nil)

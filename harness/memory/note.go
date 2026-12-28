@@ -181,6 +181,9 @@ func revisionOf(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(dat
 
 func nameOf(file string) string { return strings.TrimSuffix(path.Base(file), ".md") }
 
+// FileName is what a note with this title is called, without its ending.
+func FileName(title string) string { return slug(title) }
+
 // slug makes a file name of a title. Letters of every script stay, because a name
 // such as 日本の旅 has no others.
 func slug(title string) string {

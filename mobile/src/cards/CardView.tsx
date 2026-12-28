@@ -5,7 +5,7 @@ import { CalendarClock, CalendarDays, Check, ListChecks } from 'lucide-react-nat
 import type { CardDay, CardEvent, ChatCard, ChoiceCard, DaysCard, ScheduleCard } from '../../../frontend/src/chat/cards/card'
 import { chosenLabels, choiceText, dayLabel, eventReply, eventTime } from '../../../frontend/src/chat/cards/replies'
 import { useCardReply, useScheduleCard } from '../../../frontend/src/chat/cards/useCards'
-import { scheduleRule, scheduleTime, type Schedule } from '../../../frontend/src/tasks/schedules'
+import { scheduleNext, scheduleRule, type Schedule } from '../../../frontend/src/tasks/schedules'
 import type { Controller } from '../api'
 import { chatCardSurface } from '../chatAppearance'
 import { useLocale } from '../locale'
@@ -112,8 +112,7 @@ function ScheduledTask({ card, api }: { card: ScheduleCard; api: Controller }) {
   if (!task) return <CardFrame icon={CalendarClock} title={card.text} note={t(deleted ? 'This task was deleted.' : failed ? 'Could not load tasks. Try again.' : 'Loading…')}>
     {failed && <Button label={t('Retry')} onPress={() => void load()} />}
   </CardFrame>
-  return <CardFrame icon={CalendarClock} title={task.record.title} note={[scheduleRule(task, language, t),
-    task.status === 'active' ? t('Next run') + ' ' + scheduleTime(task.record.scheduledAt, language, task.record.timeZone) : t(task.status === 'paused' ? 'Paused' : 'Completed')].join(' · ')}>
+  return <CardFrame icon={CalendarClock} title={task.record.title} note={[scheduleRule(task, language, t), scheduleNext(task, language, t)].join(' · ')}>
     {notice && <Hint error={notice.failed}>{t(notice.text)}</Hint>}
     <View style={styles.actions}>
       <Action label={t('Run now')} about={task.record.title} disabled={busy || Boolean(task.executionActive)} onPress={() => void run()} />

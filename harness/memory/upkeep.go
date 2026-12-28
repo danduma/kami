@@ -445,8 +445,8 @@ func (f *Folder) Merge(ctx context.Context, source Source, name, into string) er
 			return unreadable(name)
 		case fixed(name):
 			return fmt.Errorf("%s is always there; move parts of it with text", name)
-		case from.Type == "Duty":
-			return fmt.Errorf("%s is a duty; stop it with remove_duty", name)
+		case from.Type == ScheduledTask:
+			return fmt.Errorf("%s is a scheduled task; remove it with scheduled_tasks", name)
 		}
 		if err := distinct(root, name, into); err != nil {
 			return err

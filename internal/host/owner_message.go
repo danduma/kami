@@ -1,6 +1,7 @@
 package host
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -18,7 +19,7 @@ import (
 	"kami/internal/cliagents/tasks"
 	"kami/internal/hostruntime"
 	"kami/internal/proactive"
-	"kami/internal/topics"
+	"kami/internal/scheduled"
 )
 
 const topicDeliveryInstruction = "Write the user a message with the following information, in this topic's chat. Take account of what was said here before. Keep what they need: the facts, what it means for them, what was done, sources and doubts. Work described as completed need not be repeated. " + settledInstruction + "\n\n"
@@ -50,22 +51,22 @@ type connectionCopies interface {
 // prepareOwnerMessage runs inside the Agent's own turn, before its message is taken.
 func (b *backgroundService) prepareOwnerMessage(ctx context.Context, m *proactive.OwnerMessage) (string, error) {
 	var approval tasks.Approval
-	if b.duties != nil {
+	if b.planned != nil {
 		approval = b.asks() // The chats go on with what this run found.
 	}
-	if m.Duty != "" {
-		i := slices.IndexFunc(b.newsDuties, func(d topics.Duty) bool {
-			return m.Duty == d.Path || m.Duty == d.Slug || strings.EqualFold(m.Duty, d.Title)
+	if m.Note != "" {
+		i := slices.IndexFunc(b.newsTasks, func(task scheduled.Task) bool {
+			return m.Note == task.Note || m.Note == task.ID || m.Note == task.Slug || strings.EqualFold(m.Note, task.Title)
 		})
 		if i < 0 {
-			return "", fmt.Errorf("there is no standing duty %q; give its path as listed", m.Duty)
+			return "", fmt.Errorf("there is no scheduled task %q here; give its note as listed", m.Note)
 		}
-		duty := b.newsDuties[i]
-		m.Duty, m.Topic = duty.Path, duty.Topic
-		if duty.Topic == topics.MainChat {
+		task := b.newsTasks[i]
+		m.Note, m.Topic = task.Note, task.Topic
+		if task.Topic == scheduled.MainChat {
 			m.Topic = ""
 		}
-		approval.Add(b.approvals.now(approvalOf(duty)))
+		approval.Add(b.approvals.now(approvalOf(task)))
 	}
 	if m.Topic != "" {
 		if b.topics == nil {
@@ -216,10 +217,10 @@ func (b *backgroundService) deliverOwnerMessage(ctx context.Context, state proac
 	if reply.text == "" { // The owner stopped it, or the chat saw no need to write.
 		slog.Info("message.unwritten", "message", m.ID, "topic", m.Topic)
 	}
-	if m.Duty != "" && m.Reply == nil && reply.text != "" {
-		result := topics.DutyResult{Outcome: "completed", At: clock.Now().UTC().Format(time.RFC3339), SessionID: chat, MessageID: reply.messageID, Seq: reply.seq, Text: reply.text}
-		if err := b.duties.Record(m.Duty, result); err != nil {
-			slog.Error("record the result of a duty", "duty", m.Duty, "error", err)
+	if m.Note != "" && m.Reply == nil && reply.text != "" {
+		result := scheduled.Result{Outcome: "completed", At: clock.Now().UTC().Format(time.RFC3339), SessionID: chat, MessageID: reply.messageID, Seq: reply.seq, Text: reply.text}
+		if err := b.planned.Record(m.Note, result); err != nil {
+			slog.Error("record the result of a scheduled task", "note", m.Note, "error", err)
 		}
 	}
 	if !inTopic {
@@ -317,7 +318,8 @@ func (b *backgroundService) sentMessages(ctx context.Context, state proactive.St
 		MessageID string `json:"messageId"`
 		At        string `json:"at"`
 		Topic     string `json:"topic,omitempty"`
-		Duty      string `json:"duty,omitempty"`
+		Note      string `json:"task,omitempty"`
+		Duty      string `json:"duty,omitempty"` // what a task was called in calls before 2027
 		Important bool   `json:"important"`
 		Text      string `json:"text"`
 	}
@@ -349,7 +351,7 @@ func (b *backgroundService) sentMessages(ctx context.Context, state proactive.St
 			if json.Unmarshal([]byte(call.Arguments), &row) != nil {
 				continue
 			}
-			row.MessageID = id
+			row.MessageID, row.Note, row.Duty = id, cmp.Or(row.Note, row.Duty), ""
 			if text := []rune(row.Text); len(text) > sentTextLimit {
 				row.Text = string(text[:sentTextLimit]) + "…"
 			}

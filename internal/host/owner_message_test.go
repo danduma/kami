@@ -24,6 +24,7 @@ import (
 	sessionformat "kami/harness/session"
 	"kami/internal/hostruntime"
 	"kami/internal/proactive"
+	"kami/internal/scheduled"
 	"kami/internal/topics"
 )
 
@@ -198,33 +199,30 @@ func TestTheTopicsMessageIsFinishedFirst(t *testing.T) {
 	}
 }
 
-// A news duty's result is the message that came of it. What the topic's chat then changes
-// waits for the owner's button, as the duty wants.
-func TestANewsDutysMessageIsItsResultAndKeepsItsApproval(t *testing.T) {
+// A news task's result is the message that came of it. What the topic's chat then changes
+// waits for the owner's button, as the task wants.
+func TestANewsTasksMessageIsItsResultAndKeepsItsApproval(t *testing.T) {
 	d := newMessageDesk(t)
-	duty := d.news(t, "work", "Tidy up", true)
+	task := d.news(t, "work", "Tidy up", true)
 	change := backgroundCall("connected_api", deleteItem(1))
 	d.answer.Store(&change)
-	d.run(t, backgroundCall("message_owner", ownerMessage("The list has an old item.", map[string]any{"duty": duty.Path, "important": false})))
+	d.run(t, backgroundCall("message_owner", ownerMessage("The list has an old item.", map[string]any{"task": task.Note, "important": false})))
 	d.arrived(t)
 
-	chat := d.chatOf(t, duty)
-	if r := d.waiting(t, 1); r.Chat != chat || r.Duty != duty.Path || !strings.Contains(r.Detail, "tasks/1") {
+	chat := d.chatOf(t, task)
+	if r := d.waiting(t, 1); r.Chat != chat || r.Note != task.Note || !strings.Contains(r.Detail, "tasks/1") {
 		t.Fatalf("%+v", r)
 	}
 	d.made(t)
-	list, err := d.duties.List("work")
-	if err != nil {
-		t.Fatal(err)
-	}
-	last := list[slices.IndexFunc(list, func(each topics.Duty) bool { return each.Path == duty.Path })].Last
+	list := ofTopic(t, d.planned, "work")
+	last := list[slices.IndexFunc(list, func(each scheduled.Task) bool { return each.Note == task.Note })].Last
 	if in := d.relays(t, chat); last == nil || last.SessionID != chat || last.Text != "Noted." || last.MessageID == "" || len(in) != 1 || last.Seq != in[0].reply {
 		t.Fatalf("%+v, %+v", last, in)
 	}
 	if len(d.relays(t, d.main)) != 0 {
 		t.Fatal("a routine result reached the main chat")
 	}
-	// The outcome of the owner's button is held to the duty as well, and the change is made once.
+	// The outcome of the owner's button is held to the task as well, and the change is made once.
 	r := d.waiting(t, 1)
 	if _, err := d.desk.Answer(r.ID, r.Hash, true); err != nil {
 		t.Fatal(err)
@@ -233,8 +231,8 @@ func TestANewsDutysMessageIsItsResultAndKeepsItsApproval(t *testing.T) {
 	d.made(t, 1)
 }
 
-func TestAnUnknownTopicOrDutyIsToldToTheAgent(t *testing.T) {
-	for more, want := range map[string]string{"topic": "personal", "duty": "no standing duty"} {
+func TestAnUnknownTopicOrTaskIsToldToTheAgent(t *testing.T) {
+	for more, want := range map[string]string{"topic": "personal", "task": "no scheduled task"} {
 		d := newMessageDesk(t)
 		d.run(t, backgroundCall("message_owner", ownerMessage("News.", map[string]any{more: "Nowhere"})))
 		events, err := d.b.artifact(t.Context(), d.b.service.Snapshot())
@@ -260,7 +258,7 @@ func openTopicDesk(t *testing.T, root, main, model string) (*messageDesk, topics
 		t.Fatal(err)
 	}
 	f.b.topics = service
-	d := &messageDesk{newsDesk: &newsDesk{dutyDesk: &dutyDesk{backgroundFixture: f, topics: service}, main: main}}
+	d := &messageDesk{newsDesk: &newsDesk{plannedDesk: &plannedDesk{backgroundFixture: f, topics: service}, main: main}}
 	return d, d.topic(t, "travel")
 }
 

@@ -38,19 +38,19 @@ type Place struct {
 	App   string `json:"app,omitempty"`   // its id, for work on that app
 }
 
-// Approval is what the duties behind some work ask of whoever does it.
+// Approval is what the scheduled tasks behind some work ask of whoever does it.
 type Approval struct {
-	Duties []string `json:"duties,omitempty"` // the paths of their notes, the first one first
+	Notes []string `json:"duties,omitempty"` // the paths of their notes, the first one first
 	// AskFirst tells whether one of them wanted the owner asked before every change when
 	// it gave the work.
 	AskFirst bool `json:"askFirst,omitempty"`
 }
 
-// Add keeps what was there: later work in a session can build on what a duty asked for.
+// Add keeps what was there: later work in a session can build on what a scheduled task asked for.
 func (a *Approval) Add(more Approval) {
-	for _, duty := range more.Duties {
-		if !slices.Contains(a.Duties, duty) {
-			a.Duties = append(a.Duties, duty)
+	for _, duty := range more.Notes {
+		if !slices.Contains(a.Notes, duty) {
+			a.Notes = append(a.Notes, duty)
 		}
 	}
 	a.AskFirst = a.AskFirst || more.AskFirst
@@ -139,7 +139,7 @@ func (t Task) sender() peers.Sender {
 }
 
 func (t Task) clone() Task {
-	t.Askers, t.Duties = slices.Clone(t.Askers), slices.Clone(t.Duties)
+	t.Askers, t.Notes = slices.Clone(t.Askers), slices.Clone(t.Notes)
 	if t.Worktree != nil {
 		worktree := *t.Worktree
 		t.Worktree = &worktree

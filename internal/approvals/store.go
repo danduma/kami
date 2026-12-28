@@ -19,7 +19,7 @@ import (
 
 // started is set just before a change is made. After a restart it separates what
 // was only allowed from what may already have happened. ask_first lists the requests
-// with Origin.AskFirst, origin_duties holds Origin.Duties and shared Origin.Shared as JSON; as their own tables
+// with Origin.AskFirst, origin_duties holds Origin.Notes, origin_task_ids Origin.TaskIDs and shared Origin.Shared as JSON; as their own tables
 // they also fit files saved without them.
 const schema = `
 CREATE TABLE IF NOT EXISTS requests (
@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS requests (
 CREATE INDEX IF NOT EXISTS requests_state ON requests(state);
 CREATE TABLE IF NOT EXISTS ask_first (request TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS origin_duties (request TEXT PRIMARY KEY, duties TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS origin_task_ids (request TEXT PRIMARY KEY, ids TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS shared (request TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value INTEGER NOT NULL);
 `
@@ -96,7 +97,7 @@ func (s *Service) insert(r Request) error {
 	defer tx.Rollback()
 	if _, err := tx.Exec(`INSERT INTO requests(id,kind,chat,task,job,duty,connection,title,reason,detail,payload,hash,state,created,shown)
 		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		r.ID, r.Kind, r.Chat, r.Task, r.Job, r.Duty, r.Connection, r.Title, r.Reason, r.Detail, r.Payload, r.Hash, r.State, r.CreatedAt, r.ShownAt); err != nil {
+		r.ID, r.Kind, r.Chat, r.Task, r.Job, r.Note, r.Connection, r.Title, r.Reason, r.Detail, r.Payload, r.Hash, r.State, r.CreatedAt, r.ShownAt); err != nil {
 		return err
 	}
 	if r.AskFirst {
@@ -104,12 +105,21 @@ func (s *Service) insert(r Request) error {
 			return err
 		}
 	}
-	if len(r.Duties) > 0 {
-		duties, err := json.Marshal(r.Duties)
+	if len(r.Notes) > 0 {
+		duties, err := json.Marshal(r.Notes)
 		if err != nil {
 			return err
 		}
 		if _, err := tx.Exec("INSERT INTO origin_duties(request,duties) VALUES(?,?)", r.ID, string(duties)); err != nil {
+			return err
+		}
+	}
+	if len(r.TaskIDs) > 0 {
+		ids, err := json.Marshal(r.TaskIDs)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec("INSERT INTO origin_task_ids(request,ids) VALUES(?,?)", r.ID, string(ids)); err != nil {
 			return err
 		}
 	}
@@ -141,7 +151,7 @@ func (s *Service) list(where string, args ...any) ([]Request, error) {
 
 // read is list with a value for Payload: the column, or NULL to leave it out.
 func (s *Service) read(payload, where string, args ...any) ([]Request, error) {
-	rows, err := s.db.Query(`SELECT id,kind,chat,task,job,duty,connection,id IN (SELECT request FROM ask_first),(SELECT duties FROM origin_duties WHERE request=requests.id),(SELECT data FROM shared WHERE request=requests.id),title,reason,detail,`+payload+`,hash,state,answered_by,outcome,created,shown,answered,finished
+	rows, err := s.db.Query(`SELECT id,kind,chat,task,job,duty,connection,id IN (SELECT request FROM ask_first),(SELECT duties FROM origin_duties WHERE request=requests.id),(SELECT ids FROM origin_task_ids WHERE request=requests.id),(SELECT data FROM shared WHERE request=requests.id),title,reason,detail,`+payload+`,hash,state,answered_by,outcome,created,shown,answered,finished
 		FROM requests WHERE `+where+" ORDER BY created, rowid", args...)
 	if err != nil {
 		return nil, err
@@ -150,13 +160,18 @@ func (s *Service) read(payload, where string, args ...any) ([]Request, error) {
 	out := []Request{}
 	for rows.Next() {
 		var r Request
-		var duties, shared []byte
-		if err := rows.Scan(&r.ID, &r.Kind, &r.Chat, &r.Task, &r.Job, &r.Duty, &r.Connection, &r.AskFirst, &duties, &shared, &r.Title, &r.Reason, &r.Detail, &r.Payload, &r.Hash,
+		var duties, ids, shared []byte
+		if err := rows.Scan(&r.ID, &r.Kind, &r.Chat, &r.Task, &r.Job, &r.Note, &r.Connection, &r.AskFirst, &duties, &ids, &shared, &r.Title, &r.Reason, &r.Detail, &r.Payload, &r.Hash,
 			&r.State, &r.AnsweredBy, &r.Outcome, &r.CreatedAt, &r.ShownAt, &r.AnsweredAt, &r.FinishedAt); err != nil {
 			return nil, err
 		}
 		if duties != nil {
-			if err := json.Unmarshal(duties, &r.Duties); err != nil {
+			if err := json.Unmarshal(duties, &r.Notes); err != nil {
+				return nil, err
+			}
+		}
+		if ids != nil {
+			if err := json.Unmarshal(ids, &r.TaskIDs); err != nil {
 				return nil, err
 			}
 		}

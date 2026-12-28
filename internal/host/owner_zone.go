@@ -16,7 +16,7 @@ import (
 // clientZoneHeader is on every request of an app, and names the time zone of the device.
 const clientZoneHeader = "X-Client-Time-Zone"
 
-// ownerZone keeps the time zone of the device that the owner used last. Background work, duties and
+// ownerZone keeps the time zone of the device that the owner used last. Background work, scheduled tasks and
 // notices have no message of the owner to read it from. It becomes the zone of the whole Host, so
 // that plans, commands and agent programs have the owner's day too.
 type ownerZone struct {

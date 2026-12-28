@@ -41,10 +41,10 @@
 .topic-menu-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .workspace-header-start .header-menu-panel { left: 0; right: auto; }
 .topic-panel h3 { margin: 12px 8px 6px; font-size: 12px; font-weight: 550; color: var(--muted); }
-.topic-duty { display: flex; align-items: flex-start; gap: 12px; padding: 9px 8px; }
-.topic-duty > div { display: grid; flex: 1; gap: 2px; min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
-.topic-duty .topic-duty-result { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-.topic-duty small[role=alert] { color: var(--danger); }
+.topic-task { display: flex; align-items: flex-start; gap: 12px; padding: 9px 8px; }
+.topic-task > div { display: grid; flex: 1; gap: 2px; min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.topic-task .topic-task-result { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.topic-task small[role=alert] { color: var(--danger); }
 
 .mention-chip { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 0 7px 0 5px; border-radius: 7px; background: var(--accent-soft); color: var(--accent); font-weight: 500; vertical-align: baseline; white-space: normal; overflow-wrap: anywhere; }
 .user-message .mention-chip { background: var(--canvas); }

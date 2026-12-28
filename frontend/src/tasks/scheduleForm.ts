@@ -1,6 +1,6 @@
 import type { Schedule, ScheduleCreate, SchedulePatch, ScheduleTiming } from './schedules.ts'
 
-export type SimpleScheduleKind = 'at' | 'daily' | 'weekly' | 'every'
+export type SimpleScheduleKind = 'at' | 'daily' | 'weekly' | 'every' | 'news'
 export type IntervalUnit = 'minutes' | 'hours' | 'days'
 export type ScheduleForm = {
   title: string; prompt: string; kind: SimpleScheduleKind | 'custom'; when: Date; zone: string
@@ -33,11 +33,11 @@ export function initialScheduleForm(task?: Schedule, now = new Date()): Schedule
   nextHour.setHours(nextHour.getHours() + 1, 0, 0, 0)
   const seconds = record?.everySeconds ?? 3600
   const unit: IntervalUnit = seconds % 86400 === 0 ? 'days' : seconds % 3600 === 0 ? 'hours' : 'minutes'
-  const kind = record?.kind === 'after' ? 'at' : record?.kind ?? 'at'
+  const kind = task?.when === 'news' ? 'news' : record?.kind === 'after' ? 'at' : record?.kind ?? 'at'
   const editable = kind !== 'cron' && kind !== 'rrule' && !(kind === 'every' && seconds % 60 !== 0)
   return {
     title: record?.title ?? '', prompt: record?.prompt ?? '', kind: editable ? kind as SimpleScheduleKind : 'custom',
-    when: record ? new Date(record.scheduledAt) : nextHour,
+    when: record?.scheduledAt ? new Date(record.scheduledAt) : nextHour,
     zone: record?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     weekdays: record?.weekdays?.slice() ?? [((now.getDay() + 6) % 7) + 1],
     interval: editable ? String(seconds / intervalSeconds[unit]) : '1', unit: editable ? unit : 'hours', timingChanged: !task,
@@ -48,7 +48,7 @@ export function automaticTaskTitle(prompt: string) {
 }
 export function formTiming(form: ScheduleForm, now = new Date()): ScheduleTiming {
   const { kind, when, zone, weekdays } = form
-  if (kind === 'custom') throw new ScheduleFormError('time', 'Choose a new time.')
+  if (kind === 'custom' || kind === 'news') throw new ScheduleFormError('time', 'Choose a new time.')
   if (kind === 'every') {
     const amount = Number(form.interval)
     const seconds = amount * intervalSeconds[form.unit]
@@ -77,9 +77,10 @@ export function scheduleSubmission(form: ScheduleForm, task: Schedule | undefine
     const patch: SchedulePatch = {}
     if (title !== task.record.title) patch.title = title
     if (prompt !== task.record.prompt) patch.prompt = prompt
-    if (form.timingChanged) patch.timing = formTiming(form, now)
+    if (form.timingChanged && form.kind !== 'news') patch.timing = formTiming(form, now)
+    else if (form.timingChanged && task.when !== 'news') patch.when = 'news'
     return patch
   }
   if (!mainSessionId) throw new Error('The main chat could not be prepared.')
-  return { title, prompt, timing: formTiming(form, now), target: { kind: 'session', sessionId: mainSessionId } }
+  return { title, prompt, ...(form.kind === 'news' ? { when: 'news' } : { timing: formTiming(form, now) }), target: { kind: 'session', sessionId: mainSessionId } }
 }

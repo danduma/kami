@@ -187,7 +187,7 @@ func (s *Service) change(id string, edit func(*Task)) error {
 	return nil
 }
 
-// Task returns what is saved of a task or helper. It works before Attach. What a duty asks
+// Task returns what is saved of a task or helper. It works before Attach. What a scheduled task asks
 // for holds for the whole task, so a helper has the approval of its orchestrator.
 func (s *Service) Task(id string) (Task, bool) {
 	s.mu.Lock()
@@ -430,9 +430,9 @@ func (s *Service) TellApp(ctx context.Context, app, text, except string) error {
 	return errors.Join(problems...)
 }
 
-// approve saves what a duty asks for before the agent can act on its work.
+// approve saves what a scheduled task asks for before the agent can act on its work.
 func (s *Service) approve(task Task, more Approval) error {
-	if len(more.Duties) == 0 && !more.AskFirst {
+	if len(more.Notes) == 0 && !more.AskFirst {
 		return nil
 	}
 	return s.change(task.ID, func(t *Task) { t.Add(more) })

@@ -94,3 +94,16 @@ test('a date field in another timezone names the right instant, also around cloc
   ]) assert.equal(zonedInstant(local, zone).toISOString(), utc, local + ' ' + zone)
   assert.ok(Number.isNaN(zonedInstant('', 'UTC').getTime()))
 })
+test('a task can wait for news instead of having times, and the other way round', () => {
+  const news: Schedule = { ...custom, when: 'news', record: { id: 'mail', title: 'Mail', prompt: 'Answer it', kind: 'news', scheduledAt: '' } }
+  const form = initialScheduleForm(news, now)
+  assert.equal(form.kind, 'news'); assert.ok(form.when > now)
+  form.timingChanged = true
+  assert.deepEqual(scheduleSubmission(form, news, 'main', now), {})
+  form.kind = 'every'; form.interval = '1'; form.unit = 'hours'
+  assert.deepEqual(scheduleSubmission(form, news, 'main', now), { timing: { kind: 'every', every_seconds: 3600 } })
+  const timed = initialScheduleForm(custom, now); timed.kind = 'news'; timed.timingChanged = true
+  assert.deepEqual(scheduleSubmission(timed, custom, 'main', now), { when: 'news' })
+  const fresh = initialScheduleForm(undefined, now); fresh.prompt = 'Answer it'; fresh.kind = 'news'
+  assert.deepEqual(scheduleSubmission(fresh, undefined, 'main', now), { title: 'Answer it', prompt: 'Answer it', when: 'news', target: { kind: 'session', sessionId: 'main' } })
+})
