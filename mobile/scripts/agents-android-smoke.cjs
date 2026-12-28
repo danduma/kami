@@ -20,7 +20,8 @@ const unescape = text => text.replace(/&quot;/g, '"').replace(/&apos;/g, "'").re
 
 function nodes() {
   // The dump fails while something on the screen moves. The next look tries again.
-  try { adb('shell', 'uiautomator', 'dump', dump) } catch (error) { if (!String(error.stdout).includes('dumped to:')) return [] }
+  // An older one goes first: a dump can fail without a word, and would leave the screen of before.
+  try { adb('shell', `rm -f ${dump}; uiautomator dump ${dump}`) } catch (error) { if (!String(error.stdout).includes('dumped to:')) return [] }
   let xml
   try { xml = adb('shell', 'cat', dump) } catch { return [] }
   return [...xml.matchAll(/<node\b[^>]+>/g)].map(([tag]) => Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [name, unescape(value)])))
