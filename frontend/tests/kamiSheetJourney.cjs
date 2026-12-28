@@ -48,7 +48,7 @@ function kamiHost() {
     if (at === '/v1/permissions') return { permissions, typedYes }
     if (at === '/v1/approvals/settings') { typedYes = body.typedYes; return { typedYes } }
     if (at === '/v1/connectors/mail') { saved.push(body); permissions = permissions.map(row => row.id === 'mail' ? { ...row, access: body.access, reach: body.access === 'write' ? 'free' : 'asks' } : row); return {} }
-    if (at === '/v1/approvals/standing/standing-1') { permissions = permissions.filter(row => row.id !== 'standing-1'); return [204] }
+    if (at === '/v1/approvals/standing/standing-1') { permissions = permissions.filter(row => row.id !== 'standing-1'); return {} }
     if (at === '/v1/channels/rules/rule-1') { permissions = permissions.filter(row => row.id !== 'rule-1'); return [204] }
     if (at === '/v1/apps/watering/grants') { permissions = permissions.map(row => row.id === 'watering' ? { ...row, grants: body } : row); return body }
     if (at === '/v1/settings/proactive') return { enabled: true, phase: 'waiting', nextRunAt: Date.now() + 90 * 60_000 }

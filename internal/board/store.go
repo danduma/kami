@@ -119,12 +119,14 @@ type Persona struct {
 	Name       string `json:"name"`
 	Look       string `json:"look"`             // Drawn by the clients, such as bit:star.dot.sort.rose.
 	Shifts     *bool  `json:"shifts,omitempty"` // Whether it takes other shapes while working.
+	Accent     string `json:"accent,omitempty"` // A color of the clients for the user's own messages, links and marks.
 	Introduced bool   `json:"introduced"`       // The user has seen or skipped the introduction.
 }
 
 const defaultName = "Kami"
 
 var lookPattern = regexp.MustCompile(`^bit(:[a-z]{1,20})(\.[a-z]{1,20}){3}$`)
+var accentPattern = regexp.MustCompile(`^[a-z]{0,20}$`)
 
 // CalledName is the name the user gave it, or Kami.
 func (s *Store) CalledName() string {
@@ -451,6 +453,7 @@ type Settings struct {
 	Name        *string `json:"name,omitempty"`
 	Look        *string `json:"look,omitempty"`
 	Shifts      *bool   `json:"shifts,omitempty"`
+	Accent      *string `json:"accent,omitempty"`
 	Introduced  *bool   `json:"introduced,omitempty"`
 }
 
@@ -461,6 +464,9 @@ func (s *Store) Configure(settings Settings) error {
 	if settings.Look != nil && *settings.Look != "" && !lookPattern.MatchString(*settings.Look) {
 		return errors.New("look is not valid")
 	}
+	if settings.Accent != nil && !accentPattern.MatchString(*settings.Accent) {
+		return errors.New("accent is not valid")
+	}
 	return s.change(func(state *State) error {
 		if settings.Name != nil {
 			state.Name = personaName(*settings.Name)
@@ -470,6 +476,9 @@ func (s *Store) Configure(settings Settings) error {
 		}
 		if settings.Shifts != nil {
 			state.Shifts = settings.Shifts
+		}
+		if settings.Accent != nil {
+			state.Accent = *settings.Accent
 		}
 		if settings.Introduced != nil {
 			state.Introduced = *settings.Introduced

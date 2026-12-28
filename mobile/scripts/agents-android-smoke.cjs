@@ -21,7 +21,8 @@ const unescape = text => text.replace(/&quot;/g, '"').replace(/&apos;/g, "'").re
 function nodes() {
   // The dump fails while something on the screen moves. The next look tries again.
   try { adb('shell', 'uiautomator', 'dump', dump) } catch (error) { if (!String(error.stdout).includes('dumped to:')) return [] }
-  const xml = adb('shell', 'cat', dump)
+  let xml
+  try { xml = adb('shell', 'cat', dump) } catch { return [] }
   return [...xml.matchAll(/<node\b[^>]+>/g)].map(([tag]) => Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [name, unescape(value)])))
 }
 const says = (node, what) => [node.text, node['content-desc'], node['resource-id']].some(text => typeof what === 'string' ? text === what : what.test(text ?? ''))
@@ -124,8 +125,14 @@ async function run() {
     await tap(/^Review: Send “Seed order” to Robin/); await find('Send this message?'); await find('Two bags of beans, please.'); await wait(400); screenshot('review-draft')
     await tap('Send'); await gone('Send this message?'); await gone(/^Review:/)
     assert.equal((await control('sent')).at(-1).draft.to, 'robin@garden.example')
-    await tap('Open chat list'); await tap(/^Kami/); await find('Message')
     passed('a message is read and sent over the chat that the owner is in')
+
+    await control('hold', { more: { kind: 'message', title: 'Send “Seed order” to Robin', scheduled: 'Morning round', always: 'robin@garden.example', draft: { id: 'change-1', hash: 'v1', account: 'lin@garden.example', to: 'robin@garden.example', subject: 'Seed order', body: 'Two bags of beans, please.', scheduled: 'Morning round', always: 'robin@garden.example' } } })
+    await tap(/^Review: Send “Seed order” to Robin/); await find('Send this message?'); await find('Always allow for this scheduled task'); await wait(400); screenshot('review-always')
+    await tap('Always allow for this scheduled task'); await gone('Send this message?'); await gone(/^Review:/)
+    assert.equal((await control('sent')).at(-1).always, true)
+    await tap('Open chat list'); await tap(/^Kami/); await find('Message')
+    passed('a message of a scheduled task can always be allowed')
 
     await control('begin'); await wait(500); adb('shell', 'input', 'keyevent', '3'); await inFront(false, 'the phone shows its start screen')
     await control('permit'); await wait(1500)

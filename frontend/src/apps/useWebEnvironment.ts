@@ -11,7 +11,7 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)')
 const narrow = () => matchMedia('(max-width: 760px)')
 function followTheme(tell: () => void) {
   const observer = new MutationObserver(tell)
-  observer.observe(root(), { attributes: true, attributeFilter: ['data-theme'] })
+  observer.observe(root(), { attributes: true, attributeFilter: ['data-theme', 'data-accent'] })
   return () => observer.disconnect()
 }
 const follow = (query: () => MediaQueryList) => (tell: () => void) => {
@@ -25,6 +25,7 @@ const followMotion = follow(reduced), followWidth = follow(narrow)
 export function useWebEnvironment(look?: AppLook): AppEnvironment {
   const { language } = useLocale()
   const dark = useSyncExternalStore(followTheme, () => root().dataset.theme === 'dark')
+  const chosen = useSyncExternalStore(followTheme, () => root().dataset.accent)
   const reducedMotion = useSyncExternalStore(followMotion, () => reduced().matches)
   const small = useSyncExternalStore(followWidth, () => narrow().matches)
   const accent = look?.accent, floating = look?.titleBar === 'floating'
@@ -33,5 +34,5 @@ export function useWebEnvironment(look?: AppLook): AppEnvironment {
     const colors = Object.fromEntries(Object.entries(variables).map(([name, variable]) => [name, style.getPropertyValue(variable).trim()])) as AppColors
     // A floating title bar lies over the page, with the heights of .app-toolbar.
     return { dark, colors: appColors(colors, dark, accent), safeArea: { top: floating ? small ? 58 : 68 : 0, right: 0, bottom: 0, left: 0 }, textScale: 1, language, reducedMotion }
-  }, [dark, accent, floating, small, language, reducedMotion])
+  }, [dark, chosen, accent, floating, small, language, reducedMotion])
 }

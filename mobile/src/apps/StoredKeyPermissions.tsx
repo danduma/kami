@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Pressable, Switch, Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 import { useAppCache } from '../../../frontend/src/apps/cacheContext'
 import { fetchPermissions, saveFetchPermission, fetchPermissionCopy, type FetchPermission } from '../../../frontend/src/apps/fetchPermissions'
 import { useLocale } from '../locale'
-import { Hint } from '../ui'
+import { Hint, Switch } from '../ui'
 import { StoredKeyForm } from './StoredKeyForm'
 
 export function FetchPermissions({ id }: { id: string }) {

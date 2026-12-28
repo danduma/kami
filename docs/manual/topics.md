@@ -41,6 +41,6 @@ Two kinds of topics come with tasks to choose from. Say "I want a marketing topi
 
 ## News from a topic
 
-Results appear in the topic's chat. If one is important, the main chat gets a line too, with a link. Numbers in the chat list show what you have not read.
+Results appear in the topic's chat. If one is important, the main chat gets a line too, with a link. Numbers in the chat list show what you have not read. On the phone, press **Chats** once more to open the list.
 
 Type **@** and the name of a topic to use what it knows in another chat.

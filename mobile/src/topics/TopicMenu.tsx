@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { StyleSheet, Switch, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { CalendarDays, Goal as GoalIcon, MessageCircle } from 'lucide-react-native'
 import { useKnownApps } from '../../../frontend/src/apps/placesContext'
 import { boardApi } from '../../../frontend/src/board/board'
@@ -10,7 +10,7 @@ import { ApiError, type Controller, type Schedule } from '../api'
 import { appIcon } from '../appIcons'
 import { MenuRow } from '../apps/AppHistory'
 import { useLocale } from '../locale'
-import { danger, Hint, ink, s, Sheet, SheetScroll } from '../ui'
+import { danger, Hint, ink, s, Sheet, SheetScroll, Switch } from '../ui'
 
 export type TopicGo = { chat: (id: string) => void; goals: (topic: string) => void; tasks: (topic: string) => void; app: (id: string) => void }
 

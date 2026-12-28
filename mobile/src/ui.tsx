@@ -1,12 +1,13 @@
 import { ChiefBit } from './Bit'
 import { useLocale } from './locale'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type AccessibilityState, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native'
+import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch as NativeSwitch, Text, TextInput, useWindowDimensions, View, type AccessibilityState, type StyleProp, type SwitchProps, type TextInputProps, type ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient'
 import { X } from 'lucide-react-native'
 import { useBlockWorkspaceGestures } from './WorkspaceGestures'
-import { dark } from './theme'
+import { ACCENTS } from '../../frontend/src/bots/accent'
+import { accentPaint, dark } from './theme'
 
 export const ink = '#17191c'
 export const muted = '#70747a'
@@ -14,12 +15,14 @@ export const quiet = '#81858a'
 export const line = '#e9eaec'
 export const edge = '#e9eaec'
 export const glass = '#ffffff'
-export const accent = '#222427'
+export const accent = accentPaint?.accent ?? '#222427'
 export const wash = '#eff0f2'
+export const accentSoft = accentPaint?.soft ?? wash
 export const danger = '#a54343'
 export const success = '#3e6a52'
 export const warning = '#88601f'
-export const userBubble = '#cce4fc'
+export const standardBubble = dark ? ACCENTS.sky.dark.bubble : '#cce4fc'
+export const userBubble = accentPaint?.bubble ?? standardBubble
 export const logo = require('../assets/harness-whale.png')
 
 /** The ground of what floats over a chat. It is solid, so the words below never show through it. */
@@ -62,6 +65,9 @@ export function Button({ label, accessibilityLabel, children, onPress, primary, 
     <Text style={[s.buttonLabel, primary && { color: '#fff' }, dangerTone && { color: danger }]}>{label}</Text>
   </Pressable>
 }
+
+/** On in the accent colour, everywhere alike. */
+export function Switch(props: SwitchProps) { return <NativeSwitch trackColor={{ false: '#d5d9e4', true: accent }} thumbColor="#fff" {...props} /> }
 
 export function Field({ label, style, ...props }: TextInputProps & { label: string }) {
   return <View style={s.fieldWrap}>

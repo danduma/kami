@@ -82,11 +82,12 @@ function fakeHost() {
   /** Questions with these texts wait in the main chat, and no others. */
   const wait = (...texts) => questions(texts.map(text => ({ callId: text, turn: chats[main].turn, step: 1, state: 'open', questions: [{ id: 'q', question: text }] })))
   const signIn = (id, patch, event) => { const account = accounts.find(item => item.signIn?.id === id); Object.assign(account.signIn, patch); if (event) tell('agent.signin.' + event, account.signIn); return account }
+  const assistant = { look: '', name: '', shifts: true, introduced: true, personality: '' }
   function answer(method, url, body) {
     const at = url.pathname, chat = Object.keys(chats).find(id => at.startsWith('/v1/sessions/' + id + '/'))
     if (at === '/v1/host/start') return { mainSessionId: main }
     if (at === '/v1/sessions') return { sessions: [{ sessionId: other, title: 'Garden', createdAt: '2026-12-25T10:00:00Z' }] }
-    if (at === '/v1/board/settings') return { look: '', name: '', shifts: true, introduced: true, personality: '' }
+    if (at === '/v1/board/settings') return Object.assign(assistant, body)
     if (at === '/v1/topics') return { topics: [] }
     if (at === '/v1/activity') return { entries: [] }
     if (at === '/v1/permissions') return { permissions: [], typedYes: false }

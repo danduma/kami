@@ -7,9 +7,9 @@ import { mannerOf, manners, mannerText } from '../../../frontend/src/onboarding/
 import { useLocale } from '../locale'
 import { Button, Field, Hint, muted, s, SheetScroll } from '../ui'
 
-export function Choices<T extends string>({ label, options, value, onChange }: { label: string; options: Readonly<Record<T, string>>; value: T; onChange: (value: T) => void }) {
+export function Choices<T extends string>({ label, unnamed = false, options, value, onChange }: { label: string; /** The title above says it already. */ unnamed?: boolean; options: Readonly<Record<T, string>>; value: T; onChange: (value: T) => void }) {
   const { t } = useLocale()
-  return <View style={{ gap: 6 }}><Text style={s.caption}>{label}</Text><View accessibilityRole="radiogroup" style={styles.choices}>
+  return <View style={{ gap: 6 }}>{!unnamed && <Text style={s.caption}>{label}</Text>}<View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.choices}>
     {(Object.keys(options) as T[]).map(id => <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: value === id }} onPress={() => onChange(id)} style={[styles.choice, value === id && styles.on]}>
       <Text style={[s.caption, value === id && { color: '#fff' }]}>{t(options[id])}</Text></Pressable>)}
   </View></View>

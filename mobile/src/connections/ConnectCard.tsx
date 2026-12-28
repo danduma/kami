@@ -1,6 +1,6 @@
 import { WebsiteCard } from './WebsiteCard'
 import { useEffect, useState } from 'react'
-import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native'
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { CalendarDays, Check, Folder, Mail, Plug } from 'lucide-react-native'
 import type { ConnectCard as Card } from '../../../frontend/src/chat/cards/card'
 import type { ConnectionField } from '../../../frontend/src/api/connectionCalls'
@@ -17,7 +17,7 @@ import { AuthorizationProgress, MCPDetails } from '../extensions/Authorizations'
 import { JSONFile } from '../extensions/JSONFile'
 import { CardFrame } from '../cards/CardView'
 import { useLocale } from '../locale'
-import { accent, Button, Field, Hint, ink, muted, s, Sheet, SheetScroll } from '../ui'
+import { accent, Button, Field, Hint, ink, muted, s, Sheet, SheetScroll, Switch } from '../ui'
 
 const icons = { mail: Mail, calendar: CalendarDays, files: Folder } as const
 

@@ -25,7 +25,7 @@ Press **Give feedback** under a message and choose **More like this**, **Not use
 
 ## Language and colors
 
-**Settings → General** has the language and the light or dark look. The app speaks English, Simplified and Traditional Chinese, Spanish, Japanese, Brazilian Portuguese, French, German and Korean. In a chat, Kami answers in the language you write in.
+**Settings → General** has the language and the light or dark look. Under **Accent color** you choose the color of your own messages, of links and of marks. It is the same on all your devices. The app speaks English, Simplified and Traditional Chinese, Spanish, Japanese, Brazilian Portuguese, French, German and Korean. In a chat, Kami answers in the language you write in.
 
 ## Change Kami itself
 

@@ -1,4 +1,4 @@
-import { DesignKami } from './Bit'
+import { AccentChoice, DesignKami } from './Bit'
 import { ChatGPTConnection } from './ChatGPTConnection'
 import { saveChatGPT } from '../../frontend/src/settings/modelOAuth'
 import { ProtocolDropdown } from './ProtocolDropdown'
@@ -24,7 +24,7 @@ import { getAvatar, pickAvatar } from './library'
 import { LanguageSheet } from './LanguageSheet'
 import { Choices, Personality } from './board/Personality'
 import { accountKindApi, kindHelp, kindLabels, type AccountKind } from '../../frontend/src/accounts/kind'
-import { chooseTheme, themeChoice } from './theme'
+import { applyAccent, chooseTheme, themeChoice } from './theme'
 import { accent, Button, danger, Field, Hint, IconButton, edge, glass, ink, muted, Panel, s, Sheet, SheetScroll, wash, type PageChrome } from './ui'
 
 const providerLabels = { 'web-search': '网页搜索', 'image-generation': '图片生成' }
@@ -158,7 +158,10 @@ function Settings({ agentsFocus, api, cache, section, open, close, signOut, onSt
       <Hint error>{t(error)}</Hint>
     </SheetScroll>
     {languageOpen && <LanguageSheet onClose={() => setLanguageOpen(false)} />}
-    {appearanceOpen && <Sheet title={t('Appearance')} onClose={() => setAppearanceOpen(false)}>{afterClose => <SheetScroll><Choices label={t('Appearance')} options={themes} value={themeChoice} onChange={next => afterClose(() => { if (next !== themeChoice) chooseTheme(next) })} /></SheetScroll>}</Sheet>}
+    {appearanceOpen && <Sheet title={t('Appearance')} onClose={() => { setAppearanceOpen(false); applyAccent() }}>{afterClose => <SheetScroll>
+      <Choices unnamed label={t('Appearance')} options={themes} value={themeChoice} onChange={next => afterClose(() => { if (next !== themeChoice) chooseTheme(next) })} />
+      <AccentChoice />
+    </SheetScroll>}</Sheet>}
     {kindOpen && kind && <Sheet title={t('Personal or business')} onClose={() => setKindOpen(false)}><SheetScroll>
       <Choices label={t('What is this account for?')} options={kindLabels} value={kind} onChange={next => { if (next !== kind) void chooseKind(next) }} />
       <Text style={s.meta}>{t(kindHelp)}</Text>

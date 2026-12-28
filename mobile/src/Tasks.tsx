@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native'
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { CalendarDays, ChartNoAxesColumnIncreasing, ChevronRight, Clock3, FileText, FolderOpen, Hash, Inbox, MessageSquare, Plus, Send, type LucideIcon } from 'lucide-react-native'
 import { Controller, problem, type Schedule, type ScheduleState } from './api'
 import { useLocale, type Language } from './locale'
@@ -10,7 +10,7 @@ import { byTopic } from '../../frontend/src/topics/filter'
 import type { Topic } from '../../frontend/src/topics/topic'
 import { TopicFilter } from './topics/TopicFilter'
 import { ScheduleEditor, WeekdayLabels, scheduleError, targetLabels, timingLabels } from './ScheduleEditor'
-import { accent, Button, Hint, IconButton, ink, muted, Panel, s, success, Sheet, SheetScroll, TintIcon, type PageChrome } from './ui'
+import { accent, Button, Hint, IconButton, ink, muted, Panel, s, success, Sheet, SheetScroll, TintIcon, Switch, type PageChrome } from './ui'
 
 const labels = { active: '启用中', paused: '已暂停', ended: '已结束' }
 const colors = { active: '#f0f1f2', paused: '#f0f1f2', ended: '#edf3ef' }
@@ -223,7 +223,7 @@ export function Tasks({ api, cache, active, openChat, topic: wanted, onTopic, he
             note={[last.error, last.text].filter(Boolean).join('\n\n')} />}
           {!resting && !task.problem && task.status !== 'ended' && <Panel style={styles.detailCard}>
             <View style={styles.detailCardCopy}><Text style={styles.detailValue}>{t('Ask me first')}</Text><Text style={s.meta}>{t('Anything that cannot be undone waits for your button.')}</Text></View>
-            <Switch accessibilityLabel={t('Ask me first')} style={styles.ask} value={!!task.askFirst} disabled={busy} onValueChange={askFirst => void mutate(() => api.editSchedule(id, task.updatedAt ?? null, { askFirst }))} trackColor={{ false: '#d5d9e4', true: accent }} thumbColor="#fff" />
+            <Switch accessibilityLabel={t('Ask me first')} style={styles.ask} value={!!task.askFirst} disabled={busy} onValueChange={askFirst => void mutate(() => api.editSchedule(id, task.updatedAt ?? null, { askFirst }))} />
           </Panel>}
           {!!task.problem && <Hint error>{t('This task cannot run.') + ' ' + t(task.problem)}</Hint>}
           {resting && <Hint>{t('This topic is archived. Its scheduled tasks rest until you bring it back.')}</Hint>}

@@ -15,14 +15,14 @@ import { FileIcon } from './FileIcon'
 import { shareDownload, type RemoteFile } from './library'
 import { useLocale } from './locale'
 import { MarkdownText } from './MarkdownText'
-import { dark } from './theme'
+import { accentPaint, dark } from './theme'
 import { Button, edge, Hint, IconButton, ink, muted, s, useReducedMotion } from './ui'
 
 const awake = () => AppState.currentState === 'active'
 // The names of the editor's own style sheet. The theme turns them around where it is dark.
 const colors = {
   canvas: '#fff', ink, muted, quiet: '#92929d', line: edge, 'line-strong': '#d8d8e1', 'surface-2': '#f3f3f6', 'surface-hover': '#efeff3',
-  accent: '#7863be', 'accent-soft': '#f0ebfc', focus: '#8d75d1', 'button-ink': '#202024', 'button-text': '#fff',
+  accent: accentPaint?.accent ?? '#7863be', 'accent-soft': accentPaint?.soft ?? '#f0ebfc', focus: accentPaint?.accent ?? '#8d75d1', 'button-ink': '#202024', 'button-text': '#fff',
 }
 
 /** In a chat: something that Kami made. It opens here, and lies in Documents. */

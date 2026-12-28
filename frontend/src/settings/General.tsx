@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LogOut, Power } from 'lucide-react'
 import { ThemeChoice } from '../layout/Theme'
+import { AccentChoice } from '../layout/Accent'
 import { accountKindApi, kindHelp, kindLabels, type AccountKind } from '../accounts/kind'
 import { request } from '../api/controller'
 import { useLocale } from '../locale'
@@ -16,7 +17,7 @@ export function General({ userId, phone, account }: { userId: string; /** Opens 
   useEffect(() => { if (phone) pairing.current?.scrollIntoView({ block: 'start' }) }, [phone])
   return <div className="settings-general">
     <Language />
-    <section><h2 className="settings-section-title">{t('Appearance')}</h2><ThemeChoice /></section>
+    <section><h2 className="settings-section-title">{t('Appearance')}</h2><ThemeChoice /><AccentChoice /></section>
     <div ref={pairing}><PhonePairing userId={userId} /></div>
     {platform.changeServer && <section><h2 className="settings-section-title">{t('Server')}</h2><div className="settings-server"><ServerChoice /></div></section>}
     <section><h2 className="settings-section-title">{t('Account')}</h2>

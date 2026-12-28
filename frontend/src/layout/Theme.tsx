@@ -17,16 +17,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [theme])
   return <Context.Provider value={{ theme, setTheme, toggle: () => setTheme(value => value === 'light' ? 'dark' : 'light') }}>{children}</Context.Provider>
 }
+export const useTheme = () => useContext(Context)!
 export function ThemeToggle() {
-  const { t } = useLocale()
-  const value = useContext(Context)!
+  const { t } = useLocale(), value = useTheme()
   const label = t(value.theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme')
   return <button type="button" className="icon-button theme-toggle" aria-label={label} title={label} onClick={value.toggle}>
     {value.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
   </button>
 }
 export function ThemeChoice() {
-  const { t } = useLocale(), { theme, setTheme } = useContext(Context)!
+  const { t } = useLocale(), { theme, setTheme } = useTheme()
   return <div className="board-chips" role="radiogroup" aria-label={t('Appearance')}>{([['light', 'Light'], ['dark', 'Dark']] as const).map(([id, label]) =>
     <button key={id} type="button" role="radio" aria-checked={theme === id} onClick={() => setTheme(id)}>{t(label)}</button>)}</div>
 }

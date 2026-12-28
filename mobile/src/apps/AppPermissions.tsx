@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Pressable, Switch, Text, TextInput, View } from 'react-native'
+import { Pressable, Text, TextInput, View } from 'react-native'
 import { useAppCache } from '../../../frontend/src/apps/cacheContext'
 import { appGrants, saveAppGrants, listAppConnectors, appGrantsCopy, type AppGrants, type AppGrantsView, type ConnectorSummary } from '../../../frontend/src/apps/grants'
 import { useLocale } from '../locale'
-import { Hint } from '../ui'
+import { Hint, Switch } from '../ui'
 
 export function AppPermissions({ id }: { id: string }) {
   const cache = useAppCache(), { language } = useLocale(), copy = appGrantsCopy(language)

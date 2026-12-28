@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, AppState, Switch, Text, View } from 'react-native'
+import { Alert, AppState, Text, View } from 'react-native'
 import { Clock3, RefreshCw, Sparkles } from 'lucide-react-native'
 import { proactiveEnableProblem, proactivePhase, proactiveProblem, type ProactiveStatus } from '../../frontend/src/settings/proactiveState'
 import { ApiError, Controller } from './api'
 import { FeedbackList } from './Feedback'
 import { useLocale } from './locale'
-import { accent, Button, Hint, muted, Panel, s, SheetScroll } from './ui'
+import { accent, Button, Hint, muted, Panel, s, SheetScroll, Switch } from './ui'
 
 export function Proactive({ api, onModels }: { api: Controller; onModels: () => void }) {
   const { t, language } = useLocale()
@@ -62,7 +62,7 @@ export function Proactive({ api, onModels }: { api: Controller; onModels: () => 
         <View style={[s.row, { gap: 12 }]}>
           <Sparkles size={21} color={accent} strokeWidth={1.6} />
           <Text style={[s.body, { flex: 1, fontWeight: '600' }]}>{t('Enable proactive assistance')}</Text>
-          <Switch accessibilityLabel={t('Enable proactive assistance')} value={status.enabled} disabled={busy} onValueChange={enabled => void save(enabled)} trackColor={{ false: '#d5d9e4', true: accent }} thumbColor="#fff" />
+          <Switch accessibilityLabel={t('Enable proactive assistance')} value={status.enabled} disabled={busy} onValueChange={enabled => void save(enabled)} />
         </View>
       </Panel>
       {__DEV__ && <Panel style={{ paddingVertical: 22, gap: 22 }}>

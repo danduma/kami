@@ -81,7 +81,9 @@ async function run() {
     await tap(/^Kami: what it did and may do/); await reach('Coming up'); await reach('What Kami may do'); await reach('Memory'); screenshot('sheet-end')
     await tap(/^What Kami may do/); await find('Without asking'); screenshot('permissions')
     await tap(/^Access to Garden mail/, node => node.clickable === 'true'); await tap('Ask before what can\'t be undone', node => node.clickable === 'true'); await wait(600); assert.deepEqual(await control('saved'), [{ access: 'ask' }])
+    await reach('May send messages to robin@garden.example')
     await tap('End: Robin'); await find(/^This ends at once/); await tap('End'); await gone('Robin can fully control the seed orders')
+    await tap('End: Morning round'); await gone('May send messages to robin@garden.example')
     await reach('Typing yes is enough'); await tap('Typing yes is enough'); await wait(600); assert.equal(await control('typed'), true); screenshot('permissions-end')
     await back(); await find(/^Asks before what can’t be undone/)
     passed('permissions change where they are listed, and the way back leads to the sheet')
@@ -98,6 +100,16 @@ async function run() {
     await control('finish'); await find('Done') // The running clock of a task keeps the screen from being read.
     passed('a task elsewhere shows in the header, and under the bell while something waits')
     await back()
+
+    // Chats brings its list where it is open already, also as the second of two quick presses from another page.
+    await tap('Chats'); await find('Settings'); await wait(500); screenshot('chat-list'); await back(); await gone('Settings')
+    await tap('Today'); await gone('The seeds are in the shed.'); const [x, y] = middle(await find('Chats'))
+    adb('shell', `input tap ${x} ${y}; input tap ${x} ${y}`); await find('Settings')
+    passed('Chats opens the list when it is pressed again')
+    await tap('Settings'); await reach('Appearance'); await tap('Appearance'); await tap('Mint'); await find('Your messages look like this.'); await wait(500); screenshot('accent'); await tap('Close')
+    await start(); await find('The seeds are in the shed.'); await wait(800); screenshot('accent-chat')
+    assert.equal(JSON.parse(adb('shell', 'run-as', app, 'cat', 'files/chief.txt')).accent, 'mint')
+    passed('an accent colour is chosen, and the app starts again with it')
 
     adb('shell', 'settings', 'put', 'system', 'font_scale', '1.3'); await wait(1500); await start(); await tap(/^Kami: what it did and may do/); await find('You refused this'); await wait(500); screenshot('large-text')
     passed('large text')

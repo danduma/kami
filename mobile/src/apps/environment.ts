@@ -4,10 +4,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { appColors, type AppColors, type AppEnvironment, type AppLook } from '../../../frontend/src/apps/environment'
 import { useLocale } from '../locale'
 import { dark } from '../theme'
-import { accent, danger, ink, line, muted, useReducedMotion, wash } from '../ui'
+import { accent, accentSoft, danger, ink, line, muted, useReducedMotion, wash } from '../ui'
 
 const colors: AppColors = {
-  canvas: '#ffffff', surface: '#f7f7f8', raised: wash, ink, muted, line, accent, accentSoft: wash,
+  canvas: '#ffffff', surface: '#f7f7f8', raised: wash, ink, muted, line, accent, accentSoft,
   button: accent, buttonText: '#ffffff', danger, dangerSoft: '#fbeeee',
 }
 /** The height of an app's title bar below the status bar. */

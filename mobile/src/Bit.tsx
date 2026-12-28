@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AppState, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native'
+import { AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { File, Paths } from 'expo-file-system'
 import { sha256 } from 'js-sha256'
@@ -8,8 +8,9 @@ import { CHIEF, bodyIds, bodyNames, colourIds, colourNames, stateNames, surprise
 import { ChiefStoreContext, useChief } from '../../frontend/src/bots/chief'
 import { ChiefStore } from '../../frontend/src/bots/chiefStore'
 import { useLocale } from './locale'
-import { dark } from './theme'
-import { ink, line, muted, useReducedMotion } from './ui'
+import { accentText, ACCENTS, type Accent } from '../../frontend/src/bots/accent'
+import { applyAccent, dark } from './theme'
+import { Hint, ink, line, muted, s, standardBubble as standard, useReducedMotion, Switch } from './ui'
 
 // The bot that was shown last, and a copy for each account.
 const preference = new File(Paths.document, 'chief.txt'), copyFile = (account: string) => new File(Paths.document, 'chief-' + sha256(account) + '.txt')
@@ -26,6 +27,17 @@ function keep(text: string, account: string) {
 export function ChiefProvider({ children }: { children: ReactNode }) {
   const [store, setStore] = useState<ChiefStore>()
   useEffect(() => { preference.text().then(text => text, () => null).then(saved => setStore(new ChiefStore(saved, keep, chiefCopy))) }, [])
+  // The account that was opened may have another colour, chosen on another device.
+  useEffect(() => {
+    if (!store) return
+    let before = store.snapshot().account
+    return store.subscribe(() => {
+      const { account } = store.snapshot(), opened = before === 'loading' && account === 'ready'
+      before = account
+      // The copy is written after the store tells its listeners.
+      if (opened) setTimeout(applyAccent)
+    })
+  }, [store])
   return store && <ChiefStoreContext.Provider value={store}>{children}</ChiefStoreContext.Provider>
 }
 /** Reports each time the app comes back to the front. */
@@ -76,6 +88,20 @@ export function Swatches({ look, onChange, centered }: Choose) {
   return <View style={[styles.colours, centered && middle]}>
     {colourIds.map(colour => <Pressable key={colour} accessibilityRole="button" accessibilityLabel={t(colourNames[colour])} accessibilityState={{ selected: look.colour === colour }} onPress={() => onChange({ ...look, colour })}
       style={[styles.ring, look.colour === colour && { borderColor: ink }]}><View style={[styles.swatch, { backgroundColor: COLOURS[colour][0] }]} /></Pressable>)}
+  </View>
+}
+/** The colour of the owner's own messages, links and marks. The sample changes at once, and the app when it starts again. */
+export function AccentChoice() {
+  const { t, language } = useLocale(), { accent, save } = useChief(), title = accentText(language, 'title')
+  const swatch = (id: Accent, name: string, colour: string) => <Pressable key={id} accessibilityRole="radio" accessibilityLabel={name} accessibilityState={{ checked: accent === id }} onPress={() => save({ accent: id })}
+    style={[styles.ring, accent === id && { borderColor: ink }]}><View style={[styles.swatch, { backgroundColor: colour }]} /></Pressable>
+  return <View style={{ gap: 10 }}><Text style={s.caption}>{title}</Text>
+    <View accessibilityRole="radiogroup" accessibilityLabel={title} style={styles.colours}>
+      {swatch('', accentText(language, 'standard'), standard)}
+      {colourIds.map(id => swatch(id, t(colourNames[id]), COLOURS[id][0]))}
+    </View>
+    <View style={[styles.sample, { backgroundColor: accent ? ACCENTS[accent][dark ? 'dark' : 'light'].bubble : standard }]}><Text style={s.body}>{accentText(language, 'sample')}</Text></View>
+    <Hint>{accentText(language, 'covers')}</Hint>
   </View>
 }
 export function Shapes({ look, onChange, centered, bodies = bodyIds }: Choose & { bodies?: typeof bodyIds }) {
@@ -146,6 +172,7 @@ const styles = StyleSheet.create({
   states: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   state: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 11, borderRadius: 10, borderWidth: 1, borderColor: line, backgroundColor: '#fff' },
   colours: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  sample: { alignSelf: 'flex-end', maxWidth: '83%', borderRadius: 20, paddingHorizontal: 15, paddingVertical: 10 },
   ring: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
   swatch: { width: 34, height: 34, borderRadius: 17 },
   shapes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

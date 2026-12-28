@@ -566,6 +566,8 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   function choosePage(id: typeof tabs[number]['id']) {
     const change = () => showPane(id === 'chat' ? {} : id === 'apps' ? { apps: true } : id === 'documents' ? { documents: true } : { board: id })
     setReturnToChat(false)
+    // Chats is open already, also after the first of two quick presses: the next one brings its list.
+    if (id === 'chat' && selected === 'chat') { Keyboard.dismiss(); openNavigation(); return }
     if (tab === 'chat') { Keyboard.dismiss(); change(); return }
     setSection(null); setTab('chat'); change()
   }
@@ -634,8 +636,8 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     {!keyboard && !appOnScreen && <View accessibilityRole="tablist" accessibilityElementsHidden={navigationVisible} importantForAccessibility={navigationVisible ? 'no-hide-descendants' : 'auto'} style={[styles.navDock, { paddingBottom: Math.max(inset.bottom, 12) }]}><View style={styles.tabs}>
       {tabs.map(({ id, label, Icon }) => <Pressable accessibilityRole="tab" accessibilityLabel={t(label)} accessibilityState={{ selected: selected === id }} key={id}
         onPress={() => choosePage(id)} style={({ pressed }) => [styles.tab, pressed && s.pressed]}>
-        <TabIcon on={selected === id}><Icon size={22} color={selected === id ? ink : muted} strokeWidth={1.9} /></TabIcon>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} maxFontSizeMultiplier={1.15} style={[styles.tabLabel, selected === id && { color: ink }]}>{t(label)}</Text>
+        <TabIcon on={selected === id}><Icon size={22} color={selected === id ? accent : muted} strokeWidth={1.9} /></TabIcon>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} maxFontSizeMultiplier={1.15} style={[styles.tabLabel, selected === id && { color: accent }]}>{t(label)}</Text>
       </Pressable>)}
     </View></View>}
     {navigationVisible && <View style={StyleSheet.absoluteFill}>
