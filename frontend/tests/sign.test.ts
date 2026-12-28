@@ -177,7 +177,7 @@ test('a screen reader hears one sentence, whatever the bubble shows', async () =
   assert.equal((draw().match(/<i>/g) ?? []).length, 3)
   assert.doesNotMatch(draw(), /🚆/)
   assert.match(draw('🚆'), /🚆/)
-  assert.doesNotMatch(draw('🚆'), /<i>/)
+  assert.equal((draw('🚆').match(/<i>/g) ?? []).length, 3, 'the dots stay beside the emoji')
   assert.equal(heard(draw()), 'Kami is writing')
   assert.equal(heard(draw('🚆')), 'Kami is writing')
 })

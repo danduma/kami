@@ -3,7 +3,7 @@
 export function TypingBubble({ label, emoji }: { label: string; emoji?: string }) {
   return <span className="typing-bubble">
     <span className="sr-only">{label}</span>
-    {emoji ? <span key={emoji} className="typing-emoji" aria-hidden="true">{emoji}</span>
-      : <span className="typing-dots" aria-hidden="true"><i /><i /><i /></span>}
+    {emoji && <span className="typing-emoji" aria-hidden="true"><span key={emoji}>{emoji}</span></span>}
+    <span className="typing-dots" aria-hidden="true"><i /><i /><i /></span>
   </span>
 }
