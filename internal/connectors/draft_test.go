@@ -40,7 +40,7 @@ func TestAHeldMailIsShownAndSentAsTheOwnerLeavesIt(t *testing.T) {
 		{To: "bo@example.com", Cc: "ana@example.com", Subject: "Saturday", Body: "See you at 10.\nBo?"},
 	} {
 		held := draftOf(sendMail, mailBody(heldMail))
-		if err := d.hold(mine("main"), google, requestKind, "They asked", requestDetail(apiArgs{}, held.Request), held); err != nil {
+		if _, err := d.hold(mine("main"), google, requestKind, "They asked", requestDetail(apiArgs{}, held.Request), held); err != nil {
 			t.Fatal(err)
 		}
 		list, err := d.approvals.WaitingIn("main")

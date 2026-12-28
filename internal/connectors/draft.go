@@ -7,6 +7,7 @@ import (
 	"net/mail"
 	"net/url"
 	"path"
+	"slices"
 	"strings"
 
 	"kami/internal/approvals"
@@ -236,4 +237,43 @@ func editHeld(r approvals.Request, text cards.DraftText) (approvals.Card, error)
 	card.Detail = requestDetail(apiArgs{}, d.held.Request)
 	card.Payload, err = json.Marshal(d.held)
 	return card, err
+}
+
+// lasting tells what the owner can allow for every run of a scheduled task: messages to the
+// same people from the same account, and actions whose plugin says so. Other calls are asked
+// for each time, because nobody can tell from them what they pay for or delete.
+func lasting(r approvals.Request) (approvals.Lasting, bool) {
+	if held, fields, ok := readActionDraft(r); ok {
+		address, _ := fields[held.Message.To].(string) // held.To has the name that belongs to it.
+		return approvals.Lasting{What: approvals.Same(r.Kind, r.Connection, held.Account, held.Action, address), Name: held.To, Message: true}, address != ""
+	}
+	if d, ok := readDraft(r); ok {
+		people, names := []string{}, []string{}
+		for _, list := range []string{d.draft.To, d.draft.Cc, d.draft.Bcc} {
+			if strings.TrimSpace(list) == "" {
+				continue
+			}
+			names = append(names, list)
+			if len(d.draft.Fixed) > 0 { // The channel of a post is no address.
+				people = append(people, list)
+				continue
+			}
+			found, err := cards.Recipients("To", list)
+			if err != nil {
+				return approvals.Lasting{}, false
+			}
+			for _, address := range found {
+				people = append(people, strings.ToLower(address.Address))
+			}
+		}
+		slices.Sort(people)
+		// The owner has not seen the files of the next message, so one with files is asked for.
+		return approvals.Lasting{What: approvals.Same("message", r.Connection, d.draft.Account, slices.Compact(people)), Name: strings.Join(names, ", "), Message: true},
+			len(people) > 0 && len(d.draft.Attachments) == 0
+	}
+	var held heldAction
+	if r.Kind != actionKind || json.Unmarshal(r.Payload, &held) != nil || held.Repeats == "" {
+		return approvals.Lasting{}, false
+	}
+	return approvals.Lasting{What: approvals.Same(r.Kind, r.Connection, held.Account, held.Action), Name: held.Repeats}, true
 }

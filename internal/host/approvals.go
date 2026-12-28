@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -44,6 +45,7 @@ type approvalDesk struct {
 	channels    *channels.Service
 	posts       *connectors.Service
 	notifyMain  func(ctx context.Context, id, text string) error
+	taskTitles  func() (map[string]string, error) // of the scheduled tasks, by id
 
 	pages     *board.Store
 	announced string        // the file with the sign-ins that the phone was told of
@@ -120,6 +122,7 @@ func (d *approvalDesk) drafts(chat string) ([]cards.Draft, error) {
 			draft, ok = d.channels.WaitingDraft(r)
 		}
 		if ok {
+			draft.Scheduled, draft.Always = d.lastingWords(r)
 			drafts = append(drafts, draft)
 		}
 	}
@@ -144,6 +147,64 @@ func (d *approvalDesk) openPosts(chat string) ([]cards.Post, error) {
 	}
 	open, err := d.posts.OpenPosts(chat)
 	return append(posts, open...), err
+}
+
+// lastingWords names the scheduled task behind a request, and what the owner can allow it for
+// every run. r needs its Payload.
+func (d *approvalDesk) lastingWords(r approvals.Request) (task, always string) {
+	if d.taskTitles == nil || len(r.TaskIDs) == 0 {
+		return "", ""
+	}
+	titles, err := d.taskTitles()
+	if err != nil {
+		slog.Warn("name the scheduled task of a request", "request", r.ID, "error", err)
+	}
+	names, all := []string{}, true
+	for _, id := range r.TaskIDs {
+		if titles[id] == "" {
+			all = false // It is gone, so there is no later run.
+			continue
+		}
+		names = append(names, titles[id])
+	}
+	if lasting, ok := d.Lasting(r); ok && all {
+		always = lasting.Name
+	}
+	return strings.Join(names, ", "), always
+}
+
+// waitingRequest is a request with what the owner's apps need to show all of it anywhere.
+type waitingChange struct {
+	approvals.Request
+	Draft     *cards.Draft `json:"draft,omitempty"`
+	Post      *cards.Post  `json:"post,omitempty"`
+	Scheduled string       `json:"scheduled,omitempty"`
+	Always    string       `json:"always,omitempty"`
+}
+
+func (d *approvalDesk) waitingChanges() ([]waitingChange, error) {
+	held, err := d.WaitingHeld()
+	out := make([]waitingChange, 0, len(held))
+	for _, r := range held {
+		change := waitingChange{}
+		change.Scheduled, change.Always = d.lastingWords(r)
+		draft, ok := connectors.WaitingDraft(r)
+		if !ok && d.channels != nil {
+			draft, ok = d.channels.WaitingDraft(r)
+		}
+		if ok {
+			draft.Scheduled, draft.Always = change.Scheduled, change.Always
+			change.Draft = &draft
+		} else if d.posts != nil {
+			if post, ok := d.posts.WaitingPost(r); ok {
+				change.Post = &post
+			}
+		}
+		r.Payload = nil
+		change.Request = r
+		out = append(out, change)
+	}
+	return out, err
 }
 
 // waitingChanged tells clients to read the list under the bell again.
@@ -181,6 +242,8 @@ func outcomeText(r approvals.Request) string {
 		what = "This change was withdrawn before it was made. Nothing was changed."
 	case r.State == approvals.Refused:
 		what = who + " did not allow this change. Nothing was changed."
+	case r.State == approvals.Done && r.AnsweredBy == approvals.ByStanding:
+		what = "The user allows this for every run of this scheduled task, and Kami made the change."
 	case r.State == approvals.Done:
 		what = who + " allowed this change, and Kami made it."
 	case r.State == approvals.Failed:
@@ -309,7 +372,7 @@ func (d *approvalDesk) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle(approvals.Path+"/", d.Service.Handler())
 	mux.HandleFunc("GET "+waitingPath, func(w http.ResponseWriter, r *http.Request) {
-		changes, err := d.Waiting()
+		changes, err := d.waitingChanges()
 		questions, questionsErr := d.questions.List(r.Context())
 		known, signInsErr := d.signIns()
 		signIns := []waitingSignIn{}

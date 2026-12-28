@@ -557,6 +557,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	if err != nil {
 		return err
 	}
+	desk.taskTitles = planned.Titles
 
 	// Goals and channels take the same topics as schedules do.
 	checkTopic := func(slug string) error { _, err := topicService.Active(slug); return err }
@@ -1264,7 +1265,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	defer func() { cancel(); <-signInsWatched }()
 	deskHTTP, didHTTP := desk.handler(), did.list().Handler()
 	mayHTTP := permissionsDesk{approvals: desk.Service, connections: connectorService.List, servers: mcpManager.ListViews, registered: mcpManager.RegisteredBy,
-		apps: appStore, market: func(ctx context.Context, app string) (bool, error) { return marketApp(ctx, appStore, account, app) }, rules: channelService.Rules}.handler()
+		apps: appStore, market: func(ctx context.Context, app string) (bool, error) { return marketApp(ctx, appStore, account, app) }, rules: channelService.Rules, taskTitles: desk.taskTitles}.handler()
 	agentsHTTP := agentRoutes(root, cliAgents.Load(), shells, native, func() string { return mainOrigin().Chat }, conversations.routesHTTP(native))
 	speechRoutes := speechHTTP(speechService, speechErr)
 	mux := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

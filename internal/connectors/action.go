@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -39,6 +40,8 @@ type heldAction struct {
 	// Message and To are set for a message whose card shows all of it.
 	Message *accounts.MessageFields `json:"message,omitempty"`
 	To      string                  `json:"to,omitempty"`
+	// Repeats names an action that the owner can allow for every run of a scheduled task.
+	Repeats string `json:"repeats,omitempty"`
 }
 
 // withActions are the connections whose plugin has actions.
@@ -129,12 +132,12 @@ func (t actionTool) Execute(ctx context.Context, raw json.RawMessage) (string, e
 			}
 			detail := actionDetail(action, a.Input, trial.Shown, trial.First)
 			held := heldAction{Account: c.Account, Action: action.ID, Input: a.Input, Digest: client.Service.Plugin.Digest}
+			if action.Repeats && trial.First.Method != http.MethodDelete {
+				held.Repeats = action.Name + " in " + c.Name
+			}
 			held.message(action, trial.Shown)
 			if t.service.holds(t.scope) {
-				if err := t.service.holdAs(t.scope, c, actionKind, action.Name+" in "+c.Name, a.Reason, detail, held); err != nil {
-					return "", err
-				}
-				return t.scope.origin(c.ID).WaitText(), nil
+				return t.service.holdAs(t.scope, c, actionKind, action.Name+" in "+c.Name, a.Reason, detail, held)
 			}
 			if err := approve(ctx, c, t.scope, a.Reason, action.Name+"\n\n"+detail); err != nil {
 				return "", err

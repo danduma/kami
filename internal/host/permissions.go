@@ -31,7 +31,7 @@ const (
 // through the route of the part that owns it: /v1/connectors/{id}, /v1/apps/{id}/grants,
 // /v1/apps/{id}/fetch-permissions and /v1/channels/rules/{id}.
 type permission struct {
-	Kind  string `json:"kind"` // account, server, app, site or person
+	Kind  string `json:"kind"` // account, server, app, site, person or task
 	ID    string `json:"id"`   // of the account, server, app or rule
 	Title string `json:"title"`
 	Reach string `json:"reach"`
@@ -46,6 +46,9 @@ type permission struct {
 
 	Sentence string    `json:"sentence,omitempty"` // of a rule for a person
 	Until    time.Time `json:"until,omitzero"`
+
+	Always  string `json:"always,omitempty"`  // what a scheduled task may do each time
+	Message bool   `json:"message,omitempty"` // Always is who gets its messages
 }
 
 // permissionsDesk reads what is in force from the parts that own it. It changes nothing.
@@ -57,6 +60,7 @@ type permissionsDesk struct {
 	apps        *apps.Store
 	market      func(ctx context.Context, app string) (bool, error)
 	rules       func() ([]channels.Rule, error)
+	taskTitles  func() (map[string]string, error)
 }
 
 func (d permissionsDesk) list(ctx context.Context) ([]permission, error) {
@@ -100,6 +104,17 @@ func (d permissionsDesk) list(ctx context.Context) ([]permission, error) {
 			reach = reachFree
 		}
 		out = append(out, permission{Kind: "person", ID: rule.ID, Title: rule.Person, Reach: reach, Sentence: rule.Sentence, Until: rule.Until})
+	}
+	standing, standingErr := d.approvals.Standing()
+	if err = errors.Join(err, standingErr); len(standing) > 0 {
+		titles, titlesErr := d.taskTitles()
+		err = errors.Join(err, titlesErr)
+		for _, g := range standing {
+			// That of a task that is gone can never be used again, because ids are not.
+			if titles[g.Task] != "" {
+				out = append(out, permission{Kind: "task", ID: g.ID, Title: titles[g.Task], Reach: reachFree, Always: g.Name, Message: g.Message})
+			}
+		}
 	}
 	order := []string{reachFree, reachAsks, reachReads}
 	slices.SortStableFunc(out, func(a, b permission) int {

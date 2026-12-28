@@ -732,8 +732,29 @@ The first two kinds are read from the tasks and the approvals. The other three a
 
 `GET /v1/permissions` lists what is in force now, the farthest reaching first: connected
 accounts with their access, tool servers, what apps from the market were granted, addresses
-where an app may send changes without asking, and the rules for other people. It only reads.
+where an app may send changes without asking, the rules for other people, and what the owner
+allowed for every run of a scheduled task. It only reads.
 Each row is changed through the route of the part that it comes from.
+
+### Allowing something for every run of a scheduled task
+
+A waiting request has `always` when the owner can allow it once and for all, and `scheduled`
+with the title of its task. `POST /v1/approvals/{id}` with `"always": true` then allows this
+request and saves the permission in the same step. Later requests of that task with the same
+content are saved as answered by `standing` and carried out at once. They are reported and
+listed like any other.
+
+What has to be the same is decided by the part that carries the change out. For a message it
+is the account and everybody who gets it, and it may have no files. For the action of a plugin
+it is the account and the action, whose description needs `"repeats": true`, and its first
+request must not be a `DELETE`. Raw requests, tools of tool servers and posts are asked for each
+time. If the work is for several tasks, each needs the permission. Requests from shared chats
+never have it.
+
+`DELETE /v1/approvals/standing/{id}` ends one. The ids are in `/v1/permissions`, in the rows of
+kind `task`. Limiting a connection to reading, signing it in to another account or removing it
+ends all of its permissions. That of a task which was removed can never be used again, because
+a later task gets a new id.
 
 ## Feed, ideas, goals, library and memory
 

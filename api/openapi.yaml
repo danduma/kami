@@ -238,7 +238,7 @@ paths:
     - $ref: '#/components/parameters/AccountName'
     get:
       summary: List what Kami, apps and people may do now
-      description: Read only. An account is changed through `/v1/connectors/{id}`, an app through `/v1/apps/{id}/grants`, a site through `/v1/apps/{id}/fetch-permissions`, a person through `/v1/channels/rules/{id}` and typedYes through `/v1/approvals/settings`.
+      description: Read only. An account is changed through `/v1/connectors/{id}`, an app through `/v1/apps/{id}/grants`, a site through `/v1/apps/{id}/fetch-permissions`, a person through `/v1/channels/rules/{id}`, a scheduled task through `/v1/approvals/standing/{id}` and typedYes through `/v1/approvals/settings`.
       responses:
         '200':
           description: The farthest reaching first
@@ -255,8 +255,8 @@ paths:
                       type: object
                       required: [kind, id, title, reach]
                       properties:
-                        kind: {type: string, enum: [account, server, app, site, person]}
-                        id: {type: string, description: 'Of the account, tool server, app or rule. A site has the id of its app'}
+                        kind: {type: string, enum: [account, server, app, site, person, task], description: 'task: something that the owner allowed for every run of a scheduled task'}
+                        id: {type: string, description: 'Of the account, tool server, app, rule or permission. A site has the id of its app'}
                         title: {type: string}
                         reach: {type: string, enum: [free, asks, reads], description: '`free` changes something without asking, `asks` asks before what cannot be undone'}
                         service: {type: string}
@@ -267,6 +267,8 @@ paths:
                         address: {type: string, description: Where an app may send changes without asking}
                         sentence: {type: string, description: What the owner said that a person may do}
                         until: {type: string, format: date-time}
+                        always: {type: string, description: 'What a scheduled task may do each time, or who gets its messages'}
+                        message: {type: boolean, description: always is who gets messages}
         '503': {description: Something could not be read, so the list would be incomplete}
   /v1/documents:
     parameters:
@@ -2297,7 +2299,7 @@ paths:
                 type: object
                 required: [approvals, questions, signIns]
                 properties:
-                  approvals: {type: array, items: {$ref: '#/components/schemas/ApprovalRequest'}}
+                  approvals: {type: array, items: {$ref: '#/components/schemas/WaitingApproval'}}
                   questions: {type: array, items: {$ref: '#/components/schemas/WaitingQuestion'}}
                   signIns: {type: array, items: {$ref: '#/components/schemas/WaitingSignIn'}}
         '503': {description: Storage unavailable}
@@ -2329,6 +2331,17 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/ApprovalSettings'}
         '400': {description: Invalid settings}
+        '503': {description: Storage unavailable}
+  /v1/approvals/standing/{id}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      summary: Make a scheduled task ask again
+      operationId: endStandingApproval
+      description: The id is that of a row of kind task in `/v1/permissions`. Ending it again also succeeds.
+      responses:
+        '200': {description: Ended}
         '503': {description: Storage unavailable}
   /v1/approvals/{id}/draft:
     parameters:
@@ -2378,6 +2391,7 @@ paths:
               properties:
                 allow: {type: boolean}
                 hash: {type: string, description: The hash of the card that the owner saw}
+                always: {type: boolean, description: 'Only with allow true, for a request that has always in /v1/waiting. Also allows the same for every later run of its scheduled task. Otherwise invalid_request.'}
                 draft:
                   allOf: [{$ref: '#/components/schemas/DraftText'}]
                   description: Only with allow true, for a request that is a MessageDraft. The Host saves this text and the answer in one step and sends exactly this. The answered request then has another hash. The same draft and hash again also succeed; another text gives already_answered.
@@ -5938,6 +5952,8 @@ components:
         attachments: {type: array, items: {type: string}, description: File names}
         fixed: {type: array, items: {type: string}, description: 'Fields that the owner cannot edit, such as to for a post in a channel'}
         reason: {type: string, description: Why, in the words of the agent}
+        scheduled: {type: string, description: Title of the scheduled task that sends it}
+        always: {type: string, description: 'Who gets it, if the owner can allow it for every run of that task'}
     ApprovalSettings:
       type: object
       additionalProperties: false
@@ -5964,7 +5980,7 @@ components:
           type: string
           enum: [waiting, allowed, refused, done, failed, unclear]
           description: 'allowed: being made. failed: nothing was changed. unclear: it may have been made and is not tried again.'
-        answeredBy: {type: string, enum: [button, person, typed, withdrawn], description: 'person: the one in shared, by a button in the chat service'}
+        answeredBy: {type: string, enum: [button, person, typed, standing, withdrawn], description: 'person: the one in shared, by a button in the chat service. standing: the owner had allowed it for every run of its scheduled task.'}
         shared:
           type: object
           description: Set when somebody asked for it in a chat with other people. That chat gets the outcome.
@@ -5982,6 +5998,16 @@ components:
         shownAt: {type: integer, format: int64, description: When this version of the card appeared}
         answeredAt: {type: integer, format: int64}
         finishedAt: {type: integer, format: int64}
+    WaitingApproval:
+      description: A waiting request with what an app needs to show all of it anywhere.
+      allOf:
+      - {$ref: '#/components/schemas/ApprovalRequest'}
+      - type: object
+        properties:
+          draft: {$ref: '#/components/schemas/MessageDraft'}
+          post: {$ref: '#/components/schemas/Post'}
+          scheduled: {type: string, description: Title of the scheduled task that it is for}
+          always: {type: string, description: 'What the owner can allow for every run of that task: the action, or who gets the message. It is missing where they are asked each time.'}
     WaitingQuestion:
       type: object
       description: An open question of a chat. Answer it in that chat.

@@ -62,23 +62,23 @@ func (s Scope) origin(connection string) approvals.Origin {
 	return origin
 }
 
-// hold saves a change for the owner to decide on.
-func (s *Service) hold(scope Scope, c Connection, kind, reason, detail string, payload any) error {
+// hold saves a change for the owner to decide on, and returns what to tell the agent.
+func (s *Service) hold(scope Scope, c Connection, kind, reason, detail string, payload any) (string, error) {
 	return s.holdAs(scope, c, kind, "Make a change in "+c.Name, reason, detail, payload)
 }
 
-func (s *Service) holdAs(scope Scope, c Connection, kind, title, reason, detail string, payload any) error {
+func (s *Service) holdAs(scope Scope, c Connection, kind, title, reason, detail string, payload any) (string, error) {
 	data, err := json.Marshal(payload)
 	if err != nil {
-		return err
+		return "", err
 	}
 	origin := scope.origin(c.ID)
 	if c.Account != "" {
 		title += " (" + c.Account + ")"
 	}
-	_, err = s.options.Approvals.Create(approvals.Draft{Kind: kind, Origin: origin,
+	r, err := s.options.Approvals.Create(approvals.Draft{Kind: kind, Origin: origin,
 		Card: approvals.Card{Title: title + origin.For() + "?", Reason: clip(strings.TrimSpace(reason), 500), Detail: detail, Payload: data}})
-	return err
+	return r.WaitText(), err
 }
 
 // withdraw takes back what waits for one connection.
@@ -226,10 +226,11 @@ func (s *Service) Guard(scope Scope) mcpclient.Guard {
 		body := readableBody(args)
 		detail := tool.RawName + "\n\n" + shown(body, 12000, len(body))
 		if s.holds(scope) {
-			if err := s.hold(scope, c, toolKind, "", detail, heldTool{c.Account, tool.RawName, args}); err != nil {
+			text, err := s.hold(scope, c, toolKind, "", detail, heldTool{c.Account, tool.RawName, args})
+			if err != nil {
 				return err
 			}
-			return heldCall{scope.origin(server).WaitText()}
+			return heldCall{text}
 		}
 		return approve(ctx, c, scope, "", detail)
 	}

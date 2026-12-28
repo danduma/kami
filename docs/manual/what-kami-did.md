@@ -38,6 +38,7 @@ What Kami only read or looked up is not here, and neither are the regular runs o
 | You see | You can |
 | --- | --- |
 | Your accounts | Choose between **Only read**, **Ask before what can't be undone** and **Make changes without asking** |
+| Scheduled tasks that you [always allow](approvals.md#always-allow-it-for-a-scheduled-task) something | End it, so that the task asks again |
 | People who may [have things done](business.md#say-who-may-do-what) | End it |
 | Apps from the market | Turn off the AI model, running by themselves, or changes in your accounts |
 | Websites that an app may change without asking | Turn it off |

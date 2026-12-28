@@ -26,6 +26,9 @@ type Action struct {
 	// Undo says that the owner can take its effect back, so that it needs no approval
 	// where they allow changes. The Connectors page and the card of an update name it.
 	Undo bool `json:"undo,omitempty"`
+	// Repeats says that the owner may allow it for every run of a scheduled task instead of
+	// each time. It is never for something that pays or deletes.
+	Repeats bool `json:"repeats,omitempty"`
 	// Shows are the fields that the owner sees before they allow it, in this order.
 	Shows []ShownField `json:"shows,omitempty"`
 	// Message names the fields of an action that sends a message, so that the owner can
@@ -299,6 +302,9 @@ func (d Description) Trust() []string {
 	for _, a := range d.Actions {
 		if a.Undo && !a.Reads {
 			add("Can be undone, so it goes ahead without a question", a.Name)
+		}
+		if a.Repeats && !a.Reads && !a.Undo {
+			add("Can be allowed for every run of a scheduled task", a.Name)
 		}
 	}
 	return out

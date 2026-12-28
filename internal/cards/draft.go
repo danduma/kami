@@ -11,6 +11,10 @@ type Draft struct {
 	Attachments []string `json:"attachments,omitempty"` // File names.
 	Fixed       []string `json:"fixed,omitempty"`       // Fields that the owner cannot edit, such as the channel of a post.
 	Reason      string   `json:"reason,omitempty"`      // Why, in the words of the agent, where the text alone does not say it.
+	// Scheduled is the title of the scheduled task that sends it. With Always, the owner can
+	// allow its later messages to the same people too.
+	Scheduled string `json:"scheduled,omitempty"`
+	Always    string `json:"always,omitempty"`
 }
 
 // DraftText is what the owner can edit before sending.

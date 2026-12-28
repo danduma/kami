@@ -19,24 +19,24 @@ type heldPost struct {
 }
 
 // hold saves a post for the owner to decide on. The channel is the connection of
-// the request, so removing the channel withdraws it.
-func (s *Service) hold(origin approvals.Origin, id, text string) error {
+// the request, so removing the channel withdraws it. It returns what to tell the agent.
+func (s *Service) hold(origin approvals.Origin, id, text string) (string, error) {
 	ch, text, err := s.postable(id, text)
 	if err != nil {
-		return err
+		return "", err
 	}
 	c, err := s.store.connection(ch.ConnectionID)
 	if err != nil {
-		return err
+		return "", err
 	}
 	data, err := json.Marshal(heldPost{ch.ID, text})
 	if err != nil {
-		return err
+		return "", err
 	}
 	origin.Connection = ch.ID
-	_, err = s.options.Approvals.Create(approvals.Draft{Kind: postKind, Origin: origin,
+	r, err := s.options.Approvals.Create(approvals.Draft{Kind: postKind, Origin: origin,
 		Card: approvals.Card{Title: fmt.Sprintf("Post in %q on %s?", ch.Name, serviceName(c.Service)), Detail: text, Payload: data}})
-	return err
+	return r.WaitText(), err
 }
 
 // WaitingDraft shows a post that waits for the owner as a message they can edit. r
@@ -55,6 +55,16 @@ func (s *Service) WaitingDraft(r approvals.Request) (cards.Draft, bool) {
 		draft.Account = serviceName(c.Service)
 	}
 	return draft, true
+}
+
+// lasting lets the owner allow every post of a scheduled task in one channel.
+func (s *Service) lasting(r approvals.Request) (approvals.Lasting, bool) {
+	var held heldPost
+	if json.Unmarshal(r.Payload, &held) != nil {
+		return approvals.Lasting{}, false
+	}
+	ch, err := s.store.channel(held.Channel)
+	return approvals.Lasting{What: approvals.Same(r.Kind, ch.ConnectionID, ch.ID), Name: ch.Name, Message: true}, err == nil
 }
 
 // editHeld writes the owner's text into a held post.

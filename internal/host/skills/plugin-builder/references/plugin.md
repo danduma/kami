@@ -67,6 +67,7 @@ The user sees these lines when they connect, and an update with new ones waits f
 - `about` and `input` are what Kami reads to use it. Kami checks the input before the program starts.
 - `reads: true` for one that only looks something up. Kami refuses any change in it.
 - `undo: true` for one that the user can take back completely. Otherwise the user is asked.
+- `repeats: true` for one that the user may allow for every run of a scheduled task instead of each time, such as adding a row to the same list. Never for one that pays, deletes, publishes or reaches other people. Kami asks each time if its first change is a `DELETE`.
 - `message: {"to": "chat", "text": "text"}` for one that sends a message. The user can then edit the text on the card. It works when the input has just these two fields.
 
 Before Kami asks the user, it runs the action up to the first request that changes something, and stops there. The card shows the labelled fields, what `kami.show` said, and that request. After the user allowed it, the action runs again from the start. So look things up first, then change.

@@ -34,6 +34,9 @@ CREATE TABLE IF NOT EXISTS ask_first (request TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS origin_duties (request TEXT PRIMARY KEY, duties TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS origin_task_ids (request TEXT PRIMARY KEY, ids TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS shared (request TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS standing (
+	id TEXT PRIMARY KEY, task TEXT NOT NULL, connection TEXT NOT NULL, what TEXT NOT NULL,
+	name TEXT NOT NULL, message INTEGER NOT NULL, granted INTEGER NOT NULL, UNIQUE(task, what));
 CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value INTEGER NOT NULL);
 `
 
@@ -95,9 +98,9 @@ func (s *Service) insert(r Request) error {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.Exec(`INSERT INTO requests(id,kind,chat,task,job,duty,connection,title,reason,detail,payload,hash,state,created,shown)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		r.ID, r.Kind, r.Chat, r.Task, r.Job, r.Note, r.Connection, r.Title, r.Reason, r.Detail, r.Payload, r.Hash, r.State, r.CreatedAt, r.ShownAt); err != nil {
+	if _, err := tx.Exec(`INSERT INTO requests(id,kind,chat,task,job,duty,connection,title,reason,detail,payload,hash,state,answered_by,created,shown,answered)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		r.ID, r.Kind, r.Chat, r.Task, r.Job, r.Note, r.Connection, r.Title, r.Reason, r.Detail, r.Payload, r.Hash, r.State, r.AnsweredBy, r.CreatedAt, r.ShownAt, r.AnsweredAt); err != nil {
 		return err
 	}
 	if r.AskFirst {
@@ -234,6 +237,9 @@ func (s *Service) Waiting() ([]Request, error) { return s.list("state=?", Waitin
 func (s *Service) WaitingIn(chat string) ([]Request, error) {
 	return s.read("payload", "state=? AND chat=?", Waiting, chat)
 }
+
+// WaitingHeld is Waiting with the payloads.
+func (s *Service) WaitingHeld() ([]Request, error) { return s.read("payload", "state=?", Waiting) }
 
 func (s *Service) payload(id string) ([]byte, error) {
 	var data []byte

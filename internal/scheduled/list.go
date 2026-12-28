@@ -49,6 +49,16 @@ func (t *Tasks) list(includeArchived bool) ([]Task, map[string]schedule.Entry, e
 	return tasks, entries, nil
 }
 
+// Titles names all tasks by their ids.
+func (t *Tasks) Titles() (map[string]string, error) {
+	tasks, err := t.List(true)
+	titles := map[string]string{}
+	for _, task := range tasks {
+		titles[task.ID] = cmp.Or(task.Title, task.Slug)
+	}
+	return titles, err
+}
+
 // News lists the tasks that the background Agent does when something comes in.
 func (t *Tasks) News() ([]Task, error) {
 	tasks, err := t.List(false)

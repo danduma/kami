@@ -124,6 +124,7 @@ func Open(ctx context.Context, options Options) (*Service, error) {
 	if options.Approvals != nil {
 		options.Approvals.Register(postKind, s.postHeld)
 		options.Approvals.RegisterEdit(postKind, s.editHeld)
+		options.Approvals.RegisterLasting(postKind, s.lasting)
 		options.Approvals.Register(ruleKind, s.ruleAllowed)
 		options.Approvals.Register(personKind, s.personAllowed)
 		options.Approvals.CheckPerson(s.MayDecide)

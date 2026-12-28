@@ -192,10 +192,7 @@ func (t ownerTool) Execute(_ context.Context, raw json.RawMessage) (string, erro
 		return "Saved. " + marshal(ch), nil
 	case "post":
 		if held {
-			if err := t.service.hold(t.origin, a.Channel, a.Text); err != nil {
-				return "", err
-			}
-			return approvals.WaitText, nil
+			return t.service.hold(t.origin, a.Channel, a.Text)
 		}
 		if err := t.service.Post(a.Channel, a.Text); err != nil {
 			return "", err

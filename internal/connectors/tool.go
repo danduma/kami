@@ -662,10 +662,7 @@ func (t apiTool) authorize(ctx context.Context, c Connection, a apiArgs, in acco
 	ask, err := permit(c, t.scope, reversible)
 	if err == nil && ask {
 		if t.service.holds(t.scope) {
-			if err := t.service.hold(t.scope, c, requestKind, a.Reason, requestDetail(a, in), heldRequest{c.Account, in, t.scope.Workspace, a.SaveAs}); err != nil {
-				return "", err
-			}
-			return t.scope.origin(c.ID).WaitText(), nil
+			return t.service.hold(t.scope, c, requestKind, a.Reason, requestDetail(a, in), heldRequest{c.Account, in, t.scope.Workspace, a.SaveAs})
 		}
 		err = approve(ctx, c, t.scope, a.Reason, requestDetail(a, in))
 	}

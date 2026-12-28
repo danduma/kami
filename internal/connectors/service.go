@@ -242,6 +242,8 @@ CREATE TABLE IF NOT EXISTS removed_connections (id TEXT PRIMARY KEY);
 		options.Approvals.RegisterEdit(requestKind, editHeld)
 		options.Approvals.Register(actionKind, s.actHeld)
 		options.Approvals.RegisterEdit(actionKind, editAction)
+		options.Approvals.RegisterLasting(requestKind, lasting)
+		options.Approvals.RegisterLasting(actionKind, lasting)
 		if caller, ok := options.MCP.(interface {
 			CallRegisteredTool(context.Context, string, string, string, json.RawMessage) (string, error)
 		}); ok {

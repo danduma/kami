@@ -11,6 +11,8 @@
 //   - The owner answers through Handler, or AnswerTyped when that is switched on.
 //     Only the owner's own client may reach these two and SetTypedYes. Never offer
 //     them to agents, plugins, channels or app pages.
+//   - A kind that the owner can allow for every run of a scheduled task also calls
+//     RegisterLasting. Create then carries out what was allowed that way at once.
 //   - Where a rule of the owner lets somebody else decide, AnswerByPerson records it.
 //     Only the code that has checked who pressed the button may call it.
 //   - Stopping a task, deleting a chat and switching a connection back to "Only
@@ -179,6 +181,7 @@ type Service struct {
 	mu      sync.Mutex // guards the fields below
 	actions map[string]Action
 	edits   map[string]Edit
+	lasting map[string]func(Request) (Lasting, bool)
 	private map[string]bool
 	resumes map[string]bool
 	check   func(Request) error
@@ -203,7 +206,7 @@ func Open(options Options) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{options: options, db: db, retryAfter: time.Minute, actions: map[string]Action{}, edits: map[string]Edit{}, private: map[string]bool{}, resumes: map[string]bool{}}
+	s := &Service{options: options, db: db, retryAfter: time.Minute, actions: map[string]Action{}, edits: map[string]Edit{}, lasting: map[string]func(Request) (Lasting, bool){}, private: map[string]bool{}, resumes: map[string]bool{}}
 	s.ctx, s.cancel = context.WithCancel(context.Background())
 	return s, nil
 }
@@ -356,7 +359,16 @@ func (s *Service) background(work func()) {
 	})
 }
 
-// Create saves a request and shows it to the owner.
+// WaitText is what an agent gets back for its request.
+func (r Request) WaitText() string {
+	if r.State != Waiting {
+		return "The owner allows this for every run of this scheduled task, so it is made now; the outcome will arrive as a message"
+	}
+	return r.Origin.WaitText()
+}
+
+// Create saves a request and shows it to the owner. If they allowed it for every run of its
+// scheduled task, it is carried out at once.
 func (s *Service) Create(in Draft) (Request, error) {
 	in.Card = in.Card.clean()
 	switch {
@@ -369,10 +381,20 @@ func (s *Service) Create(in Draft) (Request, error) {
 	}
 	now := clock.Now().UnixMilli()
 	r := Request{ID: uuid.NewString(), Draft: in, Hash: in.fingerprint(), State: Waiting, CreatedAt: now, ShownAt: now}
+	allowed, err := s.standing(r)
+	if err != nil {
+		return Request{}, err
+	}
+	if allowed {
+		r.State, r.AnsweredBy, r.AnsweredAt = Allowed, ByStanding, now
+	}
 	if err := s.insert(r); err != nil {
 		return Request{}, err
 	}
-	s.options.Changed(r, true)
+	s.options.Changed(r, !allowed)
+	if allowed {
+		s.background(func() { s.carryOut(r.ID) })
+	}
 	return r, nil
 }
 
@@ -532,7 +554,8 @@ func (s *Service) late(id string) (Request, error) {
 }
 
 // Withdraw takes back the requests that match every field set in which. Those that
-// are already being carried out go on. why is reported as their outcome.
+// are already being carried out go on. why is reported as their outcome. For a connection it
+// also ends what scheduled tasks may do there without asking.
 func (s *Service) Withdraw(which Origin, why string) error {
 	where, args := []string{}, []any{}
 	for _, field := range []struct{ column, value string }{{"chat", which.Chat}, {"task", which.Task}, {"job", which.Job}, {"duty", which.Note}, {"connection", which.Connection}} {
@@ -542,6 +565,11 @@ func (s *Service) Withdraw(which Origin, why string) error {
 	}
 	if len(where) == 0 {
 		return fmt.Errorf("%w: say which requests to withdraw", ErrInvalid)
+	}
+	if which.Connection != "" && len(where) == 1 {
+		if err := s.endConnection(which.Connection); err != nil {
+			return err
+		}
 	}
 	const open = "(state='" + Waiting + "' OR state='" + Allowed + "' AND started=0)"
 	list, err := s.list(open+" AND "+strings.Join(where, " AND "), args...)

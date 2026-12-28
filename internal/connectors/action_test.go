@@ -21,6 +21,8 @@ func chatty(t *testing.T, d *deskFixture, digest string) {
 			{"id":"people","name":"Find people","about":"Finds people","reads":true},
 			{"id":"send","name":"Send a message","about":"Sends a message","input":{"type":"object","additionalProperties":false,"required":["chat","text"],"properties":{"chat":{"type":"string"},"text":{"type":"string"},"at":{"type":"string"}}},
 			 "shows":[{"field":"text","label":"Text"}],"message":{"to":"chat","text":"text"}},
+			{"id":"water","name":"Water the beds","about":"Waters","repeats":true},
+			{"id":"clear","name":"Clear the beds","about":"Clears","repeats":true},
 			{"id":"mute","name":"Mute a chat","about":"Mutes a chat","undo":true}]}`))
 	if err != nil {
 		t.Fatal(err)
@@ -37,6 +39,12 @@ func chatty(t *testing.T, d *deskFixture, digest string) {
 		}
 		if in["action"] == "people" {
 			return json.RawMessage(`["Ana"]`), ask("fetch", map[string]any{"url": "/people"})
+		}
+		if in["action"] == "water" {
+			return nil, ask("fetch", map[string]any{"url": "/water", "method": "POST"})
+		}
+		if in["action"] == "clear" {
+			return nil, ask("fetch", map[string]any{"url": "/beds", "method": "DELETE"})
 		}
 		if err := ask("show", map[string]any{"label": "To", "value": "Ana Ruiz"}); err != nil {
 			return nil, err
