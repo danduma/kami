@@ -357,7 +357,7 @@ func TestALessonChangesARuleAndPutsItBack(t *testing.T) {
 	}
 
 	// A way of working is a note of its own. Once the owner has changed it, it is theirs.
-	how := with(d.rule(), map[string]any{"kind": "how", "title": "Weekly report", "place": "topics/work", "text": "1. Read the numbers.\n2. Write three lines."})
+	how := with(d.rule(), map[string]any{"kind": "how", "title": "Weekly report", "place": "topics/work", "path": "topics/work/x.md", "old": "", "text": "1. Read the numbers.\n2. Write three lines."})
 	if err := d.propose(how); err != nil {
 		t.Fatal(err)
 	}

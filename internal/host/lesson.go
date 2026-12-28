@@ -166,12 +166,14 @@ func decodeLesson(raw json.RawMessage) (in lessonInput, err error) {
 	}
 	switch in.Kind {
 	case proactive.LessonRule, proactive.LessonHow:
-		if in.Text == "" || in.Place == "" || in.Path != "" || in.Old != "" {
-			return in, errors.New("a rule or how-to needs text and place, and neither path nor old")
+		in.Path, in.Old = "", "" // Models fill them in, and they mean nothing here.
+		if in.Text == "" || in.Place == "" {
+			return in, errors.New("a rule or how-to needs text, and place: me or topics/<slug>")
 		}
 	case proactive.LessonChange:
-		if in.Path == "" || in.Old == "" || in.Place != "" || in.Old == in.Text {
-			return in, errors.New("a change needs path, old and other words in text, and no place")
+		in.Place = ""
+		if in.Path == "" || in.Old == "" || in.Old == in.Text {
+			return in, errors.New("a change needs path, old, and other words in text")
 		}
 	default:
 		return in, errors.New("kind is rule, how or change")
