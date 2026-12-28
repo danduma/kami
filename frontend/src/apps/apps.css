@@ -1,5 +1,3 @@
-.app-apps .sidebar-slot { display: none; }
-.app-apps > .model-settings { grid-column: 2 / 4; }
 .apps-workspace { display: flex; flex: 1; min-height: 0; overflow: hidden; background: var(--canvas); color: var(--ink); }
 .apps-catalog { width: var(--sidebar-width, 264px); flex: none; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--surface); }
 .apps-heading { height: 68px; flex: none; padding: 0 18px 0 22px; display: flex; align-items: center; justify-content: space-between; }
@@ -39,6 +37,8 @@
 .app-frame { border: 0; width: 100%; flex: 1; background: #fff; min-height: 0; }
 .apps-state-note { padding: 30px; font-size: 13px; color: var(--muted); line-height: 1.8; }
 @media (max-width: 760px) {
+  .app-apps .sidebar-slot { display: none; }
+  .app-apps > .model-settings { grid-column: 2 / 4; }
   .apps-catalog { width: 100%; flex: 1; }
   .app-content { display: none; }
   .app-is-open .apps-catalog { display: none; }
@@ -72,3 +72,8 @@
 .app-delete-buttons button { padding: 10px 16px; border-radius: 8px; background: var(--surface-2); font-size: 13px; }
 .app-delete-buttons .app-destructive-button { color: #fff; background: #c33d3d; }
 @media (hover: none) { .app-entry-row .app-entry-more { opacity: 1; } }
+/* The sidebar already stands there, so an open app has the rest of the wide screen to itself. */
+@media (min-width: 761px) {
+  .app-is-open .apps-catalog { display: none; }
+  .app-toolbar { height: 48px; padding: 0 14px; } .app-toolbar .app-catalog-back { display: inline-flex; }
+}
