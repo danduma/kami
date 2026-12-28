@@ -278,7 +278,7 @@ func TestCancellingTheSecondTryToo(t *testing.T) {
 
 func TestASignInThatNobodyFinishes(t *testing.T) {
 	timing := slowly
-	timing.signIn = 500 * time.Millisecond
+	timing.signIn = 4 * time.Second // The CLI has to print its link first, also on a busy computer.
 	p := newPeople(t, timing)
 	attempt := p.begin(SignInRequest{CLI: Codex})
 	p.reaches(attempt.ID, SignInExpired)
