@@ -6,11 +6,12 @@ import { useTopics } from '../../../frontend/src/topics/useTopics'
 import type { SessionRow } from '../api'
 import { useLocale } from '../locale'
 import { ChatRow, rowStyles, type Asking } from './ChatRow'
+import { DragLine } from './dragging'
 
 /** The topics, each with the chats about one thing within it. Every row stands directly in the list, which scrolls to the open one. */
-export function TopicsList({ selected, open: openChat, asks, disabled, chatRow, placed, onChoose, onMenu, onNewTopic, onNewChat, onBringBack }: {
+export function TopicsList({ selected, open: openChat, landed, asks, disabled, chatRow, placed, onChoose, onMenu, onNewTopic, onNewChat, onBringBack }: {
   /** The highlighted chat, and the one that is open under the list. */
-  selected?: string; open?: string; asks: (chat: string) => Asking; disabled: boolean
+  selected?: string; open?: string; /** The topic that a chat was dragged into. */ landed?: { topic: string }; asks: (chat: string) => Asking; disabled: boolean
   chatRow: (row: SessionRow, inside?: boolean) => ReactNode; placed: (chat: string) => (event: LayoutChangeEvent) => void
   onChoose: (chat: string) => void; onMenu: (topic: Topic) => void; onNewTopic: () => void; onNewChat: (topic: string) => void; onBringBack: (topic: Topic) => void
 }) {
@@ -19,6 +20,7 @@ export function TopicsList({ selected, open: openChat, asks, disabled, chatRow, 
   const archived = topics.topics.filter(topic => topic.archived), current = openChat && topics.topicOf(openChat)
   // Going to a topic, or to a chat in it, shows the chats inside. It can be folded again while it is open.
   useEffect(() => { if (current) setOpen(slugs => slugs.includes(current) ? slugs : [...slugs, current]) }, [current, openChat])
+  useEffect(() => { if (landed?.topic) setOpen(slugs => slugs.includes(landed.topic) ? slugs : [...slugs, landed.topic]) }, [landed])
   return <>
     <View style={listStyles.head}>
       <Text accessibilityRole="header" style={listStyles.caption}>{t('Topics')}</Text>
@@ -30,21 +32,21 @@ export function TopicsList({ selected, open: openChat, asks, disabled, chatRow, 
       const asking = asks(topic.sessionId) ?? (unfolded ? undefined : chats.map(row => asks(row.sessionId)).find(Boolean))
       const unread = topics.unread(topic.sessionId) + (unfolded ? 0 : chats.reduce((sum, row) => sum + topics.unread(row.sessionId), 0))
       return [
-        <ChatRow key={topic.slug} title={topic.title} icon={Hash} selected={topic.sessionId === selected} asking={asking} unread={unread} disabled={disabled} onLayout={placed(topic.sessionId)}
+        <DragLine key={topic.slug} kind="topic" id={topic.slug} menu={() => onMenu(topic)} onLayout={placed(topic.sessionId)}><ChatRow line={{ kind: 'topic', id: topic.slug }} title={topic.title} icon={Hash} selected={topic.sessionId === selected} asking={asking} unread={unread} disabled={disabled}
           menu={{ label: t('Topic actions'), open: () => onMenu(topic) }} onPress={() => onChoose(topic.sessionId)}
           after={<Pressable accessibilityRole="button" accessibilityLabel={t('New chat in {name}', { name: topic.title })} disabled={disabled} onPress={() => onNewChat(topic.slug)}
             style={({ pressed }) => [listStyles.newChat, pressed && rowStyles.pressed]}><Plus size={18} color="#777" strokeWidth={1.7} /></Pressable>}
           before={!chats.length ? <View style={listStyles.fold} /> : <Pressable accessibilityRole="button" accessibilityLabel={t('Chats in {name}', { name: topic.title })} accessibilityState={{ expanded: unfolded }}
-            onPress={() => setOpen(slugs => unfolded ? slugs.filter(slug => slug !== topic.slug) : [...slugs, topic.slug])} style={listStyles.fold}><Fold size={16} color="#777" /></Pressable>} />,
+            onPress={() => setOpen(slugs => unfolded ? slugs.filter(slug => slug !== topic.slug) : [...slugs, topic.slug])} style={listStyles.fold}><Fold size={16} color="#777" /></Pressable>} /></DragLine>,
         ...unfolded ? chats.map(row => chatRow(row, true)) : [],
       ]
     })}
-    {archived.length > 0 && <Pressable accessibilityRole="button" accessibilityState={{ expanded: old }} onPress={() => setOld(!old)} style={listStyles.archived}>
-      {old ? <ChevronDown size={16} color="#777" /> : <ChevronRight size={16} color="#777" />}<Text style={rowStyles.note}>{t('Archived topics')} ({archived.length})</Text></Pressable>}
-    {old && archived.map(topic => <View key={topic.slug} style={listStyles.back}>
+    {archived.length > 0 && <DragLine kind="other" id="archived"><Pressable accessibilityRole="button" accessibilityState={{ expanded: old }} onPress={() => setOld(!old)} style={listStyles.archived}>
+      {old ? <ChevronDown size={16} color="#777" /> : <ChevronRight size={16} color="#777" />}<Text style={rowStyles.note}>{t('Archived topics')} ({archived.length})</Text></Pressable></DragLine>}
+    {old && archived.map(topic => <DragLine key={topic.slug} kind="other" id={topic.slug}><View style={listStyles.back}>
       <Text numberOfLines={1} style={[rowStyles.label, { flex: 1, fontSize: 16, color: '#777' }]}>{topic.title}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={t('Bring back {name}', { name: topic.title })} onPress={() => onBringBack(topic)} style={listStyles.bring}><Text style={listStyles.bringLabel}>{t('Bring back')}</Text></Pressable>
-    </View>)}
+    </View></DragLine>)}
   </>
 }
 

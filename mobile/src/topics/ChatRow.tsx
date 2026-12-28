@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import type { LucideIcon } from 'lucide-react-native'
 import { useLocale } from '../locale'
 import { accent } from '../ui'
+import { useLift } from './dragging'
 
 export type Asking = 'approval' | 'question' | null | undefined
 
@@ -11,19 +12,20 @@ export function UnreadMark({ count }: { count: number }) {
   return count > 0 ? <View testID="unread-mark" style={rowStyles.unread}><Text maxFontSizeMultiplier={1.2} style={rowStyles.count}>{count > 99 ? '99+' : count}</Text></View> : null
 }
 
-/** One line in the list of chats. A long press opens its menu. */
-export function ChatRow({ title, note, icon: Icon, selected, asking, unread, disabled, inside, before, after, menu, onPress, onLayout }: {
-  title: string; note?: string; icon: LucideIcon; selected: boolean; asking?: Asking; unread: number; disabled?: boolean
+/** One line in the list of chats. A finger that is held on it drags it, or opens its menu when it lets go at once. */
+export function ChatRow({ line, title, note, icon: Icon, selected, asking, unread, disabled, inside, before, after, menu, onPress }: {
+  /** With it the row can be dragged. */ line?: { kind: 'topic' | 'chat'; id: string }; title: string; note?: string; icon: LucideIcon; selected: boolean; asking?: Asking; unread: number; disabled?: boolean
   /** Stands under its topic. */
   inside?: boolean; before?: ReactNode; after?: ReactNode
-  menu?: { label: string; open: () => void }; onPress: () => void; onLayout?: (event: LayoutChangeEvent) => void
+  menu?: { label: string; open: () => void }; onPress: () => void
 }) {
-  const { t } = useLocale()
+  const { t } = useLocale(), drag = useLift(line?.kind ?? 'chat', line?.id ?? ''), moves = line && drag
   const label = [title, note, asking && t(asking === 'approval' ? 'Approval needed' : 'Answer needed'), unread > 0 && t('Unread messages: {count}', { count: unread })].filter(Boolean).join(', ')
-  return <View onLayout={onLayout} style={[rowStyles.line, inside && rowStyles.inside, selected && rowStyles.selected]}>
+  return <View style={[rowStyles.line, inside && rowStyles.inside, selected && rowStyles.selected]}>
     {before}
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected, disabled }} disabled={disabled} onPress={onPress} onLongPress={menu?.open}
-      accessibilityActions={menu && [{ name: 'longpress', label: menu.label }]} onAccessibilityAction={menu?.open}
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected, disabled }} disabled={disabled} onPress={onPress} onLongPress={moves ? moves.lift : menu?.open} delayLongPress={moves ? 300 : undefined}
+      accessibilityActions={[...menu ? [{ name: 'longpress', label: menu.label }] : [], ...moves ? [{ name: 'up', label: t('Move up') }, { name: 'down', label: t('Move down') }] : []]}
+      onAccessibilityAction={({ nativeEvent: { actionName } }) => { if (actionName === 'longpress') menu?.open(); else moves?.step(actionName === 'up' ? -1 : 1) }}
       style={({ pressed }) => [rowStyles.row, !!before && { paddingLeft: 0 }, pressed && rowStyles.pressed]}>
       <Icon size={inside ? 19 : 22} color="#202020" strokeWidth={1.7} />
       <View style={rowStyles.copy}><Text numberOfLines={1} style={[rowStyles.label, inside && { fontSize: 16 }, unread > 0 && { fontWeight: '600' }]}>{title}</Text>

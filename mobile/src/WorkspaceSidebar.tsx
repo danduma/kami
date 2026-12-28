@@ -11,6 +11,7 @@ import { Button, Hint } from './ui'
 import { useChief } from './Bit'
 import { useLocale } from './locale'
 import { ChatRow } from './topics/ChatRow'
+import { DragLine, DragList, useDragging } from './topics/dragging'
 import { ChatSheet, MoveSheet, NameSheet, TopicActionsSheet, type Doing } from './topics/Sheets'
 import { listStyles, TopicsList } from './topics/TopicsList'
 
@@ -49,6 +50,12 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
     const frame = requestAnimationFrame(() => { const top = rowTops.current.get(selectedChat); if (top !== undefined) scroll.current?.scrollTo({ y: Math.max(0, top - 88), animated: false }) })
     return () => cancelAnimationFrame(frame)
   }, [active])
+
+  const [landed, setLanded] = useState<{ topic: string }>()
+  const { list, handlers } = useDragging(scroll, active, {
+    topic: (slug, after) => void attempt(() => topics.arrangeTopic(slug, after), 'Could not save the order. Try again.'),
+    chat: (id, topic, after) => { setLanded({ topic }); void attempt(() => topics.arrangeChat(id, topic, after), 'Could not save the order. Try again.') },
+  })
 
   function choose(id: string) { setChoice(id); close(() => onChat(id)) }
   function more() { if (visibleSide.length < side.length) setLimit(visibleSide.length + batch); else topics.more() }
@@ -94,10 +101,12 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
   const rowTitle = (row: SessionRow) => row.title || t('New chat')
   // A chat cannot be moved into the topic where it already is.
   const others = (row: SessionRow) => topics.active().filter(topic => topic.slug !== row.topic)
-  const chatRow = (row: SessionRow, inside?: boolean) => <ChatRow key={row.sessionId} title={rowTitle(row)} icon={row.app ? LayoutGrid : MessageCircle} inside={inside} disabled={creating} onLayout={placed(row.sessionId)}
-    note={row.title ? undefined : new Date(row.createdAt).toLocaleString(language, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-    selected={highlighted === row.sessionId} asking={asks(row.sessionId)} unread={topics.unread(row.sessionId)}
-    menu={!row.app || row.topic || others(row).length > 0 ? { label: t('Chat actions'), open: () => setDoing({ kind: 'chat', row }) } : undefined} onPress={() => choose(row.sessionId)} />
+  const chatRow = (row: SessionRow, inside?: boolean) => {
+    const menu = !row.app || row.topic || others(row).length > 0 ? { label: t('Chat actions'), open: () => setDoing({ kind: 'chat', row }) } : undefined
+    return <DragLine key={row.sessionId} kind="chat" id={row.sessionId} menu={menu?.open} onLayout={placed(row.sessionId)}><ChatRow line={{ kind: 'chat', id: row.sessionId }} title={rowTitle(row)} icon={row.app ? LayoutGrid : MessageCircle} inside={inside} disabled={creating}
+      note={row.title ? undefined : new Date(row.createdAt).toLocaleString(language, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+      selected={highlighted === row.sessionId} asking={asks(row.sessionId)} unread={topics.unread(row.sessionId)} menu={menu} onPress={() => choose(row.sessionId)} /></DragLine>
+  }
   const done = () => setDoing(undefined)
   return <>
     <View testID="workspace-sidebar-sections" style={[styles.content, { paddingTop: topInset + 14, paddingBottom: bottomInset + 18 }]}>
@@ -108,21 +117,23 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
       <Hint error>{t(error || (topics.failed ? 'Could not load chats.' : ''))}</Hint>
       {topics.failed && <Button label={t('Retry')} onPress={topics.refresh} />}
       <ScrollView ref={scroll} testID="workspace-chats-scroll" style={styles.scroll} contentContainerStyle={{ paddingHorizontal: 9, paddingBottom: 12 }} bounces={false} nestedScrollEnabled
-        showsVerticalScrollIndicator keyboardShouldPersistTaps="handled" directionalLockEnabled scrollEventThrottle={120}
-        onScroll={({ nativeEvent: { layoutMeasurement, contentOffset, contentSize } }) => { if (contentSize.height - layoutMeasurement.height - contentOffset.y < 200) more() }}>
-        <ChatRow title={called} icon={MessageCircle} selected={highlighted === api.mainSessionId} asking={asks(api.mainSessionId)} unread={topics.unread(api.mainSessionId)} disabled={creating}
-          onLayout={placed(api.mainSessionId)} onPress={() => choose(api.mainSessionId)} />
+        showsVerticalScrollIndicator keyboardShouldPersistTaps="handled" directionalLockEnabled scrollEventThrottle={16} {...handlers}
+        onScroll={event => { list.scrolled(event); const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent; if (contentSize.height - layoutMeasurement.height - contentOffset.y < 200) more() }}>
+       <DragList list={list}>
+        <View onLayout={placed(api.mainSessionId)}><ChatRow title={called} icon={MessageCircle} selected={highlighted === api.mainSessionId} asking={asks(api.mainSessionId)} unread={topics.unread(api.mainSessionId)} disabled={creating}
+          onPress={() => choose(api.mainSessionId)} /></View>
         {!topics.loaded && !topics.failed && <Text style={styles.empty}>{t('Loading…')}</Text>}
-        {topics.loaded && <TopicsList selected={highlighted} open={selectedChat} asks={asks} disabled={creating} chatRow={chatRow} placed={placed} onChoose={choose}
+        {topics.loaded && <TopicsList selected={highlighted} open={selectedChat} landed={landed} asks={asks} disabled={creating} chatRow={chatRow} placed={placed} onChoose={choose}
           onMenu={topic => setDoing({ kind: 'topic', topic })} onNewTopic={() => setDoing({ kind: 'new-topic' })} onNewChat={topic => void createChat(topic)}
           onBringBack={topic => void attempt(() => topics.archive(topic.slug, false), 'Could not save the topic. Try again.')} />}
-        <View style={listStyles.head}>
+        <DragLine kind="side"><View style={listStyles.head}>
           <Text accessibilityRole="header" style={listStyles.caption}>{t('Side chats')}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel={t('新会话')} disabled={creating} onPress={() => void createChat()} hitSlop={8} style={({ pressed }) => [listStyles.add, pressed && styles.pressed]}><Plus size={19} color="#4b4b4b" strokeWidth={1.7} /></Pressable>
-        </View>
+        </View></DragLine>
         {topics.loaded && visibleSide.map(row => chatRow(row))}
-        {topics.loaded && !side.length && !topics.hasMore && <Text style={styles.empty}>{t('No side chats yet')}</Text>}
+        {topics.loaded && !side.length && !topics.hasMore && <DragLine kind="other" id="none"><Text style={styles.empty}>{t('No side chats yet')}</Text></DragLine>}
         {(visibleSide.length < side.length || topics.hasMore) && <Pressable accessibilityRole="button" onPress={more} style={styles.more}><Text style={styles.note}>{t('Load more')}</Text></Pressable>}
+       </DragList>
       </ScrollView>
     </View>
     {doing?.kind === 'chat' && <ChatSheet title={rowTitle(doing.row)} row={doing.row} movable={others(doing.row).length > 0} next={setDoing} close={done} archive={() => askArchive(doing.row)}
