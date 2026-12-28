@@ -26,7 +26,7 @@ ZIP 只有 `project/`（源码）和 `app/`（以 index.html 为入口的完整�
 
 ## 应用的数据
 
-应用在 Kami 中使用 `window.kami.records`，单独打开时使用浏览器存储。旧的 `window.kamiSpace`
+应用使用 `window.kami.records`，只能在 Kami 中运行。旧的 `window.kamiSpace`
 和单个 JSON 对象已不存在，使用它们的旧安装包无法保存数据，需用新 SDK 重新构建。
 
 语言设置保存在 `settings/main`。Kami 只按记录的顶层字段合并，因此列表中的每一项是一条记录，会被单独修改的部分有自己的字段：
