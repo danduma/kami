@@ -69,7 +69,7 @@ func run() error {
 			return err
 		}
 		return service.Run(ctx)
-	case "room", "copy", "load":
+	case "room", "copy", "load", "sync":
 		return keeper.Help(ctx, command, *kind, *account, *name)
 	case "code":
 		return ask(ctx, http.MethodGet, "/code", nil)

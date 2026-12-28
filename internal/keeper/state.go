@@ -120,6 +120,24 @@ func (a *Account) last() string {
 	return id
 }
 
+// old names the versions beyond the newest ones that nothing refers to.
+func (a *Account) old(keep int) []Version {
+	needed := []string{a.Running, a.Kept, a.Earlier}
+	if a.Waiting != nil {
+		needed = append(needed, a.Waiting.Before)
+	}
+	if a.Step != nil {
+		needed = append(needed, a.Step.From, a.Step.To)
+	}
+	var out []Version
+	for _, version := range a.Versions[:max(0, len(a.Versions)-keep)] {
+		if !slices.Contains(needed, version.ID) {
+			out = append(out, version)
+		}
+	}
+	return out
+}
+
 // copyFor finds the data that a version can read when it follows another one: that from
 // before the version after it first ran.
 func (a *Account) copyFor(from, to string) string {

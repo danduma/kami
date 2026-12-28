@@ -48,7 +48,41 @@ type Status struct {
 	Versions []Release `json:"versions"`
 	Waiting  *Waiting  `json:"waiting,omitempty"`
 	Phase    string    `json:"phase,omitempty"` // of a switch under way
-	Events   []Event   `json:"events"`
+	// Release names the images that the installation came with. It changes with an update.
+	Release string `json:"release,omitempty"`
+	// Build is the version that is being made for this account, or was made last.
+	Build  *Build  `json:"build,omitempty"`
+	Events []Event `json:"events"`
+}
+
+// The states of a Build.
+const (
+	BuildChecking = "checking"
+	BuildBuilding = "building"
+	BuildTrying   = "trying"
+	BuildReady    = "ready"  // the version can be installed
+	BuildFound    = "found"  // checks fail that do not fail in the release, and nothing was built
+	BuildFailed   = "failed" // Error says why
+)
+
+// Build tells how far a version is. It is forgotten when the service starts again, and the
+// Host then sends the version once more.
+type Build struct {
+	Version string `json:"version"`
+	State   string `json:"state"`
+	Error   string `json:"error,omitempty"`
+	// Failures are the checks that fail with this version and not with the release.
+	Failures []Failure `json:"failures,omitempty"`
+	// Controller says that the change concerns the part that all accounts share.
+	Controller bool `json:"controller,omitempty"`
+	// OneWay says that the version that runs now cannot open the data once this one has.
+	OneWay bool `json:"oneWay,omitempty"`
+}
+
+type Failure struct {
+	Check string   `json:"check"`
+	Tests []string `json:"tests"`
+	Text  string   `json:"text"`
 }
 
 type Release struct {

@@ -97,6 +97,62 @@ func (e *Engine) image(ctx context.Context, ref string) (object, error) {
 	return out, e.call(ctx, http.MethodGet, "/images/"+ref+"/json", nil, nil, &out)
 }
 
+// raw sends or fetches something that is not JSON. The caller closes the answer.
+func (e *Engine) raw(ctx context.Context, method, path string, query url.Values, body io.Reader) (io.ReadCloser, error) {
+	request, err := http.NewRequestWithContext(ctx, method, "http://docker"+path+"?"+query.Encode(), body)
+	if err != nil {
+		return nil, err
+	}
+	if body != nil {
+		request.Header.Set("Content-Type", "application/x-tar")
+	}
+	response, err := e.client.Do(request)
+	if err != nil {
+		return nil, err
+	}
+	if response.StatusCode < 300 {
+		return response.Body, nil
+	}
+	defer response.Body.Close()
+	var problem struct{ Message string }
+	_ = json.NewDecoder(io.LimitReader(response.Body, 64<<10)).Decode(&problem)
+	if response.StatusCode == http.StatusNotFound {
+		return nil, fmt.Errorf("%w: %s", errMissing, problem.Message)
+	}
+	return nil, fmt.Errorf("Docker answered %d: %s", response.StatusCode, problem.Message)
+}
+
+// put unpacks a tar archive in a folder of a container, which need not run.
+func (e *Engine) put(ctx context.Context, name, folder string, archive io.Reader) error {
+	answer, err := e.raw(ctx, http.MethodPut, "/containers/"+url.PathEscape(name)+"/archive", url.Values{"path": {folder}}, archive)
+	if err != nil {
+		return err
+	}
+	return answer.Close()
+}
+
+// get packs a file or folder of a container. The names in the archive begin with its own.
+func (e *Engine) get(ctx context.Context, name, path string) (io.ReadCloser, error) {
+	return e.raw(ctx, http.MethodGet, "/containers/"+url.PathEscape(name)+"/archive", url.Values{"path": {path}}, nil)
+}
+
+// pause holds all programs of a container where they are.
+func (e *Engine) pause(ctx context.Context, name string) error {
+	return e.call(ctx, http.MethodPost, "/containers/"+url.PathEscape(name)+"/pause", nil, nil, nil)
+}
+
+func (e *Engine) unpause(ctx context.Context, name string) error {
+	return e.call(ctx, http.MethodPost, "/containers/"+url.PathEscape(name)+"/unpause", nil, nil, nil)
+}
+
+func (e *Engine) removeVolume(ctx context.Context, name string) error {
+	err := e.call(ctx, http.MethodDelete, "/volumes/"+url.PathEscape(name), nil, nil, nil)
+	if errors.Is(err, errMissing) {
+		return nil
+	}
+	return err
+}
+
 // tag gives an image a name that keeps Docker from cleaning it up.
 func (e *Engine) tag(ctx context.Context, image, repository, tag string) error {
 	return e.call(ctx, http.MethodPost, "/images/"+image+"/tag", url.Values{"repo": {repository}, "tag": {tag}}, nil, nil)

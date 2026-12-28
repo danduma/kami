@@ -3,7 +3,9 @@ package keeper
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +17,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"kami/harness/clock"
@@ -32,6 +35,9 @@ type Service struct {
 	// hostImage is the HOST_IMAGE of the installation.
 	hostImage string
 	looked    time.Time
+
+	building sync.Mutex // guards shop
+	shop     *workshop
 }
 
 // AdminSocket is for the commands of whoever runs the installation, in this container.
@@ -68,7 +74,7 @@ func Open(ctx context.Context, doors, hostImage string) (*Service, error) {
 	if err := s.name(ctx); err != nil {
 		return nil, err
 	}
-	return s, errors.Join(s.release(ctx), s.recovered())
+	return s, errors.Join(s.release(ctx), s.recovered(), s.awake(ctx))
 }
 
 // name finds out what Compose calls the Controller's image.
@@ -308,6 +314,23 @@ func (s *Service) door(account string) http.Handler {
 			done(w, s.Keep(account, choice.Version))
 		}
 	})
+	mux.HandleFunc("GET /v1/source", func(w http.ResponseWriter, r *http.Request) {
+		out := &started{ResponseWriter: w}
+		if err := s.Source(r.Context(), out); err != nil {
+			if out.begun {
+				panic(http.ErrAbortHandler) // so that nobody takes half of it for the whole
+			}
+			problem(w, err)
+		}
+	})
+	mux.HandleFunc("POST /v1/build", func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		done(w, s.Build(account, query.Get("version"), query.Get("title"), query.Get("anyway") == "1", r.Body))
+	})
+	mux.HandleFunc("POST /v1/build/stop", func(w http.ResponseWriter, _ *http.Request) {
+		s.StopBuild(account)
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("POST /v1/back", func(w http.ResponseWriter, _ *http.Request) {
 		go func() {
 			if err := s.Back(context.Background(), account, "you chose to go back"); err != nil {
@@ -317,6 +340,17 @@ func (s *Service) door(account string) http.Handler {
 		w.WriteHeader(http.StatusAccepted)
 	})
 	return mux
+}
+
+// started knows whether an answer has begun.
+type started struct {
+	http.ResponseWriter
+	begun bool
+}
+
+func (s *started) Write(data []byte) (int, error) {
+	s.begun = true
+	return s.ResponseWriter.Write(data)
 }
 
 // operator is for the commands in this container. They wait for the outcome.
@@ -403,6 +437,26 @@ func (s *Service) Add(ctx context.Context, account string, version Version) erro
 	})
 }
 
+// forget drops the oldest versions of an account that nobody can return to by itself, and
+// with their names the images.
+func (s *Service) forget(ctx context.Context, account string) error {
+	var gone []Version
+	if err := s.store.ChangeAccount(account, func(_ *State, a *Account) error {
+		gone = a.old(keptVersions)
+		a.Versions = slices.DeleteFunc(a.Versions, func(v Version) bool { return slices.ContainsFunc(gone, func(g Version) bool { return g.ID == v.ID }) })
+		return nil
+	}); err != nil {
+		return err
+	}
+	var problems []error
+	for _, version := range gone {
+		for _, role := range []string{roleHost, roleController} {
+			problems = append(problems, s.at.engine.untag(ctx, versionRepository+role+":"+account+"-"+version.ID))
+		}
+	}
+	return errors.Join(problems...)
+}
+
 // may refuses a version that changes the Controller for everybody, unless the account is
 // the one that owns the installation.
 func (s *Service) may(account, id string) error {
@@ -429,10 +483,16 @@ func (s State) shared(account string) bool {
 	return len(s.Accounts) == 1 && s.Accounts[account] != nil
 }
 
+// short names a release by its images.
+func short(release Version) string {
+	sum := sha256.Sum256([]byte(release.Host + release.Controller))
+	return hex.EncodeToString(sum[:6])
+}
+
 // Status describes the versions of an account.
 func (s *Service) Status(account string) protocol.Status {
 	state := s.store.Read()
-	out := protocol.Status{Protocol: protocol.Version, Running: Factory, Kept: Factory, Revision: state.Release.Revision, Shared: state.shared(account), Versions: []protocol.Release{}, Events: []protocol.Event{}}
+	out := protocol.Status{Protocol: protocol.Version, Running: Factory, Kept: Factory, Revision: state.Release.Revision, Shared: state.shared(account), Release: short(state.Release), Build: s.buildOf(account), Versions: []protocol.Release{}, Events: []protocol.Event{}}
 	if out.Shared { // The page shows every account.
 		out.Code = state.Code
 	}

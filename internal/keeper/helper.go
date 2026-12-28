@@ -37,6 +37,8 @@ func Help(ctx context.Context, action, kind, account, name string) error {
 			fmt.Printf("%d files, %d bytes, damaged before: %s\n", record.Files, record.Bytes, strings.Join(record.Damaged, "; "))
 		}
 		return err
+	case "sync": // for a trial; see trial.go
+		return syncTree(ctx, redisData, trialData, skip)
 	case "load":
 		return LoadCopy(ctx, copies, name+"-"+kind, redisData, skip)
 	}
