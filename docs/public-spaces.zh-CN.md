@@ -36,6 +36,7 @@ ZIP 只有 `project/`（源码）和 `app/`（以 index.html 为入口的完整�
 | Money Desk | `records`：每笔收支一条 |
 | Habit Tracker | `habits`：每个习惯一条，打卡为字段 `checks:<日期>` |
 | Travel Journal | `trips`：每次旅行一条，`activities:<id>`、`entries:<id>`、`packing:<id>` 及各自的 `:order` |
+| My Travel Globe | `locations`：每个地点一条；`stays`：每次停留一条，以 `locationId` 指向地点 |
 | Growing City、Portal | 不保存记录 |
 
 只写入改动的字段，并用 watch 显示其他设备或 Kami 的修改。
