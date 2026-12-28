@@ -27,7 +27,7 @@ func (d *dutyDesk) holdChat(runtime *hostruntime.NativeRuntime, approval taskApp
 	runtime.Factory.LocalToolSource = func(ctx context.Context, _ string) ([]agent.Tool, error) {
 		return heldTools(nil, d.accounts, func() connectors.Scope {
 			scope := connectors.Scope{All: true, Workspace: runtime.Identity.Workspace, Origin: approvals.Origin{Chat: runtime.Identity.SessionID, Task: turnTask(runtime.OpenTurn())}}
-			approval.hold(&scope, approval.ofCall(ctx, runtime))
+			approval.hold(&scope, approval.ofTurn(runtime.OpenTurnEvents()))
 			return scope
 		}), nil
 	}

@@ -247,7 +247,7 @@ func (c *answerChecker) check(ctx context.Context, chat string, answer checkedAn
 	factory.Memory, factory.MemoryChanged, factory.MemoryForget = nil, nil, nil
 	factory.ContextSource, factory.SystemContextSource, factory.PromptSource = nil, nil, nil
 	factory.ToolSource, factory.ToolInvocationSource, factory.ExtensionScope = nil, nil, nil
-	factory.Workflows, factory.WithoutInstructionFiles = nil, true
+	factory.WithoutInstructionFiles = true
 	factory.Limits.MaxSteps, factory.Limits.MaxModelCalls = checkSteps, checkSteps
 	report := &checkerMessage{checker: c, chat: chat, answer: answer}
 	if c.approval != nil {

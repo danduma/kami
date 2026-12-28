@@ -278,7 +278,7 @@ func (c *appChats) relay(ctx context.Context, chat, task, id, text string, deliv
 // moved to another topic since the task began.
 func (c *appChats) notes(topic func(context.Context, tasks.Task) (string, error)) func(context.Context, tasks.Task) (string, error) {
 	return func(ctx context.Context, task tasks.Task) (string, error) {
-		if task.Place.App == "" || task.OneOff || task.Lead != "" {
+		if task.Place.App == "" || task.Lead != "" {
 			return topic(ctx, task)
 		}
 		app, err := c.store.Get(ctx, task.Place.App)

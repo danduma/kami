@@ -33,7 +33,6 @@ func PresetDefinition() agentpreset.Definition {
 		Persona: agentpreset.PersonaSpec{Prefix: systemPrompt + "\n\n" + recall.LearningRules},
 		Tools: agentpreset.Selection{DenyNames: []string{
 			"askuserquestion", "ask_user_question",
-			"workflow",
 			"agents_status", "agent_account", "agent_cli",
 			"schedule_create", "schedule_edit", "present", "show_card",
 		}},

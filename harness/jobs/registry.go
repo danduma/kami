@@ -56,15 +56,6 @@ type Output struct {
 
 type Runner func(context.Context, func([]byte)) (int, error)
 
-type approvalKey struct{}
-
-// Approval is the Snapshot's Approval of the job that ctx belongs to. ok tells whether it
-// belongs to one.
-func Approval(ctx context.Context) (approval json.RawMessage, ok bool) {
-	approval, ok = ctx.Value(approvalKey{}).(json.RawMessage)
-	return approval, ok
-}
-
 type record struct {
 	snapshot Snapshot
 	data     []byte
@@ -147,7 +138,7 @@ func (r *Registry) Start(kind, label string, run Runner) (Snapshot, error) {
 		r.mu.Unlock()
 		return Snapshot{}, fmt.Errorf("%w: background job limit %d reached; wait for or kill an unneeded job", ErrCapacity, r.max)
 	}
-	ctx, cancel := context.WithCancelCause(context.WithValue(r.ctx, approvalKey{}, approval))
+	ctx, cancel := context.WithCancelCause(r.ctx)
 	rec := &record{snapshot: Snapshot{ID: uuid.NewString(), Kind: kind, Label: label, Status: Running, StartedAt: clock.Now().UTC(), Approval: approval}, cancel: cancel, done: make(chan struct{})}
 	r.jobs[rec.snapshot.ID] = rec
 	snapshot := rec.snapshot

@@ -171,7 +171,8 @@ type Event struct {
 	// the text that Text can have the start of, and is empty if there is no more than Text.
 	// It is for finding things in Kami's record, not for showing.
 	Whole   string  `json:",omitempty"`
-	Running int     // background: commands that still run after their turn
+	Running int     // background: commands and agents that still run after their turn
+	Agents  int     // background: how many of them are agents
 	Outcome Outcome // of a turn, a tool call, or a message that an interrupt withdrew
 	Failure *enginebridge.Error
 	Usage   *Usage

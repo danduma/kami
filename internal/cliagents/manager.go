@@ -12,7 +12,7 @@ import (
 )
 
 // Manager is the common account resolver and process factory for tasks, helpers
-// and workflows. The engine owns run state; Accounts owns login and quota state.
+// and helpers. The engine owns run state; Accounts owns login and quota state.
 type Manager struct{ Accounts *Accounts }
 
 type OpenSession struct {

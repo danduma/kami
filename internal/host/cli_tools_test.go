@@ -106,7 +106,7 @@ func TestCLIQuestionRoleAndPresetSelection(t *testing.T) {
 		want    bool
 	}{
 		{"orchestrator", "parent", false, false, true},
-		{"workflow", "", true, false, false},
+		{"job of an app", "parent", true, false, false},
 		{"helper", "", false, false, false},
 		{"channel orchestrator", "parent", false, true, true},
 	} {

@@ -191,6 +191,12 @@ func TestBackgroundQuietCompletesAndLeavesProcessIdle(t *testing.T) {
 	}
 	s.mu.Lock()
 	r.QuietAt = clock.Now().Add(-10 * time.Minute)
+	s.data.Agents = 1
+	s.quiet()
+	if r.State.Execution != "waiting" {
+		t.Fatalf("while agents of the CLI work it is %s", r.State.Execution)
+	}
+	s.data.Agents = 0
 	s.quiet()
 	s.mu.Unlock()
 	if active, _ := e.ExtraActivity(); active {
@@ -202,7 +208,7 @@ func TestBackgroundQuietCompletesAndLeavesProcessIdle(t *testing.T) {
 	}
 }
 
-// A workflow reads the answer as JSON, and everybody else also has to see the engine's note.
+// The list of what Kami did shows the answer, and Kami also has to see the engine's note.
 func TestEngineNotesStayOutOfTheAnswer(t *testing.T) {
 	for _, test := range []struct {
 		name, note string

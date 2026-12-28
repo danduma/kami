@@ -51,7 +51,7 @@ func TestChatHasNoNativeWorkers(t *testing.T) {
 	if !slices.Contains(model.names, "readfile") {
 		t.Fatalf("the chat lost its own tools: %v", model.names)
 	}
-	for _, name := range []string{"subagent", "send_message", "interrupt_agent", "list_agents", "workflow"} {
+	for _, name := range []string{"subagent", "send_message", "interrupt_agent", "list_agents"} {
 		if slices.Contains(model.names, name) {
 			t.Errorf("the chat offers %s without coding agents", name)
 		}

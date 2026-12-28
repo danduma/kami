@@ -300,21 +300,6 @@ func TestTheConversationIsAFileThatCanBeForgotten(t *testing.T) {
 	}
 }
 
-func TestAWorkflowReadsItsResultItself(t *testing.T) {
-	h := start(t, t.TempDir(), &accounts{recordings: map[string][]string{"first": {session(t, begin(3), end(3, "Item."))}}})
-	in := work(t, "chat")
-	in.OneOff = true
-	task := h.begin(in).Task
-	eventually(t, "it completes", func() bool {
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		return slices.Contains(h.events, "agent.task.completed "+task.ID)
-	})
-	if news := h.news(); len(news) != 0 {
-		t.Fatalf("the chat was told %+v", news)
-	}
-}
-
 func TestAStartThatFailsLeavesNothing(t *testing.T) {
 	root := t.TempDir()
 	h := start(t, root, &accounts{})

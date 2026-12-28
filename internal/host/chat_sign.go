@@ -299,7 +299,7 @@ var toolSigns = map[string]string{
 	"schedule_create": "⏰", "schedule_list": "⏰", "schedule_view": "⏰", "schedule_edit": "⏰",
 	"glob": "📁", "grep": "🔎", "readfile": "📖", "readimage": "🖼️", "writefile": "✍️", "editfile": "✍️",
 	"shellexecute": "💻", "job_output": "💻", "generateimage": "🎨", "app": "🛠️", "channels": "💬",
-	"subagent": "🤖", "workflow": "🤖", "skill": "📚", "todo_write": "📝",
+	"subagent": "🤖", "skill": "📚", "todo_write": "📝",
 }
 
 // signSubjects are looked for in the names of connected services.

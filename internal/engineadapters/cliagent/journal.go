@@ -39,6 +39,7 @@ type projection struct {
 	Transcript     []string                            `json:"transcript,omitempty"`
 	Found          int                                 `json:"found,omitempty"` // results of its web searches, as far as its CLI tells
 	Background     int                                 `json:"background,omitempty"`
+	Agents         int                                 `json:"agents,omitempty"` // of Background, those that are agents of the CLI
 	ResetAt        time.Time                           `json:"resetAt,omitzero"`
 	Questions      map[string]enginebridge.Interaction `json:"questions,omitempty"`
 	Helpers        []string                            `json:"helpers,omitempty"` // that still work for this session

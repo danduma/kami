@@ -50,8 +50,11 @@ type claudeLine struct {
 	StreamID string `json:"api_message_id"`
 
 	// Of the system.
-	Status      string
-	Tasks       []struct{ Description string }
+	Status string
+	Tasks  []struct {
+		Description string
+		Type        string `json:"task_type"`
+	}
 	Servers     []struct{ Name, Status string } `json:"mcp_servers"`
 	Attempt     int
 	MaxRetries  int `json:"max_retries"`
@@ -351,11 +354,15 @@ func (p *claudeProcess) system(line claudeLine) {
 		}
 	case "background_tasks_changed":
 		names := make([]string, 0, len(line.Tasks))
+		agents := 0
 		for _, task := range line.Tasks {
 			names = append(names, task.Description)
+			if task.Type == "local_agent" || task.Type == "local_workflow" {
+				agents++
+			}
 		}
 		p.background = len(line.Tasks)
-		s.tell(Event{Kind: Background, TurnID: p.turnID(), Running: p.background, Text: strings.Join(names, "\n")})
+		s.tell(Event{Kind: Background, TurnID: p.turnID(), Running: p.background, Agents: agents, Text: strings.Join(names, "\n")})
 	case "api_retry":
 		line.APIErrorStatus = line.ErrorStatus
 		reason := line.Error

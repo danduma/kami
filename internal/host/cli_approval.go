@@ -1,14 +1,12 @@
 package host
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
 	"slices"
 	"sync/atomic"
 
-	"kami/harness/jobs"
 	"kami/harness/memory"
 	sessionformat "kami/harness/session"
 	"kami/internal/approvals"
@@ -101,18 +99,6 @@ func carried(approval tasks.Approval) json.RawMessage {
 // follow has the background jobs that a chat starts take along what holds for their turn.
 func (a taskApprovals) follow(runtime *hostruntime.NativeRuntime) {
 	runtime.JobApproval = func() json.RawMessage { return carried(a.ofTurn(runtime.OpenTurnEvents())) }
-}
-
-// ofCall is for what a chat does under ctx. The steps of a background workflow are the work
-// of the turn that started it, whether or not another one is open by now.
-func (a taskApprovals) ofCall(ctx context.Context, runtime *hostruntime.NativeRuntime) tasks.Approval {
-	saved, background := jobs.Approval(ctx)
-	if !background {
-		return a.ofTurn(runtime.OpenTurnEvents())
-	}
-	var approval tasks.Approval
-	_ = json.Unmarshal(saved, &approval) // What carried made, or nothing.
-	return a.now(approval)
 }
 
 // ofTurn is for a turn of a chat: from the duties it was started for, from what its messages

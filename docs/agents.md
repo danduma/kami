@@ -232,7 +232,6 @@ than 95% of its quota used.
 | `send_message` | Reaches a working agent during its turn; one that has finished goes on in the same conversation |
 | `interrupt_agent`, `list_agents`, `read_agent` | Stop, list and read the chat's tasks |
 | `agents_status`, `agent_account`, `agent_cli` | Accounts, quota and versions |
-| `workflow` | Runs a script whose steps are done by CLIs |
 
 At most 6 turns run at once and 10 processes are open; further messages wait in order. A
 process with nothing to do is closed after 5 minutes, and the next message starts another
@@ -284,7 +283,7 @@ chat. A single `-` reads the prompt or the message from the input.
 - A chat sees and directs its own tasks. An agent sees and directs those that it started.
 - A command is off where the owner has turned off the tool that does the same.
 - A task that an agent starts has the agent's folder and access, its duties and its approval
-  rules. Helpers and steps of a workflow cannot start tasks.
+  rules. Helpers cannot start tasks.
 - There is no command that removes an account. Kami asks the owner for that in the chat.
 
 `kami agents shell <account> -- <arguments>` runs a CLI by hand, and

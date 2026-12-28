@@ -600,16 +600,6 @@ def test_a_subagent_that_fails_is_an_error(host, model):
     assert "refused" in json.dumps(host.requests(chat=chat, purpose="chat")[-1]["body"]["input"][-3:])  # Kami was told too.
 
 
-def test_the_steps_of_a_workflow_go_to_the_same_agents(host, model):
-    model.when("Compare them", Call("workflow", {"meta": {"name": "prices", "description": "Compare prices"}, "script": 'const [a, b] = await parallel([() => agent("Price of one"), () => agent("Price of two")]); return `${a} and ${b}`;'}))
-    host.worker({"when": "Price of one", "answer": "Ten"}, {"when": "Price of two", "answer": "Twenty"})
-    chat = host.new_chat()
-    host.say(chat, "Compare them")
-    host.idle()
-    assert sorted(r["parent"] for r in host.requests(purpose="worker")) == [chat, chat]
-    assert "Ten and Twenty" in json.dumps(host.requests(chat=chat, purpose="chat")[-1]["body"]["input"])
-
-
 def test_an_agent_goes_on_in_its_conversation(host, model):
     """Over a second message, a restart and a copy, with the answers of the script."""
     model.when("Look into it", Call("subagent", {"description": "Look", "job": "Researcher", "prompt": "Find the tickets"}))

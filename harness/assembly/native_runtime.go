@@ -98,7 +98,6 @@ type NativeFactory struct {
 	// PromptIdentity is for a prompt with variables; see NativeLoop.SetPromptIdentity.
 	PromptIdentity     func() string
 	Limits             agent.Limits
-	Workflows          tools.WorkflowCoordinator // runs the steps of the workflow tool; without it there is no such tool
 	Schedule           *schedule.Service
 	FileAttachments    attachments.FileStore
 	Memory             *memory.Folder
@@ -289,11 +288,6 @@ func (f NativeFactory) publish(ctx context.Context, identity NativeRuntimeIdenti
 		}
 		// Only chats of the Kami apps have schedules, and only those apps draw cards.
 		toolset = append(toolset, tools.ShowCard{Tasks: f.Schedule, Delegated: s.Header().Origin == "subagent"})
-	}
-	if f.Workflows != nil {
-		toolset = append(toolset, tools.NativeWorkflow{
-			Coordinator: f.Workflows, ParentID: identity.SessionID, Session: s, Jobs: resource.Jobs,
-		})
 	}
 	toolset = append(toolset, resource.ExtraTools...)
 	if f.Memory != nil {

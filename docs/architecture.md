@@ -67,7 +67,7 @@ before listening. It uses the Controller-supplied account ID and runs one active
 Session, with durable inbox admission and one active turn at a time. Multiple
 Sessions and tool calls can execute concurrently. The Host pins the selected
 session model at the start of each turn. A chat has no workers of its own kind:
-`subagent` and the steps of `workflow` run on the [coding CLIs](agents.md).
+`subagent` runs on the [coding CLIs](agents.md).
 
 Each new account reserves a stable main Session ID in its existing Redis hash.
 Core startup prepares that Session without activating a model. Its constructor
@@ -141,7 +141,7 @@ See the [Go design and implementation record](agent-preset-go-plan.zh-CN.md).
 
 ## Coding agents
 
-Tasks, helpers and workflow steps run on Codex, Claude Code, Antigravity and OpenCode as
+Tasks and helpers run on Codex, Claude Code, Antigravity and OpenCode as
 separate processes in the Host container. `internal/cliagents` owns their installation,
 accounts, quota and environments, with one driver for each protocol in `driver`.
 `internal/engineadapters/cliagent` is the engine: it keeps a journal for each session, limits

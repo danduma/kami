@@ -34,7 +34,6 @@ reconnects; check the outcome before repeating an operation with effects.
 An orchestrator may use `ask_kami` for a question to its parent. It returns
 “The answer will arrive as a message”. Keep working where possible, and use the
 answer when it arrives. Helpers ask their orchestrator with `send_message`.
-Workflow workers put questions in their result instead.
 
 An orchestrator does the work itself. `start_helper` starts another agent for a
 part that can run at the same time or needs another CLI; give each helper a

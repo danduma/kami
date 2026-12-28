@@ -288,3 +288,12 @@ func (s *Service) talk(ctx context.Context, engine *cliagent.Engine, team string
 	slices.SortStableFunc(list, func(a, b Spoken) int { return a.At.Compare(b.At) })
 	return list[max(0, len(list)-shownTalk):], nil
 }
+
+func unfinished(runs []cliagent.RunView) *cliagent.RunView {
+	for i := range runs {
+		if !runs[i].State.Terminal() {
+			return &runs[i]
+		}
+	}
+	return nil
+}

@@ -202,7 +202,7 @@ func TestADutysAgentAsksFirst(t *testing.T) {
 		if err != nil {
 			return nil, err
 		}
-		turn := func(ctx context.Context) tasks.Approval { return approval.ofCall(ctx, runtime) }
+		turn := func(ctx context.Context) tasks.Approval { return approval.ofTurn(runtime.OpenTurnEvents()) }
 		runtime.Factory.LocalToolSource = func(ctx context.Context, _ string) ([]agent.Tool, error) {
 			scope := func() connectors.Scope {
 				scope := connectors.Scope{All: true, Workspace: runtime.Identity.Workspace, Origin: approvals.Origin{Chat: id}}

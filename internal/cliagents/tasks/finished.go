@@ -19,8 +19,7 @@ type Finished struct {
 	Failure *enginebridge.Error
 }
 
-// Finished returns every task that is not at work now. Helpers belong to their task, and what
-// a workflow asked for belongs to the workflow, unless its chat went on with it.
+// Finished returns every task that is not at work now. Helpers belong to their task.
 func (s *Service) Finished(ctx context.Context) ([]Finished, error) {
 	engine, err := s.running()
 	if err != nil {
@@ -28,7 +27,7 @@ func (s *Service) Finished(ctx context.Context) ([]Finished, error) {
 	}
 	var list []Finished
 	for _, task := range s.all() {
-		if task.Deleting || task.Replaced || !task.Started || task.Lead != "" || task.OneOff && !task.continued() {
+		if task.Deleting || task.Replaced || !task.Started || task.Lead != "" {
 			continue
 		}
 		view, err := engine.View(ctx, task.ref(), 0)

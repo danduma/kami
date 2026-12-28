@@ -5,7 +5,7 @@ import { RoutesManager } from './RoutesManager.ts'
 /** What lists need of an account and of a task. It changes less often than the rest. */
 export type AccountRow = { id: string; cli: string; source: string; ready: boolean; signInAt?: string }
 export type TaskRow = {
-  id: string; createdAt: string; chats: string[]; active: boolean; step: boolean
+  id: string; createdAt: string; chats: string[]; active: boolean
   /** The accounts that it and its helpers work on now. */
   accounts: string[]
 }
@@ -311,9 +311,9 @@ export class AgentsManager {
 
 const rowOf = ({ account: { id, cli, source, enabled }, signedIn, signIn }: AgentAccount): AccountRow => ({ id, cli, source, ready: signedIn && enabled, signInAt: signIn?.askedAt })
 function taskRow(task: AgentTask): TaskRow {
-  const { id, createdAt, parent, askers, oneOff, stepRuns } = task.task
+  const { id, createdAt, parent, askers } = task.task
   return {
-    id, createdAt, active: taskActive(task), step: Boolean(oneOff && !stepRuns?.length), chats: [...parent ? [parent] : [], ...askers ?? []],
+    id, createdAt, active: taskActive(task), chats: [...parent ? [parent] : [], ...askers ?? []],
     accounts: [...new Set([task, ...task.helpers ?? []].filter(taskActive).flatMap(item => item.agent?.account ?? []))],
   }
 }

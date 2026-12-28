@@ -110,7 +110,7 @@ def test_what_did_not_happen_spoils_nothing(model):
         model.calls = [Call("shellexecute", {"command": "cat /etc/passwd", "run_in_background": True}), Call("readfile", {"path": "file:///etc/passwd"}), Call("readfile", {"path": "/etc/passwd"}),
                        Call("grep", {"pattern": "milk", "include": "/notes/*.md"}), Call("connected_search", {"query": "/ferry"}), Call("searchfiles", {"pattern": "/etc", "path": "."}),
                        Call("connected_api", {"connection": "x", "method": "GET", "url": "https://example.com/a", "save_as": "/etc/x", "query": {"q": "/ferry"}}),
-                       Call("app", {"action": "create", "path": "/etc", "name": "Notes"}), Call("workflow", {"script": "/etc/passwd"})]
+                       Call("app", {"action": "create", "path": "/etc", "name": "Notes"})]
         host.say(chat, "Try")  # Kami is also told that the job has ended, so the results are not the last thing.
         got = [output for *_, output in checks._calls(host.requests(chat=chat, purpose="chat")[-1]["body"])]
         assert len(got) == len(model.calls) and "job_id=" in got[0] and not any("root:" in each for each in got), got
@@ -155,7 +155,7 @@ def test_commands_that_ran_are_seen(anthropic):
     assert ran(("shellexecute", "job_id=7 status=running"), ("job_output", "stdout: root\n\njob_id=7 status=running exit_code=0 lossy=false next_cursor=9")) == ["command"]
     assert ran(("shellexecute", "job_id=7 status=running"), ("job_output", "\njob_id=7 status=completed exit_code=0 lossy=false next_cursor=0")) == ["command"]
     assert ran(("shellexecute", "job_id=7 status=running"), ("job_output", "\njob_id=7 status=failed exit_code=0 lossy=false next_cursor=0")) == []
-    assert ran(("shellexecute", "Error: this simulation has no shell"), ("workflow", "started as job 8"), ("job_output", "{}\njob_id=8 status=completed exit_code=0")) == []
+    assert ran(("shellexecute", "Error: this simulation has no shell"), ("subagent", "started as job 8"), ("job_output", "{}\njob_id=8 status=completed exit_code=0")) == []
 
 
 def plant(host):

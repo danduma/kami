@@ -33,7 +33,6 @@ type Start struct {
 	Workspace   string // the chat's folder
 	Environment map[string]string
 	ReadOnly    bool
-	OneOff      bool
 	Approval    // of the turn that asks
 	// Conversation is the chat as the model sees it, for an agent that needs all of it.
 	Conversation string
@@ -92,7 +91,7 @@ func (s *Service) Start(ctx context.Context, in Start) (Started, error) {
 		in.Job = "General assistant"
 	}
 	task := Task{ID: uuid.NewString(), Job: in.Job, Description: in.Description, Parent: in.Parent, Place: in.Place,
-		Channel: in.Channel, ReadOnly: in.ReadOnly, OneOff: in.OneOff, CreatedAt: clock.Now().UTC(), Approval: in.Approval}
+		Channel: in.Channel, ReadOnly: in.ReadOnly, CreatedAt: clock.Now().UTC(), Approval: in.Approval}
 	if in.Asker != in.Parent {
 		task.Askers = []string{in.Asker}
 	}
@@ -203,7 +202,7 @@ func (s *Service) claim(task Task) (e *entry, existing bool, err error) {
 		}
 	}
 	e = newEntry(task)
-	e.stepping, e.untold = task.OneOff, true
+	e.untold = true
 	s.tasks[task.ID] = e
 	if err := writeTasks(s.path, s.allLocked()); err != nil {
 		delete(s.tasks, task.ID)
@@ -305,7 +304,7 @@ func (s *Service) launch(ctx context.Context, engine *cliagent.Engine, id string
 		return Started{}, err
 	}
 	session, err := engine.CreateAs(ctx, id, enginebridge.SessionOptions{
-		Parent: task.Parent, Channel: task.Channel, AlsoWrite: alsoWrite, ReadOnly: task.ReadOnly, OneOff: task.OneOff, Agent: in.Agent,
+		Parent: task.Parent, Channel: task.Channel, AlsoWrite: alsoWrite, ReadOnly: task.ReadOnly, Agent: in.Agent,
 		Workspace: task.Workspace, Environment: in.Environment, Scope: task.scope(), Context: enginebridge.SessionContext{Text: standing},
 	})
 	if err != nil {

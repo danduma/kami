@@ -271,8 +271,6 @@ func (h *hostCLIAgents) workerCommands(session cliagent.ToolSession, selection f
 		switch {
 		case task.Lead != "":
 			return nil, errors.New("a helper cannot start tasks; ask your orchestrator with send_message")
-		case task.OneOff:
-			return nil, errors.New("a step of a workflow cannot start tasks; the workflow divides the work")
 		case in.CWD != "" && filepath.Clean(in.CWD) != task.Workspace:
 			// The agent can put a link into its folder, so a folder in it can be anywhere.
 			return nil, errors.New("a task that an agent starts works in the agent's own folder " + task.Workspace + "; name the subfolder in the prompt")

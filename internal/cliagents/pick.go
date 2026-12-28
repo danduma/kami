@@ -54,7 +54,7 @@ type refusal struct {
 	until   time.Time
 }
 
-// Pick chooses the account and model for a task, a helper or a step of a workflow. To move a
+// Pick chooses the account and model for a task or a helper. To move a
 // run to another account, ask again with the same request and the account in Tried. Before
 // it gives up it asks the CLIs again, because what is known can be old.
 func (a *Accounts) Pick(ctx context.Context, r Request) (Picked, error) {

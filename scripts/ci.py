@@ -68,8 +68,6 @@ SLOW = {
     "slow-plugins": ("internal/host", ["TestPluginSuccessfulRecordsAndSingleBackgroundRecovery", "TestPluginThatNeverStartsCanBeRestartedAndDisabled"],
                      ["internal/host/account_plugin_lifecycle.go", "internal/host/account_plugin_lifecycle_test.go", "internal/host/account_plugins.go",
                       "internal/plugins/", "internal/accountplugins/", "extensions/"]),
-    "slow-workflow": ("internal/host", ["TestADutysWorkflowAsksFirst"],
-                      ["internal/host/cli_workflow.go", "internal/host/cli_workflow_test.go", "harness/workflow/", "internal/cliagents/tasks/"]),
     "slow-delivery": ("internal/host", ["TestAStoppedDeliveryEndsWithOneMessageInEach"], ["internal/host/owner_message.go", "internal/host/owner_message_test.go"]),
     "slow-app-refusal": ("internal/host", ["TestAWorkerHearsWhyItsBuildWasRefused"],
                          [*APP_CHECK, "internal/host/app_check.go", "internal/host/app_check_test.go", "internal/host/app_tool.go", "build/apps/"]),

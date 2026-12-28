@@ -66,13 +66,9 @@ type Task struct {
 	// Askers are other chats that gave it work, as when an app is changed from a topic.
 	Askers []string `json:"askers,omitempty"`
 	Approval
-	Place    Place  `json:"place"`
-	Channel  string `json:"channel,omitempty"` // the folder of a channel with other people
-	ReadOnly bool   `json:"readOnly,omitempty"`
-	OneOff   bool   `json:"oneOff,omitempty"` // for a workflow, which reads the result itself
-	// StepRuns are the runs that a OneOff task had before its chat went on with it, after the
-	// workflow. They are saved then, and the chat hears what comes of all later ones.
-	StepRuns  []string  `json:"stepRuns,omitempty"`
+	Place     Place     `json:"place"`
+	Channel   string    `json:"channel,omitempty"` // the folder of a channel with other people
+	ReadOnly  bool      `json:"readOnly,omitempty"`
 	Workspace string    `json:"workspace"`
 	Worktree  *Worktree `json:"worktree,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -118,7 +114,7 @@ func (t Task) belongs(chat string) bool {
 // sameApp tells whether both are work on one app that can share a session. A chat that may
 // only read, or one with other people, never goes on in a session that can do more.
 func (t Task) sameApp(other Task) bool {
-	return t.Lead == "" && other.Lead == "" && t.Place.App != "" && t.Place.App == other.Place.App && !t.OneOff && !other.OneOff &&
+	return t.Lead == "" && other.Lead == "" && t.Place.App != "" && t.Place.App == other.Place.App &&
 		t.Parent == other.Parent && t.Channel == other.Channel && t.ReadOnly == other.ReadOnly
 }
 
@@ -142,17 +138,8 @@ func (t Task) sender() peers.Sender {
 	return peers.Sender{ID: t.ID, Name: t.called(), Task: t.team()}
 }
 
-// continued tells whether its chat goes on with a step of a workflow.
-func (t Task) continued() bool { return len(t.StepRuns) > 0 }
-
-// tells is whether the chat hears of a run. The notice of one that the workflow has read can
-// still be on its way when the chat goes on.
-func (t Task) tells(run enginebridge.RunRef) bool {
-	return !t.OneOff || t.continued() && !slices.Contains(t.StepRuns, run.Handle)
-}
-
 func (t Task) clone() Task {
-	t.Askers, t.Duties, t.StepRuns = slices.Clone(t.Askers), slices.Clone(t.Duties), slices.Clone(t.StepRuns)
+	t.Askers, t.Duties = slices.Clone(t.Askers), slices.Clone(t.Duties)
 	if t.Worktree != nil {
 		worktree := *t.Worktree
 		t.Worktree = &worktree

@@ -617,3 +617,18 @@ func TestAHelperIsStoppedByItsOrchestratorOrItsEnd(t *testing.T) {
 		t.Fatal("the empty worktree of a helper is still there")
 	}
 }
+
+// said is everything in the conversation of a task or helper.
+func (h *host) said(id string) string {
+	h.t.Helper()
+	detail, err := h.Read(h.t.Context(), "", id)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return strings.Join(detail.Messages, "\n")
+}
+
+func (h *host) noProcesses() {
+	h.t.Helper()
+	eventually(h.t, "all processes are gone", func() bool { live, _ := h.accounts.processes(); return live == 0 })
+}

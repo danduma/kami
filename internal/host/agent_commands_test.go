@@ -308,10 +308,6 @@ func TestATaskOfAnAgentKeepsItsBounds(t *testing.T) {
 			t.Errorf("stopped %s", foreign)
 		}
 	}
-	helper, err := b.host.Tasks.Start(t.Context(), tasks.Start{Asker: b.chat, Workspace: folder, OneOff: true, Job: "Operations", Description: "Step", Prompt: "Work."})
-	b.must(err)
-	_, err = b.ofTask(helper.Task.ID).Agents(t.Context(), "run", work("More"))
-	refused(t, err, "workflow")
 	finish()
 	eventually(t, "the chat hears of the agent's task", func() bool { return strings.Contains(chatSaid(t, b.native, b.chat), "Look up the plants") })
 }

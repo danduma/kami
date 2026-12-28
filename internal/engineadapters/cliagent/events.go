@@ -197,7 +197,7 @@ func (s *session) event(ev driver.Event) {
 			s.pendingEnd = &copy
 		}
 	case driver.Background:
-		s.data.Background = ev.Running
+		s.data.Background, s.data.Agents = ev.Running, ev.Agents
 		if s.data.Background == 0 {
 			for _, r := range s.data.Runs {
 				if r.State.Execution == "waiting" && !s.pausedByTask() {
@@ -360,9 +360,12 @@ func (s *session) finish(r *run, state string, f *enginebridge.Error) {
 		}
 	}
 }
+
+// quiet ends work whose CLI only has commands running, such as a server that stays up. The
+// result is not there yet while agents of the CLI still work, however long they take.
 func (s *session) quiet() {
 	for _, r := range s.data.Runs {
-		if r.State.Execution == "waiting" && s.data.Background > 0 && len(s.data.Questions) == 0 && len(s.data.Helpers) == 0 && clock.Now().Sub(r.QuietAt) >= 10*time.Minute {
+		if r.State.Execution == "waiting" && s.data.Background > 0 && s.data.Agents == 0 && len(s.data.Questions) == 0 && len(s.data.Helpers) == 0 && clock.Now().Sub(r.QuietAt) >= 10*time.Minute {
 			r.Note = fmt.Sprintf("%d background command(s) are still running.", s.data.Background)
 			s.finish(r, "completed", nil)
 			_ = s.save("background.quiet", true)

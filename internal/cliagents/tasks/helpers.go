@@ -58,8 +58,6 @@ func (s *Service) StartHelper(ctx context.Context, lead string, in HelperStart) 
 	switch {
 	case leader.Lead != "":
 		return Started{}, invalid("a helper cannot start helpers; ask your orchestrator with send_message")
-	case leader.OneOff:
-		return Started{}, invalid("a step of a workflow cannot start helpers; the workflow divides the work")
 	case in.Name == "" || utf8.RuneCountInString(in.Name) > maxTitle:
 		return Started{}, invalid("name needs 1 to %d characters", maxTitle)
 	case utf8.RuneCountInString(in.Job) > maxTitle:

@@ -103,7 +103,7 @@ type SessionContext struct {
 }
 
 // AgentChoice names explicit worker choices. Empty fields leave the choice to
-// the common CLI resolver used by tasks, helpers and workflows.
+// the common CLI resolver used by tasks and helpers.
 type AgentChoice struct {
 	CLI     string `json:"cli,omitempty"`
 	Account string `json:"account,omitempty"`
@@ -113,7 +113,7 @@ type AgentChoice struct {
 
 type SessionOptions struct {
 	// Parent is the chat that is told about the questions and outcomes of the
-	// session. Empty means that the caller reads them itself, as a workflow does.
+	// session. Empty means that the caller reads them itself, as for a job of an app.
 	Parent string `json:"parent,omitempty"`
 	// Chat is set for a session that runs the turns of this chat itself, rather than a
 	// task for it. Its tools are scoped to the chat, and its answers are the chat's.

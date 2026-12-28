@@ -132,6 +132,9 @@ func (k *talk) trace(events []driver.Event) string {
 			line += fmt.Sprintf(" blocked=%v", e.Quota.Blocked)
 		case driver.Background:
 			line += fmt.Sprintf(" %d %s", e.Running, e.Text)
+			if e.Agents > 0 {
+				line += fmt.Sprintf(" agents=%d", e.Agents)
+			}
 		case driver.Applied, driver.Refused:
 			line += " " + e.MessageID
 		case driver.Said:
@@ -304,7 +307,7 @@ func TestClaudeHelper(t *testing.T) {
 	k.Until(driver.TurnEnded)
 	events := k.close()
 	k.want(slices.DeleteFunc(events, func(e driver.Event) bool { return e.Kind == driver.UsageChanged }), "session session", "turn.started @m1", "applied m1 @m1",
-		"tool.started Task: Look around @m1", "background 1 Look around @m1", "tool.ended Task: Async agent launched successfully. (This completed @m1",
+		"tool.started Task: Look around @m1", "background 1 Look around agents=1 @m1", "tool.ended Task: Async agent launched successfully. (This completed @m1",
 		"reasoning The work is done. @m1", "background 0 @m1", "message A helper looks around. @m1", "turn.ended completed @m1",
 		"turn.started @own", "message The work is done. @own", "turn.ended completed @own", "exited")
 }

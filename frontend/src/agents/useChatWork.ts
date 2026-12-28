@@ -8,7 +8,7 @@ import { useAccounts, useTasks } from './useAgents'
 export function useChatWork(chat: string, replies: readonly Message[], results: Transcript['toolResults'], activeTurn: number | null, known: readonly Message[], answering: boolean) {
   const { rows } = useTasks(), { accounts } = useAccounts()
   const shown = useRef(new Set<string>()), [opened] = useState(Date.now)
-  const tasks = useMemo(() => rows.filter(row => !row.step && row.chats.includes(chat)), [rows, chat])
+  const tasks = useMemo(() => rows.filter(row => row.chats.includes(chat)), [rows, chat])
   return useMemo(() => {
     const work = placeCards(tasks, replies, results, activeTurn), signIns = placeCards(accounts.map(row => ({ id: row.id, createdAt: row.signInAt })), replies, results, activeTurn, 'agent_account')
     // What an earlier part of the history began is shown at the end while it runs, and stays there once somebody may be reading it.

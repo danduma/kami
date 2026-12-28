@@ -630,7 +630,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				if turn := runtime.OpenTurn(); turn != 0 {
 					scope.Origin.Task = turnTask(turn)
 				}
-				taskApproval.hold(&scope, taskApproval.ofCall(ctx, runtime))
+				taskApproval.hold(&scope, taskApproval.ofTurn(runtime.OpenTurnEvents()))
 			}
 			return scope
 		}
@@ -795,7 +795,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				chatTasks.conversation = func() ([]sessionformat.Event, error) { return backgroundRef.Load().events() }
 				chatTasks.approval = func(context.Context) tasks.Approval { return backgroundRef.Load().asks() }
 			} else {
-				chatTasks.approval = func(ctx context.Context) tasks.Approval { return taskApproval.ofCall(ctx, runtime) }
+				chatTasks.approval = func(ctx context.Context) tasks.Approval { return taskApproval.ofTurn(runtime.OpenTurnEvents()) }
 				taskApproval.follow(runtime)
 				// A CLI that runs this chat gets the same chat tools as the native runtime.
 				conversations.chatTools.Store(sid, func(ctx context.Context, selection agentpreset.Selection) []agent.Tool {
@@ -816,7 +816,6 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				binding, err := presets.Resolve(ctx, composition)
 				return binding.Definition().Tools, err
 			}
-			runtime.Factory.Workflows = chatTasks
 			if sim == nil { // A simulated chat has no shell.
 				shells.open(sid, chatTasks, allowed)
 			}

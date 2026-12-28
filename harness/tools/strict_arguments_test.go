@@ -15,7 +15,7 @@ func TestUpstreamToolParameterRootsRemainOpen(t *testing.T) {
 		(NativeSchedule{Name: "schedule_view"}).Spec(), (NativeSchedule{Name: "schedule_edit"}).Spec(),
 		(NativeTodoWrite{}).Spec(), (ReadImage{}).Spec(),
 		(RipgrepSearch{Name: "glob"}).Spec(), (RipgrepSearch{Name: "grep"}).Spec(),
-		(NativeWorkflow{}).Spec(), (JobOutput{}).Spec(), (JobList{}).Spec(), (JobKill{}).Spec(),
+		(JobOutput{}).Spec(), (JobList{}).Spec(), (JobKill{}).Spec(),
 	}
 	for _, spec := range specs {
 		var parameters map[string]any

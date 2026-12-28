@@ -75,7 +75,7 @@ func (c *cliToolCatalog) tools(ctx context.Context, session cliagent.ToolSession
 	if session.Options.Chat != "" && c.chat != nil {
 		result = append(result, c.chat(ctx, session, selection)...)
 	}
-	// Helpers ask their orchestrator; workflows collect their needs in their result.
+	// Helpers ask their orchestrator, and nobody reads along with a job of an app.
 	if session.Options.Parent != "" && !helper && !session.Options.OneOff {
 		result = append(result, askKami{engine: c.engine, run: session.Run})
 	}

@@ -34,8 +34,6 @@ export type AgentTask = {
     /** The chat that hears of it, and others that gave it work. */
     parent?: string; askers?: string[]
     lead?: string; name?: string; channel?: string; place?: { topic?: string; app?: string }; worktree?: { path: string; branch: string }
-    /** A step of a workflow, which reports there. With `stepRuns` its chat went on with it. */
-    oneOff?: boolean; stepRuns?: string[]
   }
   agent?: AgentWorker; state: AgentTaskState; step?: string; since?: string; background?: number
   questions?: { id: string; kind: string; title: string; detail?: string }[]

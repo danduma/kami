@@ -40,7 +40,7 @@ func (s *Service) AgentTools(caller string) []agent.Tool {
 				return map[string]any{"accepted": true, "to": target.ID, "name": target.called()}, nil
 			}),
 	}
-	if task.Lead != "" || task.OneOff {
+	if task.Lead != "" {
 		return tools
 	}
 	type helper struct {
