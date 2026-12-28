@@ -36,6 +36,7 @@ import (
 	"kami/harness/tools"
 	"kami/internal/accountplugins"
 	"kami/internal/accountsettings"
+	"kami/internal/activity"
 	"kami/internal/appmarket"
 	"kami/internal/approvals"
 	"kami/internal/apps"
@@ -240,6 +241,12 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		}
 	})
 	defer closeDesk()
+	noted, err := activity.Open(filepath.Join(dshHome, "activity.sqlite"))
+	if err != nil {
+		return fmt.Errorf("open what Kami did: %w", err)
+	}
+	defer noted.Close()
+	did := &activityLog{Log: noted, publish: native.PublishHostEvent, approvals: desk.Service}
 	// What a chat that the owner does not see in Kami asks for appears in the main one.
 	business := func() bool { return account.Snapshot().Kind == accountsettings.Business }
 	mainOrigin := func() approvals.Origin { return approvals.Origin{Chat: account.Snapshot().MainSessionID} }
@@ -292,7 +299,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	}
 	connectorService, err := connectors.Open(runCtx, connectors.Options{
 		Path: filepath.Join(dshHome, "connectors", "connectors.sqlite"), Credentials: credentialStore, Authorization: commonAuthorization, MCP: mcpManager, Changed: capabilitiesChanged, Transport: sim.google(),
-		Approvals: desk.Service, CallTool: mcpManager.CallTool, Chat: chatConnections, Notify: connectorNotify(backgroundRef.Load), MainChat: func() string { return mainOrigin().Chat },
+		Approvals: desk.Service, CallTool: mcpManager.CallTool, Made: did.made, Chat: chatConnections, Notify: connectorNotify(backgroundRef.Load), MainChat: func() string { return mainOrigin().Chat },
 		Removing: appStore.RemoveConnectionGrants, RemovePlugin: connectorPlugins.Remove, Publication: connectorPlugins.Publication,
 		PostChanged: func(chat string) {
 			if err := native.DraftsChanged(chat); err != nil {
@@ -312,6 +319,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	pluginMaking := &pluginMaker{Plugins: connectorPlugins, connectors: connectorService, approvals: desk.Service}
 	pluginMaking.register()
 	desk.connections, desk.servers = connectorService.List, mcpManager.ListViews
+	did.connections = connectorService.List
 	desk.models = func() []signInState { return modelSignIns(account, modelOAuth) }
 	desk.mainChat = func() string { return mainOrigin().Chat }
 	// Plugins run on the image's Node and pnpm, whatever the owner installs.
@@ -342,6 +350,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	native.PluginsChanges = extensions.Changes
 	native.MCPChanges = mcpManager.Changes
 	scheduleStore := schedule.FileStore{Path: filepath.Join(dshHome, "storages", "schedule.json")}
+	did.schedules = scheduleStore.Load
 	var duties *topics.Duties
 	native.Schedule, err = schedule.NewHostService(scheduleStore, native.PrepareSchedule, func(ctx context.Context, sid, text string) (string, error) {
 		id, err := native.DeliverSchedule(ctx, sid, text)
@@ -675,7 +684,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				},
 				ToolSource: extensions.Tools, PromptSource: extensions.AssemblePrompt, ToolInvocationSource: extensions.ToolInvocations,
 				ExtensionScope: func() assembly.NativeExtensionScope {
-					return mcpManager.NewGuardedScope(desk.guard(mcpManager, connectorService, scope))
+					return mcpManager.NewGuardedScope(desk.guard(mcpManager, connectorService, scope)).OnCalled(did.called(func(ctx context.Context) approvals.Origin { return scope(ctx).Origin }))
 				},
 				ContextSource: func(ctx context.Context, id string) ([]agent.RuntimeContextSection, error) {
 					record, err := metadata.Read(id)
@@ -747,6 +756,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				}
 				if personal {
 					recordDuties(duties, sid, events)
+					did.scheduled(context.WithoutCancel(runCtx), sid, events)
 					desk.withdrawStopped(sid, events)
 					conversations.turnEnded(sid, events)
 					if text := unpromptedReply(events); text != "" {
@@ -1016,9 +1026,13 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		if !ch.Owner && channelService.Business() {
 			return mcpManager.NewGuardedScope(sharedGuard(func() (connectors.Scope, error) { return shared(ch, "") }, func(scope connectors.Scope) mcpclient.Guard {
 				return desk.guard(mcpManager, connectorService, func(context.Context) connectors.Scope { return scope })
+			})).OnCalled(did.called(func(context.Context) approvals.Origin {
+				scope, _ := shared(ch, "")
+				return scope.Origin
 			}))
 		}
-		return mcpManager.NewGuardedScope(desk.guard(mcpManager, connectorService, func(context.Context) connectors.Scope { return ownScope(ch, "") }))
+		return mcpManager.NewGuardedScope(desk.guard(mcpManager, connectorService, func(context.Context) connectors.Scope { return ownScope(ch, "") })).
+			OnCalled(did.called(func(context.Context) approvals.Origin { return ownScope(ch, "").Origin }))
 	}
 	channelRef.Store(channelAgents)
 	defer func() { _ = channelService.Close(); channelAgents.Close() }()
@@ -1037,7 +1051,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	defer func() { cancel(); <-reminderDone }()
 	toolSource := &cliToolSource{root: root, channels: channelService, connectors: connectorService,
 		apps: appStore, making: pluginMaking, memory: accountMemory, forget: forget.ask, history: history, schedule: native.Schedule, presets: presets,
-		plugins: extensions.Tools, mcp: mcpManager, search: builder.WebSearcher, fetch: builder.WebFetcher,
+		plugins: extensions.Tools, mcp: mcpManager, did: did, search: builder.WebSearcher, fetch: builder.WebFetcher,
 		background: background.owns, mainOrigin: mainOrigin, approvals: taskApproval, presented: presented,
 		chatTurn: func(chat string) uint64 {
 			if runtime, open := native.Session(chat); open {
@@ -1065,6 +1079,25 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		return openErr
 	}
 	cliAgents.Store(openedAgents)
+	did.tasks = func() *tasks.Service {
+		if agents := cliAgents.Load(); agents != nil {
+			return agents.Tasks
+		}
+		return nil
+	}
+	did.chat = func(ctx context.Context, id string) (string, bool) {
+		meta, err := sessionmeta.Read(root, id)
+		if err != nil || meta.OwnerScope != "personal" || !topicVisible(id) {
+			return "", false
+		}
+		if _, err := findHostSession(ctx, root, id); err != nil {
+			return "", false
+		}
+		return native.ReadTitle(id), true
+	}
+	sitesWatched := make(chan struct{})
+	go func() { defer close(sitesWatched); did.watch(runCtx, pluginStreams) }()
+	defer func() { cancel(); <-sitesWatched }()
 	recovery := conversations.recovery
 	if openedAgents != nil {
 		recovery.status = openedAgents.Manager.Accounts.Status
@@ -1158,7 +1191,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	appAsk := newAppAsk(appStore, account, models)
 	jobHost := &appJobs{store: appStore, private: dshHome, node: "/usr/local/bin/node", programs: builder,
 		chat: func() string { return mainOrigin().Chat }, deliver: native.DeliverOutcome,
-		account: account, connectors: connectorService, mcp: mcpManager,
+		account: account, connectors: connectorService, mcp: mcpManager, did: did,
 		known: func(ctx context.Context, chat string) bool {
 			if meta, err := sessionmeta.Read(root, chat); err != nil || meta.OwnerScope != "personal" {
 				return false
@@ -1225,7 +1258,9 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	signInsWatched := make(chan struct{})
 	go func() { defer close(signInsWatched); desk.watchSignIns(runCtx) }()
 	defer func() { cancel(); <-signInsWatched }()
-	deskHTTP := desk.handler()
+	deskHTTP, didHTTP := desk.handler(), did.list().Handler()
+	mayHTTP := permissionsDesk{approvals: desk.Service, connections: connectorService.List, servers: mcpManager.ListViews, registered: mcpManager.RegisteredBy,
+		apps: appStore, market: func(ctx context.Context, app string) (bool, error) { return marketApp(ctx, appStore, account, app) }, rules: channelService.Rules}.handler()
 	agentsHTTP := agentRoutes(root, cliAgents.Load(), shells, native, func() string { return mainOrigin().Chat }, conversations.routesHTTP(native))
 	speechRoutes := speechHTTP(speechService, speechErr)
 	mux := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1274,6 +1309,14 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 			}
 			if r.URL.Path == waitingPath || strings.HasPrefix(r.URL.Path, approvals.Path+"/") {
 				deskHTTP.ServeHTTP(w, r)
+				return
+			}
+			if r.URL.Path == activity.Path || strings.HasPrefix(r.URL.Path, activity.Path+"/") {
+				didHTTP.ServeHTTP(w, r)
+				return
+			}
+			if r.URL.Path == permissionsPath {
+				mayHTTP.ServeHTTP(w, r)
 				return
 			}
 			if public := r.Header.Get(plugin.AuthorizationCallbackHeader); public != "" {

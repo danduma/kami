@@ -29,6 +29,7 @@ type View struct {
 type RunView struct {
 	Ref      enginebridge.RunRef
 	At       time.Time
+	Ended    time.Time // zero while it goes on, and for runs that ended before this was kept
 	State    enginebridge.RunState
 	Stopping bool   // somebody asked to stop it
 	Step     string // the last tool that it started
@@ -49,7 +50,7 @@ func (e *Engine) View(ctx context.Context, ref enginebridge.SessionRef, messages
 	view := View{Picked: copyJSON(s.data.Picked), Effort: s.data.Effort, Background: s.data.Background, Helpers: slices.Clone(s.data.Helpers)}
 	view.Untold = slices.ContainsFunc(s.data.Notices, func(n noticeState) bool { return !n.Accepted })
 	for _, r := range s.data.Runs {
-		run := RunView{Ref: s.runRef(r), At: r.At, State: copyJSON(r.State), Stopping: r.Cancelled, Answer: r.Text, Peer: copyJSON(r.Peer)}
+		run := RunView{Ref: s.runRef(r), At: r.At, Ended: r.Ended, State: copyJSON(r.State), Stopping: r.Cancelled, Answer: r.Text, Peer: copyJSON(r.Peer)}
 		if len(r.Tools) > 0 {
 			run.Step = r.Tools[len(r.Tools)-1]
 		}

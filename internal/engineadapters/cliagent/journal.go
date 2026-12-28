@@ -61,6 +61,7 @@ type run struct {
 	ID              string                   `json:"id"`
 	Order           uint64                   `json:"order"`
 	At              time.Time                `json:"at"`
+	Ended           time.Time                `json:"ended,omitzero"` // not in runs from before 28 December 2026
 	Message         driver.Message           `json:"message"`
 	State           enginebridge.RunState    `json:"state"`
 	Sent            bool                     `json:"sent,omitempty"`

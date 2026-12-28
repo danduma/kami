@@ -18,6 +18,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"kami/harness/agent"
 	"kami/internal/accountsettings"
+	"kami/internal/activity"
 	"kami/internal/approvals"
 	"kami/internal/apps"
 	"kami/internal/authorization"
@@ -98,6 +99,7 @@ func TestAppGrantsLetAMarketAppFetchFromTheHomeNetwork(t *testing.T) {
 
 // connected is a home with real connections: Todoist by its web API, and tool servers.
 type connected struct {
+	did *activityLog
 	*appJobsFixture
 	desk    *approvals.Service
 	servers *mcpclient.Manager
@@ -174,7 +176,8 @@ func newConnected(t *testing.T) *connected {
 	signIns := authorization.New(keys)
 	c.servers = mcpclient.NewManager(t.Context(), mcpclient.ManagerOptions{Authorization: signIns, Credentials: keys, Approvals: c.desk})
 	t.Cleanup(func() { _ = c.servers.Close() })
-	service, err := connectors.Open(context.Background(), connectors.Options{Path: filepath.Join(folder, "connectors.sqlite"), Credentials: keys, Authorization: signIns,
+	c.did = newActivityLog(t)
+	service, err := connectors.Open(context.Background(), connectors.Options{Made: c.did.made, Path: filepath.Join(folder, "connectors.sqlite"), Credentials: keys, Authorization: signIns,
 		MCP: c.servers, Transport: c, Approvals: c.desk, CallTool: c.servers.CallTool})
 	fail(err)
 	t.Cleanup(func() { _ = service.Close() })
@@ -213,7 +216,7 @@ func newConnected(t *testing.T) *connected {
 			t.Fatalf("the tool servers did not connect: %+v", c.servers.ListViews())
 		}
 	}
-	c.host.connectors, c.host.mcp = service, c.servers
+	c.host.connectors, c.host.mcp, c.host.did = service, c.servers, c.did
 	return c
 }
 
@@ -367,6 +370,9 @@ func TestAppGrantsGiveAMarketJobOnlyItsConnections(t *testing.T) {
 	isolated(all, saw)
 	if !strings.Contains(saw.Create, approvals.WaitText) || !strings.Contains(saw.Remove, approvals.WaitText) || !strings.Contains(saw.Label, "HTTP 200") || !slices.Equal(c.made(), []string{"todoist POST /api/v1/labels"}) {
 		t.Fatalf("expected only the reversible label change to run: %+v made=%v", saw, c.made())
+	}
+	if noted, err := c.did.Read(activity.Newest, 10); err != nil || len(noted) != 0 {
+		t.Errorf("a regular run is in the owner's list: %+v %v", noted, err)
 	}
 	// The job has ended, and its session is closed. The owner answers now.
 	waiting, err := c.desk.Waiting()

@@ -715,6 +715,32 @@ collects the files that earlier chats handed over.
 at most the newest 5,000 of each account. Such a row has `location`, `url` and `author`
 in place of `path` and `size`, and is opened at its service.
 
+## What Kami did, and what it may do
+
+`GET /v1/activity?before=&limit=` lists what Kami did, the newest first, 30 at a time and at
+most 100. `next` is the `before` of the page after it. The kinds are:
+
+| Kind | What |
+|---|---|
+| `task` | A task of a coding agent that is over. One that goes on again moves up when it ends |
+| `approval` | A request that the user answered: `done`, `failed`, `unclear` or `refused` |
+| `scheduled` | What came of a scheduled task or a duty, unless it had nothing to say |
+| `change` | A change in an account that Kami made without asking, because it can be undone or the user allows it |
+| `site` | A website where Kami filled something in, once a day for each chat. Only the name of the site is kept |
+
+`GET /v1/activity/{id}` adds `detail`: the text of the request, or what a change sent. If one
+part cannot be read, the others are listed and `missing` names its kinds. Regular runs of apps
+are left out, as they have a list of their own. The Host event `activity.changed` says that
+something was added to scheduled work, changes or sites.
+
+The first two kinds are read from the tasks and the approvals. The other three are kept in
+`activity.sqlite`, from the first start with this list. Agents cannot read any of it.
+
+`GET /v1/permissions` lists what is in force now, the farthest reaching first: connected
+accounts with their access, tool servers, what apps from the market were granted, addresses
+where an app may send changes without asking, and the rules for other people. It only reads.
+Each row is changed through the route of the part that it comes from.
+
 ## Feed, ideas, goals, library and memory
 
 `/v1/board` holds the pages that the assistant keeps for the account. `GET

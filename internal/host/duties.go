@@ -1,6 +1,7 @@
 package host
 
 import (
+	"cmp"
 	"encoding/json"
 	"log/slog"
 	"time"
@@ -11,25 +12,69 @@ import (
 	"kami/internal/topics"
 )
 
+// scheduleText is what a reminder of the schedule says to the agent.
+func scheduleText(event sessionformat.Event) (string, bool) {
+	var message struct {
+		Source  struct{ Kind, Form string }
+		Content []struct{ Type, Text string }
+	}
+	if event.Type != "user/message" || json.Unmarshal(event.Data, &message) != nil || message.Source.Kind != "schedule" || message.Source.Form != "" {
+		return "", false
+	}
+	text := ""
+	for _, block := range message.Content {
+		text += block.Text
+	}
+	return text, text != ""
+}
+
 // remindedDuties names the duties that the schedule messages of a turn ask for.
 func remindedDuties(duties *topics.Duties, events []sessionformat.Event) []string {
 	var paths []string
 	for _, event := range events {
-		if event.Type != "user/message" {
-			continue
-		}
-		var message struct {
-			Source  struct{ Kind, Form string }
-			Content []struct{ Type, Text string }
-		}
-		if json.Unmarshal(event.Data, &message) != nil || message.Source.Kind != "schedule" || message.Source.Form != "" {
-			continue
-		}
-		for _, block := range message.Content {
-			paths = append(paths, duties.Reminded(block.Text)...)
+		if text, ok := scheduleText(event); ok {
+			paths = append(paths, duties.Reminded(text)...)
 		}
 	}
 	return paths
+}
+
+// turnOutcome is what a finished turn left for the owner.
+type turnOutcome struct {
+	turn    uint64
+	text    string // the last thing that the owner can read
+	message string
+	seq     uint64
+	end     string // completed, or why it ended before that
+	failure string
+	stopped bool // by the owner
+}
+
+func outcomeOfTurn(events []sessionformat.Event) turnOutcome {
+	out := turnOutcome{end: "completed"}
+	for _, event := range events {
+		switch event.Type {
+		case "assistant/message":
+			if text := visibleText(event); text != "" {
+				out.text, out.seq, out.message = text, event.Seq, sessionformat.MessageBubble(events, event.Seq)
+			}
+		case "turn/end":
+			var end struct {
+				Turn   uint64
+				Reason struct {
+					Kind    string
+					Error   struct{ Message string }
+					Failure struct{ Message string }
+					Reason  struct{ Kind string }
+				}
+			}
+			if json.Unmarshal(event.Data, &end) == nil {
+				out.turn, out.end, out.failure = end.Turn, end.Reason.Kind, end.Reason.Error.Message+end.Reason.Failure.Message
+				out.stopped = end.Reason.Kind == "aborted" && end.Reason.Reason.Kind == "user"
+			}
+		}
+	}
+	return out
 }
 
 // recordDuties keeps the end of a turn as the result of the duties it was for.
@@ -38,30 +83,11 @@ func recordDuties(duties *topics.Duties, sessionID string, events []sessionforma
 	if len(paths) == 0 {
 		return
 	}
-	result := topics.DutyResult{Outcome: "completed", SessionID: sessionID, At: clock.Now().UTC().Format(time.RFC3339)}
-	for _, event := range events {
-		switch event.Type {
-		case "assistant/message":
-			if !visibleLearningMessage(event) {
-				continue
-			}
-			result.Seq, result.MessageID = event.Seq, sessionformat.MessageBubble(events, event.Seq)
-			result.Text = visibleText(event)
-		case "turn/end":
-			var end struct {
-				Reason struct {
-					Kind    string
-					Error   struct{ Message string }
-					Failure struct{ Message string }
-				}
-			}
-			if json.Unmarshal(event.Data, &end) == nil && end.Reason.Kind != "completed" {
-				result.Outcome, result.Error = "failed", end.Reason.Error.Message+end.Reason.Failure.Message
-				if result.Error == "" {
-					result.Error = end.Reason.Kind
-				}
-			}
-		}
+	outcome := outcomeOfTurn(events)
+	result := topics.DutyResult{Outcome: "completed", SessionID: sessionID, At: clock.Now().UTC().Format(time.RFC3339),
+		Seq: outcome.seq, MessageID: outcome.message, Text: outcome.text}
+	if outcome.end != "completed" {
+		result.Outcome, result.Error = "failed", cmp.Or(outcome.failure, outcome.end)
 	}
 	for _, path := range paths {
 		if err := duties.Record(path, result); err != nil {

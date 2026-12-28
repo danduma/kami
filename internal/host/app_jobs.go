@@ -47,6 +47,7 @@ type appJobs struct {
 	account    *accountsettings.Store
 	connectors *connectors.Service
 	mcp        *mcpclient.Manager
+	did        *activityLog // what a page in a chat changed; nil in tests
 
 	mu        sync.Mutex
 	mcpScopes map[string]*mcpclient.Scope // By the session of a running job, or of a page in a chat.
@@ -223,7 +224,10 @@ func (j *appJobs) serverScope(job apps.JobProcess) *mcpclient.Scope {
 				return err
 			}
 			return j.mcp.Guard(current.Origin, j.connectors.Guard(current))(ctx, server, tool, args)
-		})
+		}).OnCalled(j.did.called(func(ctx context.Context) approvals.Origin {
+		current, _ := j.grantedScope(ctx, job)
+		return current.Origin
+	}))
 	if j.mcpScopes == nil {
 		j.mcpScopes = map[string]*mcpclient.Scope{}
 	}

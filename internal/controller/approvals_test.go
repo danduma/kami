@@ -41,6 +41,9 @@ func TestApprovalRoutesUseTheSignedInOwnersHost(t *testing.T) {
 		{"settings-read", "GET", "/v1/approvals/settings", ""},
 		{"settings-write", "PUT", "/v1/approvals/settings", `{"typedYes":true}`},
 		{"waiting", "GET", "/v1/waiting?chat=chat-1", ""},
+		{"activity", "GET", "/v1/activity?limit=5", ""},
+		{"one-activity", "GET", "/v1/activity/approval:request-1", ""},
+		{"permissions", "GET", "/v1/permissions", ""},
 	} {
 		t.Run(route.name, func(t *testing.T) {
 			for _, owner := range []string{"alice", "bob"} {

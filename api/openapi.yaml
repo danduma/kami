@@ -190,6 +190,84 @@ paths:
       responses:
         '200': {description: The picture}
         '404': {description: Not found}
+  /v1/activity:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    get:
+      summary: List what Kami did, the newest first
+      description: Finished agent tasks, answered approvals, scheduled work, changes that nobody was asked about, and sites where Kami filled something in. Regular runs of apps are not in it. `activity.changed` on the Host stream says when to read it again.
+      parameters:
+      - name: before
+        in: query
+        description: The `next` of the page before this one
+        schema: {type: string}
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 100, default: 30}
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries: {type: array, items: {$ref: '#/components/schemas/Activity'}}
+                  next: {type: string, description: Absent on the last page}
+                  missing: {type: array, items: {type: string}, description: Kinds that could not be read now}
+        '400': {description: Invalid page}
+  /v1/activity/{id}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - name: id
+      in: path
+      required: true
+      schema: {type: string}
+    get:
+      summary: Read one thing that Kami did, with its detail
+      responses:
+        '200':
+          description: The entry. `detail` is the text of the request, or what a change sent. A request to forget something has none any more
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Activity'}
+        '404': {description: Not found}
+  /v1/permissions:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    get:
+      summary: List what Kami, apps and people may do now
+      description: Read only. An account is changed through `/v1/connectors/{id}`, an app through `/v1/apps/{id}/grants`, a site through `/v1/apps/{id}/fetch-permissions`, a person through `/v1/channels/rules/{id}` and typedYes through `/v1/approvals/settings`.
+      responses:
+        '200':
+          description: The farthest reaching first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [permissions, typedYes]
+                properties:
+                  typedYes: {type: boolean, description: A typed "yes" allows the only request that waits in its chat}
+                  permissions:
+                    type: array
+                    items:
+                      type: object
+                      required: [kind, id, title, reach]
+                      properties:
+                        kind: {type: string, enum: [account, server, app, site, person]}
+                        id: {type: string, description: 'Of the account, tool server, app or rule. A site has the id of its app'}
+                        title: {type: string}
+                        reach: {type: string, enum: [free, asks, reads], description: '`free` changes something without asking, `asks` asks before what cannot be undone'}
+                        service: {type: string}
+                        account: {type: string}
+                        access: {type: string, enum: [read, ask, write]}
+                        shell: {type: boolean, description: Command-line tools get the token as well}
+                        grants: {type: object, description: 'Of an app, as in `/v1/apps/{id}/grants`'}
+                        address: {type: string, description: Where an app may send changes without asking}
+                        sentence: {type: string, description: What the owner said that a person may do}
+                        until: {type: string, format: date-time}
+        '503': {description: Something could not be read, so the list would be incomplete}
   /v1/documents:
     parameters:
     - $ref: '#/components/parameters/AccountName'
@@ -5543,6 +5621,28 @@ components:
             properties:
               addresses: {type: array, items: {$ref: '#/components/schemas/AppFetchPermission'}}
   schemas:
+    Activity:
+      type: object
+      required: [id, kind, at, title, state]
+      properties:
+        id: {type: string, example: 'approval:0b9c'}
+        kind: {type: string, enum: [task, approval, scheduled, change, site]}
+        at: {type: integer, description: Unix milliseconds of when it was over}
+        title: {type: string}
+        text: {type: string, description: One sentence about the result}
+        state: {type: string, enum: [done, failed, unclear, refused, stopped]}
+        chat: {type: string, description: Absent if that chat cannot be opened}
+        chatTitle: {type: string}
+        task: {type: string, description: The agent task that did it}
+        job: {type: string}
+        app: {type: string, description: The app that a task worked on}
+        message: {type: string}
+        seq: {type: integer}
+        connection: {type: string}
+        service: {type: string}
+        name: {type: string, description: What the account is called}
+        person: {type: string, description: Somebody else who allowed it}
+        detail: {type: string, description: Only when one entry is read}
     PluginPublication:
       type: object
       required: [id, name, about, version, publisher, digest, files, findings, page]

@@ -31,6 +31,8 @@ type memoryRow struct {
 	Broken bool `json:"broken,omitempty"`
 	// Movable notes can be made private, or be taken out of there.
 	Movable bool `json:"movable,omitempty"`
+	// ChangedAt is in the list alone, in milliseconds.
+	ChangedAt int64 `json:"changedAt,omitempty"`
 }
 
 type memoryNote struct {
@@ -41,7 +43,7 @@ type memoryNote struct {
 }
 
 func rowOfNote(n memory.Note) memoryRow {
-	return memoryRow{n.Path, n.Title, n.Type, n.Description, n.State, n.Starts, n.Ends, n.Revision, memory.Fixed(n.Path), n.Broken, memory.CanBePrivate(n)}
+	return memoryRow{n.Path, n.Title, n.Type, n.Description, n.State, n.Starts, n.Ends, n.Revision, memory.Fixed(n.Path), n.Broken, memory.CanBePrivate(n), 0}
 }
 
 // memoryRoutes let the owner read, search, edit and delete the notes of the memory folder.
@@ -79,6 +81,7 @@ func memoryRoutes(folder *memory.Folder) http.Handler {
 		rows := make([]memoryRow, len(notes))
 		for i, n := range notes {
 			rows[i] = rowOfNote(n)
+			rows[i].ChangedAt = n.Changed.UnixMilli()
 		}
 		settingsJSON(w, http.StatusOK, map[string]any{"notes": rows})
 	})

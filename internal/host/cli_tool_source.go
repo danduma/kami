@@ -38,6 +38,7 @@ type cliToolSource struct {
 	presets  *agentpreset.Registry
 	plugins  agent.ToolSource
 	mcp      *mcpclient.Manager
+	did      *activityLog // nil in tests
 	search   tools.WebSearcher
 	fetch    tools.WebFetcher
 	// background tells whether a parent is the background Agent, whose tasks ask the owner
@@ -213,7 +214,13 @@ func (s *cliToolSource) tools(ctx context.Context, task cliagent.ToolSession) ([
 					return fmt.Errorf("resolve task scope: %w", err)
 				}
 				return s.mcp.Guard(current.Origin, s.connectors.Guard(current))(ctx, server, tool, args)
-			})
+			}).OnCalled(s.did.called(func(ctx context.Context) approvals.Origin {
+				current, _, err := s.scope(ctx, task)
+				if err != nil {
+					return approvals.Origin{Chat: originChat(task.Options), Task: task.Session.Handle}
+				}
+				return current.Origin
+			}))
 			s.scopes[task.Session.Handle] = extension
 		}
 		s.mu.Unlock()

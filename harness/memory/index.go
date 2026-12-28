@@ -73,6 +73,7 @@ func (f *Folder) scan(root *os.Root) ([]Note, error) {
 			problems = append(problems, err)
 			note = Note{Path: name, Title: nameOf(name), Broken: true}
 		}
+		note.Changed = info.ModTime()
 		seen[name] = cached{info.ModTime(), info.Size(), now, note}
 		return nil
 	})

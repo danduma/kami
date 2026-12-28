@@ -1,6 +1,7 @@
 package approvals
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -8,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"kami/internal/cards"
@@ -191,6 +193,23 @@ func (s *Service) Held(id string) (Request, error) {
 	}
 	return list[0], nil
 }
+
+const over = "CASE WHEN finished>0 THEN finished ELSE answered END"
+
+// Answered lists what was decided and is over, the newest first: at most limit requests that
+// ended before a time, or then with a smaller id. Withdrawn ones are not among them, because
+// nobody answered those and nothing was done.
+func (s *Service) Answered(before int64, id string, limit int) ([]Request, error) {
+	list, err := s.list("rowid IN (SELECT rowid FROM requests WHERE state IN (?,?,?,?) AND answered_by<>? AND ("+over+"<? OR "+over+"=? AND id<?) ORDER BY "+over+" DESC,id DESC LIMIT ?)",
+		Done, Failed, Unclear, Refused, ByWithdrawal, before, before, id, limit)
+	slices.SortFunc(list, func(a, b Request) int {
+		return cmp.Or(cmp.Compare(b.Over(), a.Over()), strings.Compare(b.ID, a.ID))
+	})
+	return list, err
+}
+
+// Over is when an answered request was over.
+func (r Request) Over() int64 { return cmp.Or(r.FinishedAt, r.AnsweredAt) }
 
 // Waiting lists what the owner has to decide, from every chat, oldest first.
 func (s *Service) Waiting() ([]Request, error) { return s.list("state=?", Waiting) }

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -33,6 +34,8 @@ type Note struct {
 	Revision string
 	// Broken is a note whose front matter cannot be read. Its Body is the whole file.
 	Broken bool
+	// Changed is when the file was written. Only Notes fills it in.
+	Changed time.Time
 
 	head  string // the front matter as it was written, with its two lines of dashes
 	front *yaml.Node

@@ -315,7 +315,7 @@ func (s *session) finish(r *run, state string, f *enginebridge.Error) {
 	if r.State.Terminal() {
 		return
 	}
-	r.State.Execution = state
+	r.State.Execution, r.Ended = state, clock.Now()
 	r.State.Failure = copyJSON(f)
 	r.State.ResultAvailable = state == "completed"
 	notice := Notice{ID: resultNotice(r), Source: r.Source, Session: s.ref, Run: s.runRef(r), Failure: copyJSON(f)}
