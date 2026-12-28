@@ -245,3 +245,52 @@ func TestTopicMainChatIsArchivedOnlyWithItsTopic(t *testing.T) {
 		t.Fatal(got, err)
 	}
 }
+
+func TestTheOwnersOrderOfTopicsAndChatsIsKept(t *testing.T) {
+	root := t.TempDir()
+	chats := topicTestChats{sessionformat.FileStore{Root: filepath.Join(root, "sessions"), ProjectCWD: root, Claim: (&sessionformat.ProcessClaims{}).Acquire}}
+	folder, state := memory.NewFolder(filepath.Join(root, "memory")), filepath.Join(root, "topics.json")
+	service := topics.New(folder, state, chats)
+	handler := NewNativeHostHTTP(&hostruntime.NativeHost{}, NativeWorkerHTTPOptions{Topics: service, Duties: testDuties(t, service, root, nil)})
+	call := func(method, body string, want int) string {
+		t.Helper()
+		out := httptest.NewRecorder()
+		handler.ServeHTTP(out, httptest.NewRequest(method, "/v1/topics", strings.NewReader(body)))
+		if out.Code != want {
+			t.Fatalf("%s %s: %d %s", method, body, out.Code, out.Body)
+		}
+		return out.Body.String()
+	}
+	travel, err := service.Create(t.Context(), "Travel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first := call("GET", "", 200); !strings.Contains(first, `"order":{}`) {
+		t.Fatal(first)
+	}
+	call("PUT", `{"topics":["travel","garden"]}`, 200)
+	call("PUT", `{"topic":"travel","chats":["b","a"]}`, 200)
+	call("PUT", `{"chats":["d","c"]}`, 200)
+	call("PUT", `{"topic":"missing","chats":["a"]}`, 404)
+	call("PUT", `{}`, 400)
+	call("PUT", `{"topics":[],"chats":[]}`, 400)
+	// A long list is no reason to lose its order.
+	long := make([]string, 2000)
+	for i := range long {
+		long[i] = uuid.NewString()
+	}
+	body, _ := json.Marshal(map[string]any{"topic": "travel", "chats": long})
+	call("PUT", string(body), 200)
+	call("PUT", `{"topic":"travel","chats":["b","a"]}`, 200)
+	// Moving a chat writes the same file.
+	if err := service.MoveChat(t.Context(), uuid.NewString(), travel.Slug); err != nil {
+		t.Fatal(err)
+	}
+	order, err := topics.New(folder, state, chats).Order()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := json.Marshal(order); string(got) != `{"topics":["travel","garden"],"chats":{"":["d","c"],"travel":["b","a"]}}` {
+		t.Fatalf("%s", got)
+	}
+}

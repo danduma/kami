@@ -56,6 +56,15 @@ func New(folder *memory.Folder, statePath string, chats ChatStore) *Service {
 type state struct {
 	Seeded bool              `json:"seeded"`
 	Chats  map[string]string `json:"chats,omitempty"`
+	Order  Order             `json:"order,omitzero"`
+}
+
+// Order is how the owner arranged the list of chats. What is not in it was never
+// arranged, or came later. It can name topics and chats that are gone.
+type Order struct {
+	Topics []string `json:"topics,omitempty"`
+	// Chats has the chats of each topic by its slug, and the side chats under "".
+	Chats map[string][]string `json:"chats,omitempty"`
 }
 
 func (s *Service) readState() (state, error) {
@@ -437,6 +446,44 @@ func (s *Service) MoveChat(ctx context.Context, sessionID, slug string) error {
 	} else {
 		saved.Chats[sessionID] = slug
 	}
+	return s.writeState(saved)
+}
+
+// Order is how the owner arranged the topics and chats.
+func (s *Service) Order() (Order, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	saved, err := s.readState()
+	return saved.Order, err
+}
+
+// ArrangeTopics keeps the order of the topics, by slug.
+func (s *Service) ArrangeTopics(slugs []string) error {
+	return s.arrange(func(order *Order) { order.Topics = slugs })
+}
+
+// ArrangeChats keeps the order of the chats in a topic, or of the side chats with "".
+func (s *Service) ArrangeChats(slug string, sessionIDs []string) error {
+	if slug != "" {
+		if _, err := s.Get(slug); err != nil {
+			return err
+		}
+	}
+	return s.arrange(func(order *Order) {
+		if order.Chats == nil {
+			order.Chats = map[string][]string{}
+		}
+		order.Chats[slug] = sessionIDs
+	})
+}
+func (s *Service) arrange(change func(*Order)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	saved, err := s.readState()
+	if err != nil {
+		return err
+	}
+	change(&saved.Order)
 	return s.writeState(saved)
 }
 func (s *Service) chatTopic(sessionID string) (string, error) {

@@ -22,7 +22,11 @@ func topicError(w http.ResponseWriter, err error) {
 }
 
 func topicInput(w http.ResponseWriter, r *http.Request, value any) bool {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	return topicInputUpTo(w, r, value, 4096)
+}
+
+func topicInputUpTo(w http.ResponseWriter, r *http.Request, value any, size int64) bool {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, size))
 	if decoder.Decode(value) != nil || decoder.Decode(new(any)) != io.EOF {
 		writeSessionJSON(w, 400, map[string]string{"error": "invalid_topic_request"})
 		return false
@@ -67,7 +71,16 @@ func serveTopics(w http.ResponseWriter, r *http.Request, host *hostruntime.Nativ
 			topicError(w, err)
 			return
 		}
-		writeSessionJSON(w, 200, map[string]any{"topics": listedTopics(r.Context(), options, rows)})
+		order, err := service.Order()
+		if err != nil {
+			topicError(w, err)
+			return
+		}
+		writeSessionJSON(w, 200, map[string]any{"topics": listedTopics(r.Context(), options, rows), "order": order})
+		return
+	}
+	if r.URL.Path == "/v1/topics" && r.Method == http.MethodPut {
+		arrangeTopics(w, r, host, service)
 		return
 	}
 	if r.URL.Path == "/v1/topics" && r.Method == http.MethodPost {
@@ -160,6 +173,41 @@ func serveTopics(w http.ResponseWriter, r *http.Request, host *hostruntime.Nativ
 	default:
 		w.WriteHeader(http.StatusMethodNotAllowed)
 	}
+}
+
+// arrangeTopics keeps the order that the owner gave the topics, or the chats of one
+// topic. With an empty topic these are the side chats.
+func arrangeTopics(w http.ResponseWriter, r *http.Request, host *hostruntime.NativeHost, service *topics.Service) {
+	var input struct {
+		Topics []string `json:"topics"`
+		Topic  string   `json:"topic"`
+		Chats  []string `json:"chats"`
+	}
+	// Every chat of the list is named.
+	if !topicInputUpTo(w, r, &input, 1<<20) {
+		return
+	}
+	if (input.Topics == nil) == (input.Chats == nil) {
+		writeSessionJSON(w, 400, map[string]string{"error": "invalid_topic_request"})
+		return
+	}
+	var err error
+	if input.Topics != nil {
+		err = service.ArrangeTopics(input.Topics)
+	} else {
+		err = service.ArrangeChats(input.Topic, input.Chats)
+	}
+	if err != nil {
+		topicError(w, err)
+		return
+	}
+	order, err := service.Order()
+	if err != nil {
+		topicError(w, err)
+		return
+	}
+	host.PublishHostEvent("topics.changed", map[string]any{"order": order})
+	writeSessionJSON(w, 200, map[string]any{"order": order})
 }
 
 // serveTopicDuty changes the note of a duty. Duties tells the clients about it.
