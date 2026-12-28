@@ -29,7 +29,7 @@ Docker 模式下 Controller 通过宿主机 Docker socket 管理平级 Host 容�
 普通 install.sh 只负责本地 Docker 安装，不包含 ECI 参数、云资源检查或镜像缓存制作。Quickstart 从 main 分支的脚本开始；URL 要在脚本合入 main 后才可使用：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/danduma/kami/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kamiagent/kami/main/scripts/install.sh | bash
 cd kami
 docker compose up -d
 ```
@@ -148,7 +148,7 @@ main 的安装入口启用前必须完成两种角色、两种架构的首次发
 
 GitHub Actions 使用自动生成的 GITHUB_TOKEN 发布，并给构建任务配置 contents: read、packages: write；无需再为发布镜像维护 Docker Hub 账号、Docker Hub 推送令牌或长期个人 PAT。安装脚本分发不依赖 Release 附件任务。[GitHub 官方发布流程](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images)
 
-两种镜像均关联现有 danduma/kami 代码仓库，并设置源码、版本、revision、MIT License 等 OCI 标签。
+两种镜像均关联现有 kamiagent/kami 代码仓库，并设置源码、版本、revision、MIT License 等 OCI 标签。
 
 首次发布的容器包默认是 private，源码仓库 public 不代表容器包自动 public。首发时必须将两个包的可见性明确设为 public，再从没有登录 GHCR 的环境验证拉取成功；之后才向用户发布安装入口。[GHCR 可见性与关联规则](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
 

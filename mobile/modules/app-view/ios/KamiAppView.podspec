@@ -5,7 +5,7 @@ Pod::Spec.new do |s|
   s.description = s.summary
   s.license = 'AGPL-3.0-or-later'
   s.author = 'Kami contributors'
-  s.homepage = 'https://github.com/danduma/kami'
+  s.homepage = 'https://github.com/kamiagent/kami'
   s.platforms = { :ios => '16.4' }
   s.source = { :git => s.homepage }
   s.static_framework = true

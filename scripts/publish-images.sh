@@ -28,7 +28,7 @@ for role in "${roles[@]}"; do
   [[ "$role" != computer ]] || file=host target=(--target computer)
   docker buildx build --platform linux/amd64,linux/arm64 --push \
     -f "$clean/build/Dockerfile.$file" ${target[@]+"${target[@]}"} -t "ghcr.io/$namespace/kami-$role:$version" \
-    --label "org.opencontainers.image.source=https://github.com/danduma/kami" \
+    --label "org.opencontainers.image.source=https://github.com/kamiagent/kami" \
     --label "org.opencontainers.image.version=$version" \
     --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
     --label "io.kami.keeper-protocol=$protocol" \

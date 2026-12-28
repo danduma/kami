@@ -39,12 +39,12 @@ func TestPublishFromTheGitHubAccount(t *testing.T) {
 		bodies[at] = body
 		answer := func(code int, value any) { w.WriteHeader(code); _ = json.NewEncoder(w).Encode(value) }
 		type o = map[string]any
-		repo := strings.Replace(at, "/repos/danduma/", "/repos/mia/", 1)
+		repo := strings.Replace(at, "/repos/kamiagent/", "/repos/mia/", 1)
 		switch {
 		case at == "GET /user":
 			answer(200, o{"login": "mia", "id": 7})
-		case at == "GET /repos/danduma/kami-plugins":
-			answer(200, o{"full_name": "danduma/kami-plugins", "default_branch": "main", "permissions": o{"push": push}})
+		case at == "GET /repos/kamiagent/kami-plugins":
+			answer(200, o{"full_name": "kamiagent/kami-plugins", "default_branch": "main", "permissions": o{"push": push}})
 		case strings.HasSuffix(at, "/forks"):
 			answer(status, o{"full_name": "mia/kami-plugins", "message": "no"})
 		case strings.HasSuffix(at, "/merge-upstream"):
@@ -59,12 +59,12 @@ func TestPublishFromTheGitHubAccount(t *testing.T) {
 			answer(200, o{"tree": o{"sha": "base"}})
 		case repo == "GET /repos/mia/kami-plugins/git/trees/base":
 			answer(200, o{"tree": []o{{"path": "community/ledger/old.mjs", "type": "blob"}, {"path": "community/ledger/main.mjs", "type": "blob"}, {"path": "community/other/main.mjs", "type": "blob"}}})
-		case at == "POST /repos/danduma/kami-plugins/pulls" && exists, strings.HasSuffix(at, "/git/refs") && exists:
+		case at == "POST /repos/kamiagent/kami-plugins/pulls" && exists, strings.HasSuffix(at, "/git/refs") && exists:
 			answer(422, o{"message": "exists"})
-		case at == "GET /repos/danduma/kami-plugins/pulls":
-			answer(200, []o{{"html_url": "https://github.com/danduma/kami-plugins/pull/3", "number": 3}})
-		case at == "POST /repos/danduma/kami-plugins/pulls":
-			answer(201, o{"html_url": "https://github.com/danduma/kami-plugins/pull/3"})
+		case at == "GET /repos/kamiagent/kami-plugins/pulls":
+			answer(200, []o{{"html_url": "https://github.com/kamiagent/kami-plugins/pull/3", "number": 3}})
+		case at == "POST /repos/kamiagent/kami-plugins/pulls":
+			answer(201, o{"html_url": "https://github.com/kamiagent/kami-plugins/pull/3"})
 		default:
 			answer(201, o{"sha": "new"})
 		}
@@ -116,13 +116,13 @@ func TestPublishFromTheGitHubAccount(t *testing.T) {
 	if author, _ := json.Marshal(bodies["POST /repos/mia/kami-plugins/git/commits"]["author"]); string(author) != `{"email":"7+mia@users.noreply.github.com","name":"mia"}` {
 		t.Errorf("author %s", author)
 	}
-	if head := bodies["POST /repos/danduma/kami-plugins/pulls"]["head"]; head != "mia:plugin/ledger" {
+	if head := bodies["POST /repos/kamiagent/kami-plugins/pulls"]["head"]; head != "mia:plugin/ledger" {
 		t.Errorf("head %v", head)
 	}
 
 	// A second time, by somebody who may write in the catalogue.
 	push, exists = true, true
-	if w := call("POST", "ledger/publication", press); w.Code != 201 || bodies["PATCH /repos/danduma/kami-plugins/pulls/3"]["title"] != "Plugin Ledger 1.0.0" || bodies["PATCH /repos/danduma/kami-plugins/git/refs/heads/plugin/ledger"]["force"] != true {
+	if w := call("POST", "ledger/publication", press); w.Code != 201 || bodies["PATCH /repos/kamiagent/kami-plugins/pulls/3"]["title"] != "Plugin Ledger 1.0.0" || bodies["PATCH /repos/kamiagent/kami-plugins/git/refs/heads/plugin/ledger"]["force"] != true {
 		t.Errorf("again: %d %s", w.Code, w.Body)
 	}
 	push, status = false, 403

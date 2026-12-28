@@ -57,7 +57,7 @@ def run(args):
             if not (source / 'skills').is_dir():
                 upstream = directory / ('upstream-' + plugin)
                 upstream.mkdir()
-                published = (f'https://github.com/danduma/kami-plugins/releases/download/'
+                published = (f'https://github.com/kamiagent/kami-plugins/releases/download/'
                              f'{plugin}-v{manifest["version"]}/kami-plugin-{plugin}-{manifest["version"]}.tgz')
                 archive_info = json.loads(command('npm', 'pack', '--ignore-scripts', '--json', '--pack-destination', str(upstream), published))
                 with tarfile.open(upstream / archive_info[0]['filename']) as archive:

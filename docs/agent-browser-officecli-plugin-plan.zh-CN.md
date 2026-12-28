@@ -1,6 +1,6 @@
 # agent-browser 与 OfficeCLI 官方能力插件化方案
 
-> 分发更新：业务源码、资源与发布已迁至独立的 [kami-plugins](https://github.com/danduma/kami-plugins)；本文原镜像内 bundled 分发章节由 [远程市场方案](remote-plugin-market-plan.zh-CN.md) 替代，授权与业务行为保持不变。
+> 分发更新：业务源码、资源与发布已迁至独立的 [kami-plugins](https://github.com/kamiagent/kami-plugins)；本文原镜像内 bundled 分发章节由 [远程市场方案](remote-plugin-market-plan.zh-CN.md) 替代，授权与业务行为保持不变。
 
 > 浏览器资源更新：会话发现、共享浏览器、空闲回收和实时预览现由包装插件负责，本文早期 Go 会话隔离与清理设计由 [实时浏览器方案](browser-streaming.md) 替代。
 

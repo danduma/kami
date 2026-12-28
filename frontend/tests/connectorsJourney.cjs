@@ -47,10 +47,10 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><ExtensionDia
         let value = {}
         const published = at.match(/^\/v1\/connectors\/plugins\/ledger\/publication(\/file)?$/)
         if (published?.[1]) { res.writeHead(200, { 'Content-Type': 'application/zip' }).end('zip'); return }
-        if (published && req.method === 'POST') { sent.push(body); value = { url: 'https://github.com/danduma/kami-plugins/pull/3' } }
+        if (published && req.method === 'POST') { sent.push(body); value = { url: 'https://github.com/kamiagent/kami-plugins/pull/3' } }
         else if (published) {
           const publisher = new URL(req.url, 'http://localhost').searchParams.get('publisher')
-          value = { id: 'ledger', name: 'Ledger', about: own.about, version: '1.0.0', publisher, digest: 'd1', account, page: 'https://github.com/danduma/kami-plugins/issues/new',
+          value = { id: 'ledger', name: 'Ledger', about: own.about, version: '1.0.0', publisher, digest: 'd1', account, page: 'https://github.com/kamiagent/kami-plugins/issues/new',
             files: [{ name: 'LICENSE', size: 20, text: 'Copyright ' + publisher }, { name: 'connector.json', size: 900, text: JSON.stringify(own, null, 2) }, { name: 'main.mjs', size: 90, text: 'export {}' }],
             findings: [{ file: 'main.mjs', line: 12, kind: 'key', text: 'tk-9…' }, { file: 'examples.json', line: 4, kind: 'email', text: 'mia@garden.net' }] }
         } else if (plugin) {

@@ -9,9 +9,9 @@ when you want to ask a question or discuss an idea.
 
 | Contribution | Repository |
 | --- | --- |
-| Harness, Controller, Host, clients, plugin SDK/runtime and project documentation | [Kami](https://github.com/danduma/kami) |
-| Public apps and their distribution releases | [kami-apps](https://github.com/danduma/kami-apps) |
-| New plugins, connectors, plugin-specific Skills, resources and fixes | [kami-plugins](https://github.com/danduma/kami-plugins) |
+| Harness, Controller, Host, clients, plugin SDK/runtime and project documentation | [Kami](https://github.com/kamiagent/kami) |
+| Public apps and their distribution releases | [kami-apps](https://github.com/kamiagent/kami-apps) |
+| New plugins, connectors, plugin-specific Skills, resources and fixes | [kami-plugins](https://github.com/kamiagent/kami-plugins) |
 
 Fork the relevant repository, start from `main`, and open a pull
 request against its `main` branch. Describe the resulting behavior and the checks
@@ -20,9 +20,9 @@ you ran. For a change spanning both repositories, link the related pull requests
 ## Contributing plugins
 
 Plugin packages and their releases belong in
-[kami-plugins](https://github.com/danduma/kami-plugins). Follow that repository's
-[contribution rules](https://github.com/danduma/kami-plugins/blob/main/CONTRIBUTING.md)
-and [development and publishing guide](https://github.com/danduma/kami-plugins#develop).
+[kami-plugins](https://github.com/kamiagent/kami-plugins). Follow that repository's
+[contribution rules](https://github.com/kamiagent/kami-plugins/blob/main/CONTRIBUTING.md)
+and [development and publishing guide](https://github.com/kamiagent/kami-plugins#develop).
 The main repository keeps the shared [Host SDK](extensions/sdk/README.md),
 [catalog integration](extensions/catalog/README.md) and [development examples](examples/plugins/README.md).
 

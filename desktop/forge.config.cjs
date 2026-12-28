@@ -21,7 +21,7 @@ module.exports = {
   makers: [
     { name: '@electron-forge/maker-zip', platforms: ['darwin'] },
     { name: '@electron-forge/maker-squirrel', config: { name: 'kami' } },
-    { name: '@electron-forge/maker-deb', config: { options: { maintainer: 'Kami contributors', homepage: 'https://github.com/danduma/kami' } } },
+    { name: '@electron-forge/maker-deb', config: { options: { maintainer: 'Kami contributors', homepage: 'https://github.com/kamiagent/kami' } } },
     { name: '@electron-forge/maker-rpm', config: {} },
   ],
 }

@@ -9,7 +9,7 @@ Go 核心能力、Cordis 生命周期、插件 SDK、凭证、授权与 MCP 的�
 ## 仓库边界
 
 两个本地 Git 仓库并列放置，不嵌套、不使用 submodule。用户已创建远端
-`https://github.com/danduma/kami-plugins`，远端与本地目录统一命名：
+`https://github.com/kamiagent/kami-plugins`，远端与本地目录统一命名：
 
 ```text
 project/

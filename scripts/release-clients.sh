@@ -20,7 +20,7 @@ RELEASE_VERSION="${config#version=}"
 RELEASE_TEMP="$(mktemp -d)"; trap 'rm -rf "$RELEASE_TEMP"' EXIT
 export RELEASE_COMMIT RELEASE_VERSION RELEASE_TEMP
 export ANDROID_BUILD_TOOLS="${ANDROID_BUILD_TOOLS:-$ANDROID_HOME/build-tools/37.0.0}"
-export GH_REPO="${GH_REPO:-danduma/kami}"
+export GH_REPO="${GH_REPO:-kamiagent/kami}"
 rm -rf release-artifacts desktop/out/release mobile/out/release
 mkdir release-artifacts
 

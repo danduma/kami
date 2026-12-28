@@ -13,8 +13,8 @@ const ledger = { id: 'ledger', name: 'Ledger', category: 'Business', about: 'You
 function connectors(method, at) {
   if (at === '/v1/connectors') return [200, { redirect: 'http://localhost:47215/callback', services: [ledger], connections: [] }]
   if (at !== '/v1/connectors/plugins/ledger/publication') return [404, { error: 'missing' }]
-  if (method === 'POST') return [201, { url: 'https://github.com/danduma/kami-plugins/pull/3' }]
-  return [200, { id: 'ledger', name: 'Ledger', about: ledger.about, version: '1.0.0', publisher: 'Mia Berg', digest: 'd1', account: 'mia', page: 'https://github.com/danduma/kami-plugins/issues/new',
+  if (method === 'POST') return [201, { url: 'https://github.com/kamiagent/kami-plugins/pull/3' }]
+  return [200, { id: 'ledger', name: 'Ledger', about: ledger.about, version: '1.0.0', publisher: 'Mia Berg', digest: 'd1', account: 'mia', page: 'https://github.com/kamiagent/kami-plugins/issues/new',
     files: [{ name: 'LICENSE', size: 20, text: 'Copyright Mia Berg' }, { name: 'main.mjs', size: 90, text: 'export {}' }], findings: [{ file: 'main.mjs', line: 12, kind: 'key', text: 'tk-9…' }] }]
 }
 async function startNavigationFixture() {

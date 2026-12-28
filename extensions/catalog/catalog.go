@@ -15,7 +15,7 @@ import (
 	"kami/plugin"
 )
 
-const DefaultURL = "https://github.com/danduma/kami-plugins/releases/latest/download/catalog.json"
+const DefaultURL = "https://github.com/kamiagent/kami-plugins/releases/latest/download/catalog.json"
 const AssetPrefix = "/assets/plugins/"
 
 type Entry struct {

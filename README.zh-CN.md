@@ -6,7 +6,7 @@
   <a href="https://heykami.com"><b>网站</b></a> &nbsp;·&nbsp;
   <a href="https://heykami.com/docs/"><b>使用手册</b></a> &nbsp;·&nbsp;
   <a href="#把-kami-带回家"><b>安装</b></a> &nbsp;·&nbsp;
-  <a href="https://github.com/danduma/kami-plugins"><b>插件</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/kamiagent/kami-plugins"><b>插件</b></a> &nbsp;·&nbsp;
   <a href="README.md"><b>English</b></a>
 </p>
 
@@ -19,7 +19,7 @@ Kami 是住在你自己电脑上的助手。它记得对你重要的事，提前
 先启动 [Docker](https://www.docker.com/products/docker-desktop/)，再把下面的命令粘贴到终端。Windows 请使用 [WSL](https://learn.microsoft.com/windows/wsl/install)。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/danduma/kami/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kamiagent/kami/main/scripts/install.sh | bash
 cd kami
 docker compose up -d
 ```
@@ -66,9 +66,9 @@ docker compose up -d
 ## 一起做得更好
 
 - **Kami 本身：** 从[贡献指南](CONTRIBUTING.md)开始，无需先提 Issue。
-- **插件：** [kami-plugins](https://github.com/danduma/kami-plugins)
-- **给大家用的应用：** [kami-apps](https://github.com/danduma/kami-apps)
-- **问题或想法：** [提交 Issue](https://github.com/danduma/kami/issues/new)
+- **插件：** [kami-plugins](https://github.com/kamiagent/kami-plugins)
+- **给大家用的应用：** [kami-apps](https://github.com/kamiagent/kami-apps)
+- **问题或想法：** [提交 Issue](https://github.com/kamiagent/kami/issues/new)
 - **安全问题：** [私下报告](SECURITY.md)
 
 ## 致谢

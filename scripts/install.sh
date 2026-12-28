@@ -34,7 +34,7 @@ directory="$(cd "$directory" && pwd -P)"
 temporary="$(mktemp -d "$directory/.install-XXXXXX")"
 trap 'rm -rf "$temporary"' EXIT
 # The override is useful for mirrors and testing a branch before it reaches main.
-source_url="${KAMI_INSTALL_SOURCE:-https://raw.githubusercontent.com/danduma/kami/main}"
+source_url="${KAMI_INSTALL_SOURCE:-https://raw.githubusercontent.com/kamiagent/kami/main}"
 mkdir -p "$temporary/configs" "$directory/configs"
 for file in compose.yaml .env.example configs/default.yaml scripts/install.sh scripts/recover.sh; do
   mkdir -p "$temporary/$(dirname "$file")"

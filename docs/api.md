@@ -359,7 +359,7 @@ configuration or background retry is used.
 | POST /v1/host/plugins/runtime/restart | Restart Cordis and apply saved selections |
 
 The public catalog and first-party business packages are published independently in
-[kami-plugins](https://github.com/danduma/kami-plugins). No business package is
+[kami-plugins](https://github.com/kamiagent/kami-plugins). No business package is
 shipped with the Host. Each Host fetches the directory immediately on startup and
 revalidates every five minutes with ETag. Controller only routes requests. Client
 refresh (including legacy `refresh=true`) reads the current Host snapshot and

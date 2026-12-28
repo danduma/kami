@@ -2,7 +2,7 @@
 
 App 的 SDK 和业务记录见 [平台参考](../internal/host/skills/app-builder/references/platform.md)。安装和更新不覆盖私人记录，导出为包含源码、记录和上传文件的 ZIP。
 
-公共应用在独立仓库 [kami-apps](https://github.com/danduma/kami-apps)
+公共应用在独立仓库 [kami-apps](https://github.com/kamiagent/kami-apps)
 维护源码、发布配置和 Release。Host 负责目录、展示资源、下载、安装和持久化安装来源；
 Controller 只按账号中转。Web、桌面和手机端展示同一份 Host 状态。
 

@@ -5,7 +5,7 @@
 Install Docker with Compose v2, curl and Bash. No source checkout is required.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/danduma/kami/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kamiagent/kami/main/scripts/install.sh | bash
 cd kami
 docker compose up -d
 ```
@@ -133,7 +133,7 @@ cloud resources.
 On the Controller machine, install Git, Docker with Compose v2, and Bash. Then run:
 
 ```sh
-git clone https://github.com/danduma/kami.git
+git clone https://github.com/kamiagent/kami.git
 cd kami
 docker pull ghcr.io/danduma/kami-controller:latest
 docker pull redis:8-alpine

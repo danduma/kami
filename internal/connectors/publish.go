@@ -23,7 +23,7 @@ import (
 // and otherwise the owner sends it with the file that they get here.
 
 const (
-	catalogue   = "danduma/kami-plugins"
+	catalogue   = "kamiagent/kami-plugins"
 	catalogueIn = "community/"
 	githubAPI   = "https://api.github.com"
 )

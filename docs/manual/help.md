@@ -48,4 +48,4 @@ Tell it, or correct the note under [Memory](memory.md). **Why this?** under an a
 ## Still stuck
 
 - [Problems with the server](../troubleshooting.md), for whoever runs it
-- [Ask a question or report a bug](https://github.com/danduma/kami/issues/new). Leave out keys and private messages.
+- [Ask a question or report a bug](https://github.com/kamiagent/kami/issues/new). Leave out keys and private messages.

@@ -112,7 +112,7 @@ The Host supplies PyYAML 6.0.3 (MIT) for the bundled Python helpers. Its license
 is retained in the installed distribution's metadata.
 
 Business integrations below are distributed separately in
-https://github.com/danduma/kami-plugins; business packages and their display
+https://github.com/kamiagent/kami-plugins; business packages and their display
 assets are not embedded in the Host image. Each package retains its own notices.
 
 ## OfficeCLI and image components

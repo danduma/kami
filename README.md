@@ -6,7 +6,7 @@
   <a href="https://heykami.com"><b>Website</b></a> &nbsp;·&nbsp;
   <a href="https://heykami.com/docs/"><b>Manual</b></a> &nbsp;·&nbsp;
   <a href="#bring-kami-home"><b>Install</b></a> &nbsp;·&nbsp;
-  <a href="https://github.com/danduma/kami-plugins"><b>Plugins</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/kamiagent/kami-plugins"><b>Plugins</b></a> &nbsp;·&nbsp;
   <a href="README.zh-CN.md"><b>简体中文</b></a>
 </p>
 
@@ -19,7 +19,7 @@ Kami is an assistant that lives on your own computer. It remembers what matters 
 Start [Docker](https://www.docker.com/products/docker-desktop/), then paste this into a terminal. On Windows, use [WSL](https://learn.microsoft.com/windows/wsl/install).
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/danduma/kami/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kamiagent/kami/main/scripts/install.sh | bash
 cd kami
 docker compose up -d
 ```
@@ -66,9 +66,9 @@ Chats, notes, files and apps stay on your computer. There is no Kami company ser
 ## Make it better
 
 - **Kami itself:** start with [Contributing](CONTRIBUTING.md). No issue needed first.
-- **A plugin:** [kami-plugins](https://github.com/danduma/kami-plugins)
-- **An app for everyone:** [kami-apps](https://github.com/danduma/kami-apps)
-- **A question or an idea:** [open an issue](https://github.com/danduma/kami/issues/new)
+- **A plugin:** [kami-plugins](https://github.com/kamiagent/kami-plugins)
+- **An app for everyone:** [kami-apps](https://github.com/kamiagent/kami-apps)
+- **A question or an idea:** [open an issue](https://github.com/kamiagent/kami/issues/new)
 - **A security problem:** [report it privately](SECURITY.md)
 
 ## Thanks

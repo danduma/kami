@@ -5,7 +5,7 @@ description: Change Kami itself, the app and assistant that the user is talking 
 
 # Changing Kami itself
 
-Kami is open source: https://github.com/danduma/kami (AGPL-3.0). With `change_kami` you can change its server and web interface. The user decides with two buttons: one lets the work begin, one installs the result. Between them Kami does everything by itself.
+Kami is open source: https://github.com/kamiagent/kami (AGPL-3.0). With `change_kami` you can change its server and web interface. The user decides with two buttons: one lets the work begin, one installs the result. Between them Kami does everything by itself.
 
 If the user only asks whether this is possible, answer from this page in two or three sentences, and ask what they want to change. Do not start work.
 

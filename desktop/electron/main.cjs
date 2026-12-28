@@ -70,7 +70,7 @@ async function lookForChanged() {
 }
 
 function updateMenus() {
-  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(language, process.platform, () => command({ type: 'new-chat' }), () => openExternal('https://github.com/danduma/kami/releases'), changed && { on: usesChanged(), toggle: useChanged })))
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(language, process.platform, () => command({ type: 'new-chat' }), () => openExternal('https://github.com/kamiagent/kami/releases'), changed && { on: usesChanged(), toggle: useChanged })))
   syncTray()
 }
 

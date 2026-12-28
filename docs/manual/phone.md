@@ -25,7 +25,7 @@ You can stop here and use Kami in the browser. If Kami already has an `https` ad
 The app runs on Android and iPhone. You build it from the source code, with Node.js 22.13 or newer. Android also needs Android Studio, and iPhone needs Xcode on a Mac. Connect the phone with a cable and run:
 
 ```sh
-git clone https://github.com/danduma/kami.git
+git clone https://github.com/kamiagent/kami.git
 cd kami/mobile
 npm ci
 npm run android -- --device   # or: npm run ios -- --device

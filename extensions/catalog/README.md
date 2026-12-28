@@ -1,7 +1,7 @@
 # Reviewed remote plugin market
 
 Each account Host reads the latest publication's
-[`catalog.json`](https://github.com/danduma/kami-plugins/releases/latest/download/catalog.json).
+[`catalog.json`](https://github.com/kamiagent/kami-plugins/releases/latest/download/catalog.json).
 Controller only routes account requests to that Host. It never fetches or caches
 market data. Business packages remain independent of Host/Controller images.
 

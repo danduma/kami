@@ -16,7 +16,7 @@ Kami runs on a computer of yours: a Mac, a Windows PC or a Linux machine, on an 
 Paste this into Terminal on a Mac, WSL on Windows, or a terminal on Linux:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/danduma/kami/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kamiagent/kami/main/scripts/install.sh | bash
 cd kami
 docker compose up -d
 ```

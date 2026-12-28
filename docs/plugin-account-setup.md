@@ -56,7 +56,7 @@ those products, not addresses to use with Kami.
    If you use a **Web App / confidential client**, obtain its **Client Secret**
    as well; this application type requires it.
    **Website URL** is the application's homepage, for example
-   `https://github.com/danduma/kami`. It introduces the app; it is not the
+   `https://github.com/kamiagent/kami`. It introduces the app; it is not the
    Controller address or OAuth callback and does not need another deployed server.
 3. Install X under **Settings → Accounts → Connectors**. Open **Accounts and authorization** and
    use the authorization-method selector. Keep the default **Native App (no Client

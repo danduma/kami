@@ -86,7 +86,7 @@ owner had made, and goes back when one does not work. The Host's image for an ac
 `kami-mine/host:<account>` instead of `HOST_IMAGE`. See [Changing Kami](changing-kami.md).
 
 Business plugin sources, original Skills and media are published independently in
-[kami-plugins](https://github.com/danduma/kami-plugins), with versioned
+[kami-plugins](https://github.com/kamiagent/kami-plugins), with versioned
 GitHub Release archives and a public catalog. Each Host refreshes the latest
 Release catalog and caches its bundled display resources under `/tmp/kami/assets/`;
 Controller only forwards requests. Host images contain only the shared runtime and SDK.
