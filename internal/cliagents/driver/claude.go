@@ -131,7 +131,9 @@ func claudeArguments(o Options, env Environment, id string, resume bool) ([]stri
 	if folder == "" {
 		folder = env.Files // a check has only one folder
 	}
-	arguments := append(slices.Clone(claudeLines), "--include-partial-messages", "--replay-user-messages", "--strict-mcp-config",
+	// Disable Claude's co-author trailer for every task, even when the project sets one.
+	arguments := append(slices.Clone(claudeLines), "--settings", `{"attribution":{"commit":""}}`,
+		"--include-partial-messages", "--replay-user-messages", "--strict-mcp-config",
 		"--exclude-dynamic-system-prompt-sections", "--permission-mode", "bypassPermissions", "--disallowedTools", claudeTools)
 	if o.Tools.Command != "" {
 		variables := map[string]string{}
