@@ -26,6 +26,14 @@ export function useTaskDetail(id: string) {
   return useValue('detail/' + id, manager => manager.detail(id))
 }
 
+/** The full output of a task or a helper, read while the component shows it. */
+export function useTaskLog(id: string, active: boolean) {
+  const manager = useAgents()!, log = useMemo(() => manager.log(id), [manager, id])
+  // Read once more when the task ends, for its last words.
+  useEffect(() => log.open(), [log, active])
+  return { log, view: useSyncExternalStore(log.subscribe, log.get) }
+}
+
 /** The bots of a task, its orchestrator first. */
 export function useTeam(task?: AgentTask) {
   const { look } = useChief(), key = task && [task, ...task.helpers ?? []].map(item => item.task.id + ' ' + item.task.job).join('\n')

@@ -49,7 +49,7 @@ test('connected accounts and work on files have words', () => {
   assert.equal(said('shell: npm test'), 'Tested the work')
   assert.equal(said('WebFetch: https://example.com/a?x=1'), 'Looked on example.com')
   assert.equal(said('kami.web_search: {"queries":["one","two"]}'), 'Searched the web · 2 searches')
-  assert.deepEqual(lines(['edit: /w/a.ts', 'Write: {"path":"b.ts"}'], { state: 'completed' }, { changed: ['a.ts', 'b.ts', 'c.ts'] }), ['Changed files · 3 files'])
+  assert.deepEqual(lines(['edit: /w/a.ts', 'Write: {"path":"b.ts"}'], { state: 'completed' }, { changed: ['a.ts', 'b.ts', 'c.ts'] }), ['Changed files · a.ts, b.ts'])
 })
 
 test('arguments that the Host cut are still read', () => {

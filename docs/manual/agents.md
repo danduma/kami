@@ -9,7 +9,7 @@ You talk to Kami. The work itself is done by agents: Claude Code, Codex, Antigra
 
 ## Follow the work
 
-While an agent works, one line in the chat where you asked says what it is doing. When it is done, only its job is left above the answer: Researcher, App builder, Writer. The small mark beside it shows which agent it is. **Tap the line** to see what it has done so far, such as which sites it looked on, and, once it is done, its full report. The button with the number at the top shows everything that is running, in every chat, and [what is done](what-kami-did.md).
+While an agent works, one line in the chat where you asked says what it is doing. When it is done, only its job is left above the answer: Researcher, App builder, Writer. The small mark beside it shows which agent it is. **Tap the line** to see what it said last, what it has done so far, such as which sites it looked on or which files it changed, and its latest steps. Once it is done, its full report is there too. **Full output** opens everything the agent said and did, in order: each command with what it printed, and each changed file with the lines that are new or gone. The button with the number at the top shows everything that is running, in every chat, and [what is done](what-kami-did.md).
 
 - **To change course, tell Kami:** "Look at Porto instead." It passes this on to the agent.
 - **The square** at the end of the line stops the work.

@@ -75,3 +75,48 @@
 .header-menu-panel li small { color: var(--muted); font-size: 11px; }
 .header-menu-panel li small .agent-task-status { font-weight: 400; }
 @media (max-width: 760px) { .header-menu-panel { position: fixed; top: 64px; right: 12px; left: 12px; width: auto; } }
+.agent-helpers > li > div { flex: 1; min-width: 0; }
+.agent-said { max-height: 130px; overflow: auto; overflow-wrap: anywhere; }
+.agent-said > :first-child { margin-top: 0; }
+.agent-said > :last-child { margin-bottom: 0; }
+.agent-task .agent-detail .agent-recent { display: grid; gap: 3px; margin: 0; padding: 9px 12px; border-radius: 10px; background: var(--surface-2); color: var(--muted); font-size: 12px; line-height: 18px; list-style: none; }
+.agent-task .agent-detail .agent-recent > li { margin: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-recent > .mono { font-family: var(--output-font); }
+.agent-recent > .mono::before { content: '$ '; opacity: .6; }
+.agent-recent > li:last-child { color: var(--ink); }
+.agent-recent, .agent-output { --output-font: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+.agent-output { position: fixed; inset: 0; width: min(920px,calc(100vw - 48px)); height: min(860px,calc(100dvh - 48px)); max-width: none; max-height: none; margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--canvas); color: var(--ink); font-size: 14px; box-shadow: var(--popover-shadow); }
+.agent-output::backdrop { background: rgb(0 0 0 / .32); }
+.agent-output-inside { display: flex; flex-direction: column; height: 100%; }
+.agent-output-inside > header { display: flex; align-items: center; gap: 12px; flex: none; padding: 12px 12px 12px 20px; border-bottom: 1px solid var(--line); }
+.agent-output h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 580; }
+.agent-output h2 small { display: block; overflow: hidden; color: var(--muted); font-size: 13px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.agent-output-body { display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; padding: 16px 20px calc(20px + env(safe-area-inset-bottom)); overflow: auto; overscroll-behavior: contain; outline: none; }
+.agent-output-body > * { flex: none; }
+.agent-output-said { overflow-wrap: anywhere; }
+.agent-output-said > :first-child { margin-top: 0; }
+.agent-output-tool { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.agent-output-tool > header { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 6px 0 12px; color: var(--muted); font-size: 13px; }
+.agent-output-tool > header strong { min-width: 0; overflow: hidden; color: var(--ink); font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+.agent-output-tool > header > span { display: inline-flex; align-items: center; gap: 4px; }
+.agent-output-tool > header > .failed { color: var(--danger, #a54343); }
+.agent-output-copy { display: grid; place-items: center; width: 30px; height: 30px; margin-left: auto; border-radius: 8px; color: var(--muted); }
+.agent-output-copy:hover { background: var(--surface-2); color: var(--ink); }
+.agent-output pre { margin: 0; padding: 8px 12px; overflow-wrap: anywhere; font: 12.5px/1.55 var(--output-font); white-space: pre-wrap; }
+.agent-output pre.command::before { content: '$ '; color: var(--muted); }
+.agent-output pre.output { border-top: 1px solid var(--line); color: var(--muted); }
+.agent-output-change { margin: 0; border-top: 1px solid var(--line); }
+.agent-output-change figcaption { display: flex; gap: 8px; padding: 7px 12px 0; font: 550 12.5px/1.55 var(--output-font); overflow-wrap: anywhere; }
+.agent-output-change :is(ins, del) { font-weight: 400; text-decoration: none; }
+.agent-output-change ins { color: #2f8a57; }
+.agent-output-change del { color: #c25050; }
+.agent-output-change pre { padding-inline: 0; }
+.agent-output-change pre > span { display: block; padding: 0 12px 0 30px; text-indent: -18px; }
+.agent-output-change pre > .added { background: rgb(47 138 87 / .14); }
+.agent-output-change pre > .removed { background: rgb(194 80 80 / .14); }
+.agent-output-more { align-self: center; min-height: 34px; padding: 0 12px; color: var(--muted); font-size: 13px; }
+.agent-output-more:hover, .agent-output-note button:hover { color: var(--ink); }
+.agent-output-note { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--muted); font-size: 13px; }
+.agent-output-note button { text-decoration: underline; }
+@media (max-width: 720px) { .agent-output { width: 100vw; height: 100dvh; border: 0; border-radius: 0; } .agent-output-body { padding-inline: 14px; } .agent-output .icon-button, .agent-output-copy { width: 44px; height: 44px; } .agent-output-more { min-height: 44px; } }

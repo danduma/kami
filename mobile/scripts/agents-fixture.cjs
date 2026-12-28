@@ -44,6 +44,8 @@ const controls = {
     account.account.login = { name: 'me@example.invalid', plan: 'Plus' }
     host.signIn(id, {}, 'completed')
   },
+  /** The researcher is told of another place, and has done much for it. */
+  geneva: () => host.geneva(),
   /** Both tasks end, and Kami answers. */
   finish() { for (const { task } of host.tasks) host.update(task.job, { state: 'completed', step: undefined, helpers: undefined }, 'completed'); host.say('**Leave on Friday at 9.** The early train costs 40 euros, and the plan has room for lunch.\n\nShall I book it?') },
   /** A task in the main chat, and one that began in another. */

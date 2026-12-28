@@ -1,6 +1,7 @@
 import type { AgentAccount, AgentAccountInput, AgentCalls, AgentCLI, AgentLogin, AgentSignIn, AgentsSnapshot, AgentsVersion, AgentTask, AgentTaskDetail, AgentTaskList } from '../api/agentCalls.ts'
 import type { RouteCalls } from '../api/routeCalls.ts'
 import { RoutesManager } from './RoutesManager.ts'
+import { TaskLog } from './TaskLog.ts'
 
 /** What lists need of an account and of a task. It changes less often than the rest. */
 export type AccountRow = { id: string; cli: string; source: string; ready: boolean; signInAt?: string }
@@ -133,6 +134,11 @@ export class AgentsManager {
   signIn(id: string) { return this.attempts.get(id)?.view }
   task(id: string) { return this.tasksById.get(id) }
   detail(id: string) { return this.details.get(id) }
+  /** The full output of a task or a helper, which whoever shows it opens. */
+  log(id: string) {
+    const task = () => this.tasksById.get(id) ?? [...this.tasksById.values()].flatMap(({ helpers }) => helpers ?? []).find(helper => helper.task.id === id)
+    return new TaskLog(this.calls, id, () => { const known = task(); return !!known && taskActive(known) }, this.visible)
+  }
 
   start() {
     this.started = true

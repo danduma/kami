@@ -42,8 +42,18 @@ export type AgentTask = {
 export type AgentTaskList = AgentsVersion & { tasks: AgentTask[] }
 export type AgentTalk = { at: string; kind: 'start' | 'message' | 'result'; from: string; fromName: string; to: string; toName: string; text: string; state: 'sent' | 'delivered' | 'failed' }
 export type AgentTaskDetail = AgentsVersion & AgentTask & {
-  messages?: string[]; result?: { id: string; content: { type: string; text?: string }[] }; changed?: string[]; changedError?: string; talk?: AgentTalk[]
+  /** `said` is the last thing that the agent said, and `steps` are its tools, each as "tool: arguments". */
+  messages?: string[]; said?: string; steps?: string[]; found?: number; result?: { id: string; content: { type: string; text?: string }[] }; changed?: string[]; changedError?: string; talk?: AgentTalk[]
 }
+/** Something that an agent said, or a tool that it used. A tool without an outcome has not ended. */
+export type AgentLogEntry = {
+  seq: number; kind: 'said' | 'tool'; tool?: string; text?: string; output?: string
+  changes?: { path: string; diff: string }[]; outcome?: 'completed' | 'failed' | 'cancelled'
+  /** Some of its texts are shortened. The entry alone has more of them. */
+  cut?: boolean
+}
+/** With another edition the entries have other places. */
+export type AgentLog = AgentsVersion & { edition: number; total: number; entries: AgentLogEntry[] }
 /** Only OpenCode needs these, because it signs in to many services. */
 export type AgentLogin = { service?: string; method?: string; apiKey?: string; answer?: Record<string, unknown> }
 export type AgentAccountInput = AgentLogin & { cli: AgentCLIId; name?: string; note?: string; forChannels?: boolean }
@@ -65,6 +75,9 @@ export const agentCalls = (send: Send) => ({
   cancel: (id: string) => send<void>(at('sign-ins', id), { method: 'DELETE' }),
   tasks: (signal?: AbortSignal) => send<AgentTaskList>(root + '/tasks', { signal }),
   task: (id: string, signal?: AbortSignal) => send<AgentTaskDetail>(at('tasks', id), { signal }),
+  /** Entries from the given one on, or the last ones. */
+  log: (id: string, from?: number, limit?: number, signal?: AbortSignal) => send<AgentLog>(at('tasks', id) + '/log' + (from === undefined ? '' : `?from=${from}${limit ? '&limit=' + limit : ''}`), { signal }),
+  logEntry: (id: string, seq: number) => send<AgentLogEntry>(at('tasks', id) + '/log/' + seq),
   stop: (id: string) => send<void>(at('tasks', id) + '/stop', body('POST')),
 })
 export type AgentCalls = ReturnType<typeof agentCalls>

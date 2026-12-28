@@ -20,6 +20,18 @@ const mail = (path, query) => 'kami.connected_api: ' + JSON.stringify({ connecti
 const did = ['webSearch: train fares Geneva', 'webSearch: site:trainline.example Geneva', mail('messages', { q: 'in:sent {"Ana Prado" "Ana P."}', maxResults: '10' }), mail('messages', { q: 'from:rail.example after:2026/11/01' }).slice(0, -6) + '…',
   mail('threads/18e5a', { format: 'full' }), 'shell: npm run fares -- --to Geneva', 'webSearch: https://www.rail.example/geneva']
 
+/** What the researcher said and did, as the Host lists it. */
+const entry = more => ({ kind: 'tool', outcome: 'completed', ...more })
+const fares = Array.from({ length: 60 }, (_, line) => 'fare ' + (line + 1) + ' of 60').join('\n')
+const logged = () => [...Array.from({ length: 45 }, (_, step) => entry({ tool: 'shell', text: 'echo step ' + (step + 1), output: 'step ' + (step + 1) })),
+  { kind: 'said', text: 'I compare the **fares** now.' },
+  entry({ tool: 'shell', text: "/bin/bash -lc 'npm run fares -- --to Geneva'", output: '\x1b[32m' + fares + '\x1b[0m' }),
+  entry({ tool: 'kami.app', text: '{"operation":"records","filter":{"city":"Geneva"}}', output: '{"rows":[{"city":"Geneva","price":40}]}' }),
+  entry({ tool: 'edit', text: '/w/src/fares.js', changes: [{ path: '/w/src/fares.js', diff: '@@ -1,2 +1,2 @@\n const city = 1\n-const price = 50\n+const price = 40\n' }] }),
+  entry({ tool: 'shell', text: 'npm test', output: 'one test failed', outcome: 'failed' }),
+  entry({ tool: 'webSearch', text: 'https://www.rail.example/geneva', outcome: undefined }),
+].map((item, seq) => ({ seq, ...item }))
+
 /** A Host with one owner. It answers as docs/api.md says, and does in the chat what Kami would. */
 function fakeHost() {
   const chats = { [main]: { events: [], questions: [], turn: 0 }, [other]: { events: [], questions: [], turn: 0 } }
@@ -53,13 +65,14 @@ function fakeHost() {
   }
   const update = (job, patch, event = 'progress') => { const task = tasks.find(item => item.task.job === job); Object.assign(task, patch); if (event) tell('agent.task.' + event, { task: task.task.id, parent: main, job }) }
   const questions = list => { chats[main].questions = list; tell('questions.state', { questions: list }, main) }
+  const geneva = () => update('Researcher', { step: did.at(-1), steps: did, said: 'Now I look at Geneva.', log: logged(), messages: [told('Compare train fares to Lyon'), 'Assistant: I am starting.', 'User: Updated instructions from Kami:\nYou lead a task.\n\n' + told('Look at Geneva instead.').slice(6), 'Assistant: Now I look at Geneva.'] }, 'progress')
   /** Kami, as far as this journey needs it. */
   function hear(chat, text) {
     if (/two things/.test(text)) say(chat, 'Ask me anything meanwhile.', [
       { name: 'subagent', run: () => start('Researcher', 'Compare train fares to Lyon', 'webSearch: train fares Lyon', { helpers: [{ task: { id: 'helper-1', job: 'Data analyst', description: 'Sort the fares', lead: 'x', workspace: '/w', createdAt: new Date().toISOString() }, agent: { ...agent, account: accounts[1].account.id, name: 'Codex 2' }, state: 'running', step: 'Read: fares.csv', since: new Date().toISOString() }] }) },
       { name: 'subagent', run: () => start('Writer of the trip plan', 'Write a plan for the weekend', 'Write: plan.md', { since: new Date(Date.now() - 130_000).toISOString() }) },
     ], 'I’ll look into both.')
-    else if (/Geneva/.test(text)) { update('Researcher', { step: did.at(-1), steps: did, messages: [told('Compare train fares to Lyon'), 'Assistant: I am starting.', 'User: Updated instructions from Kami:\nYou lead a task.\n\n' + told('Look at Geneva instead.').slice(6), 'Assistant: Now I look at Geneva.'] }, 'progress'); say(chat, 'I told the researcher.') }
+    else if (/Geneva/.test(text)) { geneva(); say(chat, 'I told the researcher.') }
     else if (/Claude again/.test(text)) say(chat, 'Please sign in again.', [{ name: 'agent_account', run: () => {
       const account = accounts.find(item => item.account.id === 'claude-1')
       account.signIn = { id: 'chat-attempt-3', cli: 'claude', accountId: 'claude-1', state: 'waiting', url: 'https://claude.example/third', needsCode: true, askedAt: new Date().toISOString() }
@@ -128,7 +141,7 @@ function fakeHost() {
     if (at === '/v1/approvals/change-1') { sent.push(body); approvals = []; tell('approval.changed', { id: 'change-1', state: 'allowed' }); return { state: 'allowed' } }
     if (at === '/v1/agents/routes') return { default: { engine: 'native' }, automatic: false, fixed: false, alternatives: [], preferences: {}, options: [] }
     if (at === '/v1/agents/order') { accounts.sort((a, b) => body.accounts.indexOf(a.account.id) - body.accounts.indexOf(b.account.id)); return {} }
-    const [, kind, id, action] = /^\/v1\/agents\/(accounts|tasks)\/([^/]+)(?:\/(\w+))?$/.exec(at) ?? []
+    const [, kind, id, action] = /^\/v1\/agents\/(accounts|tasks)\/([^/]+)(?:\/(\w+)(?:\/\w+)?)?$/.exec(at) ?? []
     if (kind === 'accounts') {
       const account = accounts.find(item => item.account.id === id)
       if (method === 'DELETE') {
@@ -138,11 +151,17 @@ function fakeHost() {
       if (method === 'PATCH') { Object.assign(account.account, body); tell('agent.account.changed', { cli: 'codex', accountId: id }) }
       return account
     }
-    if (at === '/v1/agents/tasks') return { ...version(), tasks: tasks.map(({ messages, steps, result, talk, ...status }) => status) }
+    if (at === '/v1/agents/tasks') return { ...version(), tasks: tasks.map(({ messages, said, steps, result, talk, log, ...status }) => status) }
     if (kind === 'tasks') {
       const task = tasks.find(item => item.task.id === id)
       if (action === 'stop') { update(task.task.job, { state: 'cancelled', step: undefined, helpers: undefined }, 'cancelled'); return {} }
-      return { ...version(), ...task }
+      if (action === 'log') {
+        const all = task?.log ?? [], [, seq] = /\/log\/(\d+)$/.exec(at) ?? [], from = Number(url.searchParams.get('from') ?? Math.max(0, all.length - 40))
+        const short = ({ output = '', ...item }) => ({ ...item, output: output.slice(0, 400) + (output.length > 400 ? '…' : ''), cut: output.length > 400 })
+        return seq ? all[seq] : { ...version(), edition: 0, total: all.length, entries: all.slice(from, from + Number(url.searchParams.get('limit') ?? 40)).map(short) }
+      }
+      const { log, ...shown } = task
+      return { ...version(), ...shown }
     }
     if (at === '/v1/settings/models') return { endpoints: {}, defaultEndpointId: '' }
     if (at.startsWith('/v1/host/extensions') || at.startsWith('/v1/host/schedules')) return []
@@ -165,7 +184,7 @@ function fakeHost() {
   const permitAll = () => { approvals = []; tell('approval.changed', { id: 'change-1', state: 'allowed' }) }
   /** A reply that goes on until something else ends it. */
   const begin = () => add(main, 'turn/start', { turn: ++chats[main].turn })
-  return { answer, stream, tell, add, start, begin, sent, hold, permitAll, permit, wait, codes, accounts, tasks, signIn, update, ask, say: text => say(main, text), asked: () => asked }
+  return { answer, stream, tell, add, start, begin, sent, hold, permitAll, permit, wait, codes, accounts, tasks, signIn, update, ask, geneva, say: text => say(main, text), asked: () => asked }
 }
 
 async function run(browser, port, host, width, shots) {
@@ -223,7 +242,8 @@ async function run(browser, port, host, width, shots) {
 
     // Two tasks from the chat. Each is one line where Kami called it, between its first words and the rest of the reply.
     await button(/Back/).click()
-    const say = async text => { await page.locator('.composer textarea').fill(text); await page.keyboard.press('Enter') }
+    // Settings gives the focus back a moment after it has closed, so the key goes to the box itself.
+    const say = async text => { const box = page.locator('.composer textarea'); await box.fill(text); await box.press('Enter') }
     // The bell leaves with the last thing that waits.
     const quiet = () => page.getByRole('button', { name: /^Waiting for you/ }).waitFor({ state: 'detached' })
     const card = job => page.getByRole('region', { name: job, exact: true })
@@ -250,8 +270,31 @@ async function run(browser, port, host, width, shots) {
     await settled(async () => (await research.locator('.agent-did > li').allInnerTexts()).join('|') === 'Searched the web · 2 searches|Looking on trainline.example, rail.example|Looked through your mail|Used tools', 'the work in a few lines')
     assert.equal(await research.locator('.agent-did .spinner').count(), 1)
     // What Kami wrote to the agent, its own notes and its commands are not for the owner.
-    assert.doesNotMatch(await research.innerText(), /connected_api|[{}]|npm run|Ana Prado|Look at Geneva|Now I look|I am starting|User:|Assistant:|\bLog\b|\bWorking\b/)
+    assert.doesNotMatch(await research.innerText(), /connected_api|[{}]|Ana Prado|Look at Geneva|I am starting|User:|Assistant:|\bLog\b|\bWorking\b/)
+    // Its last words, and its last steps in a line each.
+    await research.getByText('Now I look at Geneva.').waitFor()
+    assert.match(await research.locator('.agent-recent').innerText(), /npm run fares -- --to Geneva/)
     await fits('the work'); await shot('work')
+
+    // All of it, as a terminal shows it and without JSON.
+    await button('Full output', research).click()
+    const output = page.getByRole('dialog', { name: 'Full output' }), printed = output.locator('.agent-output-body')
+    await output.getByText('I compare the fares now.').waitFor()
+    await settled(() => printed.evaluate(box => box.scrollTop + box.clientHeight > box.scrollHeight - 5), 'the output opens at its end')
+    assert.doesNotMatch(await printed.innerText(), /[{}"]|\x1b|bash -lc|step 1\n/)
+    await output.getByText('operation: records').waitFor(); await output.getByText('price: 40').waitFor(); await output.getByText('Failed', { exact: true }).waitFor()
+    assert.equal((await output.locator('.added').innerText()).trim(), '+ const price = 40')
+    await fits('the output'); await shot('output')
+    assert.equal(await output.getByText('fare 60 of 60').count(), 0)
+    await button('Show all', output).click(); await output.getByText('fare 60 of 60').waitFor()
+    await button('Show earlier', output).click(); await output.getByText('echo step 1', { exact: true }).waitFor({ state: 'attached' })
+    assert.equal(await button('Show earlier', output).count(), 0)
+    // It follows the agent.
+    const task = host.tasks.find(item => item.task.job === 'Researcher')
+    await printed.evaluate(box => box.scrollTo(0, box.scrollHeight)); task.log.at(-1).outcome = 'completed'; task.log.push({ seq: task.log.length, kind: 'said', text: 'The train is cheaper.' })
+    await output.getByText('The train is cheaper.').waitFor()
+    await settled(() => printed.evaluate(box => box.scrollTop + box.clientHeight > box.scrollHeight - 5), 'the output stays at its end')
+    await page.keyboard.press('Escape'); await output.waitFor({ state: 'detached' })
 
     // The question waits in the chat, on the bell and in the list of chats, wherever the owner is.
     const chats = async name => { if (await page.locator('.sidebar.drawer-open').count() === 0) await button(width > 760 ? 'Chats' : 'Open chats').first().click(); await page.locator('.chat-link', { hasText: name }).click() }

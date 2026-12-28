@@ -47,6 +47,14 @@ async function reach(what) {
   }
   throw Error('Not on the page: ' + what)
 }
+async function reachUp(what) {
+  const [, width, height] = /(\d+)x(\d+)/.exec(adb('shell', 'wm', 'size')).map(Number)
+  for (let left = 8; left; left--) {
+    if (nodes().some(node => says(node, what))) return
+    adb('shell', 'input', 'swipe', String(width >> 1), String(Math.round(height * .45)), String(width >> 1), String(Math.round(height * .7)), '350'); await wait(400)
+  }
+  throw Error('Not above: ' + what)
+}
 const type = text => adb('shell', 'input', 'text', text.replaceAll(' ', '%s'))
 const front = () => /mCurrentFocus=.*?\s([\w.]+)\//.exec(adb('shell', 'dumpsys', 'window'))?.[1]
 async function inFront(own, what) { for (const end = Date.now() + 15_000; (front() === app) !== own; await wait(250)) assert.ok(Date.now() < end, what) }
@@ -103,6 +111,14 @@ async function run() {
     await say('Do two things'); await find(/^Researcher, Searching the web/); await find(/^Writer of the trip plan, Changing files, 2 min/); await wait(800); screenshot('task')
     await tap(/^Researcher, Searching the web/); await find('Compare train fares to Lyon'); screenshot('work'); await tap(/^Researcher, Searching the web/); await gone('Compare train fares to Lyon')
     passed('each task is one line, which opens to the work')
+    await control('geneva'); await tap(/^Researcher, Looking on rail.example/); await find('Now I look at Geneva.'); await find(/npm run fares -- --to Geneva/); await wait(500); screenshot('work-more')
+    await tap(/^output-/); await find(/operation: records/); await find(/one test failed/); await wait(500); screenshot('output')
+    assert.ok(!nodes().some(node => /"city"|\{|bash -lc/.test(node.text)), 'the output has no JSON')
+    await reachUp(/fare 1 of 60/); screenshot('output-commands'); await tap('Show all'); await reach(/fare 60 of 60/); screenshot('output-whole')
+    adb('shell', 'input', 'keyevent', '4'); await gone(/fare 60 of 60/)
+    // The card has grown, and its line can be under the buttons at the top.
+    await reachUp('I’ll look into both.'); await tap(/^Researcher, Looking on rail.example/); await gone('Now I look at Geneva.')
+    passed('the full output has what the agent said and did, as a terminal shows it')
     await control('finish'); await find('Researcher'); await gone('I’ll look into both.'); await wait(800); screenshot('answer')
     passed('with the answer there, only who did it is left above it')
 

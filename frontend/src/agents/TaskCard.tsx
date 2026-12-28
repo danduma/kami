@@ -1,14 +1,17 @@
 import { memo, useEffect, useId, useRef, useState } from 'react'
-import { AppWindow, BookOpenText, Bot, CalendarDays, ChevronRight, CircleHelp, Clock, CloudSun, Compass, FileText, FlaskConical, Globe, Image as Picture, LoaderCircle, Mail, MapPin, MousePointerClick, PencilLine, Plug, Square, Star, Wrench, type LucideIcon } from 'lucide-react'
+import { BookOpenText, Bot, ChevronRight, LoaderCircle, Square, SquareTerminal } from 'lucide-react'
 import { Bit } from '../bots/Bit'
 import type { Character } from '../bots/bits'
 import { MarkdownText } from '../chat/MarkdownText'
 import { useLocale } from '../locale'
 import { reason } from '../settings/reason'
 import type { AgentTask, AgentWorker } from '../api/agentCalls'
-import { activities, doing, taskReport, type ActivityIcon } from './activity'
+import { activities, doing, taskReport } from './activity'
+import { activityIcons } from './activityIcons'
 import { taskActive } from './AgentsManager'
 import { harnessIcons } from './harnessIcons'
+import { recentSteps } from './outputText'
+import { TaskOutput } from './TaskOutput'
 import { elapsed, taskFailure, taskLine, taskMinutes, taskPose, taskState, workerText } from './text'
 import { useAgents, useNow, useTask, useTaskDetail, useTeam } from './useAgents'
 import './agents.css'
@@ -69,25 +72,30 @@ export const TaskCard = memo(function TaskCard({ id }: { id: string }) {
 })
 
 function Helper({ task, look }: { task: AgentTask; look: Character }) {
-  const { t } = useLocale(), active = taskActive(task)
+  const { t } = useLocale(), active = taskActive(task), [output, setOutput] = useState(false)
   return <li title={task.task.description}>
     <Bit look={look} state={taskPose[task.state]} size={28} still={!active} />
     <div><strong>{t(task.task.job)}{task.agent && <HarnessMark worker={task.agent} size={12} />}</strong>
       <span className="agent-task-step">{task.state === 'running' ? <><LoaderCircle size={11} className="spinner" aria-hidden="true" />{doing(task, t)}</> : taskState(task, t)}</span></div>
+    <button type="button" className="agent-line-stop" aria-label={t('Full output') + ': ' + t(task.task.job)} title={t('Full output')} onClick={() => setOutput(true)}><SquareTerminal size={15} aria-hidden="true" /></button>
+    {output && <TaskOutput task={task} close={() => setOutput(false)} />}
   </li>
 }
 
-const icons: Record<ActivityIcon, LucideIcon> = { agents: Bot, app: AppWindow, browser: MousePointerClick, calendar: CalendarDays, edit: PencilLine, files: FileText, image: Picture, mail: Mail, map: MapPin, place: Compass, question: CircleHelp, reviews: Star, service: Plug, test: FlaskConical, thinking: Bot, time: Clock, tools: Wrench, weather: CloudSun, web: Globe }
 /** What the agent did, a line for each kind of thing. What it is at now turns. */
 function Work({ task }: { task: AgentTask }) {
-  const { t } = useLocale(), detail = useTaskDetail(task.task.id), [open, setOpen] = useState(false), place = useId()
-  const rows = activities(task, detail ?? {}, taskActive(task), t), report = taskReport(detail?.result?.content)
+  const { t } = useLocale(), detail = useTaskDetail(task.task.id), [open, setOpen] = useState(false), [output, setOutput] = useState(false), place = useId(), active = taskActive(task)
+  const rows = activities(task, detail ?? {}, active, t), report = taskReport(detail?.result?.content), recent = active ? recentSteps(detail?.steps, t) : []
   return <>
+    {detail?.said && !report && <div className="agent-said markdown"><MarkdownText text={detail.said} /></div>}
     {rows.length > 0 && <ul className="agent-did">{rows.map(({ key, icon, text, more, now }) => {
-      const Icon = icons[icon]
+      const Icon = activityIcons[icon]
       return <li key={key} className={now ? 'now' : undefined}>{now ? <LoaderCircle size={15} className="spinner" aria-hidden="true" /> : <Icon size={15} aria-hidden="true" />}<span>{text}{more && <small> · {more}</small>}</span></li>
     })}</ul>}
+    {recent.length > 0 && <ol className="agent-recent" aria-label={t('Latest steps')}>{recent.map(({ text, mono }, index) => <li key={index} className={mono ? 'mono' : undefined} title={text}>{text}</li>)}</ol>}
     {report && <div className="agent-report"><button type="button" aria-expanded={open} aria-controls={place} onClick={() => setOpen(!open)}><BookOpenText size={15} aria-hidden="true" />{t('Full report')}<ChevronRight size={13} aria-hidden="true" /></button>
       <div id={place} hidden={!open} className="markdown">{open && <MarkdownText text={report} />}</div></div>}
+    <div className="agent-report"><button type="button" aria-haspopup="dialog" onClick={() => setOutput(true)}><SquareTerminal size={15} aria-hidden="true" />{t('Full output')}<ChevronRight size={13} aria-hidden="true" /></button></div>
+    {output && <TaskOutput task={task} close={() => setOutput(false)} />}
   </>
 }

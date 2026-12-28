@@ -37,13 +37,13 @@ export const activityTexts: readonly string[] = [...Object.values(kinds).flatMap
 
 export type Did = { kind: Kind; name?: string; times?: number }
 
-/** The arguments of a tool. The Host cuts long ones, so the end of the JSON can be missing. */
-export function toolFields(text: string): Fields {
-  const read = (json: string) => { try { const value: unknown = JSON.parse(json); return value && typeof value === 'object' && !Array.isArray(value) ? value as Fields : undefined } catch { return undefined } }
+/** The object or list that a text is. The Host cuts long ones, so the end of the JSON can be missing. */
+export function readJSON(text: string): object | undefined {
+  const read = (json: string) => { try { const value: unknown = JSON.parse(json); return value && typeof value === 'object' ? value : undefined } catch { return undefined } }
   const whole = read(text)
-  if (whole || !text.startsWith('{')) return whole ?? {}
+  if (whole || !/^[{[]/.test(text)) return whole
   const json = text.replace(/…$/, ''), open: string[] = []
-  let quoted = false, last = '{}' // Up to the last complete value.
+  let quoted = false, last = '' // Up to the last complete value.
   for (let i = 0; i < json.length; i++) {
     const char = json[i]
     if (quoted) { if (char === '\\') i++; else if (char === '"') quoted = false }
@@ -53,12 +53,17 @@ export function toolFields(text: string): Fields {
     else if (char === ',') last = json.slice(0, i) + open.join('')
   }
   const end = open.join('')
-  return read(quoted ? json.replace(/\\(?:u[\da-f]{0,3})?$/i, '') + '…"' + end : json + end) ?? read(last) ?? {}
+  return read(quoted ? json.replace(/\\(?:u[\da-f]{0,3})?$/i, '') + '…"' + end : json + end) ?? read(last)
+}
+/** The arguments of a tool by their names. */
+export function toolFields(text: string): Fields {
+  const value = readJSON(text)
+  return value && !Array.isArray(value) ? value as Fields : {}
 }
 
 const words = (value: unknown) => typeof value === 'string' ? value.trim() : ''
-const spaced = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_\-.\s]+/g, ' ').trim()
-const capital = (name: string) => name && name[0].toUpperCase() + name.slice(1)
+export const spaced = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_\-.\s]+/g, ' ').trim()
+export const capital = (name: string) => name && name[0].toUpperCase() + name.slice(1)
 function address(text: string) { try { return /^https?:\/\//i.test(text) ? new URL(text.replace(/…$/, '')) : undefined } catch { return undefined } }
 
 const services: [RegExp, string][] = [
@@ -111,10 +116,16 @@ function searched(query: string, times = 1): Did[] {
   return [{ kind: 'web', times }, ...about.flatMap(([asks, kind]) => asks.test(query) ? [{ kind }] : []), ...sites]
 }
 
+/** The command itself. Some CLIs give it with the shell around it. */
+export function shellLine(text: string) {
+  const [, single, double] = /^(?:\S*\/)?(?:ba|z)?sh -l?c (?:'([^]*?)'?|"([^]*?)"?)$/.exec(text) ?? []
+  return (single ?? double ?? text).trim()
+}
+export const isShell = (tool: string) => /^(shell|bash|shellexecute|execute|execcommand|runcommand|runshellcommand)$/.test(tool.toLowerCase().replace(/[_-]/g, ''))
+
 const manuals = /\bSKILL\.md\b|\bAGENTS\.md\b|\bCLAUDE\.md\b|\/skills\//
 function command(text: string): Did[] {
-  // Some CLIs give the command with the shell around it.
-  const [, single, double] = /^(?:\S*\/)?(?:ba|z)?sh -l?c (?:'([^]*?)'?|"([^]*?)"?)$/.exec(text) ?? [], line = (single ?? double ?? text).trim()
+  const line = shellLine(text)
   if (manuals.test(line) || /^agent-browser skills\b/.test(line)) return []
   const url = address(/https?:\/\/[^\s'"<>|)]+/.exec(line)?.[0] ?? '')
   if (/\bagent-browser\b/.test(line)) return url ? page(url) : [{ kind: 'browser' }]
@@ -160,6 +171,12 @@ export function did(step: string): Did[] {
   return tools.find(([names]) => names.test(own))?.[1](toolFields(text), /^[{[]/.test(text) ? '' : text) ?? [{ kind: 'tools' }]
 }
 
+/** The words and the picture for one tool. There are none for how an agent organises itself. */
+export function stepWords(step: string, now: boolean, t: Translate) {
+  const [first] = did(step)
+  return first && { kind: first.kind, icon: kinds[first.kind][0], text: say(first, now, t) }
+}
+
 const say = ({ kind, name = '' }: Did, now: boolean, t: Translate) => t(kinds[kind][now ? 1 : 2], { name })
 
 /** What the agent is at, in the few words of its line. */
@@ -173,6 +190,16 @@ export function doing(task: AgentTask, t: Translate) {
 
 export type Activity = { key: Kind; icon: ActivityIcon; text: string; more?: string; now?: boolean }
 const shownNames = 3
+const few = (names: string[]) => names.slice(0, shownNames).join(', ') + (names.length > shownNames ? ' +' + (names.length - shownNames) : '')
+export const fileName = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
+/** The names of the files that a step changed. */
+function editedFiles(step: string): string[] {
+  if (did(step)[0]?.kind !== 'edits') return []
+  const text = step.slice(step.indexOf(':') + 1).trim(), fields = toolFields(text)
+  const path = [fields.path, fields.file_path, fields.filePath].map(words).find(Boolean)
+  // The Host cuts a long list, and then its last name.
+  return path ? [fileName(path)] : /^[{[]/.test(text) ? [] : text.split('\n').filter(line => line && !line.endsWith('…')).map(fileName)
+}
 
 /** The whole work in a few lines, one for each kind of thing, in the order in which they began. What
  *  the agent is at is said as such, with a line of its own if it only thinks. */
@@ -184,12 +211,14 @@ export function activities(task: AgentTask, detail: { steps?: readonly string[];
     if (name && !row.names.includes(name)) row.names.push(name)
     rows.set(kind, row)
   }
+  // Not from the folder, where others can have changed files too.
+  const edited = [...new Set(steps.flatMap(editedFiles))]
   const running = active && task.state === 'running', present = running ? did(task.step ?? '').at(-1) : undefined
   if (present && !rows.has(present.kind)) rows.set(present.kind, { times: 1, names: present.name ? [present.name] : [] })
   const out = [...rows].map(([kind, { times, names }]): Activity => {
     const now = present?.kind === kind, count = kind === 'edits' ? detail.changed?.length ?? 0 : times
-    const name = names.slice(0, shownNames).join(', ') + (names.length > shownNames ? ' +' + (names.length - shownNames) : '')
-    const more = kind === 'web' ? detail.found ? t('{count} results', { count: detail.found }) : count > 1 ? t('{count} searches', { count }) : '' : kind === 'edits' && count > 1 ? t('{count} files', { count }) : ''
+    const name = few(names)
+    const more = kind === 'web' ? detail.found ? t('{count} results', { count: detail.found }) : count > 1 ? t('{count} searches', { count }) : '' : kind !== 'edits' ? '' : edited.length ? few(edited) : count > 1 ? t('{count} files', { count }) : ''
     return { key: kind, icon: kinds[kind][0], text: say({ kind, name }, now, t), ...more && { more }, ...now && { now } }
   })
   if (running && !present) out.push({ key: 'thinking', icon: 'thinking', text: doing(task, t), now: true })
