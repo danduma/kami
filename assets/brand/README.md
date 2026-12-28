@@ -24,7 +24,7 @@ It writes:
   plus an alpha-only monochrome mask with the white of the eye cut out. Expo
   supplies the white background.
 - An editable square white-background App icon SVG and transparent SVG symbol.
-- A white rounded PNG tile with a subtle edge for README headings (`readme-icon.png`).
+- A white rounded PNG tile with a subtle edge (`readme-icon.png`).
 
 Android's launcher applies its own mask, and iOS also masks the full square.
 See the [Expo icon configuration](https://docs.expo.dev/develop/user-interface/splash-screen-and-app-icon/)
@@ -40,3 +40,10 @@ rsvg-convert -w 2048 -h 2048 assets/brand/kami.svg -o assets/brand/kami.png
 Client builds consume the exported files directly. Mobile native projects must be regenerated
 with Expo Prebuild and rebuilt for an installed App's launcher icon to change;
 updating JavaScript alone cannot replace an installed native icon.
+
+## README banner
+
+`readme-hero.svg` is the banner of both READMEs. Its bots are the drawings of
+`frontend/src/bots/bits.ts` at rest, and its words are outlines of Bagel Fat One and Gabarito,
+the website's fonts. CSS inside the file moves the bots, and stops for people who prefer
+reduced motion.

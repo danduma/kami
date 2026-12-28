@@ -1,6 +1,6 @@
 # Configuration
 
-The [Quickstart installer](../README.md#quickstart) downloads the same Compose,
+The [installer](deployment.md#default-local-docker) downloads the same Compose,
 `.env.example` and `configs/default.yaml` used in the repository, creates only
 `.env`, and pulls the images. Start with `docker compose up -d`.
 

@@ -85,9 +85,9 @@ and the older plans still use that name.
 
 ## Showcase
 
-[Showcase assets](showcase/) contains the real demo GIFs and images referenced by
-both READMEs. Chinese and English demos are retained alongside their source
-screenshots.
+[Showcase assets](showcase/) holds recordings of earlier clients. The pictures in both
+READMEs come from the [manual](manual/images/), and their banner is
+[`readme-hero.svg`](../assets/brand/readme-hero.svg).
 
 ## Licensing
 

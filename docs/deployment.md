@@ -119,15 +119,93 @@ creates a new container or ECI instance with the same data. Packages that were
 installed with `apt` or `pip` come back by themselves. Use the stop API again if a request
 returns an error and you still want to stop the Host.
 
+## Alibaba Cloud ECI
+
+Run Controller and Redis with Docker Compose on a machine that can reach the
+ECI private network, such as an ECS instance in the same VPC. Each account's
+agent computer runs as its own ECI instance. Kami provides the preparation
+tools; you run them with your own cloud configuration and then start the services
+yourself. The installer for local Docker does not prepare ECI or create
+cloud resources.
+
+### 1. Clone the repository and prepare local tools
+
+On the Controller machine, install Git, Docker with Compose v2, and Bash. Then run:
+
+```sh
+git clone https://github.com/danduma/kami.git
+cd kami
+docker pull ghcr.io/danduma/kami-controller:latest
+docker pull redis:8-alpine
+./scripts/start.sh --init-env
+```
+
+This explicitly initializes `.env` and `.env.eci` without overwriting existing
+files. ECI uses `.env.eci`. The Controller image contains the cache tool; no local
+Go installation or Host image download is needed. These commands do not start
+Controller, Redis or an account Host.
+
+### 2. Prepare cloud resources and fill in `.env.eci`
+
+| Resource | What to prepare |
+| --- | --- |
+| RAM credentials | Create a RAM user with an AccessKey ID and Secret. Grant the ECI API permissions needed to list, create and release instances, inspect caches, and create caches if you build them here. [Create an AccessKey pair](https://www.alibabacloud.com/help/en/ram/user-guide/create-an-accesskey-pair) · [Grant RAM permissions](https://www.alibabacloud.com/help/en/ram/user-guide/grant-permissions-to-the-ram-user) |
+| Network | Choose the region, vSwitch and security group. Allow Controller to reach the ECI private IP on TCP 8080. For public registry, model and web access, configure outbound access such as NAT gateway SNAT on the ECI vSwitch. The launcher does not assign an EIP to each Host. [VPCs and vSwitches](https://www.alibabacloud.com/help/en/vpc/vpc-and-vswitch) · [Security group rules](https://www.alibabacloud.com/help/en/ecs/user-guide/security-group-rules) · [ECI internet access](https://www.alibabacloud.com/help/en/eci/user-guide/enable-internet-access) |
+| NAS (optional) | Prepare a reachable, writable NAS mount target. Each account's data uses `/kami/<userId>` on NAS, mounted at `/root/harness` in the Host. [Mount NAS on ECI](https://www.alibabacloud.com/help/en/eci/user-guide/mount-a-nas-volume) |
+| Image cache | Create it in step 3 from the public Host image, or reuse a Ready cache for exactly the same `HOST_IMAGE` in the selected region. [Manage ECI image caches](https://www.alibabacloud.com/help/en/eci/user-guide/manage-an-image-cache) |
+
+Edit `.env.eci`, which already selects `HARNESS_RUNTIME=eci`. Set
+`ECI_REGION`, `ECI_VSWITCH_ID`, `ECI_SECURITY_GROUP_ID`,
+`ALIBABA_CLOUD_ACCESS_KEY_ID` and `ALIBABA_CLOUD_ACCESS_KEY_SECRET`.
+
+Keep `HARNESS_STORAGE=container` for instance storage. For persistence across
+instance replacement, choose `HARNESS_STORAGE=nas` and set `NAS_MOUNT_TARGET`
+to the mount target hostname. This mounts the account NAS directory before
+the Host starts.
+
+### 3. Prepare the Host image cache
+
+Leave `HOST_IMAGE` at the public image address supplied by the template. If you
+already have a Ready cache for that exact image, set `ECI_IMAGE_CACHE_ID` and go
+to step 4. Otherwise, explicitly create the cache:
+
+```sh
+./scripts/buildeci.sh --env-file .env.eci
+```
+
+The script runs the cache tool inside the already-pulled Controller image.
+Alibaba Cloud pulls the AMD64 variant of the public `HOST_IMAGE`; no local
+Host build, push, Go installation or registry login is needed. It waits for
+Ready and writes `ECI_IMAGE_CACHE_ID` back into `.env.eci`. Cache creation uses
+billable Alibaba Cloud resources. There are no registry credentials or separate
+push-address settings: the cache tool uses the public `HOST_IMAGE` directly.
+This command only prepares the cache; it does not start Controller, Redis or
+an account Host. A failed or timed-out run does not replace the saved cache ID.
+[API parameters, cache options and recovery](#cache-api-request)
+
+### 4. Start Controller and open an account
+
+On the Controller machine, use the completed private profile:
+
+```sh
+./scripts/start.sh --env-file .env.eci
+```
+
+The launcher validates the deployment profile and starts Controller and Redis
+with Compose. Open the Controller URL in your browser and create or open an
+account. Only then does Controller create that account's ECI Host, passing
+`HOST_IMAGE` and `ECI_IMAGE_CACHE_ID` directly to Alibaba Cloud. Preparing a cache
+alone does not create a user Host. When changing the Host image, create a new
+cache and update its ID before replacing the account's instance.
+
 ## ECI image cache
 
-See the [ECI prerequisites and setup walkthrough](../README.md#alibaba-cloud-eci)
-for RAM, VPC, security-group and NAS setup.
+[Alibaba Cloud ECI](#alibaba-cloud-eci) above covers RAM, VPC, security-group and NAS setup.
 
 Run `./scripts/start.sh --init-env` to create both profiles. Edit the ECI
 profile and fill in the shared Alibaba AccessKey pair, region, vSwitch
 and security group. Pull the published Controller and Redis images first, as in
-the ECI README walkthrough. The public `HOST_IMAGE` is the only image-address setting. The
+that walkthrough. The public `HOST_IMAGE` is the only image-address setting. The
 cache tool preserves that multi-platform reference; Alibaba Cloud pulls it for
 its default AMD64 environment.
 

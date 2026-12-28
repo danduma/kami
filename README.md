@@ -1,173 +1,22 @@
-<h1 align="center"><img src="assets/app-icons/readme-icon.png" width="40" height="40" align="absmiddle" alt="Kami App icon">&nbsp;&nbsp;Kami&nbsp;&nbsp;<img src="assets/brand/readme-spacer.svg" width="40" height="40" align="absmiddle" alt=""></h1>
-
 <p align="center">
-  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+  <a href="https://heykami.com"><img src="assets/brand/readme-hero.svg" width="100%" alt="Hi, I’m Kami. Your chief of staff for work and life."></a>
 </p>
 
 <p align="center">
-  <img src="assets/bots/chief.svg" width="184" alt="Kami, the chief of staff: a square one-eyed bot">
+  <a href="https://heykami.com"><b>Website</b></a> &nbsp;·&nbsp;
+  <a href="https://heykami.com/docs/"><b>Manual</b></a> &nbsp;·&nbsp;
+  <a href="#bring-kami-home"><b>Install</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/danduma/kami-plugins"><b>Plugins</b></a> &nbsp;·&nbsp;
+  <a href="README.zh-CN.md"><b>简体中文</b></a>
 </p>
 
-Kami is a Go-based Harness system and a self-hosted personal
-agent. It offers an open-source alternative to [Meta Muse](https://about.fb.com/news/2026/09/introducing-muse-personal-ai-agent/),
-[OpenAI dots](https://openai.com/index/introducing-dots/), and
-[Grok Bot](https://help.x.com/en/using-x/about-grok).
-Run locally with Docker for personal use, development, and testing.
+Kami is an assistant that lives on your own computer. It remembers what matters to you, gets things ready, and asks before it does anything you can't take back.
 
-Kami remembers your context and stays attentive to what matters to you,
-bringing useful discoveries and ideas into the conversation on its own.
+<a href="docs/manual/chats.md"><img src="docs/manual/images/chat.png" width="100%" alt="A chat in which Kami finds two overlapping meetings and offers to move one"></a>
 
-- **Kami Apps.** Describe the dashboard, planner, or tool you need. Kami builds an interactive app just for you, which you can keep refining through conversation.
-- **Web research and browser automation.** Search the web through a configured provider. Use Chromium to navigate pages, interact with forms, and capture screenshots.
-- **Image generation and editing.** Generate images from text or use uploaded images as references. Results appear directly in chat.
-- **Office documents.** Read, create, and edit Word, PowerPoint, and Excel files with OfficeCLI, and deliver them as downloadable attachments.
-- **Long-term memory and cross-session recall.** Save user preferences and agent notes per account, and search past conversations when a task needs earlier context.
-- **Proactive work and follow-up.** Enable proactive assistance to connect new information with your goals, advance work, maintain apps and other content, explore new leads, and share important updates when useful.
+## Bring Kami home
 
-Use the Web, desktop, or mobile client for chat, file browsing, and downloads.
-Use the Controller's HTTP and server-sent events (SSE) API to
-build your own mobile, desktop, or messaging interface. [HTTP API](docs/api.md) · [Minimal frontend example](examples/frontend-minimal/index.html)
-
-[Configuration](docs/configuration.md) · [Deployment](docs/deployment.md) · [HTTP API](docs/api.md) · [Architecture](docs/architecture.md) · [Plugins](https://github.com/danduma/kami-plugins)
-
-Kami runs in your browser. The [Web client](#web-and-desktop) is included, so the
-[Quickstart](#quickstart) is all you need. The desktop and mobile apps have no
-published builds yet; build them from [desktop/](desktop/README.md) and [mobile/](mobile/README.md).
-
-## New feature: Kami Apps, made for you
-
-**Your own app, customized by you.** Describe what you need in everyday language,
-and turn an idea into a personal dashboard, planner, interactive tool, or 3D game inside Kami.
-Bring together the things that matter to you, in a way that fits your life.
-
-Start with a family hub for daily plans, shared tasks, spending, and trips—or create
-something entirely your own. Open it from the conversation or the Apps tab, use it directly,
-and keep your updates saved. When your needs change, tell Kami what to adjust:
-the layout, the content, or the features. Your app grows with you.
-
-<table align="center" width="100%">
-  <tr>
-    <td width="33%" valign="top" align="center">
-      <video src="https://github.com/user-attachments/assets/58b53c44-06d1-42b9-8b1e-a351f4d228ba" controls><a href="docs/showcase/mobile/spaces-family-life-en.mp4">Watch the demo</a></video>
-    </td>
-    <td width="33%" valign="top" align="center">
-      <video src="https://github.com/user-attachments/assets/baa8af6c-e670-4c51-a038-963b08a4dc10" controls></video>
-    </td>
-    <td width="33%" valign="top" align="center">
-      <video src="https://github.com/user-attachments/assets/b0c7d7ab-57b0-47ac-b360-00d97ff3822c" controls></video>
-    </td>
-  </tr>
-</table>
-
-<table align="center" width="67%">
-  <tr>
-    <td width="50%" valign="top" align="center">
-      <video src="https://github.com/user-attachments/assets/7196dc7e-f3a1-43f9-82b7-be7e72e239c7" controls></video>
-    </td>
-    <td width="50%" valign="top" align="center">
-      <video src="https://github.com/user-attachments/assets/2dbcf05f-28f8-429f-8e3f-996504a593ea" controls></video>
-    </td>
-  </tr>
-</table>
-
-## Browser visualization
-
-Watch your Agent browse directly in the conversation. The browser card updates with
-the current page and latest operation; open it for a closer look at the browser.
-
-<p align="center">
-  <video src="https://github.com/user-attachments/assets/879abb27-d2da-4420-a4f1-a8857f182d8a" width="320" controls></video>
-</p>
-
-## Demos
-
-The demos replay saved real conversations and their original deliverables in the current clients.
-
-### Mobile demos
-
-Recorded in an earlier iOS app, whose characters are gone since. The two READMEs share the same mobile demos.
-
-<table align="center" width="100%">
-  <tr>
-    <td width="33%" valign="top" align="center">
-      <h4>Word documents</h4>
-      <a href="docs/showcase/mobile/word.gif"><img src="docs/showcase/mobile/word.gif" width="260" alt="English mobile conversation creating and revising a Word brief, followed by the finished document in WPS Office"></a>
-      <p>Create an AI pilot brief, then refine its owner, success metric, and decision point.</p>
-    </td>
-    <td width="33%" valign="top" align="center">
-      <h4>PowerPoint presentations</h4>
-      <a href="docs/showcase/mobile/slides.gif"><img src="docs/showcase/mobile/slides.gif" width="260" alt="English mobile conversation creating and revising a PowerPoint deck, followed by the finished slides in WPS Office"></a>
-      <p>Create a three-slide deck, then revise its rollout checkpoints.</p>
-    </td>
-    <td width="33%" valign="top" align="center">
-      <h4>Image generation and editing</h4>
-      <a href="docs/showcase/mobile/image.gif"><img src="docs/showcase/mobile/image.gif" width="260" alt="English mobile chat with two reference images, image tool previews, and the generated coral whale"></a>
-      <p>Use a whale and a color swatch as references, then preview the generated coral version.</p>
-    </td>
-  </tr>
-</table>
-
-<table align="center" width="67%">
-  <tr>
-    <td width="50%" valign="top" align="center">
-      <h4>Scheduled tasks</h4>
-      <a href="docs/showcase/mobile/schedule.gif"><img src="docs/showcase/mobile/schedule.gif" width="260" alt="English mobile conversation showing a reminder request, confirmation, and delivered checklist"></a>
-      <p>Schedule a reminder and receive its checklist in the same chat.</p>
-    </td>
-    <td width="50%" valign="top" align="center">
-      <h4>Plugins and connectors</h4>
-      <a href="docs/showcase/mobile/plugins.png"><img src="docs/showcase/mobile/plugins.png" width="260" alt="The mobile Me page with the plugin market selected and five available plugins"></a>
-      <p>A rich ecosystem spanning browser automation, Office, Google Workspace, X, and more.</p>
-    </td>
-  </tr>
-</table>
-
-### Web / Desktop demos
-
-The Web and desktop clients share a similar interface and chat experience.
-These recordings use the English Web client and a local Docker Host. The agent checks the
-economic findings in Chromium and uses OfficeCLI to create and revise a Word brief
-and a PowerPoint deck. [Stanford HAI 2026 AI Index](https://hai.stanford.edu/ai-index/2026-ai-index-report/economy)
-
-<table align="center" width="100%">
-  <tr>
-    <td width="33%" valign="top" align="center">
-      <h3>Browser research</h3>
-      <a href="docs/showcase/en/web-research.gif"><img src="docs/showcase/en/web-research.gif" width="260" alt="English browser research request and sourced answer in the Web chat"></a>
-      <p>Check industry data in Chromium and get an English answer with source links.</p>
-    </td>
-    <td width="33%" valign="top" align="center">
-      <h3>Word brief</h3>
-      <a href="docs/showcase/en/web-word.gif"><img src="docs/showcase/en/web-word.gif" width="260" alt="English Web conversation from Word creation to revision, followed by the finished brief in WPS Office"></a>
-      <p>Create an AI adoption brief and revise its layout and pilot recommendation.</p>
-    </td>
-    <td width="33%" valign="top" align="center">
-      <h3>PowerPoint briefing</h3>
-      <a href="docs/showcase/en/web-slides.gif"><img src="docs/showcase/en/web-slides.gif" width="260" alt="English Web conversation from PowerPoint creation to revision, followed by the three slides in WPS Office"></a>
-      <p>Build a three-slide briefing and revise the last slide into a three-step rollout.</p>
-    </td>
-  </tr>
-</table>
-
-<table align="center" width="67%">
-  <tr>
-    <td width="50%" valign="top" align="center">
-      <h3>Image editing with two references</h3>
-      <a href="docs/showcase/en/web-image.gif"><img src="docs/showcase/en/web-image.gif" width="260" alt="English Web conversation showing the two reference images and the generated coral whale"></a>
-      <p>Recolor a whale illustration using the original image and a reference swatch.</p>
-    </td>
-    <td width="50%" valign="top" align="center">
-      <h3>Scheduled reminder</h3>
-      <a href="docs/showcase/en/web-schedule.gif"><img src="docs/showcase/en/web-schedule.gif" width="260" alt="English web chat showing the request, scheduled task confirmation, and delivered reminder"></a>
-      <p>Create a one-time reminder and get the checklist in the same chat when it runs.</p>
-    </td>
-  </tr>
-</table>
-
-## Quickstart
-
-Install Docker Engine or Docker Desktop with the Docker Compose plugin
-(`docker compose`), curl and Bash. No source checkout or Go installation is needed:
+Start [Docker](https://www.docker.com/products/docker-desktop/), then paste this into a terminal. On Windows, use [WSL](https://learn.microsoft.com/windows/wsl/install).
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/danduma/kami/main/scripts/install.sh | bash
@@ -175,294 +24,55 @@ cd kami
 docker compose up -d
 ```
 
-The installer downloads the repository's `compose.yaml`, `.env.example` and
-`configs/default.yaml`, creates `.env` if missing, and pulls the published
-Controller, Host and Redis images. It keeps existing configuration and does not
-start services or create `.env.eci`. Compose starts Controller and Redis; each
-account's Host is a separate container created by Controller. Images support
-AMD64 and ARM64, selected automatically by Docker. [Source development](docs/deployment.md#source-checkout)
+Open [localhost:8080](http://localhost:8080), create your account, and give Kami a model: your ChatGPT plan, an API key, or a model on your own computer. [First steps](docs/manual/first-steps.md)
 
-### Web and desktop
+## What it does
 
-1. **Open Kami.** Visit [http://127.0.0.1:8080](http://127.0.0.1:8080) in your browser;
-   Controller already serves the Web app. Create an account there with a name and a password.
-   A desktop app built from source connects to the same Controller and signs in to that
-   account; the desktop and mobile apps do not create accounts. Opening the account starts its Host in a separate Docker container and
-   opens your main chat, with a welcome message.
-2. In **Model settings**, choose **OpenAI Responses** or **Anthropic Messages** in the protocol dropdown, then add the endpoint URL, API key,
-   and at least one model ID. Return to the main chat and send a message; **New chat** creates a separate conversation.
-3. For web search, save a key for DeepSeek, Zhipu, Doubao, Tavily, Brave Search, Firecrawl, or SpecStream under **Settings → AI → Web search**, then choose **Use provider**. Keenable needs no key: choose **Use provider** directly. For image generation and other Gemini media capabilities, install **Gemini API CLI** under **Settings → Accounts → Connectors** and configure its API key. [Provider setup](docs/providers.md) · [Plugin connection](docs/plugin-account-setup.md#gemini-api-cli)
+<table>
+  <tr>
+    <td width="25%"><a href="docs/manual/approvals.md"><img src="docs/manual/images/draft-phone.png" alt="An email that Kami wrote, with a Send button"></a></td>
+    <td width="25%"><a href="docs/manual/apps.md"><img src="docs/manual/images/app-in-chat-phone.png" alt="A habit tracker inside a chat"></a></td>
+    <td width="25%"><a href="docs/manual/agents.md"><img src="docs/manual/images/agents-phone.png" alt="Two agents comparing suppliers and building an app"></a></td>
+    <td width="25%"><a href="docs/manual/today.md"><img src="docs/manual/images/today-phone.png" alt="The Today page with three ideas"></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>It writes, you send.</b><br>Edit the draft, then press the button.</td>
+    <td valign="top"><b>It builds your apps.</b><br>Say what you need. Use it right in the chat.</td>
+    <td valign="top"><b>It brings a team.</b><br>Codex, Claude Code and others do the big jobs.</td>
+    <td valign="top"><b>It thinks ahead.</b><br>Ideas and news about what you care about.</td>
+  </tr>
+</table>
 
-Choose English, Simplified or Traditional Chinese, Spanish, Japanese, Brazilian Portuguese, French, German or Korean on the account page or in **Settings → General**. Web, desktop and mobile share these languages and remember your choice. On first launch, the interface follows the first supported system/browser language, falling back to English.
+- **[Remembers](docs/manual/memory.md)** in plain Markdown notes that you can read, correct and delete.
+- **[Connects](docs/connections.md)** to your mail, calendar, files and tasks. A new account starts as read-only.
+- **[Keeps watch](docs/manual/plans.md)** on a schedule: "Check the fares every Monday."
+- **[Comes along](docs/manual/phone.md)** in the browser, on the desktop, on your phone, and in [Telegram, Slack and Discord](docs/channels.md).
+- **[Works for a team](docs/manual/business.md)**, with rules in your own words: "Bob can fully control accounting."
 
-New accounts automatically install and enable **agent-browser** and **OfficeCLI**. First installation downloads their official CLI dependencies while you can configure your model. Later logins reuse the installation and respect plugins you disable or uninstall. Manage them in **Settings → Accounts → Connectors**. Plugin packages, original Skills, icons and tutorials are published in the independent [plugin repository](https://github.com/danduma/kami-plugins). Refresh the market to discover newly published releases without rebuilding the Host image.
+## Your data stays yours
 
-Proactive assistance is off by default. After configuring a usable model, turn it on in **Settings → Assistant → Proactive assistance**. It follows conversations and external events, advances useful work, maintains apps and other content, and shares important updates in your main chat, using your model and connected service credits. The settings page also shows its next background progress time. [How it works](docs/configuration.md#proactive-assistance)
+Chats, notes, files and apps stay on your computer. There is no Kami company server. The model you chose gets only what it needs to answer. [What leaves your computer](docs/manual/privacy.md)
 
-## Phone via Tailscale
+## Under the hood
 
-Tailscale connects your phone and the computer
-running Controller over a private network called a tailnet. This gives the phone
-a reachable Controller URL even when it is away from your home Wi-Fi.
-
-1. **Download Tailscale on both devices.** Open the [official Tailscale download page](https://tailscale.com/download) on the computer running Controller and choose your operating system. On the phone, follow the iOS App Store or Android Google Play link on the same page. The [Kami mobile app](mobile/README.md) has to be built from source for now; the Web client also works in the phone's browser.
-2. **Sign in with the same Tailscale account on both devices.** Follow the VPN setup prompts and turn on Tailscale on the computer and phone. Signing in adds each device to your tailnet. On the computer, open **Devices** and check that both devices are online. Select the computer to see its MagicDNS name. You can also check both devices on the [Tailscale Machines page](https://login.tailscale.com/admin/machines).
-
-   <img src="docs/showcase/tailscale-devices.png" width="800" alt="Tailscale on macOS showing two connected devices and the selected computer’s MagicDNS name. Account and device details are replaced with examples.">
-
-   *Both devices are online. The selected computer’s MagicDNS name appears on the right. The screenshot uses example names and addresses.*
-
-3. **Start Tailscale Serve on the computer running Controller.** Run this after starting Controller. Serve forwards HTTP requests from your tailnet to Controller on `127.0.0.1:8080`. Tailscale encrypts traffic between the devices, so this setup works without HTTPS certificates.
-
-   ```sh
-   tailscale serve --bg --http=8081 http://127.0.0.1:8080
-   ```
-
-   If your terminal cannot find `tailscale`, see the [Tailscale CLI setup guide](https://tailscale.com/docs/reference/tailscale-cli?tab=macos).
-4. **Connect Kami on the phone.** Copy the full URL printed by Serve, such as `http://my-computer.example-tailnet.ts.net:8081`. Open it in the phone's browser to check that the Kami Web UI loads. Then enter that URL, your account name and your password in the mobile app and tap **Sign in**. You stay signed in. New accounts can set up a model under **Settings → AI → Models**. [Tailscale Serve guide](https://tailscale.com/docs/features/tailscale-serve)
-
-If you already have an HTTPS endpoint that your phone can reach, enter its URL directly in the app.
-
-**Choose a deployment.** Local Docker is suited to personal development and testing. Alibaba Cloud ECI can serve as the compute foundation for an enterprise personal-agent deployment, with one on-demand Host per account and optional NAS persistence. Keep Controller behind your organization’s authenticated access layer.
-
-## What runs where
-
-The **Controller** serves the Web UI and HTTP API, manages Hosts, and forwards
-HTTP/SSE. **Redis** stores accounts and Host state. The **Host** keeps the
-account's settings, runs the Go agent, calls model providers directly, and manages tools, v4 session
-journals, memory, schedules, attachments, and the workspace. Each account has
-its own Host, started when the account is opened.
-
-The Host includes Chromium, Python, Node.js and the general document environment.
-New accounts automatically install and enable **agent-browser** and **OfficeCLI**.
-Installation prepares the official CLI and its original
-Skills; activation only loads those capabilities. No API key is needed.
-OfficeCLI contributes 11 original Skills; agent-browser contributes its official
-discovery Skill. They remain in their plugin packages under
-`/root/harness/.dsh/plugins/profile/node_modules/`, rather than being copied into
-user Skill directories. Disabling withdraws the Skills and retains installed CLI
-software. The model discovers Skill names/descriptions and loads instructions on demand.
-
-Bigger work goes to [coding agents](docs/agents.md): Codex, Claude Code, Antigravity
-and OpenCode, on your own accounts. Kami installs and updates them. Add an account in
-**Settings → AI → Agents**.
-
-Kami can change its own program for you, on Docker: ask in a chat, allow the change, install it, and
-get the version before back if it does not work. [Changing Kami](docs/changing-kami.md)
-
-Kami creates pictures through a signed-in Codex CLI when you run its
-[image bridge](docs/providers.md#with-the-codex-cli).
-
-Kami can also join [Telegram, Slack and Discord chats](docs/channels.md) as your
-assistant, and [connect to your accounts](docs/connections.md) such as Google,
-Microsoft 365, Dropbox, GitHub, Linear, Trello and Notion. Set up both in
-**Settings → Accounts**.
-
-**Gemini API CLI** is a plugin under **Settings → Accounts → Connectors**. Install it,
-then choose **Accounts and authorization → Configure API Key** and enter a key from
-[Google AI Studio](https://aistudio.google.com/apikey). The Agent can use the
-official `gemini-api` commands for media generation, file analysis and research.
-The key stays in the CLI's default `/root/.config/gemini-api/config.yaml`, outside
-the workspace volume; configure it again after replacing the Host container.
-[Connection guide](docs/plugin-account-setup.md#gemini-api-cli)
-
-| Runtime | Where Host data lives | What **Stop Host** does |
-| --- | --- | --- |
-| Local Docker | Named volume for the account, mounted at `/root/harness` | Stops the container and keeps its files |
-| ECI with `container` | Instance filesystem | Releases the instance and its files |
-| ECI with `nas` | Account directory on NAS, mounted at `/root/harness` | Releases the instance and keeps NAS files |
-
-Closing the browser leaves the Host running. For ECI, use **Stop Host** when
-you no longer need the instance to stop its compute charges.
-
-## Mobile app
-
-The mobile app connects to the same Controller from iOS or Android. It provides chats, model switching, attachments, task status, and account settings. Enter your server address, account name and password to sign in. [Mobile development guide](mobile/README.md)
-
-## Alibaba Cloud ECI
-
-Run Controller and Redis with Docker Compose on a machine that can reach the
-ECI private network, such as an ECS instance in the same VPC. Each account's
-agent computer runs as its own ECI instance. Kami provides the preparation
-tools; you run them with your own cloud configuration and then start the services
-yourself. The local-Docker Quickstart installer does not prepare ECI or create
-cloud resources.
-
-### 1. Clone the repository and prepare local tools
-
-On the Controller machine, install Git, Docker with Compose v2, and Bash. Then run:
-
-```sh
-git clone https://github.com/danduma/kami.git
-cd kami
-docker pull ghcr.io/danduma/kami-controller:latest
-docker pull redis:8-alpine
-./scripts/start.sh --init-env
-```
-
-This explicitly initializes `.env` and `.env.eci` without overwriting existing
-files. ECI uses `.env.eci`. The Controller image contains the cache tool; no local
-Go installation or Host image download is needed. These commands do not start
-Controller, Redis or an account Host.
-
-### 2. Prepare cloud resources and fill in `.env.eci`
-
-| Resource | What to prepare |
+| Part | Job |
 | --- | --- |
-| RAM credentials | Create a RAM user with an AccessKey ID and Secret. Grant the ECI API permissions needed to list, create and release instances, inspect caches, and create caches if you build them here. [Create an AccessKey pair](https://www.alibabacloud.com/help/en/ram/user-guide/create-an-accesskey-pair) · [Grant RAM permissions](https://www.alibabacloud.com/help/en/ram/user-guide/grant-permissions-to-the-ram-user) |
-| Network | Choose the region, vSwitch and security group. Allow Controller to reach the ECI private IP on TCP 8080. For public registry, model and web access, configure outbound access such as NAT gateway SNAT on the ECI vSwitch. The launcher does not assign an EIP to each Host. [VPCs and vSwitches](https://www.alibabacloud.com/help/en/vpc/vpc-and-vswitch) · [Security group rules](https://www.alibabacloud.com/help/en/ecs/user-guide/security-group-rules) · [ECI internet access](https://www.alibabacloud.com/help/en/eci/user-guide/enable-internet-access) |
-| NAS (optional) | Prepare a reachable, writable NAS mount target. Each account's data uses `/kami/<userId>` on NAS, mounted at `/root/harness` in the Host. [Mount NAS on ECI](https://www.alibabacloud.com/help/en/eci/user-guide/mount-a-nas-volume) |
-| Image cache | Create it in step 3 from the public Host image, or reuse a Ready cache for exactly the same `HOST_IMAGE` in the selected region. [Manage ECI image caches](https://www.alibabacloud.com/help/en/eci/user-guide/manage-an-image-cache) |
+| **Controller** | Serves the web app and the API, and starts a Host for each account |
+| **Host** | One container per account, with the Go agent, its tools and all its data |
+| **Redis** | Keeps the accounts and the state of each Host |
 
-Edit `.env.eci`, which already selects `HARNESS_RUNTIME=eci`. Set
-`ECI_REGION`, `ECI_VSWITCH_ID`, `ECI_SECURITY_GROUP_ID`,
-`ALIBABA_CLOUD_ACCESS_KEY_ID` and `ALIBABA_CLOUD_ACCESS_KEY_SECRET`.
+[Architecture](docs/architecture.md) · [HTTP API](docs/api.md) · [Configuration](docs/configuration.md) · [Deployment](docs/deployment.md) · [All docs](docs/README.md)
 
-Keep `HARNESS_STORAGE=container` for instance storage. For persistence across
-instance replacement, choose `HARNESS_STORAGE=nas` and set `NAS_MOUNT_TARGET`
-to the mount target hostname. This mounts the account NAS directory before
-the Host starts.
+## Make it better
 
-### 3. Prepare the Host image cache
+- **Kami itself:** start with [Contributing](CONTRIBUTING.md). No issue needed first.
+- **A plugin:** [kami-plugins](https://github.com/danduma/kami-plugins)
+- **An app for everyone:** [kami-spaces](https://github.com/danduma/kami-spaces)
+- **A question or an idea:** [open an issue](https://github.com/danduma/kami/issues/new)
+- **A security problem:** [report it privately](SECURITY.md)
 
-Leave `HOST_IMAGE` at the public image address supplied by the template. If you
-already have a Ready cache for that exact image, set `ECI_IMAGE_CACHE_ID` and go
-to step 4. Otherwise, explicitly create the cache:
+## Thanks
 
-```sh
-./scripts/buildeci.sh --env-file .env.eci
-```
+Kami grew out of [go-bot](https://github.com/xyc999-ai/go-bot) and follows [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). [Hermes Agent](https://github.com/NousResearch/hermes-agent) inspired its memory. [agent-browser](https://github.com/vercel-labs/agent-browser), [OfficeCLI](https://github.com/iOfficeAI/OfficeCLI), [LibreOffice](https://www.libreoffice.org/) and [Gemini API CLI](https://github.com/google-gemini/gemini-api-cli) give it hands.
 
-The script runs the cache tool inside the already-pulled Controller image.
-Alibaba Cloud pulls the AMD64 variant of the public `HOST_IMAGE`; no local
-Host build, push, Go installation or registry login is needed. It waits for
-Ready and writes `ECI_IMAGE_CACHE_ID` back into `.env.eci`. Cache creation uses
-billable Alibaba Cloud resources. There are no registry credentials or separate
-push-address settings: the cache tool uses the public `HOST_IMAGE` directly.
-This command only prepares the cache; it does not start Controller, Redis or
-an account Host. A failed or timed-out run does not replace the saved cache ID.
-[API parameters, cache options and recovery](docs/deployment.md#cache-api-request)
-
-### 4. Start Controller and open an account
-
-On the Controller machine, use the completed private profile:
-
-```sh
-./scripts/start.sh --env-file .env.eci
-```
-
-The launcher validates the deployment profile and starts Controller and Redis
-with Compose. Open the Controller URL in your browser and create or open an
-account. Only then does Controller create that account's ECI Host, passing
-`HOST_IMAGE` and `ECI_IMAGE_CACHE_ID` directly to Alibaba Cloud. Preparing a cache
-alone does not create a user Host. When changing the Host image, create a new
-cache and update its ID before replacing the account's instance.
-
-## Configuration and verification
-
-Controller reads the mounted `.env` and `configs/default.yaml` and validates
-them at startup, including when started directly with Compose. Edit `.env` to
-change deployment settings. The source-only `start.sh` forwards
-explicit shell overrides to Controller; it never pulls or builds images. Process
-environment overrides apply in memory only and never modify `.env`. An explicitly
-empty override clears the effective value for that process. Compose mounts only
-the selected env file and runtime YAML, both read-only.
-Model and web-search settings are saved per account through the UI.
-Gemini media capabilities use the API key configured in the plugin detail.
-
-For an offline configuration check or a read-only runtime check, use:
-
-```sh
-docker compose run --rm --no-deps controller check --env-file /config/deployment.env --config /runtime.yaml
-docker compose run --rm --no-deps controller doctor --env-file /config/deployment.env --config /runtime.yaml
-```
-
-For ECI, prefix these commands with `KAMI_ENV_FILE=.env.eci` to select the
-profile. These commands use tools
-in the existing Controller image and need no local Go or running Redis.
-`check` validates configuration, including
-required fields. `doctor` also checks the selected runtime, such as the local
-Host image or the Ready ECI cache. Opening an account exercises actual Host
-creation, storage and Controller-to-Host connectivity.
-[Configuration fields](docs/configuration.md) · [Troubleshooting](docs/troubleshooting.md)
-
-## Dependencies
-
-| Task | Install on the machine running it |
-| --- | --- |
-| Quickstart | Docker Engine or Docker Desktop, Docker Compose v2, curl and Bash. |
-| Start services from a source checkout with `scripts/start.sh` | Docker, Docker Compose v2 and Bash. Prepare the deployment profile and required local images first; this script neither pulls nor builds images. |
-| Prepare an ECI image cache with `scripts/buildeci.sh` | Docker, Docker Compose v2 and Bash, the local Controller image, and an ECI profile with cloud credentials and network settings. |
-| Develop outside Docker | Go 1.26 or newer for the backend, a Redis instance for a native Controller, and Node.js 22.12+ with npm for frontend development. |
-| Develop the Cordis plugin runtime | Node.js 24.9+ and pnpm 11.25.0, as declared in `extensions/cordis/package.json`. |
-
-The [ECI workflow](#alibaba-cloud-eci) also uses Git to obtain the source checkout
-and requires the cloud resources described there. `buildeci.sh` starts a temporary
-container from the Controller image and runs its bundled `buildeci` program.
-It calls Alibaba Cloud to pull the Host image and create the cache, then writes
-the Ready cache ID back to the selected env file. This requires neither a running
-Controller service nor a local Host build or Go installation, and does not start
-an account Host.
-
-Compose runs Redis and the published Controller with its embedded frontend. Python,
-Node.js, Chromium and the general document environment are included in the Host
-image. New accounts automatically install and enable agent-browser and OfficeCLI,
-including their official CLI dependencies and Skills; first-time installation
-requires network access. Manage them later under **Settings → Accounts → Connectors**.
-
-## Plugins
-
-Plugins live in the separate [kami-plugins repository](https://github.com/danduma/kami-plugins).
-It contains plugin packages, display resources, upstream Skills and a complete
-market catalog in each batch Release. Hosts read the latest catalog and cache
-bundled display resources in disposable container storage. Plugin releases are independent of Controller and Host images.
-Browse integrations such as agent-browser, OfficeCLI, Google Workspace, X and
-Gemini API CLI, then install them from **Settings → Accounts → Connectors** in Kami.
-
-To add an integration or improve an existing plugin, submit your pull request to
-the plugin repository. The [plugin contribution guide](CONTRIBUTING.md#contributing-plugins)
-explains where to put code, the package rules and the checks to run.
-
-## Develop and extend
-
-Build workflows around the tools the Host already provides, or add a connector
-when the agent needs to query or act on a service. For example, a travel agent
-could look up train or flight tickets, compare hotel rates and cancellation
-terms, and draft an itinerary. To take bookings, add a provider API integration
-and expose a separate confirmation step showing the chosen dates, total cost,
-and cancellation terms before placing the order. Deployers supply the provider
-credentials and bind access to the authenticated account.
-
-- **Add tools and selected third-party services** in a custom Host build. Implement the Go tool contract and include the tool in the Host's tool set. Keep external SDK and HTTP calls in `thirdparty/`, and use `providers/` for adapters to the runtime, model, search, or image provider contracts. [Tool interface](harness/agent/native_contract.go) · [Host tool assembly](harness/assembly/native_runtime.go) · [Provider guide](docs/providers.md)
-- **Add plugins** in [kami-plugins](https://github.com/danduma/kami-plugins), using native Cordis and asynchronous `ctx.host` APIs for tools, Skills, prompts, credentials, authorization and MCP. The Harness core stays in Go. [Plugin SDK](extensions/sdk/README.md) · [Examples](examples/plugins/README.md) · [Plugin contributions](CONTRIBUTING.md#contributing-plugins)
-- **Build the product interface** on HTTP and SSE. Connect your own chat frontend or messaging channel and handle account authentication, connection permissions, and user approval for actions such as booking or payment. [API guide](docs/api.md)
-
-[Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [AGPL-3.0 License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
-
-## Support and contribute
-
-If Kami is useful to you, please give the project a [Star on GitHub](https://github.com/danduma/kami).
-It helps others discover the project.
-
-Ideas, experiments and pull requests are welcome: new features, bug fixes,
-plugins, documentation, translations and examples all help. You can contribute
-directly without opening an issue first. See [Contributing](CONTRIBUTING.md), or
-explore the [plugin repository](https://github.com/danduma/kami-plugins).
-
-## Community and contact
-
-Questions, ideas, and feedback are welcome. [Open an issue](https://github.com/danduma/kami/issues/new).
-
-## Upstream and acknowledgments
-
-- [Gemini API CLI](https://github.com/google-gemini/gemini-api-cli) provides the
-  official shell interface for Gemini models and managed agents.
-
-- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) is the upstream project that this Go implementation is based on. [Compatibility notes](docs/compatibility.md)
-- Kami was originally based on [go-bot](https://github.com/xyc999-ai/go-bot) and is now developed independently.
-- [Hermes Agent](https://github.com/NousResearch/hermes-agent) informed the design of local long-term memory and cross-session history search. [Memory design](docs/hermes-agent-memory-design.zh-CN.md)
-- [OfficeCLI](https://github.com/iOfficeAI/OfficeCLI) supplies the Word, PowerPoint, and Excel tools. The Host also includes [LibreOffice](https://www.libreoffice.org/).
-- [agent-browser](https://github.com/vercel-labs/agent-browser) provides the CLI and skill the Host uses to automate [Chromium](https://www.chromium.org/).
-
-See [third-party notices](THIRD_PARTY_NOTICES.md) for bundled components and
-their license terms.
+[AGPL-3.0](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
