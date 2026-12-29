@@ -133,6 +133,8 @@ type ChatProps = {
   onConnections: () => void
   /** Shows where to connect a mailbox. */
   onMail: () => void
+  /** The account is for a firm, so the first suggestion is to set that up. */
+  business?: boolean
   /** Drafts a request for an app where apps are made. */
   onApp: (prompt: string) => void
   isMain: boolean
@@ -152,7 +154,7 @@ export function Connecting() {
   return <main className="workspace"><div className="chat-empty">{shown && <div><HarnessAvatar className="welcome-avatar" size={128} state="idle" /><p className="chat-status" role="status" style={{ textAlign: 'center' }}>{t('Reconnecting…')}</p></div>}</div></main>
 }
 
-export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, filesOverlay, settingsVersion, onSettings, onConnections, onMail, onApp, isMain, onKami, waitingList, onReview, quick, dayStart, onNewcomer, onAccepted, onUnavailable, onTitleRefresh, headerActions, onOpenApp, onGoals, onTasks, onNote, outgoing, outgoingTaken, reveal, revealTaken, onClosePanel, onShow }: ChatProps) {
+export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, filesOverlay, settingsVersion, onSettings, onConnections, onMail, onApp, business = false, isMain, onKami, waitingList, onReview, quick, dayStart, onNewcomer, onAccepted, onUnavailable, onTitleRefresh, headerActions, onOpenApp, onGoals, onTasks, onNote, outgoing, outgoingTaken, reveal, revealTaken, onClosePanel, onShow }: ChatProps) {
   const { t, language } = useLocale(), wide = useWide()
   const openApp = useStable(onOpenApp)
   const pinned = usePinnedApps(id ?? '', isMain)
@@ -613,7 +615,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
               <MotionContext.Provider value={motion}>
               {!quick && <Arrivals items={renderBrowsers(null)} />}
               <WidgetContext.Provider value={widgetHost}><CardContext.Provider value={cardHost}><PostContext.Provider value={posts}>{shown.map(message => <Fragment key={message.id}><MessageBubble inlineAnchors={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? inlineAnchors : anchors} renderInline={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? renderInline : renderBrowsers} folds={agentCards.inside(message.id) ? agentCards.folds : undefined} message={message} running={activeTurn !== null && message.turn === activeTurn} place={places.get(message.id)} mark={transcript.marks?.[places.get(message.id) ?? '']} offer={offers.get(message.id)} busy={offers.has(message.id) && submitting} calls={messageCalls} onOpenApp={openApp} tools={messageResults(message, transcript.toolResults)} userId={userId} sessionId={id} />{message.role !== 'assistant' && <Arrivals items={renderBrowsers(browserAnchor(message)!)} />}{agentCards.after(message.id)}{message.id === dayAfter && /* What opens in it opens downwards. */ <div onClickCapture={() => { following.current = false }}>{dayStart?.(t(greeting()))}</div>}</Fragment>)}
-              {starters && <FirstActions onMail={onMail} onApp={onApp} onDraft={(prompt, others) => { composerText.current?.suggest(prompt, others); composer.current?.focus() }} />}
+              {starters && <FirstActions business={business} onMail={onMail} onApp={onApp} onDraft={(prompt, others) => { composerText.current?.suggest(prompt, others); composer.current?.focus() }} />}
               {id && (!quick || talks) && <WaitingApprovalCards chat={id} userId={userId} cache={cache} drafts={held} onChange={approvalsChanged} />}
               {(!quick || talks) && <><Arrivals items={agentCards.last} />
               <Arrivals items={[...transcript.waitingDrafts?.map(item => ({ key: item.id, node: <DraftCard key={item.hash} draft={item} userId={userId} /> })) ?? [],

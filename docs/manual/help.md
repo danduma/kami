@@ -7,7 +7,7 @@ Try asking Kami first. It can look at its own state and logs.
 
 ## Kami does not answer
 
-- **"Set up a model to start chatting":** add one under [Settings → AI → Models](first-steps.md#give-it-a-model).
+- **"Set up a model to start chatting":** add one under [Settings → AI → Models](first-steps.md#give-it-an-ai).
 - **An error from the provider:** check whether your plan is used up or your key has no credit, and try another model in the chat's options.
 - **"Host unavailable":** check that Docker is running, then reload the page. If that does not help, run `docker compose up -d` in the `kami` folder.
 

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const { chromium } = require('playwright')
+const { aiFixture } = require('./ai-fixture.cjs')
 const { startFixture } = require('./controller-fixture.cjs')
 const { choose, signIn, openSettings } = require('./sign-in.cjs')
 const languages = require('../../frontend/src/i18n/languages.json')
@@ -30,7 +31,7 @@ async function run() {
     }
     Object.assign(connections[0].values, input.values); return [200, connections[0]]
   }
-  const fixture = await startFixture({ webRoot: path.join(root, 'frontend/dist'), newcomer: true, connectors })
+  const fixture = await startFixture({ webRoot: path.join(root, 'frontend/dist'), newcomer: true, connectors, ai: aiFixture() })
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
   const errors = []
   let page
@@ -56,36 +57,22 @@ async function run() {
     await page.waitForFunction(id => document.documentElement.lang === id, id); await page.goto(fixture.origin); await page.locator('.first-actions').waitFor()
   }
   const drafted = async text => { await page.waitForFunction(text => document.querySelector('.composer textarea')?.value === text, text); assert.ok(await box().evaluate(node => node === document.activeElement)) }
-  const names = ['hello', 'design', 'manner', 'topics', 'goals', 'memory', 'apps', 'team', 'start']
-  const titles = ['Hi, I’m Kami!', 'How should I look?', 'How should I talk to you?', 'I keep things in topics', 'I keep your goals moving', 'I remember what you like', 'I build apps for you', 'I bring a whole team', 'What shall we do first?']
+  const names = ['kind', 'ai', 'yours', 'start']
+  const pick = name => intro().getByRole('button', { name, exact: true }), heading = name => intro().getByRole('heading', { name, exact: true }).waitFor()
+  // Someone who comes back keeps their kind of account, so only the AI needs an answer.
+  const toStart = async () => { await next(); await heading('Which AI should I use?'); await pick('I don’t have one yet').click(); await heading('Now make me yours'); await next(); await heading('What shall we do first?') }
   try {
     await open(); await intro().waitFor()
-    const seen = new Set()
     // The chat behind it offers what to do first, so the first meeting does not ask.
-    for (const [index, title] of titles.slice(0, -1).entries()) {
-      await intro().getByRole('heading', { name: title, exact: true }).waitFor()
-      assert.equal(await intro().getByRole('progressbar').getAttribute('aria-valuenow'), String(index + 1))
-      if (index === 4) { await page.waitForTimeout(120); await shot('morph') }
-      await page.waitForTimeout(1500); await shot(names[index]); await fits(names[index])
-      seen.add((await intro().locator('.intro-kami .bit-icon').getAttribute('data-look')).split('.')[0])
-      if (names[index] === 'design') {
-        await intro().getByRole('button', { name: 'Teal', exact: true }).click(); await intro().getByRole('button', { name: 'Shield', exact: true }).click()
-        assert.match(await page.evaluate(() => localStorage.getItem('kami.chief')), /bit:shield\.dot\.sort\.teal/)
-      }
-      if (names[index] === 'hello') {
-        const field = intro().getByRole('textbox', { name: 'Name', exact: true })
-        assert.ok(await field.evaluate(node => node === document.activeElement), 'you can type a name at once')
-        await field.fill(' Luna '); await intro().getByRole('heading', { name: 'Hi, I’m Luna!', exact: true }).waitFor(); await shot('named')
-      }
-      if (names[index] === 'manner') {
-        await intro().getByRole('button', { name: 'Balanced', exact: true, pressed: true }).waitFor()
-        await intro().getByRole('button', { name: 'Direct', exact: true }).click(); await intro().getByText('Tuesday: two meetings clash. I’d move the second.', { exact: true }).waitFor()
-        await page.waitForTimeout(600); await shot('manner-direct')
-      }
-      if (names[index] !== 'team') ['hello', 'topics', 'memory'].includes(names[index]) ? await page.keyboard.press('Enter') : await next()
-      if (index === 1) { await intro().getByRole('button', { name: 'Back', exact: true }).click(); await intro().getByRole('heading', { name: titles[1], exact: true }).waitFor(); await next() }
-    }
-    assert.ok(seen.size >= 6, 'Kami took ' + seen.size + ' shapes')
+    await heading('Hi, I’m Kami!'); assert.equal(await intro().getByRole('progressbar').getAttribute('aria-valuemax'), '3')
+    await intro().getByRole('button', { name: /^My own life/ }).click(); await page.waitForTimeout(600); await shot('kind'); await fits('kind'); await next()
+    await heading('Which AI should I use?'); await page.waitForTimeout(600); await shot('ai'); await fits('ai')
+    await pick('Back').click(); await heading('Hi, I’m Kami!'); await next(); await pick('I don’t have one yet').click()
+    await heading('Now make me yours'); assert.equal(await intro().getByRole('progressbar').getAttribute('aria-valuenow'), '3')
+    await intro().getByRole('textbox', { name: 'Name', exact: true }).fill(' Luna '); await pick('Teal').click(); await pick('More shapes').click(); await pick('Shield').click()
+    assert.match(await page.evaluate(() => localStorage.getItem('kami.chief')), /bit:shield\.dot\.sort\.teal/)
+    await intro().getByRole('button', { name: 'Balanced', exact: true, pressed: true }).waitFor()
+    await pick('Direct').click(); await intro().getByText('Tuesday: two meetings clash. I’d move the second.', { exact: true }).waitFor(); await page.waitForTimeout(600); await shot('yours'); await fits('yours')
     await intro().getByRole('button', { name: 'Let’s go', exact: true }).click(); await intro().waitFor({ state: 'detached' })
     await page.waitForFunction(() => !localStorage.getItem('kami.chief').includes('unsent'))
     const { name, look, personality, introduced } = fixture.assistant
@@ -153,14 +140,14 @@ async function run() {
     await page.reload(); await actions().waitFor(); await page.waitForTimeout(1500); assert.equal(await intro().count(), 0, 'it greets once')
     // Met again, Kami asks what to do, and the choice becomes a draft: for an app in Development, otherwise in the main chat.
     await page.goto(fixture.origin + '/settings/companion'); await page.getByRole('button', { name: 'Meet Luna again', exact: true }).click(); await intro().waitFor()
-    for (let index = 1; index < titles.length; index++) await next()
-    await intro().getByRole('heading', { name: titles.at(-1), exact: true }).waitFor(); await page.waitForTimeout(1000); await shot('start')
+    await toStart()
+    await intro().getByRole('heading', { name: 'What shall we do first?', exact: true }).waitFor(); await page.waitForTimeout(1000); await shot('start')
     assert.ok(await intro().getByRole('button', { name: 'Let’s go', exact: true }).isDisabled())
     await intro().getByRole('button', { name: 'Build me an app', exact: true }).click(); await page.waitForTimeout(700); await shot('chosen')
     await intro().getByRole('button', { name: 'Let’s go', exact: true }).click(); await intro().waitFor({ state: 'detached' })
     await drafted(build); assert.equal(at(), '/chat/' + development().sessionId); await page.waitForTimeout(300); await shot('draft'); await box().fill('')
     await page.goto(fixture.origin + '/settings/companion'); await page.getByRole('button', { name: 'Meet Luna again', exact: true }).click(); await intro().waitFor()
-    for (let index = 1; index < titles.length; index++) await next()
+    await toStart()
     await intro().getByRole('button', { name: 'Set a goal', exact: true }).click(); await intro().getByRole('button', { name: 'Let’s go', exact: true }).click(); await drafted(goal); assert.equal(at(), '/chat/' + fixture.id); await box().fill('')
     await page.goto(fixture.origin + '/settings/companion'); await page.getByRole('button', { name: 'Meet Luna again', exact: true }).click(); await intro().waitFor()
     await page.keyboard.press('Escape'); await intro().waitFor({ state: 'detached' })
@@ -174,7 +161,8 @@ async function run() {
     Object.assign(fixture.assistant, { name: '', look: '', personality: 'Talk like a pirate.', introduced: false })
     await open({ viewport: { width: 375, height: 667 }, colorScheme: 'dark', reducedMotion: 'reduce' }); await intro().waitFor()
     await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
-    for (const name of names.slice(0, -1)) { await page.waitForTimeout(150); await shot('narrow-' + name); await fits('narrow ' + name); if (name !== 'team') await next() }
+    for (const name of names.slice(0, -1)) { await page.waitForTimeout(150); await shot('narrow-' + name); await fits('narrow ' + name)
+      if (name === 'kind') { await intro().getByRole('button', { name: /^My own life/ }).click(); await next() } else if (name === 'ai') await pick('I don’t have one yet').click() }
     await intro().getByRole('button', { name: 'Skip', exact: true }).click(); await intro().waitFor({ state: 'detached' })
     await page.waitForFunction(() => !localStorage.getItem('kami.chief').includes('unsent')); assert.deepEqual([fixture.assistant.name, fixture.assistant.look, fixture.assistant.personality, fixture.assistant.introduced], ['', '', 'Talk like a pirate.', true])
     await act('Connect email').waitFor(); await page.waitForTimeout(300); await shot('narrow-first-chat')
@@ -199,7 +187,10 @@ async function run() {
       for (const name of names) {
         await view.waitForTimeout(60); await view.screenshot({ path: path.join(out, 'narrow-' + name + '-' + id + '.png') })
         const over = await dialog.evaluate(node => [node, ...node.querySelectorAll('.intro-scene')].some(box => box.scrollWidth > box.clientWidth) || node.querySelector('footer').getBoundingClientRect().bottom - innerHeight > 1); assert.ok(!over, id + ': ' + name + ' fits a phone')
-        if (name !== 'start') await dialog.locator('.intro-next').click()
+        if (name === 'kind') await dialog.locator('.intro-choice').first().click()
+        if (name === 'ai') await dialog.locator('.intro-ais > .intro-link').last().click()
+        else if (name !== 'start') await dialog.locator('.intro-next').click()
+        if (name !== 'start') await view.locator('dialog.intro.is-' + names[names.indexOf(name) + 1]).waitFor()
       }
       await context.close()
     }

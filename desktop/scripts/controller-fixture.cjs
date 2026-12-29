@@ -4,7 +4,7 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 
-async function startFixture({ newcomer = false, webRoot, videos = false, appBackend, appCard, csp, connectors, board } = {}) {
+async function startFixture({ newcomer = false, webRoot, videos = false, appBackend, appCard, csp, connectors, board, ai } = {}) {
   const id = '10000000-0000-4000-8000-000000000001'
   const events = [
     { seq: 1, type: 'user/message', data: { id: 'user-1', blocks: [{ id: 'u1', type: 'text', text: '帮我整理桌面客户端的实现计划。' }] } },
@@ -45,6 +45,8 @@ async function startFixture({ newcomer = false, webRoot, videos = false, appBack
   const emit = (type, data, sessionId = id) => { for (const stream of streams) stream.write('event: host\ndata: ' + JSON.stringify({ sessionId, type, data }) + '\n\n') }
   const durable = (type, data) => { const event = { seq: ++sequence, type, data }; events.push(event); emit('session', event) }
   const assistant = { name: '', look: '', introduced: false, personality: '', checkIns: 'normal', feedBrief: '' }
+  const account = { kind: 'personal' }
+  if (ai) ai.tell = emitHost
   const server = http.createServer(async (req, res) => {
     if (csp) res.setHeader('Content-Security-Policy', csp)
     const url = new URL(req.url, 'http://localhost')
@@ -95,6 +97,12 @@ async function startFixture({ newcomer = false, webRoot, videos = false, appBack
     if (url.pathname === '/v1/host' && req.method === 'GET') return send({ status: 'stopped' })
     if (url.pathname === '/v1/host/start') return send({ mainSessionId: id })
     if (url.pathname === '/v1/host/stop') return send({})
+    if (url.pathname === '/v1/settings/account') { if (req.method === 'PUT') { if (account.fail) return send({ error: 'unavailable' }, 503); account.kind = JSON.parse(body).kind } return send({ kind: account.kind }) }
+    if (ai) {
+      const [status, value] = ai.answer(req.method, url.pathname, body.length ? JSON.parse(body) : undefined) ?? []
+      if (status === 204) { res.writeHead(204); res.end(); return }
+      if (status) return send(value, status)
+    }
     if (url.pathname === '/v1/settings/models') return send(model)
     if (/\/title$/.test(url.pathname)) {
       const title = JSON.parse(body).title.trim()
@@ -190,6 +198,6 @@ async function startFixture({ newcomer = false, webRoot, videos = false, appBack
     send({ error: 'Unknown fixture endpoint: ' + url.pathname }, 404)
   })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  return { assistant, origin: 'http://127.0.0.1:' + server.address().port, id, ordinaryId, sessions, schedules, topics, emitHost, records, uploads, answers, set beforeMessage(hook) { beforeMessage = hook }, set topicsFail(value) { topicsFail = value }, emit, durable, failNextAppRecords() { appRecordFailures = 1 }, failNextAppView() { appViewFailures++ }, get failedAppViewCount() { return failedAppViewCount }, get activeStreamCount() { return streams.size }, get streamCount() { return streamCount }, disconnect() { for (const stream of streams) stream.end() }, async close() { for (const stream of streams) stream.end(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve)) } }
+  return { assistant, account, origin: 'http://127.0.0.1:' + server.address().port, id, ordinaryId, sessions, schedules, topics, emitHost, records, uploads, answers, set beforeMessage(hook) { beforeMessage = hook }, set topicsFail(value) { topicsFail = value }, emit, durable, failNextAppRecords() { appRecordFailures = 1 }, failNextAppView() { appViewFailures++ }, get failedAppViewCount() { return failedAppViewCount }, get activeStreamCount() { return streams.size }, get streamCount() { return streamCount }, disconnect() { for (const stream of streams) stream.end() }, async close() { for (const stream of streams) stream.end(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve)) } }
 }
 module.exports = { startFixture }

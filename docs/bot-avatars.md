@@ -82,9 +82,10 @@ memory plan); today it happens in every chat. Reduced-motion settings show resti
 ## Introduction
 
 `frontend/src/onboarding/steps.ts` holds the screens newcomers see, for Web
-(`Introduction.tsx`) and mobile (`mobile/src/Introduction.tsx`). They first name Kami,
-pick its color and shape, and choose how it talks. Then Kami shows what it can do: it keeps
-its colour and takes the shape of each job. Skipping keeps the defaults. It opens once per
+(`Introduction.tsx`) and mobile (`mobile/src/Introduction.tsx`). They say whether
+the account is for their own life or their business, choose the AI Kami thinks with
+(`ai.ts` and `useAI.ts`, also shared), then name Kami, pick its look and choose how it talks.
+Skipping keeps the defaults. It opens once per
 account (`introduced`), when the main chat has nothing but its greeting, and again
 from Name and look.
 
@@ -98,5 +99,5 @@ first actions and from Apps; other requests are drafted in the main chat.
 
 `frontend/tests/bots.test.ts` covers looks, states and morphing, `chiefStore.test.ts` the name
 and look across devices.
-`node desktop/scripts/bots-smoke.cjs` and `introduction-smoke.cjs` check the built
+`node desktop/scripts/bots-smoke.cjs`, `introduction-smoke.cjs` and `setup-ai-smoke.cjs` check the built
 Web client in Chrome.

@@ -1,35 +1,25 @@
-// What a newcomer sees first, shared by the web and mobile apps: they name Kami,
-// design it and choose how it talks. Then it shows what it can do, one idea per
-// screen, and turns into the shape of each job.
-import type { BodyId, BotState, Look } from '../bots/bits.ts'
+// What a newcomer sees first, shared by the web and mobile apps: they say what Kami is for,
+// choose the AI it thinks with, and give it a name, a look and a way to talk.
+import type { BodyId, BotState } from '../bots/bits.ts'
 
-export type StepCard = { title: string; detail?: string; from?: 'them' | 'kami' }
-export type Step = {
-  id: 'hello' | 'topics' | 'goals' | 'memory' | 'apps' | 'team' | 'design' | 'manner' | 'start'
-  title: string; text: string; state: BotState
-  /** The shape and activity Kami takes on. Its colour stays the user's. */
-  as?: Pick<Look, 'body' | 'bit' | 'verb'>
-  cards?: StepCard[]
-}
-export const steps: Step[] = [
-  { id: 'hello', title: 'Hi, I’m {name}!', text: 'I’m your chief of staff. What would you like to call me?', state: 'waiting' },
-  { id: 'design', title: 'How should I look?', text: 'Pick a color and a shape. You can change them anytime.', state: 'idle' },
-  { id: 'manner', title: 'How should I talk to you?', text: 'Pick the one you like. You can change it anytime.', state: 'waiting' },
-  { id: 'topics', title: 'I keep things in topics', text: 'Each topic has its own chats, goals and tasks. A few are ready, and you can add more.', state: 'working', as: { body: 'capsule', bit: 'dot', verb: 'sort' },
-    // The Host names its first topics in English in every language, so these names are not translated.
-    cards: [{ title: '#Development', detail: 'Apps we build together' }, { title: '#Work', detail: 'Projects and weekly tasks' }] },
-  { id: 'goals', title: 'I keep your goals moving', text: 'Give me a goal and I track its progress. Work that repeats runs on time under Tasks.', state: 'working', as: { body: 'star', bit: 'dot', verb: 'climb' },
-    cards: [{ title: 'Learn Spanish', detail: 'Progress: lesson 12 of 40' }, { title: 'Monday briefing', detail: 'Every Monday at 09:00' }] },
-  { id: 'memory', title: 'I remember what you like', text: 'Tell me once. You can read, edit or delete my notes in Memory.', state: 'working', as: { body: 'bubble', bit: 'dot', verb: 'scribble' },
-    cards: [{ title: 'Short answers, please. And no meetings before 10.', from: 'them' }, { title: 'Noted! I’ll keep both in mind.', from: 'kami' }] },
-  { id: 'apps', title: 'I build apps for you', text: 'Ask for one in #Development. Then tell me what to change, or undo it.', state: 'working', as: { body: 'hex', bit: 'dot', verb: 'stack' },
-    cards: [{ title: 'Habit tracker', detail: 'Pinned to our chat' }, { title: 'Spending dashboard', detail: 'Updates every morning' }] },
-  { id: 'team', title: 'I bring a whole team', text: 'Bigger jobs go to specialists, like a coder or a researcher. Follow their work right in our chat.', state: 'working' },
+export type Step = { id: 'kind' | 'ai' | 'yours' | 'start'; title: string; text: string; state: BotState }
+export const steps: readonly Step[] = [
+  { id: 'kind', title: 'Hi, I’m {name}!', text: 'What shall I help you with?', state: 'waiting' },
+  { id: 'ai', title: 'Which AI should I use?', text: 'If you already pay for one, I can use it.', state: 'thinking' },
+  { id: 'yours', title: 'Now make me yours', text: '', state: 'idle' },
   { id: 'start', title: 'What shall we do first?', text: 'Pick one and I’ll get the conversation going.', state: 'waiting' },
 ]
-/** Specialists on stage in the team step. */
-export const crew = ['analyst', 'coder', 'inbox', 'writer', 'researcher'] as const
-export const starterShapes: BodyId[] = ['square', 'capsule', 'house', 'hex', 'dome', 'bubble', 'star', 'shield', 'clover', 'flower', 'cloud', 'heart']
+export const kinds = [
+  { id: 'personal', title: 'My own life', text: 'Mail, days, trips, home and ideas' },
+  { id: 'business', title: 'My business', text: 'Customers, invoices, money and the team' },
+] as const
+/** What Kami says on the screen of the AI once it has one, or while a program is still being installed. */
+export function aiWords({ names, waiting }: { names: readonly string[]; waiting: boolean }, t: (text: string, values?: Record<string, string>) => string) {
+  if (names.length) return { title: t('I can think with {name}!', { name: names[0] }), text: t('Add another, and I use it when one is used up.') }
+  return waiting ? { title: t('Which AI should I use?'), text: t('You can go on while it gets ready.') } : undefined
+}
+export const starterShapes: BodyId[] = ['square', 'capsule', 'house', 'hex', 'bubble', 'shield', 'star', 'dome', 'clover', 'flower', 'cloud', 'heart']
+export const firstShapes = 6
 /** Ways to talk. `text` becomes the personality in the user's language, where they can edit it
  *  in Settings; none leaves Kami as it is. The samples all say the same thing. */
 export const manners = [
@@ -45,20 +35,18 @@ export const mannerText = (manner: Manner, t: (key: string) => string) => manner
 export const mannerOf = (personality: string, t: (key: string) => string) => manners.find(manner => mannerText(manner, t) === personality.trim())
 /** The prompt becomes a draft, so the user sends it. */
 export const goals = [
+  { id: 'business', label: 'Set up my business', prompt: 'Set up my business. Ask me for its name or website, look it up, and show me how you would run it.', body: 'house' },
   { id: 'app', label: 'Build me an app', prompt: 'Help me build a small app for myself. Ask me what it should do.', body: 'hex' },
   { id: 'goal', label: 'Set a goal', prompt: 'Help me set a goal and track it. Ask me what I want to achieve and by when.', body: 'star' },
   { id: 'topic', label: 'Make a topic', prompt: 'Help me set up a topic. Ask me what it is about and what comes next.', body: 'capsule' },
   { id: 'about', label: 'Learn my preferences', prompt: 'Learn my preferences. Ask me a few questions and remember the answers.', body: 'bubble' },
   { id: 'chat', label: 'Just look around', prompt: '', body: 'square' },
 ] as const satisfies readonly { id: string; label: string; prompt: string; body: BodyId }[]
-const [app, goal, , about] = goals
+export const appPrompt = goals.find(goal => goal.id === 'app')!.prompt
+export const goalsFor = (business: boolean) => goals.filter(goal => goal.id !== (business ? 'goal' : 'business'))
 /** A request for an app is drafted in the Development topic, any other in the main chat. */
-export const asksForApp = (id?: string) => id === app.id
+export const asksForApp = (id?: string) => id === 'app'
 /** Offered under the greeting of a chat that has not begun, as drafts too. */
-export const starters = [
-  { id: app.id, label: app.label, prompt: app.prompt },
-  { id: goal.id, label: goal.label, prompt: goal.prompt },
-  { id: about.id, label: about.label, prompt: about.prompt },
-] as const
+export const startersFor = (business: boolean) => goalsFor(business).filter((goal): goal is Extract<typeof goals[number], { id: 'business' | 'app' | 'goal' | 'about' }> => goal.id !== 'topic' && goal.id !== 'chat')
 /** Kami's own purple, the same in light and dark. */
 export const PAINT = { main: '#7a3cc4', edge: '#59259a', on: '#ffffff', shine: '#ffffff40' }

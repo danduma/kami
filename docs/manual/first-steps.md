@@ -1,30 +1,47 @@
 ---
 title: First steps
-description: Create an account, meet Kami, give it a model and connect your first account.
+description: Create an account, meet Kami, give it an AI and make it yours.
 ---
 
 ## Create your account
 
-Open Kami in the browser and choose **Create account**. Enter a name and a password of at least 8 characters, and say whether the account is **Personal** or **Business**. You can change that later. [What the difference is](business.md)
+Open Kami in the browser and choose **Create account**. Enter a name and a password of at least 8 characters.
 
 The account is on your own computer. There is no sign-up anywhere else.
 
 ## Meet Kami
 
-Kami introduces itself and asks for three things: what to call it, how it should look and how it should talk to you.
+Kami first asks what it shall help you with: **My own life** or **My business**. For both, make two accounts and keep them open side by side. You can change the choice later under **Settings → General**. [What the difference is](business.md)
 
-![Kami asks how it should look, with colors and shapes to choose from](images/welcome-look.png)
+## Give it an AI
 
-You can change all three later under **Settings → Assistant**. [Make it yours](make-it-yours.md)
+Kami needs an AI to think with, and uses one you already pay for. You sign in on the page of its maker, so Kami never sees your password.
 
-## Give it a model
+![Kami asks which AI it should use](images/welcome-ai.png)
 
-Kami needs an AI model to think with. Open **Settings → AI → Models** and choose one of these:
+| Choose | If you have |
+| --- | --- |
+| **ChatGPT** | A Plus or Pro plan. This is the quickest. |
+| **Claude** | A Pro or Max plan. Kami uses it through Claude Code. |
+| **Google** | An AI Pro or Ultra plan. Kami uses it through Antigravity. Google does not say clearly whether other apps may use this plan, so the risk is yours. |
+| **Something else** | GitHub Copilot, SuperGrok, an OpenCode account, an API key, or a model on your computer |
 
-- **Use your ChatGPT plan** signs in with the plan you already pay for.
-- **Add endpoint** uses an API key. Choose **OpenAI Responses** or **Anthropic Messages**, whichever your provider offers, and enter its address, your key and the names of the models. The first model is the one new chats use.
+Except for ChatGPT, Kami first installs the program of the maker. That takes a few minutes the first time. You can go on meanwhile, and the bell tells you when the sign-in is ready.
 
-A model on your own computer works too, if its program offers one of these two formats.
+- **API key:** choose the provider and enter the key. With OpenAI and Anthropic you also choose the model. Each use costs money there.
+- **A model on your computer:** Kami finds the models of Ollama and LM Studio on the computer where it runs, while they are open. Small models are too weak for much of what Kami does.
+
+Add more than one if you can. When one is used up, Kami goes on with another. No AI yet? Choose **I don't have one yet** and add it later under **Settings → AI**.
+
+## Make it yours
+
+Last, choose what to call Kami, how it looks and how it talks to you. You can change all three later under **Settings → Assistant**. [Make it yours](make-it-yours.md)
+
+![Kami's name, colors, shapes and ways to talk](images/welcome-look.png)
+
+## Change the AI later
+
+Everything you added is under **Settings → AI**: ChatGPT and API keys under **Models**, the others under **Agents**. A provider that is not in the list works too: press **Add endpoint**, choose **OpenAI Responses** or **Anthropic Messages**, and enter its address, your key and the names of the models.
 
 ![The Models page in Settings](images/models.png)
 
@@ -32,7 +49,7 @@ You can pick another model for a single chat with the button under its message b
 
 ## Give it hands
 
-For bigger work, Kami gives tasks to coding agents such as Claude Code or Codex. Add at least one under **Settings → AI → Agents**. If you added an API key, OpenCode is ready without a sign-in. [How agents work](agents.md)
+For bigger work, Kami gives tasks to coding agents such as Claude Code or Codex. If you chose Claude, Google or one under Something else, it is there already. Add others under **Settings → AI → Agents**. [How agents work](agents.md)
 
 ## Say something
 

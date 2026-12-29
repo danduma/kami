@@ -10,7 +10,7 @@ Kami runs on a computer of yours: a Mac, a Windows PC or a Linux machine, on an 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/), or Docker Engine with the Compose plugin on Linux. Start it before you go on.
 - On Windows, [WSL](https://learn.microsoft.com/windows/wsl/install), which gives you a Linux terminal.
 - Free room on the disk: 15 GB to use Kami, or 40 GB if Kami should also be able to [change itself](make-it-yours.md#change-kami-itself). [More about room](#room-on-the-disk)
-- A way to use an AI model: a ChatGPT plan, or an API key of a provider. You enter it [in the next step](first-steps.md#give-it-a-model).
+- A way to use an AI model: a ChatGPT plan, or an API key of a provider. You enter it [in the next step](first-steps.md#give-it-an-ai).
 
 ## Install and start
 

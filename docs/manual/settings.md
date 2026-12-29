@@ -15,7 +15,7 @@ Press your initial and choose **Settings**. There are five groups.
 | Assistant | Name and look | [What Kami is called and looks like](make-it-yours.md#name-and-look) |
 | | Personality | [How it talks and how often it checks in](make-it-yours.md#personality) |
 | | Proactive assistance | [Work in the background](proactive.md), and your feedback |
-| AI | Models | [What Kami thinks with](first-steps.md#give-it-a-model) |
+| AI | Models | [What Kami thinks with](first-steps.md#give-it-an-ai) |
 | | Agents | [Who does the bigger work](agents.md) |
 | | Web search | [How it searches](plugins.md#search-the-web) |
 | | Speech | [How your voice is understood](voice.md#who-listens) |

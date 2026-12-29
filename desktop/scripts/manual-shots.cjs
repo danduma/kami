@@ -182,7 +182,7 @@ function answer(method, url) {
   if (at === '/v1/apps/' + uuid(22) + '/view') return { app: apps.find(row => row.id === uuid(22)), html: habitsView, presentation: { name: 'Habits', widget: { height: 300 } } }
   if (at.startsWith('/v1/apps/') && at.endsWith('/records/changes')) return { changes: [], position: 0, more: false }
   if (at === '/v1/apps/market') return { apps: [], installed: [] }
-  if (at === '/v1/agents') return agents
+  if (at === '/v1/agents') return introduced ? agents : { ...agents, accounts: [] }
   if (at === '/v1/agents/routes') return { default: { engine: 'native' }, automatic: false, fixed: false, alternatives: [], preferences: {}, options: [] }
   if (at === '/v1/agents/tasks') return { bootId: 'b', revision: 1, tasks: running }
   if (at === '/v1/agents/tasks/t1') return { bootId: 'b', revision: 1, ...running[0], found: 24, steps: ['WebSearch: oat flour wholesale Lisbon', 'WebSearch: oat flour supplier reviews', 'WebFetch: https://www.google.com/maps/place/mill', 'WebFetch: https://www.grainhouse.example/oats', running[0].step] }
@@ -192,6 +192,7 @@ function answer(method, url) {
   if (at === '/v1/settings/plugins') return plugins
   if (at === '/v1/settings/account') return { kind: 'business' }
   if (at === '/v1/settings/proactive') return { enabled: true, phase: 'waiting', nextRunAt: now + 3_600_000, nextRunPurpose: 'See whether Priya has answered' }
+  if (at === '/v1/settings/models' && !introduced) return { endpoints: {}, defaultEndpointId: '' }
   if (at === '/v1/settings/models') return { endpoints: { one: { name: 'My provider', protocol: 'responses', baseUrl: 'https://api.example.com/v1', models: ['large-model', 'small-model'], hasApiKey: true } }, defaultEndpointId: 'one' }
   if (at === '/v1/pairings') return { code: 'invented-code-for-the-manual', expiresAt: iso(now + 299_000) }
   if (at === '/v1/host/mcp') return { status: { servers: [] } }
@@ -251,6 +252,7 @@ const passage = async page => {
   await page.locator('.composer').waitFor(); await page.locator('.sidebar-search').click(); await page.locator('.palette input').fill('lisbon plan'); await page.locator('.palette-row', { hasText: 'Lisbon plan' }).first().click()
   await page.locator('.side-panel .editor-text li p').nth(2).click({ clickCount: 3 }); await page.locator('.editor-ask').click(); await page.keyboard.type('Is there a quieter way up?')
 }
+const whichAI = async page => { await button(page, /^My business/).click(); await button(page, 'Continue').click(); await page.getByRole('region', { name: 'Claude', exact: true }).waitFor() }
 const shots = {
   day: { at: '/chat/' + main, wide: true, prepare: yesterday, before: page => page.locator('.day-start').waitFor() },
   'at-work': { at: '/chat/' + main, wide: true, store: panelOpen }, passage: { at: '/chat/' + main, wide: true, before: passage },
@@ -263,7 +265,7 @@ const shots = {
   memory: { at: '/memory', before: page => button(page, /Lisbon trip/).click() },
   connections: { at: '/settings/connections' }, 'who-may-do-what': { at: '/settings/channels' }, 'agent-accounts': { at: '/settings/agents' },
   proactive: { at: '/settings/proactive' }, personality: { at: '/settings/personality' }, look: { at: '/settings/companion' }, models: { at: '/settings/models' }, 'your-changes': { at: '/settings/changes', before: async page => { await page.getByText('Versions you can go to').click(); await page.getByRole('heading', { name: 'Your changes' }).evaluate(node => node.scrollIntoView()) } },
-  'welcome-look': { at: '/', fresh: true, before: page => button(page, 'Continue').click() },
+  'welcome-ai': { at: '/', fresh: true, before: whichAI }, 'welcome-look': { at: '/', fresh: true, before: async page => { await whichAI(page); await button(page, 'I don’t have one yet').click() } },
   'chat-theme': { at: '/chat/' + travel, before: async (page, small) => { await button(page, small ? 'Chat options' : 'More').click(); await button(page, 'Chat theme').click(); await page.getByRole('radio', { name: 'Sea', exact: true }).click(); await page.waitForTimeout(700) } },
   feedback: { at: '/chat/' + main, before: page => page.getByRole('button', { name: 'Give feedback' }).last().click({ force: true }) },
   'why-this': { at: '/chat/' + main, before: page => page.getByRole('button', { name: 'Why this?' }).last().click({ force: true }) },

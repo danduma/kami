@@ -20,13 +20,7 @@
 .account-password { display: grid; grid-template-columns: 1fr; gap: 7px; }
 .account-password input { grid-area: 2 / 1; padding-right: 50px; }
 .account-password button { grid-area: 2 / 1; place-self: center end; margin-right: 6px; }
-.account-kind { grid-template-columns: 1fr 1fr; }
-.account-kind legend { margin-bottom: 7px; padding: 0; font-size: 13px; font-weight: 550; }
-.account-kind label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; }
-.account-kind label:has(:checked) { border-color: currentColor; }
-.account-kind input { width: auto; min-height: 0; margin: 0; }
-.account-kind small { grid-column: 1 / -1; line-height: 1.45; }
-.account-kind small, .account-password small { font-size: 13px; color: var(--muted); }
+.account-password small { font-size: 13px; color: var(--muted); }
 .account-card .account-submit { width: 100%; min-height: 48px; margin-top: 6px; border-radius: 12px; font-size: 15px; font-weight: 600; }
 .account-card .account-more { border: 1px solid var(--line-strong); background: var(--canvas); color: var(--ink); }
 .account-card .account-error { margin: 0; text-align: center; font-size: 13px; }

@@ -292,7 +292,8 @@ under the BSD 3-Clause License.
 
 - Most come from [Simple Icons](https://github.com/simple-icons/simple-icons) 16.41.0, released under
   [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
-- Google, Microsoft, Figma, Codex, Claude Code, OpenCode and Antigravity come from
+- Google, Microsoft, Figma, OpenAI, Claude, GitHub Copilot, Grok, Codex, Claude Code, OpenCode and
+  Antigravity come from
   [LobeHub Icons](https://github.com/lobehub/lobe-icons) (`@lobehub/icons-static-svg` 1.107.0), released under the
   MIT License, Copyright (c) LobeHub.
 - The Slack, Monday and LinkedIn marks were drawn for Kami.

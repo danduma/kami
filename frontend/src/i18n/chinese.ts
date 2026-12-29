@@ -1,6 +1,7 @@
 import { agentChinese } from '../agents/messages.ts'
 import { routeChinese } from '../agents/routeMessages.ts'
 import { botChinese } from '../bots/messages.ts'
+import { onboardingChinese } from '../onboarding/messages.ts'
 import { modelOAuthChinese } from '../settings/modelOAuthMessages.ts'
 import { appChinese } from '../apps/messages.ts'
 import { videoChinese } from '../chat/video.ts'
@@ -9,6 +10,7 @@ import { proactiveChinese } from '../settings/proactiveState.ts'
 
 export const chinese: Readonly<Record<string, string>> = {
   ...botChinese,
+  ...onboardingChinese,
   ...appChinese,
   ...agentChinese,
   ...routeChinese,

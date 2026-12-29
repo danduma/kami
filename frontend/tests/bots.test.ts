@@ -3,7 +3,8 @@ import { test } from 'node:test'
 import { applySessionEvent, emptyTranscript, textMessage } from '../src/chat/transcript.ts'
 import { Actor, BODIES, CAST, COLOURS, STATES, decode, encode, makeBot, morph, sample, shapeOf, type Character } from '../src/bots/bits.ts'
 import { CHIEF, bodyIds, chiefState, bodyNames, colourIds, colourNames, readChief, surprise, tidyName, tipNames, verbNames } from '../src/bots/looks.ts'
-import { crew, goals, mannerOf, manners, mannerText, steps } from '../src/onboarding/steps.ts'
+import { chatGPT, lookProblem, mainPlans, morePlans } from '../src/onboarding/ai.ts'
+import { appPrompt, goals, goalsFor, kinds, mannerOf, manners, mannerText, steps } from '../src/onboarding/steps.ts'
 import { dictionaries, translate } from '../src/i18n/translate.ts'
 
 const outline = (actor: Actor, t: number) => actor.frame(t).layers.find(layer => layer.d.length > 1000 && layer.fill !== 'bit' && layer.fill !== 'none')!.d.match(/-?\d+(\.\d+)?/g)!.map(Number)
@@ -109,13 +110,19 @@ test('only a turn that completed counts as done', () => {
   for (const kind of ['aborted', 'interrupted', 'error']) { assert.equal(end(kind).activeTurn, null); assert.equal(end(kind).completedTurns, undefined) }
 })
 
-test('the introduction uses real looks and has words in every language', () => {
-  assert.equal(new Set(steps.map(step => step.as?.body).filter(Boolean)).size, 4)
-  for (const step of steps) if (step.as) assert.ok(decode(encode({ ...CHIEF, ...step.as })), step.id)
-  for (const id of crew) assert.ok(CAST[id], id)
-  const words = [...steps.flatMap(step => [step.title, step.text, ...step.cards?.flatMap(card => [card.title, card.detail]) ?? []]), ...goals.flatMap(goal => [goal.label, goal.prompt]), ...manners.flatMap(manner => [manner.label, manner.sample, manner.text]),
+test('the introduction has words in every language', () => {
+  const plans = [chatGPT, ...mainPlans, ...morePlans]
+  const problems = ['model_key_refused', 'model_address_unreachable', ''].map(code => lookProblem({ code }))
+  const words = [...steps.flatMap(step => [step.title, step.text]), ...kinds.flatMap(kind => [kind.title, kind.text]), ...goals.flatMap(goal => [goal.label, goal.prompt]), ...manners.flatMap(manner => [manner.label, manner.sample, manner.text]),
+    ...plans.flatMap(plan => [plan.detail, 'note' in plan ? plan.note?.text : '']), ...problems,
     ...Object.values(tipNames), ...Object.values(verbNames), ...Object.values(colourNames), ...Object.values(bodyNames)].filter(word => word !== undefined && word !== '') as string[]
   for (const word of words) for (const [id, dictionary] of Object.entries(dictionaries)) assert.ok(id === 'en' || dictionary[word], id + ': ' + word)
+})
+
+test('a business is offered its setup first, and a private person is not', () => {
+  assert.equal(goalsFor(true)[0].id, 'business')
+  assert.ok(!goalsFor(false).some(goal => goal.id === 'business'))
+  assert.equal(goals.find(goal => goal.prompt === appPrompt)?.id, 'app')
 })
 
 test('a surprise is always a valid look with another shape and colour', () => {

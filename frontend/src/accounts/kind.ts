@@ -12,17 +12,3 @@ export function accountKindApi(request: Request) {
     save: async (kind: AccountKind) => (await request<{ kind: AccountKind }>(path, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind }) })).kind,
   }
 }
-
-type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>
-const newKind = (user: string) => 'kami.new-account-kind.' + user
-
-/** The choice is made before the account's Host runs, and is saved once it does, even after the page was loaded again. */
-export function chooseNewKind(user: string, kind: AccountKind, storage: Storage = localStorage) {
-  if (kind === 'personal') storage.removeItem(newKind(user))
-  else storage.setItem(newKind(user), kind)
-}
-export async function saveNewKind(user: string, request: Request, storage: Storage = localStorage) {
-  if (storage.getItem(newKind(user)) !== 'business') return
-  await accountKindApi(request).save('business')
-  storage.removeItem(newKind(user))
-}
