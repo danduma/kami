@@ -366,7 +366,7 @@ compiler against copied Expo signatures.
 
 **To repeat it**, with the hostile app and two small ones in `mobile/tests/appView/pages`:
 
-- Apple: `node --test mobile/tests/iosAppView.test.cjs`, about a minute in the Mac's WebKit. Also part of `npm test`.
+- Apple: `node --test mobile/tests/iosAppView.test.cjs`, some minutes in the Mac's WebKit, only with `KAMI_APP_VIEW_ON_MAC=1`.
 - Android: `node mobile/tests/appView/android.cjs`, about ten minutes. It builds a trial app and starts an emulator of its own.
 
 ## Not included
