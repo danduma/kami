@@ -6,6 +6,7 @@ const http = require('node:http')
 const path = require('node:path')
 const { chromium } = require('playwright')
 
+const looks = require('../../frontend/tests/fixtures/themesHost.cjs').themesHost()
 const root = path.resolve(__dirname, '../..'), web = path.join(root, 'frontend/dist')
 const out = process.env.MANUAL_IMAGES || path.join(root, 'docs/manual/images'), only = process.argv[2]
 const now = Date.UTC(2026, 11, 28, 8, 40), day = 86_400_000, iso = at => new Date(at).toISOString()
@@ -161,6 +162,7 @@ function answer(method, url) {
   if (at === '/v1/host/start') return { mainSessionId: main }
   if (at === '/v1/sessions') return { sessions }
   if (at === '/v1/topics') return { topics }
+  if (at.startsWith('/v1/themes')) return looks.answer('GET', url)
   if (at === '/v1/board') return board
   if (at === '/v1/board/settings') return { look: '', name: '', shifts: true, introduced, personality: '' }
   if (at === '/v1/board/reminder') return { due: false }
@@ -222,6 +224,7 @@ const server = http.createServer(async (request, response) => {
   }
   if (url.pathname.startsWith('/v1/connectors/pictures/')) return response.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end(loaves)
   request.resume()
+  if (looks.files.has(url.pathname)) return response.writeHead(200, { 'Content-Type': 'image/webp' }).end(looks.files.get(url.pathname))
   const result = answer(request.method, url), [status, value] = Array.isArray(result) && typeof result[0] === 'number' ? result : [200, result]
   response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(value))
 })
@@ -261,6 +264,7 @@ const shots = {
   connections: { at: '/settings/connections' }, 'who-may-do-what': { at: '/settings/channels' }, 'agent-accounts': { at: '/settings/agents' },
   proactive: { at: '/settings/proactive' }, personality: { at: '/settings/personality' }, look: { at: '/settings/companion' }, models: { at: '/settings/models' }, 'your-changes': { at: '/settings/changes', before: async page => { await page.getByText('Versions you can go to').click(); await page.getByRole('heading', { name: 'Your changes' }).evaluate(node => node.scrollIntoView()) } },
   'welcome-look': { at: '/', fresh: true, before: page => button(page, 'Continue').click() },
+  'chat-theme': { at: '/chat/' + travel, before: async (page, small) => { await button(page, small ? 'Chat options' : 'More').click(); await button(page, 'Chat theme').click(); await page.getByRole('radio', { name: 'Sea', exact: true }).click(); await page.waitForTimeout(700) } },
   feedback: { at: '/chat/' + main, before: page => page.getByRole('button', { name: 'Give feedback' }).last().click({ force: true }) },
   'why-this': { at: '/chat/' + main, before: page => page.getByRole('button', { name: 'Why this?' }).last().click({ force: true }) },
   phone: { at: '/settings/phone', before: async page => { await page.locator('.phone-pairing input').fill('http://my-computer.example.ts.net:8081'); await button(page, 'Create code').click(); await page.locator('.phone-pairing').evaluate(node => node.scrollIntoView()) } },

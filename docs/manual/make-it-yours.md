@@ -29,6 +29,19 @@ Press **Give feedback** under a message and choose **More like this**, **Not use
 
 **Settings → General** has the language and the light or dark look. Under **Accent color** you choose the color of your own messages, of links and of marks. It is the same on all your devices. The app speaks English, Simplified and Traditional Chinese, Spanish, Japanese, Brazilian Portuguese, French, German and Korean. In a chat, Kami answers in the language you write in.
 
+## Chat themes
+
+Every chat and topic can have its own background and colors. Open the menu of the chat, choose **Chat theme** and tap one: the chat shows it at once. **Apply** keeps it, on all your devices. Close the list, and everything stays as it was.
+
+- **Ready-made themes**: Work, Travel, Health, Home, Family, Money, Food, Learning, Development, Music, Garden and Celebration have a pattern. Hills, Mountains, Dunes and Sea are landscapes, with a night picture for the dark look.
+- **Another color**: tap one of the dots. It works with every theme, and without one.
+- **Your photo**: choose a picture. Kami takes the color from it.
+- **Create with Kami**: say what you would like, such as "a calm night train in the rain" or "a pattern of tiny bicycles". Kami makes the picture and puts it behind the chat. For painted scenes and photos it needs an image service or a [coding agent](agents.md) that can make pictures. Patterns and simple drawings it can always do.
+
+The theme of a topic also holds for the chats in it, until one gets its own. **Standard** takes a theme away again. You can delete the themes that you or Kami made in the same list. You can also just tell Kami: "Give Travel the sea."
+
+![Choosing a theme, with the chat behind it](images/chat-theme.png)
+
 ## Change Kami itself
 
 If you miss a button, or want something to work differently, tell Kami in any chat. Or choose **Improve Kami** in the menu of a chat and write one sentence. Kami looks into it in a chat of its own, **Improve Kami** under Development. The chat that you were in only shows a line that says how far it is.

@@ -230,6 +230,7 @@ directory of the account volume, NAS directory or instance storage:
 | File | Contents |
 | --- | --- |
 | `.dsh/storages/account.json` | Profile, main chat ID, model endpoints and per-session selections, web search and image providers, plugin selections, installed Apps and the proactive preference |
+| `.dsh/storages/chat-themes.json` | The [theme](chat-themes.md) that each chat chose. The themes themselves are in `workspaces/themes` |
 | `.dsh/.credentials.yaml` | API keys, OAuth tokens and other service secrets |
 
 Back up both files with the account's data. `controller migrate-user-settings`

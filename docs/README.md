@@ -15,6 +15,7 @@ feature changes, change its page too. The pictures come from
 | --- | --- |
 | [Configuration](configuration.md) | Deployment profiles, validation and per-account settings |
 | [Deployment](deployment.md) | Docker and ECI, image caches, storage and image publication |
+| [Chat themes](chat-themes.md) | The background and colors of a chat: the folders, the one color, and what Kami can do |
 | [Changing Kami](changing-kami.md) | How Kami changes its own program, the recovery service, going back and updates |
 | [Troubleshooting](troubleshooting.md) | Startup, connectivity and account settings |
 | [HTTP API](api.md) · [OpenAPI](../api/openapi.yaml) | Accounts, sessions, streaming, files, permissions and plugins |

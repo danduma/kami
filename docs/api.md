@@ -70,6 +70,11 @@ Serve a custom browser UI from the same origin as the Controller API, or use the
 | DELETE /v1/topics/{slug} | Archive: the topic and its chats leave the lists, the notes and messages stay |
 | PATCH /v1/sessions/{id} | Move a chat into a topic with `{"topic":"slug"}`, or out of it with an empty string |
 | GET /v1/sessions/{id} | Active session state |
+| GET /v1/themes | The [chat themes](chat-themes.md), the owner's first, and what each chat chose: `{"themes":[…],"chats":{"<id>":{"theme":"travel","color":"#ff8a75"}}}` |
+| POST /v1/themes?name= | Make a theme of the picture in the body; its color comes from the picture. `400 invalid_theme`, `413 picture_too_large` |
+| PUT /v1/themes/chats/{id} | Choose with `{"theme":"slug","color":"#rrggbb"}`. Both are optional; `standard` is no theme, and an empty choice follows the topic |
+| DELETE /v1/themes/{slug} | Delete a theme of the owner. Its chats go back to the standard look |
+| GET /v1/themes/{slug}/light, /dark | The picture. Its address in the list changes with it, so it may be kept |
 | PUT /v1/sessions/{id}/title | Rename an ordinary chat with `{"title":"…"}`; returns the normalized title |
 | PUT /v1/sessions/{id}/read | Report reading up to an event with `{"seq":12}`. The highest of all devices counts; `chat.read` on the Host stream tells the others |
 | DELETE /v1/sessions/{id} | Archive a top-level session and retain its data on disk. A topic's main chat returns `409 topic_chat_fixed`; archive the topic instead |
@@ -545,7 +550,7 @@ the reconnect cursor; live attempt chunks have a separate transient sequence.
 Bundled Web, Desktop and Mobile clients open one `GET /v1/host/stream` for the signed-in
 workspace, independently of the selected chat or tab. Each SSE record uses
 `event: host` and JSON `{sessionId?, type, data}`. Session records carry their
-own `sessionId`; `sessions.changed`, `schedule/changed`, `topics.changed` and `extensions.changed`
+own `sessionId`; `sessions.changed`, `schedule/changed`, `topics.changed`, `themes.changed` and `extensions.changed`
 invalidate their Host-level lists or settings. Session switches do not reconnect.
 No separate task or plugin stream is needed.
 
