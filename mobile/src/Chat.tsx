@@ -62,6 +62,9 @@ import { MessageActionsSheet, Quote, useScreenReader, type MessageUpdate } from 
 import { messagePlaces, offeredReplies, quoteOf, toggleReaction, type MessageLink, type MessageQuote } from '../../frontend/src/chat/marks'
 import { VoiceCall } from './VoiceCall'
 import { WhyThis } from './memory/WhyThis'
+import { useChatLook } from '../../frontend/src/themes/useChatThemes'
+import { LookContext, mode, useWordGround, Wallpaper } from './themes/look'
+import { ThemeSheet } from './themes/ThemeSheet'
 import { useListening } from './voice'
 import { occupiedWhile } from './self/phonePages'
 import { DictationBar } from './DictationBar'
@@ -119,13 +122,14 @@ type Props = {
 const drafts = new Drafts<{ text: string; files: LibraryEntry[]; replyTo?: MessageQuote }>()
 occupiedWhile(() => drafts.any())
 const messageIds = new MessageIds()
-type Overlay = 'improve' | 'topic' | 'files' | 'model' | 'permission' | 'tools' | 'image' | 'file' | ''
+type Overlay = 'improve' | 'theme' | 'topic' | 'files' | 'model' | 'permission' | 'tools' | 'image' | 'file' | ''
 
 export function Chat({ browserEvents, api, cache, kept, id, active, preparation, retryPreparation, resolving, lookupError, retryLookup, selectSession, onUnavailable, openModelSettings, openConnections, bottomInset, onOpenApp, onShow, onGoals, onTasks, onNote, outgoing, outgoingTaken, onNewcomer, reveal, revealTaken, headerStart }: Props) {
   const { t, language } = useLocale()
   const { called } = useChief()
   const topics = useTopics(), knownApps = useKnownApps(), main = id === api.mainSessionId
   const slug = main || knownApps.some(app => app.chat === id) ? '' : topics.topicOf(id), topic = slug ? topics.topics.find(item => item.slug === slug) : undefined
+  const look = useChatLook(id, topic?.sessionId, mode)
   const inset = useSafeAreaInsets()
   // The face needs no name in the chat that is Kami's own. Other chats say where they belong.
   const { others: accounts } = useContext(AccountsContext), named = !main || accounts.length > 0
@@ -162,7 +166,7 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
       setReplyTo(drafts.get(draftKey)?.replyTo)
       setNotice('')
       setPending(undefined)
-      show(current => current === 'improve' ? '' : current)
+      show(current => current === 'improve' || current === 'theme' ? '' : current)
       return
     }
     drafts.keep(draftKey, draft || attachments.length || replyTo ? { text: draft, files: attachments, ...(replyTo && { replyTo }) } : undefined)
@@ -292,8 +296,9 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
     <Text style={[s.meta, { flex: 1 }]}>{t('部分插件未能准备完成。')}</Text>
     <Pressable accessibilityRole="button" onPress={retryPreparation} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={s.caption}>{t('重试')}</Text></Pressable>
   </View> : null
-  return <>
+  return <LookContext.Provider value={look}>
     <View style={{ flex: 1, paddingBottom: bottomInset, backgroundColor: '#fff' }}>
+    {look && <Wallpaper look={look} api={api} />}
     <View style={{ flex: 1 }}>
     {!id ? <View style={[styles.emptyChat, { paddingTop: headerHeight }]}>
       <ChiefBit accessibilityLabel={called} state="idle" still={!active} size={160} />
@@ -337,7 +342,7 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
     </View>
     {/* No bar: the buttons and Kami float over the messages. Only behind the clock of the phone do the words fade. */}
     <View pointerEvents="box-none" style={[styles.headerLayer, { height: headerHeight }]}>
-      <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.94)', 'rgba(255,255,255,0.78)', 'rgba(255,255,255,0)']} locations={[0, inset.top / (inset.top + 56), 1]} style={[styles.headerLayer, { height: inset.top + 56 }]} />
+      <LinearGradient pointerEvents="none" colors={look ? [look.paint.ground[0] + 'f0', look.paint.ground[0] + 'c7', look.paint.ground[0] + '00'] : ['rgba(255,255,255,0.94)', 'rgba(255,255,255,0.78)', 'rgba(255,255,255,0)']} locations={[0, inset.top / (inset.top + 56), 1]} style={[styles.headerLayer, { height: inset.top + 56 }]} />
       <View pointerEvents="box-none" style={[styles.head, { marginTop: inset.top }]}>
         {!!id && <View style={styles.brandPosition} pointerEvents="box-none"><FloatingLogo active={active} main={main} named={named} topic={topic?.title} onTopic={() => { Keyboard.dismiss(); show('topic') }} state={activity.id === id ? activity.state : 'idle'} /></View>}
         <View style={{ width: 44, height: 44 }} />
@@ -345,7 +350,7 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
         <View pointerEvents="none" style={{ flex: 1 }} />
         <View style={[floating, styles.headButtons]}>
           {!!id && <IconButton label={t('Talk to {name}', { name: called })} onPress={() => { Keyboard.dismiss(); dictation.cancel(); setCalling(true) }}><Phone size={21} color={ink} strokeWidth={1.75} /></IconButton>}
-          <ChatMenu onImprove={() => show('improve')} onFiles={() => show('files')} onModel={() => show('model')} onPermission={() => {
+          <ChatMenu onImprove={() => show('improve')} onTheme={() => show('theme')} onFiles={() => show('files')} onModel={() => show('model')} onPermission={() => {
             const mode = livePermission()
             if (mode) { setPermission({ id, mode }); show('permission') }
           }} choices={id ? () => ({ model: harnessName || (modelName(selectedModel?.modelId || defaultModel || '') || t('选择模型')) + (effort ? ' · ' + t(effortNames[effort]) : ''),
@@ -354,6 +359,7 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
       </View>
     </View>
     </View>
+    {overlay === 'theme' && !!id && <ThemeSheet key={id} api={api} chat={id} topicChat={topic?.sessionId} close={() => show('')} onMake={text => setDraft(current => joinText(current, text))} />}
     {overlay === 'improve' && !!id && <ImproveKami key={id} chat={id} close={() => show('')} />}
     {overlay === 'topic' && topic && <TopicSheet api={api} topic={topic} chat={id} close={() => show('')} go={{ chat: onShow, goals: onGoals, tasks: onTasks, app: id => onOpenApp(id) }} />}
     {overlay === 'permission' && permission?.id === id && <PermissionSheet mode={permission.mode} close={() => show('')}
@@ -372,7 +378,7 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
     }} files={() => show('file')} />}
     {(overlay === 'image' || overlay === 'file') && <LibrarySheet kind={overlay} close={() => show('')} add={add}
       remove={ids => setAttachments(previous => previous.filter(item => !ids.includes(item.id)))} />}
-  </>
+  </LookContext.Provider>
 }
 
 /** Kami fills this radius of its circle, which has 32, and floats this far up and down in what is left. */
@@ -432,6 +438,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   renderComposer: (controls: { fresh: boolean; generation: boolean; cancel: () => void; questionButton?: React.ReactNode; review?: React.ReactNode }) => React.ReactNode
 }) {
   const { t, language } = useLocale()
+  const themed = useContext(LookContext), ground = useWordGround()
   const { state, before, older, loadOlder, loading, old, connecting, error, unavailable, reload } = useTranscript(api, id, cache, kept)
   const reconnecting = useDelayed(connecting && active && !error, reconnectNoticeDelay), slow = useDelayed(loading, 400)
   useEffect(() => { if (unavailable) onUnavailable(id) }, [id, onUnavailable, unavailable])
@@ -624,12 +631,12 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
       {!!error && !old && replies.length > 0 && <View style={[styles.item, { gap: chatGap }]}><Hint error>{t(error)}</Hint><Button label={t('重新加载')} onPress={reload} /></View>}
       {!replies.length && (slow || !!error) && <View style={styles.welcome}>
         <ChiefBit accessibilityLabel={called} state="idle" still={!active} size={120} />
-        <Hint>{t(error || (reconnecting ? '正在重新连接…' : 'Loading chat…'))}</Hint>
+        <View style={ground}><Hint>{t(error || (reconnecting ? '正在重新连接…' : 'Loading chat…'))}</Hint></View>
         {!!error && <Button label={t('重新加载')} onPress={reload} />}
       </View>}
       {!loading && !error && !replies.length && !awaiting && !generating && browserCards.cards.length === 0 && !work.last.length && <View style={styles.welcome}>
         <ChiefBit accessibilityLabel={called} state="idle" still={!active} size={184} />
-        <Text style={styles.welcomeTitle}>{t('今天想做什么？')}</Text>
+        <Text style={[styles.welcomeTitle, ground, ground && styles.welcomeGround]}>{t('今天想做什么？')}</Text>
       </View>}
       <LiveContext value={live}>
       <Arrivals items={renderBrowsers(null)} after={chatGap} />
@@ -653,7 +660,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
       onPress={() => { requests.release(); following.current = true; dragged.current = false; setAway(false); setReadingBack(false); setAtEnd(true); scroll.current?.scrollToEnd({ animated: !reduced }) }}><ChevronDown size={20} color={ink} /></IconButton></Appear>}
     <View pointerEvents="box-none" style={styles.dock} onLayout={({ nativeEvent }) => { if (!loading) setDock(Math.ceil(nativeEvent.layout.height)) }}>
     {/* The chat goes under the box, and is gone below it. */}
-    {!loading && !unavailable && !writing && <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', '#fff']} locations={[0, .7]} style={styles.dockFade} />}
+    {!loading && !unavailable && !writing && !themed && <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', '#fff']} locations={[0, .7]} style={styles.dockFade} />}
     {queue.length > 0 && <View style={styles.queue}>
       {queue.map(item => <View key={item.id} style={s.row}>
         <Text numberOfLines={1} style={[s.caption, { flex: 1 }]}>{t(item.placement === 'steering' ? '引导中' : '排队中') + ' · '}{messageText(item) || t('附件')}</Text>
@@ -709,6 +716,7 @@ const styles = StyleSheet.create({
   brandName: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: ink, letterSpacing: -.2 },
   thread: chatThreadStyle,
   welcome: { alignItems: 'center', justifyContent: 'center', flex: 1, minHeight: 160, gap: 9 },
+  welcomeGround: { paddingVertical: 6, overflow: 'hidden' },
   welcomeTitle: { color: ink, fontSize: 27, fontWeight: '700', letterSpacing: -0.6 },
   emptyChat: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 15, paddingHorizontal: 24, paddingBottom: 24 },
   createError: { alignItems: 'center', gap: 7, maxWidth: 360 },

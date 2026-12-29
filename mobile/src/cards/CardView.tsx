@@ -8,6 +8,7 @@ import { useCardReply, useScheduleCard } from '../../../frontend/src/chat/cards/
 import { scheduleNext, scheduleRule, type Schedule } from '../../../frontend/src/tasks/schedules'
 import type { Controller } from '../api'
 import { chatCardSurface } from '../chatAppearance'
+import { useKamiGround } from '../themes/look'
 import { useLocale } from '../locale'
 import { CardBoundary } from '../../../frontend/src/chat/cards/CardBoundary'
 import { ScheduleEditor } from '../ScheduleEditor'
@@ -33,8 +34,8 @@ function Card({ callId, card, api }: Shown) {
 
 /** The frame that every card shares. The bell can bring the card of a `request` into view. */
 export function CardFrame({ icon, title, note, children }: { icon: typeof Check | ReactElement; title: string; note?: string; children?: ReactNode }) {
-  const Icon = isValidElement(icon) ? undefined : icon as typeof Check
-  return <View style={styles.card}>
+  const Icon = isValidElement(icon) ? undefined : icon as typeof Check, ground = useKamiGround()
+  return <View style={[styles.card, ground]}>
     <View style={s.row}>
       {Icon ? <View style={styles.icon}><Icon size={19} color={accent} strokeWidth={1.8} /></View> : icon as ReactElement}
       <View style={styles.fill}><Text accessibilityRole="header" style={styles.title}>{title}</Text>{!!note && <Text accessibilityLiveRegion="polite" style={s.meta}>{note}</Text>}</View>

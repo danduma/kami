@@ -9,6 +9,7 @@ import { useLocale } from './locale'
 import { saveRemote, shareDownload, shareLibraryItem, type RemoteFile, type WorkspaceFileSource } from './library'
 import { FileIcon } from './FileIcon'
 import { accent, edge, glass, Hint, muted, ink, s } from './messageTheme'
+import { useWordGround } from './themes/look'
 import { SideScroll } from './WorkspaceGestures'
 
 // The library's legacy NativeMethods class intersection predates React 19 types.
@@ -51,13 +52,13 @@ export function Images({ images, api, sessionId, openImage, compact, pending = 0
 
 export function ImageTools({ tools, images, results, ...props }: Omit<ImagesProps, 'compact' | 'pending'> & { tools: ToolBlock[]; results: Transcript['toolResults'] }) {
   const { t } = useLocale()
-  const [expanded, setExpanded] = useState(true)
+  const [expanded, setExpanded] = useState(true), ground = useWordGround()
   const running = tools.filter(tool => !results[tool.callId]?.status).length
   const failed = tools.some(tool => results[tool.callId]?.status === 'failed' || results[tool.callId]?.status === 'cancelled')
   const count = images.length + running || tools.length
   return <View style={styles.imageTools}>
     <Pressable accessibilityRole="button" accessibilityState={{ expanded }} accessibilityLabel={t(tools[0].name === 'readimage' ? '查看图片' : '生成图片')}
-      style={styles.imageToolHeader} onPress={() => setExpanded(old => !old)}>
+      style={[styles.imageToolHeader, ground]} onPress={() => setExpanded(old => !old)}>
       <Picture size={16} color={muted} strokeWidth={1.7} /><Text style={styles.imageToolLabel}>{t(tools[0].name === 'readimage' ? '查看图片' : '生成图片')}</Text>
       <Text style={styles.imageToolCount}>{count === 1 ? t('1 张') : t('{count} 张', { count })}</Text>
       <View style={{ marginLeft: 'auto' }}>{running ? <ActivityIndicator size="small" color={muted} /> : failed ? <CircleAlert size={13} color={muted} /> : <Check size={13} color={muted} />}</View>

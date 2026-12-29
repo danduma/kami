@@ -13,6 +13,7 @@ import type { Message } from '../../frontend/src/chat/transcript'
 import { useChief } from './Bit'
 import { chatCardSurface } from './chatAppearance'
 import { BubbleGlow, glowColour } from './motion'
+import { useKamiGround, useWordGround } from './themes/look'
 import { useLocale } from './locale'
 import { updatedText } from './topics/updatedText'
 import { edge, Hint, IconButton, ink, muted, s, Sheet, SheetScroll, useReducedMotion, userBubble, glass } from './ui'
@@ -42,13 +43,13 @@ export const LinkRoom = ({ link }: { link: Link }) => <View style={[styles.linkW
 /** Names the chat with the whole result, and leads there. The Host sets it, so it does not depend on Kami's words.
  *  It is a tab on the bubble below it, or stands alone above a card. */
 export function MessageLink({ link, tab, open }: { link: Link; tab: boolean; open: (link: Link) => void }) {
-  const { language } = useLocale()
+  const { language } = useLocale(), ground = useKamiGround()
   return <Pressable testID="message-link" accessibilityRole="button" accessibilityLabel={changeText(language, 'link', link.title)} hitSlop={{ top: 14, bottom: 4, right: 20 }} onPress={() => open(link)}
-    style={[styles.link, tab ? styles.linkTab : styles.linkAlone]}>
+    style={[styles.link, ground, tab ? styles.linkTab : styles.linkAlone]}>
     {({ pressed }) => <>
       <BubbleGlow shape={tab ? styles.linkTab : styles.linkAlone} />
       <View style={[styles.linkWords, pressed && s.pressed]}><LinkWords link={link} /></View>
-      {tab && <View pointerEvents="none" style={styles.linkCurve}><Curve colour="#e9ebeb" /><BubbleGlow><Curve colour={glowColour} /></BubbleGlow></View>}
+      {tab && <View pointerEvents="none" style={styles.linkCurve}><Curve colour={ground?.backgroundColor ?? '#e9ebeb'} /><BubbleGlow><Curve colour={glowColour} /></BubbleGlow></View>}
     </>}
   </Pressable>
 }
@@ -57,8 +58,8 @@ export function MessageLink({ link, tab, open }: { link: Link; tab: boolean; ope
 export type MessageUpdate = { messageId: string; seq: number }
 /** Stands under an answer that is no longer the last word, and leads to what was said after it. */
 export function UpdatedLink({ update, open }: { update: MessageUpdate; open: (update: MessageUpdate) => void }) {
-  const { language } = useLocale(), text = updatedText(language)
-  return <Pressable testID="message-updated" accessibilityRole="button" accessibilityLabel={text.updated} accessibilityHint={text.show} onPress={() => open(update)} style={({ pressed }) => [styles.updated, pressed && s.pressed]}>
+  const { language } = useLocale(), text = updatedText(language), ground = useWordGround()
+  return <Pressable testID="message-updated" accessibilityRole="button" accessibilityLabel={text.updated} accessibilityHint={text.show} onPress={() => open(update)} style={({ pressed }) => [styles.updated, ground, pressed && s.pressed]}>
     <PencilLine size={14} color={muted} /><Text style={styles.updatedText}>{text.updated}</Text>
   </Pressable>
 }

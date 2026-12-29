@@ -46,7 +46,9 @@ import type { AppFrom } from '../frontend/src/apps/widgetHost'
 import { WorkspaceSidebar } from './src/WorkspaceSidebar'
 import { forgetOpenTopics } from './src/topics/openTopics'
 import { SideSwipe } from './modules/side-swipe'
-import { forgetChats, mobileChatDisk } from './src/appStorage'
+import { forgetChats, mobileChatDisk, mobileThemes } from './src/appStorage'
+import { ThemesStore } from '../frontend/src/themes/store'
+import { ThemesContext } from '../frontend/src/themes/useChatThemes'
 import { KeptChats } from './src/keptChats'
 import { whenBack } from '../frontend/src/chat/whenBack'
 import { WorkspaceMenuButton } from './src/WorkspaceMenuButton'
@@ -395,6 +397,8 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   const [permissions] = useState(() => new PermissionsManager(permissionsApi((path, options) => api.request(path, options))))
   const [kamiOpen, setKamiOpen] = useState(false), [about, setAbout] = useState<'look' | 'personality'>()
   useEffect(() => topics.start(transcriptCache), [topics, transcriptCache])
+  const [themes] = useState(() => new ThemesStore((path, options) => api.request(path, options), mobileThemes(accountId(profileAccount(api.profile)))))
+  useEffect(() => themes.start(transcriptCache), [themes, transcriptCache])
   const anyUnread = useSyncExternalStore(topics.subscribe, topics.anyUnread)
   const [agents] = useState(() => new AgentsManager(agentCalls(sender(api)), () => AppState.currentState === 'active', routeCalls(sender(api))))
   const [waiting] = useState(() => new WaitingList(() => api.waiting()))
@@ -620,7 +624,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   function openConnections() { activate('me'); setMePage('settings'); setSection('connections'); setReturnToChat(true) }
   const bottomInset = keyboard ? Platform.OS === 'ios' ? Math.max(inset.bottom, 8) : 8 : Math.max(inset.bottom, 12) + 76
 
-  return <WorkspaceGestureBlockContext.Provider value={blockWorkspaceGestures}><KeepSwipeContext.Provider value={keepSwipe}><AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><SelfContext.Provider value={self}><BellContext.Provider value={{ api, list: waiting, onOpen: openWaiting, onTask: showRequest, onKami: () => setKamiOpen(true), onChat: showChat }}><KeepBar /><SafeAreaInsetsContext.Provider value={inset}>{meeting && <Introduction close={(prompt, app) => { setMeeting(false); if (prompt) { activate('chat'); if (app) void askForApp(prompt); else ask(prompt) } }} />}{memoryOpen && <MemorySheet manager={memory} close={() => setMemoryOpen(false)} />}<KeyboardAvoidingView {...panHandlers} style={[styles.app, { overflow: 'hidden', backgroundColor: '#fafafa' }]} behavior="padding">
+  return <WorkspaceGestureBlockContext.Provider value={blockWorkspaceGestures}><KeepSwipeContext.Provider value={keepSwipe}><AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><ThemesContext.Provider value={themes}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><SelfContext.Provider value={self}><BellContext.Provider value={{ api, list: waiting, onOpen: openWaiting, onTask: showRequest, onKami: () => setKamiOpen(true), onChat: showChat }}><KeepBar /><SafeAreaInsetsContext.Provider value={inset}>{meeting && <Introduction close={(prompt, app) => { setMeeting(false); if (prompt) { activate('chat'); if (app) void askForApp(prompt); else ask(prompt) } }} />}{memoryOpen && <MemorySheet manager={memory} close={() => setMemoryOpen(false)} />}<KeyboardAvoidingView {...panHandlers} style={[styles.app, { overflow: 'hidden', backgroundColor: '#fafafa' }]} behavior="padding">
     <Animated.View collapsable={false} pointerEvents={navigationOpen ? 'auto' : 'none'} accessibilityElementsHidden={!navigationVisible} importantForAccessibility={navigationVisible ? 'auto' : 'no-hide-descendants'} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: sidebarWidth, opacity: navigationMotion, transform: [{ translateX: navigationMotion.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }) }] }}>
       <WorkspaceSidebar waiting={waiting} api={api} cache={transcriptCache} active={navigationOpen} selectedChat={session} topInset={inset.top} bottomInset={inset.bottom}
         close={closeNavigation} onSettings={() => { setMePage('settings'); setReturnToChat(true); activate('me') }}
@@ -671,7 +675,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   {!!review && <ReviewSheet key={review} id={review} api={api} place={id => id === api.mainSessionId ? chief.called : topics.titleOf(id) ?? ''} onChat={item => showRequest(item.chat, item.request)} close={closeReview} />}
   {about === 'look' && <Sheet title={t('Name and look')} onClose={() => setAbout(undefined)}>{afterClose => <DesignKami onIntroduction={() => afterClose(() => setMeeting(true))} />}</Sheet>}
   {about === 'personality' && <Sheet title={t('Personality')} onClose={() => setAbout(undefined)}>{afterClose => <Personality api={api} close={() => afterClose(() => {})} />}</Sheet>}
-  <DocumentHost api={api} ask={text => ask(text)} /><AppMediaViewer media={appCache.media as MobileAppMedia} /></SafeAreaInsetsContext.Provider></BellContext.Provider></SelfContext.Provider></AgentsContext.Provider></PlacesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider></KeepSwipeContext.Provider></WorkspaceGestureBlockContext.Provider>
+  <DocumentHost api={api} ask={text => ask(text)} /><AppMediaViewer media={appCache.media as MobileAppMedia} /></SafeAreaInsetsContext.Provider></BellContext.Provider></SelfContext.Provider></AgentsContext.Provider></PlacesContext.Provider></ThemesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider></KeepSwipeContext.Provider></WorkspaceGestureBlockContext.Provider>
 }
 
 /** The icon of the place that was just opened gives a small hop. */

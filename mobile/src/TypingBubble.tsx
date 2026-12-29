@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native'
 import { chatCardSurface } from './chatAppearance'
 import { muted } from './messageTheme'
+import { useKamiGround } from './themes/look'
 import { useReducedMotion } from './ui'
 
 const beat = 1200, emojiRoom = 31
@@ -9,7 +10,7 @@ const beat = 1200, emojiRoom = 31
 /** Shows that Kami is writing: three dots, and before them an emoji for what it is thinking about. Screen
  *  readers hear only the label, so a new emoji is not read out. */
 export function TypingBubble({ label, emoji, active }: { label: string; emoji?: string; active: boolean }) {
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotion(), ground = useKamiGround()
   const time = useRef(new Animated.Value(0)).current
   useEffect(() => {
     time.setValue(0)
@@ -23,7 +24,7 @@ export function TypingBubble({ label, emoji, active }: { label: string; emoji?: 
   useEffect(() => { Animated.timing(room, { toValue: shown ? 1 : 0, duration: reduced ? 0 : 240, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start() }, [reduced, room, shown])
   // Live regions exist only on Android.
   useEffect(() => { if (active && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(label) }, [active, label])
-  return <View accessible accessibilityLabel={label} accessibilityLiveRegion="polite" style={styles.bubble}>
+  return <View accessible accessibilityLabel={label} accessibilityLiveRegion="polite" style={[styles.bubble, ground]}>
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.inside}>
       {!!emoji && <Animated.View style={{ width: room.interpolate({ inputRange: [0, 1], outputRange: [0, emojiRoom] }), opacity: room }}>
         <Animated.View style={[styles.pulse, { transform: [{ scale: time.interpolate({ inputRange: [0, .5, 1], outputRange: [1, 1.14, 1] }) }] }]}>

@@ -1,4 +1,5 @@
 import { chatCardSurface } from './chatAppearance'
+import { useKamiGround } from './themes/look'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Animated, AppState, Easing, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Globe, X, ZoomIn, ZoomOut } from 'lucide-react-native'
@@ -69,10 +70,10 @@ function BrowserDetail({ session, store, close }: { session: BrowserSession; sto
 }
 export function BrowserCard({ store, browserKey, onClose }: { store: SessionBrowserState; browserKey: string; onClose: () => void }) {
   const session = useSyncExternalStore(store.subscribe, () => store.get(browserKey))
-  const [expanded, setExpanded] = useState(false), { t } = useLocale(), reduced = useReducedMotion()
+  const [expanded, setExpanded] = useState(false), { t } = useLocale(), reduced = useReducedMotion(), ground = useKamiGround()
   if (!session) return null
   const shape = browserShape(session), open = () => setExpanded(true)
-  return <View style={[styles.card, { width: shape.wide ? 360 : 272 }]}>
+  return <View style={[styles.card, ground, { width: shape.wide ? 360 : 272 }]}>
     <View style={styles.head}>
       <View style={styles.tile}><Globe size={20} color="#2f7cf6" strokeWidth={1.7} /></View>
       <View style={{ flex: 1 }}><Text numberOfLines={1} style={styles.cardTitle}>{siteOf(session.url) || t('Browser')}</Text><Sentence session={session} /></View>

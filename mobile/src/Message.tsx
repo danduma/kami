@@ -1,7 +1,7 @@
 import { AppCard } from './AppCard'
 import { CardView } from './cards/CardView'
 import { useLocale } from './locale'
-import { memo, useState, type ComponentRef, type ReactNode } from 'react'
+import { memo, useContext, useState, type ComponentRef, type ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { MarkdownText } from './MarkdownText'
 import { Arrivals, BubbleGlow, Fold, Grow, Nudge, Roll } from './motion'
@@ -24,11 +24,13 @@ import { FileTile, Images, ImageTools, type Preview } from './MessageMedia'
 export type { Preview } from './MessageMedia'
 import { edge, Hint, ink, muted, s, userBubble } from './messageTheme'
 import { chatCardSurface, chatGap } from './chatAppearance'
+import { LookContext, useWordGround } from './themes/look'
 
 /** One bot answers in each chat, and the header shows it, so messages carry no picture or name. */
 export function MessageLayout({ user, wide, children }: { user?: boolean; wide?: boolean; children: ReactNode }) {
+  const look = useContext(LookContext)
   return <View style={[styles.message, user && { alignItems: 'flex-end' }]}>
-    <View style={[styles.content, user && [styles.bubble, styles.apart], user && wide && { width: styles.bubble.maxWidth }]}>{user && <BubbleGlow shape={styles.bubble} />}{children}</View>
+    <View style={[styles.content, user && [styles.bubble, styles.apart, look && { backgroundColor: look.paint.bubble }], user && wide && { width: styles.bubble.maxWidth }]}>{user && <BubbleGlow shape={styles.bubble} />}{children}</View>
   </View>
 }
 
@@ -55,8 +57,8 @@ type MessageViewProps = Omit<MessageContentProps, 'topic' | 'below'> & {
 
 export const MessageView = memo(function MessageView({ tasks, highlighted, place, mark, offer, busy, screenReader, frame, react, act, reply, choose, openLink, openUpdate, ...props }: MessageViewProps) {
   const { t } = useLocale(), placed = useRequestPlace(props.message.role === 'user' ? undefined : place, props.message.role === 'user' ? undefined : tasks), lands = useLanding(mark?.kami)
-  const { message } = props
-  if (message.role === 'notice') return <Grow after={chatGap}><View style={styles.notice}><Hint>{message.blocks.map(block => block.type === 'text' ? t(block.text) : '').join(' ')}</Hint></View></Grow>
+  const { message } = props, ground = useWordGround()
+  if (message.role === 'notice') return <Grow after={chatGap}><View style={styles.notice}><View style={ground}><Hint>{message.blocks.map(block => block.type === 'text' ? t(block.text) : '').join(' ')}</Hint></View></View></Grow>
   if (!mark?.link && !mark?.updated && !offer && showsNothing(message, props.results, props.inlineAnchors)) return null
   const user = message.role === 'user'
   const emoji = user ? undefined : mark?.user
@@ -79,12 +81,12 @@ export const MessageView = memo(function MessageView({ tasks, highlighted, place
 
 /** What Kami says stands in bubbles. Cards, media and tools have a look of their own and stand between them. */
 function MessageContent({ api, id, message, results, openImage, onOpenApp, inlineAnchors, renderInline, folds, fileBase, topic, below }: MessageContentProps) {
-  const { t } = useLocale()
+  const { t } = useLocale(), kamiGround = useContext(LookContext)?.paint.kami
   const parts: Arrival<ReactNode>[] = [], kami = message.role === 'assistant'
   let said: ReactNode[] = [], first = '', play: Play | undefined, wide = false, folded = false, tabbed = false
   const say = (key: string, node: ReactNode) => { if (!said.length) first = key; said.push(<View key={key}>{node}</View>) }
   const flush = () => { const tab = topic && !parts.length; if (said.length) { tabbed ||= !!tab; parts.push({ key: 'said-' + first, bare: true, node: <Fold key={'said-' + first} folded={folded} gap={parts.length ? 0 : between}>
-    <Roll play={play} before={parts.length ? between : 0} wide={wide} surface={[styles.assistantBubble, tab && styles.tabbed]} inside={styles.words} fade={bubbleFade} back={<BubbleGlow shape={tab ? { ...styles.assistantBubble, ...styles.tabbed } : styles.assistantBubble} />}>{tab && <LinkRoom link={topic.link} />}{said}</Roll></Fold> }) } said = []; play = undefined; wide = folded = false }
+    <Roll play={play} before={parts.length ? between : 0} wide={wide} surface={[styles.assistantBubble, kamiGround && { backgroundColor: kamiGround }, tab && styles.tabbed]} inside={styles.words} fade={kamiGround ? [kamiGround + '00', kamiGround] : bubbleFade} back={<BubbleGlow shape={tab ? { ...styles.assistantBubble, ...styles.tabbed } : styles.assistantBubble} />}>{tab && <LinkRoom link={topic.link} />}{said}</Roll></Fold> }) } said = []; play = undefined; wide = folded = false }
   const quote = message.replyTo && <Quote key="quote" quote={message.replyTo} />
   if (quote && kami) say('quote', quote)
   else if (quote) parts.push({ key: 'quote', node: quote })

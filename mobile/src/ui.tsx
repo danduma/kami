@@ -91,9 +91,11 @@ type SheetProps = {
   headerAction?: ReactNode
   hideTitle?: boolean
   surfaceColors?: readonly [string, string, string]
+  /** Leaves the page behind it as it is, to look at while something is chosen. */
+  clear?: boolean
 }
 
-export function Sheet({ title, children, onClose, onBack, drawer = false, raised = 0, headerAction, hideTitle = false, surfaceColors, beforeDismiss }: SheetProps) {
+export function Sheet({ title, children, onClose, onBack, drawer = false, raised = 0, headerAction, hideTitle = false, surfaceColors, beforeDismiss, clear }: SheetProps) {
   const { t } = useLocale()
   const inset = useSafeAreaInsets()
   useBlockWorkspaceGestures()
@@ -140,7 +142,7 @@ export function Sheet({ title, children, onClose, onBack, drawer = false, raised
   // Edge-to-edge Android windows no longer shrink for the keyboard.
   return <Modal visible={visible} transparent animationType="none" onRequestClose={onBack ?? requestDismiss} onDismiss={finish} supportedOrientations={['portrait', 'landscape']}>
     <KeyboardAvoidingView behavior="padding" style={[s.overlay, drawer && s.left]}>
-      <Animated.View style={[StyleSheet.absoluteFill, s.backdrop, { opacity: motion }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, !clear && s.backdrop, { opacity: motion }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('收起') + ' ' + title} style={StyleSheet.absoluteFill} onPress={requestDismiss} />
       </Animated.View>
       <Animated.View accessibilityViewIsModal style={[s.sheet, drawer ? [s.drawer, { paddingTop: inset.top + 12, paddingBottom: inset.bottom + 12 }] : raised ? [s.raised, { marginBottom: Math.max(inset.bottom, 8) + raised }] : { paddingBottom: Math.max(16, inset.bottom), marginTop: inset.top + 18 }, { transform }, !!raised && { opacity: motion }]}>

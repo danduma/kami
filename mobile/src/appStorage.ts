@@ -2,6 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system'
 import { sha256 } from 'js-sha256'
 import type { AppStorage, StoredApp } from '../../frontend/src/apps/cache'
 import type { ChatDisk } from './keptChats'
+import type { KeptThemes } from '../../frontend/src/themes/store'
 import { mobileRecordStorage } from './apps/records'
 
 export function mobileAppStorage(account: string): AppStorage {
@@ -39,7 +40,19 @@ export function mobileChatDisk(account: string): ChatDisk {
     remove(id) { const file = fileOf(id); if (file.exists) file.delete() },
   }
 }
-export function forgetChats(account: string) { try { chatFolder(account).delete() } catch { /* Nothing was kept. */ } }
+const themesFile = (account: string) => new File(Paths.cache, 'themes', sha256(account) + '.json')
+/** What the chats look like, for the first moment after the app opens. */
+export function mobileThemes(account: string): KeptThemes {
+  const file = themesFile(account)
+  return {
+    read: () => file.exists ? JSON.parse(file.textSync()) : undefined,
+    write(view) { file.parentDirectory.create({ intermediates: true, idempotent: true }); file.write(JSON.stringify(view)) },
+  }
+}
+export function forgetChats(account: string) {
+  try { chatFolder(account).delete() } catch { /* Nothing was kept. */ }
+  try { themesFile(account).delete() } catch { /* Nothing was kept. */ }
+}
 
 const timingFile = new File(Paths.document, 'chat-timings.json')
 /** How long recent messages took. It holds no message and no name. */

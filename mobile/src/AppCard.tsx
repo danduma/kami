@@ -1,4 +1,5 @@
 import { chatCardSurface } from './chatAppearance'
+import { useKamiGround } from './themes/look'
 import { useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native'
 import { appIcon } from './appIcons'
@@ -41,7 +42,7 @@ function Made({ moves, children }: { moves: boolean; children: ReactNode }) {
   return <Animated.View style={[StyleSheet.absoluteFill, { opacity: seen }]}>{children}</Animated.View>
 }
 function AppPicture({ app, onOpen }: Props) {
-  const { t } = useLocale(), reduced = useReducedMotion()
+  const { t } = useLocale(), reduced = useReducedMotion(), ground = useKamiGround()
   const cache = useAppCache(), entry = useCachedApp(app.id), view = entry.view
   const root = useRef<ComponentRef<typeof View>>(null), visibility = useVideoVisibility(root)
   const [width, setWidth] = useState(288)
@@ -49,7 +50,7 @@ function AppPicture({ app, onOpen }: Props) {
   const making = useMaking(view?.app), made = useRef(false), state = making && t(making === 'making' ? 'Being made' : 'Not ready yet')
   if (making) made.current = true
   return <Pressable ref={root} collapsable={false} accessibilityRole="button" accessibilityLabel={t('Open app: {title}', { title }) + (state ? '. ' + state : '')} onPress={() => onOpen(app.id)}
-    style={({ pressed }) => [styles.card, { opacity: pressed ? .94 : 1, transform: [{ scale: pressed && !reduced ? .985 : 1 }] }]}>
+    style={({ pressed }) => [styles.card, ground, { opacity: pressed ? .94 : 1, transform: [{ scale: pressed && !reduced ? .985 : 1 }] }]}>
     <View onLayout={event => setWidth(event.nativeEvent.layout.width)} style={styles.preview} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {making ? <AppSketch works={making === 'making' && !reduced && visibility.near} /> : view?.html && visibility.near ? <Made moves={made.current && !reduced}><View style={[styles.document, { transform: [{ scale: width / 390 }] }]}>
         <AppDocument key={entry.generation} id={app.id} build={view.app.build} html={view.html} request={cache.previewRequest} look={view.presentation} readOnly />

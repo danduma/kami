@@ -17,6 +17,7 @@ import { x } from '../extensions/shared'
 import { useLocale } from '../locale'
 import { MarkdownText } from '../MarkdownText'
 import { Appear, useSpring } from '../motion'
+import { useWordGround } from '../themes/look'
 import { Hint, IconButton, ink, muted, s } from '../ui'
 import { activityIcons, Turning } from './activityIcons'
 import { TaskOutput } from './TaskOutput'
@@ -39,7 +40,7 @@ export function HarnessMark({ worker, size = 14 }: { worker: AgentWorker; size?:
 export const TaskCard = memo(function TaskCard({ id }: { id: string }) {
   const { t, language } = useLocale(), manager = useAgents(), task = useTask(id), looks = useTeam(task)
   const [open, setOpen] = useState(false), [stopping, setStopping] = useState(false), [error, setError] = useState('')
-  const alive = useRef(true), active = !!task && taskActive(task), now = useNow(active), working = useSpring(active), turned = useSpring(open)
+  const ground = useWordGround(), alive = useRef(true), active = !!task && taskActive(task), now = useNow(active), working = useSpring(active), turned = useSpring(open)
   // What was there from the start is history and does not move in.
   const first = useRef<string>(undefined)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
@@ -52,7 +53,7 @@ export const TaskCard = memo(function TaskCard({ id }: { id: string }) {
     catch (failure) { if (alive.current) setError(reason(failure, t('The task could not be stopped. Try again.'))) }
     finally { if (alive.current) setStopping(false) }
   }
-  return <View>
+  return <View style={ground}>
     <View style={styles.line}>
       <Pressable testID={'task-' + (task.past ? id : task.task.id)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={[active && job, line, minutes, task.agent && workerText(task.agent)].filter(Boolean).join(', ')} accessibilityHint={t(open ? 'Hide the work' : task.state === 'completed' ? 'Show the result' : 'Show the work')}
         onPress={() => setOpen(!open)} style={({ pressed }) => [styles.main, active && styles.fill, pressed && s.pressed]}>
