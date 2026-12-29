@@ -19,6 +19,9 @@ func Help(ctx context.Context, action, kind, account, name string, beside uint64
 	if kind == roleHost {
 		skip = leftOut
 	}
+	if action == "reach" { // It has no data; the name is an address.
+		return reach(ctx, name)
+	}
 	copies := filepath.Join(dataMount, copiesFolder, account)
 	switch action {
 	case "room":

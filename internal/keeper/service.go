@@ -40,6 +40,8 @@ type Service struct {
 	building sync.Mutex // guards shop
 	shop     *workshop
 	checks   *lastCheck
+
+	shelf *shelf // the programs beside Kami
 }
 
 // AdminSocket is for the commands of whoever runs the installation, in this container.
@@ -59,7 +61,11 @@ func Open(ctx context.Context, doors, hostImage string) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{Keeper: &Keeper{store: store, place: at, now: clock.Now}, at: at, open: map[string]*http.Server{}, health: map[string]*health{}, named: map[string]string{}, hostImage: hostImage}
+	shelf, err := openShelf(at.folder)
+	if err != nil {
+		return nil, err
+	}
+	s := &Service{shelf: shelf, Keeper: &Keeper{store: store, place: at, now: clock.Now}, at: at, open: map[string]*http.Server{}, health: map[string]*health{}, named: map[string]string{}, hostImage: hostImage}
 	if err := store.Change(func(state *State) error {
 		if state.Code == "" {
 			state.Code = rand.Text()[:12]
@@ -245,6 +251,11 @@ func (s *Service) Run(ctx context.Context) error {
 		}
 	}()
 	defer page.Close()
+	go func() {
+		if err := s.mend(ctx); err != nil {
+			slog.Error("programs beside Kami", "error", err)
+		}
+	}()
 	last := ""
 	for {
 		problem := ""
@@ -391,6 +402,7 @@ func (s *Service) door(account string) http.Handler {
 		}()
 		w.WriteHeader(http.StatusAccepted)
 	})
+	s.programDoor(mux, account)
 	return mux
 }
 

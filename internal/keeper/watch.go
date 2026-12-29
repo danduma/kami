@@ -90,7 +90,7 @@ func (s *Service) watch(ctx context.Context) error {
 			problems = append(problems, err) // None is there before the account was opened.
 			continue
 		}
-		problems = append(problems, s.look(ctx, account, account, roleHost, hosts[0]))
+		problems = append(problems, s.look(ctx, account, account, roleHost, hosts[0]), s.joined(ctx, account, hosts[0]))
 	}
 	controller, err := s.at.service(ctx, roleController)
 	if err != nil {
