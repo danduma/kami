@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { languages } from '../src/i18n/languages.cjs'
-import { askedIn, canSwitch, composing, goodVersions, changesKami, factsOf, findingsOf, isOver, SelfStore, selfCalls, timeLeft, type Self, type SelfChange } from '../src/self/changes.ts'
+import { askedIn, canSwitch, composing, goodVersions, changesKami, factsOf, seenIn, showsOf, triedIn, findingsOf, isOver, SelfStore, selfCalls, timeLeft, type Self, type SelfChange } from '../src/self/changes.ts'
 import { selfText } from '../src/self/words.ts'
 
 const change = (more: Partial<SelfChange> = {}): SelfChange => ({ id: 'one', title: 'Bigger map', state: 'looking', created: '', updated: '', ...more })
@@ -55,13 +55,24 @@ test('the card says how far a change reaches, what it touches and what fails', (
   assert.deepEqual([changesKami({ kind: 'kami.write' }), changesKami({ kind: 'kami.install' }), changesKami({ kind: 'mail.send' })], ['make', 'install', undefined])
 })
 
-test('the card says in which of the apps a change shows', () => {
+test('a change says in which of the apps it shows, and how that looks from the one in use', () => {
+  const both = change({ shows: [{ app: 'web', where: 'The list of chats.' }, { app: 'phone', where: 'Below the name.' }] })
+  assert.deepEqual(seenIn(both, 'phone'), { at: 'here', app: 'phone', where: 'Below the name.' })
+  const wide = change({ shows: [{ app: 'web', where: 'The list of chats.' }] })
+  assert.deepEqual([seenIn(wide, 'web').at, seenIn(wide, 'phone')], ['here', { at: 'elsewhere', app: 'web', where: 'The list of chats.' }])
+  assert.equal(seenIn(change({ shows: [] }), 'phone').at, 'nowhere')
+  // The card of the plan, and a change from before Kami recorded it.
+  assert.deepEqual(showsOf(change({ apps: ['phone'] })), [{ app: 'phone' }])
+  assert.deepEqual(showsOf(change({ shows: null, apps: ['web', 'phone'], files: ['frontend/src/topics/TopicsList.tsx', 'mobile/tests/a.test.ts'] })), [{ app: 'web' }])
+  assert.equal(showsOf(change({ sets: { update: true } })), undefined)
   const say = (key: Parameters<Parameters<typeof factsOf>[1]>[0], name?: string) => selfText('en', key, name)
-  const where = (...files: string[]) => factsOf(change({ files }), say)[0]
-  assert.match(where('frontend/src/topics/TopicsList.tsx', 'frontend/tests/topics.test.ts'), /not in the phone app/)
-  assert.match(where('mobile/src/topics/ChatRow.tsx'), /phone app only/)
-  assert.match(where('frontend/src/topics/TopicsList.tsx', 'mobile/src/topics/ChatRow.tsx'), /and in the phone app/)
-  assert.equal(where('internal/host/server.go', 'docs/changing-kami.md'), undefined)
+  assert.match(factsOf(change({ newBuild: ['phone'] }), say)[0], /new version of this app: Phone app/)
+})
+
+test('the change that is tried is the one of the version that runs', () => {
+  const own = change({ id: 'a', version: 'v2' }), at = { ...self(own), recovery: { running: 'v2', kept: 'v1', versions: [] } }
+  assert.equal(triedIn(at)?.id, 'a')
+  assert.equal(triedIn({ ...at, changes: [change({ version: 'v2', sets: { update: true } })] }), undefined)
 })
 
 test('only an installed change is turned off and on', () => {

@@ -30,7 +30,7 @@ function externalURL(value) {
 }
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8' }
-const requestHeaders = ['accept', 'content-type', 'x-user-id', 'x-client-time-zone', 'x-kami-client', 'last-event-id', 'range', 'if-range', 'if-none-match', 'if-modified-since']
+const requestHeaders = ['accept', 'content-type', 'x-user-id', 'x-client-time-zone', 'x-client-app', 'x-kami-client', 'last-event-id', 'range', 'if-range', 'if-none-match', 'if-modified-since']
 // net.fetch decodes HTTP compression; the upstream byte length may no longer
 // describe the returned stream. Let the local protocol determine its length.
 const responseHeaders = ['content-type', 'content-disposition', 'content-range', 'accept-ranges', 'x-harness-storage', 'x-harness-storage-source', 'etag', 'last-modified', 'cache-control', 'access-control-allow-origin']
@@ -65,13 +65,14 @@ function mayRequest(value, shell) {
   return shell || url.protocol !== 'kami:' || !url.pathname.startsWith('/v1/') || appResource(url)
 }
 
-/** The version of Kami with pages that its owner changed, if this Controller has one. */
+/** The version of Kami with pages that its owner changed, empty if this Controller has none, or nothing if it does not answer. */
 async function changedInterface(controller, fetchImpl = fetch) {
   try {
     const response = await fetchImpl(controllerURL(controller) + '/v1/interface', { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(4000) })
-    const { changed } = response.ok ? await response.json() : {}
+    if (response.status >= 500) return undefined
+    const { changed } = response.ok ? await response.json().catch(() => ({})) : {}
     return typeof changed === 'string' ? changed : ''
-  } catch { return '' }
+  } catch { return undefined }
 }
 
 /** A page or file from the Controller, for the owner who chose the changed interface. */

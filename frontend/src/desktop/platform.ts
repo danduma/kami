@@ -2,7 +2,7 @@ import type { ClientIdentity } from '../clients/identity'
 import { clientIdentityHeader, encodeClientIdentity } from '../clients/identity'
 import type { LoopbackReceiver } from '../extensions/useLoopbackAuthorization'
 import type { Language } from '../i18n/languages.cjs'
-import { setPlatform, type ServerProblem } from '../platform'
+import { setPlatform, type Pages, type ServerProblem } from '../platform'
 
 export type DesktopCommand = { type: 'new-chat' | 'resume' | 'navigate' | 'quick' | 'quick-gone'; path?: string; account?: string; /** What was written in the quick window. */ text?: string
   /** The quick window was called for the `call`th time, over this app and window. */ call?: number; app?: string; title?: string }
@@ -25,6 +25,8 @@ declare global {
         keys(): Promise<QuickKeys>; choose(value?: string | false): Promise<QuickKeys>
         fit(value: { height: number; busy: boolean; /** The page listens from now on, and what it missed is told again. */ starts?: boolean }): Promise<void>; hide(): Promise<void>; open(value: { path: string; account?: string; text?: string }): Promise<void>
       }
+      /** An app from before it could be asked for the changed pages has none of this. */
+      pages?: { look(): Promise<Pages>; show(on: boolean): Promise<void> }
       onCommand(listener: (command: DesktopCommand) => void): () => void
     }
   }
@@ -38,6 +40,7 @@ if (desktop) setPlatform({
   storage: 'kami.desktop',
   origin: () => '',
   oauth: desktop.oauth,
+  pages: desktop.pages,
   changeServer: address => desktop.setServer(address),
   onLanguage: language => { void desktop.setLanguage(language).catch(() => {}) },
   onAttention: (sessionId, kind, account, named) => { void desktop.notify({ sessionId, kind, account, named }).catch(() => {}) },

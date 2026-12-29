@@ -37,6 +37,10 @@ export class Drafts<T extends { text: string; files?: unknown[]; replyTo?: unkno
     if (draft) this.saved.set(chat, draft)
     return draft
   }
+  /** Whether something is written that was not sent, or is on its way. */
+  any() { return this.saved.size > 0 || this.sending.size > 0 }
+  /** Files are not kept when the page is loaded again. */
+  hasFiles() { return this.sending.size > 0 || [...this.saved.values()].some(draft => !!draft.files?.length) }
   keep(chat: string, draft: T | undefined) {
     if (draft) this.saved.set(chat, draft)
     else this.saved.delete(chat)

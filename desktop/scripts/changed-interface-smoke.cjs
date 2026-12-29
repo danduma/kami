@@ -37,7 +37,7 @@ async function run() {
   })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   const origin = 'http://127.0.0.1:' + server.address().port, saved = async () => JSON.parse(await fs.readFile(path.join(folder, 'desktop.json'), 'utf8'))
-  await fs.writeFile(path.join(folder, 'desktop.json'), JSON.stringify({ server: origin, language: 'en' }))
+  await fs.writeFile(path.join(folder, 'desktop.json'), JSON.stringify({ server: origin, language: 'en', changedAsked: origin }))
   const { KAMI_DESKTOP_CONTROLLER: _, ...env } = process.env
   let app, problems
   const open = async () => {
@@ -83,6 +83,20 @@ async function run() {
     version = ''
     page = await open(); await page.waitForTimeout(1000); await own(page)
     assert.equal(await entry(), undefined)
+
+    // The owner installs a change while the app is open. It asks once, and shows the pages at once.
+    await app.close()
+    await fs.writeFile(path.join(folder, 'desktop.json'), JSON.stringify({ ...await saved(), changedAsked: undefined }))
+    page = await open(); await page.waitForTimeout(1000)
+    await app.evaluate(({ dialog }) => { globalThis.asked = []; dialog.showMessageBox = async (_window, options) => { globalThis.asked.push(options.message); return { response: 0 } } })
+    version = 'mine'
+    await page.evaluate(() => window.desktop.pages.look()); await changed(page); await ready(page)
+    assert.deepEqual(await app.evaluate(() => globalThis.asked), ['Show your changes in this app too?'])
+    assert.equal(await page.evaluate(() => window.desktop.pages.look()), 'on')
+    await page.evaluate(() => { void window.desktop.pages.show(false) })
+    await until('the bar can turn them off', async () => await page.locator('meta[name=changed]').count() === 0); await ready(page)
+    assert.equal(await page.evaluate(() => window.desktop.pages.look()), 'off')
+    assert.equal((await app.evaluate(() => globalThis.asked)).length, 1)
     console.log('changed interface smoke passed')
   } finally {
     await app?.close().catch(() => {})

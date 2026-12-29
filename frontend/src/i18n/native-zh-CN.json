@@ -263,5 +263,9 @@
   "Open link": "打开链接",
   "Remove link": "移除链接",
   "Write something…": "写点什么…",
-  "Formatting": "格式"
+  "Formatting": "格式",
+  "Show your changes in this app too?": "也在此应用中显示你的更改吗？",
+  "Your Kami has pages that you changed. This app has its own copy and shows them only if you allow it. You can change this in the menu.": "你的 Kami 有你更改过的页面。此应用有自己的副本，只有在你允许时才会显示它们。你可以在菜单中修改。",
+  "Show them": "显示",
+  "Not now": "暂不"
 }

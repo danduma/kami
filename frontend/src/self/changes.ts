@@ -8,7 +8,8 @@ export type SelfChange = {
   id: string; title: string; state: ChangeState; created: string; updated: string
   request?: string; plan?: string; reason?: string; said?: string; findings?: string
   asked?: string; seen?: boolean; approval?: string
-  files?: string[]; parts?: ProtectingPart[]; failures?: { check: string; tests: string[]; text?: string }[]
+  /** The apps that the plan names, and those in which it shows. */ apps?: App[]; shows?: Show[] | null
+  files?: string[]; /** Apps that have to be installed anew for a part of it. */ newBuild?: App[]; parts?: ProtectingPart[]; failures?: { check: string; tests: string[]; text?: string }[]
   oneWay?: boolean; shared?: boolean; team?: boolean; version?: string; release?: string; on?: boolean; sets?: { update?: boolean }
 }
 /** `release` is set for one that the owner did not change. */
@@ -84,17 +85,33 @@ export function findingsOf(change: SelfChange) {
   return /NO FINDINGS/i.test(text) ? '' : text
 }
 
-/** Where the owner sees a change. The apps have their own pages, so one of them can lack it. It is empty for what only Kami's server does. */
-export function shownIn(change: Pick<SelfChange, 'files'>): 'onWide' | 'onPhone' | 'onAll' | undefined {
-  const drawn = (change.files ?? []).filter(file => /\.(tsx|css|html|svg|png)$/.test(file)), wide = drawn.some(file => /^(frontend|desktop)\//.test(file)), phone = drawn.some(file => file.startsWith('mobile/'))
-  return wide && phone ? 'onAll' : wide ? 'onWide' : phone ? 'onPhone' : undefined
+/** The apps have pages of their own. The browser and the app for Mac and Windows share theirs. */
+export const apps = ['web', 'phone'] as const
+export type App = typeof apps[number]
+export type Show = { app: App; /** Where to look, in the words of the agent that made it. */ where?: string }
+const drawn = (file: string) => /\.(tsx|css|html|svg|png)$/.test(file)
+
+/** The apps in which a change looks different: those of the plan until it is made. Nothing is known of an update, which has many. */
+export function showsOf(change: SelfChange): Show[] | undefined {
+  if (change.sets) return undefined
+  if (change.shows) return change.shows
+  if (!change.files?.length) return change.apps?.map(app => ({ app }))
+  return apps.filter(app => change.files!.some(file => drawn(file) && file.startsWith(app === 'web' ? 'frontend/' : 'mobile/'))).map(app => ({ app }))
 }
 
+/** How a change that is being tried looks in the app that the owner has in front of them. */
+export function seenIn(change: SelfChange, here: App): { at: 'here' | 'elsewhere' | 'nowhere'; app?: App; where?: string } {
+  const shows = showsOf(change) ?? [], own = shows.find(show => show.app === here), other = own ?? shows[0]
+  return other ? { at: own ? 'here' : 'elsewhere', ...other } : { at: 'nowhere' }
+}
+
+/** The change that the owner is trying, if it is one and not another selection. */
+export const triedIn = (self: Self) => self.changes.find(change => !change.sets && !!change.version && change.version === self.recovery?.running)
+
 /** What an owner should know before installing: how far it reaches, what it touches, and which checks fail. */
-export function factsOf(change: SelfChange, say: (key: 'onWide' | 'onPhone' | 'onAll' | 'oneWay' | 'shared' | 'team' | 'parts' | 'fails' | ProtectingPart, name?: string) => string) {
-  const where = shownIn(change)
+export function factsOf(change: SelfChange, say: (key: App | 'newBuild' | 'oneWay' | 'shared' | 'team' | 'parts' | 'fails' | ProtectingPart, name?: string) => string) {
   return [
-    ...(where ? [say(where)] : []),
+    ...(change.newBuild ?? []).map(app => say('newBuild', say(app))),
     ...(['oneWay', 'shared', 'team'] as const).filter(fact => change[fact]).map(fact => say(fact)),
     ...(change.parts?.length ? [say('parts', change.parts.map(part => say(part)).join(', '))] : []),
     ...(change.failures ?? []).map(failure => say('fails', [failure.check, ...(failure.tests ?? [])].join(' · '))),

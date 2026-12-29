@@ -216,11 +216,12 @@ test('pages come from the Controller only when the owner chose it, under the sam
   } finally { await rm(root, { recursive: true }) }
 })
 
-test('a Controller without changed pages, an older one and one that is away offer nothing', async () => {
+test('a Controller without changed pages, an older one and one that is away offer nothing, and only the last can change that', async () => {
   const answer = response => changedInterface('https://kami.example', async url => { assert.equal(url, 'https://kami.example/v1/interface'); return response() })
   assert.equal(await answer(() => Response.json({ changed: 'v2' })), 'v2')
   assert.equal(await answer(() => Response.json({ changed: '' })), '')
   assert.equal(await answer(() => new Response('', { status: 404 })), '')
   assert.equal(await answer(() => new Response('<html>')), '')
-  assert.equal(await answer(() => { throw new Error('away') }), '')
+  assert.equal(await answer(() => { throw new Error('away') }), undefined)
+  assert.equal(await answer(() => new Response('', { status: 502 })), undefined)
 })

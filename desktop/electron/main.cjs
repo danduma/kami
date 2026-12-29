@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, nativeImage, Notification, ipcMain, protocol, net, shell, session, powerMonitor, screen, globalShortcut, systemPreferences, nativeTheme } = require('electron')
+const { app, BrowserWindow, Menu, Tray, nativeImage, Notification, ipcMain, protocol, net, shell, session, powerMonitor, screen, globalShortcut, systemPreferences, nativeTheme, dialog } = require('electron')
 const fs = require('node:fs')
 const { microphonePermission } = require('./voice-permission.cjs')
 const { createQuick } = require('./quick.cjs')
@@ -22,6 +22,7 @@ let language = 'en'
 const { menuTemplate, trayTemplate } = require('./menus.cjs')
 const localServer = 'http://127.0.0.1:8080'
 let controller = localServer
+let looked = false // Whether the first pages are chosen.
 let changed = '' // The version with changed pages that the Controller has.
 // The choice belongs to one server. Its pages never run in the app unless the owner chose that.
 const usesChanged = () => !!changed && config.changedInterface === controller
@@ -69,18 +70,31 @@ function syncTray() {
   if (!mac) tray.setContextMenu(menu())
 }
 
-function useChanged() {
-  if (usesChanged()) delete config.changedInterface
-  else config.changedInterface = controller
-  persist(); updateMenus(); win?.webContents.reload(); quick.contents?.reload()
+function reloadPages() { win?.webContents.reload(); quick.contents?.reload() }
+function useChanged(on = !usesChanged()) {
+  if (on) config.changedInterface = controller
+  else delete config.changedInterface
+  config.changedAsked = controller
+  persist(); updateMenus(); reloadPages()
 }
 async function lookForChanged() {
   const asked = controller, found = await changedInterface(asked, (...args) => net.fetch(...args))
-  if (asked === controller && found !== changed) { changed = found; updateMenus() }
+  if (found === undefined || asked !== controller || found === changed) return // It is away while Kami is changed.
+  const shown = usesChanged()
+  changed = found; updateMenus()
+  if (shown || usesChanged()) { if (looked) reloadPages() } else void askForChanged()
+}
+/** Once for each server: the pages of its Kami differ from those of the app, and the owner may look for what they changed. */
+async function askForChanged() {
+  if (!looked || !changed || !win || config.changedAsked === controller) return
+  config.changedAsked = controller; persist()
+  const asked = controller, say = key => nativeText(language, key)
+  const { response } = await dialog.showMessageBox(win, { type: 'question', message: say('Show your changes in this app too?'), detail: say('Your Kami has pages that you changed. This app has its own copy and shows them only if you allow it. You can change this in the menu.'), buttons: [say('Show them'), say('Not now')], defaultId: 0, cancelId: 1 })
+  if (response === 0 && asked === controller) useChanged(true)
 }
 
 function updateMenus() {
-  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(language, process.platform, () => command({ type: 'new-chat' }), () => openExternal('https://github.com/kamiagent/kami/releases'), changed && { on: usesChanged(), toggle: useChanged }, () => { void quick.show() })))
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(language, process.platform, () => command({ type: 'new-chat' }), () => openExternal('https://github.com/kamiagent/kami/releases'), changed && { on: usesChanged(), toggle: () => useChanged() }, () => { void quick.show() })))
   syncTray()
 }
 
@@ -92,6 +106,8 @@ function setupIPC() {
     if (value !== language) { language = value; config.language = value; persist(); updateMenus() }
   }, true)
   handle('desktop:configuration', () => ({ controller, version: app.getVersion(), identity, language }), true)
+  handle('desktop:pages', async () => { await lookForChanged(); return !changed ? 'none' : usesChanged() ? 'on' : 'off' })
+  handle('desktop:pages-show', on => useChanged(!!on))
   handle('desktop:quick-keys', () => quick.state())
   handle('desktop:quick-choose', value => quick.choose(value))
   handle('desktop:quick-fit', value => quick.fit(value), true)
@@ -198,7 +214,7 @@ else {
     ses.setPermissionRequestHandler((contents, permission, callback, details) => callback(permission === 'clipboard-sanitized-write' || microphonePermission(contents, ofKami(contents) && contents, permission, details, details.isMainFrame)))
     ses.setPermissionCheckHandler((contents, permission, origin, details) => permission === 'clipboard-sanitized-write' || microphonePermission(contents, ofKami(contents) && contents, permission, { ...details, securityOrigin: origin }, details.isMainFrame))
     // All remote data passes through the gateway to the chosen Controller. Remote HTML executes only
-    // after the owner chose their changed interface in the menu, and then under the same policy.
+    // after the owner chose their changed interface, and then under the same policy.
     // Write a new sign-in to disk at once; a crash must not sign the user out.
     ses.cookies.on('changed', () => { void ses.cookies.flushStore().catch(console.error) })
     ses.webRequest.onBeforeRequest((details, callback) => {
@@ -207,10 +223,11 @@ else {
       callback({ cancel: remote || !mayRequest(details.url, shell) })
     })
     protocol.handle('kami', gateway({ root: path.join(__dirname, '../dist'), getController: () => controller, usesChanged, fetchImpl: (...args) => net.fetch(...args) }))
-    const looked = lookForChanged()
-    if (config.changedInterface === controller) await looked // Or the app's own pages would show first.
+    const looking = lookForChanged()
+    if (config.changedInterface === controller) await looking // Or the app's own pages would show first.
     quick = createQuick({ config, persist, create: createQuickWindow, screen, globalShortcut, alone, front: frontWindow({ trusted: () => systemPreferences.isTrustedAccessibilityClient(false) }) })
     setupIPC(); createWindow(); updateMenus()
+    void looking.then(() => { looked = true; if (!usesChanged()) void askForChanged() })
     quick.register()
     powerMonitor.on('resume', () => { for (const contents of [win?.webContents, quick.contents]) contents?.send('desktop:command', { type: 'resume' }) })
   }).catch(error => { console.error(error); app.exit(1) })

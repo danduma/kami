@@ -38,14 +38,15 @@ function selfHost() {
     return host.answer(method, url, body)
   }
   const card = more => host.hold({ chat: work, change: self.changes[0], ...more })
+  const shows = [{ app: 'web', where: 'Any chat with a map: the map is as wide as the card.' }, { app: 'phone', where: 'Any chat with a map: a tap opens it over the whole screen.' }]
   /** What happens to the change, one after the other. */
   const steps = {
     found() {
-      change({ title: 'A map that fills the card', state: 'waiting' })
+      change({ title: 'A map that fills the card', state: 'waiting', apps: ['web', 'phone'] })
       card({ kind: 'kami.write', title: 'A map that fills the card', detail: 'What is wrong: the map is a fixed 160 pixels high.\n\nWhat I would change: it gets as high as the card allows, and a tap opens it over the whole page.' })
     },
     made() {
-      change({ state: 'ready', version: 'v1', said: 'The map now fills the card. A tap opens it over the whole page.', parts: ['approvals'], shared: true, failures: [{ check: 'go', tests: ['TestMapHeight'] }], findings: 'The map is loaded again each time the card is drawn.' })
+      change({ state: 'ready', version: 'v1', said: 'The map now fills the card. A tap opens it over the whole page.', parts: ['approvals'], shared: true, shows, files: ['frontend/src/a.tsx', 'mobile/src/a.tsx'], failures: [{ check: 'go', tests: ['TestMapHeight'] }], findings: 'The map is loaded again each time the card is drawn.' })
       card({ kind: 'kami.install', title: 'Install: A map that fills the card' })
     },
     restarting() { change({ state: 'installing' }); set({ recovery: { ...self.recovery, phase: 'switching' } }) },
@@ -54,9 +55,11 @@ function selfHost() {
       away = false; change({ state: 'installed', on: true })
       set({ resting: true, recovery: { running: 'v1', kept: 'factory', release: 'one', published: true, versions: [{ id: 'factory', title: 'Kami 1.0', release: 'one', made: '2026-11-02T10:00:00Z' }, { id: 'v1', title: 'A map that fills the card' }], code: 'K7QM-2XPD-9RTW', waiting: { before: 'factory', until: new Date(Date.now() + 600_000).toISOString() } } })
     },
+    /** It shows only in the other apps, or in none. */
+    webOnly() { change({ shows: shows.slice(0, 1) }) }, phoneOnly() { change({ shows: shows.slice(1) }) }, nowhere() { change({ shows: [] }) }, both() { change({ shows }) },
     without() { set({ available: false, recovery: undefined, changes: [] }) },
   }
-  return { ...host, answer, calls, steps }
+  return { ...host, answer, calls, steps, running: () => self.recovery?.running }
 }
 
 async function run(browser, port, host, width, shots) {
@@ -76,7 +79,7 @@ async function run(browser, port, host, width, shots) {
   try {
     // The wish. The chat that it comes from gets no message.
     await page.goto(url + '/chat/' + main); await page.getByText('Here is the walk.').waitFor()
-    await button('Chat options').click(); await shot('menu'); await button('Improve Kami').click()
+    await button(width > 900 ? 'More' : 'Chat options').click(); await shot('menu'); await button('Improve Kami').click()
     const sheet = page.getByRole('dialog', { name: 'Improve Kami' })
     assert.equal(await button('Send', sheet).isDisabled(), true)
     await sheet.getByLabel('What should be different?').fill('The map is too small to read'); await fits('the sheet'); await shot('sheet')
@@ -88,17 +91,21 @@ async function run(browser, port, host, width, shots) {
     // The card about the change waits in the chat Improve Kami, and in the line of any other chat.
     host.steps.found(); await line.getByText('Waiting for you').waitFor()
     await button('Open', line).click(); await page.waitForURL(url + '/chat/' + work)
-    await button('Make this change').waitFor(); await page.getByText('Nothing changes in your Kami until you install it.').waitFor(); await fits('the first card'); await shot('make')
+    await button('Make this change').waitFor(); await page.getByText('Nothing changes in your Kami until you install it.').waitFor(); await page.getByText('Where you see it').waitFor(); assert.equal(await page.getByText('Looks different there.').count(), 2); await fits('the first card'); await shot('make')
     await button('Make this change').click(); await button('Make this change').waitFor({ state: 'detached' })
 
     // The second card says what the owner should know.
     host.steps.made()
-    await button('Install').waitFor(); await page.getByText('This check fails: go · TestMapHeight').waitFor(); await page.getByText('It touches parts that protect you: approvals.').waitFor(); await fits('the second card'); await shot('install')
+    await button('Install').waitFor(); await page.getByText('This check fails: go · TestMapHeight').waitFor(); await page.getByText('It touches parts that protect you: approvals.').waitFor(); await page.getByText('Any chat with a map: a tap opens it over the whole screen.').waitFor(); await fits('the second card'); await shot('install')
     await button('Install').click()
 
-    // Kami restarts, and then has to be kept.
+    // Kami restarts, and then has to be kept. The page is from before, so it loads itself again.
+    const loaded = page.waitForEvent('load')
     host.steps.restarting(); await bar.getByText('Kami is restarting…').waitFor(); host.steps.gone(); host.steps.trying()
-    await bar.getByText(/goes back in \d+\smin/).waitFor(); await fits('the bar'); await shot('keep')
+    await bar.getByText(/goes back in \d+\smin/).waitFor(); await loaded; await bar.getByText('Look here: Any chat with a map: the map is as wide as the card.').waitFor(); await fits('the bar'); await shot('keep')
+    // A change that shows in another app says so here, or the owner would look for it in vain.
+    host.steps.phoneOnly(); await bar.getByText(/^A map that fills the card Nothing looks different in the app you are using now. You see it in: Phone app – Any chat/).waitFor(); await fits('the bar for the other app'); await shot('keep-elsewhere')
+    host.steps.nowhere(); await bar.getByText(/Nothing looks different. It changes how Kami works/).waitFor(); host.steps.both()
     const place = await bar.boundingBox(); assert.ok(place.x >= 0 && place.x + place.width <= width && place.y >= 0 && place.y + place.height <= 900)
 
     // The page has it all, also while the bar is there.

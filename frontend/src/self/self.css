@@ -6,6 +6,14 @@
 .asked-line .text-button { padding: 0; font-size: 13px; }
 .asked-line .icon-button { width: 28px; height: 28px; margin-right: -8px; }
 .change-facts { margin: 0; padding-left: 18px; list-style: disc; display: grid; gap: 4px; font-size: 13px; }
+/* A row for each app, so that the one without the change is named too. */
+.change-places { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; font-size: 14px; }
+.change-places > p, .change-places dl, .change-places dd { margin: 0; }
+.change-places dl { display: grid; gap: 8px; }
+.change-places dt { font-weight: 550; }
+.change-places dt small { display: inline; margin-left: 8px; color: var(--muted); font-size: 13px; font-weight: 400; }
+.change-places dd { overflow-wrap: anywhere; }
+.change-places [data-same] { color: var(--muted); }
 .change-findings { font-size: 13px; }
 .change-findings summary, .change-list summary { cursor: pointer; color: var(--muted); }
 .change-findings p, .change-list p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -15,6 +23,9 @@
 #root > .keep-bar ~ .app { flex: 1; height: auto; }
 .keep-bar > div { display: flex; gap: 8px; }
 .keep-bar button { min-height: 36px; }
+.keep-bar > p { flex-basis: 100%; order: -1; margin: 0; text-align: center; text-wrap: pretty; overflow-wrap: anywhere; }
+.keep-bar > p > strong { display: block; font-weight: 600; }
+.keep-bar .feedback { order: 1; }
 .keep-bar .feedback { flex-basis: 100%; margin: 0; }
 .your-changes { display: grid; gap: 12px; justify-items: stretch; max-width: 640px; }
 .your-changes h3 { margin: 14px 0 0; font-size: 15px; font-weight: 600; }

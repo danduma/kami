@@ -2050,5 +2050,8 @@
   "Anything that cannot be undone waits for your button.": "元に戻せないことは、あなたがボタンを押すまで待ちます。",
   "Its chat is gone or in the archive.": "チャットが削除されたか、アーカイブされています。",
   "The main chat has not started yet.": "メインチャットがまだ始まっていません。",
-  "Active tasks: {count}": "アクティブなタスク: {count}"
+  "Active tasks: {count}": "アクティブなタスク: {count}",
+  "Show your changes in this app too?": "このアプリにも変更を表示しますか？",
+  "Your Kami has pages that you changed. This app has its own copy and shows them only if you allow it. You can change this in the menu.": "あなたの Kami には変更した画面があります。このアプリは自分のコピーを持っており、許可した場合だけそれを表示します。メニューで変更できます。",
+  "Show them": "表示する"
 }

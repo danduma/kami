@@ -2050,5 +2050,8 @@
   "Anything that cannot be undone waits for your button.": "無法復原的操作會等您按下按鈕。",
   "Its chat is gone or in the archive.": "它的會話已刪除或已封存。",
   "The main chat has not started yet.": "主會話尚未開始。",
-  "Active tasks: {count}": "執行中的任務：{count}"
+  "Active tasks: {count}": "執行中的任務：{count}",
+  "Show your changes in this app too?": "也在此應用程式中顯示你的變更嗎？",
+  "Your Kami has pages that you changed. This app has its own copy and shows them only if you allow it. You can change this in the menu.": "你的 Kami 有你變更過的頁面。此應用程式有自己的副本，只有在你允許時才會顯示它們。你可以在選單中修改。",
+  "Show them": "顯示"
 }

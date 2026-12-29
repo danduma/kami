@@ -10,7 +10,7 @@ import { Arrivals } from '../Grow'
 import { CardFrame } from './CardView'
 import { LessonBody } from './LessonCard'
 import { lessonText } from './lesson'
-import { ChangeFacts } from '../../self/ChangeCard'
+import { ChangeFacts, ChangePlaces } from '../../self/ChangeCard'
 import { changesKami } from '../../self/changes'
 import { selfText } from '../../self/words'
 
@@ -61,6 +61,7 @@ function ChangeBody({ request, userId, refresh }: Parameters<typeof ApprovalBody
     {event && <EventBody event={event} />}
     {shown && (plain ? <p className="approval-words">{shown}</p> : <pre className="approval-words approval-detail">{shown}</pre>)}
     {shown !== detail && <button type="button" className="text-button approval-more" onClick={() => setWhole(true)}>{t('Show everything')}</button>}
+    {kami === 'make' && request.change && <ChangePlaces change={request.change} />}
     {kami === 'install' && request.change && <ChangeFacts change={request.change} />}
     {!!exact && !exactly && <button type="button" className="text-button approval-more" onClick={() => setExactly(true)}>{eventText(language, 'exact')}</button>}
     {exactly && <pre className="approval-words approval-detail">{exact}</pre>}

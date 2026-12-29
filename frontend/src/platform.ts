@@ -1,6 +1,8 @@
 import type { LoopbackReceiver } from './extensions/useLoopbackAuthorization.ts'
 import type { Language } from './i18n/languages.cjs'
 
+/** Which pages the desktop app shows: `none` if its Kami has no changed ones, `off` if it has and the app shows its own. */
+export type Pages = 'none' | 'off' | 'on'
 export type ServerProblem = 'invalid' | 'unreachable'
 
 /** What differs between the browser and the desktop app, which render the same interface. */
@@ -19,6 +21,8 @@ export type Platform = {
   /** Something happened in a chat that may need the user. `named` tells several accounts apart. */
   onAttention?(sessionId: string, kind: 'approval' | 'question' | 'completed', account: string, named: boolean): void
   oauth?: LoopbackReceiver
+  /** The desktop app has a copy of the pages. A Kami that its owner changed has others, which it can show instead. */
+  pages?: { look(): Promise<Pages>; show(on: boolean): Promise<void> }
 }
 
 export const platform: Platform = {

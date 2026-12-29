@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('desktop', {
   setServer: value => ipcRenderer.invoke('desktop:server', value),
   configuration: () => ipcRenderer.invoke('desktop:configuration'),
   notify: value => ipcRenderer.invoke('desktop:notify', value),
+  pages: { look: () => ipcRenderer.invoke('desktop:pages'), show: on => ipcRenderer.invoke('desktop:pages-show', on) },
   quick: {
     keys: () => ipcRenderer.invoke('desktop:quick-keys'),
     choose: value => ipcRenderer.invoke('desktop:quick-choose', value),

@@ -2050,5 +2050,8 @@
   "Anything that cannot be undone waits for your button.": "O que não pode ser desfeito espera você confirmar no botão.",
   "Its chat is gone or in the archive.": "A conversa dela não existe mais ou está arquivada.",
   "The main chat has not started yet.": "A conversa principal ainda não começou.",
-  "Active tasks: {count}": "Tarefas ativas: {count}"
+  "Active tasks: {count}": "Tarefas ativas: {count}",
+  "Show your changes in this app too?": "Mostrar suas mudanças também neste app?",
+  "Your Kami has pages that you changed. This app has its own copy and shows them only if you allow it. You can change this in the menu.": "Seu Kami tem páginas que você mudou. Este app tem a própria cópia e só as mostra se você permitir. Você pode mudar isso no menu.",
+  "Show them": "Mostrar"
 }

@@ -2050,5 +2050,8 @@
   "Anything that cannot be undone waits for your button.": "되돌릴 수 없는 일은 버튼을 누를 때까지 기다립니다.",
   "Its chat is gone or in the archive.": "채팅이 없어졌거나 보관되어 있습니다.",
   "The main chat has not started yet.": "기본 채팅이 아직 시작되지 않았습니다.",
-  "Active tasks: {count}": "활성 작업: {count}"
+  "Active tasks: {count}": "활성 작업: {count}",
+  "Show your changes in this app too?": "이 앱에도 내 변경 사항을 표시할까요?",
+  "Your Kami has pages that you changed. This app has its own copy and shows them only if you allow it. You can change this in the menu.": "Kami에 내가 바꾼 화면이 있습니다. 이 앱은 자체 사본이 있으며 허용할 때만 그 화면을 표시합니다. 메뉴에서 바꿀 수 있습니다.",
+  "Show them": "표시"
 }
