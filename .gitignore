@@ -1,3 +1,6 @@
+# Everything local that is not source: backups, builds, logs and temporary files. See CONTRIBUTING.md
+/work/
+
 # Build output, dependency caches and test reports
 /.cache/
 /bin/

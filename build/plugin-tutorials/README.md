@@ -11,7 +11,7 @@ Each scene in the private recipe has `image`, `crop: [left,top,right,bottom]`,
 and `captions: {"en": [title, body], "zh-CN": [title, body]}`.
 
 ```sh
-python3 build/plugin-tutorials/render.py .cache/tutorial-recipe.json \
+python3 build/plugin-tutorials/render.py work/tmp/tutorial-recipe.json \
   --language en --font /path/to/a/unicode-font.ttf \
   --output ../kami-plugins/plugins/x/assets/account-setup.en.mp4
 ```

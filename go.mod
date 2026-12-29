@@ -2,6 +2,9 @@ module kami
 
 go 1.26.0
 
+// Local files, which may hold copies of the source.
+ignore ./work
+
 require (
 	github.com/dop251/goja v0.0.0-20261009133625-a4bedf5f6000
 	github.com/emersion/go-imap/v2 v2.0.0-beta.10

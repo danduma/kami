@@ -10,7 +10,7 @@ const { signIn, openSettings } = require('./sign-in.cjs')
 async function run() {
   const { translate } = await import('../../frontend/src/i18n/translate.ts')
   const root = path.resolve(__dirname, '..')
-  const output = path.resolve(process.env.LOCALE_QA_OUTPUT || path.join(root, '../.local/client-locales'))
+  const output = path.resolve(process.env.LOCALE_QA_OUTPUT || path.join(root, '../work/tmp/client-locales'))
   const fixture = await startFixture({ webRoot: path.join(root, '../frontend/dist') })
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'kami-locales-'))
   let browser, app

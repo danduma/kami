@@ -25,7 +25,7 @@ func run(args []string) error {
 	profile := f.String("env-file", "", "shared deployment profile (default .env)")
 	tuning := f.String("config", "", "optional buildeci tuning YAML")
 	output := f.String("output", "json", "output format: json or cache-id")
-	state := f.String("state-dir", ".cache/buildeci", "local cache operation state")
+	state := f.String("state-dir", "work/buildeci", "local cache operation state")
 	operation := f.String("operation", "default", "operation name; use a new name for a deliberate new cache")
 	writeProfile := f.Bool("write-profile", false, "save the Ready cache ID in the deployment profile")
 	if err := f.Parse(args[1:]); err != nil {

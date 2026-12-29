@@ -11,7 +11,7 @@
 Each check says which files it reads. A check that passed with exactly those files is not run
 again, unless --force is given. --against DIR takes another checkout as one where everything
 passed: only what differs from it is checked, down to the Go packages. One run at a time uses the checkout; a second one waits, and then
-uses the results of the first where they fit. Logs are in .cache/ci.
+uses the results of the first where they fit. Logs are in work/ci.
 """
 
 import argparse
@@ -28,7 +28,7 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-LOGS = ROOT / ".cache" / "ci"
+LOGS = ROOT / "work" / "ci"
 # 6 of 10 processors. Most tests wait more than they compute, but other agents work here too.
 SLOTS = min(6, max(2, (os.cpu_count() or 2) * 6 // 10))
 DAY = 86400
@@ -481,7 +481,7 @@ def environment(stages):
     # Plugin installation depends on the exact pnpm the Host image ships, so use that version
     # from a private copy instead of whatever is installed globally.
     version = json.loads((ROOT / "extensions/cordis/package.json").read_text())["packageManager"].split("@")[1]
-    home = ROOT / ".cache" / f"pnpm-{version}"
+    home = ROOT / "work" / "cache" / f"pnpm-{version}"
     if not (home / "node_modules/.bin/pnpm").exists():
         subprocess.run(["npm", "install", "--prefix", home, "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error", f"pnpm@{version}"], check=True)
     os.environ["PATH"] = f"{home}/node_modules/.bin:{os.environ['PATH']}"
@@ -662,7 +662,7 @@ def main():
     try:
         night = json.loads((LOGS / "nightly.json").read_text())
         if not night["passed"]:
-            say(f"Note: the nightly run of {night['at']} failed at {night['commit']}. See .cache/ci/nightly.log.")
+            say(f"Note: the nightly run of {night['at']} failed at {night['commit']}. See work/ci/nightly.log.")
     except (FileNotFoundError, ValueError, KeyError):
         pass
 

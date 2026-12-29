@@ -25,6 +25,15 @@ the checks and builds. The rules here about `main`, commits, versions, `make ci-
 nightly run, private files and Docker do not apply. Everything about how the code is written
 does.
 
+## Local files go into `work/`
+
+Put everything that is not source into the ignored folder `work/`: temporary files into `work/tmp`,
+release exports and builds into `work/builds`, copies made before an update into `work/backups`, designs
+into `work/mockups`, swarm runs into `work/swarm` (instead of `.ultrapowers/swarm`). Do not write to
+`/tmp`, `~/Library/Caches`, `.cache`, `.local` or another place, also when a skill or a habit says so. Delete your
+files in `work/tmp` and `work/builds` before you finish, and keep only the two newest backups of each kind. The
+[contribution guide](CONTRIBUTING.md#local-files) lists the folders.
+
 ## Checks
 
 - While working, run only the tests of what you touched.
@@ -41,7 +50,7 @@ does.
   share this computer; `scripts/ci.sh` runs one at a time, waits for its turn and reuses
   results. For one check, use `./scripts/ci.sh changed --only CHECK`.
 - Every check runs again each night. If a run says that the nightly one failed, look at
-  `.cache/ci/nightly.log`, and tell the user if your change is not the cause.
+  `work/ci/nightly.log`, and tell the user if your change is not the cause.
 
 ## Checks in Kami ask the owner
 

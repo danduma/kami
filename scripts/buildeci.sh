@@ -42,9 +42,9 @@ if ! docker image inspect "$controller_image" >/dev/null 2>&1; then
 fi
 profile_dir="$(cd "$(dirname "$profile")" && pwd)"
 profile_name="$(basename "$profile")"
-mkdir -p .cache/buildeci
+mkdir -p work/buildeci
 # Only the profile directory, operation state, and optional tuning are needed.
-mounts=(-v "$profile_dir:/profile" -v "$repo_dir/.cache/buildeci:/state")
+mounts=(-v "$profile_dir:/profile" -v "$repo_dir/work/buildeci:/state")
 forwarded_args=()
 for ((i=0; i<${#args[@]}; i+=2)); do
   if [[ "${args[i]}" == --config ]]; then

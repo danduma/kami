@@ -3,14 +3,14 @@
 #   install    run every night at 04:30, or when the computer next wakes
 #   uninstall  stop doing that
 #   run        run now: everything with Docker, or without it when Docker is not running
-# The outcome is in .cache/ci/nightly.json and nightly.log. A failure also shows a notification.
+# The outcome is in work/ci/nightly.json and nightly.log. A failure also shows a notification.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 label=local.kami.nightly-checks
 plist="$HOME/Library/LaunchAgents/$label.plist"
 case "${1:-}" in
 install)
-  mkdir -p .cache/ci "$(dirname "$plist")"
+  mkdir -p work/ci "$(dirname "$plist")"
   # launchd starts with almost no PATH, so keep the folders that the tools are in now.
   path="$(for tool in go node python3 rg uv docker git; do dirname "$(command -v "$tool")"; done | awk '!seen[$0]++' | paste -sd: -)"
   python3 - "$plist" "$label" "$PWD" "$path:/usr/bin:/bin:/usr/sbin:/sbin" <<'PY'
@@ -23,8 +23,8 @@ with open(plist, "wb") as file:
         "WorkingDirectory": root,
         "EnvironmentVariables": {"PATH": path},
         "StartCalendarInterval": {"Hour": 4, "Minute": 30},
-        "StandardOutPath": f"{root}/.cache/ci/nightly.log",
-        "StandardErrorPath": f"{root}/.cache/ci/nightly.log",
+        "StandardOutPath": f"{root}/work/ci/nightly.log",
+        "StandardErrorPath": f"{root}/work/ci/nightly.log",
         "Nice": 5,
     }, file)
 PY
@@ -37,7 +37,7 @@ uninstall)
   rm -f "$plist"
   ;;
 run)
-  mkdir -p .cache/ci
+  mkdir -p work/ci
   mode=full
   docker info >/dev/null 2>&1 || mode=fast
   commit="$(git rev-parse --short HEAD)"
@@ -46,10 +46,10 @@ run)
   passed=true
   ./scripts/ci.sh "$mode" --force || passed=false
   printf '{"passed": %s, "mode": "%s", "at": "%s", "commit": "%s", "uncommitted": %s}\n' \
-    "$passed" "$mode" "$(date '+%F %H:%M')" "$commit" "$uncommitted" > .cache/ci/nightly.json.new
-  mv .cache/ci/nightly.json.new .cache/ci/nightly.json
+    "$passed" "$mode" "$(date '+%F %H:%M')" "$commit" "$uncommitted" > work/ci/nightly.json.new
+  mv work/ci/nightly.json.new work/ci/nightly.json
   if [[ "$passed" == false ]]; then
-    osascript -e 'display notification "See .cache/ci/nightly.log" with title "Kami: the nightly checks failed"' >/dev/null 2>&1 || true
+    osascript -e 'display notification "See work/ci/nightly.log" with title "Kami: the nightly checks failed"' >/dev/null 2>&1 || true
     exit 1
   fi
   ;;

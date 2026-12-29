@@ -31,7 +31,7 @@ Use one literal `KEY=value` per line. Blank lines and full-line comments are
 allowed. Values can contain spaces, `#`, `$` and `=`. Private profiles use
 mode 0600. Git and Docker exclude `.env`, `.env.*`, `*.env` and `*.env.*`
 files, except for the root `.env.example` template. For other names, keep
-private profiles outside the checkout or under the ignored `.local/` directory.
+private profiles outside the checkout or under the ignored `work/` directory.
 Create the directory first if passing a new path to `--init-env`.
 
 Compose mounts only the selected env file read-only at `/config/deployment.env`,

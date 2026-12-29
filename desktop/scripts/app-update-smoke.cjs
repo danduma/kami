@@ -8,7 +8,7 @@ const { startFixture } = require('./controller-fixture.cjs')
 const { signIn } = require('./sign-in.cjs')
 
 async function run() {
-  const root = path.resolve(__dirname, '../..'), output = path.join(root, '.local/app-update')
+  const root = path.resolve(__dirname, '../..'), output = path.join(root, 'work/tmp/app-update')
   await fs.mkdir(output, { recursive: true })
   const fixture = await startFixture({ webRoot: path.join(root, 'frontend/dist') })
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true })

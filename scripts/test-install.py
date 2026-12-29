@@ -27,8 +27,8 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 
 def main():
-    work = ROOT / ".cache"
-    work.mkdir(exist_ok=True)
+    work = ROOT / "work" / "tmp"
+    work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="install-test-", dir=work) as directory:
         stage = Path(directory)
         source = stage / "source"

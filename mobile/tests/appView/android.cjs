@@ -8,7 +8,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { listen } = require('./listener.cjs')
 
-const mobile = path.resolve(__dirname, '../..'), scratch = path.resolve(mobile, '../.cache/app-view-trial'), project = path.join(scratch, 'project')
+const mobile = path.resolve(__dirname, '../..'), scratch = path.resolve(mobile, '../work/tmp/app-view-trial'), project = path.join(scratch, 'project')
 const sdk = process.env.ANDROID_HOME ?? path.join(process.env.HOME, 'Library/Android/sdk')
 const env = {
   ...process.env, CI: '1', ANDROID_HOME: sdk, ANDROID_AVD_HOME: path.join(scratch, 'avd'),

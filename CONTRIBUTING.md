@@ -99,12 +99,31 @@ Everybody can have their own Kami changed from a chat; see
 [Changing Kami](docs/changing-kami.md). Such a change stays in that installation. To offer
 one to everybody, open a pull request from a fork like for any other contribution.
 
+## Local files
+
+Everything on your computer that is not source goes into `work/`, at the root of the
+checkout. Git, Docker and Go leave it out. Do not make other folders for it: not in
+`/tmp`, in `~/Library/Caches`, or in a hidden folder.
+
+| Folder | What it holds | May be deleted |
+| --- | --- | --- |
+| `work/tmp/` | Temporary files, trial copies, test output, screenshots | Always, when nothing uses it |
+| `work/cache/` | Downloads and tools that come back by themselves | Always, when no check runs |
+| `work/builds/` | Exports and builds for a release | After the release is installed |
+| `work/ci/` | Logs and results of the checks | Yes, then every check runs again |
+| `work/backups/` | Copies of data and of apps, made before an update | All but the two newest of each |
+| `work/mockups/`, `work/sim/`, `work/swarm/` | Designs, simulator results, notes of agents | Ask their owner |
+| `work/private/`, `work/server/` | Private references; the settings of a server that runs from here | No |
+
+Tests that make a folder in the system's temporary folder and remove it when they end may
+go on doing that. What stays after a command belongs in `work/`.
+
 ## Development and verification
 
 There is no hosted CI. Before opening or merging a pull request, run
 `make ci-changed` and record the result in the pull request. You need Go, Node.js 24,
 Python 3, ripgrep and [uv](https://docs.astral.sh/uv/), and a running Docker engine for
-the runs that use it. Logs go to `.cache/ci/`.
+the runs that use it. Logs go to `work/ci/`.
 
 | Command | What it runs | When |
 | --- | --- | --- |

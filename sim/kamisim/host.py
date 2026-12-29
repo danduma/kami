@@ -271,7 +271,7 @@ class ScriptedModel:
 
 # ---- the program
 
-CACHE = REPOSITORY / "sim" / ".cache"
+CACHE = REPOSITORY / "work" / "cache" / "sim"
 _built: dict[Path, tuple[Path, int]] = {}  # with the lock that keeps the file
 _building = threading.Lock()
 

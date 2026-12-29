@@ -114,8 +114,8 @@ fi
 # Forward only explicitly set shell variables for this launch. The temporary
 # Compose override contains variable names, never credential values.
 if ((${#environment_keys[@]})); then
-  mkdir -p .cache
-  environment_override="$(mktemp "$repo_dir/.cache/start-env.XXXXXX")"
+  mkdir -p work/tmp
+  environment_override="$(mktemp "$repo_dir/work/tmp/start-env.XXXXXX")"
   trap 'rm -f "$environment_override"' EXIT
   {
     printf 'services:\n  controller:\n    environment:\n'

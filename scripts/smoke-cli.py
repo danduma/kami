@@ -99,8 +99,8 @@ def wait_for(check, timeout=35):
 
 def main():
     global BASE
-    work = ROOT / ".cache"
-    work.mkdir(exist_ok=True)
+    work = ROOT / "work" / "tmp"
+    work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="compose-smoke-", dir=work) as directory:
         profile = Path(directory) / ".env"
         profile_text = ("HOST_IMAGE=" + os.environ.get("HARNESS_TEST_HOST_IMAGE", "ghcr.io/kamiagent/kami-host:latest") + "\n"
