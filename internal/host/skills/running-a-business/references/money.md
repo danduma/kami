@@ -8,6 +8,7 @@ come profit, tax and the forecast.
 - A file from the bank is the way that works everywhere: CAMT, MT940, OFX, QIF, CSV, also in a ZIP. `keep_file`, then
   `movement.file`. Overlapping files are fine, no line comes in twice. A table asks once which column is what: check the
   first lines that it shows, above all the sign and the date.
+- The file may be in the chat, in a mail or in a connected folder. Take it from there, without asking the user to upload it.
 - Never type lines from a picture if a file can be had. Explain where their bank has the export.
 - Afterwards say it in one line: "142 lines, 131 clear, 11 questions, the balance is right." If the balance is off, a
   part of the time is missing or doubled. Find it before you go on.
