@@ -1,0 +1,519 @@
+[
+  {
+    "do": "signin",
+    "values": {
+      "applicationId": "app-1",
+      "bank": "hafenbank",
+      "country": "de",
+      "session": "7b1e0f6e-0000-4000-8000-000000000001"
+    },
+    "answers": {
+      "GET /aspsps?country=DE&psu_type=business&service=AIS": {
+        "json": {
+          "aspsps": [
+            {
+              "name": "Hafenbank",
+              "country": "DE",
+              "maximum_consent_validity": 15552000
+            },
+            {
+              "name": "Hansebank Lübeck",
+              "country": "DE",
+              "maximum_consent_validity": 7776000
+            },
+            {
+              "name": "Hansebank Kiel",
+              "country": "DE",
+              "maximum_consent_validity": 7776000
+            }
+          ]
+        }
+      },
+      "POST /auth": {
+        "json": {
+          "url": "https://auth.enablebanking.com/ais/start?sessionid=1",
+          "authorization_id": "1"
+        }
+      },
+      "POST /sessions": {
+        "json": {
+          "session_id": "7b1e0f6e-0000-4000-8000-000000000001",
+          "accounts": [],
+          "access": {
+            "valid_until": "2027-05-30T10:00:00+00:00"
+          }
+        }
+      }
+    },
+    "expect": {
+      "result": {
+        "page": "https://auth.enablebanking.com/ais/start?sessionid=1",
+        "access": "7b1e0f6e-0000-4000-8000-000000000001",
+        "values": {
+          "session": "7b1e0f6e-0000-4000-8000-000000000001",
+          "bank": "Hafenbank"
+        }
+      }
+    }
+  },
+  {
+    "name": "several banks fit the name",
+    "do": "signin",
+    "values": {
+      "applicationId": "app-1",
+      "bank": "Hansebank",
+      "country": "de",
+      "session": "7b1e0f6e-0000-4000-8000-000000000001"
+    },
+    "answers": {
+      "GET /aspsps?country=DE&psu_type=business&service=AIS": {
+        "json": {
+          "aspsps": [
+            {
+              "name": "Hafenbank",
+              "country": "DE",
+              "maximum_consent_validity": 15552000
+            },
+            {
+              "name": "Hansebank Lübeck",
+              "country": "DE",
+              "maximum_consent_validity": 7776000
+            },
+            {
+              "name": "Hansebank Kiel",
+              "country": "DE",
+              "maximum_consent_validity": 7776000
+            }
+          ]
+        }
+      }
+    },
+    "expect": {
+      "error": "Enter one of these: Hansebank Kiel, Hansebank Lübeck"
+    }
+  },
+  {
+    "do": "profile",
+    "values": {
+      "applicationId": "app-1",
+      "bank": "hafenbank",
+      "country": "de",
+      "session": "7b1e0f6e-0000-4000-8000-000000000001"
+    },
+    "answers": {
+      "GET /sessions/7b1e0f6e-0000-4000-8000-000000000001": {
+        "json": {
+          "status": "AUTHORIZED",
+          "aspsp": {
+            "name": "Hafenbank",
+            "country": "DE"
+          },
+          "psu_type": "business",
+          "accounts": [
+            "7b1e0f6e-0000-4000-8000-00000000000a"
+          ],
+          "accounts_data": [
+            {
+              "uid": "7b1e0f6e-0000-4000-8000-00000000000a",
+              "identification_hash": "hash1"
+            }
+          ],
+          "access": {
+            "valid_until": "2027-05-30T10:00:00+00:00"
+          }
+        }
+      }
+    },
+    "expect": {
+      "result": {
+        "name": "Hafenbank",
+        "handle": "Hafenbank, DE"
+      }
+    }
+  },
+  {
+    "do": "list",
+    "source": "bank",
+    "values": {
+      "applicationId": "app-1",
+      "bank": "hafenbank",
+      "country": "de",
+      "session": "7b1e0f6e-0000-4000-8000-000000000001"
+    },
+    "answers": {
+      "GET /sessions/7b1e0f6e-0000-4000-8000-000000000001": {
+        "json": {
+          "status": "AUTHORIZED",
+          "aspsp": {
+            "name": "Hafenbank",
+            "country": "DE"
+          },
+          "psu_type": "business",
+          "accounts": [
+            "7b1e0f6e-0000-4000-8000-00000000000a"
+          ],
+          "accounts_data": [
+            {
+              "uid": "7b1e0f6e-0000-4000-8000-00000000000a",
+              "identification_hash": "hash1"
+            }
+          ],
+          "access": {
+            "valid_until": "2027-05-30T10:00:00+00:00"
+          }
+        }
+      },
+      "GET /accounts/7b1e0f6e-0000-4000-8000-00000000000a/details": {
+        "json": {
+          "uid": "7b1e0f6e-0000-4000-8000-00000000000a",
+          "account_id": {
+            "iban": "DE02120300000000202051"
+          },
+          "name": "Atelier Lindgren",
+          "details": null,
+          "product": "Geschäftskonto",
+          "currency": "EUR",
+          "cash_account_type": "CACC",
+          "identification_hash": "hash1"
+        }
+      },
+      "GET /accounts/7b1e0f6e-0000-4000-8000-00000000000a/balances": {
+        "json": {
+          "balances": [
+            {
+              "name": "Available",
+              "balance_amount": {
+                "currency": "EUR",
+                "amount": "990.00"
+              },
+              "balance_type": "ITAV",
+              "reference_date": "2026-12-02"
+            },
+            {
+              "name": "Booked",
+              "balance_amount": {
+                "currency": "EUR",
+                "amount": "1001.25"
+              },
+              "balance_type": "CLBD",
+              "reference_date": "2026-12-01"
+            }
+          ]
+        }
+      },
+      "GET /accounts/7b1e0f6e-0000-4000-8000-00000000000a/transactions?strategy=longest": {
+        "json": {
+          "transactions": [
+            {
+              "entry_reference": "55",
+              "transaction_amount": {
+                "currency": "EUR",
+                "amount": "119.00"
+              },
+              "credit_debit_indicator": "CRDT",
+              "status": "BOOK",
+              "booking_date": "2026-12-01",
+              "value_date": "2026-12-01",
+              "debtor": {
+                "name": "Bäckerei Korn"
+              },
+              "debtor_account": {
+                "iban": "DE89370400440532013000"
+              },
+              "remittance_information": [
+                "2026-014",
+                "Danke"
+              ],
+              "reference_number": "RF18539007547034"
+            },
+            {
+              "entry_reference": "56",
+              "transaction_amount": {
+                "currency": "EUR",
+                "amount": "5.00"
+              },
+              "credit_debit_indicator": "DBIT",
+              "status": "PDNG",
+              "booking_date": "2026-12-01",
+              "value_date": "2026-12-01"
+            }
+          ],
+          "continuation_key": "next"
+        }
+      },
+      "GET /accounts/7b1e0f6e-0000-4000-8000-00000000000a/transactions?strategy=longest&continuation_key=next": {
+        "json": {
+          "transactions": [
+            {
+              "entry_reference": null,
+              "transaction_amount": {
+                "currency": "EUR",
+                "amount": "0.10"
+              },
+              "credit_debit_indicator": "DBIT",
+              "status": "BOOK",
+              "booking_date": "2026-12-01",
+              "value_date": "2026-12-01",
+              "remittance_information": [
+                "Buchungsentgelt"
+              ]
+            },
+            {
+              "entry_reference": null,
+              "transaction_amount": {
+                "currency": "EUR",
+                "amount": "0.10"
+              },
+              "credit_debit_indicator": "DBIT",
+              "status": "BOOK",
+              "booking_date": "2026-12-01",
+              "value_date": "2026-12-01",
+              "remittance_information": [
+                "Buchungsentgelt"
+              ]
+            }
+          ],
+          "continuation_key": null
+        }
+      }
+    },
+    "expect": {
+      "items": [
+        {
+          "id": "hash1",
+          "title": "Geschäftskonto",
+          "record": {
+            "collection": "accounts",
+            "value": {
+              "name": "Geschäftskonto",
+              "kind": "bank",
+              "bank": "Hafenbank",
+              "iban": "DE02120300000000202051",
+              "currency": "EUR",
+              "balance": {
+                "amount": 100125,
+                "currency": "EUR"
+              },
+              "balanceOn": "2026-12-01"
+            }
+          }
+        },
+        {
+          "id": "hash1/55",
+          "title": "Bäckerei Korn",
+          "record": {
+            "collection": "movements",
+            "value": {
+              "account": "hash1",
+              "day": "2026-12-01",
+              "amount": {
+                "amount": 11900,
+                "currency": "EUR"
+              },
+              "name": "Bäckerei Korn",
+              "text": "2026-014 Danke",
+              "iban": "DE89370400440532013000",
+              "reference": "RF18539007547034"
+            }
+          }
+        },
+        {
+          "id": "hash1/2026-12-01|-10||Buchungsentgelt|0",
+          "title": "Buchungsentgelt",
+          "record": {
+            "collection": "movements",
+            "value": {
+              "amount": {
+                "amount": -10,
+                "currency": "EUR"
+              }
+            }
+          }
+        },
+        {
+          "id": "hash1/2026-12-01|-10||Buchungsentgelt|1",
+          "title": "Buchungsentgelt",
+          "record": {
+            "collection": "movements",
+            "value": {
+              "amount": {
+                "amount": -10,
+                "currency": "EUR"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "what changed",
+    "do": "list",
+    "source": "bank",
+    "since": "2026-12-05T00:00:00Z",
+    "values": {
+      "applicationId": "app-1",
+      "bank": "hafenbank",
+      "country": "de",
+      "session": "7b1e0f6e-0000-4000-8000-000000000001"
+    },
+    "answers": {
+      "GET /sessions/7b1e0f6e-0000-4000-8000-000000000001": {
+        "json": {
+          "status": "AUTHORIZED",
+          "aspsp": {
+            "name": "Hafenbank",
+            "country": "DE"
+          },
+          "psu_type": "business",
+          "accounts": [
+            "7b1e0f6e-0000-4000-8000-00000000000a"
+          ],
+          "accounts_data": [
+            {
+              "uid": "7b1e0f6e-0000-4000-8000-00000000000a",
+              "identification_hash": "hash1"
+            }
+          ],
+          "access": {
+            "valid_until": "2027-05-30T10:00:00+00:00"
+          }
+        }
+      },
+      "GET /accounts/7b1e0f6e-0000-4000-8000-00000000000a/details": {
+        "json": {
+          "uid": "7b1e0f6e-0000-4000-8000-00000000000a",
+          "account_id": {
+            "iban": "DE02120300000000202051"
+          },
+          "name": "Atelier Lindgren",
+          "details": null,
+          "product": "Geschäftskonto",
+          "currency": "EUR",
+          "cash_account_type": "CACC",
+          "identification_hash": "hash1"
+        }
+      },
+      "GET /accounts/7b1e0f6e-0000-4000-8000-00000000000a/balances": {
+        "json": {
+          "balances": [
+            {
+              "name": "Available",
+              "balance_amount": {
+                "currency": "EUR",
+                "amount": "990.00"
+              },
+              "balance_type": "ITAV",
+              "reference_date": "2026-12-02"
+            },
+            {
+              "name": "Booked",
+              "balance_amount": {
+                "currency": "EUR",
+                "amount": "1001.25"
+              },
+              "balance_type": "CLBD",
+              "reference_date": "2026-12-01"
+            }
+          ]
+        }
+      },
+      "GET /accounts/7b1e0f6e-0000-4000-8000-00000000000a/transactions?date_from=2026-11-25": {
+        "json": {
+          "transactions": [
+            {
+              "entry_reference": "55",
+              "transaction_amount": {
+                "currency": "EUR",
+                "amount": "119.00"
+              },
+              "credit_debit_indicator": "CRDT",
+              "status": "BOOK",
+              "booking_date": "2026-12-01",
+              "value_date": "2026-12-01",
+              "debtor": {
+                "name": "Bäckerei Korn"
+              },
+              "debtor_account": {
+                "iban": "DE89370400440532013000"
+              },
+              "remittance_information": [
+                "2026-014",
+                "Danke"
+              ],
+              "reference_number": "RF18539007547034"
+            }
+          ]
+        }
+      }
+    },
+    "expect": {
+      "items": [
+        {
+          "id": "hash1",
+          "title": "Geschäftskonto",
+          "record": {
+            "collection": "accounts",
+            "value": {
+              "name": "Geschäftskonto",
+              "kind": "bank",
+              "bank": "Hafenbank",
+              "iban": "DE02120300000000202051",
+              "currency": "EUR",
+              "balance": {
+                "amount": 100125,
+                "currency": "EUR"
+              },
+              "balanceOn": "2026-12-01"
+            }
+          }
+        },
+        {
+          "id": "hash1/55",
+          "title": "Bäckerei Korn",
+          "record": {
+            "collection": "movements",
+            "value": {
+              "account": "hash1",
+              "day": "2026-12-01",
+              "amount": {
+                "amount": 11900,
+                "currency": "EUR"
+              },
+              "name": "Bäckerei Korn",
+              "text": "2026-014 Danke",
+              "iban": "DE89370400440532013000",
+              "reference": "RF18539007547034"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "the consent has ended",
+    "do": "list",
+    "source": "bank",
+    "values": {
+      "applicationId": "app-1",
+      "bank": "hafenbank",
+      "country": "de",
+      "session": "7b1e0f6e-0000-4000-8000-000000000001"
+    },
+    "answers": {
+      "GET /sessions/7b1e0f6e-0000-4000-8000-000000000001": {
+        "json": {
+          "status": "EXPIRED",
+          "aspsp": {
+            "name": "Hafenbank",
+            "country": "DE"
+          },
+          "accounts": []
+        }
+      }
+    },
+    "expect": {
+      "error": "does not accept this sign-in"
+    }
+  }
+]

@@ -1,0 +1,348 @@
+[
+  {
+    "do": "signin",
+    "values": {
+      "token": "aHR0cHM6Ly9icmlkZ2Uuc2ltcGxlZmluLm9yZy9zaW1wbGVmaW4vY2xhaW0vZXhhbXBsZQ=="
+    },
+    "answers": {
+      "POST /simplefin/claim/example": {
+        "text": "https://ana:secret@bridge.simplefin.org/simplefin\n"
+      }
+    },
+    "expect": {
+      "result": {
+        "access": "YW5hOnNlY3JldA==",
+        "values": {
+          "site": "bridge.simplefin.org"
+        }
+      }
+    }
+  },
+  {
+    "name": "a token that was used already",
+    "do": "signin",
+    "values": {
+      "token": "aHR0cHM6Ly9icmlkZ2Uuc2ltcGxlZmluLm9yZy9zaW1wbGVmaW4vY2xhaW0vZXhhbXBsZQ=="
+    },
+    "answers": {
+      "POST /simplefin/claim/example": {
+        "status": 403,
+        "text": "Forbidden"
+      }
+    },
+    "expect": {
+      "error": "SimpleFIN does not permit this"
+    }
+  },
+  {
+    "do": "profile",
+    "answers": {
+      "GET /simplefin/accounts": {
+        "json": {
+          "errlist": [],
+          "connections": [
+            {
+              "conn_id": "CON-1",
+              "name": "Harbor Bank",
+              "org_id": "INST-1",
+              "sfin_url": "https://bridge.simplefin.org/simplefin"
+            }
+          ],
+          "accounts": [
+            {
+              "id": "100",
+              "name": "Business checking",
+              "conn_id": "CON-1",
+              "currency": "USD",
+              "balance": "2210.55",
+              "available-balance": "2200.00",
+              "balance-date": 1796126400
+            }
+          ]
+        }
+      }
+    },
+    "expect": {
+      "result": {
+        "name": "Harbor Bank"
+      }
+    }
+  },
+  {
+    "do": "list",
+    "source": "bank",
+    "answers": {
+      "GET /simplefin/accounts": {
+        "json": {
+          "errlist": [],
+          "connections": [
+            {
+              "conn_id": "CON-1",
+              "name": "Harbor Bank",
+              "org_id": "INST-1",
+              "sfin_url": "https://bridge.simplefin.org/simplefin"
+            }
+          ],
+          "accounts": [
+            {
+              "id": "100",
+              "name": "Business checking",
+              "conn_id": "CON-1",
+              "currency": "USD",
+              "balance": "2210.55",
+              "available-balance": "2200.00",
+              "balance-date": 1796126400,
+              "transactions": [
+                {
+                  "id": "T1",
+                  "posted": 1796040000,
+                  "amount": "120.50",
+                  "description": "ACH CREDIT BAKERY KORN",
+                  "payee": "Bakery Korn"
+                },
+                {
+                  "id": "T2",
+                  "posted": 1796040000,
+                  "amount": "-9.00",
+                  "description": "MONTHLY FEE"
+                },
+                {
+                  "id": "T3",
+                  "posted": 0,
+                  "amount": "-5.00",
+                  "description": "Not booked yet",
+                  "pending": true
+                }
+              ]
+            },
+            {
+              "id": "9",
+              "name": "Miles",
+              "conn_id": "CON-1",
+              "currency": "https://harbor.example/miles",
+              "balance": "1000",
+              "balance-date": 1796126400,
+              "transactions": []
+            }
+          ]
+        }
+      }
+    },
+    "expect": {
+      "items": [
+        {
+          "id": "CON-1/100",
+          "title": "Business checking",
+          "record": {
+            "collection": "accounts",
+            "value": {
+              "name": "Business checking",
+              "kind": "bank",
+              "bank": "Harbor Bank",
+              "currency": "USD",
+              "balance": {
+                "amount": 221055,
+                "currency": "USD"
+              },
+              "balanceOn": "2026-12-01"
+            }
+          }
+        },
+        {
+          "id": "CON-1/100/T1",
+          "title": "Bakery Korn",
+          "at": "2026-11-30T12:00:00Z",
+          "record": {
+            "collection": "movements",
+            "value": {
+              "account": "CON-1/100",
+              "day": "2026-11-30",
+              "amount": {
+                "amount": 12050,
+                "currency": "USD"
+              },
+              "name": "Bakery Korn",
+              "text": "ACH CREDIT BAKERY KORN"
+            }
+          }
+        },
+        {
+          "id": "CON-1/100/T2",
+          "title": "MONTHLY FEE",
+          "record": {
+            "collection": "movements",
+            "value": {
+              "account": "CON-1/100",
+              "day": "2026-11-30",
+              "amount": {
+                "amount": -900,
+                "currency": "USD"
+              },
+              "name": "MONTHLY FEE"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "what changed",
+    "do": "list",
+    "source": "bank",
+    "since": "2026-11-29T00:00:00Z",
+    "answers": {
+      "GET /simplefin/accounts": {
+        "json": {
+          "errlist": [],
+          "connections": [
+            {
+              "conn_id": "CON-1",
+              "name": "Harbor Bank",
+              "org_id": "INST-1",
+              "sfin_url": "https://bridge.simplefin.org/simplefin"
+            }
+          ],
+          "accounts": [
+            {
+              "id": "100",
+              "name": "Business checking",
+              "conn_id": "CON-1",
+              "currency": "USD",
+              "balance": "2210.55",
+              "available-balance": "2200.00",
+              "balance-date": 1796126400,
+              "transactions": [
+                {
+                  "id": "T1",
+                  "posted": 1796040000,
+                  "amount": "120.50",
+                  "description": "ACH CREDIT BAKERY KORN",
+                  "payee": "Bakery Korn"
+                },
+                {
+                  "id": "T2",
+                  "posted": 1796040000,
+                  "amount": "-9.00",
+                  "description": "MONTHLY FEE"
+                },
+                {
+                  "id": "T3",
+                  "posted": 0,
+                  "amount": "-5.00",
+                  "description": "Not booked yet",
+                  "pending": true
+                }
+              ]
+            },
+            {
+              "id": "9",
+              "name": "Miles",
+              "conn_id": "CON-1",
+              "currency": "https://harbor.example/miles",
+              "balance": "1000",
+              "balance-date": 1796126400,
+              "transactions": []
+            }
+          ]
+        }
+      }
+    },
+    "expect": {
+      "items": [
+        {
+          "id": "CON-1/100",
+          "title": "Business checking",
+          "record": {
+            "collection": "accounts",
+            "value": {
+              "name": "Business checking",
+              "kind": "bank",
+              "bank": "Harbor Bank",
+              "currency": "USD",
+              "balance": {
+                "amount": 221055,
+                "currency": "USD"
+              },
+              "balanceOn": "2026-12-01"
+            }
+          }
+        },
+        {
+          "id": "CON-1/100/T1",
+          "title": "Bakery Korn",
+          "at": "2026-11-30T12:00:00Z",
+          "record": {
+            "collection": "movements",
+            "value": {
+              "account": "CON-1/100",
+              "day": "2026-11-30",
+              "amount": {
+                "amount": 12050,
+                "currency": "USD"
+              },
+              "name": "Bakery Korn",
+              "text": "ACH CREDIT BAKERY KORN"
+            }
+          }
+        },
+        {
+          "id": "CON-1/100/T2",
+          "title": "MONTHLY FEE",
+          "record": {
+            "collection": "movements",
+            "value": {
+              "account": "CON-1/100",
+              "day": "2026-11-30",
+              "amount": {
+                "amount": -900,
+                "currency": "USD"
+              },
+              "name": "MONTHLY FEE"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "a bank that wants the owner",
+    "do": "list",
+    "source": "bank",
+    "since": "2026-11-29T00:00:00Z",
+    "answers": {
+      "GET /simplefin/accounts": {
+        "json": {
+          "errlist": [
+            {
+              "code": "con.auth",
+              "msg": "Sign in to Harbor Bank again at SimpleFIN",
+              "conn_id": "CON-1"
+            }
+          ],
+          "connections": [
+            {
+              "conn_id": "CON-1",
+              "name": "Harbor Bank",
+              "org_id": "INST-1",
+              "sfin_url": "https://bridge.simplefin.org/simplefin"
+            }
+          ],
+          "accounts": [
+            {
+              "id": "100",
+              "name": "Business checking",
+              "conn_id": "CON-1",
+              "currency": "USD",
+              "balance": "2210.55",
+              "available-balance": "2200.00",
+              "balance-date": 1796126400
+            }
+          ]
+        }
+      }
+    },
+    "expect": {
+      "error": "Sign in to Harbor Bank again at SimpleFIN"
+    }
+  }
+]

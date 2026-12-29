@@ -1,0 +1,44 @@
+{
+  "kami": 1,
+  "id": "plaid",
+  "name": "Plaid",
+  "version": "1.0.0",
+  "publisher": "Kami",
+  "category": "Banks",
+  "about": "Bank accounts and cards in the United States and Canada, only to read, with your own Plaid account",
+  "help": "https://dashboard.plaid.com/developers/keys",
+  "steps": [
+    "Create an account at dashboard.plaid.com and ask for the use with real banks. The trial is free for ten bank sign-ins.",
+    "Copy the client ID and the secret for Production from Developers, Keys.",
+    "Enter them here and choose Sign in. Plaid shows a page where you choose your bank. Make one connection in Kami for each bank."
+  ],
+  "fields": [
+    { "id": "clientId", "label": "Client ID" },
+    { "id": "secret", "label": "Secret for Production", "secret": true },
+    { "id": "country", "label": "Country of the bank, US or CA", "default": "US" },
+    { "id": "server", "label": "Write sandbox here to try it with a bank that is not real", "default": "production" }
+  ],
+  "hosts": ["production.plaid.com", "sandbox.plaid.com"],
+  "sign": { "PLAID-CLIENT-ID": "{clientId}", "PLAID-SECRET": "{secret}" },
+  "tokenJSON": "access_token",
+  "header": { "Plaid-Version": "2020-09-14" },
+  "guide": "Plaid API https://production.plaid.com. Everything is a POST with JSON, and Kami adds client_id, secret and access_token itself: /accounts/get, /accounts/balance/get, /transactions/get with start_date and end_date, /item/get. An amount above zero is money that went out",
+  "reads": ["/accounts/get", "/accounts/balance/get", "/transactions/get", "/transactions/sync", "/transactions/recurring/get", "/item/get"],
+  "oauth": {
+    "visit": {
+      "open": { "method": "POST", "url": "https://{server}.plaid.com/link/token/create", "header": { "PLAID-CLIENT-ID": "{clientId}", "PLAID-SECRET": "{secret}" }, "json": { "client_name": "Kami", "language": "en", "country_codes": ["{country}"], "user": { "client_user_id": "owner" }, "products": ["transactions"], "transactions": { "days_requested": 730 }, "hosted_link": {} } },
+      "again": { "method": "POST", "url": "https://{server}.plaid.com/link/token/create", "header": { "PLAID-CLIENT-ID": "{clientId}", "PLAID-SECRET": "{secret}" }, "json": { "client_name": "Kami", "language": "en", "country_codes": ["{country}"], "user": { "client_user_id": "owner" }, "access_token": "{access}", "hosted_link": {} } },
+      "page": "hosted_link_url",
+      "poll": {
+        "request": { "method": "POST", "url": "https://{server}.plaid.com/link/token/get", "header": { "PLAID-CLIENT-ID": "{clientId}", "PLAID-SECRET": "{secret}" }, "json": { "link_token": "{open.link_token}" } },
+        "result": "link_sessions.0.results.item_add_results.0.public_token",
+        "ended": "link_sessions.0.finished_at"
+      },
+      "finish": { "method": "POST", "url": "https://{server}.plaid.com/item/public_token/exchange", "header": { "PLAID-CLIENT-ID": "{clientId}", "PLAID-SECRET": "{secret}" }, "json": { "public_token": "{result}" } },
+      "access": "access_token",
+      "end": { "method": "POST", "url": "https://{server}.plaid.com/item/remove", "header": { "PLAID-CLIENT-ID": "{clientId}", "PLAID-SECRET": "{secret}" }, "json": { "access_token": "{access}" } }
+    }
+  },
+  "minutes": 360,
+  "sources": [{ "id": "bank", "name": "Bank lines", "records": ["accounts", "movements"], "since": true }]
+}

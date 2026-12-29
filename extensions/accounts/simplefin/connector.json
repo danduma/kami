@@ -1,0 +1,28 @@
+{
+  "kami": 1,
+  "id": "simplefin",
+  "name": "SimpleFIN",
+  "version": "1.0.0",
+  "publisher": "Kami",
+  "category": "Banks",
+  "about": "Bank accounts in the United States and Canada, only to read, for a small yearly price",
+  "help": "https://bridge.simplefin.org/simplefin/create",
+  "steps": [
+    "Open the page below, sign up with your email address and connect your banks there. Your bank password stays with SimpleFIN and never comes to Kami.",
+    "Create a token there and copy it. It works only once.",
+    "Paste it here."
+  ],
+  "fields": [
+    { "id": "token", "label": "Setup token", "secret": true },
+    { "id": "site", "label": "Server", "default": "bridge.simplefin.org", "filled": true }
+  ],
+  "hosts": ["{site}"],
+  "sign": { "Authorization": "Basic {token}" },
+  "guide": "SimpleFIN, bank accounts to read. GET https://{site}/simplefin/accounts?version=2&start-date=&end-date= with times in seconds, 45 days at most in one request and 24 requests a day. balances-only=1 leaves the lines out",
+  "session": {
+    "start": { "method": "POST", "url": "{base64:token}" },
+    "answer": "login"
+  },
+  "minutes": 360,
+  "sources": [{ "id": "bank", "name": "Bank lines", "records": ["accounts", "movements"], "since": true, "recent": true }]
+}

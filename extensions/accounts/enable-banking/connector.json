@@ -1,0 +1,48 @@
+{
+  "kami": 1,
+  "id": "enable-banking",
+  "name": "Enable Banking",
+  "version": "1.0.0",
+  "publisher": "Kami",
+  "category": "Banks",
+  "about": "Bank accounts in Europe, only to read. You sign in at your bank, and again about every six months",
+  "help": "https://enablebanking.com/cp/applications",
+  "steps": [
+    "Create an account at enablebanking.com and an application for Production there. Let it make the private key, which your browser then downloads as a .pem file.",
+    "Enter the redirect address below in the application.",
+    "Link your own accounts to the application on that page. It then works for these accounts without a contract. For accounts of a company, ask Enable Banking whether you need an agreement.",
+    "Enter the application ID, the content of the .pem file, your bank and its country here, and sign in at your bank.",
+    "The page after the sign-in shows an address. Copy it and paste it into Kami."
+  ],
+  "fields": [
+    { "id": "applicationId", "label": "Application ID" },
+    { "id": "privateKey", "label": "Private key, the whole content of the .pem file", "secret": true },
+    { "id": "bank", "label": "Name of your bank" },
+    { "id": "country", "label": "Its country in two letters", "placeholder": "DE" },
+    { "id": "kind", "label": "Write personal for an account that is not of a company", "default": "business" },
+    { "id": "session", "label": "Sign-in at the bank", "filled": true }
+  ],
+  "hosts": ["api.enablebanking.com"],
+  "signed": { "key": "privateKey", "keyId": "applicationId", "issuer": "enablebanking.com", "audience": "api.enablebanking.com" },
+  "sign": { "Authorization": "Bearer {jwt}" },
+  "guide": "Enable Banking API https://api.enablebanking.com, bank accounts to read. GET /sessions/{the value session} has the accounts with their uid, GET /accounts/{uid}/balances and /accounts/{uid}/transactions?date_from=2027-01-31 what is in them. A bank answers about four times a day for each account",
+  "oauth": {
+    "redirect": "https://heykami.com/docs/connected/",
+    "visit": {
+      "choose": {
+        "request": { "method": "GET", "url": "https://api.enablebanking.com/aspsps?country={country}&psu_type={kind}&service=AIS", "header": { "Authorization": "Bearer {jwt}" } },
+        "list": "aspsps", "name": "name", "field": "bank", "longest": "maximum_consent_validity"
+      },
+      "days": 180,
+      "open": { "method": "POST", "url": "https://api.enablebanking.com/auth", "header": { "Authorization": "Bearer {jwt}" }, "json": { "access": { "valid_until": "{until}" }, "aspsp": { "name": "{bank}", "country": "{country}" }, "state": "{state}", "redirect_url": "{redirect}", "psu_type": "{kind}" } },
+      "page": "url",
+      "finish": { "method": "POST", "url": "https://api.enablebanking.com/sessions", "header": { "Authorization": "Bearer {jwt}" }, "json": { "code": "{code}" } },
+      "access": "session_id",
+      "until": "access.valid_until",
+      "keep": { "session_id": "session" },
+      "end": { "method": "DELETE", "url": "https://api.enablebanking.com/sessions/{access}", "header": { "Authorization": "Bearer {jwt}" } }
+    }
+  },
+  "minutes": 360,
+  "sources": [{ "id": "bank", "name": "Bank lines", "records": ["accounts", "movements"], "since": true, "recent": true }]
+}

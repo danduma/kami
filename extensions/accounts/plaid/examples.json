@@ -1,0 +1,517 @@
+[
+  {
+    "do": "signin",
+    "answers": {
+      "POST /link/token/create": {
+        "json": {
+          "link_token": "link-1",
+          "hosted_link_url": "https://secure.plaid.com/hl/example"
+        }
+      },
+      "POST /link/token/get": {
+        "json": {
+          "link_sessions": [
+            {
+              "finished_at": "2026-12-01T10:00:00Z",
+              "results": {
+                "item_add_results": [
+                  {
+                    "public_token": "public-1"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "POST /item/public_token/exchange": {
+        "json": {
+          "access_token": "access-1",
+          "item_id": "I1"
+        }
+      }
+    },
+    "expect": {
+      "result": {
+        "page": "https://secure.plaid.com/hl/example",
+        "access": "access-1"
+      }
+    }
+  },
+  {
+    "name": "the owner closed the page",
+    "do": "signin",
+    "answers": {
+      "POST /link/token/create": {
+        "json": {
+          "link_token": "link-1",
+          "hosted_link_url": "https://secure.plaid.com/hl/example"
+        }
+      },
+      "POST /link/token/get": {
+        "json": {
+          "link_sessions": [
+            {
+              "finished_at": "2026-12-01T10:00:00Z",
+              "results": {
+                "item_add_results": []
+              }
+            }
+          ]
+        }
+      }
+    },
+    "expect": {
+      "error": "the page was closed"
+    }
+  },
+  {
+    "do": "profile",
+    "answers": {
+      "POST /accounts/get": {
+        "json": {
+          "accounts": [
+            {
+              "account_id": "A1",
+              "name": "Checking",
+              "official_name": "Business Checking",
+              "mask": "0000",
+              "type": "depository",
+              "subtype": "checking",
+              "balances": {
+                "available": 2200,
+                "current": 2210.55,
+                "iso_currency_code": "USD",
+                "unofficial_currency_code": null
+              }
+            },
+            {
+              "account_id": "A2",
+              "name": "Card",
+              "official_name": null,
+              "mask": "3333",
+              "type": "credit",
+              "subtype": "credit card",
+              "balances": {
+                "available": null,
+                "current": 410,
+                "iso_currency_code": "USD",
+                "unofficial_currency_code": null
+              }
+            },
+            {
+              "account_id": "A3",
+              "name": "Pension",
+              "mask": "1",
+              "type": "investment",
+              "subtype": "401k",
+              "balances": {
+                "current": 5,
+                "iso_currency_code": "USD"
+              }
+            }
+          ],
+          "item": {
+            "item_id": "I1",
+            "institution_id": "ins_1",
+            "institution_name": "Harbor Bank"
+          }
+        }
+      }
+    },
+    "expect": {
+      "result": {
+        "name": "Harbor Bank",
+        "handle": "Harbor Bank …0000"
+      }
+    }
+  },
+  {
+    "do": "list",
+    "source": "bank",
+    "answers": {
+      "POST /accounts/get": {
+        "json": {
+          "accounts": [
+            {
+              "account_id": "A1",
+              "name": "Checking",
+              "official_name": "Business Checking",
+              "mask": "0000",
+              "type": "depository",
+              "subtype": "checking",
+              "balances": {
+                "available": 2200,
+                "current": 2210.55,
+                "iso_currency_code": "USD",
+                "unofficial_currency_code": null
+              }
+            },
+            {
+              "account_id": "A2",
+              "name": "Card",
+              "official_name": null,
+              "mask": "3333",
+              "type": "credit",
+              "subtype": "credit card",
+              "balances": {
+                "available": null,
+                "current": 410,
+                "iso_currency_code": "USD",
+                "unofficial_currency_code": null
+              }
+            },
+            {
+              "account_id": "A3",
+              "name": "Pension",
+              "mask": "1",
+              "type": "investment",
+              "subtype": "401k",
+              "balances": {
+                "current": 5,
+                "iso_currency_code": "USD"
+              }
+            }
+          ],
+          "item": {
+            "item_id": "I1",
+            "institution_id": "ins_1",
+            "institution_name": "Harbor Bank"
+          }
+        }
+      },
+      "POST /transactions/sync": {
+        "json": {
+          "transactions_update_status": "HISTORICAL_UPDATE_COMPLETE",
+          "added": [
+            {
+              "transaction_id": "T1",
+              "account_id": "A2",
+              "amount": 72.1,
+              "iso_currency_code": "USD",
+              "date": "2026-12-02",
+              "name": "PURCHASE HARBOR STAMPS",
+              "merchant_name": "Harbor Stamps",
+              "original_description": null,
+              "pending": false,
+              "payment_meta": {
+                "reference_number": null
+              },
+              "check_number": null
+            },
+            {
+              "transaction_id": "T2",
+              "account_id": "A1",
+              "amount": -120.5,
+              "iso_currency_code": "USD",
+              "date": "2026-12-02",
+              "name": "ACH CREDIT BAKERY KORN",
+              "merchant_name": null,
+              "original_description": null,
+              "pending": false,
+              "payment_meta": {
+                "reference_number": null
+              },
+              "check_number": null
+            },
+            {
+              "transaction_id": "T3",
+              "account_id": "A1",
+              "amount": 5,
+              "iso_currency_code": "USD",
+              "date": "2026-12-02",
+              "name": "Not booked yet",
+              "merchant_name": null,
+              "original_description": null,
+              "pending": true,
+              "payment_meta": {
+                "reference_number": null
+              },
+              "check_number": null
+            },
+            {
+              "transaction_id": "T4",
+              "account_id": "A3",
+              "amount": 5,
+              "iso_currency_code": "USD",
+              "date": "2026-12-02",
+              "name": "Fund",
+              "merchant_name": null,
+              "original_description": null,
+              "pending": false,
+              "payment_meta": {
+                "reference_number": null
+              },
+              "check_number": null
+            }
+          ],
+          "modified": [],
+          "removed": [],
+          "next_cursor": "c1",
+          "has_more": false
+        }
+      }
+    },
+    "expect": {
+      "items": [
+        {
+          "id": "A1",
+          "record": {
+            "collection": "accounts",
+            "value": {
+              "name": "Checking",
+              "kind": "bank",
+              "bank": "Harbor Bank",
+              "number": "…0000",
+              "currency": "USD",
+              "balance": {
+                "amount": 221055,
+                "currency": "USD"
+              }
+            }
+          }
+        },
+        {
+          "id": "A2",
+          "title": "Card",
+          "record": {
+            "collection": "accounts",
+            "value": {
+              "kind": "card",
+              "balance": {
+                "amount": -41000,
+                "currency": "USD"
+              }
+            }
+          }
+        },
+        {
+          "id": "T1",
+          "title": "Harbor Stamps",
+          "at": "2026-12-02T00:00:00Z",
+          "record": {
+            "collection": "movements",
+            "value": {
+              "account": "A2",
+              "day": "2026-12-02",
+              "amount": {
+                "amount": -7210,
+                "currency": "USD"
+              },
+              "name": "Harbor Stamps",
+              "text": "PURCHASE HARBOR STAMPS"
+            }
+          }
+        },
+        {
+          "id": "T2",
+          "title": "ACH CREDIT BAKERY KORN",
+          "record": {
+            "collection": "movements",
+            "value": {
+              "account": "A1",
+              "amount": {
+                "amount": 12050,
+                "currency": "USD"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "what changed",
+    "do": "list",
+    "source": "bank",
+    "since": "2026-12-01T00:00:00Z",
+    "answers": {
+      "POST /accounts/get": {
+        "json": {
+          "accounts": [
+            {
+              "account_id": "A1",
+              "name": "Checking",
+              "official_name": "Business Checking",
+              "mask": "0000",
+              "type": "depository",
+              "subtype": "checking",
+              "balances": {
+                "available": 2200,
+                "current": 2210.55,
+                "iso_currency_code": "USD",
+                "unofficial_currency_code": null
+              }
+            },
+            {
+              "account_id": "A2",
+              "name": "Card",
+              "official_name": null,
+              "mask": "3333",
+              "type": "credit",
+              "subtype": "credit card",
+              "balances": {
+                "available": null,
+                "current": 410,
+                "iso_currency_code": "USD",
+                "unofficial_currency_code": null
+              }
+            },
+            {
+              "account_id": "A3",
+              "name": "Pension",
+              "mask": "1",
+              "type": "investment",
+              "subtype": "401k",
+              "balances": {
+                "current": 5,
+                "iso_currency_code": "USD"
+              }
+            }
+          ],
+          "item": {
+            "item_id": "I1",
+            "institution_id": "ins_1",
+            "institution_name": "Harbor Bank"
+          }
+        }
+      },
+      "POST /transactions/get": {
+        "json": {
+          "accounts": [
+            {
+              "account_id": "A1",
+              "name": "Checking",
+              "official_name": "Business Checking",
+              "mask": "0000",
+              "type": "depository",
+              "subtype": "checking",
+              "balances": {
+                "available": 2200,
+                "current": 2210.55,
+                "iso_currency_code": "USD",
+                "unofficial_currency_code": null
+              }
+            },
+            {
+              "account_id": "A2",
+              "name": "Card",
+              "official_name": null,
+              "mask": "3333",
+              "type": "credit",
+              "subtype": "credit card",
+              "balances": {
+                "available": null,
+                "current": 410,
+                "iso_currency_code": "USD",
+                "unofficial_currency_code": null
+              }
+            },
+            {
+              "account_id": "A3",
+              "name": "Pension",
+              "mask": "1",
+              "type": "investment",
+              "subtype": "401k",
+              "balances": {
+                "current": 5,
+                "iso_currency_code": "USD"
+              }
+            }
+          ],
+          "total_transactions": 1,
+          "transactions": [
+            {
+              "transaction_id": "T1",
+              "account_id": "A2",
+              "amount": 72.1,
+              "iso_currency_code": "USD",
+              "date": "2026-12-02",
+              "name": "PURCHASE HARBOR STAMPS",
+              "merchant_name": "Harbor Stamps",
+              "original_description": null,
+              "pending": false,
+              "payment_meta": {
+                "reference_number": null
+              },
+              "check_number": null
+            }
+          ]
+        }
+      }
+    },
+    "expect": {
+      "items": [
+        {
+          "id": "A1",
+          "record": {
+            "collection": "accounts",
+            "value": {
+              "name": "Checking",
+              "kind": "bank",
+              "bank": "Harbor Bank",
+              "number": "…0000",
+              "currency": "USD",
+              "balance": {
+                "amount": 221055,
+                "currency": "USD"
+              }
+            }
+          }
+        },
+        {
+          "id": "A2",
+          "title": "Card",
+          "record": {
+            "collection": "accounts",
+            "value": {
+              "kind": "card",
+              "balance": {
+                "amount": -41000,
+                "currency": "USD"
+              }
+            }
+          }
+        },
+        {
+          "id": "T1",
+          "title": "Harbor Stamps",
+          "at": "2026-12-02T00:00:00Z",
+          "record": {
+            "collection": "movements",
+            "value": {
+              "account": "A2",
+              "day": "2026-12-02",
+              "amount": {
+                "amount": -7210,
+                "currency": "USD"
+              },
+              "name": "Harbor Stamps",
+              "text": "PURCHASE HARBOR STAMPS"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "the bank wants the owner",
+    "do": "list",
+    "source": "bank",
+    "since": "2026-12-01T00:00:00Z",
+    "answers": {
+      "POST /accounts/get": {
+        "status": 400,
+        "json": {
+          "error_type": "ITEM_ERROR",
+          "error_code": "ITEM_LOGIN_REQUIRED",
+          "error_message": "the login details of this item have changed",
+          "display_message": null
+        }
+      }
+    },
+    "expect": {
+      "error": "does not accept this sign-in"
+    }
+  }
+]
