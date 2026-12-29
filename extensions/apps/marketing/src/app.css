@@ -1,0 +1,22 @@
+.chosen { background: var(--kami-accent-soft) }
+.three { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)) }
+.three strong { font-size: 1.1875rem }
+.spent { display: flex; flex-direction: column; gap: 7px; align-items: stretch }
+.spent > .b-pill { align-self: flex-start }
+.bar { height: 8px; border-radius: 99px; background: var(--kami-raised); overflow: hidden }
+.bar > i { display: block; height: 100%; border-radius: 99px; background: var(--kami-accent) }
+.bar > i[data-over] { background: var(--kami-danger) }
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 4px }
+.month > small { padding-bottom: 4px; text-align: center; color: var(--kami-muted) }
+.month > button { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-height: 52px; padding: 4px 0; border: 0; border-radius: 10px; font: inherit; font-size: .875rem; font-variant-numeric: tabular-nums; color: inherit; background: none; cursor: pointer }
+.month > button > span { align-self: center; min-width: 26px; line-height: 26px; border-radius: 99px }
+.month > button[data-today] > span { font-weight: 650; color: var(--kami-accent) }
+.month > button[aria-pressed=true] > span { color: var(--kami-button-text); background: var(--kami-button) }
+.month > button:focus-visible { outline: 2px solid var(--kami-accent); outline-offset: -2px }
+.month i { height: 5px }
+.month i[data-on] { background: var(--kami-accent) }
+.month i[data-n="1"][data-on] { opacity: .55 }
+.month i[data-n="2"][data-on] { opacity: .3 }
+.month i[data-first] { margin-left: 5px; border-radius: 9px 0 0 9px }
+.month i[data-last] { margin-right: 5px; border-radius: 0 9px 9px 0 }
+.month i[data-first][data-last] { border-radius: 9px }

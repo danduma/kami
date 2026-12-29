@@ -1,0 +1,11 @@
+{
+  "name": "Marketing",
+  "icon": "megaphone",
+  "accent": "#a646b8",
+  "shared": { "company": {
+    "read": ["areas", "business", "items"],
+    "write": ["campaigns", "parties"],
+    "run": ["area.set"]
+  } },
+  "widget": { "height": 300, "example": { "example": true } }
+}
