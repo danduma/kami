@@ -11,10 +11,11 @@ import (
 	"kami/internal/cards"
 )
 
-// ByStanding: the owner had allowed this for every run of the scheduled task.
+// ByStanding: the owner had allowed this for every run of the scheduled task, or everywhere.
 const ByStanding = "standing"
 
-// Lasting is what the owner can allow for every run of a scheduled task, instead of once.
+// Lasting is what the owner can allow for good instead of once: for every run of a scheduled
+// task, or in all of their work.
 type Lasting struct {
 	// What tells changes apart: the connection and account, and what is done there. For a
 	// message that includes who gets it.
@@ -23,6 +24,18 @@ type Lasting struct {
 	Name string `json:"name"`
 	// Message: Name is who gets messages.
 	Message bool `json:"message,omitempty"`
+	// Everywhere: it holds for all that the owner has Kami do, with or without a scheduled
+	// task. Name is then a word that clients know, and not a sentence.
+	Everywhere bool `json:"everywhere,omitempty"`
+}
+
+// tasks are the scheduled tasks that a permission is saved for. One that holds everywhere is
+// saved for none.
+func (l Lasting) tasks(r Request) []string {
+	if l.Everywhere {
+		return []string{""}
+	}
+	return r.TaskIDs
 }
 
 // Same makes Lasting.What from all that has to be the same the next time.
@@ -31,17 +44,17 @@ func Same(parts ...any) string {
 	return string(data)
 }
 
-// Standing is what the owner allowed for every run of one scheduled task.
+// Standing is what the owner allowed for every run of one scheduled task, or everywhere.
 type Standing struct {
 	ID         string
-	Task       string // the id of the scheduled task
+	Task       string // the id of the scheduled task; empty if it holds everywhere
 	Connection string
 	Lasting
 	Granted int64
 }
 
-// RegisterLasting names what tells whether a request of a kind can be allowed for every run
-// of a scheduled task. r comes with its Payload. It must report false for whatever pays or
+// RegisterLasting names what tells whether a request of a kind can be allowed for good. r comes
+// with its Payload. It must report false for whatever pays or
 // deletes, and where nobody can tell. Do this before Start.
 func (s *Service) RegisterLasting(kind string, lasting func(r Request) (Lasting, bool)) {
 	s.mu.Lock()
@@ -50,26 +63,38 @@ func (s *Service) RegisterLasting(kind string, lasting func(r Request) (Lasting,
 }
 
 // Lasting tells what the owner can allow always instead of once, for a request with its
-// Payload. Only work for scheduled tasks that are still there has that choice, and never
-// what somebody else asked for.
+// Payload. What does not hold everywhere has that choice only in work for scheduled tasks that
+// are still there. There is none for what somebody else asked for, and what holds everywhere is
+// still asked for by a task that wants the owner asked each time.
 func (s *Service) Lasting(r Request) (Lasting, bool) {
 	s.mu.Lock()
 	lasting, once := s.lasting[r.Kind], s.button[r.Kind]
 	s.mu.Unlock()
-	if lasting == nil || once || r.Shared != nil || len(r.TaskIDs) == 0 || slices.Contains(r.TaskIDs, "") {
+	if lasting == nil || once || r.Shared != nil {
 		return Lasting{}, false
 	}
 	found, ok := lasting(r)
-	return found, ok && found.What != ""
+	switch {
+	case !ok || found.What == "":
+		return Lasting{}, false
+	case found.Everywhere:
+		return found, !r.AskFirst
+	}
+	return found, len(r.TaskIDs) > 0 && !slices.Contains(r.TaskIDs, "")
 }
 
-// standing tells whether every scheduled task behind a new request may do this without asking.
+// Allows tells whether the owner has allowed a change for good, so that whoever wants it can
+// make it at once. It saves nothing.
+func (s *Service) Allows(in Draft) (bool, error) { return s.standing(Request{Draft: in}) }
+
+// standing tells whether a new request needs no answer, because the owner allowed it everywhere
+// or for every scheduled task behind it.
 func (s *Service) standing(r Request) (bool, error) {
 	lasting, ok := s.Lasting(r)
 	if !ok {
 		return false, nil
 	}
-	for _, task := range r.TaskIDs {
+	for _, task := range lasting.tasks(r) {
 		var n int
 		if err := s.db.QueryRow("SELECT count(*) FROM standing WHERE task=? AND what=?", task, lasting.What).Scan(&n); err != nil || n == 0 {
 			return false, err
@@ -79,7 +104,7 @@ func (s *Service) standing(r Request) (bool, error) {
 }
 
 // AnswerAlways allows a request, with the text that the owner sent if there is one, and also
-// what is the same in every later run of its scheduled tasks. Both are saved in one step. Its
+// what is the same in every later run of its scheduled tasks, or everywhere. Both are saved in one step. Its
 // errors are those of Answer and Edit, and ErrInvalid where the owner has to be asked each time.
 func (s *Service) AnswerAlways(id, hash string, text *cards.DraftText) (Request, error) {
 	r, err := s.Held(id)
@@ -120,7 +145,7 @@ func (s *Service) AnswerAlways(id, hash string, text *cards.DraftText) (Request,
 		_ = tx.Rollback() // Reading it again needs the connection.
 		return s.repeated(id, sent, true)
 	}
-	for _, task := range r.TaskIDs {
+	for _, task := range lasting.tasks(r) {
 		if _, err := tx.Exec("INSERT INTO standing(id,task,connection,what,name,message,granted) VALUES(?,?,?,?,?,?,?) ON CONFLICT(task,what) DO NOTHING",
 			uuid.NewString(), task, r.Connection, lasting.What, lasting.Name, lasting.Message, now); err != nil {
 			return r, err
@@ -132,7 +157,7 @@ func (s *Service) AnswerAlways(id, hash string, text *cards.DraftText) (Request,
 	return s.answered(id, true)
 }
 
-// Standing lists what the owner allowed for scheduled tasks, the oldest first.
+// Standing lists what the owner allowed for good, the oldest first.
 func (s *Service) Standing() ([]Standing, error) {
 	rows, err := s.db.Query("SELECT id,task,connection,what,name,message,granted FROM standing ORDER BY granted,rowid")
 	if err != nil {
@@ -145,12 +170,13 @@ func (s *Service) Standing() ([]Standing, error) {
 		if err := rows.Scan(&g.ID, &g.Task, &g.Connection, &g.What, &g.Name, &g.Message, &g.Granted); err != nil {
 			return nil, err
 		}
+		g.Everywhere = g.Task == ""
 		out = append(out, g)
 	}
 	return out, rows.Err()
 }
 
-// EndStanding makes a scheduled task ask again. What has begun goes on.
+// EndStanding makes Kami, or a scheduled task, ask again. What has begun goes on.
 func (s *Service) EndStanding(id string) error {
 	result, err := s.db.Exec("DELETE FROM standing WHERE id=?", id)
 	if err != nil {

@@ -3,6 +3,7 @@ import type { SavedDraft } from './draft.ts'
 import type { SavedPost } from './post.ts'
 import type { SelfChange } from '../../self/changes.ts'
 import type { Lesson } from './lesson.ts'
+import { eventText, type SavedEvent } from './event.ts'
 
 /** Only the signed-in Host waiting endpoint supplies these; tool cards never do. */
 export type SavedApproval = {
@@ -10,6 +11,10 @@ export type SavedApproval = {
   title: string; detail?: string; reason?: string; connection?: string
   /** A message or a post, which the owner can also change before it goes out. */
   draft?: SavedDraft; post?: SavedPost
+  /** The entry of a calendar that it adds, changes or deletes. */
+  event?: SavedEvent
+  /** Who asked for it in a chat with other people. */
+  shared?: { person: string; owner?: boolean }
   /** The change to Kami itself that it is about. */
   change?: SelfChange
   /** What Kami wants to learn. */
@@ -18,12 +23,27 @@ export type SavedApproval = {
   scheduled?: string
   /** What the owner can allow for every run of that task, in the words of its plugin. The Host leaves it out where it must ask each time. */
   always?: string
+  /** What the owner can allow in all their chats. */
+  anywhere?: 'events' | (string & {})
 }
 export type WaitingApprovals = { approvals: SavedApproval[] }
 
 /** With a text it is allowed in these words of the owner. */
 export function approvalAnswer(request: SavedApproval, allow: boolean, always = false, text?: string) {
   return { path: '/v1/approvals/' + encodeURIComponent(request.id), body: { allow, hash: request.hash, ...(always && { always }), ...(text !== undefined && { draft: { to: '', body: text } }) } }
+}
+
+/** The question in the owner's language, where Kami has words of its own for it. */
+export const approvalTitle = (request: SavedApproval, language: string) =>
+  request.event && (!request.shared || request.shared.owner) ? eventText(language, request.event.does, request.event.title) : request.title
+
+const exactly = ['\n\nThe exact request:\n', '\n\nThe first request that changes something:\n']
+/** What a request does in plain lines, and the request itself, which only few want to read. The Host writes both. */
+export function splitDetail(detail: string) {
+  const mark = exactly.find(mark => detail.includes(mark))
+  if (!mark) return { plain: detail, exact: '' }
+  const at = detail.indexOf(mark)
+  return { plain: detail.slice(0, at), exact: detail.slice(at + mark.length) }
 }
 
 /** Long details are folded, so that the buttons stay near the question. */

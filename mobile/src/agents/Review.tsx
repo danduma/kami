@@ -1,7 +1,8 @@
 import { useContext, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { reviewText, type ReviewItem } from '../../../frontend/src/agents/review'
-import { confirmsRule } from '../../../frontend/src/chat/cards/approval'
+import { waitingTitle } from '../../../frontend/src/agents/waiting'
+import { approvalTitle, confirmsRule } from '../../../frontend/src/chat/cards/approval'
 import type { Controller } from '../api'
 import { ApprovalButtons, ApprovalWords, useDecision } from '../cards/ApprovalCard'
 import { DraftBody } from '../cards/DraftCard'
@@ -17,8 +18,8 @@ import { BellContext } from './Bell'
 /** Says above the message box what waits for the owner but is not in sight, and opens it over the chat. */
 export function ReviewLine({ waiting }: { waiting: readonly ReviewItem[] }) {
   const { language } = useLocale(), { onOpen } = useContext(BellContext)!, [first] = waiting, review = reviewText(language, 'review')
-  return <Appear><Pressable testID="review-line" accessibilityRole="button" accessibilityLabel={review + ': ' + first.title} onPress={() => onOpen(first)} style={({ pressed }) => [styles.line, pressed && { backgroundColor: '#e3e5e8' }]}>
-    <Text numberOfLines={1} style={styles.title}>{first.title}</Text>{waiting.length > 1 && <Text style={styles.more}>+{waiting.length - 1}</Text>}<Text style={styles.review}>{review}</Text>
+  return <Appear><Pressable testID="review-line" accessibilityRole="button" accessibilityLabel={review + ': ' + waitingTitle(first, language)} onPress={() => onOpen(first)} style={({ pressed }) => [styles.line, pressed && { backgroundColor: '#e3e5e8' }]}>
+    <Text numberOfLines={1} style={styles.title}>{waitingTitle(first, language)}</Text>{waiting.length > 1 && <Text style={styles.more}>+{waiting.length - 1}</Text>}<Text style={styles.review}>{review}</Text>
   </Pressable></Appear>
 }
 
@@ -41,10 +42,10 @@ export function ReviewSheet({ id, api, place, onChat, close }: { id: string; api
   if (!approval) return null
   const { draft, post, lesson } = approval, rule = confirmsRule(approval)
   const task = !!approval.scheduled && <Text style={s.meta}>{reviewText(language, 'task', approval.scheduled)}</Text>
-  return <Sheet title={draft ? reviewText(language, 'send') : post ? reviewText(language, 'post') : rule ? t('Who may do what') : approval.title} onClose={close}>{afterClose => <>
+  return <Sheet title={draft ? reviewText(language, 'send') : post ? reviewText(language, 'post') : rule ? t('Who may do what') : approvalTitle(approval, language)} onClose={close}>{afterClose => <>
     <Gone gone={gone} leave={() => afterClose(() => {})} />
     <SheetScroll>
-      {from(afterClose, <>{!!draft?.account && <Text style={s.meta}>{t('From {account}', { account: draft.account })}</Text>}{task}</>)}
+      {from(afterClose, <>{!!draft?.account && <Text style={s.meta}>{t('From {account}', { account: draft.account })}</Text>}{!!approval.event?.account && <Text style={s.meta}>{approval.event.account}</Text>}{task}</>)}
       {rule && <Text selectable style={s.body}>{approval.title}</Text>}
       {draft ? <DraftBody key={draft.hash} draft={draft} api={api} answered={() => void list.refresh()} /> : post ? <PostReview post={post} api={api} /> : lesson ? <LessonBody key={approval.hash} request={approval} lesson={lesson} api={api} refresh={list.refresh} /> : <ApprovalWords request={approval} />}
     </SheetScroll>

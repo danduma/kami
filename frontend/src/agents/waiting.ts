@@ -1,4 +1,4 @@
-import type { SavedApproval, WaitingApprovals } from '../chat/cards/approval.ts'
+import { approvalTitle, type SavedApproval, type WaitingApprovals } from '../chat/cards/approval.ts'
 import type { PendingQuestion } from '../chat/transcript.ts'
 
 /** With `approval` a command asks for permission. */
@@ -10,6 +10,9 @@ export type WaitingPage = WaitingApprovals & { questions?: WaitingQuestion[]; si
 export type WaitingItem = { key: string; title: string } & (
   | { kind: 'approval' | 'question'; chat: string; request: string; approval?: SavedApproval; question?: WaitingQuestion; signIn?: undefined }
   | { kind: 'sign-in'; chat?: undefined; request?: undefined; approval?: undefined; question?: undefined; signIn: WaitingSignIn })
+
+/** What a list calls it, in the owner's language. */
+export const waitingTitle = (item: WaitingItem, language: string) => item.approval ? approvalTitle(item.approval, language) : item.title
 
 function itemsOf(page: WaitingPage): WaitingItem[] {
   return [

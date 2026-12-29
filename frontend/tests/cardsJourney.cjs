@@ -301,6 +301,30 @@ createRoot(document.getElementById('root')).render(<Journey/>);`)
     approvals = []; tell('approval.changed', { ...held, state: 'done' })
     await approval.waitFor({ state: 'detached' })
     assert.equal(calls.length, count, 'answering elsewhere sends no second decision')
+    // An event of the calendar is asked about in plain words. The request itself is one tap away.
+    const event = { id: 'change-1', hash: 'e1', chat, kind: 'connection.request', state: 'waiting', title: 'Add “Dinner with Robin – tentative” to your calendar (lin@garden.example)?', reason: 'You asked me to keep a slot for tonight.', anywhere: 'events',
+      detail: 'Event: Dinner with Robin – tentative\n\nThe exact request:\nPOST https://www.googleapis.com/calendar/v3/calendars/primary/events?sendUpdates=none\n\n{\n  "status": "tentative"\n}',
+      event: { does: 'add', account: 'lin@garden.example', title: 'Dinner with Robin – tentative', start: '2026-12-29T19:00', end: '2026-12-29T21:00', zone: 'Asia/Singapore', notes: 'Approximate time.', tentative: true } }
+    approvals = [event]; tell('approval.changed', event)
+    const dinner = page.getByRole('region', { name: 'Add “Dinner with Robin – tentative” to your calendar?' })
+    await dinner.waitFor()
+    for (const text of ['When', 'Approximate time.', 'Tentative', 'lin@garden.example']) await dinner.getByText(text, { exact: true }).waitFor()
+    assert.equal(await dinner.getByText('googleapis', { exact: false }).count(), 0, 'the request is not what the owner reads first')
+    if (shots) for (const [name, theme] of [['event-light', 'light'], ['event-dark', 'dark']]) {
+      await page.evaluate(theme => { document.documentElement.dataset.theme = theme }, theme); await page.waitForTimeout(350)
+      await dinner.scrollIntoViewIfNeeded(); await dinner.screenshot({ path: path.join(shots, name + '.png') })
+    }
+    await button(dinner, 'Show the exact request').click()
+    await dinner.getByText('POST https://www.googleapis.com', { exact: false }).waitFor()
+    await button(dinner, 'Always allow').click(); await dinner.waitFor({ state: 'detached' })
+    assert.deepEqual(calls.at(-1).body, { allow: true, always: true, hash: 'e1' })
+    const plain = { ...event, hash: 'e2', event: undefined, anywhere: undefined, title: 'Make a change in Todoist?', detail: 'Deletes: api.todoist.com/api/v1/tasks/1\n\nThe exact request:\nDELETE https://api.todoist.com/api/v1/tasks/1' }
+    approvals = [plain]; tell('approval.changed', plain)
+    const other = page.getByRole('region', { name: plain.title })
+    await other.getByText('Deletes: api.todoist.com/api/v1/tasks/1', { exact: true }).waitFor()
+    assert.equal(await button(other, 'Always allow').count(), 0)
+    if (shots) await other.screenshot({ path: path.join(shots, 'plain-dark.png') })
+    await button(other, 'Allow once').click(); await other.waitFor({ state: 'detached' })
     assert.equal(expectedStepErrors, 0)
     assert.deepEqual(problems, [])
     console.log('cards journey passed')

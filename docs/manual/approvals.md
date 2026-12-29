@@ -19,11 +19,17 @@ In a new account Kami only reads. If something needs a change there, it asks you
 
 ## Answer a request
 
-A request appears in the chat where the work began and under the **bell**, which is there while something waits for you, on all your devices. It shows exactly what will happen, and the button does exactly that. You can edit a message or a post before it goes out.
+A request appears in the chat where the work began and under the **bell**, which is there while something waits for you, on all your devices. It says in plain words what will happen, such as "Add 'Dinner with Robin' to your calendar?" with the time, the place and the guests, and the button does exactly that. **Show the exact request** shows what Kami sends, word for word. You can edit a message or a post before it goes out.
 
 You don't have to leave the chat that you are in. When a request waits somewhere else, or its card is out of sight, a line above the message box names it: "Send 'Seed order' to Robin · **Review**". Press it, or the bell, and the request opens over your chat. **Open chat** there leads to the chat it comes from.
 
 You don't have to answer at once. A request waits for days if it has to, also when Kami restarts.
+
+### Always allow events in your calendar
+
+In an account that allows changes, Kami adds an event without guests at once and does not ask. Where it does ask about such an event, for example in an account that is only read or before it replaces your notes, you can choose **Always allow**. From then on it adds and changes events without guests in that account by itself, in every chat.
+
+It still asks before it invites someone, changes an event with guests or deletes one. A scheduled task that you told to ask before every change also goes on asking. You find what you allowed under [What Kami may do](what-kami-did.md#what-it-may-do), where **End** makes Kami ask again. Limiting the account to reading ends it too.
 
 ### Always allow it for a scheduled task
 

@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { X } from 'lucide-react'
 import { useChief } from '../bots/chief'
-import { confirmsRule } from '../chat/cards/approval'
+import { approvalTitle, confirmsRule } from '../chat/cards/approval'
 import { DraftNote } from '../chat/cards/DraftCard'
 import { useLocale } from '../locale'
 import { RequestBody } from './RequestBody'
 import { reviewText, toReview, type ReviewItem } from './review'
+import { waitingTitle } from './waiting'
 import type { WaitingList } from './waiting'
 import './review.css'
 
@@ -33,7 +34,7 @@ export function ReviewLine({ list, chat, panel, onOpen }: { list: WaitingList; c
   const waiting = toReview(items, chat, below.split(' ')), [first] = waiting
   if (!first) return null
   return <button type="button" className="review-line" onClick={() => onOpen(first)}>
-    <span>{first.title}</span>{waiting.length > 1 && <small aria-label={t('Waiting for you: {count}', { count: waiting.length })}>+{waiting.length - 1}</small>}<strong>{reviewText(language, 'review')}</strong>
+    <span>{waitingTitle(first, language)}</span>{waiting.length > 1 && <small aria-label={t('Waiting for you: {count}', { count: waiting.length })}>+{waiting.length - 1}</small>}<strong>{reviewText(language, 'review')}</strong>
   </button>
 }
 
@@ -46,11 +47,11 @@ export function ReviewDialog({ list, id, userId, chatTitle, onChat, close }: { l
   useEffect(() => { if (!item) close() }, [item, close])
   if (!item) return null
   const { approval, question } = item, draft = approval?.draft, post = approval?.post
-  const title = draft ? reviewText(language, 'send') : post ? reviewText(language, 'post') : question?.approval ? reviewText(language, 'may', called) : approval ? confirmsRule(approval) ? t('Who may do what') : approval.title : t('Answer needed')
+  const title = draft ? reviewText(language, 'send') : post ? reviewText(language, 'post') : question?.approval ? reviewText(language, 'may', called) : approval ? confirmsRule(approval) ? t('Who may do what') : approvalTitle(approval, language) : t('Answer needed')
   return <dialog ref={dialog} className="review-dialog" aria-label={title} onClose={() => { close(); leaving.current?.() }} onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}>
     <div className="review-inside">
       <header><h2>{title}</h2><button type="button" className="icon-button" aria-label={t('Close')} title={t('Close')} onClick={() => dialog.current?.close()}><X size={18} /></button></header>
-      <p className="review-from">{[chatTitle(item.chat), draft && <DraftNote key="from" draft={draft} />, !draft && approval?.scheduled && reviewText(language, 'task', approval.scheduled)].filter(Boolean).map((part, index) => <span key={index}>{part}</span>)}
+      <p className="review-from">{[chatTitle(item.chat), draft && <DraftNote key="from" draft={draft} />, approval?.event?.account, !draft && approval?.scheduled && reviewText(language, 'task', approval.scheduled)].filter(Boolean).map((part, index) => <span key={index}>{part}</span>)}
         <button type="button" className="text-button" onClick={() => { leaving.current = () => onChat(item); dialog.current?.close() }}>{t('Open chat')}</button></p>
       <RequestBody item={item} userId={userId} refresh={list.refresh} />
     </div>

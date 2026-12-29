@@ -66,6 +66,12 @@ func (s Scope) refuses(c Connection) bool {
 // owners tells whether the owner alone gave the work and has a chat in which it can ask.
 func (s Scope) owners() bool { return s.All && s.Origin.Chat != "" }
 
+// lasts tells whether what the owner allowed for good holds in a session. Where they want to be
+// asked about more than usual, or somebody else gave the work, it does not.
+func (s Scope) lasts() bool {
+	return s.owners() && s.Origin.Shared == nil && !s.ReadOnly && !s.HoldAll && !s.AskFirst && !s.MarketApp
+}
+
 // access tells the agent what holds for changes in a connection.
 func (s Scope) access(c Connection) string {
 	switch {
@@ -693,7 +699,7 @@ func (t apiTool) authorize(ctx context.Context, c Connection, a apiArgs, in acco
 	ask, err := t.service.permit(c, t.scope, reversible)
 	if err == nil && ask {
 		if t.service.holds(t.scope) {
-			return t.service.hold(t.scope, c, requestKind, a.Reason, requestDetail(a, in), heldRequest{c.Account, in, t.scope.Workspace, a.SaveAs})
+			return t.service.holdRequest(ctx, t.scope, c, a, in)
 		}
 		err = approve(ctx, c, t.scope, a.Reason, requestDetail(a, in))
 	}

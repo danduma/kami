@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"kami/internal/approvals"
+	"kami/internal/cards"
 	"kami/internal/mcpclient"
 	mcpconfig "kami/mcp"
 	"kami/thirdparty/accounts"
@@ -31,6 +32,10 @@ type heldRequest struct {
 	Request   accounts.Request `json:"request"`
 	Workspace string           `json:"workspace,omitempty"`
 	SaveAs    string           `json:"saveAs,omitempty"`
+	// Event is the entry of a calendar that the request is about. Lasts says that the owner can
+	// allow such requests for good.
+	Event *cards.Event `json:"event,omitempty"`
+	Lasts bool         `json:"lasts,omitempty"`
 }
 
 type heldTool struct {
@@ -79,6 +84,32 @@ func (s *Service) holdAs(scope Scope, c Connection, kind, title, reason, detail 
 	r, err := s.options.Approvals.Create(approvals.Draft{Kind: kind, Origin: origin,
 		Card: approvals.Card{Title: title + origin.For() + "?", Reason: clip(strings.TrimSpace(reason), 500), Detail: detail, Payload: data}})
 	return r.WaitText(), err
+}
+
+// holdRequest saves a request for the owner to decide on, in words that they can judge. It
+// returns "" if they have allowed such a request for good, and it can be made at once.
+func (s *Service) holdRequest(ctx context.Context, scope Scope, c Connection, a apiArgs, in accounts.Request) (string, error) {
+	held := heldRequest{Account: c.Account, Request: in, Workspace: scope.Workspace, SaveAs: a.SaveAs}
+	exact := requestDetail(a, in)
+	if c.Method != website {
+		client, err := s.client(c)
+		if err != nil {
+			return "", err
+		}
+		if event, ok := s.event(ctx, c, client, in); ok {
+			held.Event, held.Lasts = &event, scope.lasts()
+			payload, err := json.Marshal(held)
+			if err != nil {
+				return "", err
+			}
+			allowed, err := s.options.Approvals.Allows(approvals.Draft{Kind: requestKind, Origin: scope.origin(c), Card: approvals.Card{Payload: payload}})
+			if err != nil || allowed {
+				return "", err
+			}
+			return s.holdAs(scope, c, requestKind, eventTitle(event), a.Reason, inPlainWords(eventLines(event), exact), held)
+		}
+	}
+	return s.hold(scope, c, requestKind, a.Reason, inPlainWords(plainRequest(a, in), exact), held)
 }
 
 // withdraw takes back what waits for one connection.
@@ -225,7 +256,7 @@ func (s *Service) Guard(scope Scope) mcpclient.Guard {
 		body := readableBody(args)
 		detail := tool.RawName + "\n\n" + shown(body, 12000, len(body))
 		if s.holds(scope) {
-			text, err := s.hold(scope, c, toolKind, "", detail, heldTool{c.Account, tool.RawName, args})
+			text, err := s.hold(scope, c, toolKind, "", inPlainWords(append([]string{tool.RawName}, plainBody(args)...), detail), heldTool{c.Account, tool.RawName, args})
 			if err != nil {
 				return err
 			}

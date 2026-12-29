@@ -16,7 +16,7 @@ const maxAnswer = 16 << 20
 
 // Handler serves POST /v1/approvals/{id}, which answers one request. With a draft it
 // allows the request with that text, and with "always" also what is the same in later runs of
-// its scheduled tasks. DELETE /v1/approvals/standing/{id} ends that. PUT /v1/approvals/{id}/draft saves the text and
+// its scheduled tasks, or everywhere. DELETE /v1/approvals/standing/{id} ends that. PUT /v1/approvals/{id}/draft saves the text and
 // leaves the request waiting. Mount it only behind the owner's own sign-in.
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -25,7 +25,7 @@ func (s *Service) Handler() http.Handler {
 			Allow *bool            `json:"allow"`
 			Hash  string           `json:"hash"`
 			Draft *cards.DraftText `json:"draft"`
-			// Always: also allow it for every run of the scheduled task.
+			// Always: also allow it for good.
 			Always bool `json:"always"`
 		}
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAnswer))

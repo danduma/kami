@@ -153,6 +153,15 @@ func (d *approvalDesk) openPosts(chat string) ([]cards.Post, error) {
 	return append(posts, open...), err
 }
 
+// anywhere names what the owner can allow in all of their work, with a word that clients know.
+// r needs its Payload.
+func (d *approvalDesk) anywhere(r approvals.Request) string {
+	if lasting, ok := d.Lasting(r); ok && lasting.Everywhere {
+		return lasting.Name
+	}
+	return ""
+}
+
 // lastingWords names the scheduled task behind a request, and what the owner can allow it for
 // every run. r needs its Payload.
 func (d *approvalDesk) lastingWords(r approvals.Request) (task, always string) {
@@ -171,7 +180,7 @@ func (d *approvalDesk) lastingWords(r approvals.Request) (task, always string) {
 		}
 		names = append(names, titles[id])
 	}
-	if lasting, ok := d.Lasting(r); ok && all {
+	if lasting, ok := d.Lasting(r); ok && all && !lasting.Everywhere {
 		always = lasting.Name
 	}
 	return strings.Join(names, ", "), always
@@ -182,9 +191,11 @@ type waitingChange struct {
 	approvals.Request
 	Draft     *cards.Draft `json:"draft,omitempty"`
 	Post      *cards.Post  `json:"post,omitempty"`
+	Event     *cards.Event `json:"event,omitempty"` // of a calendar
 	Scheduled string       `json:"scheduled,omitempty"`
-	Always    string       `json:"always,omitempty"`
-	Change    *changeView  `json:"change,omitempty"` // to Kami itself
+	Always    string       `json:"always,omitempty"`   // for every run of that scheduled task
+	Anywhere  string       `json:"anywhere,omitempty"` // in all of the owner's work
+	Change    *changeView  `json:"change,omitempty"`   // to Kami itself
 	Lesson    *lessonView  `json:"lesson,omitempty"`
 }
 
@@ -204,6 +215,8 @@ func (d *approvalDesk) waitingChanges() ([]waitingChange, error) {
 		} else if ok {
 			draft.Scheduled, draft.Always = change.Scheduled, change.Always
 			change.Draft = &draft
+		} else if event, ok := connectors.WaitingEvent(r); ok {
+			change.Event, change.Anywhere = &event, d.anywhere(r)
 		} else if d.posts != nil {
 			if post, ok := d.posts.WaitingPost(r); ok {
 				change.Post = &post
@@ -271,7 +284,7 @@ func outcomeText(r approvals.Request) string {
 	case r.State == approvals.Refused:
 		what = who + " did not allow this change. Nothing was changed."
 	case r.State == approvals.Done && r.AnsweredBy == approvals.ByStanding:
-		what = "The user allows this for every run of this scheduled task, and Kami made the change."
+		what = "The user allows this every time, and Kami made the change."
 	case r.State == approvals.Done:
 		what = who + " allowed this change, and Kami made it."
 	case r.State == approvals.Failed:

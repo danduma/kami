@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Bell as BellIcon, CircleHelp, KeyRound, ShieldAlert, Workflow } from 'lucide-react-native'
 import { useTask, useTasks, useTeam } from '../../../frontend/src/agents/useAgents'
 import { taskPose } from '../../../frontend/src/agents/text'
-import type { WaitingItem, WaitingList } from '../../../frontend/src/agents/waiting'
+import { waitingTitle, type WaitingItem, type WaitingList } from '../../../frontend/src/agents/waiting'
 import { usePlaces } from '../../../frontend/src/apps/placesContext'
 import type { Controller } from '../api'
 import { Bit, useChief } from '../Bit'
@@ -42,7 +42,7 @@ const icons = { approval: ShieldAlert, question: CircleHelp, 'sign-in': KeyRound
 const kinds = { approval: 'Approval needed', question: 'Answer needed', 'sign-in': 'Sign-in needed' } as const
 
 function BellSheet({ api, list, onOpen, onKami, running, onClose }: Waiting & { running: number; onClose: () => void }) {
-  const { t } = useLocale(), { items, error } = useSyncExternalStore(list.subscribe, list.get)
+  const { t, language } = useLocale(), { items, error } = useSyncExternalStore(list.subscribe, list.get)
   const { called } = useChief(), places = usePlaces(), [titles, setTitles] = useState<ReadonlyMap<string, string>>(new Map())
   // Only the names of chats come from here, so the list shows without them.
   useEffect(() => {
@@ -57,7 +57,7 @@ function BellSheet({ api, list, onOpen, onKami, running, onClose }: Waiting & { 
     {items.map(item => {
       const Icon = icons[item.kind]
       return <Row key={item.key} onPress={() => afterClose(() => onOpen(item))}><View style={styles.icon}><Icon size={20} color={accent} /></View>
-        <View style={x.identity}><Text style={x.title}>{item.title}</Text><Text style={s.meta}>{[t(kinds[item.kind]), item.chat ? place(item.chat) : item.signIn?.account].filter(Boolean).join(' · ')}</Text></View></Row>
+        <View style={x.identity}><Text style={x.title}>{waitingTitle(item, language)}</Text><Text style={s.meta}>{[t(kinds[item.kind]), item.chat ? place(item.chat) : item.signIn?.account].filter(Boolean).join(' · ')}</Text></View></Row>
     })}
     {running > 0 && <Row onPress={() => afterClose(onKami)}><View style={styles.icon}><Workflow size={20} color={accent} /></View>
       <View style={x.identity}><Text style={x.title}>{t('Working now: {count}', { count: running })}</Text></View></Row>}

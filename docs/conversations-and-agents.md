@@ -302,6 +302,12 @@ approve it.
 
 - **The Host decides which kind it is**, from a fixed list per service. The model does
   not. What the list does not know waits for the button.
+- **The card says what will happen, not how.** For the entry of a calendar that is its title, time, place
+  and guests, and how it was before a change. For another request it is the fields, one per line, all read by the
+  Host from the request itself. The exact request is one tap away.
+- **The owner can allow some things for good.** Adding and changing events that have no guests can be allowed in
+  every chat, and the same message or plugin action for every run of a scheduled task. What pays, deletes or
+  reaches somebody else outside a scheduled task is asked for each time.
 - **The button sends exactly what the card shows.** Kami draws the card itself; neither the
   model nor an app can make one that counts. The answer must come from the owner's
   signed-in app. Planned for business accounts: also from someone the owner named for those

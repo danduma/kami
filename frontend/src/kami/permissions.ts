@@ -2,6 +2,7 @@
 import { saveFetchPermission } from '../apps/fetchPermissions.ts'
 import { saveAppGrants, type AppGrants } from '../apps/grants.ts'
 import { reviewText } from '../agents/review.ts'
+import { eventText } from '../chat/cards/event.ts'
 import { channelCalls, connectionCalls, type ConnectionAccess } from '../api/connectionCalls.ts'
 
 export type Permission = {
@@ -12,6 +13,8 @@ export type Permission = {
   grants?: AppGrants; address?: string; sentence?: string; until?: string
   /** What a scheduled task may do each time, or who gets its messages. */
   always?: string; message?: boolean
+  /** Kami may do `always` in every chat, and not only one task. */
+  anywhere?: string
 }
 export type Permissions = { permissions: Permission[]; typedYes: boolean }
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>
@@ -42,6 +45,7 @@ export function permissionWords(row: Permission, all: Permission[], t: T, langua
   if (row.kind === 'account') return row.account && row.account !== row.title ? [row.account] : []
   if (row.kind === 'server') return [t('Asks before every change')]
   if (row.kind === 'site') return [row.address!]
+  if (row.anywhere) return [...(row.account && row.account !== row.title ? [row.account] : []), row.anywhere === 'events' ? eventText(language, 'may') : reviewText(language, 'mayAct', row.always)]
   if (row.kind === 'task') return [reviewText(language, row.message ? 'mayMessage' : 'mayAct', row.always)]
   if (row.kind === 'person') return [row.sentence ?? '', row.until ? t('Until {date}', { date: new Date(row.until).toLocaleDateString(language, { dateStyle: 'medium' }) }) : ''].filter(Boolean)
   const { connections = [], networkOrigins = [] } = row.grants ?? {}

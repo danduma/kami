@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Hammer, Lightbulb, ShieldAlert } from 'lucide-react'
+import { CalendarClock, Hammer, Lightbulb, ShieldAlert } from 'lucide-react'
 import { answerApproval, readWaiting } from '../../api/controller'
 import { useLocale } from '../../locale'
 import type { TranscriptCache } from '../transcriptCache'
 import { reviewText } from '../../agents/review'
-import { ChatApprovals, confirmsRule, foldedDetail, visibleApprovals, type SavedApproval } from './approval'
+import { approvalTitle, ChatApprovals, confirmsRule, foldedDetail, splitDetail, visibleApprovals, type SavedApproval } from './approval'
+import { eventAction, eventNotes, eventRows, eventText, type SavedEvent } from './event'
 import { Arrivals } from '../Grow'
 import { CardFrame } from './CardView'
 import { LessonBody } from './LessonCard'
@@ -27,7 +28,7 @@ export function WaitingApprovalCards({ chat, userId, cache, drafts, onChange }: 
 
 function ApprovalCard({ request, userId, refresh }: { request: SavedApproval; userId: string; refresh: () => Promise<void> }) {
   const { t, language } = useLocale(), rule = confirmsRule(request)
-  return <div className="message" data-request={request.id} tabIndex={-1}><CardFrame icon={request.lesson ? <Lightbulb size={17} /> : changesKami(request) ? <Hammer size={17} /> : <ShieldAlert size={17} />} title={rule ? t('Who may do what') : request.lesson ? lessonText(language, 'ask') : request.title} note={request.scheduled && reviewText(language, 'task', request.scheduled)}>
+  return <div className="message" data-request={request.id} tabIndex={-1}><CardFrame icon={request.lesson ? <Lightbulb size={17} /> : changesKami(request) ? <Hammer size={17} /> : request.event ? <CalendarClock size={17} /> : <ShieldAlert size={17} />} title={rule ? t('Who may do what') : request.lesson ? lessonText(language, 'ask') : approvalTitle(request, language)} note={[request.event?.account, request.scheduled && reviewText(language, 'task', request.scheduled)].filter(Boolean).join(' · ')}>
     {(rule || request.lesson) && <strong>{request.title}</strong>}
     <ApprovalBody request={request} userId={userId} refresh={refresh} />
   </CardFrame></div>
@@ -37,11 +38,18 @@ function ApprovalCard({ request, userId, refresh }: { request: SavedApproval; us
 export function ApprovalBody(props: { request: SavedApproval; userId: string; refresh: () => Promise<void> }) {
   return props.request.lesson ? <LessonBody {...props} lesson={props.request.lesson} /> : <ChangeBody {...props} />
 }
+/** The entry of a calendar as the owner would say it. */
+function EventBody({ event }: { event: SavedEvent }) {
+  const { language } = useLocale()
+  return <div className="draft-text approval-event"><dl>{eventRows(event, language).map(({ key, text, before }) => <div key={key}><dt>{eventText(language, key)}</dt><dd>{text}{before !== undefined && <small>{eventText(language, 'before', before)}</small>}</dd></div>)}</dl>
+    {eventNotes(event, language).map(line => <small key={line}>{line}</small>)}</div>
+}
 function ChangeBody({ request, userId, refresh }: Parameters<typeof ApprovalBody>[0]) {
   const { t, language } = useLocale()
   const held = useRef(false), rule = confirmsRule(request), kami = changesKami(request), plain = rule || !!kami
-  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [whole, setWhole] = useState(false)
-  const detail = kami === 'install' && request.change ? request.change.said || request.change.plan || '' : request.detail ?? '', shown = whole || rule ? detail : foldedDetail(detail)
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [whole, setWhole] = useState(false), [exactly, setExactly] = useState(false)
+  const { event, anywhere } = request, always = request.always || anywhere, { plain: said, exact } = splitDetail(request.detail ?? '')
+  const detail = event ? '' : kami === 'install' && request.change ? request.change.said || request.change.plan || '' : said, shown = whole || rule ? detail : foldedDetail(detail)
   async function decide(allow: boolean, always?: boolean) {
     if (held.current) return
     held.current = true; setBusy(true); setError('')
@@ -50,14 +58,17 @@ function ChangeBody({ request, userId, refresh }: Parameters<typeof ApprovalBody
   }
   return <>
     {request.reason && <p>{request.reason}</p>}
+    {event && <EventBody event={event} />}
     {shown && (plain ? <p className="approval-words">{shown}</p> : <pre className="approval-words approval-detail">{shown}</pre>)}
     {shown !== detail && <button type="button" className="text-button approval-more" onClick={() => setWhole(true)}>{t('Show everything')}</button>}
     {kami === 'install' && request.change && <ChangeFacts change={request.change} />}
-    <small>{kami ? selfText(language, kami === 'make' ? 'makeHint' : 'installHint') : rule ? t('To change it, tell Kami in this chat.') : request.always ? reviewText(language, 'covers', request.always) : t('Allow once applies to this operation only.')}</small>
+    {!!exact && !exactly && <button type="button" className="text-button approval-more" onClick={() => setExactly(true)}>{eventText(language, 'exact')}</button>}
+    {exactly && <pre className="approval-words approval-detail">{exact}</pre>}
+    <small>{kami ? selfText(language, kami === 'make' ? 'makeHint' : 'installHint') : rule ? t('To change it, tell Kami in this chat.') : request.always ? reviewText(language, 'covers', request.always) : anywhere === 'events' ? eventText(language, 'covers') : t('Allow once applies to this operation only.')}</small>
     {error && <div role="alert" className="feedback">{t(error)}</div>}
     <div className="chat-card-actions approval-actions">
-      <button type="button" className="primary-button" disabled={busy} onClick={() => void decide(true)}>{kami ? selfText(language, kami) : t(rule ? 'Confirm' : 'Allow once')}</button>
-      {request.always && <button type="button" className="model-secondary" disabled={busy} onClick={() => void decide(true, true)}>{reviewText(language, 'always')}</button>}
+      <button type="button" className="primary-button" disabled={busy} onClick={() => void decide(true)}>{kami ? selfText(language, kami) : event ? eventAction(language, event) : t(rule ? 'Confirm' : 'Allow once')}</button>
+      {always && <button type="button" className="model-secondary" disabled={busy} onClick={() => void decide(true, true)}>{request.always ? reviewText(language, 'always') : eventText(language, 'always')}</button>}
       <button type="button" className="model-secondary" disabled={busy} onClick={() => void decide(false)}>{kami ? selfText(language, kami === 'make' ? 'no' : 'later') : t('Don’t allow')}</button>
     </div>
   </>

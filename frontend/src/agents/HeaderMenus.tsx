@@ -5,7 +5,7 @@ import { useLocale } from '../locale'
 import { TaskStatus } from './TaskCard'
 import { taskPose } from './text'
 import { useTask, useTasks, useTeam } from './useAgents'
-import type { WaitingItem, WaitingList } from './waiting'
+import { waitingTitle, type WaitingItem, type WaitingList } from './waiting'
 import './agents.css'
 
 export function HeaderMenu({ icon, label, title, count, quiet, children }: { /** Hides the button while its panel is closed. */ quiet?: boolean; icon: ReactNode; label: string; title: string; count: number; children: (close: () => void) => ReactNode }) {
@@ -41,7 +41,7 @@ const icons = { approval: ShieldAlert, question: CircleHelp, 'sign-in': KeyRound
 const kinds = { approval: 'Approval needed', question: 'Answer needed', 'sign-in': 'Sign-in needed' } as const
 /** What waits for the owner, in every chat. */
 export function WaitingMenu({ list, chatTitle, onOpen }: { list: WaitingList; chatTitle: (id: string) => string; onOpen: (item: WaitingItem) => void }) {
-  const { t } = useLocale(), { items, error } = useSyncExternalStore(list.subscribe, list.get)
+  const { t, language } = useLocale(), { items, error } = useSyncExternalStore(list.subscribe, list.get)
   // The bell comes when it has something to say, and stays while its list is read.
   return <HeaderMenu quiet={!items.length && !error} icon={<Bell size={18} />} label={items.length ? t('Waiting for you: {count}', { count: items.length }) : t('Waiting for you')} title={t('Waiting for you')} count={items.length}>{close => <>
     {error && <p role="alert">{t('This list could not be updated.')} <button type="button" className="text-button" onClick={() => { void list.refresh() }}>{t('Retry')}</button></p>}
@@ -49,7 +49,7 @@ export function WaitingMenu({ list, chatTitle, onOpen }: { list: WaitingList; ch
     <ul>{items.map(item => {
       const Icon = icons[item.kind], place = item.chat ? chatTitle(item.chat) : item.signIn?.account
       return <li key={item.key}><button type="button" onClick={() => { close(); onOpen(item) }}><Icon size={18} aria-hidden="true" />
-        <span><strong>{item.title}</strong><small>{t(kinds[item.kind])}{place && <> · {place}</>}</small></span></button></li>
+        <span><strong>{waitingTitle(item, language)}</strong><small>{t(kinds[item.kind])}{place && <> · {place}</>}</small></span></button></li>
     })}</ul>
   </>}</HeaderMenu>
 }

@@ -138,8 +138,8 @@ credentials are unchanged.
 
 | Setting | Effect |
 | --- | --- |
-| Only read (default) | Kami changes nothing by itself. If something needs a change, you get a card with the exact request, and pressing its button allows that one change. Other people and apps from the market can't ask for changes here |
-| Ask before what can't be undone | Kami archives, labels or edits by itself. Before it sends, deletes or does anything else that cannot be undone, it shows you the exact request and waits until you press **Allow once** |
+| Only read (default) | Kami changes nothing by itself. If something needs a change, you get a card that says what will change, and pressing its button allows that one change. For your own calendar events you can also [allow all later ones](manual/approvals.md#always-allow-events-in-your-calendar). Other people and apps from the market can't ask for changes here |
+| Ask before what can't be undone | Kami archives, labels or edits by itself. Before it sends, deletes or does anything else that cannot be undone, it shows you what will happen and waits until you press the button |
 | Make changes without asking | Kami sends changes directly |
 
 A connection added in Settings can only read, unless you choose otherwise. Social networks start

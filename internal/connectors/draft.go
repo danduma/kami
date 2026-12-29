@@ -239,11 +239,16 @@ func editHeld(r approvals.Request, text cards.DraftText) (approvals.Card, error)
 	return card, err
 }
 
-// lasting tells what the owner can allow for every run of a scheduled task: messages to the
+// lasting tells what the owner can allow for good: everywhere, to add and change events that
+// concern nobody else, and for every run of a scheduled task, messages to the
 // same people from the same account, and actions whose plugin says so. Other calls are asked
-// for each time, because nobody can tell from them what they pay for or delete. So is
-// everything in an account that is only read.
+// for each time, because nobody can tell from them what they pay for or delete. In an account
+// that is only read, only the first can be allowed: the card says all of what it is about.
 func (s *Service) lasting(r approvals.Request) (approvals.Lasting, bool) {
+	var request heldRequest
+	if r.Kind == requestKind && json.Unmarshal(r.Payload, &request) == nil && request.Event != nil {
+		return lastingEvents(r.Connection, request)
+	}
 	if c, err := s.store.connection(r.Connection); err == nil && c.Access == ReadOnly {
 		return approvals.Lasting{}, false
 	}

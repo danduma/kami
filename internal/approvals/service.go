@@ -11,8 +11,9 @@
 //   - The owner answers through Handler, or AnswerTyped when that is switched on.
 //     Only the owner's own client may reach these two and SetTypedYes. Never offer
 //     them to agents, plugins, channels or app pages.
-//   - A kind that the owner can allow for every run of a scheduled task also calls
-//     RegisterLasting. Create then carries out what was allowed that way at once.
+//   - A kind that the owner can allow for good, for every run of a scheduled task or
+//     everywhere, also calls RegisterLasting. Create then carries out what was allowed
+//     that way at once, and Allows tells it beforehand.
 //   - A kind that only the owner's own button can allow, each time anew, uses
 //     RegisterButtonOnly instead of Register.
 //   - Where a rule of the owner lets somebody else decide, AnswerByPerson records it.
@@ -402,7 +403,7 @@ func (s *Service) background(work func()) {
 // WaitText is what an agent gets back for its request.
 func (r Request) WaitText() string {
 	if r.State != Waiting {
-		return "The owner allows this for every run of this scheduled task, so it is made now; the outcome will arrive as a message"
+		return "The owner allows this every time, so it is made now; the outcome will arrive as a message"
 	}
 	return r.Origin.WaitText()
 }

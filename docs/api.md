@@ -735,8 +735,30 @@ The first two kinds are read from the tasks and the approvals. The other three a
 `GET /v1/permissions` lists what is in force now, the farthest reaching first: connected
 accounts with their access, tool servers, what apps from the market were granted, addresses
 where an app may send changes without asking, the rules for other people, and what the owner
-allowed for every run of a scheduled task. It only reads.
+allowed for good, for a scheduled task or in every chat. It only reads.
 Each row is changed through the route of the part that it comes from.
+
+### Requests about a calendar
+
+A waiting request that adds, changes or deletes an event has `event`: `does` (`add`, `change` or
+`delete`), `account`, `title`, `start`, `end`, `zone`, `place`, `notes`, `guests`, `tentative` and
+`repeats`. The times are what a clock in `zone` shows, such as `2026-12-29T19:00`, or dates for
+whole days, of which `end` is the last. `was` has the same fields as they are before a change,
+`told` says that the guests get a message, and `more` that the request says something else too.
+The Host reads all of it from the request, and looks up the event that a change or deletion names.
+If it cannot, there is no `event`.
+
+`detail` of a request to an account has its plain lines first, then `The exact request:` on a line
+of its own, and then the request.
+
+### Allowing something in every chat
+
+A waiting request has `anywhere` when the owner can allow it in all of their work. The only value is
+`events`: adding and changing events without guests in that account. It is answered with
+`"always": true` as below. Later ones are then made at once and are not saved as requests. The
+permission does not hold for a scheduled task that asks before every change, in a chat that only
+reads, for apps from the market or for other people. In `/v1/permissions` it is a row of kind `task`
+with `anywhere`, whose title is the account. It ends like the permission of a task.
 
 ### Allowing something for every run of a scheduled task
 

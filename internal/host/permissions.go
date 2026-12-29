@@ -49,7 +49,13 @@ type permission struct {
 
 	Always  string `json:"always,omitempty"`  // what a scheduled task may do each time
 	Message bool   `json:"message,omitempty"` // Always is who gets its messages
+	// Anywhere names what Kami may do in an account in every chat, with a word that clients
+	// know. Always says the same in English, for apps that do not. Title is then the account.
+	Anywhere string `json:"anywhere,omitempty"`
 }
+
+// everywhere says what the owner allowed in all of their work.
+var everywhere = map[string]string{"events": "Add and change calendar events without guests"}
 
 // permissionsDesk reads what is in force from the parts that own it. It changes nothing.
 type permissionsDesk struct {
@@ -110,6 +116,12 @@ func (d permissionsDesk) list(ctx context.Context) ([]permission, error) {
 		titles, titlesErr := d.taskTitles()
 		err = errors.Join(err, titlesErr)
 		for _, g := range standing {
+			if g.Everywhere {
+				if i := slices.IndexFunc(accounts, func(c connectors.Connection) bool { return c.ID == g.Connection }); i >= 0 {
+					out = append(out, permission{Kind: "task", ID: g.ID, Title: accounts[i].Name, Account: accounts[i].Account, Reach: reachFree, Always: cmp.Or(everywhere[g.Name], g.Name), Anywhere: g.Name})
+				}
+				continue
+			}
 			// That of a task that is gone can never be used again, because ids are not.
 			if titles[g.Task] != "" {
 				out = append(out, permission{Kind: "task", ID: g.ID, Title: titles[g.Task], Reach: reachFree, Always: g.Name, Message: g.Message})

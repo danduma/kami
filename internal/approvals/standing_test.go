@@ -138,3 +138,49 @@ func TestTheOwnerCanEndWhatIsAllowedAlways(t *testing.T) {
 		t.Fatal(list, err)
 	}
 }
+
+// everywhereDesk can allow everything but a payment in all of the owner's work.
+func everywhereDesk(d *desk) *desk {
+	d.RegisterLasting("send", func(r Request) (Lasting, bool) {
+		return Lasting{What: Same("notes", r.Connection), Name: "notes", Everywhere: true}, !strings.HasPrefix(string(r.Payload), "pay")
+	})
+	d.Service.Register("send", d.send)
+	return d
+}
+
+func TestWhatIsAllowedEverywhereNeedsNoScheduledTask(t *testing.T) {
+	d := everywhereDesk(newDesk(t, nil))
+	if allowed, err := d.Allows(forTasks("robin")); err != nil || allowed {
+		t.Fatal("before the owner said so", allowed, err)
+	}
+	d.always(d.ask(forTasks("robin")), nil)
+	list, err := d.Standing()
+	if err != nil || len(list) != 1 || !list[0].Everywhere || list[0].Task != "" || list[0].Name != "notes" {
+		t.Fatalf("%+v %v", list, err)
+	}
+	for name, draft := range map[string]Draft{"a chat": forTasks("sam"), "a task": forTasks("sam", "morning"), "a task that is gone": forTasks("sam", "")} {
+		if allowed, err := d.Allows(draft); err != nil || !allowed {
+			t.Error(name, allowed, err)
+		}
+		if r, err := d.Create(draft); err != nil || r.State != Allowed || r.AnsweredBy != ByStanding {
+			t.Errorf("%s: %+v %v", name, r, err)
+		}
+		<-d.reports
+	}
+	careful, shared, other := forTasks("robin", "morning"), forTasks("robin"), forTasks("robin")
+	careful.AskFirst, shared.Shared, other.Connection = true, &Shared{Channel: "group", Person: "Sam"}, "other mail"
+	for name, draft := range map[string]Draft{"a task that wants to ask": careful, "asked in a shared chat": shared, "another account": other, "a payment": forTasks("pay")} {
+		if allowed, err := d.Allows(draft); err != nil || allowed {
+			t.Error(name, allowed, err)
+		}
+		if r, err := d.Create(draft); err != nil || r.State != Waiting {
+			t.Errorf("%s: %+v %v", name, r, err)
+		}
+	}
+	if err := d.EndStanding(list[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if allowed, err := d.Allows(forTasks("robin")); err != nil || allowed {
+		t.Fatal("after its end", allowed, err)
+	}
+}
