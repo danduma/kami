@@ -32,6 +32,43 @@ func TestWhenAVersionCountsAsBroken(t *testing.T) {
 	}
 }
 
+func TestWhatRanStartsAgainWithDocker(t *testing.T) {
+	up, ended := condition{running: true, answers: true}, condition{asked: true, code: 0}
+	for name, c := range map[string]struct {
+		before []condition // what the service saw until the computer went down
+		after  []condition
+		again  []bool
+	}{
+		"it ran":                    {[]condition{up}, []condition{ended, up, up}, []bool{true, false, false}},
+		"it ran and starts late":    {[]condition{up}, []condition{ended, ended, up}, []bool{true, true, false}},
+		"the owner stops it later":  {[]condition{up}, []condition{ended, up, ended, ended}, []bool{true, false, false, false}},
+		"the owner had stopped it":  {[]condition{up, ended}, []condition{ended, ended}, []bool{false, false}},
+		"nobody has seen it before": {nil, []condition{ended}, []bool{false}},
+	} {
+		for _, key := range []string{"alice", ""} {
+			f := newFixture(t)
+			look := func(s *Service, c condition) bool {
+				h, err := s.recall(key, &c)
+				if err != nil {
+					t.Fatal(err)
+				}
+				again, _ := h.verdict(f.now, c)
+				return again
+			}
+			s := &Service{Keeper: f.keeper(), health: map[string]*health{}}
+			for _, seen := range c.before {
+				look(s, seen)
+			}
+			s = &Service{Keeper: f.keeper(), health: map[string]*health{}}
+			for index, seen := range c.after {
+				if again := look(s, seen); again != c.again[index] {
+					t.Errorf("%s, %q, look %d: again %t", name, key, index, again)
+				}
+			}
+		}
+	}
+}
+
 func TestAKeptVersionThatBreaksGivesWayToTheOneBefore(t *testing.T) {
 	f := newFixture(t)
 	k := f.keeper()

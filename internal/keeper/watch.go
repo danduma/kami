@@ -26,6 +26,9 @@ type health struct {
 	mute  time.Time // since when it does not answer
 	safe  bool      // it was started without the owner's additions already
 	given bool      // nothing helped
+	// fell is set until a program that ran before this service ended runs again. It ended with
+	// Docker or the computer, which looks as if the owner had stopped it.
+	fell bool
 }
 
 // condition is what a look at a container found.
@@ -107,12 +110,35 @@ func (s *Service) sharedBy() string {
 	return ""
 }
 
-func (s *Service) look(ctx context.Context, key, account, role, id string) error {
-	if s.health[key] == nil {
-		s.health[key] = &health{}
-	}
+// recall gives what is known of a container, and saves whether it is meant to run. At the first
+// look after a restart, one that ran before was not stopped by the owner.
+func (s *Service) recall(key string, c *condition) (*health, error) {
+	up := s.store.Read().Up[key]
 	h := s.health[key]
+	if h == nil {
+		h = &health{fell: up}
+		s.health[key] = h
+	}
+	h.fell = h.fell && !c.running
+	c.asked = c.asked && !h.fell
+	if meant := c.running || !c.asked; meant != up {
+		return h, s.store.Change(func(state *State) error {
+			if state.Up == nil {
+				state.Up = map[string]bool{}
+			}
+			state.Up[key] = meant
+			return nil
+		})
+	}
+	return h, nil
+}
+
+func (s *Service) look(ctx context.Context, key, account, role, id string) error {
 	c, err := s.at.condition(ctx, role, id)
+	if err != nil {
+		return err
+	}
+	h, err := s.recall(key, &c)
 	if err != nil {
 		return err
 	}

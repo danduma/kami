@@ -195,7 +195,10 @@ type State struct {
 	Looked time.Time `json:"looked,omitzero"`
 	// Adopt is the Host image of a release that the owner kept and that has yet to become the
 	// one of the installation.
-	Adopt    string              `json:"adopt,omitempty"`
+	Adopt string `json:"adopt,omitempty"`
+	// Up tells which programs are meant to run: the Hosts by their account, and "" for the
+	// Controller. They start again after Docker or the computer did.
+	Up       map[string]bool     `json:"up,omitempty"`
 	Accounts map[string]*Account `json:"accounts"`
 }
 
