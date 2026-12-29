@@ -543,6 +543,19 @@ func TestANewerReleaseIsFetchedAndKeepsTheChanges(t *testing.T) {
 	if slices.Contains(b.On(status), two.ID) {
 		t.Fatal("a change that the release has counts as one of the owner's")
 	}
+	// Once the owner keeps the update, the change says that Kami has it, and not that it is off.
+	if now, _ := b.Get(two.ID); now.State != Installed {
+		t.Fatalf("it is %q before the update is kept", now.State)
+	}
+	b.at.mu.Lock()
+	b.at.status.Kept = update.Version
+	b.at.mu.Unlock()
+	if now := b.becomes(two.ID, Settled); now.Reason == "" {
+		t.Fatal("it does not say why")
+	}
+	if now, _ := b.Get(update.Includes[0]); now.State != Installed {
+		t.Fatalf("a change that is on is %q", now.State)
+	}
 }
 
 func TestAReleaseIsInstalledWithoutAnyChanges(t *testing.T) {

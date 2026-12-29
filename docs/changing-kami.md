@@ -131,7 +131,7 @@ its socket.
 
 The recovery service looks once a day for a newer release, and when the owner presses
 **Look for a newer version**. Nothing is fetched before **Update**. The changes that are on are put on the new
-release: what it already has is left out, and what does not fit goes to a coding agent, which fits it. The
+release: what it already has is left out and marked as done, and what does not fit goes to a coding agent, which fits it. The
 result is checked, tried and offered on a card like any change. After **Keep**, the release before stays under
 **Versions you can go to**.
 

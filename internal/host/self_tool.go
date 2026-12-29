@@ -45,7 +45,7 @@ var selfActions = []string{"ask", "propose", "settle", "status", "list"}
 const selfToolText = `Change Kami's own program: its server and the pages of its apps: web is the browser and the app for Mac and Windows, phone is the phone app. They have pages of their own, so a change that the owner sees belongs in both, unless they want it in one or it makes no sense in the other. Load the skill kami-developer before the first use in a chat. This goes on in one lasting chat, "Improve Kami".
 ask: the owner wants Kami itself to be different, and this is another chat. It is looked into in the lasting chat. Say so here in one short line, and nothing about the work.
 propose: shows the owner a card with what would be different. Only the owner's own button starts the work, and after it Kami has a coding agent make it, runs the checks and a second look, and shows a second card to install it. Start no agent for it yourself.
-settle: ends a wish that needs no new program, once you have done what it needs.
+settle: ends a wish that needs no new program, once you have done what it needs. It also sets right a change that says it was taken back, if the Kami that runs now has it by itself.
 In a scheduled task, look at list first, and propose only what is not there yet. What the owner refused stays refused.
 status, list: how far changes are. A change is installed only if its state says installed.`
 

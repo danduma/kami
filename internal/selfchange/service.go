@@ -180,13 +180,14 @@ func (s *Service) withdraw(id, why string) error {
 	return s.Approvals.Withdraw(approvals.Origin{Task: cardOf(id)}, why)
 }
 
-// Settle ends a wish that needs no new version of Kami.
+// Settle ends a wish that needs no new version of Kami, or says of a change that was taken back
+// that Kami has it by now in another way.
 func (s *Service) Settle(id, how string) (Change, error) {
 	if strings.TrimSpace(how) == "" {
 		return Change{}, errors.New("say how it was settled")
 	}
 	return s.edit(id, func(c *Change) error {
-		if c.State != Looking && c.State != Waiting {
+		if c.State != Looking && c.State != Waiting && c.State != Returned {
 			return ErrOver
 		}
 		c.State, c.Reason = Settled, how
@@ -514,6 +515,11 @@ func (s *Service) answered(change Change) error {
 }
 
 func (s *Service) settled(change Change, status protocol.Status) error {
+	if change.State == Installed && change.Sets != nil && change.Sets.Update && status.Kept == change.Version {
+		if err := s.partOfKami(change); err != nil {
+			return err
+		}
+	}
 	runs, problem := became(status, change.Version)
 	next := change.State
 	switch {
@@ -537,6 +543,23 @@ func (s *Service) settled(change Change, status protocol.Status) error {
 			if _, err := s.edit(id, func(c *Change) error { c.Base, c.Tip = span.Base, span.Tip; return nil }); err != nil && !errors.Is(err, ErrUnknown) {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// partOfKami marks the changes that an update left out because the new release has them itself.
+// They look like changes that are off otherwise, and the owner would turn them on again.
+func (s *Service) partOfKami(update Change) error {
+	for _, id := range update.Sets.Wanted {
+		if one, err := s.store.get(id); slices.Contains(update.Includes, id) || err != nil || one.State != Installed {
+			continue
+		}
+		if _, err := s.edit(id, func(c *Change) error {
+			c.State, c.Reason = Settled, "The new version of Kami has this itself."
+			return nil
+		}); err != nil {
+			return err
 		}
 	}
 	return nil
