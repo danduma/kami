@@ -69,7 +69,7 @@ func TestAgentsCommands(t *testing.T) {
 	}
 	sent := agentServer(t, map[string]string{
 		"status": `{"agents":[{"agent":"codex","name":"Codex","version":"1.2.0"},{"agent":"claude","name":"Claude Code"}],
-			"accounts":[{"id":"a1","agent":"codex","name":"Work","enabled":true,"signed_in":true,"quota":{"known":true,"windows":[{"name":"5h","usedPercent":42,"resetsAt":"2026-12-24T10:00:00Z"}]}},{"id":"a2","agent":"claude","name":"Home","enabled":false}],
+			"accounts":[{"id":"a1","agent":"codex","name":"Work","enabled":true,"signed_in":true,"capacity":"used_up","limits":[{"limit":"5h","left_percent":0,"resets_at":"2026-12-24T10:00:00Z","capacity":"used_up"}]},{"id":"a2","agent":"claude","name":"Home","enabled":false}],
 			"tasks":[{"agent_id":"t1","description":"Fix it","state":"running","agent":{"cli":"codex","name":"Work"},"step":"go test"}]}`,
 		"add":    `{"sign_in":"s1","account":"a3","state":"waiting","url":"https://example.com/sign-in","user_code":"AB-CD","needs_code":true}`,
 		"code":   `{"sign_in":"s1","account":"a3","state":"checking"}`,
@@ -85,7 +85,7 @@ func TestAgentsCommands(t *testing.T) {
 		input           string
 		arguments, says string
 	}{
-		{"status", "", `{}`, "Work  ready  5h: 42% used, resets 2026-12-24 10:00 UTC"},
+		{"status", "", `{}`, "Work  ready  5h: 0% left, used up, resets 2026-12-24 10:00 UTC"},
 		{"add codex --name Work", "", `{"account":"","agent":"codex","name":"Work","note":""}`, "kami agents code s1 <code>"},
 		{"add --account Home", "", `{"account":"Home","agent":"","name":"","note":""}`, "Type this code there: AB-CD"},
 		{"code s1 1234", "", `{"code":"1234","sign_in":"s1"}`, "checking"},

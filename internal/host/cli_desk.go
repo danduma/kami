@@ -20,7 +20,6 @@ import (
 	"kami/harness/tools"
 	"kami/internal/approvals"
 	"kami/internal/cliagents"
-	"kami/internal/cliagents/driver"
 	"kami/internal/cliagents/tasks"
 )
 
@@ -72,18 +71,22 @@ func (d taskDesk) agents() (*hostCLIAgents, error) {
 }
 
 type agentAccountView struct {
-	ID       string          `json:"id"`
-	Agent    cliagents.CLI   `json:"agent"`
-	Name     string          `json:"name"`
-	Note     string          `json:"note,omitempty"`
-	Enabled  bool            `json:"enabled"`
-	SignedIn bool            `json:"signed_in"`
-	Channels bool            `json:"for_channels,omitempty"`
-	APIKeys  bool            `json:"uses_api_keys,omitempty"` // costs money for each use
-	Quota    driver.Quota    `json:"quota"`
-	Problem  string          `json:"problem,omitempty"`
-	Models   []agentModel    `json:"models,omitempty"`
-	SignIn   *agentSignInTip `json:"sign_in,omitempty"`
+	ID       string        `json:"id"`
+	Agent    cliagents.CLI `json:"agent"`
+	Name     string        `json:"name"`
+	Note     string        `json:"note,omitempty"`
+	Enabled  bool          `json:"enabled"`
+	SignedIn bool          `json:"signed_in"`
+	Channels bool          `json:"for_channels,omitempty"`
+	APIKeys  bool          `json:"uses_api_keys,omitempty"` // costs money for each use
+	// Capacity sums the limits up: spare, steady, tight, used_up or unknown.
+	Capacity cliagents.Capacity `json:"capacity"`
+	Limits   []cliagents.Pace   `json:"limits,omitempty"`
+	Plan     string             `json:"plan,omitempty"`
+	Measured time.Time          `json:"measured_at,omitzero"`
+	Problem  string             `json:"problem,omitempty"`
+	Models   []agentModel       `json:"models,omitempty"`
+	SignIn   *agentSignInTip    `json:"sign_in,omitempty"`
 }
 
 type agentModel struct {
@@ -123,12 +126,25 @@ func signInTip(s cliagents.SignInAttempt) agentSignInTip {
 	return tip
 }
 
+// accountView is an account as those see it who choose an agent.
+func accountView(s cliagents.AccountStatus) agentAccountView {
+	now := clock.Now()
+	view := agentAccountView{ID: s.Account.ID, Agent: s.Account.CLI, Name: s.Account.Name, Note: s.Account.Note, Enabled: s.Account.Enabled,
+		SignedIn: s.SignedIn, Channels: s.Account.ForChannels, APIKeys: s.Account.Source == cliagents.KamiSettings,
+		Limits: s.Paces(now), Plan: s.Quota.Plan, Measured: s.Quota.CheckedAt, Problem: s.QuotaError}
+	view.Capacity, _ = s.Capacity(now)
+	for _, model := range s.Models {
+		view.Models = append(view.Models, agentModel{model.ID, model.Name, model.Resolved, model.Efforts, model.Default})
+	}
+	return view
+}
+
 func (d taskDesk) Status(ctx context.Context) (any, error) {
 	host, err := d.agents()
 	if err != nil {
 		return nil, err
 	}
-	accounts, err := host.Manager.Accounts.Status()
+	accounts, err := host.Manager.Accounts.Fresh(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -151,11 +167,7 @@ func (d taskDesk) Status(ctx context.Context) (any, error) {
 	}
 	out.Accounts = []agentAccountView{}
 	for _, s := range accounts {
-		view := agentAccountView{ID: s.Account.ID, Agent: s.Account.CLI, Name: s.Account.Name, Note: s.Account.Note, Enabled: s.Account.Enabled,
-			SignedIn: s.SignedIn, Channels: s.Account.ForChannels, APIKeys: s.Account.Source == cliagents.KamiSettings, Quota: s.Quota, Problem: s.QuotaError}
-		for _, model := range s.Models {
-			view.Models = append(view.Models, agentModel{model.ID, model.Name, model.Resolved, model.Efforts, model.Default})
-		}
+		view := accountView(s)
 		if s.SignIn != nil && s.SignIn.State != cliagents.SignInDone {
 			tip := signInTip(*s.SignIn)
 			view.SignIn = &tip
@@ -607,7 +619,7 @@ func topicNotes(folder *memory.Folder) func(context.Context, tasks.Task) (string
 	}
 }
 
-// agentSections tells Kami whom it can give work. Exact quotas are in agents_status, so
+// agentSections tells Kami whom it can give work, and how to choose. Exact quotas are in agents_status, so
 // this text seldom changes.
 func (h *hostCLIAgents) agentSections() []agent.RuntimeContextSection {
 	if h == nil {
@@ -620,6 +632,11 @@ func (h *hostCLIAgents) agentSections() []agent.RuntimeContextSection {
 	text := cliagents.DescribeAgents(accounts, false, clock.Now())
 	if text == "" {
 		return nil
+	}
+	if h.guide != nil {
+		if guide := h.guide(); guide != "" {
+			text += "\n" + guide
+		}
 	}
 	return []agent.RuntimeContextSection{{Name: "agents", Text: text, Source: "builtin:session-context"}}
 }

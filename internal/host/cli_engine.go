@@ -37,6 +37,7 @@ type hostCLIAgents struct {
 	once     sync.Once
 	closeErr error
 	tools    *cliToolListener
+	guide    func() string // how to choose an agent; may be nil
 }
 
 // taskHooks connect the tasks with the rest of the Host.
@@ -51,6 +52,8 @@ type taskHooks struct {
 	// an agent may use all of it.
 	Shells    *chatShells
 	Selection func(context.Context, cliagent.ToolSession) (agentpreset.Selection, error)
+	// Guide says which agent to choose for which work. May be nil.
+	Guide func() string
 	// ChatTools are the tools of a session that runs a chat. May be nil.
 	ChatTools func(context.Context, cliagent.ToolSession, agentpreset.Selection) []agent.Tool
 }
@@ -100,7 +103,7 @@ func openHostCLIAgents(ctx context.Context, root string, programs driver.Program
 	socket := (cliagents.Folders{Root: root}).ToolSocket()
 	var listener *cliToolListener
 	var err error
-	catalog, opened := &cliToolCatalog{}, &hostCLIAgents{Manager: manager, stop: stop}
+	catalog, opened := &cliToolCatalog{}, &hostCLIAgents{Manager: manager, stop: stop, guide: hooks.Guide}
 	ready := make(chan struct{})
 	if len(sources) > 0 {
 		catalog.source, catalog.chat = sources[0], hooks.ChatTools
@@ -139,7 +142,7 @@ func openHostCLIAgents(ctx context.Context, root string, programs driver.Program
 			told(service)
 		}
 	}
-	engine, service, err := openTasks(ctx, chat, tasks.Options{Folders: cliagents.Folders{Root: root}, Programs: programs, Home: home, Pick: manager.Pick, Publish: publish}, hooks)
+	engine, service, err := openTasks(ctx, chat, tasks.Options{Folders: cliagents.Folders{Root: root}, Programs: programs, Home: home, Pick: manager.Pick, Agents: opened.forLeads, Publish: publish}, hooks)
 	catalog.engine, catalog.tasks = engine, service
 	opened.Engine, opened.Tasks, opened.tools = engine, service, listener
 	close(ready)

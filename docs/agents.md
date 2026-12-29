@@ -207,7 +207,7 @@ renew one login can sign each other out.
 | OpenCode | `/api/experimental/usage/limits`; an API key has none | `/api/model` |
 
 None of these calls a model. Each may take 15 seconds, and the last good answer stays if
-one fails. Quota is read after signing in, after each run, when a limit begins again, and
+one fails. Quota is read after signing in, after each run, when a limit begins again, each hour, and
 when somebody asks and the answer is older than a minute; during a run the CLI's own
 events update it. Models are read after signing in, after an update, once a day, and when
 a run says that its model is not available.
@@ -216,12 +216,35 @@ Claude Code lists the newest model of a family by an alias, such as `opus`, and 
 exact one in `resolvedModel`. Kami keeps that as `resolved` and tells the chat of both, so
 "Opus 5.6" is found as `opus`. No model name is built into Kami.
 
+**How fast it is used.** `internal/cliagents/pace.go` works out for each limit how fast it is being used,
+since it began and in the last day (the last hour of a five-hour limit), and when it would run out at
+the faster of the two. A speed of 1 lasts exactly until the limit begins again. From this comes one word for
+the account: `spare` if at most 70% would be used by then, `tight` if it runs out before, `steady`
+between them, `used_up` where Kami stops choosing it, and `unknown` without a limit. The hourly
+readings are in `.dsh/agents/quota-history.json` for a day. They include what is used outside of Kami.
+
 The format of `agy usage --json` is not documented by its maker. Kami reads the form that
 has been seen so far. In any other form the quota counts as unknown.
 
 A new OpenCode server first says that it has no services and no models, and then adds
 them in steps, also those of its own settings. Kami waits until the list has stayed the
 same for a second.
+
+### Which agent for which work
+
+`internal/host/skills/choosing-agents/SKILL.md` has the rules of thumb: which agent and model fits which
+work, and how to use the subscriptions evenly. **Edit this file when a new model changes the picture.** It
+is a skill, so each Kami takes a new version over with its next update, until the owner changes
+their copy in `.dsh/skills/choosing-agents`.
+
+- The text is in the instructions of every chat of the owner and of the background Agent, below the list
+  of accounts, so nothing has to be loaded before choosing. The word for the capacity is beside each account. It
+  changes seldom, which keeps the provider's cache useful.
+- The numbers come from `agents_status`, which asks the CLIs first. An agent that starts helpers has a tool
+  of the same name, with the accounts that its task may use and the same rules.
+- What the owner says goes before the rules: in a message, in their preferences, in the note of an account.
+- The rules guide only the model that chooses. If it names no agent, the first account in the owner's order that can work is
+  taken, as described under Tasks.
 
 ## Tasks
 

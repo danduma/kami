@@ -47,6 +47,11 @@ func (s *Service) AgentTools(caller string) []agent.Tool {
 		Helper string `json:"helper"`
 	}
 	const which = `{"type":"object","additionalProperties":false,"required":["helper"],"properties":{"helper":{"type":"string","description":"Its id or name."}}}`
+	if s.Agents != nil {
+		tools = append(tools, peerTool("agents_status", "Show the agents that can be your helpers: accounts, models, efforts, what is left of each limit and how fast it is used, with rules of thumb for which agent fits which work. Call it before you choose the agent or model of a helper.",
+			`{"type":"object","additionalProperties":false,"properties":{}}`,
+			func(ctx context.Context, _ struct{}) (any, error) { return s.Agents(ctx, task.Channel != "") }))
+	}
 	return append(tools,
 		peerTool("start_helper", "Start a helper, another CLI agent, for a part of your task that can run at the same time or needs another CLI. Give it a separate set of files. "+
 			"It works in your folder, or in a Git worktree of its own. Its result arrives as a message, so do not wait or poll. Prefer one of these jobs: "+strings.Join(Jobs, ", ")+".",

@@ -3,6 +3,7 @@ package cliagents
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"reflect"
 	"slices"
 	"strings"
@@ -120,6 +121,11 @@ func (a *Accounts) setQuotaLocked(account Account, quota driver.Quota) {
 	state := a.stateLocked(account.ID)
 	before := state.quota
 	state.quota = quota
+	if a.history.add(account.ID, quota) {
+		if err := a.history.save(a.Installs.Folders.quotaHistory()); err != nil {
+			slog.Warn("keep how an agent's quota is used", "account", account.ID, "error", err)
+		}
+	}
 	before.CheckedAt = quota.CheckedAt
 	if reflect.DeepEqual(before, quota) {
 		return
@@ -184,6 +190,11 @@ func (s *accountState) quotaDue(now time.Time, retry time.Duration) bool {
 		}
 	}
 	return due && now.Sub(s.quotaTried) >= retry
+}
+
+// paceDue says that a quota was not looked at for a while.
+func (s *accountState) paceDue(now time.Time, timing accountTiming) bool {
+	return timing.pace > 0 && s.quota.Known && now.Sub(s.quota.CheckedAt) >= timing.pace && now.Sub(s.quotaTried) >= timing.retry
 }
 
 // Observe takes from the events of a run what they tell about its account.

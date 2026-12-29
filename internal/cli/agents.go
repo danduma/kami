@@ -223,12 +223,11 @@ func show(out io.Writer, command string, value json.RawMessage) error {
 				ID, Agent, Name, Note, Problem string
 				Enabled                        bool
 				SignedIn                       bool `json:"signed_in"`
-				Quota                          struct {
-					Windows []struct {
-						Name        string
-						UsedPercent float64
-						ResetsAt    time.Time
-					}
+				Capacity                       string
+				Limits                         []struct {
+					Limit, Capacity string
+					Left            float64   `json:"left_percent"`
+					ResetsAt        time.Time `json:"resets_at"`
 				}
 			}
 			Tasks []shownTask
@@ -248,10 +247,10 @@ func show(out io.Writer, command string, value json.RawMessage) error {
 				state = "not signed in"
 			}
 			fmt.Fprintf(&text, "  %s  %s  %s  %s", account.ID, account.Agent, account.Name, state)
-			for _, window := range account.Quota.Windows {
-				fmt.Fprintf(&text, "  %s: %.0f%% used", window.Name, window.UsedPercent)
-				if !window.ResetsAt.IsZero() {
-					fmt.Fprintf(&text, ", resets %s", window.ResetsAt.UTC().Format("2006-01-02 15:04 MST"))
+			for _, limit := range account.Limits {
+				fmt.Fprintf(&text, "  %s: %.0f%% left, %s", limit.Limit, limit.Left, strings.ReplaceAll(limit.Capacity, "_", " "))
+				if !limit.ResetsAt.IsZero() {
+					fmt.Fprintf(&text, ", resets %s", limit.ResetsAt.UTC().Format("2006-01-02 15:04 MST"))
 				}
 			}
 			if account.Problem != "" {

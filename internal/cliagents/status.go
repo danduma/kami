@@ -32,6 +32,7 @@ type Accounts struct {
 	closed   bool
 	states   map[string]*accountState
 	attempts map[string]*attempt
+	history  quotaHistory
 }
 
 // accountTiming holds waits for programs, vendors and people, so it is in real time.
@@ -40,12 +41,13 @@ type accountTiming struct {
 	retry  time.Duration // after something that is due has failed
 	models time.Duration // before a list is read again
 	quota  time.Duration // for which an answer counts as new
+	pace   time.Duration // between two measurements of a quota that nobody uses; zero for none
 	signIn time.Duration // for a person to sign in
 	keep   time.Duration // for an attempt that has ended
 }
 
 var usualAccountTiming = accountTiming{look: time.Minute, retry: 15 * time.Minute, models: 24 * time.Hour,
-	quota: time.Minute, signIn: 15 * time.Minute, keep: time.Hour}
+	quota: time.Minute, pace: time.Hour, signIn: 15 * time.Minute, keep: time.Hour}
 
 type accountState struct {
 	door    chan struct{} // held by whoever changes the login
@@ -66,7 +68,8 @@ func OpenAccounts(ctx context.Context, o AccountsOptions) *Accounts {
 }
 
 func openAccounts(ctx context.Context, o AccountsOptions, timing accountTiming) *Accounts {
-	a := &Accounts{AccountsOptions: o, timing: timing, states: map[string]*accountState{}, attempts: map[string]*attempt{}}
+	a := &Accounts{AccountsOptions: o, timing: timing, states: map[string]*accountState{}, attempts: map[string]*attempt{},
+		history: readQuotaHistory(o.Installs.Folders.quotaHistory())}
 	a.life, a.end = context.WithCancel(ctx)
 	a.working.Go(a.run)
 	return a
@@ -118,7 +121,7 @@ func (a *Accounts) account(id string) (Account, error) {
 }
 
 // run reads again what is due: the models each day, and the quota when a limit has begun
-// anew. After the start of the Host both are due.
+// anew and each hour, to know how fast it is being used, also outside of Kami. After the start of the Host both are due.
 func (a *Accounts) run() {
 	for {
 		state, err := a.Installs.Store.Read()
@@ -133,7 +136,8 @@ func (a *Accounts) run() {
 				return
 			}
 			a.mu.Lock()
-			quota := a.stateLocked(account.ID).quotaDue(time.Now(), a.timing.retry)
+			known := a.stateLocked(account.ID)
+			quota := known.quotaDue(time.Now(), a.timing.retry) || known.paceDue(time.Now(), a.timing)
 			a.mu.Unlock()
 			if quota {
 				if _, err := a.askQuota(a.life, account); err != nil && a.life.Err() == nil {
@@ -202,6 +206,8 @@ type AccountStatus struct {
 	QuotaError string         `json:"quotaError,omitempty"` // why Quota is not newer
 	Models     []driver.Model `json:"models"`
 	SignIn     *SignInAttempt `json:"signIn,omitempty"` // the last one
+
+	lately map[string]float64 // the speed of each window of Quota; see Pace
 }
 
 // Status lists the accounts in the owner's order. It asks no CLI.
@@ -219,7 +225,8 @@ func (a *Accounts) Status() ([]AccountStatus, error) {
 			login := *account.Login
 			login.Keys, account.Login = nil, &login // It is of no use to people.
 		}
-		status := AccountStatus{Account: account, SignedIn: account.SignedIn() && !state.signInNeeded, Quota: state.quota, QuotaError: state.quotaError, Models: a.Models.List(account.ID)}
+		status := AccountStatus{Account: account, SignedIn: account.SignedIn() && !state.signInNeeded, Quota: state.quota, QuotaError: state.quotaError, Models: a.Models.List(account.ID),
+			lately: a.history.lately(account.ID, state.quota)}
 		if state.attempt != nil {
 			view := state.attempt.view
 			status.SignIn = &view

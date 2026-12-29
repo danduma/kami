@@ -632,3 +632,30 @@ func (h *host) noProcesses() {
 	h.t.Helper()
 	eventually(h.t, "all processes are gone", func() bool { live, _ := h.accounts.processes(); return live == 0 })
 }
+
+func TestAnAgentSeesWhomItCanChooseAsAHelper(t *testing.T) {
+	never, _ := gate(t)
+	h := start(t, t.TempDir(), &accounts{tape: func(cliagents.OpenSession) string { return session(t, begin(3), never) }})
+	h.Agents = func(_ context.Context, channel bool) (any, error) { return map[string]bool{"channel": channel}, nil }
+	lead := h.begin(in(t.TempDir(), "")).Task
+	h.running(lead.ID)
+	helper := h.helps(lead.ID, HelperStart{Name: "Tester"})
+	status := func(who string) string {
+		for _, tool := range h.AgentTools(who) {
+			if tool.Spec().Name == "agents_status" {
+				out, err := tool.Execute(t.Context(), json.RawMessage(`{}`))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return out
+			}
+		}
+		return ""
+	}
+	if got := status(lead.ID); !strings.Contains(got, `"channel":false`) {
+		t.Errorf("the agent of the task sees %q", got)
+	}
+	if got := status(helper.ID); got != "" {
+		t.Errorf("a helper, which starts nobody, sees %q", got)
+	}
+}

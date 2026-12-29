@@ -3,7 +3,7 @@ title: How bigger work gets done
 description: Kami hands work to coding agents, shows what they do and checks the result.
 ---
 
-You talk to Kami. The work itself is done by agents: Claude Code, Codex, Antigravity or OpenCode. Kami picks one, tells it what to do, checks what comes back and reports to you. For a wide search of the internet, such as a place to stay or a comparison of products, it sends all you have at once, because each finds different things, and makes one answer of what they bring back. You can go on talking in the meantime.
+You talk to Kami. The work itself is done by agents: Claude Code, Codex, Antigravity or OpenCode. Kami picks the one that fits the work, tells it what to do, checks what comes back and reports to you. For a wide search of the internet, such as a place to stay or a comparison of products, it sends all you have at once, because each finds different things, and makes one answer of what they bring back. You can go on talking in the meantime.
 
 ![Two agents at work in a chat](images/agents.png)
 
@@ -16,6 +16,15 @@ While an agent works, one line in the chat where you asked says what it is doing
 - **If an agent has a question**, it appears in the chat and under the bell.
 
 For parts that can be done side by side, an agent can bring in helpers.
+
+## Which agent does what
+
+With more than one agent, Kami chooses by two things:
+
+- **The work.** Claude is good at design and anything that has to look good. Codex and Antigravity are better for health, science and text that should sound natural. Kami comes with such rules of thumb, and they are renewed with its updates.
+- **What is left.** Kami sees how much of each subscription is left, when it starts again and how fast you are using it, also outside of Kami. It gives more to an account with plenty left, and saves one that is running out for the work that needs it.
+
+To decide yourself, say so: "Use Codex for this", or for good, "Always use Claude for my website". Ask "How much is left of my subscriptions?" at any time.
 
 ## Add an account
 
@@ -34,7 +43,7 @@ The first install can take a few minutes. You can close the page meanwhile: when
 
 ![Two agent accounts with how much of each is used](images/agent-accounts.png)
 
-You can add several accounts, also of the same kind. Kami tries them in the order of their numbers and goes on to the next when one is used up. The arrows change the order. Under **Details** you can note what an account is for, such as "Only for work", and Kami takes that into account.
+You can add several accounts, also of the same kind. When nothing speaks for one, Kami takes them in the order of their numbers, and it goes on to the next when one is used up. The arrows change the order. Under **Details** you can note what an account is for, such as "Only for work", and Kami takes that into account.
 
 If you saved an API key for [Kami's model](first-steps.md#give-it-a-model), OpenCode uses it too.
 

@@ -26,6 +26,9 @@ type Options struct {
 	Home     func(owner bool) []string // variables of the lasting homes; may be nil
 	// Pick is the resolver that the engine uses too.
 	Pick func(context.Context, cliagents.Request) (cliagents.Picked, error)
+	// Agents tells an agent that chooses a helper what there is to choose from. channel says
+	// that somebody else than the owner gave the task. May be nil.
+	Agents func(ctx context.Context, channel bool) (any, error)
 	// Context returns the notes and rules of the task's place. May be nil.
 	Context func(context.Context, Task) (string, error)
 	// Withdraw takes back what a stopped task still asks the owner to approve. May be nil.

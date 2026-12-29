@@ -201,6 +201,9 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	if err := seedReflection(dshHome); err != nil {
 		return fmt.Errorf("initialize self-reflection: %w", err)
 	}
+	if err := seedAgentGuide(dshHome); err != nil {
+		return fmt.Errorf("initialize choosing-agents: %w", err)
+	}
 	if err := seedKamiDeveloper(dshHome, where.agentsHome); err != nil {
 		return fmt.Errorf("initialize kami-developer: %w", err)
 	}
@@ -1137,6 +1140,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		Withdraw: func(task, why string) error { return desk.Withdraw(approvals.Origin{Task: task}, why) },
 		Opened:   taskApproval.tasks.Store,
 		Shells:   shells, Selection: toolSource.selection, ChatTools: conversations.sessionTools,
+		Guide: func() string { return agentGuide(dshHome) },
 	}, toolSource.tools)
 	if openErr != nil {
 		return openErr
