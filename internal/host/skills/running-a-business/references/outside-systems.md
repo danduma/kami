@@ -51,5 +51,11 @@ Recommend one only for a real need that an App does not meet:
 | Newsletters to many | listmonk | Small; needs a service that delivers the mail |
 | Stock with production, full books | ERPNext | About 10 containers, needs somebody who looks after it |
 
-Say where it would run and what that takes, before anything is installed. If there is no room, the maker's hosted version
-is the honest answer.
+Twenty, Invoice Ninja and listmonk can run beside Kami. Use the tool `program`: `list` shows what each takes and what is
+free, and `install` puts it before the user as a card. Say in one sentence why the App is too small, and what the program
+will need from them afterwards (`first` in the list). Once it runs and is connected, set the area's home with `setup`.
+Chatwoot and ERPNext cannot be installed this way. Recommend their makers' hosted version, or a computer of their own.
+
+Before you remove a program that is the home of an area, offer to bring its records into Kami, as under "Moving into Kami".
+
+If `tight` is set or there is no room, the maker's hosted version is the honest answer. Connect it with the same plugin.

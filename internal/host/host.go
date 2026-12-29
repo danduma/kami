@@ -60,6 +60,7 @@ import (
 	"kami/internal/modelsettings"
 	"kami/internal/plugins"
 	"kami/internal/proactive"
+	"kami/internal/programs"
 	"kami/internal/responsesocket"
 	"kami/internal/scheduled"
 	"kami/internal/selfchange"
@@ -351,6 +352,10 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	desk.posts = connectorService
 	pluginMaking := &pluginMaker{Plugins: connectorPlugins, connectors: connectorService, approvals: desk.Service}
 	pluginMaking.register()
+	beside, err := programs.Open(programs.Options{Folder: filepath.Join(dshHome, "programs"), Keeper: selfchange.NewKeeper(filepath.Join(dshHome, "keeper")), Accounts: connectorService, Approvals: desk.Service})
+	if err != nil {
+		return fmt.Errorf("open the programs beside Kami: %w", err)
+	}
 	desk.connections, desk.servers = connectorService.List, mcpManager.ListViews
 	did.connections = connectorService.List
 	desk.models = func() []signInState { return modelSignIns(account, modelOAuth) }
@@ -735,7 +740,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 					"app": func(ctx context.Context, identity assembly.NativeRuntimeIdentity, session *sessionformat.LiveSession, resources assembly.Resources) ([]agent.Tool, error) {
 						tools, err := newAppToolProvider(appStore, func() approvals.Origin { return scope(ctx).Origin })(ctx, identity, session, resources)
 						if personal {
-							tools = append(tools, pluginTool{maker: pluginMaking, scope: scope}, companyTool{desk: firm, scope: scope, author: "Kami"})
+							tools = append(tools, pluginTool{maker: pluginMaking, scope: scope}, companyTool{desk: firm, scope: scope, author: "Kami"}, programTool{programs: beside, scope: scope})
 						}
 						return tools, err
 					},
@@ -1079,7 +1084,8 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	}
 	channelAgents.tools = func(ch channels.Channel, workspace string) []agent.Tool {
 		if ch.Owner {
-			return append(connectorService.Tools(ownScope(ch, workspace)), companyTool{desk: firm, scope: func(context.Context) connectors.Scope { return ownScope(ch, workspace) }, author: "Kami"})
+			own := func(context.Context) connectors.Scope { return ownScope(ch, workspace) }
+			return append(connectorService.Tools(own(context.Background())), companyTool{desk: firm, scope: own, author: "Kami"}, programTool{programs: beside, scope: own})
 		}
 		scope, err := shared(ch, workspace)
 		if err != nil {
@@ -1132,7 +1138,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	}()
 	defer func() { cancel(); <-reminderDone }()
 	toolSource := &cliToolSource{root: root, channels: channelService, connectors: connectorService,
-		apps: appStore, firm: firm, making: pluginMaking, memory: accountMemory, forget: forget.ask, history: history, scheduled: planned, presets: presets,
+		apps: appStore, firm: firm, programs: beside, making: pluginMaking, memory: accountMemory, forget: forget.ask, history: history, scheduled: planned, presets: presets,
 		plugins: extensions.Tools, mcp: mcpManager, did: did, search: builder.WebSearcher, fetch: builder.WebFetcher,
 		background: background.owns, mainOrigin: mainOrigin, approvals: taskApproval, presented: presented,
 		chatTurn: func(chat string) uint64 {
@@ -1331,10 +1337,11 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	memoryHTTP := learned.routes(background.withFeedback(memoryRoutes(accountMemory)))
 	pluginHTTP := extensions.Handler()
 	mcpHTTP := mcpManager.Handler()
-	channelHTTP, connectorHTTP := channelService.Handler(), connectorService.Handler()
+	channelHTTP, connectorHTTP, programsHTTP := channelService.Handler(), connectorService.Handler(), beside.Handler()
 	if err := sim.openInbox(ctx, connectorService); err != nil {
 		return fmt.Errorf("open the saved mail and calendar: %w", err)
 	}
+	go beside.Run(runCtx)
 	if err := connectorService.Start(); err != nil {
 		return fmt.Errorf("start connectors: %w", err)
 	}
@@ -1432,6 +1439,11 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 			}
 			if public := r.Header.Get(plugin.AuthorizationCallbackHeader); public != "" {
 				connectorService.SetPublic(public)
+				beside.SetOrigin(public)
+			}
+			if r.URL.Path == programs.Path || strings.HasPrefix(r.URL.Path, programs.Path+"/") {
+				programsHTTP.ServeHTTP(w, r)
+				return
 			}
 			if r.URL.Path == connectors.Path || strings.HasPrefix(r.URL.Path, connectors.Path+"/") {
 				connectorHTTP.ServeHTTP(w, r)

@@ -1,0 +1,42 @@
+{
+  "id": "listmonk",
+  "name": "listmonk",
+  "version": "6.2.0",
+  "category": "Newsletters",
+  "about": "Newsletters to thousands of people through your own mail service, with sign-up pages and figures",
+  "licence": "Open source (AGPL). Free to use; whoever changes it and offers it to others has to publish the changes.",
+  "site": "https://listmonk.app",
+  "hosted": "",
+  "disk": 700000000,
+  "secrets": { "db": "text", "password": "text" },
+  "account": { "user": "kami", "secret": "password" },
+  "first": "Enter your mail service under Settings, SMTP. Before that, listmonk cannot send anything.",
+  "door": { "part": "app", "port": 9000, "path": "/health" },
+  "parts": [
+    {
+      "name": "db",
+      "image": "docker.io/library/postgres@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325",
+      "memory": 268435456,
+      "env": { "POSTGRES_USER": "listmonk", "POSTGRES_DB": "listmonk", "POSTGRES_PASSWORD": "{{db}}" },
+      "volumes": { "db": "/var/lib/postgresql/data" },
+      "ready": ["pg_isready", "-h", "127.0.0.1", "-U", "listmonk"]
+    },
+    {
+      "name": "app",
+      "image": "docker.io/listmonk/listmonk@sha256:f535d59e14991337a9f2d570273685378ae86b0d7698c3e00da444e3bc205286",
+      "memory": 201326592,
+      "command": ["sh", "-c", "./listmonk --install --idempotent --yes --config '' && ./listmonk --upgrade --yes --config '' && exec ./listmonk --config ''"],
+      "env": {
+        "LISTMONK_app__address": "0.0.0.0:9000",
+        "LISTMONK_db__host": "db", "LISTMONK_db__port": "5432", "LISTMONK_db__database": "listmonk", "LISTMONK_db__user": "listmonk", "LISTMONK_db__password": "{{db}}", "LISTMONK_db__ssl_mode": "disable",
+        "LISTMONK_ADMIN_USER": "kami", "LISTMONK_ADMIN_PASSWORD": "{{password}}", "LISTMONK_ADMIN_API_USER": "kami-api"
+      },
+      "volumes": { "uploads": "/listmonk/uploads" }
+    }
+  ],
+  "plugin": {
+    "service": "listmonk",
+    "values": { "user": "kami-api", "token": "{{token}}" },
+    "token": { "part": "app", "find": "LISTMONK_ADMIN_API_TOKEN=\"?([A-Za-z0-9]+)" }
+  }
+}

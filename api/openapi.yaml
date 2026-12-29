@@ -2383,6 +2383,62 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Connector'}
         '400': {description: Invalid request, with a readable message}
+  /v1/connectors/programs:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    get:
+      summary: List the programs that can run beside Kami
+      operationId: listPrograms
+      description: With what each takes, what is free here, and the state, address and copies of the installed ones. No secrets.
+      responses:
+        '200':
+          description: The programs; `unavailable` says why none can be installed here
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [programs, room]
+                properties:
+                  programs: {type: array, items: {$ref: '#/components/schemas/Program'}}
+                  room: {type: object, properties: {free: {type: integer}, reserve: {type: integer}, memory: {type: integer}, freeMemory: {type: integer}}}
+                  unavailable: {type: string}
+  /v1/connectors/programs/{id}/account:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Show the password of a program's first account
+      operationId: showProgramPassword
+      responses:
+        '200':
+          description: The password that was made for it
+          content:
+            application/json:
+              schema: {type: object, required: [password], properties: {password: {type: string}}}
+        '422': {description: 'It has none, with a readable message'}
+  /v1/connectors/programs/{id}/{action}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: id, in: path, required: true, schema: {type: string}}
+    - {name: action, in: path, required: true, schema: {type: string, enum: [install, address, start, stop, copy, restore, remove]}}
+    post:
+      summary: Install, update, stop, copy or remove a program
+      operationId: changeProgram
+      description: The work goes on after the answer. Its state is in the list. `install` also brings the listed version to one that runs already.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: {type: string, description: For its first account}
+                fresh: {type: boolean, description: Begin without the data of an earlier installation}
+                address: {type: string, description: Its own address for `address`; empty for the one that Kami gave it}
+                copy: {type: string, description: Name of the copy for `restore`}
+                forget: {type: boolean, description: For `remove`, delete every copy too}
+      responses:
+        '200': {description: It is under way}
+        '422': {description: 'It is not possible, with a readable message'}
   /v1/connectors/calendar:
     parameters:
     - $ref: '#/components/parameters/AccountName'
@@ -6957,6 +7013,33 @@ components:
         until: {type: string, format: date-time, description: When a sign-in ends that Kami cannot renew}
         indexed: {type: array, items: {type: object, additionalProperties: true}}
         permissions: {type: array, items: {$ref: '#/components/schemas/ConnectorPermission'}}
+    Program:
+      type: object
+      required: [id, name, category, about, licence, site, version, memory, disk, first, service, copies]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        category: {type: string}
+        about: {type: string}
+        licence: {type: string}
+        site: {type: string}
+        hosted: {type: string}
+        version: {type: string, description: The one in the list; a running program with another can be updated}
+        memory: {type: integer, description: The limit in bytes}
+        disk: {type: integer}
+        needsEmail: {type: boolean}
+        tight: {type: string, enum: [disk, memory, both]}
+        first: {type: string}
+        state: {type: string, enum: [fetching, starting, running, stopped, copying, updating, loading, removing, failed]}
+        problem: {type: string}
+        runs: {type: string}
+        address: {type: string}
+        local: {type: boolean, description: Only Kami's computer reaches the address}
+        own: {type: boolean, description: The owner entered the address}
+        account: {type: string}
+        service: {type: string, description: Its plugin for accounts}
+        linked: {type: boolean}
+        copies: {type: array, items: {type: object, required: [name, at, size], properties: {name: {type: string}, at: {type: string, format: date-time}, size: {type: integer}}}}
     ConnectorInput:
       type: object
       additionalProperties: false

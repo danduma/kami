@@ -42,5 +42,23 @@ can stay so, with `noReceipt` and the reason.
 `period.close` when nothing is left. It can be closed with a difference if the user says why. Then `period.folder` makes
 one ZIP for the accountant, and you draft the mail. It is sent with a button.
 
+## A full ledger
+
+Most small businesses need none: the cash book and the folder of the month are enough for their accountant. Make one
+when the user or their accountant asks for double entries, a balance sheet, or a profit by the date of the invoice.
+
+- `ledger.start` makes it of everything that is in the books. `chart` is `general`, or `skr03` in Germany. Papers and bank
+  lines go on as before, and nobody writes debit and credit.
+- `books` answers from it: `result`, `balance`, `items`, `trial`, `account`. Its profit differs from that of `report`, which
+  counts what was paid. Say which of the two you mean.
+- `lacking` names what is in no sum yet, mostly an exchange rate. Look it up for that day, say where you have it from, and
+  write it with `ledger.rate` or `movement.rate`.
+- Wear of machines, a loan's interest, things at the end of the year: write them with `ledger.add` only as the accountant
+  gave them. Never decide them yourself.
+- Before the first month is closed, ask the accountant about the numbers of the accounts. `ledger.account` changes them.
+- A closed month stays. What changes there later is a correction in the first open month, by itself.
+- `ledger.export` makes the tables. If the accountant's program wants a certain form, ask for its list of columns and name
+  them in `columns`. Say that nobody has tried the import yet, and send a small month first.
+
 After closing say in three sentences how the month was: money in, money out, what stood out against the months before.
 `report` with months gives the comparison.

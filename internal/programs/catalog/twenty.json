@@ -1,0 +1,57 @@
+{
+  "id": "twenty",
+  "name": "Twenty",
+  "version": "2.76.0",
+  "category": "Customers and sales",
+  "about": "A large CRM with companies, people, deals, fields and views of your own, and work steps that run by themselves",
+  "licence": "Open source (AGPL), with some parts that need a paid licence. Free to use for your own business.",
+  "site": "https://twenty.com",
+  "hosted": "https://app.twenty.com",
+  "disk": 2200000000,
+  "secrets": { "db": "text", "key": "base64", "app": "base64" },
+  "first": "Open it and make your account. The first person who does so owns it, so do it right away. Then make an API key under Settings, Developers, and connect Twenty here.",
+  "door": { "part": "server", "port": 3000, "path": "/healthz" },
+  "parts": [
+    {
+      "name": "db",
+      "image": "docker.io/library/postgres@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93",
+      "memory": 402653184,
+      "env": { "POSTGRES_USER": "postgres", "POSTGRES_DB": "default", "POSTGRES_PASSWORD": "{{db}}" },
+      "volumes": { "db": "/var/lib/postgresql/data" },
+      "ready": ["pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+    },
+    {
+      "name": "redis",
+      "image": "docker.io/library/redis@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2",
+      "memory": 100663296,
+      "command": ["redis-server", "--maxmemory-policy", "noeviction"],
+      "volumes": { "redis": "/data" },
+      "ready": ["redis-cli", "ping"]
+    },
+    {
+      "name": "server",
+      "image": "docker.io/twentycrm/twenty@sha256:36ee8ef90e2a8386b6390c8f15909c438f27dcbca7c44a1c605badbd9a5d9667",
+      "memory": 1342177280,
+      "env": {
+        "NODE_PORT": "3000", "SERVER_URL": "{{address}}",
+        "PG_DATABASE_URL": "postgres://postgres:{{db}}@db:5432/default", "REDIS_URL": "redis://redis:6379",
+        "ENCRYPTION_KEY": "{{key}}", "APP_SECRET": "{{app}}"
+      },
+      "volumes": { "files": "/app/packages/twenty-server/.local-storage" },
+      "ready": ["curl", "--fail", "--silent", "--output", "/dev/null", "http://localhost:3000/healthz"]
+    },
+    {
+      "name": "worker",
+      "image": "docker.io/twentycrm/twenty@sha256:36ee8ef90e2a8386b6390c8f15909c438f27dcbca7c44a1c605badbd9a5d9667",
+      "memory": 1073741824,
+      "command": ["yarn", "worker:prod"],
+      "env": {
+        "SERVER_URL": "{{address}}", "DISABLE_DB_MIGRATIONS": "true", "DISABLE_CRON_JOBS_REGISTRATION": "true",
+        "PG_DATABASE_URL": "postgres://postgres:{{db}}@db:5432/default", "REDIS_URL": "redis://redis:6379",
+        "ENCRYPTION_KEY": "{{key}}", "APP_SECRET": "{{app}}"
+      },
+      "volumes": { "files": "/app/packages/twenty-server/.local-storage" }
+    }
+  ],
+  "plugin": { "service": "twenty" }
+}

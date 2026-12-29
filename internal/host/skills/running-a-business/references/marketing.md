@@ -20,7 +20,7 @@ can prove, and prices only from `items`.
 ## News by mail
 
 - Only to people who agreed. `news` on the party says so, `newsAt` and `newsHow` say when and how.
-- Through a service made for it, such as Mailchimp or listmonk. A normal mailbox has limits and no link to unsubscribe,
+- Through a service made for it, such as Mailchimp, or listmonk, which the tool `program` installs beside Kami. A normal mailbox has limits and no link to unsubscribe,
   and may be blocked. Up to about twenty personal mails are ordinary mail.
 - Somebody who does not want any more is taken out at once.
 

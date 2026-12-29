@@ -129,7 +129,7 @@ func (s *Service) again(c Connection) {
 // is asked again, and an item is new when only its record is.
 func versioned(item accounts.Item) accounts.Item {
 	if item.Record != nil && item.Version != "" {
-		raw, _ := json.Marshal(item.Record)
+		raw, _ := json.Marshal([]any{item.Record, item.URL})
 		digest := sha256.Sum256(raw)
 		item.Version += " " + hex.EncodeToString(digest[:8])
 	}

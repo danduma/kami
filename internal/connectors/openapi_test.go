@@ -24,7 +24,7 @@ func TestEveryDocumentedRouteExists(t *testing.T) {
 	}
 	handler, count := newFixture(t).Handler(), 0
 	for path, operations := range document.Paths {
-		if path != Path && !strings.HasPrefix(path, Path+"/") {
+		if path != Path && !strings.HasPrefix(path, Path+"/") || strings.HasPrefix(path, Path+"/programs") { // Those are of the package programs.
 			continue
 		}
 		for method := range operations {
