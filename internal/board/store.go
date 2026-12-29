@@ -513,7 +513,7 @@ func (s *Store) AddNotice(sessionID, text string) error {
 // AddMessageNotice announces a message of the chat, so that the phone can say
 // which one the owner has dismissed.
 func (s *Store) AddMessageNotice(sessionID, messageID string, messageSeq uint64, text string) error {
-	text = clean(text, 500)
+	text = clean(plainText(text), 500)
 	if text == "" {
 		return nil
 	}

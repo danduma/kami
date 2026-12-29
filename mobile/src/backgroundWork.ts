@@ -32,6 +32,9 @@ type Options = {
   text: { working: string; ready: string; waiting: string; signIn?: string }
 }
 
+/** Cut after its marks are gone, or half of one could stay. */
+const short = (text: string) => text.length > 500 ? text.slice(0, 499).trimEnd() + '…' : text
+
 // A turn starts soon after the server accepts its message.
 const startLimit = 60_000
 
@@ -110,7 +113,7 @@ export class BackgroundWork {
         if (!this.asked.has(id)) { this.asked.add(id); notifier?.show(chatNotice(id), this.options.name(), text.waiting) }
       } else this.asked.delete(id)
     }
-    for (const id of this.chats) if (!running.has(id) && !this.sent.has(id)) notifier?.show(chatNotice(id), this.options.name(), plainText(chatReply(id)) || text.ready)
+    for (const id of this.chats) if (!running.has(id) && !this.sent.has(id)) notifier?.show(chatNotice(id), this.options.name(), short(plainText(chatReply(id))) || text.ready)
     this.chats = new Set([...running, ...[...this.chats].filter(id => this.sent.has(id))])
     this.settle()
   }

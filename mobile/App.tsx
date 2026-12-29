@@ -530,7 +530,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
       name: () => several.current ? called.current + ' · ' + api.profile.account : called.current,
       chatReply: id => {
         const last = transcriptCache.get(id)?.transcript.messages.findLast(message => message.role === 'assistant')
-        return last ? splitReplies(messageText(last)).text.trim().slice(0, 500) : ''
+        return last ? splitReplies(messageText(last)).text : ''
       },
     })
     trackBackgroundWork(work)
