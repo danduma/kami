@@ -1,16 +1,17 @@
-// Draws an app icon for every look a Kami can have, from the drawings in bits.ts.
+// Draws an app icon for every shape of Kami in every colour, from the drawings in bits.ts.
 // Android shows only icons that were built into the app, each on a launcher entry of its own.
 // Gradle runs this during a build: node looks.mjs <res folder> <AndroidManifest.xml>
 import fs from 'node:fs'
 import path from 'node:path'
-import { BITS, BODIES, COLOURS, sample } from '../../../../frontend/src/bots/bits.ts'
+import { BODIES, COLOURS, sample } from '../../../../frontend/src/bots/bits.ts'
 import { CHIEF } from '../../../../frontend/src/bots/looks.ts'
 
 // The resting pose, upright. This id is one whose bot looks straight ahead at that moment.
 const ID = 'upright'
 // Of the 108 units of an icon, launchers show a circle of radius 36. The drawing stays inside this one.
 const RADIUS = 33
-export const lookName = ({ body, colour, bit }) => `${body}_${colour}_${bit}`
+// Every icon has the plain antenna. The names stay as they are: a home screen loses an icon whose entry is gone.
+export const lookName = ({ body, colour }) => `${body}_${colour}_dot`
 
 const round = value => Math.round(value * 1000) / 1000
 function place(transform = '') {
@@ -61,10 +62,10 @@ const vector = ({ x, y, scale }, inner) => `<vector xmlns:android="http://schema
 
 export function icons() {
   const files = new Map(), looks = []
-  for (const body of Object.keys(BODIES)) for (const bit of Object.keys(BITS)) {
+  for (const body of Object.keys(BODIES)) {
     let fit
     for (const colour of Object.keys(COLOURS)) {
-      const drawing = sample({ id: ID, body, bit, verb: 'sort', colour }, 0, { state: 'idle', since: 0 }, { still: true })
+      const drawing = sample({ id: ID, body, bit: 'dot', verb: 'sort', colour }, 0, { state: 'idle', since: 0 }, { still: true })
       const layers = drawing.layers.filter(layer => layer.d)
       const [shade, , , white, pupil, shine] = layers, arm = layers.slice(-2)
       if (place(shade.transform).turn !== 0) throw Error('The bot of an icon has to look straight ahead. Choose another ID.')
@@ -72,14 +73,14 @@ export function icons() {
         const { x, y, radius } = around([...edge(shade), ...arm.flatMap(layer => edge(layer, true))])
         fit = { x, y, scale: RADIUS / radius }
         // Launchers with tinted icons use only what is opaque: the white of the eye and its shine are holes.
-        files.set(`drawable/kami_tinted_${body}_${bit}.xml`, vector(fit,
+        files.set(`drawable/kami_tinted_${body}.xml`, vector(fit,
           group(shade, `<path android:fillColor="#000" android:fillType="evenOdd" android:pathData="${shade.d + white.d + pupil.d + shine.d}"/>`) + arm.map(layer => drawn(layer, () => '#000')).join('')))
       }
-      const look = lookName({ body, colour, bit })
+      const look = lookName({ body, colour })
       looks.push(look)
       files.set(`drawable-anydpi-v26/kami_look_${look}.xml`, `<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@android:color/white"/><foreground>` +
         vector(fit, layers.map(layer => drawn(layer, fill => fill === 'bit' ? drawing.bit : fill)).join('')).replace(/ xmlns:android="[^"]*"/, '') +
-        `</foreground><monochrome android:drawable="@drawable/kami_tinted_${body}_${bit}"/></adaptive-icon>`)
+        `</foreground><monochrome android:drawable="@drawable/kami_tinted_${body}"/></adaptive-icon>`)
     }
   }
   files.set('values/kami_paths.xml', `<resources>${[...paths].map(([d, name]) => `<string name="${name}" translatable="false">${d}</string>`).join('')}</resources>`)

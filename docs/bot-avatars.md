@@ -16,10 +16,11 @@ from a job title. The introduction uses them now.
 
 ## The app icon on Android
 
-The icon of the Android app is the user's own Kami, at rest and looking straight ahead, in the
-launcher's circle. Android has no call to set an icon: it shows only icons that were built into the
-app. So `mobile/modules/app-icon` has a launcher entry (`activity-alias`) with an icon for each
-shape, colour and antenna tip, and turns one of them on.
+The icon of the Android app has the shape and colour of the user's own Kami, at rest and looking
+straight ahead, in the launcher's circle. The antenna is always the plain one. Android has no call
+to set an icon: it shows only icons that were built into the app. So `mobile/modules/app-icon` has a
+launcher entry (`activity-alias`) with an icon for each shape in each colour, 396 in all, and turns
+one of them on.
 
 - `android/looks.mjs` draws them from `bits.ts` in every Gradle build, with a one-colour version for
   tinted icons. A new shape or colour needs nothing else.

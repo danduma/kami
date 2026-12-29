@@ -41,7 +41,7 @@ Client builds consume the exported files directly. Mobile native projects must b
 with Expo Prebuild and rebuilt for an installed App's launcher icon to change;
 updating JavaScript alone cannot replace an installed native icon.
 
-On Android this is the icon of the default look only. Every other look has one of its own; see
+On Android this is the icon of the default look only. Every other shape and colour has one of its own; see
 [the app icon on Android](../../docs/bot-avatars.md#the-app-icon-on-android).
 
 ## README banner

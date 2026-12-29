@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import { icons, lookName, manifest } from '../modules/app-icon/android/looks.mjs'
-import { CHIEF, bodyIds, colourIds, tipIds } from '../../frontend/src/bots/looks.ts'
+import { CHIEF, bodyIds, colourIds } from '../../frontend/src/bots/looks.ts'
 
 const { aliasLauncher, renameActivity } = createRequire(import.meta.url)('../plugins/with-look-icons.js')
 
-test('every look has an icon, and one launcher entry that is off', () => {
+test('every shape has an icon in every colour, and one launcher entry that is off', () => {
   const { files, looks } = icons()
-  assert.equal(looks.length, bodyIds.length * colourIds.length * tipIds.length)
+  assert.equal(looks.length, bodyIds.length * colourIds.length)
   assert.ok(looks.includes(lookName(CHIEF)))
   const text = manifest(looks), paths = files.get('values/kami_paths.xml')
   for (const look of looks) {
