@@ -111,6 +111,15 @@ class Choosing(unittest.TestCase):
         self.assertEqual(change.new_failures([{**one, "name": "x"} for one in both], [failure("a One")])[0]["check"], "formatting")
         self.assertEqual(change.fails_twice(first, []), [])
 
+    def test_a_change_makes_new_pages_for_the_phone_only_if_it_reaches_them(self):
+        spec = importlib.util.spec_from_file_location("check_change", Path(__file__).with_name("check-change.py"))
+        change = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(change)
+        for name, there in (("mobile/src/topics/ChatRow.tsx", True), ("frontend/src/topics/rowTime.ts", True), ("build/apps/sdk/kit.js", True),
+                            ("frontend/src/apps/cacheContext.tsx", True), ("frontend/src/topics/ChatRow.tsx", False), ("frontend/src/self/self.css", False),
+                            ("mobile/tests/topics.test.ts", False), ("internal/host/server.go", False)):
+            self.assertEqual(change.on_phone([name], ROOT), there, name)
+
     def test_a_summary_says_why(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(ci, "LOGS", Path(folder)):
             task = ci.Task("go", "go")

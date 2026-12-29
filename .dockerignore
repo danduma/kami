@@ -67,7 +67,7 @@ mobile/modules/*/android/build
 mobile/dist
 mobile/out
 mobile/web-build
-mobile/assets
+mobile/assets/prototypes
 mobile/design
 
 desktop/electron/locales

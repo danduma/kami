@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'
 import { canSwitch, composing, factory, goodVersions, isOver, type SelfChange } from '../../../frontend/src/self/changes'
 import { useSelf } from '../../../frontend/src/self/useSelf'
@@ -7,6 +7,7 @@ import { problem } from '../api'
 import { useLocale } from '../locale'
 import { accent, Button, edge, Hint, Panel, s, SheetScroll, Switch } from '../ui'
 import { ChangeFacts } from './ChangeFacts'
+import { phonePages } from './phonePages'
 
 type Act = (what: () => Promise<unknown>) => Promise<void>
 export function YourChanges({ onChat }: { onChat: (chat: string) => void }) {
@@ -28,6 +29,7 @@ export function YourChanges({ onChat }: { onChat: (chat: string) => void }) {
     {!!self?.behind && !recovery?.newer && <Panel><Text style={s.body}>{say('behind')}</Text><Button label={say('bring')} disabled={busy} onPress={() => void act(calls!.update)} /></Panel>}
     {!!self?.available && !self.changes.length && <Hint>{say('none')}</Hint>}
     {!!self?.changes.length && <Panel style={{ gap: 0, paddingVertical: 4 }}>{self.changes.map((change, index) => <View key={change.id} style={index > 0 && styles.next}><Row change={change} busy={busy} act={act} onChat={chat ? () => onChat(chat) : undefined} /></View>)}</Panel>}
+    <InThisApp />
     {self?.changes.some(canSwitch) && <Hint>{say('switchHint')}</Hint>}
     {!!failed && <Hint error>{failed}</Hint>}
     {!!recovery && <>
@@ -45,6 +47,16 @@ export function YourChanges({ onChat }: { onChat: (chat: string) => void }) {
           : <Button label={say('code') + ': ' + say('show')} onPress={() => setCode(true)} />)}</Panel>
     </>}
   </SheetScroll>
+}
+
+/** Whether this app opens the pages of the changed Kami, and why it does not. */
+function InThisApp() {
+  const { language } = useLocale(), shown = useSyncExternalStore(phonePages.subscribe, phonePages.get)
+  if (shown === 'own') return null
+  const why = ({ getting: 'phoneGetting', waiting: 'phoneWaiting', another: 'phoneAnother', broken: 'phoneBroken', missing: 'phoneMissing' } as const)[shown as 'getting']
+  return <Panel><View style={[s.row, { gap: 12 }]}><Text style={[s.body, { flex: 1 }]}>{selfText(language, 'phoneShow')}</Text>
+    {shown !== 'another' && <Switch accessibilityLabel={selfText(language, 'phoneShow')} value={shown !== 'off' && shown !== 'asked'} onValueChange={on => void phonePages.choose(on)} />}</View>
+    {!!why && <Hint>{selfText(language, why)}</Hint>}</Panel>
 }
 
 function Row({ change, busy, act, onChat }: { change: SelfChange; busy: boolean; act: Act; onChat?: () => void }) {

@@ -189,6 +189,7 @@ func (s *Service) buildOf(account string) *protocol.Build {
 type checked struct {
 	Controller bool               `json:"controller"`
 	Interface  bool               `json:"interface"`
+	Phone      bool               `json:"phone"`
 	WholeHost  bool               `json:"wholeHost"`
 	Failed     []protocol.Failure `json:"failed"`
 }
@@ -229,6 +230,9 @@ func (s *Service) make(ctx context.Context, w *workshop, title string, anyway bo
 		arguments := []string{"-f", "build/Dockerfile.controller", "-t", version.Controller}
 		if found.Interface {
 			arguments = append(arguments, "--build-arg", "CHANGED_INTERFACE="+version.ID)
+		}
+		if found.Phone {
+			arguments = append(arguments, "--build-arg", "PHONE_PAGES=changed")
 		}
 		if err := buildImage(ctx, source, append(arguments, "-")...); err != nil {
 			return fmt.Errorf("the part of Kami for web and sign-in could not be built: %w", err)

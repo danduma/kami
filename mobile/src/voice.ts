@@ -4,6 +4,7 @@ import * as Speech from 'expo-speech'
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition'
 import type { Controller } from './api'
 import { captureVoice } from './voiceCapture'
+import { occupiedWhile } from './self/phonePages'
 import { VoiceLevels } from '../../frontend/src/chat/voiceLevels'
 import { DeviceTranscript, DictationStream, pieceSeconds, sendSpeech, sourceFor, speechPath, speechProblem, voiceProblem, voiceSetup, type SpeechSettings } from '../../frontend/src/chat/voiceStream'
 export { spokenText } from '../../frontend/src/chat/plainText'
@@ -85,6 +86,7 @@ export function useListening(language: string, listener: Listener, options?: { a
     } catch { if (alive()) problem() }
   }
   useEffect(() => cancel, [])
+  useEffect(() => occupiedWhile(() => !!active.current), [])
   return { listening, working, silent, levels, start, stop: () => active.current?.stop(), cancel }
 }
 

@@ -10,7 +10,7 @@ import { useLocale } from '../locale'
 import { accent, Button, Hint, s, wash } from '../ui'
 import { changesKami } from '../../../frontend/src/self/changes'
 import { selfText } from '../../../frontend/src/self/words'
-import { ChangeFacts } from '../self/ChangeFacts'
+import { ChangeFacts, ChangePlaces } from '../self/ChangeFacts'
 import { chatGap } from '../chatAppearance'
 import { Arrivals, Grow } from '../motion'
 import { CardFrame } from './CardView'
@@ -72,6 +72,7 @@ export function ApprovalWords({ request }: { request: SavedApproval }) {
     {!!event && <EventWords event={event} />}
     {!!shown && <View style={!plain && { padding: 12, borderRadius: 12, backgroundColor: wash }}><Text selectable style={s.body}>{shown}</Text></View>}
     {shown !== detail && <Pressable accessibilityRole="button" onPress={() => setWhole(true)} hitSlop={10} style={({ pressed }) => pressed && s.pressed}><Text style={[s.body, { color: accent, fontWeight: '600' }]}>{t('Show everything')}</Text></Pressable>}
+    {kami === 'make' && !!request.change && <ChangePlaces change={request.change} />}
     {kami === 'install' && !!request.change && <ChangeFacts change={request.change} />}
     {!!exact && !exactly && <Pressable accessibilityRole="button" onPress={() => setExactly(true)} hitSlop={10} style={({ pressed }) => pressed && s.pressed}><Text style={[s.body, { color: accent, fontWeight: '600' }]}>{eventText(language, 'exact')}</Text></Pressable>}
     {exactly && <View style={{ padding: 12, borderRadius: 12, backgroundColor: wash }}><Text selectable style={s.body}>{exact}</Text></View>}

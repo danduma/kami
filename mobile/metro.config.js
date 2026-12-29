@@ -1,5 +1,7 @@
 const path = require('node:path')
 const { getDefaultConfig } = require('expo/metro-config')
+const { writeNativeParts } = require('./scripts/native-parts.cjs')
+const parts = writeNativeParts(__dirname) // Before the bundler looks which files there are.
 const config = getDefaultConfig(__dirname)
 // Share transcript, locale and interaction sources with the existing Web client,
 // and the scripts both put into the page of an app.
@@ -19,6 +21,7 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName === 'react' || moduleName.startsWith('react/')) {
     return { type: 'sourceFile', filePath: require.resolve(moduleName, { paths: [__dirname] }) }
   }
+  if (moduleName === 'kami-native-parts') return { type: 'sourceFile', filePath: parts }
   return context.resolveRequest(context, moduleName, platform)
 }
 module.exports = config

@@ -1,0 +1,7 @@
+{
+  "name": "kami-changed-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Opens the pages of a Kami that its owner changed instead of the app's own",
+  "license": "AGPL-3.0-or-later"
+}

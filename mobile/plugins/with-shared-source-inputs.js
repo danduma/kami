@@ -12,6 +12,8 @@ tasks.matching { it.name.startsWith("createBundle") && it.name.endsWith("JsAndAs
     inputs.dir(new File(projectRoot, "../frontend/src"))
         .withPropertyName("sharedFrontendSource")
         .withPathSensitivity(org.gradle.api.tasks.PathSensitivity.RELATIVE)
+    // The pages name the native code of the app, which Gradle does not count among their sources.
+    inputs.property("nativeParts", providers.exec { workingDir = projectRoot; commandLine("node", "scripts/native-parts.cjs") }.standardOutput.asText)
 }
 `
   }

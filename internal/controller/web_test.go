@@ -1,6 +1,8 @@
 package controller
 
 import (
+	"compress/gzip"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -204,6 +206,40 @@ func TestTheDesktopAppLearnsOfChangedPagesWithoutASignIn(t *testing.T) {
 		(&Manager{}).HandlerWithWeb(WebOptions{Changed: changed}).ServeHTTP(answer, httptest.NewRequest("GET", "/v1/interface", nil))
 		if want := `{"changed":"` + changed + `"}`; answer.Code != 200 || strings.TrimSpace(answer.Body.String()) != want {
 			t.Fatal(answer.Code, answer.Body)
+		}
+	}
+}
+
+func TestThePhoneGetsTheChangedPagesWithoutASignIn(t *testing.T) {
+	phone := fstest.MapFS{
+		"android.json":         {Data: []byte(`{"version":"v","native":"n","files":[{"path":"index.bundle","sha256":"s","size":5}]}`)},
+		"android/index.bundle": {Data: []byte("pages")},
+		"android/other":        {Data: []byte("not listed")},
+	}
+	handler := (&Manager{}).HandlerWithWeb(WebOptions{Changed: "v2", Phone: phone})
+	ask := func(path, encoding string) *httptest.ResponseRecorder {
+		answer, request := httptest.NewRecorder(), httptest.NewRequest("GET", path, nil)
+		request.Header.Set("Accept-Encoding", encoding)
+		handler.ServeHTTP(answer, request)
+		return answer
+	}
+	want := `{"changed":"v2","phone":{"android":{"version":"v","native":"n","files":[{"path":"index.bundle","sha256":"s","size":5}]}}}`
+	if answer := ask("/v1/interface", ""); strings.TrimSpace(answer.Body.String()) != want {
+		t.Fatal(answer.Body)
+	}
+	if answer := ask("/v1/interface/phone/android/index.bundle", ""); answer.Code != 200 || answer.Body.String() != "pages" {
+		t.Fatal(answer.Code, answer.Body)
+	}
+	packed, err := gzip.NewReader(ask("/v1/interface/phone/android/index.bundle", "gzip").Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text, err := io.ReadAll(packed); err != nil || string(text) != "pages" {
+		t.Fatal(string(text), err)
+	}
+	for _, path := range []string{"/v1/interface/phone/android/other", "/v1/interface/phone/android/../android.json", "/v1/interface/phone/ios/index.bundle"} {
+		if answer := ask(path, ""); answer.Code == 200 {
+			t.Fatalf("%s: %s", path, answer.Body)
 		}
 	}
 }

@@ -1,4 +1,5 @@
 # syntax=docker/dockerfile:1.7
+ARG PHONE_PAGES=none
 # Go cross-compiles, so a multi-platform build runs its stages without emulation.
 FROM --platform=$BUILDPLATFORM golang:1.26-trixie AS toolchain
 FROM toolchain AS source
@@ -17,6 +18,20 @@ COPY docs/providers.md /docs/providers.md
 # The Web client shares the scripts of an app's page with the SDK.
 COPY build/apps/sdk/ /build/apps/sdk/
 RUN npm run build
+
+# The pages of the phone app, for an owner who changed them. The app opens them instead of its own. The Hermes
+# compiler is not there for every computer, so they stay a script, which the app reads as well.
+FROM --platform=$BUILDPLATFORM node:22-trixie-slim AS phone-pages-changed
+WORKDIR /src/mobile
+COPY mobile/package.json mobile/package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+COPY frontend/src/ /src/frontend/src/
+COPY build/apps/sdk/ /src/build/apps/sdk/
+COPY mobile/ ./
+RUN --mount=type=cache,target=/tmp/metro-cache NODE_OPTIONS=--max-old-space-size=1536 node scripts/export-pages.cjs /phone
+FROM scratch AS phone-pages-none
+WORKDIR /phone
+FROM phone-pages-${PHONE_PAGES} AS phone-pages
 
 FROM source AS controller-source
 COPY --from=frontend-build /frontend/dist ./frontend/dist
@@ -38,6 +53,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 FROM docker:29-cli AS controller
 COPY --from=controller-linux /linux/controller /usr/local/bin/controller
 COPY --from=controller-linux /linux/buildeci /usr/local/bin/buildeci
+COPY --from=phone-pages /phone/ /usr/share/kami/phone/
 COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/doc/kami/
 # The version of an owner who changed the pages. The desktop app asks for it, since it has its own copy of them.
 ARG CHANGED_INTERFACE=""

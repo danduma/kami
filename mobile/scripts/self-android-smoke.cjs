@@ -1,7 +1,8 @@
 // The owner wants Kami to be different, on a real phone: the wish, how far it is in the chat that it came from, the two
 // cards, the bar with Keep, the restart, and the page with the changes and versions.
 // It uses the test app of agents-native-qa.gradle only, whose data it clears. The app of the owner is never touched.
-//   SELF_ANDROID_SERIAL=<serial> node mobile/scripts/self-android-smoke.cjs [folder for screenshots]
+// The phone also gets changed pages, made with `node mobile/scripts/export-pages.cjs FOLDER` from the source of the test app.
+//   KAMI_PAGES=FOLDER SELF_ANDROID_SERIAL=<serial> node mobile/scripts/self-android-smoke.cjs [folder for screenshots]
 const assert = require('node:assert/strict')
 const { execFileSync, fork } = require('node:child_process')
 const fs = require('node:fs')
@@ -81,17 +82,25 @@ async function run() {
 
     await step('found'); await tap(/^A map that fills the card: Waiting for you/); await find('Make this change'); await find('Nothing changes in your Kami until you install it.'); await wait(500); screenshot('make')
     await tap('Make this change'); await gone('Make this change')
-    await step('made'); await find('This check fails: go · TestMapHeight'); await wait(500); screenshot('install')
+    await step('made'); await find('This check fails: go · TestMapHeight'); await find('Any chat with a map: a tap opens it over the whole screen.'); await wait(500); screenshot('install')
     await reach('Install'); await tap('Install'); await gone('Don’t install')
     passed('two cards ask, with what the owner should know')
 
+    // The changed Kami has pages for this app. It asks before it opens them.
+    await control('pages', { from: 'Look here:', to: 'Look at these changed pages:' })
     await step('restarting'); await find('Kami is restarting…'); screenshot('restarting'); await step('gone'); await step('trying')
-    await find(/goes back in \d+\smin/); await wait(500); screenshot('keep')
+    await find('Show it in this app too?'); screenshot('ask'); await tap(/^show it$/i)
+    const asked = Date.now(); await find(/Look at these changed pages: Any chat with a map: a tap opens it/); await find(/goes back in \d+\smin/)
+    passed(`the app asks, and opens the changed pages ${((Date.now() - asked) / 1000).toFixed(1)} s later`); await wait(500); screenshot('keep')
+    await step('webOnly'); await find(/Nothing looks different in the app you are using now. You see it in: Browser, Mac and Windows app/); await wait(300); screenshot('keep-elsewhere')
+    await step('nowhere'); await find(/Nothing looks different. It changes how Kami works, in all apps./); await step('both')
+    adb('shell', 'am', 'force-stop', app); open(); await find(/Look at these changed pages/)
+    passed('the changed pages are there after a restart, and the bar says when a change shows elsewhere')
     await tap('Chats'); await wait(1000); screenshot('keep-list'); await back()
     await tap('Keep'); await gone(/goes back in/); assert.deepEqual((await control('calls')).at(-1), ['/v1/self/keep', { version: 'v1' }])
     passed('the bar leaves the page usable, and keeps the change')
 
-    await tap('Chats'); await tap('Settings'); await reach('Your changes'); await tap('Your changes'); await find('Plugins you added and scheduled tasks are paused.'); await wait(500); screenshot('page')
+    await tap('Chats'); await tap('Settings'); await reach('Your changes'); await tap('Your changes'); await find('My changes in this app'); await find('Plugins you added and scheduled tasks are paused.'); await wait(500); screenshot('page')
     await tap('Turn on again'); await gone('Plugins you added and scheduled tasks are paused.')
     await tap('What was changed'); await find('The map now fills the card. A tap opens it over the whole page.'); await wait(500); screenshot('details')
     await reach('Look for a newer version'); await tap('Look for a newer version'); await reach('Update'); await find('There is a newer Kami.'); await wait(500); screenshot('newer')
@@ -100,9 +109,18 @@ async function run() {
     passed('the page has the changes, versions and the recovery code')
 
     await step('trying'); await theme('dark'); await find(/goes back in \d+\smin/); await wait(1500); screenshot('keep-dark')
-    await tap('Go back'); await gone(/goes back in/); await find('Installed'); await wait(500); screenshot('line-dark')
+    await tap('Go back'); await gone(/goes back in/); await find('Installed'); await wait(4000); await wait(500); screenshot('line-dark')
     await tap('Hide'); await gone('Installed')
     passed('it goes back, and the line of a finished change can be put away')
+
+    // Back at Kami as it was, the app shows its own pages. Pages that do not start give way to them too.
+    await step('trying'); await find(/Look at these changed pages/)
+    await control('pages', { broken: true }); adb('shell', 'am', 'force-stop', app); open(); await wait(9000)
+    // The owner closes the app that shows nothing, and opens it again.
+    for (let start = 0; start < 4 && !nodes().some(node => says(node, 'Workspace menu')); start++) { adb('shell', 'am', 'force-stop', app); open(); await wait(6000) }
+    await find(/Your changed app did not start, so the app shows its own pages./); await wait(500); screenshot('broken')
+    passed('pages that do not start give way to those of the app')
+    adb('logcat', '-c')
 
     const errors = adb('logcat', '-d', '-s', 'ReactNativeJS:E', 'AndroidRuntime:E')
     assert.doesNotMatch(errors, /ReactNativeJS.*(?:TypeError|ReferenceError|Error:)/, errors)

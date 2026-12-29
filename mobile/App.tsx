@@ -64,6 +64,7 @@ import { ReviewSheet } from './src/agents/Review'
 import { SelfStore, selfCalls } from '../frontend/src/self/changes'
 import { SelfContext } from '../frontend/src/self/useSelf'
 import { KeepBar, useBelowKeepBar } from './src/self/KeepBar'
+import { useFollowedPages, useLookAgain } from './src/self/usePhonePages'
 import { activityApi } from '../frontend/src/kami/activity'
 import { ActivityManager } from '../frontend/src/kami/ActivityManager'
 import { PermissionsManager, permissionsApi } from '../frontend/src/kami/permissions'
@@ -153,6 +154,7 @@ function Main() {
   // A phone that was signed in before goes on with its account.
   const [method, setMethod] = useState<SignInMethod>(() => profileFile.exists ? 'manual' : 'scan')
   const { look } = useChief()
+  useFollowedPages(api?.profile.server ?? '')
   const currentId = api && accountId(profileAccount(api.profile))
 
   function update(change: (accounts: Account[]) => Account[]) {
@@ -391,6 +393,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   useEffect(() => agents.start(), [agents])
   useEffect(() => waiting.follow(transcriptCache), [waiting, transcriptCache])
   useEffect(() => self.follow(transcriptCache), [self, transcriptCache])
+  useLookAgain(useSyncExternalStore(self.subscribe, self.get).self?.recovery?.running)
   const { t, language } = useLocale()
   if (appCache.media) appCache.media.translate = t
   const inset = useBelowKeepBar(self, useSafeAreaInsets())

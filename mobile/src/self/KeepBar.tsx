@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context'
-import { timeLeft, type SelfStore } from '../../../frontend/src/self/changes'
+import { seenIn, timeLeft, triedIn, type Self, type SelfStore } from '../../../frontend/src/self/changes'
 import { useSelf } from '../../../frontend/src/self/useSelf'
 import { selfText } from '../../../frontend/src/self/words'
 import { problem } from '../api'
 import { useLocale } from '../locale'
-import { Button, edge, Hint, ink, wash } from '../ui'
+import { accent, Button, edge, Hint, ink, wash } from '../ui'
+import { phonePages } from './phonePages'
 
 /** What is left of the screen's edges below the bar, which takes the room at the top for itself. */
 export function useBelowKeepBar(store: SelfStore, inset: EdgeInsets) {
@@ -35,11 +36,25 @@ export function KeepBar() {
   }
   return <View testID="keep-bar" style={[styles.bar, { paddingTop: inset.top + 10 }]}>
     <Text accessibilityLiveRegion="none" style={styles.words}>{away ? selfText(language, 'restarting') : selfText(language, 'trying', left)}</Text>
+    {!!waiting && !away && <Tried self={self!} />}
     {!!waiting && !away && <View style={styles.buttons}>
       <View style={{ flex: 1 }}><Button label={selfText(language, 'back')} disabled={busy} onPress={() => void act(store.calls.back)} /></View>
       <View style={{ flex: 1 }}><Button primary label={selfText(language, 'keep')} disabled={busy} onPress={() => void act(() => store.calls.keep(recovery!.running))} /></View>
     </View>}
     {!!failed && <Hint error>{selfText(language, 'problem', failed)}</Hint>}
+  </View>
+}
+
+/** What is different and where, seen from this app. It may still show its own pages, and then says why. */
+function Tried({ self }: { self: Self }) {
+  const { language } = useLocale(), shown = useSyncExternalStore(phonePages.subscribe, phonePages.get), change = triedIn(self)
+  if (!change) return null
+  const seen = seenIn(change, 'phone'), app = seen.app && selfText(language, seen.app), off = shown === 'asked' || shown === 'off'
+  const why = ({ asked: 'pagesOff', off: 'pagesOff', getting: 'phoneGetting', waiting: 'phoneWaiting', another: 'phoneAnother', broken: 'phoneBroken', missing: 'phoneMissing' } as const)[shown as 'off']
+  return <View style={{ gap: 4 }}><Text style={styles.words}><Text style={{ fontWeight: '600' }}>{change.title}</Text>{'\n'}
+    {seen.at === 'nowhere' ? selfText(language, 'sameAll') : seen.at === 'elsewhere' ? selfText(language, 'seeThere', app + (seen.where ? ' – ' + seen.where : ''))
+      : why ? selfText(language, why) : seen.where ? selfText(language, 'lookHere', seen.where) : selfText(language, 'differs')}</Text>
+    {seen.at === 'here' && off && <Pressable accessibilityRole="button" hitSlop={8} onPress={() => void phonePages.choose(true)} style={({ pressed }) => ({ minHeight: 36, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}><Text style={[styles.words, { color: accent, fontWeight: '600' }]}>{selfText(language, 'showHere')}</Text></Pressable>}
   </View>
 }
 

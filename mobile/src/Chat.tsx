@@ -61,6 +61,7 @@ import { messagePlaces, offeredReplies, quoteOf, toggleReaction, type MessageLin
 import { VoiceCall } from './VoiceCall'
 import { WhyThis } from './memory/WhyThis'
 import { useListening } from './voice'
+import { occupiedWhile } from './self/phonePages'
 import { DictationBar } from './DictationBar'
 import { joinSpeech } from '../../frontend/src/chat/voiceStream'
 import { cardReplies } from '../../frontend/src/chat/cards/replies'
@@ -112,6 +113,7 @@ type Props = {
 }
 // Unsent text and attachments stay with their chat until the app closes.
 const drafts = new Drafts<{ text: string; files: LibraryEntry[]; replyTo?: MessageQuote }>()
+occupiedWhile(() => drafts.any())
 const messageIds = new MessageIds()
 type Overlay = 'improve' | 'topic' | 'files' | 'model' | 'permission' | 'tools' | 'image' | 'file' | ''
 

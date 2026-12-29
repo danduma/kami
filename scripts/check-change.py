@@ -14,15 +14,18 @@ from pathlib import Path
 import subprocess
 import sys
 
-# What is built into the Host and the Controller. The phone and desktop apps come from a release,
-# and the simulator and the Docker checks belong to the work on Kami itself.
-CHECKS = ["formatting", "plugin-runtime", "web", "go", "slow-home", "slow-plugins", "slow-delivery", "slow-app-refusal", "slow-app-checks", "race", "vulnerabilities"]
+# What is built into the Host and the Controller, and the pages of the phone app. The apps themselves come
+# from a release, and the simulator and the Docker checks belong to the work on Kami itself.
+CHECKS = ["formatting", "plugin-runtime", "web", "mobile", "go", "slow-home", "slow-plugins", "slow-delivery", "slow-app-refusal", "slow-app-checks", "race", "vulnerabilities"]
 # A change to anything else of the Host lies over the image of the release.
 WHOLE_HOST = ("build/", "extensions/")
 CONTROLLER = ("frontend/", "build/apps/sdk/", "build/Dockerfile.controller", "docs/providers.md", "go.mod", "go.sum")
 
 # The pages, which the desktop app has a copy of its own of.
 INTERFACE = ("frontend/index.html", "frontend/public/", "frontend/src/", "frontend/package", "frontend/vite.config.ts", "build/apps/sdk/")
+
+# The pages of the phone app, which are its own but share much code with the others.
+PHONE = ("mobile/App.tsx", "mobile/src/", "mobile/assets/", "mobile/package", "mobile/babel.config.js", "mobile/metro.config.js", "mobile/app.json", "mobile/modules/", "mobile/plugins/", "build/apps/sdk/")
 
 
 def run(*command, cwd):
@@ -42,6 +45,18 @@ def check(folder, other, checks, result):
     return json.loads(result.read_text())
 
 
+def on_phone(changed, folder):
+    """Whether the phone app gets other pages. Of the web app it has the code, but hardly any of what is drawn."""
+    if any(name.startswith(PHONE) for name in changed):
+        return True
+    shared = [name for name in changed if name.startswith("frontend/src/") and not name.endswith(".css")]
+    drawn = [name.removesuffix(".tsx") for name in shared if name.endswith(".tsx")]
+    if len(drawn) < len(shared):
+        return True
+    pages = [folder / "mobile/App.tsx", *(folder / "mobile/src").rglob("*.ts*")] if drawn else []
+    return any(name + "'" in text for text in (page.read_text() for page in pages) for name in drawn)
+
+
 def parts(changed, folder):
     """Which images a change is in. The Host's has the source, so it is always one of them."""
     needs = {os.path.relpath(line, folder) for line in run("go", "list", "-deps", "-f", "{{if not .Standard}}{{.Dir}}{{end}}", "./cmd/controller", "./cmd/buildeci", cwd=folder).splitlines()}
@@ -55,7 +70,8 @@ def parts(changed, folder):
             home = os.path.dirname(home) or "."
         return home in needs and not name.endswith("_test.go") and (home != "." or name.endswith(".go"))
 
-    return {"controller": any(map(controller, changed)), "interface": any(name.startswith(INTERFACE) for name in changed), "wholeHost": any(name.startswith(WHOLE_HOST) for name in changed)}
+    phone = on_phone(changed, folder)
+    return {"controller": phone or any(map(controller, changed)), "phone": phone, "interface": any(name.startswith(INTERFACE) for name in changed), "wholeHost": any(name.startswith(WHOLE_HOST) for name in changed)}
 
 
 def named(failures):

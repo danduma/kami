@@ -181,6 +181,11 @@ func TestDockerAChangeOfPagesAndDataComesBackWhole(t *testing.T) {
 		t.Fatal(err)
 	}
 	put("frontend/index.html", strings.Replace(string(title), "<head>", "<head><meta name=\"changed\" content=\"by the owner\">", 1))
+	phone, err := os.ReadFile(filepath.Join(source, "mobile/App.tsx"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	put("mobile/App.tsx", string(phone)+"\nexport const byTheOwner = 'the owner changed the phone app'\n")
 	// It saves the accounts in a way that only it could read, when it ends.
 	put("internal/host/changed.go", `package host
 
@@ -210,14 +215,14 @@ func init() {
 	}()
 }
 `)
-	changed := func() string {
-		out, err := s.try(append(s.compose, "exec", "-T", "controller", "wget", "-qO-", "http://127.0.0.1:8080/v1/interface")...)
+	get := func(path string) string {
+		out, err := s.try(append(s.compose, "exec", "-T", "controller", "wget", "-qO-", "http://127.0.0.1:8080/v1/interface"+path)...)
 		if err != nil {
 			t.Fatal(err, out)
 		}
 		return out
 	}
-	if out := changed(); out != `{"changed":""}` {
+	if out := get(""); out != `{"changed":""}` {
 		t.Fatal(out)
 	}
 	s.send("pages", source, "")
@@ -230,14 +235,17 @@ func init() {
 	s.door(`-H 'Content-Type: application/json' -d '{"version":"pages"}' http://keeper/v1/install`)
 	s.eventually("the change runs", func() bool { status := s.status(); return status.Running == "pages" && status.Phase == "" })
 	s.works("pages", "first")
-	if out := changed(); out != `{"changed":"pages"}` {
+	if out := get(""); !strings.HasPrefix(out, `{"changed":"pages","phone":{"android":{"version":"`) || !strings.Contains(out, `"path":"index.bundle"`) {
 		t.Fatal(out)
+	}
+	if script := get("/phone/android/index.bundle"); !strings.Contains(script, "the owner changed the phone app") {
+		t.Fatalf("the phone gets %d bytes without the change", len(script))
 	}
 	s.write("second")
 	s.door("-X POST http://keeper/v1/back")
 	s.eventually("the version before is back", func() bool { status := s.status(); return status.Running == "factory" && status.Phase == "" })
 	s.works("factory", "first") // From the copy, because the version before cannot read what came after.
-	if out := changed(); out != `{"changed":""}` {
+	if out := get(""); out != `{"changed":""}` {
 		t.Fatal(out)
 	}
 }

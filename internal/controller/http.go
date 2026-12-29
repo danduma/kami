@@ -50,6 +50,7 @@ func (m *Manager) Handler() http.Handler {
 }
 
 func (m *Manager) HandlerWithWeb(web WebOptions) http.Handler {
+	phone := web.phonePages()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The provider redirects without an account header and from another
 		// origin. Only this exact GET callback uses its one-time Host state;
@@ -87,8 +88,7 @@ func (m *Manager) HandlerWithWeb(web WebOptions) http.Handler {
 		if serveWeb(w, r, web.Files) {
 			return
 		}
-		if r.URL.Path == interfacePath && r.Method == http.MethodGet {
-			writeJSON(w, http.StatusOK, map[string]string{"changed": web.Changed})
+		if web.serveInterface(w, r, phone) {
 			return
 		}
 		if r.URL.Path == "/v1/accounts" && r.Method == http.MethodPost {
