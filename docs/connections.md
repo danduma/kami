@@ -177,6 +177,9 @@ Kami lists mail and calendars every five minutes and every other source every 30
 minutes, up to the newest 5,000 items of each, and reads the ones that changed.
 If a few items cannot be read, the others are still updated and Kami tries those
 again next time. Items that were deleted from the service are deleted here too.
+Spotify allows its personal apps few requests, so Kami reads the library and the 50
+top tracks there every 12 hours, also across restarts. When a service names a time to
+wait, Kami makes no request for that source until it is over.
 It reads the text of web pages, Office and OpenDocument files, and PDFs when
 `pdftotext` is installed on the Host. The copy is a SQLite full-text index in the
 account's Host data. Removing the connection deletes it.

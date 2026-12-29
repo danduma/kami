@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -22,7 +23,7 @@ var errFull = errors.New("source is full")
 // follow keeps the searchable copy of one connection current. release ends the
 // hold on the clock under which it was started.
 func (s *Service) follow(id string, l *live, release func()) {
-	due := map[string]time.Time{}
+	due := s.known(id)
 	timer := clock.NewTimer(0)
 	defer func() {
 		timer.Stop()
@@ -120,6 +121,34 @@ func (s *Service) syncAll(ctx context.Context, id string) error {
 	return s.syncDue(ctx, id, map[string]time.Time{}, true)
 }
 
+// resting is the key under which due holds until when a service wants to be left alone in
+// one source. That binds a forced look too.
+func resting(source string) string { return "resting " + source }
+
+// known is when the sources of a service that allows few requests are due again. Others are
+// read whenever the Host starts, which can be many times a day.
+func (s *Service) known(id string) map[string]time.Time {
+	due := map[string]time.Time{}
+	c, err := s.store.connection(id)
+	if err != nil {
+		return due
+	}
+	service, _ := accounts.Find(c.Service)
+	if service.Every == 0 {
+		return due
+	}
+	rows, err := s.store.indexed(id)
+	if err != nil {
+		return due
+	}
+	for _, row := range rows {
+		if row.Error == "" && !row.At.IsZero() {
+			due[row.Source] = row.At.Add(service.Every)
+		}
+	}
+	return due
+}
+
 func (s *Service) sourceEvery(source string) time.Duration {
 	if source == "mail" || source == "calendar" {
 		return 5 * time.Minute
@@ -138,6 +167,9 @@ func (s *Service) nextSync(due map[string]time.Time) time.Duration {
 	now := clock.Now()
 	for source, at := range due {
 		delay := at.Sub(now)
+		if strings.HasPrefix(source, resting("")) {
+			continue // Its source has a time of its own.
+		}
 		// A missing sign-in may prevent a due source from running. Retry at its
 		// normal interval rather than spinning on the expired deadline.
 		if delay <= 0 {
@@ -171,12 +203,22 @@ func (s *Service) syncDue(ctx context.Context, id string, due map[string]time.Ti
 		if !force && !s.syncAtArrival() && clock.Now().Before(due[source.ID]) {
 			continue
 		}
+		if clock.Now().Before(due[resting(source.ID)]) {
+			continue
+		}
 		started := clock.Now()
 		// A number for this run, not a date. Simulated time may stand still
 		// between two runs, and equal numbers would keep deleted items.
 		run := time.Now().UnixNano()
 		complete, err := s.syncListing(ctx, client, id, source, run)
-		due[source.ID] = clock.Now().Add(s.sourceEvery(source.ID))
+		due[source.ID] = clock.Now().Add(max(s.sourceEvery(source.ID), client.Service.Every))
+		var refused *accounts.Error
+		if errors.As(err, &refused) && refused.Status == 429 && refused.Wait > 0 {
+			due[resting(source.ID)] = clock.Now().Add(refused.Wait)
+			due[source.ID] = clock.Now().Add(max(s.sourceEvery(source.ID), refused.Wait))
+		} else if err != nil {
+			due[source.ID] = clock.Now().Add(s.sourceEvery(source.ID))
+		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}

@@ -64,31 +64,27 @@ func listSpotifyLibrary(ctx context.Context, c *Client, emit func(Item) error) e
 	return nil
 }
 
+// listSpotifyTop takes the first page only. Spotify ranks thousands of tracks, down to
+// those heard once, and allows few requests.
 func listSpotifyTop(ctx context.Context, c *Client, emit func(Item) error) error {
-	address := spotifyAPI + "/me/top/tracks?limit=50&time_range=medium_term"
-	for address != "" {
-		var page struct {
-			Items []spotifyTrack
-			Next  string
+	var page struct{ Items []spotifyTrack }
+	if err := c.get(ctx, spotifyAPI+"/me/top/tracks?limit=50&time_range=medium_term", nil, &page); err != nil {
+		return err
+	}
+	for _, track := range page.Items {
+		if track.ID == "" {
+			continue
 		}
-		if err := c.get(ctx, address, nil, &page); err != nil {
+		if err := emit(track.item("")); err != nil {
 			return err
 		}
-		for _, track := range page.Items {
-			if track.ID == "" {
-				continue
-			}
-			if err := emit(track.item("")); err != nil {
-				return err
-			}
-		}
-		address = page.Next
 	}
 	return nil
 }
 
-// Spotify defaults new playlists to public. Require an explicit private value
-// before treating creation as reversible; sharing remains an approval action.
+// Spotify puts new playlists on the owner's profile unless told not to. Require that
+// before treating creation as reversible. Who can open one by its link is not for the API
+// to say, whatever it answers: only Spotify's own apps can make a playlist private.
 func spotifyPrivatePlaylist(e edit) bool {
 	if !only("name", "description", "public", "collaborative")(e) {
 		return false
@@ -101,7 +97,6 @@ func spotifyPrivatePlaylist(e edit) bool {
 
 var spotifyChanges = []Change{
 	{Method: "POST", Path: "/v1/me/playlists", If: spotifyPrivatePlaylist},
-	// The grant has playlist-modify-private only, so this cannot publish to a
-	// public playlist. Removing items and replacing a playlist still ask.
+	// Removing items and replacing a playlist still ask.
 	{Method: "POST", Path: "/v1/playlists/*/items", If: only("uris", "position")},
 }

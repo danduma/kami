@@ -87,7 +87,7 @@ func TestSpotifyMetadata(t *testing.T) {
 		"GET api.spotify.com/v1/me?":                 `{"account_id":"owner","id":"profile-id","display_name":"Owner"}`,
 		"GET api.spotify.com/v1/me/tracks?":          `{"items":[{"added_at":"2026-12-01T12:00:00Z","track":{"id":"one","name":"Fixture One","artists":[{"name":"Artist A"},{"name":"Artist B"}],"album":{"name":"Album A"},"external_urls":{"spotify":"https://open.spotify.com/track/one"}}},{"track":null}],"next":"https://api.spotify.com/v1/me/tracks?offset=1&limit=50"}`,
 		"GET api.spotify.com/v1/me/tracks?|offset=1": `{"items":[{"added_at":"2026-11-01T12:00:00Z","track":{"id":"two","name":"Fixture Two"}}],"next":null}`,
-		"GET api.spotify.com/v1/me/top/tracks?":      `{"items":[{"id":"one","name":"Fixture One","artists":[{"name":"Artist A"}]}],"next":null}`,
+		"GET api.spotify.com/v1/me/top/tracks?":      `{"items":[{"id":"one","name":"Fixture One","artists":[{"name":"Artist A"}]}],"next":"https://api.spotify.com/v1/me/top/tracks?offset=50&limit=50"}`,
 	})
 	label, err := c.Service.Whoami(t.Context(), c)
 	if err != nil || label != "owner" {
@@ -97,6 +97,7 @@ func TestSpotifyMetadata(t *testing.T) {
 	if len(items) != 2 || items[0].ID != "one" || items[0].Title != "Fixture One" || items[0].Author != "Artist A, Artist B" || !strings.Contains(items[0].Text, "Album A") || items[0].URL != "https://open.spotify.com/track/one" || items[0].At.IsZero() || items[0].Version == "" {
 		t.Fatalf("%+v", items)
 	}
+	// The ranking goes on for thousands of tracks. Only its first page is read.
 	if top := collect(t, c, "top"); len(top) != 1 || top[0].ID != "one" {
 		t.Fatalf("%+v", top)
 	}

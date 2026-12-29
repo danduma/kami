@@ -69,6 +69,9 @@ type Service struct {
 	// MCP is the service's own tool server, where signing in needs no setup.
 	MCP     string   `json:"-"`
 	Sources []Source `json:"sources,omitempty"`
+	// Every is the least time between two looks at a source, for a service that allows few
+	// requests. Zero leaves it to the kind of source.
+	Every time.Duration `json:"-"`
 	// ReadOnly says that Kami can change nothing here, whatever the owner allows.
 	ReadOnly bool `json:"readOnly,omitempty"`
 
@@ -198,8 +201,9 @@ var Catalog = []Service{
 			Read:     []string{"user-library-read", "user-top-read", "playlist-read-private"},
 			Write:    []string{"user-library-read", "user-top-read", "playlist-read-private", "playlist-modify-private"}},
 		Hosts:   []string{"api.spotify.com"},
-		Guide:   "Spotify Web API https://api.spotify.com/v1. Metadata only: GET /me/tracks (saved library), /me/top/tracks, /me/playlists; GET /search?q=...&type=track&limit=10. Create a private playlist with POST /me/playlists {name,public:false}; add up to 100 track URIs with POST /playlists/{id}/items {uris:[...]}. Only private playlist modifications are granted. Creating a public or collaborative playlist, publishing and deleting require owner approval. The owner can undo creation by removing the playlist in Spotify. No playback, audio downloads, recommendations or audio-features endpoints.",
+		Guide:   "Spotify Web API https://api.spotify.com/v1. Metadata only: GET /me/tracks (saved library), /me/top/tracks, /me/playlists; GET /search?q=...&type=track&limit=10. A playlist takes two calls: POST /me/playlists {name,description,public:false}, always with a description of a few words, because Spotify shows the word null without one; then POST /playlists/{id}/items {uris:[...]} with up to 100 track URIs in order. The answers show that it worked, and one GET /playlists/{id}?fields=name,description,items.total is check enough. Do not page through the owner's playlists to look for one of the same name. public:false only keeps it off the owner's profile: whoever has the link can still open it, and no request can change that. Do not try; say in one sentence that Make private in the playlist's ⋯ menu in Spotify does. Creating a public or collaborative playlist and deleting need the owner's approval. Spotify allows few requests, so make no more than you need. No playback, audio downloads, recommendations or audio-features endpoints.",
 		Sources: []Source{{"library", "Saved tracks", listSpotifyLibrary}, {"top", "Top tracks", listSpotifyTop}},
+		Every:   12 * time.Hour,
 		Undo:    spotifyChanges,
 		Whoami:  whoami("https://api.spotify.com/v1/me", "account_id")},
 	{ID: "google", Name: "Google", Category: "Mail, calendar and files", About: "Gmail, Calendar, Drive, Docs, Sheets and Slides", Fields: appFields,

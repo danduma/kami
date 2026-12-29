@@ -510,3 +510,29 @@ func TestListingWaitsForTheNextMinute(t *testing.T) {
 		t.Fatal(out.Status, err, waited)
 	}
 }
+
+// A service that wants to be left alone for long is not asked again before that. More
+// requests make the wait longer, and Spotify counts them against the owner's quota.
+func TestALongWaitIsLeftToTheNextRun(t *testing.T) {
+	for name, answer := range map[string]struct {
+		after, body string
+		wait        time.Duration
+	}{
+		"for hours":     {"68167", `{"error":{"status":429,"message":"Too many requests"}}`, 68167 * time.Second},
+		"used-up quota": {"30", `{"error":{"status":429,"message":"Too many requests","reason":"QUOTA_EXCEEDED"}}`, 30 * time.Second},
+	} {
+		c, calls := connect(t, "spotify", nil, nil), 0
+		c.Wait = func(context.Context, time.Duration) error { t.Error(name, "waited"); return nil }
+		c.Transport = handler(func(w http.ResponseWriter, _ *http.Request) {
+			calls++
+			w.Header().Set("Retry-After", answer.after)
+			w.WriteHeader(429)
+			_, _ = io.WriteString(w, answer.body)
+		})
+		_, err := c.raw(t.Context(), Request{Method: "GET", URL: spotifyAPI + "/me/tracks"})
+		var refused *Error
+		if !errors.As(err, &refused) || refused.Status != 429 || refused.Wait != answer.wait || calls != 1 {
+			t.Errorf("%s: %v after %d requests, %+v", name, err, calls, refused)
+		}
+	}
+}

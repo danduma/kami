@@ -67,6 +67,8 @@ type Error struct {
 	Service string
 	Status  int
 	Detail  string
+	// Wait is how long the service wants to be left alone, if it said so.
+	Wait time.Duration
 }
 
 func (e *Error) Error() string {
@@ -260,16 +262,20 @@ func (c *Client) raw(ctx context.Context, in Request) (Response, error) {
 			out.Status = 429 // Callers tell a limit from an item they may not read.
 		}
 		busy := err == nil && (out.Status == 429 || out.Status >= 500)
-		pause := time.Duration(1<<attempt) * time.Second
+		pause, wait := time.Duration(1<<attempt)*time.Second, time.Duration(0)
 		attempts := 4
 		if err == nil && out.Status == 429 {
 			attempts = 6 // 63 seconds in all, because many limits are per minute.
 		}
 		if busy {
 			if seconds, e := strconv.Atoi(out.Header.Get("Retry-After")); e == nil && seconds > 0 {
-				pause = time.Duration(min(seconds, 120)) * time.Second
+				wait = time.Duration(seconds) * time.Second
+				pause = wait
+				// Asking again before a long wait is over only makes it longer. The next run continues.
+				busy = wait <= 2*time.Minute && !bytes.Contains(out.Body, []byte("QUOTA_EXCEEDED"))
 			} else if reset, e := strconv.ParseInt(out.Header.Get("X-Ratelimit-Reset"), 10, 64); e == nil && out.Header.Get("X-Ratelimit-Remaining") == "0" && reset > 1e9 {
 				pause = max(time.Until(time.Unix(reset, 0)), time.Second)
+				wait = pause
 				// An hourly limit outlasts this run; the next one continues.
 				busy = pause <= 2*time.Minute
 			}
@@ -281,7 +287,7 @@ func (c *Client) raw(ctx context.Context, in Request) (Response, error) {
 			continue
 		}
 		if err == nil && out.Status >= 300 {
-			err = &Error{Service: c.Service.Name, Status: out.Status, Detail: detail(out.Body)}
+			err = &Error{Service: c.Service.Name, Status: out.Status, Detail: detail(out.Body), Wait: wait}
 		}
 		return out, err
 	}
