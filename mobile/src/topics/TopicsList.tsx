@@ -32,7 +32,7 @@ export function TopicsList({ selected, open: openChat, landed, asks, disabled, c
       const asking = asks(topic.sessionId) ?? (unfolded ? undefined : chats.map(row => asks(row.sessionId)).find(Boolean))
       const unread = topics.unread(topic.sessionId) + (unfolded ? 0 : chats.reduce((sum, row) => sum + topics.unread(row.sessionId), 0))
       return [
-        <DragLine key={topic.slug} kind="topic" id={topic.slug} menu={() => onMenu(topic)} onLayout={placed(topic.sessionId)}><ChatRow line={{ kind: 'topic', id: topic.slug }} title={topic.title} icon={Hash} selected={topic.sessionId === selected} asking={asking} unread={unread} disabled={disabled}
+        <DragLine key={topic.slug} kind="topic" id={topic.slug} menu={() => onMenu(topic)} onLayout={placed(topic.sessionId)}><ChatRow line={{ kind: 'topic', id: topic.slug }} title={topic.title} icon={Hash} selected={topic.sessionId === selected} asking={asking} unread={unread} when={topics.lastMessageAt(topic.sessionId)} disabled={disabled}
           menu={{ label: t('Topic actions'), open: () => onMenu(topic) }} onPress={() => onChoose(topic.sessionId)}
           after={<Pressable accessibilityRole="button" accessibilityLabel={t('New chat in {name}', { name: topic.title })} disabled={disabled} onPress={() => onNewChat(topic.slug)}
             style={({ pressed }) => [listStyles.newChat, pressed && rowStyles.pressed]}><Plus size={18} color="#777" strokeWidth={1.7} /></Pressable>}

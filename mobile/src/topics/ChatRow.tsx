@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import type { LucideIcon } from 'lucide-react-native'
+import { rowTime } from '../../../frontend/src/topics/rowTime'
 import { useLocale } from '../locale'
 import { accent } from '../ui'
 import { useLift } from './dragging'
@@ -13,14 +14,14 @@ export function UnreadMark({ count }: { count: number }) {
 }
 
 /** One line in the list of chats. A finger that is held on it drags it, or opens its menu when it lets go at once. */
-export function ChatRow({ line, title, note, icon: Icon, selected, asking, unread, disabled, inside, before, after, menu, onPress }: {
-  /** With it the row can be dragged. */ line?: { kind: 'topic' | 'chat'; id: string }; title: string; note?: string; icon: LucideIcon; selected: boolean; asking?: Asking; unread: number; disabled?: boolean
+export function ChatRow({ line, title, note, when, icon: Icon, selected, asking, unread, disabled, inside, before, after, menu, onPress }: {
+  /** With it the row can be dragged. */ line?: { kind: 'topic' | 'chat'; id: string }; title: string; note?: string; /** The last message in it. */ when?: string; icon: LucideIcon; selected: boolean; asking?: Asking; unread: number; disabled?: boolean
   /** Stands under its topic. */
   inside?: boolean; before?: ReactNode; after?: ReactNode
   menu?: { label: string; open: () => void }; onPress: () => void
 }) {
-  const { t } = useLocale(), drag = useLift(line?.kind ?? 'chat', line?.id ?? ''), moves = line && drag
-  const label = [title, note, asking && t(asking === 'approval' ? 'Approval needed' : 'Answer needed'), unread > 0 && t('Unread messages: {count}', { count: unread })].filter(Boolean).join(', ')
+  const { t, language } = useLocale(), time = when && rowTime(when, language), drag = useLift(line?.kind ?? 'chat', line?.id ?? ''), moves = line && drag
+  const label = [title, note, time, asking && t(asking === 'approval' ? 'Approval needed' : 'Answer needed'), unread > 0 && t('Unread messages: {count}', { count: unread })].filter(Boolean).join(', ')
   return <View style={[rowStyles.line, inside && rowStyles.inside, selected && rowStyles.selected]}>
     {before}
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected, disabled }} disabled={disabled} onPress={onPress} onLongPress={moves ? moves.lift : menu?.open} delayLongPress={moves ? 300 : undefined}
@@ -30,6 +31,7 @@ export function ChatRow({ line, title, note, icon: Icon, selected, asking, unrea
       <Icon size={inside ? 19 : 22} color="#202020" strokeWidth={1.7} />
       <View style={rowStyles.copy}><Text numberOfLines={1} style={[rowStyles.label, inside && { fontSize: 16 }, unread > 0 && { fontWeight: '600' }]}>{title}</Text>
         {!!note && <Text numberOfLines={1} style={rowStyles.note}>{note}</Text>}</View>
+      {!!time && <Text testID="row-time" maxFontSizeMultiplier={1.3} style={rowStyles.time}>{time}</Text>}
       <UnreadMark count={unread} />
       {!!asking && <View style={rowStyles.attention} />}
     </Pressable>
@@ -46,6 +48,7 @@ export const rowStyles = StyleSheet.create({
   copy: { flex: 1 },
   label: { color: '#181818', fontSize: 18, lineHeight: 24, letterSpacing: -.3 },
   note: { color: '#777', fontSize: 12, lineHeight: 16 },
+  time: { color: '#777', fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
   attention: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#bd8738' },
   unread: { minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: accent },
   count: { color: '#fff', fontSize: 11, lineHeight: 15, fontWeight: '700' },

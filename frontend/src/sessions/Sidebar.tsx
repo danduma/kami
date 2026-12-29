@@ -102,7 +102,7 @@ export function Sidebar(props: Props) {
   const others = (row: SessionRow) => topics.active().filter(topic => topic.slug !== row.topic)
   const chatRow = (row: SessionRow) => <ChatRow key={row.sessionId} id={row.sessionId} line={{ kind: 'chat', id: row.sessionId }} title={rowTitle(row)} icon={row.app ? <Layers2 size={16} strokeWidth={1.65} /> : <MessageSquare size={16} strokeWidth={1.65} />} selected={row.sessionId === props.selected}
     note={row.title ? undefined : new Date(row.createdAt).toLocaleString(language, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-    asking={asks(row.sessionId)} unread={topics.unread(row.sessionId)} when={row.lastMessageAt ?? row.createdAt} working={working(row.sessionId)} menu={!row.app || row.topic || others(row).length > 0 ? menuOf({ row }) : undefined} onChoose={props.onChoose} />
+    asking={asks(row.sessionId)} unread={topics.unread(row.sessionId)} when={topics.lastMessageAt(row.sessionId) ?? row.createdAt} working={working(row.sessionId)} menu={!row.app || row.topic || others(row).length > 0 ? menuOf({ row }) : undefined} onChoose={props.onChoose} />
   const side = topics.side().filter(row => row.sessionId !== props.mainChat)
   const error = props.error || (topics.failed ? 'Could not load chats.' : '')
 
@@ -137,7 +137,7 @@ export function Sidebar(props: Props) {
         <div ref={list} className="session-list">
           {error && <p className="sidebar-feedback" role="alert">{t(error)} <button type="button" className="text-button" onClick={props.needsModel ? props.onSettings : () => { topics.refresh(); props.onRetry() }}>{props.needsModel ? t('Open model settings') : t('Retry')}</button></p>}
           {problem && <p className="sidebar-feedback" role="alert">{t(problem)}</p>}
-          {props.mainChat && <ChatRow id={props.mainChat} title={called} working={working(props.mainChat)} icon={wide ? <HarnessAvatar className="main-chat-avatar" size={20} /> : <MessageSquare size={16} strokeWidth={1.65} />} selected={props.mainChat === props.selected} asking={asks(props.mainChat)} unread={topics.unread(props.mainChat)} onChoose={props.onChoose}
+          {props.mainChat && <ChatRow id={props.mainChat} title={called} working={working(props.mainChat)} icon={wide ? <HarnessAvatar className="main-chat-avatar" size={20} /> : <MessageSquare size={16} strokeWidth={1.65} />} selected={props.mainChat === props.selected} asking={asks(props.mainChat)} unread={topics.unread(props.mainChat)} when={topics.lastMessageAt(props.mainChat)} onChoose={props.onChoose}
             mark={<span className="main-chat-mark" role="img" aria-label={t('Main chat')} title={t('Main chat')}><Pin size={14} strokeWidth={1.6} aria-hidden="true" /></span>} />}
           {topics.loaded && <>
             <TopicsList selected={props.selected} landed={landed} asks={asks} working={working} creating={props.creating} chatRow={chatRow} topicMenu={topic => menuOf({ topic })} onChoose={props.onChoose}

@@ -27,7 +27,7 @@ const batch = 30
 
 export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, topInset, bottomInset, close, onChat, onModelSettings, onSettings }: Props) {
   const topics = useTopics()
-  const { t, language } = useLocale()
+  const { t } = useLocale()
   const { called } = useChief()
   useSyncExternalStore(waiting.subscribe, waiting.get)
   const asks = (id: string) => waiting.asks(id) ?? cache.summary(id)?.pending
@@ -104,7 +104,7 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
   const chatRow = (row: SessionRow, inside?: boolean) => {
     const menu = !row.app || row.topic || others(row).length > 0 ? { label: t('Chat actions'), open: () => setDoing({ kind: 'chat', row }) } : undefined
     return <DragLine key={row.sessionId} kind="chat" id={row.sessionId} menu={menu?.open} onLayout={placed(row.sessionId)}><ChatRow line={{ kind: 'chat', id: row.sessionId }} title={rowTitle(row)} icon={row.app ? LayoutGrid : MessageCircle} inside={inside} disabled={creating}
-      note={row.title ? undefined : new Date(row.createdAt).toLocaleString(language, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+      when={topics.lastMessageAt(row.sessionId) ?? row.createdAt}
       selected={highlighted === row.sessionId} asking={asks(row.sessionId)} unread={topics.unread(row.sessionId)} menu={menu} onPress={() => choose(row.sessionId)} /></DragLine>
   }
   const done = () => setDoing(undefined)
@@ -120,7 +120,7 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
         showsVerticalScrollIndicator keyboardShouldPersistTaps="handled" directionalLockEnabled scrollEventThrottle={16} {...handlers}
         onScroll={event => { list.scrolled(event); const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent; if (contentSize.height - layoutMeasurement.height - contentOffset.y < 200) more() }}>
        <DragList list={list}>
-        <View onLayout={placed(api.mainSessionId)}><ChatRow title={called} icon={MessageCircle} selected={highlighted === api.mainSessionId} asking={asks(api.mainSessionId)} unread={topics.unread(api.mainSessionId)} disabled={creating}
+        <View onLayout={placed(api.mainSessionId)}><ChatRow title={called} icon={MessageCircle} selected={highlighted === api.mainSessionId} asking={asks(api.mainSessionId)} unread={topics.unread(api.mainSessionId)} when={topics.lastMessageAt(api.mainSessionId)} disabled={creating}
           onPress={() => choose(api.mainSessionId)} /></View>
         {!topics.loaded && !topics.failed && <Text style={styles.empty}>{t('Loading…')}</Text>}
         {topics.loaded && <TopicsList selected={highlighted} open={selectedChat} landed={landed} asks={asks} disabled={creating} chatRow={chatRow} placed={placed} onChoose={choose}

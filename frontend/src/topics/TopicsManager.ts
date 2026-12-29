@@ -6,6 +6,7 @@ import { arranged, placedAfter, type Order } from './order.ts'
 
 type Request = <T>(path: string, options?: RequestInit) => Promise<T>
 type Events = { connecting: boolean; onRead?: (chat: string, data: unknown) => void; subscribe(key: string, listener: () => void): () => void }
+type ChatRead = Pick<SessionRow, 'unread' | 'lastMessageAt'>
 type Page = { sessions: SessionRow[]; nextCursor?: string }
 /** Something learned while a list was on its way. The list is older, so this wins. `row` is absent for a chat that is gone. */
 type News<T> = Map<string, { at: number; row?: T }>
@@ -32,7 +33,7 @@ export class TopicsManager implements PlacesView {
   private arranging = 0
   private saving: Promise<unknown> = Promise.resolve()
   private cursor = ''
-  private counts = new Map<string, number>()
+  private readStates = new Map<string, ChatRead>()
   // A tick for each thing that happens, to tell what is older.
   private tick = 0
   private countNews = new Map<string, number>()
@@ -81,13 +82,14 @@ export class TopicsManager implements PlacesView {
   /** The chats that belong to no topic. */
   side() { return this.listed('') }
   /** What is new in a chat. The chat that is being read has nothing new. */
-  unread(chat: string) { return this.seen.chat === chat ? 0 : this.counts.get(chat) ?? 0 }
+  lastMessageAt(chat: string) { return this.readStates.get(chat)?.lastMessageAt }
+  unread(chat: string) { return this.seen.chat === chat ? 0 : this.readStates.get(chat)?.unread ?? 0 }
   anyUnread = () => this.hasUnread(() => true)
   /** What the list of chats shows. The chat of an app stands there too, unless the topic of the app is archived. */
   chatsUnread = () => this.hasUnread(chat => !this.ofApp(chat) || !this.inArchived(chat))
   /** The chats of apps can also be opened from the apps, which mark them as well. */
   appsUnread = () => this.hasUnread(chat => this.ofApp(chat))
-  private hasUnread(among: (chat: string) => boolean) { return [...this.counts.keys()].some(chat => this.unread(chat) > 0 && among(chat) && !this.putAway(chat)) }
+  private hasUnread(among: (chat: string) => boolean) { return [...this.readStates.keys()].some(chat => this.unread(chat) > 0 && among(chat) && !this.putAway(chat)) }
   private inArchived(chat: string) { const row = this.rows.find(row => row.sessionId === chat); return this.topics.some(topic => topic.archived && topic.slug === row?.topic) }
   private ofApp(chat: string) { return Boolean(this.rows.find(row => row.sessionId === chat)?.app) }
   /** An archived topic and its chats are out of sight. The Host leaves those chats out of its list, but their counts can still be known here. */
@@ -163,12 +165,12 @@ export class TopicsManager implements PlacesView {
       this.topics = merged(topics.value.topics, this.topicNews, since, topic => topic.slug)
       if (!this.arranging && this.arrangedAt < since) this.order = topics.value.order ?? {}
       this.sortTopics()
-      for (const topic of topics.value.topics) this.count(topic.sessionId, topic.unread, since)
+      for (const topic of topics.value.topics) this.count(topic, since)
     }
     if (chats.status === 'fulfilled') {
       this.cursor = chats.value.cursor
       this.rows = merged(chats.value.rows, this.rowNews, since, row => row.sessionId).sort(newestFirst)
-      for (const row of chats.value.rows) this.count(row.sessionId, row.unread, since)
+      for (const row of chats.value.rows) this.count(row, since)
     }
     this.failed = false
     if (topics.status === 'rejected') throw topics.reason
@@ -182,19 +184,19 @@ export class TopicsManager implements PlacesView {
     const known = new Set(this.rows.map(row => row.sessionId))
     this.cursor = page.nextCursor ?? ''
     this.rows = [...this.rows, ...merged(page.sessions, this.rowNews, since, row => row.sessionId, true).filter(row => !known.has(row.sessionId))].sort(newestFirst)
-    for (const row of page.sessions) this.count(row.sessionId, row.unread, since)
+    for (const row of page.sessions) this.count(row, since)
     this.changed()
   }
 
   // ---- What is unread
 
-  private count(chat: string, unread: number | undefined, since: number) {
+  private count({ sessionId: chat, unread, lastMessageAt }: ChatRead & { sessionId: string }, since: number) {
     if ((this.countNews.get(chat) ?? -1) >= since) return
-    this.countNews.delete(chat); this.counts.set(chat, unread ?? 0)
+    this.countNews.delete(chat); this.readStates.set(chat, { unread, lastMessageAt })
   }
   private heard = (chat: string, data: unknown) => {
     this.countNews.set(chat, this.tick++)
-    this.counts.set(chat, (data as { unread?: number }).unread ?? 0)
+    this.readStates.set(chat, data as ChatRead)
     this.changed()
     this.tell()
   }
@@ -209,16 +211,16 @@ export class TopicsManager implements PlacesView {
   private tell() {
     clearTimeout(this.telling)
     const { chat, seq } = this.seen
-    if (this.stopped || !chat || !this.counts.get(chat) || seq <= (this.reported.get(chat) ?? -1)) return
+    if (this.stopped || !chat || !this.readStates.get(chat)?.unread || seq <= (this.reported.get(chat) ?? -1)) return
     this.telling = setTimeout(() => void this.report(chat, seq), this.pause)
   }
   private async report(chat: string, seq: number) {
     const since = this.tick
     this.reported.set(chat, seq)
     try {
-      const { unread } = await this.request<{ unread: number }>(chatPath(chat) + '/read', json('PUT', { seq }))
+      const state = await this.request<ChatRead>(chatPath(chat) + '/read', json('PUT', { seq }))
       if ((this.countNews.get(chat) ?? -1) >= since) return // An event came later than this answer was made.
-      this.countNews.set(chat, this.tick++); this.counts.set(chat, unread); this.changed()
+      this.countNews.set(chat, this.tick++); this.readStates.set(chat, state); this.changed()
     } catch { if (this.reported.get(chat) === seq) this.reported.delete(chat) } // Tried again when the chat is next looked at.
   }
 
@@ -227,7 +229,8 @@ export class TopicsManager implements PlacesView {
   private place(id: string, row?: SessionRow) {
     this.rowNews.set(id, { at: this.tick++, row })
     this.rows = [...this.rows.filter(item => item.sessionId !== id), ...row ? [row] : []].sort(newestFirst)
-    if (!row) this.counts.delete(id)
+    if (!row) this.readStates.delete(id)
+    else if (row.lastMessageAt && !this.readStates.has(id)) this.readStates.set(id, { lastMessageAt: row.lastMessageAt })
     this.changed()
   }
   added(row: SessionRow) { this.place(row.sessionId, row) }

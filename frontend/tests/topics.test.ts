@@ -77,6 +77,22 @@ test('chats made at the same time keep the order of the Host', async () => {
   stop()
 })
 
+test('sidebar times follow the latest message, even while a chat list is loading', async () => {
+  const { manager, lists } = held(), cache = new TranscriptCache(), stop = manager.start(cache)
+  const first = '2026-12-07T12:34:00Z', latest = '2026-12-07T13:45:00Z'
+  const rows = [chat('empty', 6), chat('main', 1, { isMain: true, lastMessageAt: first }), chat('side', 4, { lastMessageAt: first })]
+  await lists([topic('travel', { lastMessageAt: first })], rows)
+  assert.equal(manager.lastMessageAt('empty'), undefined)
+  for (const id of ['main', 'travel-chat', 'side']) assert.equal(manager.lastMessageAt(id), first)
+  manager.refresh()
+  cache.receive({ sessionId: 'side', type: 'chat.read', data: { unread: 2, lastMessageAt: latest } })
+  await lists([], rows)
+  assert.equal(manager.lastMessageAt('side'), latest)
+  assert.equal(manager.unread('side'), 2)
+  assert.deepEqual(manager.side().map(row => row.sessionId), ['empty', 'side'])
+  stop()
+})
+
 test('a list that was asked for before an event does not bring back what the event changed', async () => {
   const { manager, take, lists } = held(), cache = new TranscriptCache(), stop = manager.start(cache)
   await lists([topic('travel', { unread: 2 })], [chat('travel-chat', 8, { topic: 'travel', topicChat: true, unread: 2 }), chat('roses', 5, { unread: 1 })])
