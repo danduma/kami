@@ -124,6 +124,9 @@ confirm the card.
 A rule belongs to the account that was connected when you confirmed it. If you connect a
 different one in its place, confirm the rule again. Coding agents get no rights from rules.
 
+The areas of [the business in Kami](company-data.md#in-chats-with-other-people), such as money or support, are opened like
+accounts: with a rule for one person, or under **What it may use here** for a whole chat. They are closed at first.
+
 ## Limits
 
 - Channels work while the Host runs. After a restart, Kami reads what it missed,

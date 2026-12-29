@@ -38,6 +38,7 @@ You get a card that says who Bob is and what this opens. It holds once you press
 
 - Bob gets the button in the private chat with Kami. Only Bob's own chat account can press it.
 - You get a line in your main chat about what Bob approved.
+- A rule can be about a connected account or a part of [the business in Kami](company.md): customers, invoices, money, support. Each part stays closed until you open it. Wages, notes about the team and bank balances belong to parts of their own.
 - A rule can have an end: "Maria does the calendar until Friday."
 - A limit such as "up to €500" guides Kami, but is not a lock. In doubt, it asks you.
 

@@ -64,6 +64,26 @@ invoice must say, how long it is kept, and which e-invoice is used. Its format i
 XRechnung or Peppol BIS. Where the state asks for an approved program, `country` says so, and Kami
 offers papers of its own only as quotes and drafts. A country without rules gets an honest note.
 
+## In chats with other people
+
+Agents of shared chats have a smaller tool `company`. It is there only if the owner opened an area in that chat
+(**Settings → Channels**), or a rule opens one to the person who writes privately. An area counts like a connected
+account, with the id `area:money`. `internal/company/reach.go` says which collections and commands belong to an area:
+
+- There are no SQL queries and no new fields. A command or collection of a closed area is refused.
+- Of people in the team it shows name, job and contact details. The rest needs the area `people`, and so do hours and
+  absences. Reports about balances, profit and tax, the forecast and the numbers of the map need `money`.
+- Whoever has a rule for the area can have records changed. Issuing and sending wait for the button of the person, or
+  of the owner if the rule says so. A mail to another address than the saved one always waits for the owner.
+- Files come from the folder of that chat, and go there only from records that are open.
+
+## What waits for the owner
+
+The command `needs` counts it in code: `cases`, `bills`, `late`, `lines` and `cash`. Today and the scheduled tasks use
+it. A reminder may go out by itself if the owner allowed that for the scheduled task (`letters.go`, `Repeats`): the
+words, the address and the files are Kami's, the invoice is late, and the last reminder is a week ago. The same mail
+never waits twice, and a reminder that waited is not sent once another one went out or the money came in.
+
 ## The map
 
 A box of `boxes` describes a part of the business: what goes in, what comes out, who does it.

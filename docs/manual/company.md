@@ -32,7 +32,7 @@ Kami writes a draft. You look at it, and press **Finish** to give it its number.
 - **Send** puts the mail with the PDF before you. In countries that use them, the e-invoice is attached.
 - **It is paid** is for cash. Payments to the bank are found by themselves.
 - **Repeat** writes the next one when its day comes. You send it.
-- If somebody pays late, Kami prepares a friendly reminder.
+- If somebody pays late, Kami prepares a friendly reminder. If you let it look for late invoices each morning, the card has **Always allow for this scheduled task**. Then the reminders that Kami writes go out by themselves, at most one a week, and only to the address you saved.
 
 Bills that you get can be photographed, forwarded or dropped into the chat. Kami reads them, and marks what you should check.
 
@@ -73,6 +73,16 @@ Kami names the place and the few things behind it. Tap a number to see them your
 If your customers are in HubSpot or your payments in Stripe, they can stay there. Tell Kami, or look under **Company → Where things are**. Each part has one home: Kami shows what is in the other program and changes it there.
 
 You can also move. Kami brings in customers from contacts or a table, and bank lines from most formats.
+
+## What needs you today
+
+**Today** has a line for the business only when something waits for you: a customer without an answer, a bill that is due, a question about a bank line, or a week in which the cash gets short. Tap it to go there. On a quiet day there is nothing.
+
+## Let your team help
+
+> Bob can fully control accounting.
+
+In a [business account](business.md), that opens the parts of the business that belong to it, for Bob alone. Bob asks Kami in their own chat, and gets the buttons to finish and send invoices. Everybody else sees nothing of it.
 
 ## Shape it
 

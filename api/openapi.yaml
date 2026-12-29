@@ -2258,7 +2258,7 @@ paths:
           description: Services, bots and chats
           content:
             application/json:
-              schema: {type: object, required: [services, connections, channels], properties: {services: {type: array, items: {type: object, additionalProperties: true}}, connections: {type: array, items: {$ref: '#/components/schemas/ChannelConnection'}}, channels: {type: array, items: {$ref: '#/components/schemas/Channel'}}, business: {type: boolean, description: The account is that of a business.}, rules: {type: array, description: What the owner lets other people do. Always empty in a personal account., items: {$ref: '#/components/schemas/ChannelRule'}}}}
+              schema: {type: object, required: [services, connections, channels], properties: {services: {type: array, items: {type: object, additionalProperties: true}}, connections: {type: array, items: {$ref: '#/components/schemas/ChannelConnection'}}, channels: {type: array, items: {$ref: '#/components/schemas/Channel'}}, areas: {type: array, description: 'Parts of the business that can be opened to a chat like an account, with ids such as area:money', items: {type: object, properties: {id: {type: string}, name: {type: string}, account: {type: string}}}}, business: {type: boolean, description: The account is that of a business.}, rules: {type: array, description: What the owner lets other people do. Always empty in a personal account., items: {$ref: '#/components/schemas/ChannelRule'}}}}
   /v1/channels/rules/{id}:
     parameters:
     - $ref: '#/components/parameters/AccountName'
@@ -7170,6 +7170,10 @@ components:
           type: boolean
           readOnly: true
           description: True for an app from the market, which needs grants. Left out for the owner's own.
+        shipped:
+          type: string
+          readOnly: true
+          description: Name of an app that comes with Kami, such as money. Only in the list of apps.
         position:
           type: integer
           format: int64
