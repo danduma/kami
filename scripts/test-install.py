@@ -73,7 +73,8 @@ def main():
 
         try:
             installed = stage / "installed"
-            run(ROOT / "scripts/install.sh", "--dir", str(installed))
+            result = run(ROOT / "scripts/install.sh", "--dir", str(installed))
+            assert re.search(r"Docker's disk has \d+ GB free", result.stdout), result.stdout
             assert (installed / "compose.yaml").read_bytes() == (ROOT / "compose.yaml").read_bytes()
             assert (installed / "configs/default.yaml").read_bytes() == (ROOT / "configs/default.yaml").read_bytes()
             assert (installed / ".env").read_bytes() == (ROOT / ".env.example").read_bytes()

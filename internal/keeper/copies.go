@@ -325,13 +325,6 @@ func quickCheck(ctx context.Context, path string) error {
 // reserve stays free on the disk, because Kami goes on writing after a switch.
 const reserve = 1 << 30
 
-// NoRoom says how much space is missing.
-type NoRoom struct{ Missing uint64 }
-
-func (e NoRoom) Error() string {
-	return fmt.Sprintf("there is no room for a copy of the data: %d MB more are needed", e.Missing>>20+1)
-}
-
 var freeSpace = func(folder string) (uint64, error) {
 	var stat syscall.Statfs_t
 	if err := syscall.Statfs(folder, &stat); err != nil {

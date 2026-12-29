@@ -37,6 +37,8 @@ On a new computer, [install Kami](install.md) but don't start it yet. Bring back
 
 **Settings → General → Your changes** says when there is a newer Kami. Press **Update**. Kami fetches it and tries it with a copy of your data, together with [the changes you made](make-it-yours.md#change-kami-itself). Then a card asks whether to install it. Afterwards you have ten minutes to press **Keep**; if you don't, the version before comes back.
 
+The new version needs about 6 GB of [free room in Docker](install.md#room-on-the-disk) and a copy of your data, because the version before stays until you don't need it any more.
+
 Your data stays. Programs that you installed on Kami's computer outside its data folder with something other than `apt` or `pip` have to be installed again.
 
 ### Update by hand

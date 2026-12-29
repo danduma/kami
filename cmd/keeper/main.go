@@ -52,6 +52,7 @@ func run() error {
 	host, controller := flags.String("host", "", "Host image"), flags.String("controller", "", "Controller image")
 	older := flags.String("copy", "", "copy of the data")
 	kind, account, name := flags.String("kind", "", ""), flags.String("account", "", ""), flags.String("name", "", "")
+	beside := flags.Uint64("beside", 0, "")
 	envFile, configFile := flags.String("env-file", "/config/deployment.env", "deployment environment file"), flags.String("config", "/runtime.yaml", "tuning file")
 	doors := flags.String("doors", "/run/kami-keeper", "folder shared with the Controller")
 	if err := flags.Parse(os.Args[2:]); err != nil {
@@ -76,7 +77,7 @@ func run() error {
 		}
 		return service.Run(ctx)
 	case "room", "copy", "load", "sync":
-		return keeper.Help(ctx, command, *kind, *account, *name)
+		return keeper.Help(ctx, command, *kind, *account, *name, *beside)
 	case "code":
 		return ask(ctx, http.MethodGet, "/code", nil)
 	case "status", "owner", "install", "keep", "back", "choose", "restore":

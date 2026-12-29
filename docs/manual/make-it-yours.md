@@ -40,7 +40,12 @@ Often there is an easier way: a setting, a preference, [an app](apps.md), a [sch
 
 Then you have ten minutes to try it and press **Keep**. If you don't, or if something is broken, the version before comes back by itself. Your chats and memories stay.
 
-It needs an account for a [coding agent](agents.md).
+It needs two things that you don't need for using Kami:
+
+- An account for a [coding agent](agents.md).
+- More room on the disk: 40 GB for Docker instead of 15 GB. Kami builds and checks a whole new version of itself, and tries it with a copy of your data. [How to give it more room](install.md#room-on-the-disk)
+
+If there is too little room, Kami tells you before you press **Make this change**. If the disk gets nearly full while it builds, it stops the build, and your Kami goes on as it is.
 
 **In which app do you see it?** The browser, the Mac and Windows app and the phone app look different, so Kami makes a change for all of them unless you want it in only one. Both cards say for each app where to look, or that nothing looks different there. So does the bar with **Keep**, for the app that you have in front of you.
 

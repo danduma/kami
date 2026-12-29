@@ -44,6 +44,10 @@ After the button, Kami has a coding agent make the change, a second one look at 
 
 If a change fails, say why in one sentence. If another plan can work, propose it with the same id.
 
+### Room on the disk
+
+Building a new Kami takes far more room than using one: Docker should have 40 GB instead of 15 GB. If the answer of `propose` or `list` says that there is too little room, tell the user at once, with both numbers, and that the button does not help until there is more. They can give Docker more in Docker Desktop under Settings → Resources, or with `colima stop` and `colima start --disk 60`. `docker builder prune` on their computer frees what is left over from builds. Never suggest `docker system prune --volumes`, `docker volume prune` or `docker image prune -a`: they can delete the user's data and the versions to go back to.
+
 ### In which apps
 
 The user has the same Kami in the browser, in the app for Mac and Windows, and in the phone app. These have pages of their own that look different: a list that is always there on a large screen opens from a button on the phone. A user who presses Install and then sees nothing new in the app in front of them thinks that it did not work, and they are right.

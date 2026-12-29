@@ -2,7 +2,9 @@
 
 ## Default local Docker
 
-Install Docker with Compose v2, curl and Bash. No source checkout is required.
+Install Docker with Compose v2, curl and Bash. No source checkout is required. Docker needs about
+15 GB of disk for Kami, and 40 GB if Kami should also be able to change its own program
+([what takes the room](changing-kami.md#room-on-the-disk)).
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/kamiagent/kami/main/scripts/install.sh | bash

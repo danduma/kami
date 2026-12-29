@@ -62,7 +62,7 @@ func (s *Service) Build(account, id, title string, anyway bool, on string, archi
 	path := filepath.Join(folder, "source.tar")
 	taken, err := s.begin(account, id, protocol.BuildChecking, func(ctx context.Context, w *workshop) error {
 		defer os.RemoveAll(folder)
-		return s.make(ctx, w, title, anyway, base, path)
+		return withRoom(ctx, s.at.folder, func(ctx context.Context) error { return s.make(ctx, w, title, anyway, base, path) })
 	}, func() error {
 		if err := errors.Join(os.RemoveAll(folder), durablefs.EnsureDirectory(folder)); err != nil {
 			return err
@@ -146,17 +146,6 @@ func (s *Service) releaseFor(account, id string) (release, error) {
 	return release{}, errUnknown
 }
 
-func (s *Service) roomToBuild() error {
-	free, err := freeSpace(s.at.folder)
-	if err != nil {
-		return err
-	}
-	if need := uint64(4 << 30); free < need {
-		return fmt.Errorf("the disk has too little room to build Kami: %d MB more are needed", (need-free)>>20+1)
-	}
-	return nil
-}
-
 // StopBuild ends the work on a version of an account and waits until nothing is left of it.
 func (s *Service) StopBuild(account string) {
 	s.building.Lock()
@@ -195,7 +184,7 @@ type checked struct {
 }
 
 func (s *Service) make(ctx context.Context, w *workshop, title string, anyway bool, on release, source string) error {
-	if err := s.roomToBuild(); err != nil {
+	if err := s.at.roomBeside(ctx, w.account, s.buildingTakes(ctx)); err != nil {
 		return err
 	}
 	found, err := s.checkOnce(ctx, on.name, source)

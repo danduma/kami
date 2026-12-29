@@ -317,7 +317,11 @@ func guarded(token string, next http.Handler) http.Handler {
 // door is what one account's Host may ask. Which account it is follows from the socket.
 func (s *Service) door(account string) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, _ *http.Request) { answer(w, http.StatusOK, s.Status(account)) })
+	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, r *http.Request) {
+		status := s.Status(account)
+		status.Room = s.room(r.Context())
+		answer(w, http.StatusOK, status)
+	})
 	mux.HandleFunc("POST /v1/install", func(w http.ResponseWriter, r *http.Request) {
 		choice, ok := read(w, r)
 		if !ok {

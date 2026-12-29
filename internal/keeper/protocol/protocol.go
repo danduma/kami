@@ -57,6 +57,15 @@ type Status struct {
 	// Build is the version that is being made for this account, or was made last.
 	Build  *Build  `json:"build,omitempty"`
 	Events []Event `json:"events"`
+	// Room is nothing from a service that does not know it.
+	Room *Room `json:"room,omitempty"`
+}
+
+// Room is the space on Docker's disk in bytes. Needed is what the next change takes, and does
+// not count the copies of the account's data.
+type Room struct {
+	Free   uint64 `json:"free"`
+	Needed uint64 `json:"needed"`
 }
 
 // The states of a Build.

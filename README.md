@@ -16,7 +16,7 @@ Kami is an assistant that lives on your own computer. It remembers what matters 
 
 ## Bring Kami home
 
-Start [Docker](https://www.docker.com/products/docker-desktop/), then paste this into a terminal. On Windows, use [WSL](https://learn.microsoft.com/windows/wsl/install).
+Start [Docker](https://www.docker.com/products/docker-desktop/), then paste this into a terminal. On Windows, use [WSL](https://learn.microsoft.com/windows/wsl/install). Docker needs 15 GB of disk, or 40 GB if Kami should also be able to [change its own program](docs/manual/install.md#room-on-the-disk).
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/kamiagent/kami/main/scripts/install.sh | bash

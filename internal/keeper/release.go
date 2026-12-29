@@ -120,12 +120,14 @@ func (s *Service) Update(account, id string) error {
 		return errors.New("an update changes the part of Kami that all accounts use; only the owner of the installation can make it")
 	}
 	newer := *state.Newer
-	_, err := s.begin(account, id, protocol.BuildBuilding, func(ctx context.Context, w *workshop) error { return s.fetch(ctx, w, newer) })
+	_, err := s.begin(account, id, protocol.BuildBuilding, func(ctx context.Context, w *workshop) error {
+		return withRoom(ctx, s.at.folder, func(ctx context.Context) error { return s.fetch(ctx, w, newer) })
+	})
 	return err
 }
 
 func (s *Service) fetch(ctx context.Context, w *workshop, newer Newer) error {
-	if err := s.roomToBuild(); err != nil {
+	if err := s.at.roomBeside(ctx, w.account, fetching); err != nil {
 		return err
 	}
 	version, revisions := Version{ID: newer.ID, Host: newer.Host, Controller: newer.Controller, Release: true}, []string{}

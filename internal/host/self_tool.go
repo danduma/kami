@@ -13,6 +13,7 @@ import (
 	"kami/harness/agent"
 	"kami/harness/agentpreset"
 	"kami/internal/cliagents/tasks"
+	"kami/internal/keeper/protocol"
 	"kami/internal/selfchange"
 )
 
@@ -137,6 +138,9 @@ func (t selfTool) do(ctx context.Context, args selfToolArgs) (any, error) {
 	case "propose":
 		change, err = t.desk.Propose(ctx, args.ID, args.Title, "", args.Text, args.Apps...)
 		next = "The owner sees the card and decides with its button. Do not repeat the plan. You hear of it when something needs you."
+		if status, problem := t.desk.keeper.Status(ctx); problem == nil {
+			next = strings.TrimSpace(next + " " + shortOfRoom(status))
+		}
 	case "settle":
 		change, err = t.desk.Settle(args.ID, args.Text)
 	}
@@ -172,12 +176,21 @@ func (t selfTool) row(c selfchange.Change, on []string) selfRow {
 	return row
 }
 
+// shortOfRoom is empty if the next change can be built.
+func shortOfRoom(status protocol.Status) string {
+	if status.Room == nil || status.Room.Free >= status.Room.Needed {
+		return ""
+	}
+	return fmt.Sprintf("Docker's disk has %.1f GB free. A change needs about %d GB and room for a copy of the user's data, so it cannot be built now. Tell the user this before they press the button. The skill kami-developer says how to make room.", float64(status.Room.Free)/(1<<30), status.Room.Needed>>30)
+}
+
 func (t selfTool) list(ctx context.Context) any {
 	view := struct {
 		Possible bool      `json:"possible"`
 		Problem  string    `json:"problem,omitempty"`
 		Running  string    `json:"running_version,omitempty"`
 		Going    bool      `json:"goes_back_unless_kept,omitempty"`
+		Room     string    `json:"room,omitempty"`
 		Changes  []selfRow `json:"changes"`
 	}{Changes: []selfRow{}}
 	status, err := t.desk.keeper.Status(ctx)
@@ -186,6 +199,7 @@ func (t selfTool) list(ctx context.Context) any {
 		view.Problem = t.explain(err).Error()
 	} else {
 		view.Possible, view.Running, view.Going, on = true, status.Running, status.Waiting != nil, t.desk.On(status)
+		view.Room = shortOfRoom(status)
 	}
 	for _, change := range slices.Backward(t.desk.List()) {
 		if len(view.Changes) == 40 {

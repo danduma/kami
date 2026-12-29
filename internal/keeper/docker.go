@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -150,6 +151,11 @@ func data(volume string, change bool) object {
 }
 
 func (i *installation) room(ctx context.Context, account string) error {
+	return i.roomBeside(ctx, account, 0)
+}
+
+// roomBeside fails if there is not enough space for a copy of the data and something else.
+func (i *installation) roomBeside(ctx context.Context, account string, beside uint64) error {
 	hosts, err := i.hosts(ctx, account)
 	if err != nil || len(hosts) != 1 {
 		return errors.Join(err, fmt.Errorf("the account has %d Hosts instead of one", len(hosts)))
@@ -162,7 +168,7 @@ func (i *installation) room(ctx context.Context, account string) error {
 	if err != nil {
 		return err
 	}
-	return outcome(i.helper(ctx, "room", data(volume, false), "--kind", roleHost))
+	return outcome(i.helper(ctx, "room", data(volume, false), "--kind", roleHost, "--beside", strconv.FormatUint(beside, 10)))
 }
 
 func outcome(output string, err error) error {

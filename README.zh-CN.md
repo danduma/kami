@@ -16,7 +16,7 @@ Kami 是住在你自己电脑上的助手。它记得对你重要的事，提前
 
 ## 把 Kami 带回家
 
-先启动 [Docker](https://www.docker.com/products/docker-desktop/)，再把下面的命令粘贴到终端。Windows 请使用 [WSL](https://learn.microsoft.com/windows/wsl/install)。
+先启动 [Docker](https://www.docker.com/products/docker-desktop/)，再把下面的命令粘贴到终端。Windows 请使用 [WSL](https://learn.microsoft.com/windows/wsl/install)。Docker 需要 15 GB 磁盘空间；如果还想让 Kami [修改它自己的程序](docs/manual/install.md#room-on-the-disk)，则需要 40 GB。
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/kamiagent/kami/main/scripts/install.sh | bash

@@ -14,7 +14,7 @@ import (
 )
 
 // Help is what the service runs in a container of its own, with the data at /data.
-func Help(ctx context.Context, action, kind, account, name string) error {
+func Help(ctx context.Context, action, kind, account, name string, beside uint64) error {
 	skip := []string(nil)
 	if kind == roleHost {
 		skip = leftOut
@@ -27,8 +27,8 @@ func Help(ctx context.Context, action, kind, account, name string) error {
 			return err
 		}
 		free, err := freeSpace(dataMount)
-		if need := uint64(record.Bytes) + reserve; err == nil && free < need {
-			err = NoRoom{Missing: need - free}
+		if need := uint64(record.Bytes) + reserve + beside; err == nil && free < need {
+			err = NoRoom{need - free, beside}
 		}
 		return err
 	case "copy":

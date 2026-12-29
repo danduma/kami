@@ -106,6 +106,14 @@ fi
 docker pull "${runtime_info#*$'\n'}"
 echo "Prepared $directory"
 printf 'Start with:\n  cd %q\n  docker compose up -d\nThen open http://localhost:8080\n' "$directory"
+# Only a word about it: an installation can also begin small, and Docker's disk can grow later.
+free="$(docker run --rm --pull=never --entrypoint df "$controller_image" -Pk / 2>/dev/null | awk 'NR == 2 { print int($4 / 1048576) }' || true)"
+if [[ -n "$free" ]]; then
+  printf "Docker's disk has %s GB free. Using Kami takes about 10 GB more over time.\n" "$free"
+  if ((free < 35)); then
+    echo 'For a Kami that can also change its own program, have 35 GB free. More: https://github.com/kamiagent/kami/blob/main/docs/manual/install.md#room-on-the-disk'
+  fi
+fi
 if grep -q '^  keeper:' compose.yaml; then
   printf 'If Kami ever does not open, http://127.0.0.1:8081 brings it back. Its code:\n  docker compose exec keeper keeper code\n'
 fi

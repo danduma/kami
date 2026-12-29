@@ -350,6 +350,21 @@ func TestAScheduledTaskProposesAChangeOfKami(t *testing.T) {
 	if len(list) != 1 || list[0].State != selfchange.Waiting || list[0].Approval == "" {
 		t.Fatalf("it does not wait for the owner: %+v", list)
 	}
+	// Kami says that there is too little room before the owner allows what cannot be built.
+	room := func(free uint64) {
+		f.kami.mu.Lock()
+		defer f.kami.mu.Unlock()
+		f.kami.status.Room = &protocol.Room{Free: free, Needed: 10 << 30}
+	}
+	room(3 << 30)
+	short, err := tool.Execute(t.Context(), json.RawMessage(`{"action":"propose","title":"Smaller letters","text":"The letters get smaller.","apps":["web","phone"]}`))
+	if err != nil || !strings.Contains(short, "has 3.0 GB free. A change needs about 10 GB") {
+		t.Fatal(short, err)
+	}
+	room(11 << 30)
+	if enough, err := tool.Execute(t.Context(), json.RawMessage(`{"action":"list"}`)); err != nil || strings.Contains(enough, "GB free") {
+		t.Fatal(enough, err)
+	}
 	settle, _ := json.Marshal(map[string]string{"action": "settle", "id": list[0].ID, "text": "Done."})
 	if _, err := tool.Execute(t.Context(), settle); err == nil {
 		t.Fatal("it ended a wish")

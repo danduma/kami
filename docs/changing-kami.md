@@ -17,9 +17,35 @@ it. This page says how it works and how to get out of trouble.
 | iPhone app | No. It needs [a new build](../mobile/README.md) |
 | Recovery service | No. It comes only from releases |
 
-It needs a Docker installation with the recovery service, and an account of a coding CLI under
+It needs a Docker installation with the recovery service and [enough room](#room-on-the-disk), and an account of a coding CLI under
 **Settings → AI → Agents**. On Alibaba Cloud ECI there is no recovery service, and Kami says that it cannot
 change itself there.
+
+## Room on the disk
+
+A Kami that changes itself needs far more room than one that is only used: 40 GB for Docker instead of 15 GB.
+The [manual](manual/install.md#room-on-the-disk) says how to give Docker more. Measured on 29 December 2026, on ARM64:
+
+| What | Size | When |
+| --- | --- | --- |
+| Host, Controller, recovery service and Redis | 5 GB | Always |
+| Data of an account | 1 to 5 GB and more | Always |
+| Image for the checks | 2.6 GB | From the first change on |
+| Caches of the checks | 1 GB | From the first change on |
+| Build cache with Go, Node and the packages of the web and phone pages | 3.5 GB | From the first change on; `docker builder prune` empties it |
+| Packages that the checks install | 1.5 GB | During the checks |
+| Each changed version | 0.1 to 0.3 GB, and 4 GB if it changes the system below the Host | While it can be gone back to |
+| Copies of the data | Two that stay and one for the trial, each as large as the data | From the first change on |
+| Images of a newer release | Up to 6 GB | At an update |
+
+- `change_kami` tells Kami if there is too little room, and Kami tells the owner before they press **Make this change**.
+- A build begins only with 9 GB and room for a copy of the data, or 4 GB once the image for the checks is there.
+- When less than 1 GB is free, the recovery service stops the build. The data of Kami is on the same disk, and
+  a full one harms everything that runs in this Docker.
+
+A new build of the Android app itself is not among this, because Kami cannot make one. The computer of
+somebody who builds it needs about 20 GB more, outside Docker: the Android SDK with the NDK 8 GB, the
+caches of Gradle up to 10 GB, and 2 GB for the project.
 
 ## The way of a change
 
