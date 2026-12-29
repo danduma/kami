@@ -125,14 +125,45 @@ func gmailLabels(e edit) bool {
 	return (list || fields["addLabelIds"] == nil) && !slices.Contains(added, any("TRASH")) && !slices.Contains(added, any("SPAM"))
 }
 
-// googleEvent accepts these fields of an event when Google tells no guests.
+// googleEvent accepts these fields of an event when Google tells no guests. An event may also
+// be tentative or private. One that is cancelled is deleted, and a public one is shared.
 func googleEvent(names ...string) func(edit) bool {
-	allowed := only(append(names, "sendUpdates", "sendNotifications")...)
+	allowed := only(append(names, "status", "visibility", "eventType", "sendUpdates", "sendNotifications")...)
 	return func(e edit) bool {
 		return allowed(e) && slices.Contains([]string{"", "none"}, e.query.Get("sendUpdates")) &&
-			slices.Contains([]string{"", "false"}, e.query.Get("sendNotifications"))
+			slices.Contains([]string{"", "false"}, e.query.Get("sendNotifications")) &&
+			unlessOther("status", "confirmed", "tentative")(e) && unlessOther("visibility", "default", "private", "confidential")(e) &&
+			unlessOther("eventType", "default")(e) // Others decline invitations by themselves.
 	}
 }
+
+// unlessOther accepts a request without this field, or with one of these values.
+func unlessOther(name string, values ...string) func(edit) bool {
+	allowed := is(name, values...)
+	return func(e edit) bool {
+		fields, ok := e.fields()
+		_, there := fields[name]
+		return ok && (!there || allowed(e))
+	}
+}
+
+// newEvent also accepts a list of guests that is empty, for an event that did not exist before.
+func newEvent(allowed func(edit) bool) func(edit) bool {
+	return func(e edit) bool {
+		fields, ok := e.fields()
+		if guests, there := fields["attendees"]; ok && there {
+			if list, is := guests.([]any); !is || len(list) > 0 {
+				return false
+			}
+			delete(fields, "attendees")
+			e.body, _ = json.Marshal(fields)
+		}
+		return allowed(e)
+	}
+}
+
+// OnlyShapes reports whether a parameter of an address only chooses what the answer contains.
+func OnlyShapes(name string) bool { return slices.Contains(shaping, name) }
 
 // driveContent accepts new content alone: other uploads carry properties too, and
 // a new folder can share the file.
@@ -231,7 +262,7 @@ var googleChanges = []Change{
 	{"POST", "/upload/gmail/v1/users/*/drafts", nil},
 	{"PUT", "/upload/gmail/v1/users/*/drafts/*", nil},
 
-	{"POST", "/calendar/v3/calendars/*/events", googleEvent("summary", "description", "location", "start", "end", "recurrence", "colorId", "reminders", "transparency")},
+	{"POST", "/calendar/v3/calendars/*/events", newEvent(googleEvent("summary", "description", "location", "start", "end", "recurrence", "colorId", "reminders", "transparency"))},
 	// Calendar keeps no earlier version, so an edit may not replace long text, and
 	// a new recurrence would drop the exceptions to the old one.
 	{"PATCH", "/calendar/v3/calendars/*/events/*", googleEvent("summary", "location", "start", "end", "colorId", "reminders", "transparency")},
@@ -268,9 +299,9 @@ var microsoftChanges = []Change{
 	{"POST", "/v1.0/me/messages/*/move", is("destinationId", "archive", "inbox")},
 	{"POST", "/v1.0/me/mailFolders", nil},
 
-	{"POST", "/v1.0/me/events", outlookEvent},
-	{"POST", "/v1.0/me/calendar/events", outlookEvent},
-	{"POST", "/v1.0/me/calendars/*/events", outlookEvent},
+	{"POST", "/v1.0/me/events", newEvent(outlookEvent)},
+	{"POST", "/v1.0/me/calendar/events", newEvent(outlookEvent)},
+	{"POST", "/v1.0/me/calendars/*/events", newEvent(outlookEvent)},
 	// Outlook tells the guests of any other change by itself, and the request does
 	// not show whether there are guests.
 	{"PATCH", "/v1.0/me/events/*", only("categories", "isReminderOn", "reminderMinutesBeforeStart")},
