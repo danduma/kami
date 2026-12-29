@@ -23,6 +23,7 @@ import { toReview } from '../../frontend/src/agents/review'
 import { browserAnchor, useBrowserCards } from '../../frontend/src/browser/useBrowserCards'
 import type { BrowserEvents } from '../../frontend/src/browser/store'
 import { ChiefBit, useChief } from './Bit'
+import { fitOf } from '../../frontend/src/bots/fit'
 import { greetedBy } from '../../frontend/src/chat/welcome'
 import type { BotState } from '../../frontend/src/bots/bits'
 import { stateNames } from '../../frontend/src/bots/looks'
@@ -371,10 +372,14 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
   </>
 }
 
-/** The name of the chat stands still in the top bar, and Kami floats over it in a circle. In a topic's chats the name is that of the topic and opens what belongs to it. */
+/** Kami fills this radius of its circle, which has 32, and floats this far up and down in what is left. */
+const FILL = 29, FLOAT = 2
+/** The name of the chat and the circle above it stand still in the top bar, and Kami floats in the circle. In a topic's chats the name is that of the topic and opens what belongs to it. */
 function FloatingLogo({ active, state, main, named, topic, onTopic }: { active: boolean; state: BotState; main: boolean; named: boolean; topic?: string; onTopic: () => void }) {
   const { t } = useLocale(), { width } = useWindowDimensions()
-  const { called } = useChief(), { onKami } = useContext(BellContext)!
+  const { called, look } = useChief(), { onKami } = useContext(BellContext)!
+  // The middle of a shape with its antenna is not the middle of the drawing, which is 96 wide and centred on 0, -7.
+  const fit = fitOf(look), scale = FILL / fit.radius
   // With several accounts the chat says whose it is.
   const { current, others } = useContext(AccountsContext), account = others.length ? current : undefined
   const reduced = useReducedMotion()
@@ -394,8 +399,8 @@ function FloatingLogo({ active, state, main, named, topic, onTopic }: { active: 
     if (!active || reduced) { offset.setValue(0); return }
     const settings = { duration: 1450, easing: Easing.inOut(Easing.sin), useNativeDriver: true }
     const animation = Animated.loop(Animated.sequence([
-      Animated.timing(offset, { ...settings, toValue: -4 }),
-      Animated.timing(offset, { ...settings, toValue: 0 }),
+      Animated.timing(offset, { ...settings, toValue: -FLOAT }),
+      Animated.timing(offset, { ...settings, toValue: FLOAT }),
     ]))
     animation.start()
     return () => animation.stop()
@@ -410,7 +415,7 @@ function FloatingLogo({ active, state, main, named, topic, onTopic }: { active: 
   const place = [floating, styles.brandTitle, { maxWidth: width - 48 }]
   return <View pointerEvents="box-none" accessibilityLiveRegion="polite" testID={'floating-bit-' + state} style={styles.brandBadge}>
     <Pressable testID="kami-button" accessibilityRole="button" accessibilityLabel={[t('{name}: what it did and may do', { name: called }), doing, account].filter(Boolean).join(' · ')} onPress={() => { Keyboard.dismiss(); onKami() }} style={({ pressed }) => pressed && s.pressed}>
-      <Animated.View pointerEvents="none" style={[floating, styles.brandAvatar, { transform: [{ translateY: offset }] }]}><ChiefBit state={state} shifts={main} still={!active} size={50} /></Animated.View></Pressable>
+      <View pointerEvents="none" style={[floating, styles.brandAvatar]}><Animated.View style={{ left: -fit.x * scale, top: -(fit.y + 7) * scale, transform: [{ translateY: offset }] }}><ChiefBit state={state} shifts={main} still={!active} size={96 * scale} /></Animated.View></View></Pressable>
     {topic ? <Pressable testID="topic-button" accessibilityRole="button" accessibilityLabel={[t('Topic: {name}', { name: topic }), doing].filter(Boolean).join(', ')} hitSlop={8} onPress={onTopic}
       style={({ pressed }) => [...place, pressed && s.pressed]}>{plate}</Pressable> : named && <View style={place}>{plate}</View>}
   </View>

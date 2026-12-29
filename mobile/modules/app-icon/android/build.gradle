@@ -9,7 +9,7 @@ version = '1.0.0'
 def bots = file('../../../../frontend/src/bots')
 def drawn = layout.buildDirectory.dir('looks').get().asFile
 def drawLooks = tasks.register('drawLooks', Exec) {
-  inputs.files(file('looks.mjs'), new File(bots, 'bits.ts'), new File(bots, 'looks.ts'))
+  inputs.files(file('looks.mjs'), new File(bots, 'bits.ts'), new File(bots, 'fit.ts'), new File(bots, 'looks.ts'))
   outputs.dir(drawn)
   doFirst { drawn.mkdirs() }
   commandLine 'node', '--experimental-strip-types', file('looks.mjs'), new File(drawn, 'res'), new File(drawn, 'AndroidManifest.xml')
