@@ -157,3 +157,10 @@ func encodedAlphaPlane(data []byte, mediaType string) bool {
 	}
 	return false
 }
+
+// NormalizeImage turns a picture into bytes that every client can show, upright and of a
+// bounded size. A small one in a good format stays as it is.
+func NormalizeImage(source []byte) (data []byte, mime string, err error) {
+	prepared, err := normalizeImage(source, "")
+	return prepared.Data, prepared.MIME, err
+}

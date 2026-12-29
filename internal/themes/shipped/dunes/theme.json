@@ -1,0 +1,8 @@
+{
+  "name": "Dunes",
+  "color": "#c98a55",
+  "picture": "light.webp",
+  "darkPicture": "dark.webp",
+  "fit": "cover",
+  "place": 15
+}

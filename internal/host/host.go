@@ -65,6 +65,7 @@ import (
 	"kami/internal/selfchange"
 	"kami/internal/sessionmeta"
 	"kami/internal/speech"
+	"kami/internal/themes"
 	"kami/internal/topics"
 	mcpconfig "kami/mcp"
 	"kami/plugin"
@@ -201,6 +202,9 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	if err := seedReflection(dshHome); err != nil {
 		return fmt.Errorf("initialize self-reflection: %w", err)
 	}
+	if err := seedThemeSkill(dshHome); err != nil {
+		return fmt.Errorf("initialize chat-themes: %w", err)
+	}
 	if err := seedAgentGuide(dshHome); err != nil {
 		return fmt.Errorf("initialize choosing-agents: %w", err)
 	}
@@ -250,6 +254,8 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	pluginStreams := plugin.NewStreamHub()
 	native := &hostruntime.NativeHost{PluginStreams: pluginStreams, UserID: c.Host.AccountID, Mode: "host", StartedAt: time.Now().UTC(), ReserveScheduleModel: models.reserve}
 	announceApps(appStore, native)
+	looks := themes.New(filepath.Join(root, "workspaces", "themes"), filepath.Join(dshHome, "storages", "chat-themes.json"))
+	looks.Changed = func() { native.PublishHostEvent("themes.changed", struct{}{}) }
 	desk, err := openApprovals(filepath.Join(dshHome, "approvals.sqlite"), native, pages)
 	if err != nil {
 		return fmt.Errorf("open approvals: %w", err)
@@ -844,10 +850,12 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				chatTasks.approval = func(ctx context.Context) tasks.Approval { return taskApproval.ofTurn(runtime.OpenTurnEvents()) }
 				taskApproval.follow(runtime)
 				// A CLI that runs this chat gets the same chat tools as the native runtime.
+				look := themeTool{store: looks, topics: topicService, chat: sid, workspace: workspace, attached: images.LoadReferenceImage}
 				conversations.chatTools.Store(sid, func(ctx context.Context, selection agentpreset.Selection) []agent.Tool {
 					available := append(pages.Tools(), chatTasks.tools(selection)...)
 					available = append(available, selfTools(self, sid, func() tasks.Approval { return taskApproval.ofTurn(runtime.OpenTurnEvents()) }, selection)...)
 					available = append(available, learned.tools(sid, selection)...)
+					available = append(available, themeTools(look, selection)...)
 					return append(available, topicTools(topicService, true, selection, native.PublishHostEvent)...)
 				})
 				carry := runtime.JobApproval
@@ -881,6 +889,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				if !unattended {
 					available = append(available, selfTools(self, sid, func() tasks.Approval { return taskApproval.ofTurn(runtime.OpenTurnEvents()) }, binding.Definition().Tools)...)
 					available = append(available, learned.tools(sid, binding.Definition().Tools)...)
+					available = append(available, themeTools(themeTool{store: looks, topics: topicService, chat: sid, workspace: workspace, attached: images.LoadReferenceImage}, binding.Definition().Tools)...)
 				}
 				available = append(available, topicTools(topicService, !unattended, binding.Definition().Tools, native.PublishHostEvent)...)
 				return available, nil
@@ -1417,6 +1426,10 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 			}
 			if r.URL.Path == documents.Path || strings.HasPrefix(r.URL.Path, documents.Path+"/") {
 				documentsHTTP.ServeHTTP(w, r)
+				return
+			}
+			if r.URL.Path == themes.Path || strings.HasPrefix(r.URL.Path, themes.Path+"/") {
+				looks.ServeHTTP(w, r)
 				return
 			}
 			if r.URL.Path == memoryPath || strings.HasPrefix(r.URL.Path, memoryPath+"/") {

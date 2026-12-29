@@ -1,0 +1,8 @@
+{
+  "name": "Sea",
+  "color": "#3f8fb5",
+  "picture": "light.webp",
+  "darkPicture": "dark.webp",
+  "fit": "cover",
+  "place": 16
+}

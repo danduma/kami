@@ -1,0 +1,8 @@
+{
+  "name": "Hills",
+  "color": "#5f9a72",
+  "picture": "light.webp",
+  "darkPicture": "dark.webp",
+  "fit": "cover",
+  "place": 13
+}
