@@ -1,5 +1,5 @@
 import { memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
-import { ArrowUp, AtSign, FileText, LoaderCircle, Mic, Plus, Square, X } from 'lucide-react'
+import { AppWindow, ArrowUp, AtSign, FileText, LoaderCircle, Mic, Plus, Square, X } from 'lucide-react'
 import { useChief } from '../bots/chief'
 import { useLocale } from '../locale'
 import { addMessageFiles, clipboardMessageFiles, isMessageImage } from './attachments'
@@ -7,6 +7,7 @@ import { Drafts, joinText, MessageIds, storedDrafts } from './drafts'
 import { platform } from '../platform'
 import { DraftTags } from '../topics/MentionText'
 import { placeText } from '../apps/placeText'
+import { deskText } from '../layout/deskText'
 import type { MessageQuote } from './marks'
 import { withAbout, type About } from './about'
 import { AboutChip } from './AboutChip'
@@ -23,12 +24,13 @@ export const messageIds = new MessageIds()
 export type ComposerHandle = { restore: (text: string) => void; suggest: (text: string, others: string[]) => void; quote: (message: MessageQuote) => void; about: (about?: About) => void; stopDictation: () => void }
 
 /** The message box owns its text, so typing and streaming do not render each other. */
-export const Composer = memo(function Composer({ handle, input: box, draftKey, blocked, submitting, generating, stopping, deliver, stop, onProblem, onResize, tools }: {
+export const Composer = memo(function Composer({ handle, input: box, draftKey, blocked, submitting, generating, stopping, deliver, stop, onProblem, onResize, tools, near }: {
   handle: Ref<ComposerHandle>; input: RefObject<HTMLTextAreaElement | null>; draftKey: string
   blocked: boolean; submitting: boolean; generating: boolean; stopping: boolean
   deliver: (text: string, files: File[], tapped: number, replyTo?: MessageQuote) => Promise<boolean>; stop: () => void
   onProblem: (message: string) => void; onResize: () => void
   /** Stand in a row of their own below the text, on a wide screen. */ tools?: ReactNode
+  /** The window that the owner was in. It goes along only if they add it with the plus. */ near?: Extract<About, { kind: 'window' }>
 }) {
   const { t, language } = useLocale()
   const { called } = useChief()
@@ -37,7 +39,8 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
   const [replyTo, setReplyTo] = useState(() => drafts.get(draftKey)?.replyTo)
   const [about, setAbout] = useState(() => drafts.get(draftKey)?.about)
   const [fileIssues, setFileIssues] = useState<ReturnType<typeof addMessageFiles>['issues']>([])
-  const filePicker = useRef<HTMLInputElement>(null)
+  const filePicker = useRef<HTMLInputElement>(null), [adding, setAdding] = useState(false)
+  useEffect(() => setAdding(false), [near])
   useEffect(() => { drafts.keep(draftKey, input || files.length || replyTo || about ? { text: input, files, ...(replyTo && { replyTo }), ...(about && { about }) } : undefined) }, [draftKey, input, files, replyTo, about])
   // Also reaches a chat that was closed and opened again while its message was on the way.
   useEffect(() => drafts.subscribe((chat, sent, returned) => {
@@ -159,7 +162,7 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
       </div> : <div className="composer-actions">
         <div className="composer-tools">
           <button type="button" className="attachment-button" aria-label={t('Add attachments')} title={t('Add attachments')}
-            disabled={submitting} onClick={() => filePicker.current?.click()}><Plus size={tools ? 18 : 21} /></button>
+            disabled={submitting} aria-expanded={near && adding} onClick={() => { if (near && !about) setAdding(!adding); else filePicker.current?.click() }}><Plus size={tools ? 18 : 21} /></button>
           {tools && <button type="button" className="attachment-button" aria-label={placeText(language, 'tag')} title={placeText(language, 'tag')} disabled={submitting} onClick={mentions.begin}><AtSign size={16} /></button>}
           {tools}
         </div>
@@ -176,6 +179,10 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
             {submitting ? <LoaderCircle className="spinner" size={20} /> : <ArrowUp size={21} />}
           </button>}
         </div>
+      </div>}
+      {near && adding && <div className="composer-adds">
+        <button type="button" onClick={() => { setAdding(false); filePicker.current?.click() }}><FileText size={16} aria-hidden="true" />{t('Add attachments')}</button>
+        <button type="button" onClick={() => { setAdding(false); setAbout(near); box.current?.focus() }}><AppWindow size={16} aria-hidden="true" />{deskText(language, 'sayWhere', { app: near.app })}{near.title && <small>{near.title}</small>}</button>
       </div>}
     </form>
   )

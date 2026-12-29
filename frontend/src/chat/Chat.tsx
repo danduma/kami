@@ -94,7 +94,7 @@ export type Reveal = { chat: string; id: string; seq?: number }
 const watchDrafts = (changed: () => void) => drafts.subscribe(changed)
 
 /** `opening` is another one each time it begins anew. `reads`: what is seen there counts as read. */
-export type Quick = { opening: number; about?: About; reads: boolean; onTalk: (talking: boolean) => void }
+export type Quick = { opening: number; near?: Extract<About, { kind: 'window' }>; reads: boolean; onTalk: (talking: boolean) => void }
 
 type ChatProps = {
   /** Set while the chat of an app stands over the running app. */
@@ -282,8 +282,10 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   const said = useRef<{ opening: number; before: Set<string> }>(undefined)
   if (quick && !loading && !historyError && said.current?.opening !== quick.opening && (replies.length > 0 || !transcript.messages.length)) said.current = { opening: quick.opening, before: new Set(replies.map(message => message.id)) }
   const shown = !quick ? replies : said.current?.opening === quick.opening ? replies.filter(message => !said.current!.before.has(message.id)) : [], talks = shown.length > 0 || pendingMessages.length > 0
+  /** The quick window is only a message box until something is said in it. What waits elsewhere stays in Kami. */
+  const still = !!quick && !talks
   useEffect(() => { quick?.onTalk(talks) }, [talks, quick?.opening])
-  useEffect(() => { if (quick) { composerText.current?.about(quick.about); composer.current?.focus() } }, [quick?.opening, quick?.about, loading])
+  useEffect(() => { if (quick) { composerText.current?.about(undefined); composer.current?.focus() } }, [quick?.opening, loading])
   const showWelcome = !quick && browserCards.cards.length === 0 && !agentCards.last.length && !loading && !historyError && transcript.messages.length === 0 && pendingMessages.length === 0 &&
     !draft && !waiting && activeTurn === null && transcript.questions.length === 0
   useEffect(() => {
@@ -614,13 +616,13 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
           </div>
           <div className="chat-input" ref={dock}>
             {app && <AppChatBar app={app} onOpen={onClosePanel ? undefined : openApp} />}
-            {reconnecting && <p className="chat-status reconnecting" role="status">{t('Reconnecting…')}</p>}
+            {reconnecting && !still && <p className="chat-status reconnecting" role="status">{t('Reconnecting…')}</p>}
             {failure && <p className="feedback" role="alert">{t(failure)}</p>}
             {!atBottom && !quick && <button type="button" className="text-button" onClick={() => {
               const panel = scroll.current
               if (panel) panel.scrollTop = panel.scrollHeight
             }}>{t('Back to latest')}</button>}
-            {queue.length > 0 && <ul className="message-queue" aria-label={t('Queued messages')}>
+            {!still && queue.length > 0 && <ul className="message-queue" aria-label={t('Queued messages')}>
               {queue.map(item => <li key={item.id}>
                 <span className="queue-summary">{readAbout(messageText(item)).text || t('Attachment')}</span>
                 {item.placement === 'steering' ? <small>{t('Waiting to steer')}</small> : <>
@@ -631,17 +633,17 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
                 </>}
               </li>)}
             </ul>}
-            {id && <MotionContext.Provider value={motion}><Arrivals items={transcript.questions.length ? [{ key: 'questions', node: <div className="question-dock">
+            {id && !still && <MotionContext.Provider value={motion}><Arrivals items={transcript.questions.length ? [{ key: 'questions', node: <div className="question-dock">
               {transcript.questions.map(item => item.approval
                 ? <ApprovalPanel key={item.callId} item={item} userId={userId} sessionId={id} />
                 : <QuestionPanel key={item.callId} item={item} userId={userId} sessionId={id} />)}
             </div> }] : []} /></MotionContext.Provider>}
-            {id && <RouteQuestions chat={id} />}
-            {id && <AskedLine chat={id} onOpen={onShow} />}
+            {id && !still && <RouteQuestions chat={id} />}
+            {id && !quick && <AskedLine chat={id} onOpen={onShow} />}
             {/* The start of the day shows the same requests. */}
             {id && waitingList && onReview && !(dayAfter && atBottom && dayAfter === replies.at(-1)?.id) && <ReviewLine list={waitingList} chat={id} panel={scroll} onOpen={onReview} />}
             <Composer handle={composerText} input={composer} draftKey={draftKey} submitting={submitting} blocked={modelSaving || permissionSaving || loading || Boolean(historyError)}
-              generating={activeTurn !== null} stopping={stopping} deliver={sendDraft} stop={stopReply} onProblem={setFailure} onResize={followEnd} tools={quick ? <></> : wide && id ? pickers : undefined} />
+              generating={activeTurn !== null} stopping={stopping} deliver={sendDraft} stop={stopReply} onProblem={setFailure} onResize={followEnd} tools={!quick && wide && id ? pickers : undefined} near={quick?.near} />
           </div>
         </div>
       )}

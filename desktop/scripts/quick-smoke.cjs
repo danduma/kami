@@ -32,6 +32,7 @@ async function run() {
     await until(() => box.evaluate(field => field === document.activeElement), 'one can write at once')
     assert.equal(await small.getByText('desktop-plan.txt').count(), 0, 'what was said before is not shown')
     await small.waitForTimeout(300); const low = await state(); await shot('empty')
+    assert.ok(low.height <= 56, 'only a bar: ' + low.height); assert.equal(await small.locator('.quick-foot, .chat-input > :not(.composer)').count(), 0, 'nothing else is on it')
     await box.fill('What is on tomorrow?'); await shot('written'); await box.press('Enter')
     await small.getByText('Streaming reply received.', { exact: true }).last().waitFor(); await small.waitForTimeout(400); await shot('answered')
     const high = await state(); assert.ok(high.height > low.height && high.height <= 640, JSON.stringify([low, high]))
@@ -51,7 +52,7 @@ async function run() {
       await app.evaluate(({ app }) => app.hide()); await small.waitForTimeout(700)
       const before = front(); await call(); await until(async () => (await state()).visible, 'it opens over another app'); await small.waitForTimeout(500)
       console.log('In front: ' + before.trim() + ' and then ' + front().trim())
-      if (!/"(Electron|Kami)"/i.test(before)) { await small.locator('.about-chip').waitFor(); assert.equal(front(), before, 'the other app stays in front') }
+      if (!/"(Electron|Kami)"/i.test(before)) { await small.getByRole('button', { name: 'Add attachments' }).click(); await small.getByText('Say that I am in').click(); await small.locator('.about-chip').waitFor(); assert.equal(front(), before, 'the other app stays in front') }
       assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(win => !win.webContents.getURL().endsWith('/quick')).isVisible()), false, 'Kami itself stays away')
       if (process.env.QUICK_LOOK) await shot('over')
       await small.keyboard.press('Escape'); await app.evaluate(({ app }) => app.emit('activate'))

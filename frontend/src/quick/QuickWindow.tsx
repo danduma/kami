@@ -1,3 +1,4 @@
+import { ArrowUpRight } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { HarnessAvatar } from '../HarnessAvatar'
 import { AgentsManager } from '../agents/AgentsManager'
@@ -15,8 +16,7 @@ import { boardClient } from '../board/client'
 import { useChiefAccount } from '../bots/chief'
 import { onPageShown } from '../bots/ChiefContext'
 import { BrowserEvents } from '../browser/store'
-import type { About } from '../chat/about'
-import { Chat } from '../chat/Chat'
+import { Chat, type Quick } from '../chat/Chat'
 import { HostConnection } from '../chat/hostConnection'
 import { TranscriptCache } from '../chat/transcriptCache'
 import { drafts } from '../chat/Composer'
@@ -105,9 +105,9 @@ function QuickChat({ userId, appAccess, shell, call, shown, onTalk }: { userId: 
     if (!shown) { seen.current.hidden = Date.now(); return }
     if (startsAnew(seen.current, Date.now())) begin('')
   }, [shown, call?.call, begin])
-  const about = useMemo((): About | undefined => call?.app ? { kind: 'window', app: call.app, ...(call.title && { title: call.title }) } : undefined, [call?.call, call?.app, call?.title])
+  const near = useMemo((): Quick['near'] => call?.app ? { kind: 'window', app: call.app, ...(call.title && { title: call.title }) } : undefined, [call?.call, call?.app, call?.title])
 
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState(false), [talks, setTalks] = useState(false)
   const create = useStable(async () => {
     if (creating || !main) return
     setCreating(true); setProblem('')
@@ -133,19 +133,15 @@ function QuickChat({ userId, appAccess, shell, call, shown, onTalk }: { userId: 
     document.addEventListener('keydown', keys)
     return () => document.removeEventListener('keydown', keys)
   }, [open, create])
-  const mac = window.desktop?.platform === 'darwin', key = (letter: string) => mac ? '⌘' + letter : 'Ctrl+' + letter, none = () => {}
+  const none = () => {}
   return <AppCacheContext.Provider value={apps}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><SelfContext.Provider value={self}>
-    <div className="quick-chat"><HarnessAvatar className="quick-face" size={40} />
-      {main ? <Chat key={id} quick={{ ...begun, about, onTalk: talked => { seen.current.talked = talked; onTalk(talked) } }} userId={userId} cache={cache} id={id} isMain={id === main} hidden={!shown} drawerOpen={false} filesOverlay={false} settingsVersion={0} browserEvents={browser} outgoingTaken={none}
+    <div className="quick-chat">
+      {main ? <Chat key={id} quick={{ ...begun, near, onTalk: talked => { seen.current.talked = talked; setTalks(talked); onTalk(talked) } }} userId={userId} cache={cache} id={id} isMain={id === main} hidden={!shown} drawerOpen={false} filesOverlay={false} settingsVersion={0} browserEvents={browser} outgoingTaken={none}
         onShow={(chat, _id) => open('/chat/' + chat)} onKami={() => open()} onOpenApp={app => open('/apps/' + app)} onGoals={() => open('/goals')} onTasks={() => open('/tasks')} onNote={() => open('/memory')} onSettings={() => open('/settings/models')} onConnections={() => open('/settings/connections')} onMail={() => open('/settings/connections')} onApp={none}
         onAccepted={none} onUnavailable={() => begin('')} onTitleRefresh={topics.refresh} />
         : <div className="quick-waits">{problem ? <p role="alert">{t(problem)} <button type="button" className="text-button" onClick={() => setAttempt(value => value + 1)}>{t('Retry')}</button></p> : <p role="status">{t('Loading…')}</p>}</div>}
     </div>
     {main && problem && <p className="feedback quick-problem" role="alert">{t(problem)}</p>}
-    <footer className="quick-foot">
-      <button type="button" onClick={() => open()}>{deskText(language, 'openInKami')}<kbd>{key('O')}</kbd></button>
-      <button type="button" disabled={creating || !main} onClick={() => void create()}>{deskText(language, 'newSide')}<kbd>{key('N')}</kbd></button>
-      <button type="button" onClick={() => void shell.hide()}>{t('Close')}<kbd>esc</kbd></button>
-    </footer>
+    {talks && <footer className="quick-foot"><button type="button" onClick={() => open()}>{deskText(language, 'openInKami')}<ArrowUpRight size={14} aria-hidden="true" /></button></footer>}
   </SelfContext.Provider></AgentsContext.Provider></PlacesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider>
 }

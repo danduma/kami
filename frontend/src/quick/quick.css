@@ -1,19 +1,27 @@
-:root:has(.quick), :root:has(.quick) :is(body, #root) { height: 100%; background: var(--canvas); overflow: hidden; }
-.quick { max-height: 100dvh; overflow: hidden; background: var(--canvas); -webkit-app-region: drag; user-select: none; }
-.quick :is(button, a, input, textarea, .transcript, .composer, .question-dock, dialog) { -webkit-app-region: no-drag; user-select: auto; } .quick button { user-select: none; }
-.quick-inside { display: flex; flex-direction: column; max-height: 640px; }
-.quick-chat { display: flex; align-items: flex-start; gap: 12px; min-height: 0; padding: 14px 16px 0; } .quick-face { flex: none; width: 40px; height: 40px; margin-top: 8px; }
-.quick .workspace { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; max-height: 580px; background: none; } .quick .workspace-header, .quick .welcome-copy, .quick .message-footer .message-actions { display: none; }
+:root:has(.quick), :root:has(.quick) :is(body, #root) { height: 100%; background: var(--floating); overflow: hidden; }
+/* One bar, a step lighter than what lies below it also when that is dark. On the Mac the window has its shape. */
+:root:has(.quick) { --quick-edge: #d8d8e1; }
+:root[data-theme='dark']:has(.quick) { --floating: #35373d; --quick-edge: #6b6f78; --quiet: #a3a7af; --surface-2: #41434a; --surface-hover: #4a4d55; --line: #4a4d55; }
+:root[data-platform='darwin']:has(.quick), :root[data-platform='darwin']:has(.quick) :is(body, #root) { background: transparent; }
+.quick { max-height: 100dvh; overflow: hidden; background: var(--floating); -webkit-app-region: drag; user-select: none; }
+:root[data-platform='darwin'] .quick { position: relative; border-radius: 25px; } :root[data-platform='darwin'] .quick::after { content: ''; position: absolute; inset: 0; border: 1px solid var(--quick-edge); border-radius: inherit; pointer-events: none; }
+.quick :is(button, a, input, textarea, .transcript, .question-dock, dialog) { -webkit-app-region: no-drag; user-select: auto; } .quick button { user-select: none; }
+.quick-inside { display: flex; flex-direction: column; max-height: 638px; }
+.quick-chat { display: flex; min-height: 0; } .quick-face { flex: none; width: 32px; height: 32px; }
+.quick .workspace { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; max-height: 590px; background: none; } .quick .workspace-header, .quick .welcome-copy, .quick .message-footer .message-actions { display: none; }
 .quick .conversation { flex: 0 1 auto; min-height: 0; overflow: visible; }
-.quick .chat-input { order: 0; width: 100%; margin: 0; padding: 0; } .quick .chat-input::before { display: none; }
-.quick .transcript-scroll { order: 1; position: relative; inset: auto; flex: 0 1 auto; min-height: 0; margin-top: 10px; border-top: 1px solid var(--line); } .quick .is-quiet .transcript-scroll { display: none; }
-.quick .transcript { width: 100%; padding: 16px 4px 8px; font-size: 15px; } .quick .generation-row { position: static; min-height: 34px; }
+.quick .chat-input { order: 0; width: 100%; max-width: none; margin: 0; padding: 0; } .quick .chat-input::before { display: none; } .quick .chat-input > :not(.composer) { margin: 8px 14px 0; }
+.quick .transcript-scroll { order: 1; position: relative; inset: auto; flex: 0 1 auto; min-height: 0; border-top: 1px solid var(--line); } .quick .is-quiet .transcript-scroll { display: none; }
+.quick .transcript { width: 100%; padding: 14px 18px 6px; font-size: 14px; } .quick .generation-row { position: static; min-height: 34px; }
 .quick .message-end > .grow-in:has(> .message-footer) { padding-bottom: 6px; } .quick .user-message { font-size: 14px; }
-/* There is no room above the box, so names to choose from stand below it. */
+/* The window is the message box. */
+.quick .composer { gap: 2px; padding: 7px 8px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.quick .composer textarea { font-size: 15px; padding: 6px; min-height: 34px; } .quick .composer button { min-width: 34px; min-height: 34px; } .quick .composer :is(.attachment-button, .voice-button, .send-button) { width: 34px; height: 34px; }
+.quick .composer > .about-chip { flex: 0 0 calc(100% - 8px); max-width: none; margin: 2px 4px 4px; border-radius: 13px; background: var(--surface-2); } .quick .composer .about-chip > span { display: flex; gap: 8px; } .quick .composer .about-chip strong + span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .quick .composer .quote-remove { min-width: 24px; min-height: 24px; }
+/* There is no room above the box, so what to choose from stands below it. */
 .quick .mention-list { position: static; order: 4; flex: 0 0 100%; background: none; max-width: none; max-height: 220px; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; animation: none; }
-.quick .composer { box-shadow: none; } .quick .composer .composer-tools { order: 0; }
-.quick .composer .about-chip { order: 1; flex: 0 1 auto; align-self: center; max-width: 45%; margin: 0 4px; } .quick .composer .about-chip > span { display: flex; align-items: baseline; gap: 6px; min-width: 0; } .quick .composer .about-chip > span > span { flex: 1; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.quick-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 16px 0; padding: 7px 0 9px; border-top: 1px solid var(--line); }
-.quick-foot button { display: inline-flex; align-items: center; gap: 7px; padding: 3px 6px; border-radius: 6px; color: var(--muted); font-size: 12.5px; } .quick-foot button:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
-.quick-foot kbd { font: inherit; font-size: 11.5px; color: var(--quiet); }
-.quick-note, .quick-waits { display: flex; align-items: center; gap: 14px; } .quick-note { padding: 20px 18px; } .quick-note p { flex: 1; margin: 0; } .quick-waits { flex: 1; min-height: 56px; color: var(--muted); } .quick-problem { margin: 8px 16px 0; }
+.composer-adds { order: 4; display: grid; padding-top: 5px; } .composer-adds button { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 9px; border-radius: 10px; font-size: 13.5px; text-align: left; white-space: nowrap; }
+.composer-adds svg { flex: none; color: var(--muted); } .composer-adds small { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12.5px; } .composer-adds button:hover { background: var(--surface-2); }
+.quick-foot { flex: none; display: flex; justify-content: flex-end; padding: 2px 10px 8px; }
+.quick-foot button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 8px; color: var(--muted); font-size: 12.5px; } .quick-foot button:hover { background: var(--surface-2); color: var(--ink); }
+.quick-note, .quick-waits { display: flex; align-items: center; gap: 12px; padding: 10px 16px; } .quick-note p { flex: 1; margin: 0; } .quick-waits { flex: 1; min-height: 48px; color: var(--muted); } .quick-waits p { margin: 0; } .quick-problem { margin: 0 16px 10px; }

@@ -1,5 +1,5 @@
 // The small window that opens over any app with a hotkey, to say something to Kami without going there.
-const width = 680, first = 118, most = 640, gap = 12
+const width = 560, first = 48, most = 640, gap = 12
 const standard = platform => platform === 'darwin' ? 'Alt+Shift+Space' : 'Control+Shift+Space'
 
 const modifier = /^(Command|Control|Alt|Shift|Super)$/
@@ -12,7 +12,7 @@ function usable(shortcut) {
 }
 /** Near the top of the screen that the owner works on, and never larger than it. */
 function place({ x, y, width: wide, height: high }, height) {
-  const w = Math.min(width, wide - 2 * gap), h = Math.min(Math.max(80, Math.round(height)), most, high - 2 * gap)
+  const w = Math.min(width, wide - 2 * gap), h = Math.min(Math.max(48, Math.round(height)), most, high - 2 * gap)
   return { x: Math.round(x + (wide - w) / 2), y: Math.round(y + Math.min(high * .16, high - h - gap)), width: w, height: h }
 }
 
@@ -77,6 +77,7 @@ function createQuick({ platform = process.platform, config, persist, create, scr
       if (Math.abs(value.height - height) < 1) return
       height = value.height
       if (area) win.setBounds(place(area, height))
+      win.invalidateShadow?.() // The shadow of a clear window follows its shape only when told.
     },
     stop() { if (registered) globalShortcut.unregister(registered); registered = '' },
   }

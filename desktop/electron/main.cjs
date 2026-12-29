@@ -164,7 +164,8 @@ function contain({ webContents }) {
 function createQuickWindow(bounds) {
   const mac = process.platform === 'darwin', small = new BrowserWindow({
     ...bounds, show: false, frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, title: 'Kami',
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1c1b20' : '#ffffff',
+    // On the Mac the page draws the round bar, and the window around it is clear.
+    ...(mac ? { transparent: true, backgroundColor: '#00000000' } : { backgroundColor: nativeTheme.shouldUseDarkColors ? '#35373d' : '#ffffff' }),
     // A panel takes the keyboard without bringing the other windows of Kami to the front.
     ...(mac ? { type: 'panel' } : {}), webPreferences,
   })

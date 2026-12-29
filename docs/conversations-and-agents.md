@@ -390,8 +390,10 @@ groups: Assistant, Memory, Accounts, AI and General.
 - **One line of work** above an answer says what Kami looked at. The steps are behind it.
 - **The quick window** of the desktop app is its own small page (`/quick`) in a panel over
   other apps. It shows only what is said since it was opened, and marks nothing older as
-  read. `desktop/electron/front-window.cjs` tells it the name of the app in front, on macOS
-  only, and the title of its window only if Kami may already use this computer.
+  read. Until something is said there it is only the message box: requests, questions and
+  the state of the connection stay in Kami. `desktop/electron/front-window.cjs` tells it the
+  name of the app in front, on macOS only, and the title of its window only if Kami may
+  already use this computer. Both go along only if the owner adds them with the plus.
 
 ## One example
 
