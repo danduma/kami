@@ -25,6 +25,7 @@ import (
 	"kami/internal/cliagents/tasks"
 	"kami/internal/engineadapters/cliagent"
 	"kami/internal/hostruntime"
+	"kami/internal/httpapi"
 	"kami/internal/keeper/protocol"
 	"kami/internal/selfchange"
 	"kami/internal/topics"
@@ -265,7 +266,9 @@ type changeView struct {
 	selfchange.Change
 	On    bool     `json:"on,omitempty"` // the running version has it
 	Parts []string `json:"parts,omitempty"`
-	Team  bool     `json:"team,omitempty"` // it reaches everybody who writes with this Kami
+	// NewBuild are the apps that have to be installed anew before all of it is there.
+	NewBuild []string `json:"newBuild,omitempty"`
+	Team     bool     `json:"team,omitempty"` // it reaches everybody who writes with this Kami
 }
 
 func (d *selfDesk) viewOf(change selfchange.Change, on []string) changeView {
@@ -273,7 +276,7 @@ func (d *selfDesk) viewOf(change selfchange.Change, on []string) changeView {
 	for index := range change.Failures {
 		change.Failures[index].Text = cutText(change.Failures[index].Text, 2000)
 	}
-	return changeView{Change: change, On: slices.Contains(on, change.ID), Parts: selfchange.Sensitive(change.Files), Team: d.team != nil && d.team()}
+	return changeView{Change: change, On: slices.Contains(on, change.ID), Parts: selfchange.Sensitive(change.Files), NewBuild: selfchange.NeedsBuild(change.Files), Team: d.team != nil && d.team()}
 }
 
 type selfView struct {
@@ -349,7 +352,7 @@ func (d *selfDesk) handler() http.Handler {
 	}
 	done := map[string]bool{"ok": true}
 	post("/ask", func(ctx context.Context, r *http.Request, request string) (any, error) {
-		return d.ask(ctx, request, r.PathValue("chat"))
+		return d.ask(ctx, request, r.PathValue("chat"), httpapi.ClientApp(r.Header.Get(httpapi.ClientAppHeader)))
 	})
 	post("/update", func(ctx context.Context, _ *http.Request, _ string) (any, error) { return d.Update(ctx) })
 	post("/keep", func(ctx context.Context, _ *http.Request, version string) (any, error) {
@@ -393,6 +396,14 @@ func (d *selfDesk) savedChat() string {
 
 func (d *selfDesk) chatFile() string { return filepath.Join(d.folder, "chat") }
 
+// askedFrom names the app that the owner had in front of them.
+func askedFrom(change selfchange.Change) string {
+	if name := map[string]string{"browser": "the browser", "computer": "the app for Mac and Windows", "phone": "the phone app"}[change.From]; name != "" {
+		return "\nThe owner asked for it in " + name + "."
+	}
+	return ""
+}
+
 // kamiOutcome tells the lasting chat what came of a card about a change to Kami. It reports
 // true as quiet if there is nothing to say now.
 func kamiOutcome(r approvals.Request, change selfchange.Change) (text string, quiet bool) {
@@ -405,7 +416,7 @@ func kamiOutcome(r approvals.Request, change selfchange.Change) (text string, qu
 	case r.Kind == selfchange.WriteKind && r.State == approvals.Done:
 		return name + ": the owner allowed it, and a coding agent makes it now. A card comes when it is ready to install. There is nothing to do or say until then.", true
 	case r.Kind == selfchange.InstallKind && r.State == approvals.Done:
-		return name + " is installed, and Kami runs with it. Tell the owner in one or two short sentences where to look, and that they can press Keep if it is good. Without that, Kami goes back by itself after ten minutes.", false
+		return name + " is installed, and Kami runs with it.\n\n" + change.WhereItShows() + askedFrom(change) + "\n\nTell the owner in two or three short sentences in which app to look, where there, and what is different. If nothing looks different in the app that they asked from, say that first. An app that is open shows the change after a moment; the phone app and the app for Mac and Windows ask once whether to show changed pages. Then say that they can press Keep if it is good, and that Kami goes back by itself after ten minutes without that.", false
 	case change.State == selfchange.Returned:
 		return name + ": Kami went back to the version before. The owner is told: " + change.Reason, true
 	}

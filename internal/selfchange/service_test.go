@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -268,7 +269,7 @@ func TestAWishBecomesAVersion(t *testing.T) {
 		}
 		return protocol.Build{State: protocol.BuildReady, OneWay: true}
 	}
-	wish, err := b.Ask("Make it better", "travel")
+	wish, err := b.Ask("Make it better", "travel", "phone")
 	if err != nil || wish.State != Looking {
 		t.Fatalf("%+v %v", wish, err)
 	}
@@ -590,17 +591,38 @@ func TestPartsThatProtectTheOwnerAreNamed(t *testing.T) {
 	}
 }
 
-func TestTheCardSaysInWhichAppsAChangeShows(t *testing.T) {
-	for want, files := range map[string][]string{
-		"not in the phone app":  {"frontend/src/topics/TopicsList.tsx", "internal/host/server.go"},
-		"in the phone app only": {"mobile/src/topics/ChatRow.tsx"},
-		"and in the phone app.": {"frontend/src/topics/TopicsList.tsx", "mobile/src/topics/ChatRow.tsx"},
+func TestAChangeSaysWhereItShows(t *testing.T) {
+	web, phone := "frontend/src/topics/TopicsList.tsx", "mobile/src/topics/ChatRow.tsx"
+	lines := "The times are there.\n\nWEB: The list of chats, on the right.\n**PHONE:** The list of chats, below the name."
+	both := []Show{{OnWeb, "The list of chats, on the right."}, {OnPhone, "The list of chats, below the name."}}
+	for name, test := range map[string]struct {
+		said  string
+		files []string
+		want  []Show
+	}{
+		"both":                      {lines, []string{web, phone}, both},
+		"shared code":               {lines, []string{"frontend/src/topics/rowTime.ts"}, both},
+		"promised, but not made":    {lines, []string{web, "mobile/tests/topics.test.ts"}, both[:1]},
+		"nothing on the phone":      {"Done.\nWEB: The list.\nPHONE: -", []string{web, phone}, []Show{{OnWeb, "The list."}}},
+		"an agent that forgot them": {"Done.", []string{phone, "internal/host/server.go"}, []Show{{App: OnPhone}}},
+		"only the server":           {"Done.\nWEB: -\nPHONE: -", []string{"internal/host/server.go"}, []Show{}},
 	} {
-		if got := installDetail(Change{Said: "Done.", Files: files}); !strings.Contains(got, want) {
-			t.Errorf("%v: %q does not say %q", files, got, want)
+		said, shows := split(test.said, test.files)
+		if !reflect.DeepEqual(shows, test.want) || strings.Contains(said, "WEB") || strings.Contains(said, "PHONE") || said == "" {
+			t.Errorf("%s: %q %v", name, said, shows)
 		}
 	}
-	if got := installDetail(Change{Said: "Done.", Files: []string{"internal/host/server.go"}}); got != "Done." {
-		t.Errorf("a change of the server says %q", got)
+	card := installDetail(Change{Said: "Done.", Shows: both[:1], Files: []string{web, "mobile/modules/app-icon/android/build.gradle"}})
+	for _, want := range []string{"on the right", "In the phone app: nothing looks different", "needs a new build of the phone app"} {
+		if !strings.Contains(card, want) {
+			t.Errorf("%q does not say %q", card, want)
+		}
+	}
+	if card := installDetail(Change{Said: "Done.", Shows: []Show{}}); !strings.Contains(card, "Nothing looks different") {
+		t.Error(card)
+	}
+	promised := Change{Apps: []string{OnWeb, OnPhone}, Shows: both[:1]}
+	if missing := promised.Missing(); !slices.Equal(missing, []string{OnPhone}) || !strings.Contains(correctPrompt(promised), "promised this change in the phone app") {
+		t.Error(missing, correctPrompt(promised))
 	}
 }

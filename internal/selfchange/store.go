@@ -39,9 +39,15 @@ type Change struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
 	// Request is what the owner wrote, and Plan what they allowed.
-	Request string    `json:"request,omitempty"`
-	Plan    string    `json:"plan,omitempty"`
-	Asked   string    `json:"asked,omitempty"` // the chat it was asked in
+	Request string `json:"request,omitempty"`
+	Plan    string `json:"plan,omitempty"`
+	Asked   string `json:"asked,omitempty"` // the chat it was asked in
+	// From is the app that the owner asked in: browser, computer or phone.
+	From string `json:"from,omitempty"`
+	// Apps are those in which the plan says that it will show, and Shows where it does. A change from
+	// before this was recorded has no Shows; one that looks like nothing has an empty list.
+	Apps    []string  `json:"apps,omitempty"`
+	Shows   []Show    `json:"shows"`
 	State   string    `json:"state"`
 	Reason  string    `json:"reason,omitempty"`
 	Seen    bool      `json:"seen,omitempty"` // the chat it was asked in shows it no more

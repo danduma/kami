@@ -32,16 +32,17 @@ type selfTool struct {
 }
 
 type selfToolArgs struct {
-	Action     string `json:"action"`
-	ID         string `json:"id"`
-	Title      string `json:"title"`
-	Text       string `json:"text"`
-	Correction string `json:"correction"`
+	Action     string   `json:"action"`
+	ID         string   `json:"id"`
+	Title      string   `json:"title"`
+	Text       string   `json:"text"`
+	Correction string   `json:"correction"`
+	Apps       []string `json:"apps"`
 }
 
 var selfActions = []string{"ask", "propose", "settle", "status", "list"}
 
-const selfToolText = `Change Kami's own program: its server and web interface. Load the skill kami-developer before the first use in a chat. This goes on in one lasting chat, "Improve Kami".
+const selfToolText = `Change Kami's own program: its server and the pages of its apps: web is the browser and the app for Mac and Windows, phone is the phone app. They have pages of their own, so a change that the owner sees belongs in both, unless they want it in one or it makes no sense in the other. Load the skill kami-developer before the first use in a chat. This goes on in one lasting chat, "Improve Kami".
 ask: the owner wants Kami itself to be different, and this is another chat. It is looked into in the lasting chat. Say so here in one short line, and nothing about the work.
 propose: shows the owner a card with what would be different. Only the owner's own button starts the work, and after it Kami has a coding agent make it, runs the checks and a second look, and shows a second card to install it. Start no agent for it yourself.
 settle: ends a wish that needs no new program, once you have done what it needs.
@@ -56,7 +57,8 @@ func (t selfTool) Spec() agent.ToolSpec {
 		"action":     map[string]any{"type": "string", "enum": selfActions},
 		"id":         text("propose, settle, status: the id of the change. propose without it begins a new one."),
 		"title":      text("propose: what will be different, in at most eight words, in the owner's language."),
-		"text":       text("ask: what the owner wants, in their words. propose: what went wrong or is missing, what will be different and what stays the same, in two to five plain sentences without technical words, in the owner's language. settle: what was done instead, in one sentence for the owner."),
+		"text":       text("ask: what the owner wants, in their words. propose: what went wrong or is missing, what will be different and what stays the same, in two to five plain sentences without technical words, in the owner's language, with where in the app they will see it. settle: what was done instead, in one sentence for the owner."),
+		"apps":       map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": selfchange.Apps}, "description": "propose: in which apps the owner will see it. Name both unless there is a reason, and then say the reason in text. Empty only if no page looks different."},
 		"correction": text("propose, settle: what is right, if something was said wrongly in the chat that asked. That chat corrects itself at once."),
 	}})
 	return agent.ToolSpec{Name: "change_kami", Description: selfToolText, Parameters: parameters}
@@ -78,6 +80,10 @@ func (t selfTool) decode(raw json.RawMessage) (selfToolArgs, error) {
 		return args, fmt.Errorf("change_kami action must be one of %s", strings.Join(selfActions, ", "))
 	case args.Action == "propose" && (blank(args.Title) || blank(args.Text)):
 		return args, errors.New("change_kami propose needs title and text")
+	case args.Action == "propose" && args.Apps == nil:
+		return args, errors.New("change_kami propose needs apps: web, phone or both, or an empty list if no page looks different")
+	case slices.ContainsFunc(args.Apps, func(app string) bool { return !slices.Contains(selfchange.Apps, app) }):
+		return args, fmt.Errorf("change_kami apps can be %s", strings.Join(selfchange.Apps, ", "))
 	case (args.Action == "ask" || args.Action == "settle") && blank(args.Text):
 		return args, fmt.Errorf("change_kami %s needs text", args.Action)
 	case (args.Action == "settle" || args.Action == "status") && blank(args.ID):
@@ -126,10 +132,10 @@ func (t selfTool) do(ctx context.Context, args selfToolArgs) (any, error) {
 	case "status":
 		change, err = t.desk.Get(args.ID)
 	case "ask":
-		change, err = t.desk.ask(ctx, args.Text, t.chat)
+		change, err = t.desk.ask(ctx, args.Text, t.chat, t.desk.app(ctx, t.chat))
 		next = "It is looked into in the chat Improve Kami. Say so here in one short line."
 	case "propose":
-		change, err = t.desk.Propose(ctx, args.ID, args.Title, "", args.Text)
+		change, err = t.desk.Propose(ctx, args.ID, args.Title, "", args.Text, args.Apps...)
 		next = "The owner sees the card and decides with its button. Do not repeat the plan. You hear of it when something needs you."
 	case "settle":
 		change, err = t.desk.Settle(args.ID, args.Text)
@@ -155,10 +161,15 @@ type selfRow struct {
 	Reason  string `json:"reason,omitempty"`
 	On      bool   `json:"on,omitempty"`
 	Result  string `json:"result,omitempty"`
+	Shows   string `json:"shows,omitempty"` // once it is made
 }
 
 func (t selfTool) row(c selfchange.Change, on []string) selfRow {
-	return selfRow{ID: c.ID, Title: c.Title, Request: cutText(c.Request, 1000), State: c.State, Reason: cutText(c.Reason, 1000), On: slices.Contains(on, c.ID), Result: cutText(c.Said, 2000)}
+	row := selfRow{ID: c.ID, Title: c.Title, Request: cutText(c.Request, 1000), State: c.State, Reason: cutText(c.Reason, 1000), On: slices.Contains(on, c.ID), Result: cutText(c.Said, 2000)}
+	if len(c.Files) > 0 {
+		row.Shows = c.WhereItShows()
+	}
+	return row
 }
 
 func (t selfTool) list(ctx context.Context) any {

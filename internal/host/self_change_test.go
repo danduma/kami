@@ -227,7 +227,7 @@ func TestAWishForKamiGoesItsOwnWay(t *testing.T) {
 		if !strings.Contains(body, "[IMPROVE KAMI] The owner used") || strings.Contains(body, "function_call_output") {
 			return nil
 		}
-		return backgroundCall("change_kami", map[string]string{"action": "propose", "id": f.self.List()[0].ID, "title": "Read bookings first", "text": "Kami looks at the booking before it answers.", "correction": "The booking says Casa Azul."})
+		return backgroundCall("change_kami", map[string]any{"action": "propose", "apps": []string{}, "id": f.self.List()[0].ID, "title": "Read bookings first", "text": "Kami looks at the booking before it answers.", "correction": "The booking says Casa Azul."})
 	}
 	f.run()
 	request, _ := json.Marshal(map[string]string{"request": "You named the wrong hotel.", "chat": asked})
@@ -324,7 +324,7 @@ func TestAWishThatNeedsNoNewProgram(t *testing.T) {
 	f.run()
 	asked := f.chatWith("Hello")
 	before := chatSaid(t, f.native, asked)
-	change, err := f.self.ask(t.Context(), "Shorter answers.", asked)
+	change, err := f.self.ask(t.Context(), "Shorter answers.", asked, "phone")
 	f.must(err)
 	f.becomes(change.ID, selfchange.Settled)
 	if after := chatSaid(t, f.native, asked); after != before {
@@ -334,7 +334,7 @@ func TestAWishThatNeedsNoNewProgram(t *testing.T) {
 		t.Fatalf("%+v", view)
 	}
 	tool := selfTool{desk: f.self, chat: asked}
-	if _, err := tool.Execute(t.Context(), json.RawMessage(`{"action":"propose","title":"A","text":"B"}`)); err == nil || !strings.Contains(err.Error(), "install.sh --update") {
+	if _, err := tool.Execute(t.Context(), json.RawMessage(`{"action":"propose","title":"A","text":"B","apps":[]}`)); err == nil || !strings.Contains(err.Error(), "install.sh --update") {
 		t.Fatal(err)
 	}
 }
@@ -343,7 +343,7 @@ func TestAWishThatNeedsNoNewProgram(t *testing.T) {
 func TestAScheduledTaskProposesAChangeOfKami(t *testing.T) {
 	f := newSelfFixture(t)
 	tool := selfTool{desk: f.self, chat: f.main, turn: func() tasks.Approval { return tasks.Approval{Notes: []string{"topics/work/scheduled/news.md"}} }}
-	if _, err := tool.Execute(t.Context(), json.RawMessage(`{"action":"propose","title":"Bigger letters","text":"The letters get bigger."}`)); err != nil {
+	if _, err := tool.Execute(t.Context(), json.RawMessage(`{"action":"propose","title":"Bigger letters","text":"The letters get bigger.","apps":["web","phone"]}`)); err != nil {
 		t.Fatal(err)
 	}
 	list := f.self.List()

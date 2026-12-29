@@ -122,19 +122,20 @@ func (s *Service) told(change Change) {
 }
 
 // Ask records a wish of the owner. Kami looks into it in the lasting chat.
-func (s *Service) Ask(request, asked string) (Change, error) {
+func (s *Service) Ask(request, asked, from string) (Change, error) {
 	if strings.TrimSpace(request) == "" {
 		return Change{}, errors.New("say what should be different")
 	}
-	change, err := s.store.add(Change{Request: request, Asked: asked, State: Looking})
+	change, err := s.store.add(Change{Request: request, Asked: asked, From: from, State: Looking})
 	if err == nil {
 		s.told(change)
 	}
 	return change, err
 }
 
-// Propose shows the owner what would be different, for a wish or on Kami's own account.
-func (s *Service) Propose(ctx context.Context, id, title, request, plan string) (Change, error) {
+// Propose shows the owner what would be different, for a wish or on Kami's own account. The
+// apps are those in which they will see it.
+func (s *Service) Propose(ctx context.Context, id, title, request, plan string, apps ...string) (Change, error) {
 	if strings.TrimSpace(title) == "" || strings.TrimSpace(plan) == "" {
 		return Change{}, errors.New("a proposal needs a title and a plan")
 	}
@@ -146,7 +147,7 @@ func (s *Service) Propose(ctx context.Context, id, title, request, plan string) 
 		return Change{}, err
 	}
 	if id == "" {
-		change, err := s.Ask(cmp.Or(strings.TrimSpace(request), plan), "")
+		change, err := s.Ask(cmp.Or(strings.TrimSpace(request), plan), "", "")
 		if err != nil {
 			return change, err
 		}
@@ -169,8 +170,8 @@ func (s *Service) Propose(ctx context.Context, id, title, request, plan string) 
 		return change, err
 	}
 	return s.edit(id, func(c *Change) error {
-		*c = Change{ID: c.ID, Request: c.Request, Asked: c.Asked, Created: c.Created, Built: c.Built, // Another try begins anew.
-			Title: title, Plan: plan, State: Waiting, Approval: card.ID}
+		*c = Change{ID: c.ID, Request: c.Request, Asked: c.Asked, From: c.From, Created: c.Created, Built: c.Built, // Another try begins anew.
+			Title: title, Plan: plan, Apps: apps, State: Waiting, Approval: card.ID}
 		return nil
 	})
 }
@@ -698,7 +699,8 @@ func (s *Service) take(ctx context.Context, change Change) error {
 	}
 	_, err = s.edit(change.ID, func(c *Change) error {
 		if c.State == Making {
-			c.Tip, c.Files, c.Said, c.State = tip, files, strings.TrimSpace(c.Ended.Answer), Checking
+			c.Tip, c.Files, c.State = tip, files, Checking
+			c.Said, c.Shows = split(c.Ended.Answer, files)
 			c.Version = ""
 		}
 		return nil
@@ -864,7 +866,7 @@ func (s *Service) built(ctx context.Context, change Change) error {
 // decide sends a change back once with what was found, and otherwise asks the owner.
 func (s *Service) decide(ctx context.Context, change Change) error {
 	clean := strings.Contains(strings.ToUpper(change.Findings), NoFindings) || change.Sets != nil
-	if change.Round == 0 && change.Sets == nil && (change.Trouble != "" || len(change.Failures) > 0 || !clean) {
+	if change.Round == 0 && change.Sets == nil && (change.Trouble != "" || len(change.Failures) > 0 || !clean || len(change.Missing()) > 0) {
 		if err := s.Send(ctx, change.Task, correctPrompt(change)); err == nil {
 			_, err := s.edit(change.ID, func(c *Change) error {
 				if c.State == Checking {
@@ -905,34 +907,12 @@ func (s *Service) decide(ctx context.Context, change Change) error {
 	return err
 }
 
-// shownIn says in which of the apps the owner sees a change. The phone app has pages of its own, so a change of the web
-// interface alone does not show there. It is empty for a change of only the server.
-func shownIn(files []string) string {
-	var wide, phone bool
-	for _, file := range files {
-		switch filepath.Ext(file) {
-		case ".tsx", ".css", ".html", ".svg", ".png":
-			wide = wide || strings.HasPrefix(file, "frontend/") || strings.HasPrefix(file, "desktop/")
-			phone = phone || strings.HasPrefix(file, "mobile/")
-		}
-	}
-	switch {
-	case wide && phone:
-		return "You see it in the browser, in the Mac and Windows app and in the phone app."
-	case wide:
-		return "You see it in the browser and in the Mac and Windows app, not in the phone app."
-	case phone:
-		return "You see it in the phone app only."
-	}
-	return ""
-}
-
 // installDetail is the card in words. The apps show the same from the record of the change.
 func installDetail(c Change) string {
 	var text strings.Builder
 	text.WriteString(cmp.Or(c.Said, c.Plan, "Kami starts again with this selection of your changes."))
-	if where := shownIn(c.Files); where != "" {
-		text.WriteString("\n\n" + where)
+	if c.Sets == nil {
+		text.WriteString("\n\n" + c.WhereItShows())
 	}
 	if c.OneWay {
 		text.WriteString("\n\nThis changes how data is saved. Going back would lose what came after.")
