@@ -18,11 +18,13 @@ export function keepContentGesture(intent: DrawerGesture, x: number) {
   if (intent.direction === 'open' && x > drawerEdgeWidth) intent.blocked = true
 }
 
+/** How much further than up or down a swipe must go sideways. The list under it uses the same, in modules/side-swipe. */
+const lean = .8
 type Move = { dx: number; dy: number; numberActiveTouches: number }
 /** Which way a finger goes, once that is clear. A scroll or a second finger is no swipe. */
 function swipeOf({ dx, dy, numberActiveTouches }: Move): 'left' | 'right' | 'none' | undefined {
-  if (numberActiveTouches !== 1 || Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) return 'none'
-  if (Math.abs(dx) <= 12 || Math.abs(dx) <= Math.abs(dy) * 1.5) return undefined
+  if (numberActiveTouches !== 1 || Math.abs(dy) > 12 && Math.abs(dx) <= Math.abs(dy) * lean) return 'none'
+  if (Math.abs(dx) <= 10 || Math.abs(dx) <= Math.abs(dy) * lean) return undefined
   return dx < 0 ? 'left' : 'right'
 }
 

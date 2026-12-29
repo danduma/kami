@@ -44,6 +44,8 @@ import { Apps } from './src/Apps'
 import { OpenApps, type OpenedFrom } from './src/apps/OpenApps'
 import type { AppFrom } from '../frontend/src/apps/widgetHost'
 import { WorkspaceSidebar } from './src/WorkspaceSidebar'
+import { forgetOpenTopics } from './src/topics/openTopics'
+import { SideSwipe } from './modules/side-swipe'
 import { forgetChats, mobileChatDisk } from './src/appStorage'
 import { KeptChats } from './src/keptChats'
 import { whenBack } from '../frontend/src/chat/whenBack'
@@ -169,6 +171,7 @@ function Main() {
     const id = accountId(profileAccount(profile))
     turnNotifier?.stopWatching?.(profile.server, profile.account)
     forgetChief(id)
+    forgetOpenTopics(id)
     forgetChats(id)
     update(accounts => accounts.filter(account => accountId(account) !== id))
   }
@@ -452,7 +455,8 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   const [gestureBlocks, setGestureBlocks] = useState(0)
   const blockWorkspaceGestures = useCallback((change: number) => setGestureBlocks(value => Math.max(0, value + change)), [])
   const sidebarWidth = Math.max(250, Math.min(width * .8, 370))
-  const { visible: navigationVisible, isOpen: navigationOpen, motion: navigationMotion, open: openNavigation, close: closeNavigation, keepSwipe, panHandlers } = useWorkspaceDrawer(sidebarWidth, tab === 'chat' && gestureBlocks === 0, reduced,
+  const swipes = tab === 'chat' && gestureBlocks === 0
+  const { visible: navigationVisible, isOpen: navigationOpen, motion: navigationMotion, open: openNavigation, close: closeNavigation, keepSwipe, panHandlers } = useWorkspaceDrawer(sidebarWidth, swipes, reduced,
     // An app has its own use for every swipe, and the other pages for all but those from the edge.
     appId ? 'nowhere' : appsOpen || appMarketOpen || board || tasksOpen || documentsOpen ? 'edge' : 'anywhere')
   useEffect(() => {
@@ -626,7 +630,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
       shadowColor: '#000', shadowOpacity: navigationVisible ? .09 : 0, shadowRadius: 24, shadowOffset: { width: -8, height: 0 }, elevation: navigationVisible ? 12 : 0,
       transform: [{ translateX: Animated.multiply(navigationMotion, sidebarWidth) }] }}>
     <View style={{ flex: 1, borderTopLeftRadius: navigationVisible ? 24 : 0, borderBottomLeftRadius: navigationVisible ? 24 : 0, overflow: 'hidden' }}>
-    <View collapsable={false} style={styles.pages} accessibilityElementsHidden={navigationVisible} importantForAccessibility={navigationVisible ? 'no-hide-descendants' : 'auto'}>
+    <SideSwipe on={swipes && !appId} style={styles.pages}><View collapsable={false} style={{ flex: 1 }} accessibilityElementsHidden={navigationVisible} importantForAccessibility={navigationVisible ? 'no-hide-descendants' : 'auto'}>
     <Animated.View style={{ flex: 1, flexDirection: 'row', width: width * 2, transform: [{ translateX: Animated.multiply(pagePosition, -width) }] }}>
       <View style={{ width, flexShrink: 0 }} pointerEvents={tab === 'chat' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'chat'} importantForAccessibility={tab === 'chat' ? 'auto' : 'no-hide-descendants'}><View style={{ flex: 1, display: page === 'chat' ? 'flex' : 'none' }}><Chat reveal={reveal} revealTaken={revealTaken} headerStart={<Bell floats chat={session} />} onNewcomer={greet} browserEvents={browserEvents} onOpenApp={openApp} onShow={showRequest} onGoals={topic => showPane({ board: 'goals', topic })} onTasks={showTasks} onNote={showMemory} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} api={api} cache={transcriptCache} kept={keptChats} id={session ?? ''} active={tab === 'chat' && !appId && !appMarketOpen && !board && !documentsOpen && !navigationVisible && !memoryOpen} bottomInset={bottomInset}
         preparation={preparation} retryPreparation={() => void prepare()} resolving={session === undefined} lookupError={lookupError} retryLookup={() => setLookupAttempt(value => value + 1)}
@@ -645,7 +649,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
         section={section} open={next => { setAgentsFocus(undefined); setSection(next) }} close={() => setSection(null)} signOut={signOut} onStopped={onStopped} bottomInset={bottomInset}
         openChat={id => { showPane(); setSession(id); activate('chat'); setReturnToChat(false) }} returnToChat={returnToChat ? () => { activate('chat'); setReturnToChat(false) } : undefined} /></View>
     </Animated.View>
-    </View>
+    </View></SideSwipe>
     {!keyboard && !appOnScreen && <View accessibilityRole="tablist" accessibilityElementsHidden={navigationVisible} importantForAccessibility={navigationVisible ? 'no-hide-descendants' : 'auto'} style={[styles.navDock, { paddingBottom: Math.max(inset.bottom, 12) }]}><View style={styles.tabs}>
       {tabs.map(({ id, label, Icon }) => <Pressable accessibilityRole="tab" accessibilityLabel={t(label)} accessibilityState={{ selected: selected === id }} key={id}
         onPress={() => choosePage(id)} style={({ pressed }) => [styles.tab, pressed && s.pressed]}>

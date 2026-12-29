@@ -123,7 +123,7 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
         <View onLayout={placed(api.mainSessionId)}><ChatRow title={called} icon={MessageCircle} selected={highlighted === api.mainSessionId} asking={asks(api.mainSessionId)} unread={topics.unread(api.mainSessionId)} when={topics.lastMessageAt(api.mainSessionId)} disabled={creating}
           onPress={() => choose(api.mainSessionId)} /></View>
         {!topics.loaded && !topics.failed && <Text style={styles.empty}>{t('Loading…')}</Text>}
-        {topics.loaded && <TopicsList selected={highlighted} open={selectedChat} landed={landed} asks={asks} disabled={creating} chatRow={chatRow} placed={placed} onChoose={choose}
+        {topics.loaded && <TopicsList account={api.profile.server + '/' + api.profile.account} selected={highlighted} open={selectedChat} landed={landed} asks={asks} disabled={creating} chatRow={chatRow} placed={placed} onChoose={choose}
           onMenu={topic => setDoing({ kind: 'topic', topic })} onNewTopic={() => setDoing({ kind: 'new-topic' })} onNewChat={topic => void createChat(topic)}
           onBringBack={topic => void attempt(() => topics.archive(topic.slug, false), 'Could not save the topic. Try again.')} />}
         <DragLine kind="side"><View style={listStyles.head}>

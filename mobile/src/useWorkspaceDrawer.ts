@@ -68,7 +68,7 @@ export function useWorkspaceDrawer(width: number, enabled: boolean, reduced: boo
     },
     onPanResponderRelease: (_event, gesture) => {
       drag.current.active = false
-      const fast = Math.abs(gesture.dx) > 20 && Math.abs(gesture.vx) > .45
+      const fast = Math.abs(gesture.dx) > 20 && Math.abs(gesture.vx) > .3
       settle(fast ? gesture.vx > 0 : position.current > .5)
     },
     onPanResponderTerminate: () => { drag.current.active = false; settle(drag.current.wasOpen) },

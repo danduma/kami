@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics'
 import { dragTo, landing, restOf, wayFor, type Line as Place } from '../../../frontend/src/topics/order'
 import { useBlockWorkspaceGestures } from '../WorkspaceGestures'
 import { useReducedMotion } from '../ui'
+import { useUnfolding } from './Unfold'
 
 type Kind = Place['kind']
 type Entry = { kind: Kind; id: string; top: number; height: number; content: ReactNode; menu?: () => void }
@@ -155,13 +156,16 @@ export function DragList({ list, children }: { list: Dragging; children: ReactNo
 
 /** A row that can be dragged, or one that makes way. It must stand directly in the list. */
 export function DragLine({ kind, id = '', menu, onLayout, children }: { kind: Kind; id?: string; menu?: () => void; onLayout?: (event: LayoutChangeEvent) => void; children: ReactNode }) {
-  const list = useContext(DraggingContext)!, drag = useSyncExternalStore(list.subscribe, list.get), name = nameOf(kind, id)
+  const list = useContext(DraggingContext)!, drag = useSyncExternalStore(list.subscribe, list.get), name = nameOf(kind, id), unfolding = useUnfolding()
   const entry = useRef<Entry>({ kind, id, top: 0, height: 0, content: children, menu })
   entry.current.content = children; entry.current.menu = menu
   useEffect(() => { const own = entry.current; list.rows.set(name, own); return () => { if (list.rows.get(name) === own) list.rows.delete(name) } }, [list, name])
   const way = drag?.ways.get(name), held = drag?.held.includes(entry.current)
-  return <Animated.View onLayout={event => { const { y, height } = event.nativeEvent.layout; entry.current.top = y; entry.current.height = height; onLayout?.(event) }}
-    style={[drag?.goal === name && styles.goal, held ? { opacity: 0 } : way && { transform: [{ translateY: way }] }]}>{children}</Animated.View>
+  return <Animated.View pointerEvents={unfolding?.hidden ? 'none' : 'auto'} accessibilityElementsHidden={unfolding?.hidden} importantForAccessibility={unfolding?.hidden ? 'no-hide-descendants' : 'auto'}
+    onLayout={event => { const { y, height } = event.nativeEvent.layout; entry.current.top = y; entry.current.height = height; onLayout?.(event) }}
+    style={[drag?.goal === name && styles.goal, held ? { opacity: 0 } : way && { transform: [{ translateY: way }] }, unfolding?.room]}>
+    {unfolding ? <Animated.View onLayout={event => unfolding.measure(event.nativeEvent.layout.height)} style={[styles.whole, unfolding.look]}>{children}</Animated.View> : children}
+  </Animated.View>
 }
 
 /** Starts the drag of a row when a finger is held on it, and moves it by one for a screen reader. */
@@ -171,6 +175,7 @@ export function useLift(kind: 'topic' | 'chat', id: string) {
 }
 
 const styles = StyleSheet.create({
+  whole: { flexShrink: 0 },
   held: { position: 'absolute', left: 9, right: 9, borderRadius: 23, backgroundColor: '#fff', boxShadow: '0 6px 22px rgba(0, 0, 0, .16)' },
   goal: { borderRadius: 23, marginHorizontal: -9, paddingHorizontal: 9, backgroundColor: '#e8e4fb' },
 })

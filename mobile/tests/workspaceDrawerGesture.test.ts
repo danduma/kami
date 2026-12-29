@@ -50,11 +50,18 @@ test('vertical scrolling cannot later turn into a drawer drag', () => {
   }
 })
 
-test('small movements and diagonal drags do not capture taps or scrolling', () => {
+test('a slanted swipe opens it, as thumbs move in an arc', () => {
+  for (const move of [{ dx: 16, dy: 12 }, { dx: 30, dy: -28 }, { dx: 40, dy: 45 }]) assert.equal(captureDrawerGesture(beginDrawerGesture(180, 0, true, 1, 'anywhere'), { ...right, ...move }), true)
+})
+
+test('small movements and steep drags do not capture taps or scrolling', () => {
   const intent = beginDrawerGesture(12, 0, true, 1, 'anywhere')
   assert.equal(captureDrawerGesture(intent, { ...right, dx: 8 }), false)
-  assert.equal(captureDrawerGesture(intent, { ...right, dx: 16, dy: 12 }), false)
+  assert.equal(captureDrawerGesture(intent, { ...right, dx: 9, dy: 12 }), false)
   assert.equal(captureDrawerGesture(intent, right), true)
+  const steep = beginDrawerGesture(12, 0, true, 1, 'anywhere')
+  assert.equal(captureDrawerGesture(steep, { ...right, dx: 20, dy: 30 }), false)
+  assert.equal(captureDrawerGesture(steep, right), false)
 })
 
 test('pinch gestures and disabled navigation never get captured', () => {

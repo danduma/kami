@@ -25,6 +25,8 @@ On the phone, hold your finger on a topic or chat until it lifts, then move it. 
 
 The order is the same on all of your devices. A new chat still comes on top.
 
+Press the arrow before a topic to show or hide its chats. The phone keeps the list as you left it.
+
 You don't have to sort things yourself. If you mention a flight in Work, Kami keeps it under Travel.
 
 ## Work without being asked
@@ -41,6 +43,6 @@ Two kinds of topics come with tasks to choose from. Say "I want a marketing topi
 
 ## News from a topic
 
-Results appear in the topic's chat. If one is important, the main chat gets a line too, with a link. Numbers in the chat list show what you have not read. On the phone, press **Chats** once more to open the list.
+Results appear in the topic's chat. If one is important, the main chat gets a line too, with a link. Numbers in the chat list show what you have not read. On the phone, press **Chats** once more to open the list, or swipe right anywhere in a chat.
 
 Type **@** and the name of a topic to use what it knows in another chat.

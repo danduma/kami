@@ -1,0 +1,7 @@
+{
+  "name": "kami-side-swipe",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lets a slanted sideways swipe win over a scrolling list on Android",
+  "license": "AGPL-3.0-or-later"
+}
