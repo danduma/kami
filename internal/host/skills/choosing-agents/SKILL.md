@@ -5,6 +5,8 @@ description: Rules of thumb for which coding agent and model gets which work, an
 
 # Choosing an agent and model
 
+This is only for work that you hand over. Short work you do yourself, whatever capacity the agents have.
+
 Rules of thumb, as of 29 December 2026. New models come out every few weeks, so read a name here as "this one or a newer one of its family", and take the newest that the account lists. If only one agent can work, use it for everything and skip the rest.
 
 **What the user says comes first:** in the message, then in their preferences, then in the note of an account. When they tell you which agent they like for some work, save it as a preference. It then wins over this list, also after an update.
