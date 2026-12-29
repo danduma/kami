@@ -315,6 +315,10 @@ func TestAChatSeesTheBrowserOfItsTask(t *testing.T) {
 			folder = value
 		}
 	}
+	// Chromium ends when it cannot list /proc, and websites turn a headless one away.
+	if !environment.Access.ListProcesses || !slices.Contains(environment.Variables, "AGENT_BROWSER_HEADED=1") {
+		t.Fatalf("the task cannot use a browser: %+v %q", environment.Access, environment.Variables)
+	}
 	if folder == "" || !slices.Contains(environment.Access.Own, folder) {
 		t.Fatalf("browser folder %q, own %q", folder, environment.Access.Own)
 	}

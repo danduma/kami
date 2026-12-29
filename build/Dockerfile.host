@@ -112,6 +112,7 @@ RUN ln -s "../lib/node_modules/pnpm/$(python3 -c 'import json; print(json.load(o
 ENV KAMI_DEV_NODE_MODULES=/kami/apps/node_modules PATH="/kami/apps/node_modules/.bin:${PATH}" \
     NODE_PATH=/usr/local/lib/node_modules GIN_MODE=release DSH_HOME=/root/harness/.dsh DSH_AGENTS_HOME=/root/harness/.agents \
     AGENT_BROWSER_EXECUTABLE_PATH=/usr/bin/chromium
+COPY build/chromium/kami /etc/chromium.d/kami
 # What is installed later belongs on the data volume; see build/apt.
 COPY build/apt/record-packages /kami/apt/record-packages
 COPY build/apt/90kami /etc/apt/apt.conf.d/90kami

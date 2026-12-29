@@ -20,9 +20,13 @@ const defaultBrowserRoot = "/tmp/agent-browser"
 // browserProfiles is what a session's browser folder calls the folder with its profiles.
 const browserProfiles = "profiles"
 
-// The browser opens as wide as a phone, so that its picture can be read in a chat.
-// An agent makes it wider with `agent-browser set viewport`.
-const browserWindow = "AGENT_BROWSER_ARGS=--window-size=500,1000"
+// BrowserWindow opens the browser as wide as a phone, so that its picture can be read in a
+// chat. An agent makes it wider with `agent-browser set viewport`.
+//
+// It is an ordinary window and not a headless one, because websites turn a headless browser
+// away without saying so: Booking.com showed it no hotels where a window got 54, and Agoda an
+// error. The image draws the window in memory; see build/chromium.
+var BrowserWindow = []string{"AGENT_BROWSER_HEADED=1", "AGENT_BROWSER_ARGS=--window-size=500,1000"}
 
 // Keep the socket path short enough for the CLI's named Unix sockets. The
 // owner file lets the plugin discover the full Session identity independently.
@@ -31,7 +35,7 @@ func browserEnvironment(root, sessionID string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []string{"AGENT_BROWSER_SOCKET_DIR=" + directory, "AGENT_BROWSER_CONTENT_BOUNDARIES=1", "AGENT_BROWSER_MAX_OUTPUT=20000", browserWindow}, nil
+	return append([]string{"AGENT_BROWSER_SOCKET_DIR=" + directory, "AGENT_BROWSER_CONTENT_BOUNDARIES=1", "AGENT_BROWSER_MAX_OUTPUT=20000"}, BrowserWindow...), nil
 }
 
 // keepBrowserProfiles leads the profiles of a chat to a folder that outlives the container,
@@ -63,7 +67,8 @@ func ReleaseBrowserProfiles(profiles string) error {
 }
 
 // TaskBrowser gives a task that works for a chat a browser of its own, which the chat
-// shows. It returns its folder and the variables that lead there.
+// shows. It returns its folder and the variables that lead there. Every task has
+// BrowserWindow besides.
 func TaskBrowser(chat, task string) (directory string, environment []string, err error) {
 	directory, err = browserDirectory(defaultBrowserRoot, taskBrowserKey(task), chat)
 	if err != nil {
@@ -71,7 +76,7 @@ func TaskBrowser(chat, task string) (directory string, environment []string, err
 	}
 	// The name tells the browsers of one chat apart.
 	digest := sha256.Sum256([]byte(task))
-	return directory, []string{"AGENT_BROWSER_SOCKET_DIR=" + directory, "AGENT_BROWSER_SESSION=task-" + hex.EncodeToString(digest[:6]), browserWindow}, nil
+	return directory, []string{"AGENT_BROWSER_SOCKET_DIR=" + directory, "AGENT_BROWSER_SESSION=task-" + hex.EncodeToString(digest[:6])}, nil
 }
 
 // RemoveTaskBrowser deletes the folder after the task's processes were stopped.

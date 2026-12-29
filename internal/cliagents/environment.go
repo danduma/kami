@@ -205,6 +205,7 @@ func (e Environments) Open(s Session) (driver.Environment, error) {
 		variables.set(s.Variables...)
 	}
 	variables.set("HOME="+home, "SHELL=/bin/bash", "TMPDIR="+temporary, driver.SessionVariable+"="+s.Token)
+	variables.set(executor.BrowserWindow...)
 	variables.set(spec.Variables...)
 	openRTK(&variables, spec, account, home)
 
@@ -254,6 +255,8 @@ func (e Environments) Open(s Session) (driver.Environment, error) {
 	access := executor.Access{
 		Own: own, Read: readable, Connect: []string{e.Folders.Socket()},
 		Hidden: []string{e.Folders.private("..")}, Owner: !shared, Groups: groupsOf(s.Token),
+		// Without it no agent could open a website: Chromium ends when it cannot list /proc.
+		ListProcesses: true,
 	}
 	folders := append([]string{}, s.AlsoWrite...)
 	if s.Workspace != "" && s.Workspace != s.Change { // That one lies in Hidden.

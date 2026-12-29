@@ -18,6 +18,21 @@ Browsers open as wide as a phone (`AGENT_BROWSER_ARGS=--window-size=500,1000`), 
 keeps the page readable in a chat. An Agent that needs the desktop version of a site
 uses `agent-browser set viewport 1280 800`.
 
+They are ordinary windows (`AGENT_BROWSER_HEADED=1`), not headless ones. Websites turn a
+headless Chromium away without saying so: on 29 December 2026 the same Booking.com address
+showed it “0 properties” and a window 54, and Agoda showed it an error instead of 3,668
+hotels. There is no screen in the container, so `build/chromium/kami` has Chromium draw the
+windows in memory (`--ozone-platform=headless`). It is a file of the image and not an
+argument, because an Agent that passes `--args` replaces those of Kami. Kami does not hide
+that a program controls the browser and does not solve captchas: those are for the owner.
+
+A coding agent's limits let it list `/proc` (`ListProcesses` in `internal/executor`),
+without which Chromium 156 ends at once. `TestAnAgentCanStartTheBrowser` checks that in the image.
+
+The skill `finding-on-the-web` (`internal/host/skills`) tells Kami and the coding agents what
+to do when a site shows nothing or an error, with addresses that worked. Correct them there
+when a site changes.
+
 The agent-browser plugin owns discovery, upstream daemon WebSockets, reconnection,
 and browser cleanup. It scans the owned directories for `.stream`/`.pid`, attaches
 the directory's Agent identity to observations and configures the daemon's native

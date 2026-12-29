@@ -1,0 +1,4 @@
+# The browsers of Kami's agents run as ordinary windows, not headless: websites give a
+# headless browser empty results and errors. There is no screen here, so the windows are
+# drawn in memory. Being in this file, it also holds when an agent sets its own arguments.
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --ozone-platform=headless"
