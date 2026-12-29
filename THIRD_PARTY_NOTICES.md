@@ -286,6 +286,12 @@ The Host adds up invoices and writes them as European e-invoices with [GOBL](htt
 License 2.0. The payment code on an invoice is drawn with [rsc.io/qr](https://github.com/rsc/qr) 0.2.0 by Russ Cox,
 under the BSD 3-Clause License.
 
+## Skill for running a business
+
+The skill `internal/host/skills/running-a-business` adapts parts of the plugin "small-business" of
+[anthropics/knowledge-work-plugins](https://github.com/anthropics/knowledge-work-plugins/tree/main/small-business) by
+Anthropic, under the Apache License 2.0. Its `UPSTREAM.md` names the parts. They were rewritten and shortened.
+
 ## Service and agent logos
 
 `frontend/src/brands/logos.ts` holds the logos shown beside services and coding agents in Connections and Agents.
