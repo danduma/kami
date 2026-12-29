@@ -35,11 +35,11 @@ export type Section = 'models' | ProviderPage | 'proactive' | 'connections' | 'a
 export type MePage = 'settings' | 'devices'
 /** The same five groups as on the Web. */
 const groups = [
-  { title: 'Assistant', items: [['companion', 'Name and look', Bot], ['personality', 'Personality', UserRoundPen], ['proactive', 'Proactive assistance', Sparkles]] },
-  { title: 'Memory', items: [['memory', 'Memory', Brain]] },
-  { title: 'Accounts', items: [['connections', 'Connectors', Plug], ['channels', 'Channels', MessagesSquare]] },
-  { title: 'AI', items: [['models', '模型', Layers2], ['agents', 'Agents', SquareTerminal], ['web-search', '网页搜索', Search], ['image-generation', '图片生成', Drawing], ['speech', 'Speech', AudioLines]] },
   { title: 'General', items: [['language', '语言', Languages], ['appearance', 'Appearance', Moon], ['devices', '设备', MonitorSmartphone], ['kind', 'Personal or business', Briefcase], ['changes', 'Your changes', Hammer], ['server', '服务器地址', Server]] },
+  { title: 'Assistant', items: [['companion', 'Name and look', Bot], ['personality', 'Personality', UserRoundPen], ['proactive', 'Proactive assistance', Sparkles]] },
+  { title: 'AI', items: [['models', '模型', Layers2], ['agents', 'Agents', SquareTerminal], ['web-search', '网页搜索', Search], ['image-generation', '图片生成', Drawing], ['speech', 'Speech', AudioLines]] },
+  { title: 'Accounts', items: [['connections', 'Connectors', Plug], ['channels', 'Channels', MessagesSquare]] },
+  { title: 'Memory', items: [['memory', 'Memory', Brain]] },
 ] as const
 
 export function Me({ agentsFocus, api, cache, active, page, onPageChange, section, open, close, signOut, onStopped, bottomInset, openChat, returnToChat, meetKami, showMemory }: {

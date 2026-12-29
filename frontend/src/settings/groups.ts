@@ -5,12 +5,12 @@ export type SettingsPage = SettingsTab | 'memory'
 export type SettingsGroup = { id: string; label: string; pages: { id: SettingsPage; label: string }[] }
 
 export const settingsGroups: SettingsGroup[] = [
-  { id: 'kami', label: 'Assistant', pages: [{ id: 'companion', label: 'Name and look' }, { id: 'personality', label: 'Personality' }, { id: 'proactive', label: 'Proactive assistance' }] },
-  { id: 'memory', label: 'Memory', pages: [{ id: 'memory', label: 'Memory' }] },
-  { id: 'accounts', label: 'Accounts', pages: [{ id: 'connections', label: 'Connectors' }, { id: 'channels', label: 'Channels' }] },
-  { id: 'ai', label: 'AI', pages: [{ id: 'models', label: 'Models' }, { id: 'agents', label: 'Agents' }, { id: 'web-search', label: 'Web search' }, { id: 'image-generation', label: 'Image generation' }, { id: 'speech', label: 'Speech' }] },
   // One page holds them all, and each address leads to its part.
   { id: 'general', label: 'General', pages: [{ id: 'language', label: 'General' }, { id: 'phone', label: 'Connect phone' }, { id: 'changes', label: 'Your changes' }] },
+  { id: 'kami', label: 'Assistant', pages: [{ id: 'companion', label: 'Name and look' }, { id: 'personality', label: 'Personality' }, { id: 'proactive', label: 'Proactive assistance' }] },
+  { id: 'ai', label: 'AI', pages: [{ id: 'models', label: 'Models' }, { id: 'agents', label: 'Agents' }, { id: 'web-search', label: 'Web search' }, { id: 'image-generation', label: 'Image generation' }, { id: 'speech', label: 'Speech' }] },
+  { id: 'accounts', label: 'Accounts', pages: [{ id: 'connections', label: 'Connectors' }, { id: 'channels', label: 'Channels' }] },
+  { id: 'memory', label: 'Memory', pages: [{ id: 'memory', label: 'Memory' }] },
 ]
 export const groupOf = (page: SettingsPage) => settingsGroups.find(group => group.pages.some(item => item.id === page))!
 

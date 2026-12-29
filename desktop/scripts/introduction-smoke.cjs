@@ -126,7 +126,7 @@ async function run() {
     // Settings has five groups, and General has the language; the header and the account menu have no picker.
     assert.equal(await page.locator('.language-picker').count(), 0); await page.getByRole('button', { name: 'Account actions', exact: true }).click(); assert.equal(await page.locator('.language-picker').count(), 0); await page.keyboard.press('Escape')
     await openSettings(page); const tabs = page.locator('.settings-nav')
-    assert.deepEqual((await tabs.getByRole('button').allInnerTexts()).map(text => text.trim()), ['Assistant', 'Memory', 'Accounts', 'AI', 'General'])
+    assert.deepEqual((await tabs.getByRole('button').allInnerTexts()).map(text => text.trim()), ['General', 'Assistant', 'AI', 'Accounts', 'Memory'])
     await tabs.getByRole('button', { name: 'General', exact: true }).click(); await choose(page.getByLabel('Language', { exact: true }), 'de'); await page.getByRole('heading', { name: 'Sprache', exact: true }).waitFor()
     await page.reload(); await page.getByRole('heading', { name: 'Sprache', exact: true }).waitFor(); await choose(page.getByLabel('Sprache', { exact: true }), 'en'); await page.getByRole('heading', { name: 'Language', exact: true }).waitFor(); await shot('language')
     await page.getByRole('button', { name: 'Back to chats', exact: true }).click(); await actions().waitFor()
