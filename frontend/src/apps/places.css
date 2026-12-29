@@ -14,7 +14,7 @@
 
 
 .app-topic label { display: flex; align-items: center; gap: 10px; padding: 6px 10px; font-size: 12px; }
-.app-topic select { flex: 1; min-width: 0; min-height: 32px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--canvas); color: var(--ink); font: inherit; }
+.app-topic select { flex: 1; min-width: 0; min-height: 32px; padding: 0 6px; border: 1px solid var(--field-line); border-radius: 6px; background: var(--field); color: var(--ink); font: inherit; }
 .app-topic p { margin: 0; padding: 0 10px 8px; color: var(--danger); font-size: 12px; line-height: 1.5; }
 
 .composer { position: relative; }

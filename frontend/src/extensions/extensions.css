@@ -2,7 +2,7 @@
 .extension-account-row { display: flex; align-items: center; gap: 14px; padding: 18px 0; border-top: 1px solid var(--line); }
 .extension-account-row > svg { color: var(--muted); flex: none; }
 .extension-auth-method { min-width: 0; max-width: 160px; padding: 9px; font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); color: inherit; }
-.extension-auth-dialog { width: min(540px, calc(100vw - 36px)); max-height: calc(100dvh - 64px); margin: auto; padding: 0; border: 1px solid var(--canvas); border-radius: 14px; background: var(--canvas); color: var(--ink); box-shadow: 0 20px 90px #00000008; }
+.extension-auth-dialog { width: min(540px, calc(100vw - 36px)); max-height: calc(100dvh - 64px); margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--sheet); color: var(--ink); box-shadow: 0 20px 90px #00000008; }
 .extension-auth-dialog::backdrop { background: var(--scrim, #17172055); backdrop-filter: blur(7px); }
 .extension-auth-heading { display: flex; align-items: center; gap: 13px; padding: 24px 24px 20px; border-bottom: 1px solid var(--surface-2); }
 .extension-auth-heading > svg { color: var(--muted); }
@@ -90,7 +90,7 @@
 .extension-authorization a { display: inline-flex; align-items: center; gap: 7px; color: var(--accent); text-decoration: none; font-size: 12px; }
 .extension-authorization .extension-text { margin-left: 12px; }
 .extension-editor-back { margin-top: 16px; }
-.extension-confirm { width: min(410px, calc(100vw - 36px)); padding: 27px; border: 1px solid var(--canvas); border-radius: 14px; background: var(--canvas); color: var(--ink); box-shadow: 0 24px 90px #00000008; }
+.extension-confirm { width: min(410px, calc(100vw - 36px)); padding: 27px; border: 1px solid var(--line); border-radius: 14px; background: var(--sheet); color: var(--ink); box-shadow: 0 24px 90px #00000008; }
 .extension-confirm::backdrop { background: var(--scrim, #17172055); backdrop-filter: blur(3px); }
 .extension-confirm h2 { margin: 0 0 13px; font-size: 19px; font-weight: 610; letter-spacing: -.03em; }
 .extension-confirm p { font-size: 14px; line-height: 1.75; color: var(--muted); margin: 0 0 23px; }

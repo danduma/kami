@@ -26,7 +26,7 @@
   .sidebar-toggle, .sidebar-toggle[aria-expanded=true] { background: none; color: var(--muted); }
   .sidebar-toggle:hover { background: var(--surface-hover); color: var(--ink); }
   .sidebar-find { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 10px 8px; }
-  .sidebar-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); color: var(--muted); text-align: left; }
+  .sidebar-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--field); color: var(--muted); text-align: left; }
   .sidebar-search:hover { border-color: var(--line-strong); }
   .sidebar-search span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   kbd { font: inherit; font-size: 11px; color: var(--quiet); }

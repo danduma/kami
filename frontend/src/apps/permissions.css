@@ -7,6 +7,6 @@
 .app-permission-note { color: var(--muted); margin: 6px 0; }
 .app-permission-controls ul { padding: 0; margin: 6px 0; list-style: none; overflow-wrap: anywhere; }
 .app-permission-origin { margin-bottom: 8px; }
-.app-permission-controls form input { box-sizing: border-box; width: 100%; min-width: 0; padding: 7px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--canvas); color: var(--ink); font-size: inherit; }
+.app-permission-controls form input { box-sizing: border-box; width: 100%; min-width: 0; padding: 7px 6px; border: 1px solid var(--field-line); border-radius: 6px; background: var(--field); color: var(--ink); font-size: inherit; }
 .app-actions-menu .app-permission-controls button { width: auto; padding: 6px; margin-top: 4px; }
 .app-permission-controls [role="alert"] { color: var(--danger, #c33d3d); }

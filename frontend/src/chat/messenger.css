@@ -26,14 +26,14 @@
 .feedback-choices button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); text-align: left; }
 .feedback-choices button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
 .feedback-note { color: var(--muted); font-size: 13px; }
-.feedback-note textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--canvas); color: var(--ink); font: inherit; font-size: 16px; resize: vertical; }
+.feedback-note textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; font-size: 16px; resize: vertical; }
 .feedback-buttons { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
 .feedback-about { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--muted); }
 .quick-replies { margin-top: 12px; }
 .quick-replies button { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .quick-replies button[aria-pressed='true'] { border: 1px solid var(--accent); background: var(--accent-soft); opacity: 1; }
 .chat-options { position: relative; }
-.chat-options-panel { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; display: grid; gap: 8px; min-width: 230px; padding: 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--canvas); box-shadow: var(--shadow); }
+.chat-options-panel { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; display: grid; gap: 8px; min-width: 230px; padding: 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--floating); box-shadow: var(--shadow); }
 .chat-improve { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 .chat-improve:hover { background: var(--surface-2); }
 .chat-options-panel[hidden] { display: none; }

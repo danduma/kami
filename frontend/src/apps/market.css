@@ -5,11 +5,11 @@
 .app-market-heading .icon-button { min-width: 44px; min-height: 44px; }
 .app-market-back { display: flex; align-items: center; gap: 7px; min-height: 44px; margin: -12px 0 9px; color: var(--muted); font-size: 12px; }
 .app-market-filters { margin-bottom: 25px; }
-.app-market-search { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 9px; padding: 0 13px; min-height: 44px; max-width: 440px; color: var(--quiet); background: var(--canvas); }
+.app-market-search { display: flex; gap: 10px; align-items: center; border: 1px solid var(--field-line); border-radius: 9px; padding: 0 13px; min-height: 44px; max-width: 440px; color: var(--quiet); background: var(--field); }
 .app-market-search input { border: 0; outline: 0; background: transparent; color: var(--ink); width: 100%; font-size: 13px; }
 .app-market-search:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
 .app-market-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 22px; }
-.app-market-card { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--canvas); transition: border-color 140ms, transform 140ms; }
+.app-market-card { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); transition: border-color 140ms, transform 140ms; }
 .app-market-card-main { display: block; width: 100%; padding: 0; text-align: left; }
 .app-market-card-main > img, .app-market-card-mark { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--surface); display: grid; place-items: center; color: var(--muted); border-bottom: 1px solid var(--line); }
 .app-market-card-copy { padding: 20px 20px 0; }

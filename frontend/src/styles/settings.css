@@ -1,6 +1,6 @@
 .model-form fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 17px; min-width: 0; }
 .model-form label { display: grid; gap: 8px; font-size: 12px; font-weight: 500; }
-.model-form input, .model-form select, .model-form textarea { width: 100%; min-height: 40px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--canvas); color: var(--ink); padding: 9px 11px; font-size: 13px; }
+.model-form input, .model-form select, .model-form textarea { width: 100%; min-height: 40px; border: 1px solid var(--field-line); border-radius: 7px; background: var(--field); color: var(--ink); padding: 9px 11px; font-size: 13px; }
 .model-form input:focus, .model-form select:focus, .model-form textarea:focus { border-color: var(--accent); }
 .account-submit { margin-top: 5px; }
 .model-settings { overflow: hidden; }
@@ -23,7 +23,7 @@
 .memory-settings-panel .settings-content { display: flex; flex: 1; min-height: 0; }
 .settings-content { min-width: 0; }
 .language-settings .language-picker { margin-top: 16px; font-size: 14px; }
-.language-settings .language-picker select { width: min(100%,320px); max-width: none; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); color: var(--ink); }
+.language-settings .language-picker select { width: min(100%,320px); max-width: none; min-height: 44px; padding: 10px 12px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--field); color: var(--ink); }
 .settings-section-title { font-size: 19px; font-weight: 550; letter-spacing: -.025em; margin: 0 0 6px; }
 .model-muted { font-size: 12px; line-height: 1.75; color: var(--muted); }
 .model-settings-toolbar, .provider-settings-intro { margin: 0 0 22px; }
@@ -31,18 +31,18 @@
 .model-settings-toolbar h2 { font-size: 19px; font-weight: 550; margin: 0 0 6px; }
 .model-settings-toolbar p { margin: 0; }
 .model-list { display: grid; gap: 7px; padding: 0; list-style: none; margin: 18px 0; font-size: 12px; }
-.model-list li { padding: 9px 11px; background: var(--surface); border-radius: 6px; }
+.model-list li { padding: 9px 11px; background: var(--surface-2); border-radius: 6px; }
 .model-list li span { color: var(--muted); font-size: 10px; }
 .model-card + .model-card, .model-card ~ .settings-add { margin-top: 14px; }
 .settings-add:not(:last-child) { margin-right: 8px; }
-.model-card { padding: 20px; border: 1px solid var(--line); background: var(--canvas); border-radius: 11px; }
+.model-card { padding: 20px; border: 1px solid var(--line); background: var(--card); border-radius: 11px; }
 .model-card header { display: flex; gap: 15px; justify-content: space-between; align-items: flex-start; }
 .model-card h2, .model-card h3 { font-size: 15px; font-weight: 550; margin: 0 0 6px; }
 .model-card p { margin: 5px 0; font-size: 12px; overflow-wrap: anywhere; }
 .model-card code { color: var(--muted); font-size: 11px; }
 .model-card footer, .model-settings-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-top: 17px; }
-.model-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--canvas); padding: 8px 12px; font-size: 12px; line-height: 1.5; min-height: 34px; }
-.model-secondary:hover { background: var(--surface); border-color: var(--line-strong); }
+.model-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--control-line); border-radius: 7px; background: var(--control); padding: 8px 12px; font-size: 12px; line-height: 1.5; min-height: 34px; }
+.model-secondary:hover { background: var(--control-hover); }
 .model-secondary.danger { color: var(--danger); }
 .model-default, .model-protocol-badge { display: inline-block; vertical-align: middle; color: var(--muted); background: var(--surface-2); padding: 2px 7px; margin: 0 5px 0 0; border-radius: 5px; font-size: 10px; font-weight: 400; }
 .model-default { color: var(--accent); background: var(--accent-soft); }
@@ -135,6 +135,6 @@
 .phone-code { display: grid; justify-items: start; gap: 12px; margin-top: 22px; max-width: 700px; }.phone-code p { margin: 0; }
 .phone-qr { width: min(100%, 300px); height: auto; border: 1px solid var(--line); border-radius: 11px; }
 .phone-code label { display: grid; gap: 8px; width: 100%; font-size: 12px; font-weight: 500; }
-.phone-code textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--canvas); color: var(--ink); font: 12px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; resize: none; }
+.phone-code textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--field-line); border-radius: 7px; background: var(--field); color: var(--ink); font: 12px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; resize: none; }
 
 @media (max-width: 760px) { .settings-pages button { min-height: 44px; } }

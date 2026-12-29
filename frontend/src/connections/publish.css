@@ -1,4 +1,4 @@
-.publish-dialog { width: min(620px, calc(100vw - 28px)); max-height: calc(100dvh - 40px); padding: 26px; border: 0; border-radius: 16px; background: var(--canvas); color: var(--ink); box-shadow: 0 24px 90px #00000026; font-size: 14px; line-height: 1.6; }
+.publish-dialog { width: min(620px, calc(100vw - 28px)); max-height: calc(100dvh - 40px); padding: 26px; border: 0; border-radius: 16px; background: var(--sheet); color: var(--ink); box-shadow: 0 24px 90px #00000026; font-size: 14px; line-height: 1.6; }
 .publish-dialog[open] { display: flex; flex-direction: column; gap: 14px; }
 .publish-dialog::backdrop { background: var(--scrim, #17172055); }
 .publish-dialog h2 { margin: 0; font-size: 19px; font-weight: 610; }
@@ -8,7 +8,7 @@
 .publish-dialog ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .publish-body { display: grid; gap: 14px; min-height: 0; overflow: auto; padding: 2px; }
 .publish-name { display: grid; gap: 6px; font-size: 13px; font-weight: 500; }
-.publish-name input { min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); color: var(--ink); font: inherit; font-size: 15px; }
+.publish-name input { min-height: 42px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; font-size: 15px; }
 .publish-findings { display: grid; gap: 11px; padding: 14px; border-radius: 12px; background: var(--surface-2); }
 .publish-findings li { overflow-wrap: anywhere; }
 .publish-findings li span { display: block; color: var(--muted); font-size: 12px; }

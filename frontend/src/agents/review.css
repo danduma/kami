@@ -6,7 +6,7 @@
 .review-line:hover strong { text-decoration: underline; }
 .review-line + .composer { position: relative; }
 @keyframes review-in { from { opacity: 0; translate: 0 8px; } }
-.review-dialog { width: min(500px,calc(100vw - 32px)); max-width: none; max-height: min(86dvh,760px); margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--canvas); color: var(--ink); box-shadow: var(--popover-shadow); overflow: hidden; animation: review-in 220ms var(--ease); }
+.review-dialog { width: min(500px,calc(100vw - 32px)); max-width: none; max-height: min(86dvh,760px); margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--sheet); color: var(--ink); box-shadow: var(--popover-shadow); overflow: hidden; animation: review-in 220ms var(--ease); }
 .review-inside { display: flex; flex-direction: column; gap: 12px; max-height: inherit; padding: 20px; overflow: auto; font-size: 14px; line-height: 1.55; }
 .review-inside > header { display: flex; align-items: flex-start; gap: 12px; }
 .review-inside h2 { flex: 1; min-width: 0; margin: 0; font-size: 18px; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; }

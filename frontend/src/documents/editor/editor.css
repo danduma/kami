@@ -35,7 +35,7 @@
 .editor-heading { position: relative; display: grid; } .editor-heading sub { position: absolute; right: -7px; bottom: -4px; font-size: 10px; font-weight: 700; line-height: 1; }
 .editor-where { flex: none; display: flex; align-items: center; margin-right: 6px; border-radius: 11px; background: var(--surface-2); } .editor-where button:first-child { padding: 0 4px 0 12px; }
 .editor-link { flex: 1; display: flex; gap: 8px; max-width: 560px; padding: 0 4px; }
-.editor-link input { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 11px; outline: none; background: var(--canvas); color: var(--ink); font: inherit; font-size: 16px; } .editor-link input:focus { border-color: var(--focus); }
+.editor-link input { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border: 1px solid var(--field-line); border-radius: 11px; outline: none; background: var(--field); color: var(--ink); font: inherit; font-size: 16px; } .editor-link input:focus { border-color: var(--focus); }
 .editor-bar .editor-done { padding: 0 16px; background: var(--button-ink); color: var(--button-text); }
 @media (max-width: 640px) { .editor-page { padding: 16px 20px 48px; } }
 @media (prefers-reduced-motion: reduce) { .editor-bar button { transition: none; } .editor-bar button:active { transform: none; } }

@@ -25,7 +25,7 @@
 .channel-messages li { white-space: pre-wrap; overflow-wrap: anywhere; }
 .channel-messages strong { font-weight: 550; margin-right: 6px; }
 .channel-messages time { color: var(--muted); font-size: 10px; margin-right: 6px; }
-.connector-search { display: flex; align-items: center; gap: 9px; min-height: 42px; margin: 0 0 24px; padding: 0 14px; border-radius: 21px; background: var(--surface-2); color: var(--muted); }
+.connector-search { display: flex; align-items: center; gap: 9px; min-height: 42px; margin: 0 0 24px; padding: 0 14px; border-radius: 21px; border: 1px solid var(--field-line); background: var(--field); color: var(--muted); }
 .connector-search:focus-within { box-shadow: 0 0 0 2px var(--accent-soft); }
 .connector-search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--ink); font: inherit; font-size: 14px; }
 .provider-row-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 5px; }
