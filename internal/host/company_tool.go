@@ -64,11 +64,11 @@ describe: the fields of a collection, and the commands. Without collection: all 
 list: records of a collection by search, where ({"state":"open","due":{"lt":"2027-01-01"}}; also ne, gte, gt, lte, in, has, set) and orderBy ("-due").
 query: one read-only SQL statement. Each collection is a view with its fields as columns; an amount is in cents in the column of its name, with its currency in NAME_currency.
 write: changes [{"operation":"put","collection":"parties","value":{…}}]. put makes a record or changes the named fields, patch needs an id, null takes a field out. Never write totals, numbers or states of papers and bank lines: commands do that. Look for an existing customer before you add one.
-run: a command, such as paper.save, paper.issue, movement.import, report or forecast. describe lists them with an example of the input. Code adds up all money: never calculate an amount yourself, ask report or query for it. Some wait for the user's button.
+run: a command, such as paper.save, paper.issue, movement.file, report, forecast or map. describe lists them with an example of the input. Code adds up all money: never calculate an amount yourself, ask report or query for it. Some wait for the user's button.
 define: adds the user's own fields or a collection: {"collection":"items","fields":[{"name":"paperWeight","title":"Paper weight","kind":"number"}]}. Look first whether a field for it exists. The Apps show new fields by themselves.
 setup: sets areas up: business (name, country, currency, …) and areas [{"id":"customers","how":"I found 38 in your mail"}]. home is kami, or outside with connection and connectionName when a connected account has the records already. One area is set up at once. Several make one card for the user, with how as the line beside each. tasks says whether the scheduled tasks of the areas are made too; they are when a card asks.
 history: who changed a record, and what it was before.
-keep_file: puts the file at path into the database and returns what a file field needs. take_file: writes the kept file to path, for sending or reading it.
+keep_file: puts the file at path into the database and returns what a file field needs. movement.file reads a kept bank statement, paper.file a bill, party.file contacts. take_file: writes the kept file to path, for sending or reading it.
 Amounts are {"amount": whole cents, "currency": "EUR"}: 12.50 is 1250. Dates are 2027-01-31.`
 
 var companyOperations = []string{"overview", "describe", "list", "query", "write", "run", "define", "setup", "history", "keep_file", "take_file"}

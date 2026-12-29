@@ -16,7 +16,7 @@ Go down this list and stop at the first that fits:
 
 1. **What they use already.** If a connected account or a program has these records, it stays their home. Kami reads
    from it. See [outside systems](references/outside-systems.md).
-2. **A ready App.** Customers, Invoices, Money, Support, Marketing. `setup` with that one area installs it. This
+2. **A ready App.** Customers, Invoices, Money, Support, Marketing, Company. `setup` with that one area installs it. This
    needs no question and no card.
 3. **A program of its own,** if they have clearly outgrown the App: several people who sell or answer all day,
    production, thousands of letters. Name one, what it costs in money and room, and offer to set it up.
@@ -39,6 +39,7 @@ Read the page of an area before you work in it for the first time.
 | posts, newsletters, campaigns | marketing | [marketing](references/marketing.md) |
 | staff, hours, holidays, wages | people | [people](references/people.md) |
 | products, prices, stock, orders to suppliers | stock | [stock](references/stock.md) |
+| "how are we doing", "where does it get stuck", how the business works | company | [the map](references/map.md) |
 | another program, an export, an import | any | [outside systems](references/outside-systems.md) |
 | tax rates, what an invoice must have, how long papers are kept | invoices | [country rules](references/country-rules.md) |
 
@@ -64,6 +65,18 @@ For contracts, projects and bookings use the collections `papers` (kind contract
 
 What was done, what they have to decide, and what comes next, in plain words. No collection names, no commands, no
 debit and credit. "Three invoices are late, €1,240 together. The reminders are ready below."
+
+Show a thing instead of describing it. Each App has a widget for the chat, and its input says what stands in it:
+
+| App | Input | Shows |
+| --- | --- | --- |
+| Customers | `{"party":"id"}`, `{"deal":"id"}` | a person or firm, a deal with its stage |
+| Invoices | `{"paper":"id"}` | a draft or invoice to check, finish and send |
+| Money | `{"show":"cash"}` | the cash of the next weeks; with `"changes":[{"name":"Second printer","amount":280000,"flow":"out","every":"month","on":"2027-03-01"}]` what a decision does to it |
+| Money | `{"show":"questions"}`, `{"show":"balances"}`, `{"show":"month","month":"2026-12"}` | questions about bank lines, the accounts, a month |
+| Support | `{"case":"id"}`, `{}` | a case with its answer, all that wait |
+| Marketing | `{"campaign":"id"}`, `{}` | a campaign, the month |
+| Company | `{}`, `{"box":"id"}` | how the business is doing, one part of it |
 
 If an area has its first records and no scheduled tasks, offer the ones that fit in one sentence.
 

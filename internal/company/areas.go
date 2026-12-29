@@ -101,6 +101,9 @@ func (s *Service) setArea(ctx context.Context, tx *shared.Tx, in struct{ ID, Nam
 			return nil, err
 		}
 	}
+	if err := seedBox(ctx, tx, in.ID); err != nil {
+		return nil, err
+	}
 	_, err := tx.Put(ctx, "areas", in.ID, set)
 	return map[string]string{"id": in.ID, "home": in.Home}, err
 }

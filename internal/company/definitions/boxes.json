@@ -2,6 +2,7 @@
   "collection": "boxes",
   "title": "Map",
   "about": "The parts of the business: what goes in, what comes out, who does it, how to tell that it works.",
+  "commands": ["measures"],
   "fields": [
     {"name": "name", "title": "Name", "kind": "text", "needed": true, "search": true, "place": "list"},
     {"name": "of", "title": "Part of", "kind": "link", "to": "boxes", "sort": true},
@@ -13,7 +14,7 @@
     {"name": "who", "title": "Who", "kind": "text", "many": true},
     {"name": "every", "title": "How often", "kind": "text"},
     {"name": "does", "title": "Scheduled tasks that do it", "kind": "text", "many": true},
-    {"name": "measures", "title": "Measures", "kind": "group", "fields": [{"name": "id", "title": "Id", "kind": "text", "needed": true}, {"name": "name", "title": "Name", "kind": "text", "needed": true}, {"name": "query", "title": "Query", "kind": "text"}, {"name": "unit", "title": "Unit", "kind": "text"}, {"name": "good", "title": "Good", "kind": "number"}, {"name": "bad", "title": "Bad", "kind": "number"}, {"name": "better", "title": "Better", "kind": "choice", "choices": [{"id": "low", "title": "Low"}, {"id": "high", "title": "High"}]}], "many": true},
+    {"name": "measures", "title": "Measures", "kind": "group", "fields": [{"name": "id", "title": "Id", "kind": "text", "needed": true}, {"name": "name", "title": "Name", "kind": "text", "needed": true}, {"name": "query", "title": "Query", "kind": "text"}, {"name": "records", "title": "Records behind it", "kind": "text"}, {"name": "unit", "title": "Unit", "kind": "text"}, {"name": "good", "title": "Good", "kind": "number"}, {"name": "bad", "title": "Bad", "kind": "number"}, {"name": "better", "title": "Better", "kind": "choice", "choices": [{"id": "low", "title": "Low"}, {"id": "high", "title": "High"}]}], "many": true},
     {"name": "risks", "title": "Risks", "kind": "text", "many": true},
     {"name": "guess", "title": "Kami guessed this", "kind": "yesno"},
     {"name": "rank", "title": "Rank", "kind": "number"}

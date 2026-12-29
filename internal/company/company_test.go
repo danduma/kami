@@ -88,7 +88,8 @@ func TestFourBusinessesFit(t *testing.T) {
 	// Online shop
 	save(t, d, "cases", "broken", `{"title":"Cup arrived broken","kind":"complaint","state":"new","party":"bakery","channel":"mail","receivedAt":"2026-12-29T10:00:00Z","due":"2026-12-31T10:00:00Z","messages":[{"at":"2026-12-29T10:00:00Z","from":"them","text":"It is in pieces."}]}`)
 	save(t, d, "campaigns", "sale", `{"name":"January sale","state":"planned","channels":["posts","newsletter"],"starts":"2027-01-04","budget":{"amount":20000,"currency":"EUR"}}`)
-	save(t, d, "boxes", "printing", `{"name":"Printing","what":"Turns files into paper","takes":[{"what":"orders","outside":"Customers"}],"gives":[{"what":"finished orders"}],"who":["Ann"],"every":"daily","measures":[{"id":"late","name":"Late orders","unit":"orders","good":0,"bad":3,"better":"low"}]}`)
+	save(t, d, "boxes", "printing", `{"name":"Printing","what":"Turns files into paper","takes":[{"what":"orders","outside":"Customers"}],"gives":[{"what":"finished orders"}],"who":["Ann"],"every":"daily"}`)
+	run(t, d, "box.measure", `{"box":"printing","measure":{"id":"late","name":"Late orders","query":"SELECT count(*) FROM work WHERE state='running'","unit":"orders","good":0,"bad":3}}`)
 	if got := rows(t, d, "SELECT p.name, d.worth, d.worth_currency FROM deals d JOIN parties p ON p.id=d.party"); got != "[[Bakery Korn 38000 EUR]]" {
 		t.Fatal(got)
 	}

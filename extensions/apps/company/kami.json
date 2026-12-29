@@ -1,0 +1,11 @@
+{
+  "name": "Company",
+  "icon": "home",
+  "accent": "#5b6470",
+  "shared": { "company": {
+    "read": ["parties", "items", "deals", "touches", "papers", "accounts", "movements", "categories", "commitments", "periods", "cases", "campaigns", "work", "areas"],
+    "write": ["boxes", "business"],
+    "run": ["map", "map.records", "box.measure", "report", "area.set", "area.off"]
+  } },
+  "widget": { "height": 340, "example": { "example": true } }
+}
