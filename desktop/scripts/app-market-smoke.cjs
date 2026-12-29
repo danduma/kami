@@ -3,7 +3,8 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const os = require('node:os')
-const {chromium, _electron} = require('playwright')
+const {chromium} = require('playwright')
+const { launch } = require('./electron.cjs')
 const {startFixture} = require('./controller-fixture.cjs')
 const { signIn } = require('./sign-in.cjs')
 
@@ -16,8 +17,8 @@ async function run() {
   let browser, app, page
   const errors = []
   try {
-    if (native) { app = await _electron.launch({args: [path.join(root, 'desktop')], env: {...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: fixture.origin}}); page = await app.firstWindow() }
-    else { browser = await chromium.launch({channel:'chrome',headless:true}); page = await browser.newPage({viewport:{width:1440,height:1000}}); await page.goto(fixture.origin) }
+    if (native) { app = await launch({ args: [path.join(root, 'desktop')], env: {...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: fixture.origin}}); page = await app.firstWindow() }
+    else { browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) }); page = await browser.newPage({viewport:{width:1440,height:1000}}); await page.goto(fixture.origin) }
     page.setDefaultTimeout(30000); page.on('pageerror', error => errors.push(error.message))
     await page.locator('.language-picker select').selectOption('en')
     await signIn(page)

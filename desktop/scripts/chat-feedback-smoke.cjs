@@ -2,7 +2,8 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 const os = require('node:os')
 const path = require('node:path')
-const {chromium,_electron} = require('playwright')
+const {chromium} = require('playwright')
+const { launch } = require('./electron.cjs')
 const {startFixture} = require('./controller-fixture.cjs')
 const { signIn } = require('./sign-in.cjs')
 
@@ -17,11 +18,11 @@ async function run() {
   const errors=[]
   try {
     if(native) {
-      app=await _electron.launch({args:[path.join(root,'desktop')],env:{...process.env,KAMI_DESKTOP_USER_DATA:profile,KAMI_DESKTOP_CONTROLLER:fixture.origin}})
+      app=await launch({ args:[path.join(root,'desktop')],env:{...process.env,KAMI_DESKTOP_USER_DATA:profile,KAMI_DESKTOP_CONTROLLER:fixture.origin}})
       page=await app.firstWindow()
       await page.evaluate(()=>localStorage.setItem('kami.desktop-language','en'));await page.reload()
     } else {
-      browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true})
+      browser=await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
       page=await browser.newPage({viewport:{width:1300,height:900},locale:'en-US'});await page.goto(fixture.origin)
     }
     page.setDefaultTimeout(12000);page.on('pageerror',error=>errors.push(error.message))

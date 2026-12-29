@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 const os = require('node:os')
 const path = require('node:path')
-const { _electron } = require('playwright')
+const { launch } = require('./electron.cjs')
 const { startFixture } = require('./controller-fixture.cjs')
 
 async function run() {
@@ -14,7 +14,7 @@ async function run() {
   const { KAMI_DESKTOP_CONTROLLER: _, ...env } = process.env
   let app
   const open = async () => {
-    app = await _electron.launch({ args: [root], env: { ...env, KAMI_DESKTOP_USER_DATA: profile } })
+    app = await launch({ args: [root], env: { ...env, KAMI_DESKTOP_USER_DATA: profile } })
     const page = await app.firstWindow(); page.setDefaultTimeout(15000)
     await page.locator('.account-server strong').waitFor()
     return page

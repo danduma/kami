@@ -4,7 +4,8 @@ const fs = require('node:fs/promises')
 const http = require('node:http')
 const os = require('node:os')
 const path = require('node:path')
-const { chromium, _electron } = require('playwright')
+const { chromium } = require('playwright')
+const { launch } = require('./electron.cjs')
 const { startFixture } = require('./controller-fixture.cjs')
 const { signIn } = require('./sign-in.cjs')
 
@@ -51,11 +52,11 @@ async function run() {
   title('daily', 'Garden notes'); title('work', 'Invoice notes')
   try {
     if (desktop) {
-      app = await _electron.launch({ args: [path.join(root, 'desktop')], env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: kami.origin } })
+      app = await launch({ args: [path.join(root, 'desktop')], env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: kami.origin } })
       page = await app.firstWindow()
       await page.evaluate(() => localStorage.setItem('kami.desktop-language', 'en')); await page.reload()
     } else {
-      browser = await chromium.launch({ headless: true, executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' })
+      browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
       page = await (await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: 'en-US' })).newPage()
       await page.goto(kami.origin)
     }

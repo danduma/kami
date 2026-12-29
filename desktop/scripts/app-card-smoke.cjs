@@ -3,7 +3,8 @@ const fs = require('node:fs')
 const fsp = require('node:fs/promises')
 const path = require('node:path')
 const os = require('node:os')
-const { chromium, _electron } = require('playwright')
+const { chromium } = require('playwright')
+const { launch } = require('./electron.cjs')
 const { startFixture } = require('./controller-fixture.cjs')
 const { signIn, openChats } = require('./sign-in.cjs')
 
@@ -19,10 +20,10 @@ async function run() {
   const checks = [], errors = []
   try {
     if (native) {
-      app = await _electron.launch({ args: [path.join(root, 'desktop')], env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: fixture.origin } })
+      app = await launch({ args: [path.join(root, 'desktop')], env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: fixture.origin } })
       page = await app.firstWindow(); page.setDefaultTimeout(15000)
     } else {
-      browser = await chromium.launch({ headless: true, executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' })
+      browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
       page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'en-US' })
       page.setDefaultTimeout(15000); await page.goto(fixture.origin)
     }

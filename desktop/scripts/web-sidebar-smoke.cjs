@@ -7,7 +7,7 @@ const { verifySidebar } = require('./sidebar-check.cjs')
 const { signIn } = require('./sign-in.cjs')
 ;(async () => {
   const fixture = await startFixture({ webRoot: path.resolve(__dirname, '../../frontend/dist') })
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true })
+  const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'en-US' })
     await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto(fixture.origin)

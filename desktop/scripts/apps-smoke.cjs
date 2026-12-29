@@ -3,7 +3,8 @@ const fs = require('node:fs')
 const fsp = require('node:fs/promises')
 const os = require('node:os')
 const path = require('node:path')
-const { chromium, _electron } = require('playwright')
+const { chromium } = require('playwright')
+const { launch } = require('./electron.cjs')
 const { startFixture } = require('./controller-fixture.cjs')
 const { signIn } = require('./sign-in.cjs')
 
@@ -17,14 +18,13 @@ async function run() {
   let app, browser, page
   try {
     if (native) {
-      app = await _electron.launch({
+      app = await launch({
         args: [path.join(root, 'desktop')],
         env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: origin }
       })
       page = await app.firstWindow()
     } else {
-      const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-      browser = await chromium.launch({ headless: true, ...(fs.existsSync(chrome) ? { executablePath: chrome } : {}) })
+      browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
       page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' })
       await page.goto(origin)
     }

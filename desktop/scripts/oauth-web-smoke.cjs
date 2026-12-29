@@ -6,7 +6,7 @@ const { startOAuthFixture } = require('./oauth-loopback-fixture.cjs')
 const { signIn, openSettings } = require('./sign-in.cjs')
 async function run() {
  const fixture = await startOAuthFixture({ webRoot: path.resolve(__dirname, '../../frontend/dist') })
- const browser = await chromium.launch({ channel: 'chrome', headless: true })
+ const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
  try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } }); page.setDefaultTimeout(15000)
   await page.goto(fixture.origin)

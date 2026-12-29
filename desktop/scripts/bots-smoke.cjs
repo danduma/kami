@@ -11,7 +11,7 @@ async function run() {
   const out = path.join(root, 'test-results/bots')
   await fs.mkdir(out, { recursive: true })
   const fixture = await startFixture({ webRoot: path.join(root, 'frontend/dist') })
-  const browser = await chromium.launch({ headless: true, channel: 'chrome' })
+  const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
   const page = await browser.newPage({ viewport: { width: 1280, height: 1000 }, locale: 'en-US' })
   const errors = [], shot = name => page.screenshot({ path: path.join(out, name + '.png') })
   try {

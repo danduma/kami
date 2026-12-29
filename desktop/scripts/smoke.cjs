@@ -2,7 +2,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const os = require('node:os')
-const { _electron } = require('playwright')
+const { launch: start } = require('./electron.cjs')
 const { startFixture } = require('./controller-fixture.cjs')
 const { signIn, openSettings, openChats } = require('./sign-in.cjs')
 
@@ -12,7 +12,7 @@ async function run() {
   const output = path.resolve(process.env.DESKTOP_QA_OUTPUT || 'test-results/desktop')
   await fs.mkdir(output, { recursive: true })
   let app, page
-  const launch = controller => _electron.launch({
+  const launch = controller => start({
     ...(process.env.DESKTOP_EXECUTABLE ? { executablePath: path.resolve(process.env.DESKTOP_EXECUTABLE), args: [] } : { args: [path.resolve('.')] }),
     env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: controller },
   })

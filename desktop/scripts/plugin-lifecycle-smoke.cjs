@@ -8,7 +8,7 @@ const { signIn, openSettings } = require('./sign-in.cjs')
 async function run() {
   const root = path.resolve(__dirname, '../..')
   const fixture = await startFixture({ webRoot: path.join(root, 'frontend/dist') })
-  const browser = await chromium.launch({ headless: true, executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' })
+  const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' })
   const errors = []; page.on('pageerror', error => errors.push(error.message))
   let view = { catalog: [{ pluginId: 'office', package: '@fixture/office', name: 'Office tools', version: '1.0.0', icon: '/assets/plugins/office/icon.svg', description: { en: 'Office', 'zh-CN': 'Office' }, maintainer: 'Fixture', license: 'MIT' }], settings: { packages: { '@fixture/office': { catalogId: 'office', version: '1.0.0', enabled: true } } }, status: { runtime: 'running', packages: [{ name: '@fixture/office', version: '1.0.0', present: true }], instances: [{ id: 'office', package: '@fixture/office', state: 'ready' }] } }

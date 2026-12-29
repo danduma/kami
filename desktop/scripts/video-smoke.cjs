@@ -2,7 +2,8 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const os = require('node:os')
-const { _electron, chromium } = require('playwright')
+const { chromium } = require('playwright')
+const { launch } = require('./electron.cjs')
 const { startFixture } = require('./controller-fixture.cjs')
 const { signIn, openChats } = require('./sign-in.cjs')
 
@@ -19,7 +20,7 @@ async function run() {
       page = await browser.newPage({ viewport: { width: 1440, height: 829 }, locale: 'en-US' })
       await page.goto(fixture.origin)
     } else {
-      app = await _electron.launch({
+      app = await launch({
         ...(process.env.DESKTOP_EXECUTABLE ? { executablePath: process.env.DESKTOP_EXECUTABLE, args: [] } : { args: [path.resolve('.')] }),
         env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: fixture.origin },
       })

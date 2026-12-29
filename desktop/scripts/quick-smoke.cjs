@@ -4,7 +4,7 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const os = require('node:os')
-const { _electron } = require('playwright')
+const { launch } = require('./electron.cjs')
 const { startFixture } = require('./controller-fixture.cjs')
 const { signIn, openSettings } = require('./sign-in.cjs')
 
@@ -19,7 +19,7 @@ async function run() {
   const state = () => app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows().find(win => win.webContents.getURL().endsWith('/quick')); return win && { visible: win.isVisible(), focused: win.isFocused(), ...win.getBounds() } })
   const until = async (check, what) => { for (let tries = 0; tries < 60; tries++) { if (await check()) return; await new Promise(resolve => setTimeout(resolve, 100)) } assert.fail(what + ': ' + JSON.stringify(await state())) }
   try {
-    app = await _electron.launch({ args: [path.resolve('.')], env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: fixture.origin } })
+    app = await launch({ args: [path.resolve('.')], env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: fixture.origin } })
     const page = watch(await app.firstWindow())
     await page.evaluate(() => { localStorage.setItem('kami.desktop-language', 'en') }); await page.reload()
     await page.locator('input[autocomplete=username]').waitFor()
@@ -35,7 +35,7 @@ async function run() {
     await box.fill('What is on tomorrow?'); await shot('written'); await box.press('Enter')
     await small.getByText('Streaming reply received.', { exact: true }).last().waitFor(); await small.waitForTimeout(400); await shot('answered')
     const high = await state(); assert.ok(high.height > low.height && high.height <= 640, JSON.stringify([low, high]))
-    await page.getByText('What is on tomorrow?', { exact: true }).waitFor()
+    await page.locator('.transcript-scroll').getByText('What is on tomorrow?').last().waitFor() // Next to the name of the app in front, if there is one.
 
     // What is written goes along to Kami, and the window begins anew.
     await box.fill('and the day after'); await small.getByRole('button', { name: /^Open in Kami/ }).click()

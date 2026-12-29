@@ -98,8 +98,13 @@ To capture the independently built Web UI and Electron with identical fixtures:
 WEB_REFERENCE_DIST=/absolute/path/to/web/dist npm run test:visual
 ```
 
-Install Playwright Chromium with `npx playwright install chromium`, or set
-`CHROME_PATH` to an existing Chrome binary. Outputs go to ignored `test-results/`.
+Install Playwright's browser with `npx playwright install chromium-headless-shell`, or
+set `CHROME_PATH` to an existing Chrome binary. On macOS, Google Chrome enters the Dock at
+every start even when it is headless; Playwright's browser does not. Scripts start
+Electron through `scripts/electron.cjs`, so that it stays out of the Dock and its windows
+are transparent, never come to the front and let clicks through. `SHOW_WINDOWS=1` shows
+them. A packaged application in `DESKTOP_EXECUTABLE` always appears as its owner sees it.
+Outputs go to ignored `test-results/`.
 `DESKTOP_QA_OUTPUT` selects another output folder. See
 [the design and validation record](design/desktop-plan.zh-CN.md).
 

@@ -31,7 +31,7 @@ async function run() {
     Object.assign(connections[0].values, input.values); return [200, connections[0]]
   }
   const fixture = await startFixture({ webRoot: path.join(root, 'frontend/dist'), newcomer: true, connectors })
-  const browser = await chromium.launch({ headless: true, channel: 'chrome' })
+  const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
   const errors = []
   let page
   const shot = name => page.screenshot({ path: path.join(out, name + '.png') })

@@ -3,7 +3,7 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const os = require('node:os')
 const http = require('node:http')
-const { _electron } = require('playwright')
+const { launch } = require('./electron.cjs')
 const { startOAuthFixture } = require('./oauth-loopback-fixture.cjs')
 const { signIn, openSettings } = require('./sign-in.cjs')
 async function run() {
@@ -11,7 +11,7 @@ async function run() {
  const output = path.resolve('../test-results/oauth'); await fs.mkdir(output, { recursive: true })
  let app, page
  try {
-  app = await _electron.launch({ args: [path.resolve('.')], env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: fixture.origin } })
+  app = await launch({ args: [path.resolve('.')], env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: fixture.origin } })
   page = await app.firstWindow(); page.setDefaultTimeout(15000)
   await page.locator('input[autocomplete=username]').waitFor()
   await page.locator('.language-picker select').selectOption('en')

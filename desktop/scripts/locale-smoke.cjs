@@ -2,7 +2,8 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 const os = require('node:os')
 const path = require('node:path')
-const { chromium, _electron } = require('playwright')
+const { chromium } = require('playwright')
+const { launch } = require('./electron.cjs')
 const { startFixture } = require('./controller-fixture.cjs')
 const { languages, resolveLanguage } = require('../../frontend/src/i18n/languages.cjs')
 const { signIn, openSettings } = require('./sign-in.cjs')
@@ -22,7 +23,7 @@ async function run() {
   }
   try {
     await fs.mkdir(output, { recursive: true })
-    browser = await chromium.launch({ channel: 'chrome', headless: true })
+    browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
     for (const preferred of ['en-US', 'zh-CN', 'zh-TW', 'es-MX', 'ja-JP', 'pt-PT', 'fr-CA', 'de-DE', 'ko-KR', 'ar']) {
       const context = await browser.newContext({ locale: preferred, viewport: { width: 1280, height: 900 } })
       const page = await context.newPage(); watch(page)
@@ -66,7 +67,7 @@ async function run() {
     await retry.waitForFunction(() => document.documentElement.lang === 'ko')
 
     const launchDesktop = async () => {
-      app = await _electron.launch({
+      app = await launch({
         ...(process.env.DESKTOP_EXECUTABLE ? { executablePath: path.resolve(process.env.DESKTOP_EXECUTABLE), args: [root] } : { args: [root] }),
         env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: fixture.origin },
       })

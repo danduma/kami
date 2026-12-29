@@ -10,7 +10,7 @@ async function run() {
   const root = path.resolve(__dirname, '../..'), output = path.join(root, 'work/tmp/schedules')
   await fs.mkdir(output, { recursive: true })
   const fixture = await startFixture({ webRoot: process.env.WEB_ROOT || path.join(root, 'frontend/dist') })
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true })
+  const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
   try {
     const page = await browser.newPage({ viewport: { width: 1300, height: 900 }, locale: 'en-US' })
     const errors = []; page.on('pageerror', error => errors.push(error.message)); page.setDefaultTimeout(8000)

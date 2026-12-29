@@ -7,7 +7,7 @@ const http = require('node:http')
 const os = require('node:os')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
-const { _electron } = require('playwright')
+const { launch } = require('./electron.cjs')
 const { startFixture } = require('./controller-fixture.cjs')
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }
@@ -41,7 +41,7 @@ async function run() {
   const { KAMI_DESKTOP_CONTROLLER: _, ...env } = process.env
   let app, problems
   const open = async () => {
-    problems = []; app = await _electron.launch({ args: [root], env: { ...env, KAMI_DESKTOP_USER_DATA: folder } })
+    problems = []; app = await launch({ args: [root], env: { ...env, KAMI_DESKTOP_USER_DATA: folder } })
     const page = await app.firstWindow(); page.setDefaultTimeout(15000)
     page.on('pageerror', error => problems.push(String(error)))
     page.on('console', message => { if (/Content Security Policy/i.test(message.text())) problems.push(message.text()) })

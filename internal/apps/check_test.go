@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"kami/internal/testsupport/browser"
 )
 
 // checkedStore looks at every build in the Chromium of this computer, without a sandbox
@@ -25,20 +27,14 @@ func checkedStore(t *testing.T) *Store {
 	if err != nil {
 		t.Skip("needs Node")
 	}
-	browser := ""
-	for _, path := range []string{os.Getenv("AGENT_BROWSER_EXECUTABLE_PATH"), "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"} {
-		if _, err := os.Stat(path); err == nil {
-			browser = path
-			break
-		}
-	}
-	if browser == "" {
+	chromium := browser.Chromium()
+	if chromium == "" {
 		t.Skip("needs Chromium; name it in AGENT_BROWSER_EXECUTABLE_PATH")
 	}
 	sdk, _ := filepath.Abs("../../build/apps/sdk")
 	s, _ := testStore(t)
 	s.Look = func(ctx context.Context, look LookProcess) ([]byte, error) {
-		command := exec.CommandContext(ctx, node, look.Script, look.Address, sdk, browser)
+		command := exec.CommandContext(ctx, node, look.Script, look.Address, sdk, chromium)
 		command.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + look.Temporary, "TMPDIR=" + look.Temporary, "KAMI_APP=" + look.App}
 		command.Stderr = os.Stderr
 		return command.Output()

@@ -3,7 +3,8 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const os = require('node:os')
 const http = require('node:http')
-const { _electron, chromium } = require('playwright')
+const { chromium } = require('playwright')
+const { launch } = require('./electron.cjs')
 const { startModelOAuthFixture } = require('./model-oauth-fixture.cjs')
 const { signIn, openSettings } = require('./sign-in.cjs')
 async function send(origin, route, options) { const r = await fetch(origin + route, options); assert.ok(r.ok, route + ': ' + r.status); return r.json() }
@@ -60,7 +61,7 @@ async function run() {
  const fixture = await startModelOAuthFixture({ host: process.env.MODEL_OAUTH_HOST, webRoot: path.resolve('../frontend/dist') }), profile = await fs.mkdtemp(path.join(os.tmpdir(), 'kami-model-oauth-'))
  let app, browser, page
  try {
-  app = await _electron.launch({ args: [path.resolve('.')], env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: fixture.origin } })
+  app = await launch({ args: [path.resolve('.')], env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: fixture.origin } })
   page = await app.firstWindow(); const desktopID = await prepare(page, fixture.origin)
   await app.evaluate(({ shell }) => { global.modelOAuthOpened = []; shell.openExternal = async url => { global.modelOAuthOpened.push(url) } })
   await desktopSignIn(page, fixture.origin)
@@ -98,7 +99,7 @@ async function run() {
   await page.getByRole('button', { name: 'Use your ChatGPT plan', exact: true }).waitFor()
   assert.deepEqual(Object.keys((await send(fixture.origin, '/v1/settings/models')).endpoints), [desktopID])
   await app.close(); app = undefined
-  browser = await chromium.launch({ channel: 'chrome', headless: true })
+  browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
   page = await browser.newPage({ viewport: { width: 390, height: 844 } }); await page.goto(fixture.origin); const webID = await prepare(page, fixture.origin)
   let failCatalog = true
   await page.route('**/available-models', route => {

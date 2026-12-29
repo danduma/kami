@@ -14,6 +14,7 @@ import (
 
 	"kami/internal/apps"
 	"kami/internal/cliagents/driver"
+	"kami/internal/testsupport/browser"
 )
 
 // checkedAppTool is the `app` tool of a Host that checks builds in a real Chromium.
@@ -81,16 +82,15 @@ func TestAWorkerHearsWhyItsBuildWasRefused(t *testing.T) {
 	if err != nil {
 		t.Skip("needs Node")
 	}
-	browsers := []string{hostBrowser(), "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
-	at := slices.IndexFunc(browsers, func(path string) bool { _, err := os.Stat(path); return err == nil })
-	if at < 0 {
+	chromium := browser.Chromium()
+	if chromium == "" {
 		t.Skip("needs Chromium; name it in AGENT_BROWSER_EXECUTABLE_PATH")
 	}
 	t.Setenv("HOST_API_TOKEN", "synthetic-secret")
 	sdk, _ := filepath.Abs("../../build/apps/sdk")
 	programs := &openPrograms{}
 	root := t.TempDir()
-	tool, store := checkedAppTool(t, root, appCheck{node: node, sdk: sdk, browser: browsers[at], programs: programs})
+	tool, store := checkedAppTool(t, root, appCheck{node: node, sdk: sdk, browser: chromium, programs: programs})
 	brokenChangeStaysOut(t, tool, store)
 	for _, access := range programs.access {
 		if access.Owner || len(access.Own) != 1 || len(access.Write)+len(access.Read)+len(access.Look)+len(access.Connect) != 0 ||

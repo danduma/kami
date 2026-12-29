@@ -2,7 +2,8 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 const os = require('node:os')
 const path = require('node:path')
-const { chromium, _electron } = require('playwright')
+const { chromium } = require('playwright')
+const { launch } = require('./electron.cjs')
 const { startNavigationFixture } = require('./navigation-fixture.cjs')
 const { signIn, openSettings } = require('./sign-in.cjs')
 async function run() {
@@ -13,10 +14,10 @@ async function run() {
   const native = process.env.NAVIGATION_NATIVE_DESKTOP === '1', mode = native ? 'desktop' : 'web', errors = [], checks = []
   try {
     if (native) {
-      app = await _electron.launch({ args: [path.join(root, 'desktop')], env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: fixture.origin } })
+      app = await launch({ args: [path.join(root, 'desktop')], env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: fixture.origin } })
       page = await app.firstWindow()
     } else {
-      browser = await chromium.launch({ headless: true, executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' })
+      browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
       page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' })
       await page.goto(fixture.origin)
     }

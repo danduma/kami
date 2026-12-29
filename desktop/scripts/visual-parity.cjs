@@ -2,7 +2,8 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const os = require('node:os')
 const assert = require('node:assert/strict')
-const { chromium, _electron } = require('playwright')
+const { chromium } = require('playwright')
+const { launch } = require('./electron.cjs')
 const { startFixture } = require('./controller-fixture.cjs')
 const { signIn, openSettings, openChats } = require('./sign-in.cjs')
 
@@ -16,7 +17,7 @@ async function run() {
   try {
     browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), headless: true })
     const web = await browser.newPage({ viewport: { width: 1440, height: 960 }, locale: 'en-US' })
-    app = await _electron.launch({ args: [path.resolve('.')], env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: fixture.origin } })
+    app = await launch({ args: [path.resolve('.')], env: { ...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: fixture.origin } })
     const desktop = await app.firstWindow()
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 998))
     await desktop.waitForTimeout(500)
