@@ -1,0 +1,37 @@
+/* The model picker: a harness, a list of models with a search, and the effort. */
+.model-menu { display: flex; flex-direction: column; gap: 10px; }
+.model-menu .chat-route { margin: 0; padding: 0; border: 0; gap: 10px; }
+.model-menu .model-picker-effort { margin: 0; flex: none; }
+.model-menu .model-picker-effort > div { grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); }
+.picker-caption { margin: 0; color: var(--muted); font-size: 11.5px; font-weight: 500; }
+.picker-select { display: grid; gap: 6px; flex: none; }
+.picker-select-trigger { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 36px; padding: 0 10px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 13px; text-align: left; }
+.picker-select-trigger > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker-select-trigger > svg:last-child { flex: none; color: var(--muted); transition: transform 160ms var(--ease); }
+.picker-select-trigger[aria-expanded=true] > svg:last-child { transform: rotate(180deg); }
+.picker-select-trigger[aria-disabled=true] { opacity: .6; }
+.picker-select > .picker-rows { padding: 4px; border: 1px solid var(--line); border-radius: 9px; }
+.picker-models { display: grid; gap: 6px; }
+.picker-models { --row: 34px; --list: min(calc(var(--rows) * var(--row)), 190px); }
+/* It keeps its height while a search shortens it, so that the menu does not jump. */
+.picker-models > .picker-rows { box-sizing: border-box; min-height: var(--list); max-height: 190px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.picker-models h3 { padding: 8px 9px 4px; }
+.picker-models > p { box-sizing: border-box; min-height: var(--list); margin: 0; padding: 8px 9px; color: var(--muted); }
+.picker-search { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--field); color: var(--muted); }
+.picker-search:focus-within { border-color: var(--accent); }
+.picker-search input:focus-visible { outline: none; }
+.picker-search input { flex: 1; min-width: 0; height: 34px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font-size: 13px; }
+.picker-row { display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 4px 9px; border-radius: 7px; color: var(--ink); font-size: 13px; cursor: pointer; }
+.picker-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.picker-row small { display: block; color: var(--muted); font-size: 11px; }
+.picker-row > svg { flex: none; }
+.picker-row[data-active] { background: var(--surface-2); }
+.picker-row[aria-selected=true] { background: var(--accent-soft); color: var(--accent); }
+.picker-row[aria-disabled=true] { opacity: .5; cursor: default; }
+@media (max-width: 760px) {
+  .picker-models { --row: 44px; --list: min(calc(var(--rows) * var(--row)), 264px); }
+  .picker-models > .picker-rows { max-height: 264px; }
+  .picker-row, .picker-select-trigger, .picker-search { min-height: 44px; font-size: 14px; }
+  .picker-search input { height: 42px; font-size: 16px; }
+}
+@media (min-width: 761px) { .composer.has-tools .model-picker-menu.model-menu { max-height: min(500px, 70dvh); } }

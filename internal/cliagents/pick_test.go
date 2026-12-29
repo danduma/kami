@@ -160,7 +160,7 @@ func TestWhyNothingWasPicked(t *testing.T) {
 	none := refused([]AccountStatus{full, sooner, ready(Agy, "free")}, Request{Account: "full"})
 	same(t, "both windows must begin again", none.ResetsAt, pickTime.Add(48*time.Hour))
 	same(t, "the other agents", len(none.Available), 1)
-	same(t, "what people read", none.Failure.Message, `Codex "FULL" is used up until 2026-12-27 12:00 UTC. Available now: Antigravity "FREE".`)
+	same(t, "what people read", none.Failure.Message, `Codex (FULL) is used up until 2026-12-27 12:00 UTC. Available now: Antigravity (FREE).`)
 
 	none = refused([]AccountStatus{full, sooner}, Request{})
 	same(t, "the first account that comes back", none.ResetsAt, pickTime.Add(3*time.Hour))
@@ -267,5 +267,13 @@ func TestClaudeDefaultRanOut(t *testing.T) {
 			_, err = pick(all, Request{Model: "opus"}, later)
 			must(t, err)
 		})
+	}
+}
+
+func TestLabelDoesNotRepeatTheNameOfTheAgent(t *testing.T) {
+	for name, want := range map[string]string{"Codex": "Codex", "": "Codex", "Codex 2": "Codex 2", "Work": "Codex (Work)"} {
+		if got := label(Account{CLI: Codex, Name: name}); got != want {
+			t.Errorf("an account called %q reads %q, not %q", name, got, want)
+		}
 	}
 }

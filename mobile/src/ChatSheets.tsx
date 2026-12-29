@@ -1,11 +1,12 @@
 import { activeEffort, effortNames, efforts, type ReasoningEffort } from '../../frontend/src/settings/effort'
-import { modelProtocol, protocolNames } from '../../frontend/src/settings/modelProtocol'
+import { namedModels } from '../../frontend/src/settings/modelName'
+import { find } from '../../frontend/src/layout/find'
 import { useLocale } from './locale'
 import { chatHarness } from '../../frontend/src/agents/routes'
 import { useRoutes } from '../../frontend/src/agents/useRoutes'
 import { ChatRouteChoice } from './ChatComposer'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Alert, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { Check, Plus, Share2, Trash2 } from 'lucide-react-native'
 import { Controller, problem, type ModelSelection, type ModelSettings } from './api'
 import type { Answer, PendingQuestion } from '../../frontend/src/chat/transcript'
@@ -22,10 +23,14 @@ export function ModelSheet({ api, chat, choice, close, choose, settingsOpen }: {
   const [data, setData] = useState<ModelSettings>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [search, setSearch] = useState('')
   useEffect(() => {
     api.modelSettings().then(setData).catch(e => setError(problem(e, '无法读取模型列表。')))
   }, [api])
   const selected = choice ?? { endpointId: data?.defaultEndpointId ?? '', modelId: data?.endpoints[data.defaultEndpointId]?.models[0] }
+  const endpoints = Object.entries(data?.endpoints ?? {}), all = endpoints.reduce((sum, [, endpoint]) => sum + endpoint.models.length, 0)
+  const groups = endpoints.map(([endpointId, endpoint]) => ({ endpointId, name: endpoint.name,
+    models: find(namedModels(endpoint.models.map(id => ({ id }))).map(model => ({ modelId: model.id, title: model.name, also: model.id })), search, Infinity) })).filter(group => group.models.length)
   const effort = activeEffort(data, selected.modelId ? { ...selected, modelId: selected.modelId } : undefined)
   async function setEffort(reasoningEffort: ReasoningEffort) {
     if (!selected.modelId) return
@@ -42,9 +47,13 @@ export function ModelSheet({ api, chat, choice, close, choose, settingsOpen }: {
         <Text numberOfLines={2} style={[s.meta, { textAlign: 'center', color: value === effort ? accent : ink }]}>{t(effortNames[value])}</Text></Pressable>)}
     </View></View>}
     {!harness && data && !Object.keys(data.endpoints).length && <Hint>{t('请先添加端点并设置默认模型。')}</Hint>}
-    {!harness && Object.entries(data?.endpoints ?? {}).map(([endpointId, endpoint]) => <View key={endpointId} style={{ gap: 6 }}>
-      <Text style={s.caption}>{endpoint.name} · {protocolNames[modelProtocol(endpoint.protocol)]}</Text>
-      {endpoint.models.map(modelId => {
+    {!harness && all > 1 && <TextInput accessibilityLabel={t('Search models')} placeholder={t('Search models')} placeholderTextColor={muted} value={search} onChangeText={setSearch}
+      autoCapitalize="none" autoCorrect={false} style={s.field} />}
+    {!harness && !!search.trim() && !groups.length && <Hint>{t('No matching models.')}</Hint>}
+    {!harness && groups.map(({ endpointId, name, models }) => <View key={endpointId} style={{ gap: 6 }}>
+      {/* Which endpoint a model comes from only matters when there are several. */}
+      {endpoints.length > 1 && <Text style={s.caption}>{name}</Text>}
+      {models.map(({ modelId, title }) => {
         const active = endpointId === selected.endpointId && modelId === selected.modelId
         return <Pressable key={modelId} accessibilityRole="button" accessibilityState={{ selected: active }} disabled={busy} onPress={async () => {
           setBusy(true)
@@ -53,7 +62,7 @@ export function ModelSheet({ api, chat, choice, close, choose, settingsOpen }: {
           catch (e) { setError(problem(e, '无法切换模型。')) }
           finally { setBusy(false) }
         }} style={[s.row, { minHeight: 48, paddingHorizontal: 13, borderRadius: 13, backgroundColor: active ? wash : glass }]}>
-          <Text numberOfLines={2} style={[s.body, { flex: 1 }]}>{modelId}</Text>{active && <Check size={17} color={accent} />}
+          <Text numberOfLines={2} style={[s.body, { flex: 1 }]}>{title}</Text>{active && <Check size={17} color={accent} />}
         </Pressable>
       })}
     </View>)}

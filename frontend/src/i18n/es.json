@@ -535,6 +535,8 @@
   "No indexes configured. Add a reviewed index URL to browse packages.": "No hay índices configurados. Agregue una URL de índice revisada para buscar paquetes.",
   "No matching plugins.": "No hay complementos coincidentes.",
   "No matching apps.": "No hay apps coincidentes.",
+  "Search models": "Buscar modelos",
+  "No matching models.": "No hay modelos coincidentes.",
   "No other devices yet": "Aún no hay otros dispositivos",
   "No provider is in use. Save a key and choose a provider.": "No hay ningún proveedor en uso. Guarde una clave y elija un proveedor.",
   "No scheduled tasks": "No hay tareas programadas",

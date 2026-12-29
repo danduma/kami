@@ -1,18 +1,25 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
+import { Sparkles } from 'lucide-react'
 import type { ChatQuestion, Route } from '../api/routeCalls'
 import { chatRouteState, defaultModel, healthText, nativeRoute, optionFor, routeOf, waitingText } from '../agents/routes'
 import { useRoutes } from '../agents/useRoutes'
+import { Logo } from '../brands/Logo'
+import { HarnessAvatar } from '../HarnessAvatar'
 import { useLocale } from '../locale'
+import { effortName } from '../settings/effort'
+import { modelName, namedModels } from '../settings/modelName'
+import { ModelList, PickerSegments, PickerSelect } from './PickerList'
 import '../settings/routes.css'
 
 /** Chooses the harness of one chat, in the model picker. */
 export function ChatRouteChoice({ chat, busy, onSaving }: { chat: string; busy: boolean; onSaving: (value: boolean) => void }) {
-  const { t, language } = useLocale(), { manager, view } = useRoutes(chat), field = useId()
+  const { t, language } = useLocale(), { manager, view } = useRoutes(chat)
   const [saving, setSaving] = useState(false), [error, setError] = useState('')
   if (!manager || !view?.chat) return null
   const preferred = view.chat.preferred, chosen = optionFor(view.options, preferred)
   const clis = view.options.filter(option => option.engine === 'cli')
   const model = chosen?.models?.find(item => item.id === preferred.model)
+  const usual = defaultModel(chosen)
   async function choose(route: Route) {
     setSaving(true); onSaving(true); setError('')
     try { await manager!.saveChat(chat, route) }
@@ -21,29 +28,23 @@ export function ChatRouteChoice({ chat, busy, onSaving }: { chat: string; busy: 
   }
   const value = preferred.engine === 'auto' ? 'auto' : chosen?.engine === 'cli' ? chosen.id : 'native'
   return <div className="chat-route">
-    <label htmlFor={field}>{t('Harness')}
-      <select id={field} value={value} disabled={busy || saving} onChange={event => {
-        const option = clis.find(item => item.id === event.target.value)
-        void choose(event.target.value === 'auto' ? { engine: 'auto' } : option ? routeOf(option) : nativeRoute)
-      }}>
-        <option value="native">{t('Kami, with the chat’s model')}</option>
-        <option value="auto">{t('Automatic')}</option>
-        {clis.map(option => <option key={option.id} value={option.id} disabled={option.rank <= 0 && option.id !== value}>
-          {option.label}{option.health !== 'ready' ? ' · ' + healthText(option, t, language) : ''}</option>)}
-      </select>
-    </label>
-    {chosen?.engine === 'cli' && !!chosen.models?.length && <label htmlFor={field + 'model'}>{t('Model')}
-      <select id={field + 'model'} value={preferred.model ?? ''} disabled={busy || saving} onChange={event => { void choose(routeOf(chosen, event.target.value)) }}>
-        <option value="">{t('Default ({name})', { name: defaultModel(chosen)?.name || defaultModel(chosen)?.id || '' })}</option>
-        {chosen.models.map(item => <option key={item.id} value={item.id}>{item.name || item.id}</option>)}
-      </select>
-    </label>}
-    {chosen?.engine === 'cli' && !!model?.efforts?.length && <label htmlFor={field + 'effort'}>{t('Effort')}
-      <select id={field + 'effort'} value={preferred.effort ?? ''} disabled={busy || saving} onChange={event => { void choose(routeOf(chosen, model.id, event.target.value)) }}>
-        <option value="">{t('Default')}</option>
-        {model.efforts.map(effort => <option key={effort} value={effort}>{effort}</option>)}
-      </select>
-    </label>}
+    <PickerSelect label={t('Harness')} value={value} disabled={busy || saving} onChange={next => {
+      const option = clis.find(item => item.id === next)
+      void choose(next === 'auto' ? { engine: 'auto' } : option ? routeOf(option) : nativeRoute)
+    }} options={[
+      { value: 'native', label: t('Kami, with the chat’s model'), icon: <HarnessAvatar className="" size={18} /> },
+      { value: 'auto', label: t('Automatic'), icon: <Sparkles size={16} aria-hidden="true" /> },
+      ...clis.map(option => ({
+        value: option.id, label: option.label, icon: <Logo id={option.route.cli || option.vendor} size={17} />,
+        note: option.health === 'ready' ? undefined : healthText(option, t, language), disabled: option.rank <= 0 && option.id !== value,
+      })),
+    ]} />
+    {chosen?.engine === 'cli' && !!chosen.models?.length && <ModelList key={chosen.id} selected={preferred.model ?? ''} disabled={busy || saving} onChoose={row => { void choose(routeOf(chosen, row.key)) }} rows={[
+      { key: '', title: t('Default ({name})', { name: modelName(usual?.name || usual?.id || '') }) },
+      ...namedModels(chosen.models).map(item => ({ key: item.id, title: item.name, also: item.id })),
+    ]} />}
+    {chosen?.engine === 'cli' && !!model?.efforts?.length && <PickerSegments label={t('Effort')} value={preferred.effort ?? ''} disabled={busy || saving} onChange={effort => { void choose(routeOf(chosen, model.id, effort)) }}
+      options={[{ value: '', label: t('Default') }, ...model.efforts.map(effort => ({ value: effort, label: effortName(effort, t) }))]} />}
     {error && <small role="alert">{t(error)}</small>}
   </div>
 }

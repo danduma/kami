@@ -1,12 +1,16 @@
-import { activeEffort, effortNames, efforts } from '../settings/effort'
-import { modelProtocol, protocolNames } from '../settings/modelProtocol'
+import { activeEffort, effortNames, efforts, type ReasoningEffort } from '../settings/effort'
+import { modelName, namedModels } from '../settings/modelName'
 import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '../locale'
-import { Check, ChevronDown, Cpu } from 'lucide-react'
+import { ChevronDown, Cpu } from 'lucide-react'
 import { chatHarness, routeName } from '../agents/routes'
 import { useRoutes } from '../agents/useRoutes'
 import { ChatRouteChoice, ChatRouteState } from './ChatRoute'
+import { ModelList, PickerSegments, type ModelRow } from './PickerList'
 import { getModelSettings, getSessionModel, saveSessionModel, settingsApplyFailed, type ModelSelection, type ModelSettings, type SessionModel } from '../api/controller'
+
+type ChatModel = ModelRow & { endpointId: string; modelId: string }
+const rowKey = (endpointId: string, modelId: string) => endpointId + '/' + modelId
 
 export function ModelPicker({ userId, id, settingsVersion, onSettings, onSaving, generating }: {
   userId: string
@@ -20,7 +24,6 @@ export function ModelPicker({ userId, id, settingsVersion, onSettings, onSaving,
   const [catalog, setCatalog] = useState<ModelSettings>()
   const [route, setRoute] = useState<SessionModel>()
   const [open, setOpen] = useState(false)
-  const [endpointId, setEndpointID] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -88,8 +91,12 @@ export function ModelPicker({ userId, id, settingsVersion, onSettings, onSaving,
   const activeName = active && catalog?.endpoints[active.endpointId]?.name
   const effort = activeEffort(catalog, active)
   const choices = Object.entries(catalog?.endpoints ?? {})
+  // Which endpoint a model comes from only matters when there are several.
+  const rows = choices.flatMap(([endpointId, endpoint]) => namedModels(endpoint.models.map(id => ({ id }))).map((model): ChatModel => ({
+    key: rowKey(endpointId, model.id), endpointId, modelId: model.id, title: model.name, also: model.id, ...(choices.length > 1 && { group: endpoint.name }),
+  })))
   const label = harnessName ? harnessName : route?.status === 'unavailable' ? t('Model unavailable') : activeName && active
-    ? activeName + ' / ' + active.modelId : id ? t('Choose model') : t('Configure model')
+    ? (choices.length > 1 ? activeName + ' / ' : '') + modelName(active.modelId) : id ? t('Choose model') : t('Configure model')
   return <div className="model-picker" ref={picker} onBlur={event => {
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
   }} onKeyDown={event => {
@@ -102,32 +109,21 @@ export function ModelPicker({ userId, id, settingsVersion, onSettings, onSaving,
     <button ref={trigger} type="button" className="model-picker-trigger" title={label} aria-expanded={id && (choices.length || canRoute) ? open : undefined}
       disabled={busy || routeSaving} onClick={() => {
         if (!id || !choices.length && !canRoute) onSettings()
-        else {
-          setEndpointID(active?.endpointId && catalog?.endpoints[active.endpointId] ? active.endpointId : defaultId || choices[0]?.[0] || '')
-          setOpen(!open)
-        }
+        else setOpen(!open)
       }}>
       <Cpu size={15} aria-hidden="true" />
       <span className="model-picker-label">{harnessName ? <><small>{t('Harness')}</small><strong>{harnessName}</strong></> : activeName && active && route?.status !== 'unavailable'
-        ? <><small>{activeName}</small><strong>{active.modelId}{effort && ' · ' + t(effortNames[effort])}</strong></> : label}</span>{id && (choices.length > 0 || canRoute) && <ChevronDown size={14} />}
+        ? <><small>{activeName}</small><strong>{modelName(active.modelId)}{effort && ' · ' + t(effortNames[effort])}</strong></> : label}</span>{id && (choices.length > 0 || canRoute) && <ChevronDown size={14} />}
     </button>
-    {open && catalog && <div className="model-picker-menu">
+    {open && catalog && <div className="model-picker-menu model-menu">
       {id && canRoute && <ChatRouteChoice chat={id} busy={busy} onSaving={value => { setRouteSaving(value); onSaving(value) }} />}
       {!harness && choices.length > 0 && <>
-      <label>{t('Endpoint')}<select value={endpointId} onChange={event => setEndpointID(event.target.value)}>
-        {choices.map(([id, endpoint]) => <option key={id} value={id}>{endpoint.name} · {protocolNames[modelProtocol(endpoint.protocol)]}</option>)}
-      </select></label>
-      <div className="model-picker-options">
-        {catalog.endpoints[endpointId]?.models.map(modelId => <button type="button" key={modelId} disabled={busy}
-          aria-pressed={active?.endpointId === endpointId && active.modelId === modelId}
-          onClick={() => { void select({ endpointId, modelId, ...(active?.reasoningEffort && { reasoningEffort: active.reasoningEffort }) }) }}><span>{modelId}</span>
-          {active?.endpointId === endpointId && active.modelId === modelId && <Check size={15} aria-hidden="true" />}
-        </button>)}
-      </div>
-      {id && active && effort && <div className="model-picker-effort" role="group" aria-label={t('Effort')}><span>{t('Effort')}</span><div>
-        {efforts.map(value => <button type="button" key={value} disabled={busy} aria-pressed={effort === value}
-          onClick={() => { void select({ ...active, reasoningEffort: value }, true) }}>{t(effortNames[value])}</button>)}
-      </div></div>}
+        <ModelList rows={rows} selected={active ? rowKey(active.endpointId, active.modelId) : undefined} disabled={busy} onChoose={row => {
+          const { endpointId, modelId } = row as ChatModel
+          void select({ endpointId, modelId, ...(active?.reasoningEffort && { reasoningEffort: active.reasoningEffort }) })
+        }} />
+        {id && active && effort && <PickerSegments label={t('Effort')} value={effort} disabled={busy} options={efforts.map(value => ({ value, label: t(effortNames[value]) }))}
+          onChange={value => { void select({ ...active, reasoningEffort: value as ReasoningEffort }, true) }} />}
       </>}
     </div>}
     {id && <ChatRouteState chat={id} />}

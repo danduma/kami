@@ -1,3 +1,4 @@
+import { modelName } from '../../frontend/src/settings/modelName'
 import { Appear, Arrivals, Fade, Grow, LiveContext } from './motion'
 import { AccountsContext } from './Accounts'
 import { ChatComposer, ChatRouteState, DraftAttachments, AttachmentToolbarSheet, composerStyles, RouteQuestionCards } from './ChatComposer'
@@ -347,7 +348,7 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
           <ChatMenu onImprove={() => show('improve')} onFiles={() => show('files')} onModel={() => show('model')} onPermission={() => {
             const mode = livePermission()
             if (mode) { setPermission({ id, mode }); show('permission') }
-          }} choices={id ? () => ({ model: harnessName || (selectedModel?.modelId || defaultModel || t('选择模型')) + (effort ? ' · ' + t(effortNames[effort]) : ''),
+          }} choices={id ? () => ({ model: harnessName || (modelName(selectedModel?.modelId || defaultModel || '') || t('选择模型')) + (effort ? ' · ' + t(effortNames[effort]) : ''),
             permission: livePermission() ? t(permissionNames[livePermission()!]) : '', permissionDisabled: !isIdle() || sending || !livePermission() }) : undefined} />
         </View>
       </View>

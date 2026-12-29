@@ -1,3 +1,5 @@
+import { effortName } from '../../frontend/src/settings/effort'
+import { modelName, namedModels } from '../../frontend/src/settings/modelName'
 import { useState, type ComponentRef, type ReactNode, type Ref } from 'react'
 import { Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
 import { FileText, ImagePlus, Images, X } from 'lucide-react-native'
@@ -77,9 +79,9 @@ export function ChatRouteChoice({ chat }: { chat: string }) {
     }} options={[{ value: 'native', label: 'Kami, with the chat’s model' }, { value: 'auto', label: 'Automatic' },
       ...clis.map(option => ({ value: option.id, label: option.label + (option.health === 'ready' ? '' : ' · ' + healthText(option, t, language)) }))]} />
     {chosen?.engine === 'cli' && !!chosen.models?.length && <Choice label="Model" value={preferred.model ?? ''} disabled={busy} onChange={value => { void choose(routeOf(chosen, value)) }}
-      options={[{ value: '', label: t('Default ({name})', { name: defaultModel(chosen)?.name || defaultModel(chosen)?.id || '' }) }, ...chosen.models.map(item => ({ value: item.id, label: item.name || item.id }))]} />}
+      options={[{ value: '', label: t('Default ({name})', { name: modelName(defaultModel(chosen)?.name || defaultModel(chosen)?.id || '') }) }, ...namedModels(chosen.models).map(item => ({ value: item.id, label: item.name }))]} />}
     {chosen?.engine === 'cli' && !!model?.efforts?.length && <Choice label="Effort" value={preferred.effort ?? ''} disabled={busy} onChange={value => { void choose(routeOf(chosen, model.id, value)) }}
-      options={[{ value: '', label: 'Default' }, ...model.efforts.map(effort => ({ value: effort, label: effort }))]} />}
+      options={[{ value: '', label: 'Default' }, ...model.efforts.map(effort => ({ value: effort, label: effortName(effort, t) }))]} />}
     <Hint error>{error}</Hint>
   </View>
 }

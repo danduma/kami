@@ -535,6 +535,8 @@
   "No indexes configured. Add a reviewed index URL to browse packages.": "尚未配置索引。新增經過稽核的索引地址後即可瀏覽外掛。",
   "No matching plugins.": "沒有找到匹配的外掛。",
   "No matching apps.": "沒有符合的應用程式。",
+  "Search models": "搜尋模型",
+  "No matching models.": "沒有符合的模型。",
   "No other devices yet": "還沒有其他裝置",
   "No provider is in use. Save a key and choose a provider.": "尚未啟用供應商。請儲存金鑰並選擇供應商。",
   "No scheduled tasks": "暫無定時任務",

@@ -50,7 +50,7 @@ Some answers come as a card you can use: a choice between options, your days, a 
 
 The buttons under the message box hold the settings for that chat only. On the phone they are behind the slider button above the chat.
 
-- **Model and effort.** More effort means longer thinking.
+- **Harness, model and effort.** The harness is who answers: Kami itself, or one of your [coding agents](agents.md). Type to search the models. More effort means longer thinking.
 - **Permissions**, for files and commands on Kami's own computer:
 
 | Setting | Kami may |

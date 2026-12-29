@@ -535,6 +535,8 @@
   "No indexes configured. Add a reviewed index URL to browse packages.": "구성된 색인이 없습니다. 패키지를 찾아보려면 검토된 색인 URL을 추가하세요.",
   "No matching plugins.": "일치하는 플러그인이 없습니다.",
   "No matching apps.": "일치하는 앱이 없습니다.",
+  "Search models": "모델 검색",
+  "No matching models.": "일치하는 모델이 없습니다.",
   "No other devices yet": "아직 다른 기기 없음",
   "No provider is in use. Save a key and choose a provider.": "사용 중인 공급자가 없습니다. 키를 저장하고 제공업체를 선택하세요.",
   "No scheduled tasks": "예정된 작업 없음",

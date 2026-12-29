@@ -15,8 +15,8 @@ func TestDescribeAgentsNamesWhoCanWorkAndKeepsStill(t *testing.T) {
 	all := []AccountStatus{work, full, out, off, shared}
 
 	const want = "Agents you can use\n\n" +
-		"- Codex \"WORK\", account work: for big changes. Models: gpt-6.1-sol, gpt-6.1-astra. Capacity: spare.\n" +
-		"- Claude Code \"HOME\", account home. Models: default (now claude-opus-5-6), opus (now claude-opus-5-6), sonnet (now claude-sonnet-5-6). It is used up until 2026-12-25 14:00 UTC.\n"
+		"- Codex (WORK), account work: for big changes. Models: gpt-6.1-sol, gpt-6.1-astra. Capacity: spare.\n" +
+		"- Claude Code (HOME), account home. Models: default (now claude-opus-5-6), opus (now claude-opus-5-6), sonnet (now claude-sonnet-5-6). It is used up until 2026-12-25 14:00 UTC.\n"
 	if text := DescribeAgents(all, false, pickTime); text != want {
 		t.Fatalf("got\n%s\nwant\n%s", text, want)
 	}
@@ -28,7 +28,7 @@ func TestDescribeAgentsNamesWhoCanWorkAndKeepsStill(t *testing.T) {
 	if text := DescribeAgents(all, false, pickTime); !strings.Contains(text, "account work: for big changes. Models: gpt-6.1-sol, gpt-6.1-astra. Capacity: tight until 2026-12-25 13:00 UTC.\n") {
 		t.Fatalf("a chat does not hear that an account runs out:\n%s", text)
 	}
-	if text := DescribeAgents(all, true, pickTime); text != "Agents you can use\n\n- Codex \"SHARED\", account shared. Models: gpt-6.1-sol, gpt-6.1-astra.\n" {
+	if text := DescribeAgents(all, true, pickTime); text != "Agents you can use\n\n- Codex (SHARED), account shared. Models: gpt-6.1-sol, gpt-6.1-astra.\n" {
 		t.Fatalf("a channel was told of %q", text)
 	}
 	if text := DescribeAgents(all[2:4], false, pickTime); text != "" {

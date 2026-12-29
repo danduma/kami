@@ -182,12 +182,21 @@ func pick(all []AccountStatus, r Request, now time.Time) (Picked, error) {
 	return Picked{}, none
 }
 
+// label is what people read for an account. The account's name only stands beside the
+// agent's when it says something else.
 func label(account Account) string {
 	name := string(account.CLI)
 	if spec, err := SpecOf(account.CLI); err == nil {
 		name = spec.Name
 	}
-	return fmt.Sprintf("%s %q", name, account.Name)
+	own := strings.TrimSpace(account.Name)
+	switch {
+	case own == "":
+		return name
+	case len(own) >= len(name) && strings.EqualFold(own[:len(name)], name):
+		return own // "Codex", or "Codex 2" for a second account
+	}
+	return name + " (" + own + ")"
 }
 
 // fits keeps the owner's accounts and those for channels apart, as Environments.Open does.
