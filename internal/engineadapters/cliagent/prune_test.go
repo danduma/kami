@@ -2,6 +2,7 @@ package cliagent
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -82,6 +83,45 @@ func TestALongJournalKeepsItsEventsAndOneWholeState(t *testing.T) {
 	}
 	if again := readLog(t, restarted, got, 0, 1000); !reflect.DeepEqual(again.Entries, log.Entries) {
 		t.Fatal("the log changed")
+	}
+}
+
+func TestAJournalThatGrewBeforeIsCompactedAtTheStart(t *testing.T) {
+	root := t.TempDir()
+	e, _ := testEngine(t, root)
+	e.pause = true
+	e.compactAfter = 1 << 40 // as before compaction
+	s := newSession(t, e).(*session)
+	ref, err := s.Submit(t.Context(), input("Paint the door."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	r, _ := s.find(ref)
+	s.finish(r, "completed", nil) // Nothing is written to it after the start.
+	for range 160 {
+		s.event(driver.Event{Kind: driver.Said, Text: strings.Repeat("Sanding it first. ", 25)})
+	}
+	s.mu.Unlock()
+	before := len(journalOf(t, s))
+	if before <= compactAfter {
+		t.Fatalf("only %d bytes", before)
+	}
+	if err := e.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	restarted, err := Open(t.Context(), Options{Root: root, Backend: &fixtureBackend{t: t}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.Close(context.Background())
+	resumed, err := restarted.Resume(t.Context(), s.Ref())
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the journal is compacted", func() bool { return len(journalOf(t, resumed)) < before/4 })
+	if log := readLog(t, restarted, resumed.(*session), 0, 1000); log.Total != 160 {
+		t.Fatalf("the log has %d entries", log.Total)
 	}
 }
 

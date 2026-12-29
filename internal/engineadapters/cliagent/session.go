@@ -391,6 +391,7 @@ func (s *session) release() { s.engine.release(s.ticket); s.ticket = nil }
 func (s *session) loop() {
 	defer close(s.done)
 	s.mu.Lock()
+	s.grown() // A journal from before compaction, or of a task that nobody wrote to since.
 	s.retire()
 	s.disposeLater()
 	s.mu.Unlock()
