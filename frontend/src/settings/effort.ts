@@ -1,6 +1,5 @@
 import type { ModelEndpoint, ModelSelection, ModelSettings } from '../api/controller'
 import type { RouteOption } from '../api/routeCalls'
-import { defaultModel } from '../agents/routes.ts'
 
 export type ReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh'
 export const efforts: ReasoningEffort[] = ['low', 'medium', 'high', 'xhigh']
@@ -22,7 +21,7 @@ export function activeEffort(settings?: ModelSettings, selection?: Partial<Model
  * A harness that names none still takes the common levels, and ignores what it cannot use. */
 export function routeEfforts(option?: RouteOption, model = ''): string[] {
   const models = option?.models ?? []
-  const chosen = model ? models.find(item => item.id === model) : defaultModel(option)
+  const chosen = model ? models.find(item => item.id === model) : models.find(item => item.default) ?? models[0]
   if (chosen?.efforts?.length) return chosen.efforts
   const named = [...new Set(models.flatMap(item => item.efforts ?? []))]
   return named.length ? named : efforts

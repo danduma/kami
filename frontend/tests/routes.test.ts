@@ -117,6 +117,8 @@ test('a chat shows what answered it, why it moved and a switch that waits for th
   assert.equal(chatHarness(view({ chat: { id: 'c1', preferred: { engine: '' as 'native' }, active: 'native:' } })), undefined)
   assert.equal(routeName(view().options, chat.preferred, t), 'Codex (work) · GPT-5')
   assert.equal(routeName(view().options, { engine: 'native' }, t), 'Kami')
+  // Without a chosen model a coding agent names its usual one, and the effort reads as a word.
+  assert.equal(routeName(view().options, { engine: 'cli', cli: 'codex', account: 'work', effort: 'xhigh' }, t), 'Codex (work) · GPT-5 · Extra high')
   assert.match(waitingText({ reasons: ['codex is used up'], resetsAt: '2026-12-27T15:00:00Z' }, t, 'en'), /^No harness can answer now\. codex is used up Kami tries again at /)
 })
 

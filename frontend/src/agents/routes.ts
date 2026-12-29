@@ -1,6 +1,7 @@
 import type { ChatQuestion, Route, RouteCost, RouteFeature, RouteOption, RoutePreferences, RouteSpeed, RoutesView, RouteSupport } from '../api/routeCalls.ts'
 import type { RouteNotice } from './RoutesManager.ts'
 import { modelName } from '../settings/modelName.ts'
+import { effortName } from '../settings/effort.ts'
 import { cliNames, resetTime } from './text.ts'
 
 type T = (text: string, values?: Record<string, string | number>) => string
@@ -44,8 +45,10 @@ export function routeName(options: readonly RouteOption[], route: Route | string
   if (value.engine === 'auto') return t('Automatic')
   const option = optionFor(options, value)
   const name = option?.label ?? (isNative(value) ? value.endpoint ? 'Kami (' + value.endpoint + ')' : 'Kami' : cliNames[value.cli ?? ''] ?? value.cli ?? '')
-  const model = option?.models?.find(item => item.id === value.model)
-  return [name, (model?.name || value.model) && modelName(model?.name || value.model!), value.effort].filter(Boolean).join(' · ')
+  // A coding agent without a chosen model runs its usual one, which the owner wants to see.
+  const model = value.model ? option?.models?.find(item => item.id === value.model) : value.engine === 'cli' ? defaultModel(option) : undefined
+  const named = model?.name || model?.id || value.model
+  return [name, named && modelName(named), value.effort && effortName(value.effort, t)].filter(Boolean).join(' · ')
 }
 
 /** The harness of a chat, when it is not Kami's own. */
