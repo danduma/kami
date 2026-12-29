@@ -228,6 +228,7 @@ func (s *Service) actHeld(ctx context.Context, r approvals.Request) (string, err
 		}
 		return "", err
 	}
+	s.again(c)
 	return clip(answerText(out), maxOutcome), nil
 }
 

@@ -186,6 +186,7 @@ func (s *Service) sendHeld(ctx context.Context, r approvals.Request) (string, er
 		text, _ := describe(out, "", "", maxAnswer)
 		return "", fmt.Errorf("%w\n%s", err, clip(text, maxOutcome))
 	}
+	s.again(c)
 	if held.About != nil && s.options.Letters != nil {
 		to, text := "", ""
 		if d, ok := readDraft(r); ok {

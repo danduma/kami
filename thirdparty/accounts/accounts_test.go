@@ -211,11 +211,28 @@ func TestListings(t *testing.T) {
 			"GET api.airtable.com/v0/b/t?":                 `{"records":[{"id":"r","fields":{"f1":"Ana","f2":40}}]}`,
 		}, [][]string{{"Ana", "Base: CRM", "Age: 40"}}},
 		{"hubspot", "records", nil, map[string]string{
+			"GET api.hubapi.com/account-info/":                    `{"portalId":77,"uiDomain":"app.hubspot.com","companyCurrency":"EUR"}`,
+			"GET api.hubapi.com/crm/v3/properties/":               `{"results":[]}`,
+			"GET api.hubapi.com/crm/v3/pipelines/deals?":          `{"results":[]}`,
+			"POST api.hubapi.com/crm/v4/associations/":            `{"results":[]}`,
 			"GET api.hubapi.com/crm/v3/objects/contacts?":         `{"results":[{"id":"1","properties":{"firstname":"Ana","lastname":"Ray","email":null}}],"paging":{"next":{"after":"9"}}}`,
 			"GET api.hubapi.com/crm/v3/objects/contacts?after=9&": `{"results":[]}`,
 			"GET api.hubapi.com/crm/v3/objects/companies?":        `{"results":[]}`,
 			"GET api.hubapi.com/crm/v3/objects/deals?":            `{"results":[{"id":"2","properties":{"dealname":"Big","amount":"10"}}]}`,
-		}, [][]string{{"Ana Ray"}, {"Big", "amount: 10"}}},
+		}, [][]string{{"Ana Ray", "app.hubspot.com/contacts/77/record/0-1/1"}, {"Big", "amount: 10"}}},
+		{"stripe", "customers", nil, map[string]string{
+			"GET api.stripe.com/v1/customers?":                      `{"data":[{"id":"cus_1","name":"Ana Ray","email":"ana@ray.test"}],"has_more":true}`,
+			"GET api.stripe.com/v1/customers?|starting_after=cus_1": `{"data":[{"id":"cus_2","email":"bo@lind.test"}],"has_more":false}`,
+			"GET api.stripe.com/v1/products?":                       `{"data":[{"id":"prod_1","name":"Poster","active":true}]}`,
+		}, [][]string{{"Ana Ray", "ana@ray.test"}, {"bo@lind.test"}, {"Poster", "products/prod_1"}}},
+		{"stripe", "invoices", nil, map[string]string{
+			"GET api.stripe.com/v1/invoices?":     `{"data":[{"id":"in_1","number":"A-1","customer_name":"Ana Ray","status":"open","hosted_invoice_url":"https://invoice.stripe.com/i/1"}]}`,
+			"GET api.stripe.com/v1/credit_notes?": `{"data":[{"id":"cn_1","number":"A-1-CN"}]}`,
+		}, [][]string{{"Invoice A-1", "Ana Ray", "invoice.stripe.com"}, {"Credit note A-1-CN"}}},
+		{"stripe", "balance", nil, map[string]string{
+			"GET api.stripe.com/v1/balance?":              `{"available":[{"amount":500,"currency":"eur"}],"pending":[]}`,
+			"GET api.stripe.com/v1/balance_transactions?": `{"data":[{"id":"txn_1","amount":1000,"fee":0,"currency":"eur","type":"payment_refund"}]}`,
+		}, [][]string{{"Stripe EUR"}, {"payment refund"}}},
 	}
 	covered := map[string]bool{}
 	for _, test := range tests {

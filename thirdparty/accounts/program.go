@@ -207,19 +207,24 @@ func (p program) reading(c *Client, more func(call string, input json.RawMessage
 
 func (p program) list(ctx context.Context, c *Client, source string, emit func(Item) error) error {
 	var stopped error
-	_, err := p.run(ctx, Job{"list", map[string]any{"source": source, "values": c.open()}}, p.reading(c, func(call string, input json.RawMessage) (any, error) {
+	since := ""
+	if !c.Since.IsZero() {
+		since = c.Since.UTC().Format(time.RFC3339)
+	}
+	_, err := p.run(ctx, Job{"list", map[string]any{"source": source, "values": c.open(), "since": since}}, p.reading(c, func(call string, input json.RawMessage) (any, error) {
 		if call != "items" {
 			return nil, fmt.Errorf("unknown call %q", call)
 		}
 		var items []struct {
 			ID, Version, Title, URL, Author, Text string
 			At                                    time.Time
+			Record                                *Record
 		}
 		if err := json.Unmarshal(input, &items); err != nil {
 			return nil, err
 		}
 		for _, i := range items {
-			if stopped = emit(Item{ID: i.ID, Version: i.Version, Title: i.Title, URL: i.URL, Author: i.Author, Text: i.Text, At: i.At}); stopped != nil {
+			if stopped = emit(Item{ID: i.ID, Version: i.Version, Title: i.Title, URL: i.URL, Author: i.Author, Text: i.Text, At: i.At, Record: i.Record}); stopped != nil {
 				return nil, stopped
 			}
 		}

@@ -86,6 +86,9 @@ func (s *store) complete(connection, source string, run int64, started time.Time
 		if _, err = tx.Exec("DELETE FROM docs WHERE connection=? AND source=? AND seen<>?", connection, source, run); err != nil {
 			return err
 		}
+		if err = loseRecords(tx, "connection=? AND source=? AND item NOT IN (SELECT item FROM docs WHERE connection=? AND source=?)", connection, source, connection, source); err != nil {
+			return err
+		}
 	}
 	if failure == "" && (complete || source == "mail") {
 		before, err := readObserved(tx, "observed", connection, source, run)

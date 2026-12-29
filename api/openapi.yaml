@@ -6916,7 +6916,18 @@ components:
               placeholder: {type: string}
         steps: {type: array, items: {type: string}}
         help: {type: string, description: Address of the service's own setup page, if it has one}
-        sources: {type: array, items: {type: object, required: [id, name], properties: {id: {type: string}, name: {type: string}}}}
+        redirect: {type: string, description: Address to register at this service when connecting with an own app. Missing if it needs none}
+        sources:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              records: {type: array, description: 'What its items are in the data of the business, such as contacts or invoices', items: {type: string}}
+              since: {type: boolean, description: Later reads ask only for what changed}
+              recent: {type: boolean, description: 'The service lists only recent items, so older ones stay'}
         plugin: {type: object, description: The plugin that brings this service. Without it the service is built in, required: [version, publisher], properties: {version: {type: string}, publisher: {type: string}, own: {type: boolean, description: It did not come with Kami}, trust: {type: array, description: 'What an own plugin does with the account, as "what: detail"', items: {type: string}}}}
         actions: {type: array, description: What the plugin can do in the account, items: {type: object, required: [id, name], properties: {id: {type: string}, name: {type: string}, about: {type: string}, reads: {type: boolean}, undo: {type: boolean}}}}
         local: {type: boolean, description: The field site takes a server in the owner's own network}

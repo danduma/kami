@@ -242,7 +242,11 @@ func (s *Service) warnOfEnd() error {
 		if left := c.Until.Sub(clock.Now()); c.Until.IsZero() || left <= 0 || left > 10*24*time.Hour {
 			continue
 		}
-		text := fmt.Sprintf("The sign-in of %s ends on %s, and %s does not let Kami renew it. Tell the user in one sentence, when it fits, that they can enter a new token under Settings, Accounts, Connectors.", c.Name, c.Until.Format("2 January 2006"), c.Name)
+		how := "enter a new token"
+		if c.Method == App {
+			how = "sign in again"
+		}
+		text := fmt.Sprintf("The sign-in of %s ends on %s, and %s does not let Kami renew it. Tell the user in one sentence, when it fits, that they can %s on the page Plugins.", c.Name, c.Until.Format("2 January 2006"), c.Name, how)
 		if err := s.options.PostNews(s.ctx, s.options.MainChat(), fmt.Sprintf("ends/%s/%d", c.ID, c.Until.Unix()), text); err != nil {
 			return err
 		}

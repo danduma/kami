@@ -25,6 +25,13 @@ type OAuth struct {
 	Extra map[string]string
 	// SecretOptional is for services that accept applications without a secret.
 	SecretOptional bool
+	// Basic sends the application's identity in the header Authorization instead of the form.
+	Basic bool
+	// Keep are parameters of the address after the sign-in that become values of the owner,
+	// by the ids of their fields, such as the number of the company that was chosen there.
+	Keep map[string]string
+	// Visit replaces the exchange of a code where the service first has to make the page.
+	Visit *Visit
 }
 
 // RedirectURI is the registered callback for this service. Existing services
@@ -34,6 +41,14 @@ func (s Service) RedirectURI() string {
 		return s.OAuth.Redirect
 	}
 	return Redirect
+}
+
+// Registers is the address that the owner enters at the service, if it wants one.
+func (s Service) Registers() string {
+	if s.OAuth == nil || s.OAuth.Visit != nil && s.OAuth.Visit.Poll != nil {
+		return ""
+	}
+	return s.RedirectURI()
 }
 
 type Grant struct {
@@ -47,6 +62,8 @@ type Grant struct {
 	Scopes []string `json:"scopes,omitempty"`
 	// SignedAt is when the owner last signed in.
 	SignedAt time.Time `json:"signedAt,omitzero"`
+	// Kept are values that came with the sign-in and belong to the connection.
+	Kept map[string]string `json:"-"`
 }
 
 // Rejected reports that the grant itself is no longer valid.
@@ -97,9 +114,12 @@ func (s Service) Renew(ctx context.Context, transport http.RoundTripper, values 
 }
 
 func (s Service) token(ctx context.Context, transport http.RoundTripper, values map[string]string, form url.Values) (Grant, error) {
-	form.Set("client_id", values["clientId"])
-	if values["clientSecret"] != "" {
-		form.Set("client_secret", values["clientSecret"])
+	basic := s.OAuth.Basic && values["clientSecret"] != ""
+	if !basic {
+		form.Set("client_id", values["clientId"])
+		if values["clientSecret"] != "" {
+			form.Set("client_secret", values["clientSecret"])
+		}
 	}
 	req, err := http.NewRequestWithContext(ctx, "POST", s.fill(s.OAuth.Token, values), strings.NewReader(form.Encode()))
 	if err != nil {
@@ -107,6 +127,9 @@ func (s Service) token(ctx context.Context, transport http.RoundTripper, values 
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
+	if basic {
+		req.SetBasicAuth(url.QueryEscape(values["clientId"]), url.QueryEscape(values["clientSecret"]))
+	}
 	client := http.Client{Transport: transport, Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)
 	if err != nil {

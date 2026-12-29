@@ -12,7 +12,7 @@ Each folder here connects Kami to one service. It has two files:
   | Function | Input | Returns |
   | --- | --- | --- |
   | `profile` | `values` | `{name, handle, picture}`, and `form` if the server has limits of its own |
-  | `list` | `source`, `values` | nothing; it gives items to `kami.items` |
+  | `list` | `source`, `values`, `since` | nothing; it gives items to `kami.items`, with a `record` if they belong to the data of the business |
   | `act` | `action`, `input`, `values` | what came of an action from `connector.json` |
   | `publish` | `post`, `values` | `{url}` |
   | `find` | `post`, `values` | `{url}`, with an empty `url` if the post is not there, or `null` if the service cannot tell |

@@ -36,13 +36,13 @@ func (f *ChatFlow) guide() {
 	service, _ := accounts.Find(f.Service)
 	f.Steps, f.Help = service.Steps, service.Help
 	if service.OAuth != nil {
-		f.Redirect = service.RedirectURI()
+		f.Redirect = service.Registers()
 	}
 }
 
 func (s *Service) chatSetup(p chatPending, f *ChatFlow) error {
 	service, _ := accounts.Find(f.Service)
-	f.Step, f.Fields = "credentials", service.Fields
+	f.Step, f.Fields = "credentials", service.Asked()
 	if service.Plugin != nil {
 		f.Trust, f.Acts = service.Plugin.Trust, acts(service)
 	}

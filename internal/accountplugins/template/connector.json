@@ -14,7 +14,7 @@
   "local": true,
   "sign": { "Authorization": "Bearer {token}" },
   "guide": "Plugin name {site}/api. GET /invoices?status=&page=, GET /customers?search=",
-  "sources": [{ "id": "invoices", "name": "Invoices" }],
+  "sources": [{ "id": "invoices", "name": "Invoices", "records": ["papers"] }],
   "actions": [
     {
       "id": "find_customer",

@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -117,6 +118,8 @@ type Options struct {
 	Authorization *authorization.Service
 	MCP           MCP
 	Transport     http.RoundTripper
+	// Pause is the time between two questions whether the owner is done on a page. Zero is 3 seconds.
+	Pause time.Duration
 	// TLS replaces the ordinary checks of mail servers in tests.
 	TLS *tls.Config
 	Log *slog.Logger
@@ -175,6 +178,8 @@ type Service struct {
 	chatMu          sync.Mutex
 	chatWake        chan struct{}
 	chatUnsubscribe func()
+
+	recorded func(Connection) // Hears of accounts with new records.
 
 	preparing  sync.Mutex // One picture at a time.
 	publicBase string     // Guarded by mu, like lent.
@@ -561,6 +566,7 @@ func (s *Service) register(id string) (func(), error) {
 			return authorization.AccountState{Configured: g.Refresh != "" || usable(g, ""), AccountLabel: g.Label}, err
 		},
 		Disconnect: func(ctx context.Context) error {
+			s.endVisit(ctx, id)
 			if err := s.options.Credentials.DeleteRecord(ctx, record(id)); err != nil {
 				return err
 			}
@@ -588,21 +594,39 @@ func (s *Service) signIn(session *authorization.Session, id string) error {
 	write, parts := c.Access != ReadOnly, len(service.Parts()) > 0
 	scopes := service.Scopes(write, c.chosen(service), c.Changes)
 	redirect := service.RedirectURI()
-	address := service.SignIn(values, redirect, state, base64.RawURLEncoding.EncodeToString(digest[:]), scopes)
-	answer, err := session.Prompt(ctx, authorization.Prompt{Kind: "text", Message: "Sign in with your browser, then enter the complete address it ends on.", Placeholder: redirect + "?code=…&state=…", Loopback: &authorization.Loopback{AuthorizationURL: address, RedirectURI: redirect, State: state}})
-	if err != nil {
-		return err
+	// open shows the page, and returns the parameters of the address it ended on.
+	open := func(address string) (url.Values, error) {
+		answer, err := session.Prompt(ctx, authorization.Prompt{Kind: "text", Message: "Sign in with your browser, then enter the complete address it ends on.", Placeholder: redirect + "?code=…&state=…", Loopback: &authorization.Loopback{AuthorizationURL: address, RedirectURI: redirect, State: state}})
+		if err != nil {
+			return nil, err
+		}
+		return callback(answer, state, redirect)
 	}
-	code, err := callback(answer, state, redirect)
-	if err != nil {
-		return err
-	}
-	grant, err := service.Exchange(ctx, s.options.Transport, values, code, verifier, redirect)
-	if err != nil {
-		return err
-	}
-	if grant.Refresh == "" && !grant.Expires.IsZero() {
-		return errors.New("the service gave no lasting access. Check the application's settings and sign in again")
+	kept := map[string]string{}
+	var grant accounts.Grant
+	if service.OAuth.Visit != nil {
+		if grant, kept, err = s.visit(ctx, session, service, id, values, state, open); err != nil {
+			return err
+		}
+		for field, value := range kept {
+			values[field] = value
+		}
+	} else {
+		after, err := open(service.SignIn(values, redirect, state, base64.RawURLEncoding.EncodeToString(digest[:]), scopes))
+		if err != nil {
+			return err
+		}
+		for parameter, field := range service.OAuth.Keep {
+			if value := after.Get(parameter); value != "" && len(value) <= 200 {
+				kept[field], values[field] = value, value
+			}
+		}
+		if grant, err = service.Exchange(ctx, s.options.Transport, values, after.Get("code"), verifier, redirect); err != nil {
+			return err
+		}
+		if grant.Refresh == "" && !grant.Expires.IsZero() {
+			return errors.New("the service gave no lasting access. Check the application's settings and sign in again")
+		}
 	}
 	grant.Write, grant.SignedAt = write && !parts, time.Now().UTC()
 	if parts {
@@ -627,7 +651,17 @@ func (s *Service) signIn(session *authorization.Session, id string) error {
 	if err := session.Commit(encodeGrant(grant)); err != nil {
 		return err
 	}
-	_, err = s.store.update(id, func(c *Connection) error { c.Account, c.Error = grant.Label, ""; return nil })
+	_, err = s.store.update(id, func(c *Connection) error {
+		c.Account, c.Error = grant.Label, ""
+		if len(kept) > 0 {
+			c.Values = maps.Clone(c.Values)
+			if c.Values == nil {
+				c.Values = map[string]string{}
+			}
+			maps.Copy(c.Values, kept)
+		}
+		return nil
+	})
 	if err == nil && c.Account != "" && c.Account != grant.Label {
 		err = s.withdraw(id, "The connection was signed in to another account.")
 	}
@@ -636,28 +670,29 @@ func (s *Service) signIn(session *authorization.Session, id string) error {
 	return err
 }
 
-func callback(raw, state, redirect string) (string, error) {
+// callback reads the address that a sign-in ended on.
+func callback(raw, state, redirect string) (url.Values, error) {
 	invalid := errors.New("this is not the address the sign-in ended on. Start again")
 	u, err := url.Parse(strings.TrimSpace(raw))
 	want, _ := url.Parse(redirect)
 	if err != nil || u.Scheme != want.Scheme || u.Host != want.Host || u.Path != want.Path {
-		return "", invalid
+		return nil, invalid
 	}
 	q := u.Query()
 	if len(q["state"]) != 1 || subtle.ConstantTimeCompare([]byte(q.Get("state")), []byte(state)) != 1 {
-		return "", invalid
+		return nil, invalid
 	}
 	if q.Get("error") != "" {
 		detail := q.Get("error_description")
 		if detail == "" {
 			detail = q.Get("error")
 		}
-		return "", errors.New("the service refused the sign-in: " + clip(detail, 300))
+		return nil, errors.New("the service refused the sign-in: " + clip(detail, 300))
 	}
 	if len(q["code"]) != 1 || q.Get("code") == "" {
-		return "", invalid
+		return nil, invalid
 	}
-	return q.Get("code"), nil
+	return q, nil
 }
 
 // Input changes a connection. Only the given fields apply.
@@ -704,6 +739,9 @@ func enter(service accounts.Service, c *Connection, in map[string]string) (map[s
 			return nil, invalid("unknown field " + id)
 		}
 		value = strings.TrimSpace(value)
+		if service.Fields[i].Secret && strings.Contains(value, "PRIVATE KEY-----") { // A file with lines.
+			value = strings.Join(strings.Fields(value), " ")
+		}
 		if len(value) > 8192 || strings.ContainsAny(value, "\r\n\x00") {
 			return nil, invalid(service.Fields[i].Label + " is not valid")
 		}
@@ -837,7 +875,7 @@ func (s *Service) Add(ctx context.Context, in Input) (Connection, error) {
 			return c, err
 		}
 		for _, f := range service.Fields {
-			if !f.Optional && f.Default == "" && c.Values[f.ID] == "" && secrets[f.ID] == "" {
+			if !f.Optional && !f.Filled && f.Default == "" && c.Values[f.ID] == "" && secrets[f.ID] == "" {
 				return c, invalid("enter the " + f.Label)
 			}
 		}
@@ -851,6 +889,7 @@ func (s *Service) Add(ctx context.Context, in Input) (Connection, error) {
 	if err := s.keepSession(ctx, c.ID, session); err != nil {
 		return c, err
 	}
+	keepValues(&c, session)
 	for field, value := range secrets {
 		if err := s.options.Credentials.Set(ctx, reference(c.ID, field), value); err != nil {
 			return c, err
@@ -886,6 +925,7 @@ func (s *Service) verify(ctx context.Context, service accounts.Service, c Connec
 			return "", nil, fmt.Errorf("%w: %s", ErrInvalid, err.Error())
 		}
 		session = &grant
+		maps.Copy(values, grant.Kept)
 		client.Token = func(context.Context, string) (string, error) { return grant.Access, nil }
 	}
 	account, err := service.Whoami(ctx, client)
@@ -904,6 +944,18 @@ func (s *Service) keepSession(ctx context.Context, id string, g *accounts.Grant)
 	}
 	_, err := s.options.Credentials.ModifyRecord(ctx, record(id), func(*credentials.Record) (*credentials.Record, error) { return encodeGrant(*g), nil })
 	return err
+}
+
+// keepValues adds what came with a sign-in to the connection.
+func keepValues(c *Connection, g *accounts.Grant) {
+	if g == nil || len(g.Kept) == 0 {
+		return
+	}
+	c.Values = maps.Clone(c.Values)
+	if c.Values == nil {
+		c.Values = map[string]string{}
+	}
+	maps.Copy(c.Values, g.Kept)
 }
 
 func apply(service accounts.Service, c *Connection, in Input) error {
@@ -993,6 +1045,7 @@ func (s *Service) Update(ctx context.Context, id string, in Input) (Connection, 
 			if next.Account, session, err = s.verify(ctx, service, next, secrets); err != nil {
 				return old, err
 			}
+			keepValues(&next, session)
 		}
 		next.Error = ""
 	}
@@ -1060,6 +1113,7 @@ func (s *Service) Remove(ctx context.Context, id string) error {
 		}
 	}
 	s.stop(id)
+	s.endVisit(ctx, id)
 	service, _ := accounts.Find(c.Service)
 	refs := []string{}
 	for _, f := range service.Fields {
@@ -1151,6 +1205,9 @@ func (s *Service) view(c Connection) (Connection, error) {
 		c.Permissions = permissions(service, c, g)
 		if !signedIn {
 			break
+		}
+		if service.OAuth != nil && service.OAuth.Visit != nil {
+			c.Until = g.Expires
 		}
 		if len(c.Permissions) > 0 {
 			// One missing part does not stop the others.

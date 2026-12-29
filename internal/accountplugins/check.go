@@ -3,10 +3,15 @@ package accountplugins
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -16,6 +21,8 @@ import (
 	"sync"
 	"time"
 
+	"kami/internal/company"
+	"kami/internal/shared"
 	"kami/thirdparty/accounts"
 )
 
@@ -28,6 +35,8 @@ type Example struct {
 	Input  json.RawMessage   `json:"input"`
 	Post   json.RawMessage   `json:"post"`
 	Values map[string]string `json:"values"`
+	// Since makes a list one of the changes after this time.
+	Since time.Time `json:"since"`
 	// Answers have keys such as "GET /api/invoices?page=1". The address may be a path or
 	// whole, and the parameters may be left out.
 	Answers map[string]Answer `json:"answers"`
@@ -64,6 +73,8 @@ type Outcome struct {
 	Name    string `json:"name"`
 	OK      bool   `json:"ok"`
 	Problem string `json:"problem,omitempty"`
+	// Notes are parts of records that Kami has no field for. They are kept beside it.
+	Notes []string `json:"notes,omitempty"`
 }
 
 // pretended answers as an example says.
@@ -180,7 +191,9 @@ func (p *Plugins) check(ctx context.Context, folder, id string) (Report, error) 
 				name = strings.TrimSpace(example.Do + " " + example.Source + example.Action)
 			}
 			report.Examples[i] = Outcome{Name: name, OK: true}
-			if err := example.run(ctx, service); err != nil {
+			notes, err := example.run(ctx, service)
+			report.Examples[i].Notes = notes
+			if err != nil {
 				report.Examples[i].OK, report.Examples[i].Problem = false, err.Error()
 			}
 		})
@@ -199,6 +212,9 @@ func (p *Plugins) check(ctx context.Context, folder, id string) (Report, error) 
 		if !covered("list", source.ID) {
 			report.Missing = append(report.Missing, "source "+source.ID)
 		}
+		if source.Since && !slices.ContainsFunc(examples, func(e Example) bool { return e.Do == "list" && e.Source == source.ID && !e.Since.IsZero() }) {
+			report.Missing = append(report.Missing, "source "+source.ID+" with since")
+		}
 	}
 	for _, action := range description.Actions {
 		if !covered("act", action.ID) {
@@ -211,12 +227,15 @@ func (p *Plugins) check(ctx context.Context, folder, id string) (Report, error) 
 	return report, nil
 }
 
-func (e Example) run(ctx context.Context, service accounts.Service) error {
+func (e Example) run(ctx context.Context, service accounts.Service) (notes []string, _ error) {
 	values := map[string]string{}
 	for _, field := range service.Fields {
 		values[field.ID] = field.Default
 		if field.Secret {
 			values[field.ID] = "example-secret"
+		}
+		if field.ID == service.SigningField() {
+			values[field.ID] = exampleKey()
 		}
 		if field.ID == "site" && field.Default == "" {
 			values["site"] = map[bool]string{false: "example.com", true: "https://example.com"}[service.Local]
@@ -226,7 +245,7 @@ func (e Example) run(ctx context.Context, service accounts.Service) error {
 		values[id] = value
 	}
 	network := &pretended{service: service, answers: e.Answers}
-	client := &accounts.Client{Service: service, Values: values, Transport: network,
+	client := &accounts.Client{Since: e.Since, Service: service, Values: values, Transport: network,
 		Wait:  func(ctx context.Context, _ time.Duration) error { return ctx.Err() },
 		Token: func(context.Context, string) (string, error) { return "example-token", nil }}
 	var result any
@@ -234,22 +253,46 @@ func (e Example) run(ctx context.Context, service accounts.Service) error {
 	var err error
 	switch e.Do {
 	case "signin":
-		if service.Session == nil {
-			return errors.New(`connector.json has no "session"`)
-		}
 		var grant accounts.Grant
-		grant, err = service.Begin(ctx, network, values)
-		result = map[string]any{"access": grant.Access, "refresh": grant.Refresh}
+		kept := map[string]string{}
+		switch {
+		case service.Session != nil:
+			if grant, err = service.Begin(ctx, network, values); err == nil {
+				kept = grant.Kept
+			}
+		case service.OAuth != nil && service.OAuth.Visit != nil:
+			var page *accounts.Visiting
+			if page, err = service.Visit(ctx, network, values, "example-state", accounts.Grant{}); err != nil {
+				break
+			}
+			code := "example-code"
+			if !page.Returns {
+				code = ""
+				err = page.Wait(ctx, func(ctx context.Context) error { return ctx.Err() })
+			}
+			if err == nil {
+				grant, kept, err = page.Finish(ctx, code)
+			}
+			result = map[string]any{"page": page.Page}
+		default:
+			return notes, errors.New(`connector.json has no "session" and no "visit"`)
+		}
+		signedIn, _ := result.(map[string]any)
+		if signedIn == nil {
+			signedIn = map[string]any{}
+		}
+		signedIn["access"], signedIn["refresh"], signedIn["values"] = grant.Access, grant.Refresh, kept
+		result = signedIn
 	case "profile":
 		var profile accounts.Profile
 		if profile, err = service.Profile(ctx, client); err == nil && profile.Name == "" && profile.Handle == "" {
-			return errors.New("profile has to return a name or a handle, so that the owner sees which account it is")
+			return notes, errors.New("profile has to return notes, a name or a handle, so that the owner sees which account it is")
 		}
 		result = profile
 	case "list":
 		i := slices.IndexFunc(service.Sources, func(s accounts.Source) bool { return s.ID == e.Source })
 		if i < 0 {
-			return fmt.Errorf("connector.json has no source %q", e.Source)
+			return notes, fmt.Errorf("connector.json has no source %q", e.Source)
 		}
 		ids := map[string]bool{}
 		err = service.Sources[i].List(ctx, client, func(item accounts.Item) error {
@@ -261,13 +304,24 @@ func (e Example) run(ctx context.Context, service accounts.Service) error {
 			if !item.At.IsZero() {
 				at = item.At.UTC().Format(time.RFC3339)
 			}
-			items = append(items, map[string]any{"id": item.ID, "version": item.Version, "title": item.Title, "url": item.URL, "author": item.Author, "text": item.Text, "at": at})
+			items = append(items, map[string]any{"id": item.ID, "version": item.Version, "title": item.Title, "url": item.URL, "author": item.Author, "text": item.Text, "at": at, "record": item.Record})
+			if item.Record != nil {
+				found, err := fits(service.Sources[i], *item.Record)
+				if err != nil {
+					return fmt.Errorf("the record of %q: %w", item.Title, err)
+				}
+				for _, note := range found {
+					if !slices.Contains(notes, note) {
+						notes = append(notes, note)
+					}
+				}
+			}
 			return nil
 		})
 	case "act":
 		action, ok := service.Action(e.Action)
 		if !ok {
-			return fmt.Errorf("connector.json has no action %q", e.Action)
+			return notes, fmt.Errorf("connector.json has no action %q", e.Action)
 		}
 		input := e.Input
 		if len(input) == 0 {
@@ -280,17 +334,17 @@ func (e Example) run(ctx context.Context, service accounts.Service) error {
 		}
 	case "publish":
 		if service.Poster == nil {
-			return errors.New(`connector.json has no "post"`)
+			return notes, errors.New(`connector.json has no "post"`)
 		}
 		var post accounts.Post
 		if err := json.Unmarshal(e.Post, &post); err != nil {
-			return fmt.Errorf("post: %w", err)
+			return notes, fmt.Errorf("post: %w", err)
 		}
 		var address string
 		address, err = service.Poster.Publish(ctx, client, post, memory{})
 		result = map[string]any{"url": address}
 	default:
-		return fmt.Errorf(`"do" is signin, profile, list, act or publish, not %q`, e.Do)
+		return notes, fmt.Errorf(`"do" is signin, profile, list, act or publish, not %q`, e.Do)
 	}
 	network.mu.Lock()
 	defer network.mu.Unlock()
@@ -300,42 +354,42 @@ func (e Example) run(ctx context.Context, service accounts.Service) error {
 	}
 	if e.Expect.Error != "" {
 		if err == nil || !strings.Contains(err.Error(), e.Expect.Error) {
-			return fmt.Errorf("it should have failed with %q, but the outcome was: %v%s", e.Expect.Error, err, also)
+			return notes, fmt.Errorf("it should have failed with %q, but the outcome was: %v%s", e.Expect.Error, err, also)
 		}
-		return nil
+		return notes, nil
 	}
 	if err != nil {
 		var broken *Broken
 		if errors.As(err, &broken) {
-			return fmt.Errorf("%s\n%s%s", broken.Message, broken.Output, also)
+			return notes, fmt.Errorf("%s\n%s%s", broken.Message, broken.Output, also)
 		}
-		return fmt.Errorf("%w%s", err, also)
+		return notes, fmt.Errorf("%w%s", err, also)
 	}
 	if also != "" {
-		return errors.New(strings.TrimSpace(also))
+		return notes, errors.New(strings.TrimSpace(also))
 	}
 	if len(e.Expect.Result) > 0 {
 		if err := within("result", e.Expect.Result, result); err != nil {
-			return err
+			return notes, err
 		}
 	}
 	if e.Do == "list" {
 		if len(e.Expect.Items) == 0 {
-			return errors.New(`"expect" needs "items", what the source has to give`)
+			return notes, errors.New(`"expect" needs "items", what the source has to give`)
 		}
 		if err := within("items", e.Expect.Items, items); err != nil {
-			return err
+			return notes, err
 		}
 	}
 	if e.Do != "act" && e.Do != "publish" {
-		return nil
+		return notes, nil
 	}
 	if len(network.sent) != len(e.Expect.Sent) {
 		names := []string{}
 		for _, r := range network.sent {
 			names = append(names, r.name)
 		}
-		return fmt.Errorf(`"expect.sent" has %d requests that change something, but %d were made: %s`, len(e.Expect.Sent), len(names), strings.Join(names, "; "))
+		return notes, fmt.Errorf(`"expect.sent" has %d requests that change something, but %d were made: %s`, len(e.Expect.Sent), len(names), strings.Join(names, "; "))
 	}
 	for i, want := range e.Expect.Sent {
 		got := network.sent[i]
@@ -345,23 +399,53 @@ func (e Example) run(ctx context.Context, service accounts.Service) error {
 			short = u.RequestURI()
 		}
 		if !same(want.Request, got.name) && !same(want.Request, method+" "+short) {
-			return fmt.Errorf("request %d should be %s, and is %s", i+1, want.Request, got.name)
+			return notes, fmt.Errorf("request %d should be %s, and is %s", i+1, want.Request, got.name)
 		}
 		if len(want.JSON) > 0 {
 			var body any
 			if err := json.Unmarshal(got.body, &body); err != nil {
-				return fmt.Errorf("the body of %s is not JSON: %s", want.Request, got.body)
+				return notes, fmt.Errorf("the body of %s is not JSON: %s", want.Request, got.body)
 			}
 			if err := within("json of "+want.Request, want.JSON, body); err != nil {
-				return err
+				return notes, err
 			}
 		}
 		if want.Text != "" && !strings.Contains(string(got.body), want.Text) {
-			return fmt.Errorf("the body of %s should have %q in it, and is %s", want.Request, want.Text, got.body)
+			return notes, fmt.Errorf("the body of %s should have %q in it, and is %s", want.Request, want.Text, got.body)
 		}
 	}
-	return nil
+	return notes, nil
 }
+
+// fits says what of a record has no field in the data of the business.
+func fits(source accounts.Source, record accounts.Record) ([]string, error) {
+	if !slices.Contains(source.Records, record.Collection) {
+		return nil, fmt.Errorf(`connector.json has to name %q in "records" of the source %s`, record.Collection, source.ID)
+	}
+	all, err := company.Definitions()
+	if err != nil {
+		return nil, err
+	}
+	at := slices.IndexFunc(all, func(d shared.Definition) bool { return d.Collection == record.Collection })
+	if at < 0 || !company.Mirrors(record.Collection) {
+		return nil, fmt.Errorf("records of %q cannot come from an account. Those that can are %s", record.Collection, strings.Join(company.Mirrored(), ", "))
+	}
+	_, rest := all[at].Fit(record.Value)
+	var notes []string
+	for _, name := range slices.Sorted(maps.Keys(rest)) {
+		notes = append(notes, record.Collection+"."+name+" "+rest[name])
+	}
+	return notes, nil
+}
+
+// exampleKey is a private key for one check. None is kept in a file.
+var exampleKey = sync.OnceValue(func() string {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		return ""
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}))
+})
 
 type memory map[string]string
 

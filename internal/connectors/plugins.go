@@ -88,6 +88,10 @@ func (s *Service) Replugged(plugin string) error {
 	}
 	for _, c := range list {
 		if c.Service == plugin {
+			// It may say more now about what did not change.
+			if err := s.store.exec("UPDATE syncs SET whole=0 WHERE connection=?", c.ID); err != nil {
+				return err
+			}
 			s.poke(c.ID)
 		}
 	}

@@ -98,7 +98,7 @@ export function Connections({ userId, cache, mail = false, onAll }: { userId: st
       <Row title={name} tag={mail ? undefined : origin(service, t)} text={t(service.about)} icon={<Logo id={service.id} mail={mail} />} expanded={adding === service.id} label={t('Set up {name}', { name })} action={t('Set up')} onToggle={() => setAdding(adding === service.id ? undefined : service.id)}
         install={service.plugin && !service.installed ? () => { setAdding(service.id); void installing.change(() => api.install(service.id)) } : undefined}
         menu={service.plugin && <Uninstall userId={userId} service={service} name={name} busy={installing.busy} onUninstall={() => { setAdding(undefined); void installing.change(() => api.uninstall(service.id)) }} />} />
-      {adding === service.id && <AddService user={userId} service={service} redirect={data!.redirect} reload={reload} onAdded={connection => {
+      {adding === service.id && <AddService user={userId} service={service} reload={reload} onAdded={connection => {
         setAdding(undefined); setOpen(connection.method === 'signin' ? connection.id : undefined)
         if (connection.method === 'app') signIn(connection.id)
       }} />}
@@ -174,7 +174,7 @@ function Account({ user, data, connection, expanded, onToggle, onSignIn, signing
   const [values, setValues] = useState<Record<string, string>>({}), [link, setLink] = useState<string>()
   const unfinished = connection.status === 'signin' && connection.method === 'app'
   const guide = service && connection.method !== 'signin' && (!!service.steps?.length || service.help) && <SetupGuide open={connection.status === 'signin' && (connection.method === 'token' || !connection.account)}>
-    <SetupSteps service={service} app={connection.method === 'app'} redirect={data.redirect} /></SetupGuide>
+    <SetupSteps service={service} app={connection.method === 'app'} /></SetupGuide>
   const name = connection.name === service?.name ? t(connection.name) : connection.name
   const update = (input: ConnectionInput) => change(() => api.update(connection.id, input))
   const items = connection.indexed?.reduce((sum, row) => sum + row.items, 0) ?? 0
@@ -234,10 +234,10 @@ function Account({ user, data, connection, expanded, onToggle, onSignIn, signing
 }
 
 /** How to make the key or application at the service, with the address that it asks for. */
-function SetupSteps({ service, app, redirect }: { service: ConnectionService; app: boolean; redirect: string }) {
+function SetupSteps({ service, app }: { service: ConnectionService; app: boolean }) {
   const { t } = useLocale()
   return <>
-    <Steps steps={service.steps ?? []} help={service.help}>{app && <p className="model-muted">{t('Redirect address')}: <code>{service.id === 'spotify' ? 'http://127.0.0.1:47215/callback' : redirect}</code></p>}</Steps>
+    <Steps steps={service.steps ?? []} help={service.help}>{app && service.redirect && <p className="model-muted">{t('Redirect address')}: <code>{service.redirect}</code></p>}</Steps>
     {service.id === 'spotify' && <p className="model-muted">{t('Spotify uses PKCE; only your client ID is needed.')}</p>}
   </>
 }
@@ -254,7 +254,7 @@ function Fields({ fields, values, onChange }: { fields: ConnectionField[]; value
       value={values[field.id] ?? (field.secret ? '' : field.default ?? '')} onChange={event => onChange({ ...values, [field.id]: event.target.value })} /></label>)}</>
 }
 
-function AddService({ user, service, redirect, reload, onAdded }: { user: string; service: ConnectionService; redirect: string; reload: () => void; onAdded: (connection: Connection) => void }) {
+function AddService({ user, service, reload, onAdded }: { user: string; service: ConnectionService; reload: () => void; onAdded: (connection: Connection) => void }) {
   const { t, language } = useLocale(), { busy, error, change } = useChange(reload)
   const [parts, setParts] = useState((service.permissions ?? []).slice(0, 1).map(part => part.id))
   // A key gives search. The browser sign-in needs no setup but only live tools.
@@ -269,7 +269,7 @@ function AddService({ user, service, redirect, reload, onAdded }: { user: string
         <span>{t(methodLabels[option])}<small>{t(option === 'signin' ? 'No setup, but Kami cannot search a copy of your account.' : 'Kami can also search everything in the account.')}</small></span></label>)}
     </div>}
     {method !== 'signin' && <>
-      <SetupSteps service={service} app={method === 'app'} redirect={redirect} />
+      <SetupSteps service={service} app={method === 'app'} />
       <Trust lines={service.plugin?.trust} />
       <Fields fields={service.fields ?? []} values={values} onChange={setValues} />
       {!!service.permissions?.length && <div className="connection-checks" role="group" aria-label={permissionText(language, 'What Kami may use')}><strong>{permissionText(language, 'What Kami may use')}</strong>

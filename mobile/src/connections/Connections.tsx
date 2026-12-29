@@ -68,7 +68,7 @@ export function Connections({ api, cache, onClose }: { api: Controller; cache: T
           {found.map(offer => offer.kind === 'plugin' ? plugin(offer.plugin.package) : <Card key={offer.id} title={t(offer.service.name)} tag={origin(offer.service, t)}
             action={offer.service.plugin && <PluginAction api={api} calls={calls} service={offer.service} name={t(offer.service.name)} busy={installing.busy} onUninstall={() => { setOpen(undefined); void installing.change(() => calls.uninstall(offer.id)) }}
               onInstall={offer.service.installed ? undefined : () => { setOpen('add/' + offer.id); void installing.change(() => calls.install(offer.id)) }} />} text={t(offer.service.about)} icon={<Logo id={offer.id} />} open={open === 'add/' + offer.id} onToggle={() => toggle('add/' + offer.id)}>
-            <AddService calls={calls} service={offer.service} redirect={data!.redirect} reload={reload} onAdded={connection => { setOpen(connection.method === 'signin' ? connection.id : undefined); if (connection.method === 'app') signIn(connection) }} />
+            <AddService calls={calls} service={offer.service} reload={reload} onAdded={connection => { setOpen(connection.method === 'signin' ? connection.id : undefined); if (connection.method === 'app') signIn(connection) }} />
           </Card>)}
           {data && (!found.length || matches(query, 'MCP server', t('MCP server'))) && <Card title={t('MCP server')} tag={t('Built in')} text={t('Any other service that has an MCP server')} icon={<Logo id="mcp" />} open={open === 'add/custom'} onToggle={() => toggle('add/custom')}><AddServer calls={calls} reload={reload} onAdded={connection => setOpen(connection.id)} /></Card>}
         </>}
@@ -86,7 +86,7 @@ function Account({ api, calls, data, connection, open, onToggle, reload, signing
   const [values, setValues] = useState<Record<string, string>>({}), [link, setLink] = useState<string>()
   const unfinished = connection.status === 'signin' && connection.method === 'app'
   const guide = service && connection.method !== 'signin' && (!!service.steps?.length || !!service.help) && <SetupGuide open={connection.status === 'signin' && (connection.method === 'token' || !connection.account)}>
-    <SetupSteps service={service} app={connection.method === 'app'} redirect={data.redirect} /></SetupGuide>
+    <SetupSteps service={service} app={connection.method === 'app'} /></SetupGuide>
   const update = (input: ConnectionInput) => change(() => calls.update(connection.id, input))
   const number = (value: number) => new Intl.NumberFormat(language).format(value), items = connection.indexed?.reduce((sum, row) => sum + row.items, 0) ?? 0
   const status = connection.status === 'signin' ? t('Sign-in needed') : connection.status === 'failed' ? t('Needs attention') : connection.status === 'connecting' ? t('Connecting…')
@@ -140,11 +140,11 @@ function PluginAction({ api, calls, service, name, busy, onInstall, onUninstall 
 }
 
 /** How to make the key or application at the service, with the address that it asks for. */
-function SetupSteps({ service, app, redirect }: { service: ConnectionService; app: boolean; redirect: string }) {
+function SetupSteps({ service, app }: { service: ConnectionService; app: boolean }) {
   const { t } = useLocale()
   return <>
     <Steps steps={service.steps ?? []} help={service.help} />
-    {app && <Text selectable style={s.meta}>{t('Redirect address')}: {service.id === 'spotify' ? 'http://127.0.0.1:47215/callback' : redirect}</Text>}
+    {app && !!service.redirect && <Text selectable style={s.meta}>{t('Redirect address')}: {service.redirect}</Text>}
     {service.id === 'spotify' && <Hint>{t('Spotify uses PKCE; only your client ID is needed.')}</Hint>}
   </>
 }
@@ -159,7 +159,7 @@ function Fields({ fields, values, onChange }: { fields: ConnectionField[]; value
   return <>{fields.map(field => <Field key={field.id} label={t(field.label)} placeholder={field.placeholder} secureTextEntry={field.secret} autoCorrect={false} maxLength={8192} value={values[field.id] ?? (field.secret ? '' : field.default ?? '')} onChangeText={value => onChange({ ...values, [field.id]: value })} />)}</>
 }
 
-function AddService({ calls, service, redirect, reload, onAdded }: { calls: Calls; service: ConnectionService; redirect: string; reload: () => void; onAdded: (connection: Connection) => void }) {
+function AddService({ calls, service, reload, onAdded }: { calls: Calls; service: ConnectionService; reload: () => void; onAdded: (connection: Connection) => void }) {
   const { t, language } = useLocale(), { busy, error, change } = useChange(reload)
   // A key gives search. The browser sign-in needs no setup but only live tools.
   const [method, setMethod] = useState<ConnectionMethod>(service.methods[service.methods.length - 1])
@@ -170,7 +170,7 @@ function AddService({ calls, service, redirect, reload, onAdded }: { calls: Call
     {service.methods.length > 1 && <><Choice label="How to connect" value={method} options={[...service.methods].reverse().map(value => ({ value, label: methodLabels[value] }))} disabled={busy} onChange={setMethod} />
       <Hint>{t(method === 'signin' ? 'No setup, but Kami cannot search a copy of your account.' : 'Kami can also search everything in the account.')}</Hint></>}
     {method !== 'signin' && <>
-      <SetupSteps service={service} app={method === 'app'} redirect={redirect} />
+      <SetupSteps service={service} app={method === 'app'} />
       <Trust lines={service.plugin?.trust} />
       <Fields fields={service.fields ?? []} values={values} onChange={setValues} />
       {!!service.permissions?.length && <View><Text style={s.caption}>{permissionText(language, 'What Kami may use')}</Text>{service.permissions.map(part => <View key={part.id}>

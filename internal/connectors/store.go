@@ -75,7 +75,7 @@ func openStore(path string) (*store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
+	if _, err := db.Exec(schema + recordSchema); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
@@ -84,7 +84,12 @@ func openStore(path string) (*store, error) {
 		_ = db.Close()
 		return nil, err
 	}
-	return &store{db}, nil
+	st := &store{db}
+	if err := st.addColumn("syncs", "whole INTEGER NOT NULL DEFAULT 0"); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return st, nil
 }
 
 func (s *store) connections() ([]Connection, error) {
@@ -155,7 +160,7 @@ func (s *store) update(id string, change func(*Connection) error) (Connection, e
 }
 
 func (s *store) remove(id string) error {
-	return errors.Join(s.forget(id, nil), s.exec("DELETE FROM connections WHERE id=?", id))
+	return errors.Join(s.forget(id, nil), s.exec("DELETE FROM records WHERE connection=?", id), s.exec("DELETE FROM connections WHERE id=?", id))
 }
 
 func (s *store) exec(query string, args ...any) error {
@@ -165,9 +170,19 @@ func (s *store) exec(query string, args ...any) error {
 
 // forget deletes what was indexed of every source that is not in keep.
 func (s *store) forget(id string, keep []string) error {
+	if len(keep) == 0 { // Another account signs in here. Whoever copied the records hears that they are gone.
+		if err := loseRecords(s.db, "connection=?", id); err != nil {
+			return err
+		}
+	}
 	marks, args := "''", []any{id}
 	for _, source := range keep {
 		marks, args = marks+",?", append(args, source)
+	}
+	if len(keep) > 0 {
+		if err := s.exec("DELETE FROM records WHERE connection=? AND source NOT IN ("+marks+")", args...); err != nil {
+			return err
+		}
 	}
 	return errors.Join(s.exec("DELETE FROM docs WHERE connection=? AND source NOT IN ("+marks+")", args...),
 		s.exec("DELETE FROM syncs WHERE connection=? AND source NOT IN ("+marks+")", args...),
@@ -202,6 +217,9 @@ func (s *store) put(connection, source string, item accounts.Item, run int64) er
 			return 0
 		}
 		return at.Unix()
+	}
+	if err := s.keepRecord(connection, source, item); err != nil {
+		return err
 	}
 	_, err := s.db.Exec(`INSERT INTO docs(connection,source,item,version,title,author,url,at,body,seen,ends,whole_day,free,news_at,edited,series) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(connection,source,item) DO UPDATE SET version=excluded.version,title=excluded.title,author=excluded.author,url=excluded.url,at=excluded.at,body=excluded.body,seen=excluded.seen,ends=excluded.ends,whole_day=excluded.whole_day,free=excluded.free,news_at=excluded.news_at,edited=excluded.edited,series=excluded.series`,

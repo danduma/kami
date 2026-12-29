@@ -20,12 +20,15 @@ type serviceView struct {
 	Methods   []string `json:"methods"`
 	// Permissions are the parts that the owner can allow by themselves.
 	Permissions []Permission `json:"permissions,omitempty"`
+	// Redirect is the address to register at the service, if it wants one.
+	Redirect string `json:"redirect,omitempty"`
 }
 
 func services(installed map[string]bool) []serviceView {
 	out := []serviceView{}
 	for _, s := range accounts.All() {
-		view := serviceView{Service: s, Posts: s.Poster != nil, Installed: installed[s.ID], Methods: []string{Token}}
+		s.Fields = s.Asked()
+		view := serviceView{Service: s, Redirect: s.Registers(), Posts: s.Poster != nil, Installed: installed[s.ID], Methods: []string{Token}}
 		for _, part := range s.Parts() {
 			view.Permissions = append(view.Permissions, Permission{ID: part.ID, Name: s.PartName(part.ID)})
 		}

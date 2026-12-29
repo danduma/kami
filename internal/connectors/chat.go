@@ -69,18 +69,20 @@ type chatPending struct {
 // addChatColumns brings a table from before the owner could choose up to date.
 func (s *store) addChatColumns() error {
 	for _, column := range []string{"parts TEXT NOT NULL DEFAULT ''", "changes INTEGER NOT NULL DEFAULT 0", "started INTEGER NOT NULL DEFAULT 0"} {
-		name, _, _ := strings.Cut(column, " ")
-		var found int
-		if err := s.db.QueryRow("SELECT count(*) FROM pragma_table_info('connector_chat') WHERE name=?", name).Scan(&found); err != nil {
+		if err := s.addColumn("connector_chat", column); err != nil {
 			return err
-		}
-		if found == 0 {
-			if err := s.exec("ALTER TABLE connector_chat ADD COLUMN " + column); err != nil {
-				return err
-			}
 		}
 	}
 	return nil
+}
+
+func (s *store) addColumn(table, column string) error {
+	name, _, _ := strings.Cut(column, " ")
+	var found int
+	if err := s.db.QueryRow("SELECT count(*) FROM pragma_table_info(?) WHERE name=?", table, name).Scan(&found); err != nil || found > 0 {
+		return err
+	}
+	return s.exec("ALTER TABLE " + table + " ADD COLUMN " + column)
 }
 
 //go:embed chat_schema.sql

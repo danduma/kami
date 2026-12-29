@@ -8,6 +8,7 @@ import (
 // made reports a change that went through without a request that is kept. title is for a
 // change without a reason.
 func (t tool) made(c Connection, reason, title, detail string) {
+	t.service.again(c)
 	if t.service.options.Made == nil {
 		return
 	}

@@ -1,5 +1,5 @@
 import { platform } from '../platform'
-import { pasteCallbackHint, useLoopbackAuthorization, validateLoopbackAnswer, wrongCallback } from './useLoopbackAuthorization'
+import { pasteCallbackHint, useLoopbackAuthorization, validateLoopbackAnswer, wrongCallback, receivable, returnedCallbackHint } from './useLoopbackAuthorization'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, ExternalLink, KeyRound, LoaderCircle, Upload, X } from 'lucide-react'
 import { authorizationAPI, mcpAuthorizationAPI, type AuthorizationEntry, type AuthorizationPrompt, type MCPServer } from '../api/extensions'
@@ -87,7 +87,7 @@ function AuthorizationQuestion({ prompt, busy, onAnswer }: { prompt: Authorizati
         <JSONFile busy={busy} onChoose={onAnswer} />
       </div> : prompt.kind === 'select' ? <div className="extension-auth-options">{prompt.options.map(option => <label key={option.id} className={answer === option.id ? 'is-selected' : undefined}><input type="radio" name={prompt.id} value={option.id} checked={answer === option.id} onChange={() => setAnswer(option.id)} /><span><strong>{t(option.label)}</strong>{option.description && <small>{t(option.description)}</small>}</span></label>)}</div>
         : <input aria-label={t(prompt.message)} autoFocus type={prompt.kind === 'secret' ? 'password' : 'text'} value={answer} maxLength={16384} placeholder={prompt.placeholder} autoComplete="off" onChange={event => { setAnswer(event.target.value); setCallbackError('') }} />}
-      {loopback && <p className="model-muted">{t(pasteCallbackHint, { address: new URL(loopback.redirectUri).host })}</p>}
+      {loopback && <p className="model-muted">{receivable(loopback) ? t(pasteCallbackHint, { address: new URL(loopback.redirectUri).host }) : t(returnedCallbackHint)}</p>}
       {callbackError && <p role="alert" className="extension-diagnostic">{t(callbackError)}</p>}
       <div className="extension-actions">{!jsonFile && <button type="submit" className="account-submit" disabled={busy || ((prompt.kind === 'select' || !!loopback) && !answer.trim())}>{t('Continue')}</button>}<button type="button" className="extension-text" onClick={() => onAnswer(undefined, true)}>{t('Not now')}</button></div>
     </fieldset>

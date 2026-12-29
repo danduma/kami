@@ -17,7 +17,7 @@ const read = (file: string) => readFileSync(new URL(file, root), 'utf8')
 // Use the catalog's actual setup metadata, including the single client-ID field.
 const catalog = read('thirdparty/accounts/catalog.go').split('{ID: "spotify",')[1].split('OAuth:')[0]
 const spotify: ConnectionService = {
-  name: 'Spotify', category: 'Music', about: '', id: 'spotify', methods: ['app'], help: 'https://developer.spotify.com/dashboard',
+  name: 'Spotify', category: 'Music', about: '', id: 'spotify', methods: ['app'], redirect: 'http://127.0.0.1:47215/callback', help: 'https://developer.spotify.com/dashboard',
   fields: [...catalog.split('Fields:')[1].split('Help:')[0].matchAll(/ID: "([^"]+)", Label: "([^"]+)"/g)].map(([, id, label]) => ({ id, label })),
   steps: [...catalog.split('Steps:')[1].matchAll(/"([^"\n]+)"/g)].map(([, text]) => text),
 }
@@ -44,7 +44,7 @@ function render(client: 'frontend' | 'mobile', service: ConnectionService, langu
     accessLabels, accessOptions: Object.keys(accessLabels).map(value => ({ value, label: accessLabels[value as keyof typeof accessLabels] })), methodLabels, acts, Steps, Trust: () => null, Text, Field, Hint: Text, Choice, AccessChoice, Button, s: { meta: {} },
   }
   new Function('require', 'exports', ...Object.keys(bindings), code)(frontendRequire, result, ...Object.values(bindings))
-  return renderToStaticMarkup(React.createElement(result.Form!, { service, redirect, reload() {}, onAdded() {}, user: 'synthetic', calls: {} }))
+  return renderToStaticMarkup(React.createElement(result.Form!, { service, reload() {}, onAdded() {}, user: 'synthetic', calls: {} }))
 }
 
 for (const client of ['frontend', 'mobile'] as const) {
@@ -60,7 +60,7 @@ for (const client of ['frontend', 'mobile'] as const) {
     assert.ok(html.includes('value="read"'), 'new connections start read-only')
   })
   test(`${client} other app providers keep their redirect and credential fields`, () => {
-    const html = render(client, { name: 'Google', category: 'Mail', about: '', id: 'google', methods: ['app'], help: '', steps: [], fields: [{ id: 'clientId', label: 'Client ID' }, { id: 'clientSecret', label: 'Client secret', secret: true }] })
+    const html = render(client, { name: 'Google', category: 'Mail', about: '', id: 'google', methods: ['app'], redirect, help: '', steps: [], fields: [{ id: 'clientId', label: 'Client ID' }, { id: 'clientSecret', label: 'Client secret', secret: true }] })
     assert.ok(html.includes(redirect))
     assert.ok(!html.includes(pkce))
     assert.equal((html.match(/<input/g) ?? []).length, 2)

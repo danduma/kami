@@ -14,6 +14,8 @@ export type ConnectionService = { id: string; name: string; category: string; ab
   actions?: { id: string; name: string; reads?: boolean; undo?: boolean }[]
   /** Kami can post there. */
   posts?: boolean
+  /** The address to register at the service, if it wants one. */
+  redirect?: string
   /** The service can only be read, so there is no access to choose. */
   readOnly?: boolean }
 export type ConnectionAccess = 'read' | 'ask' | 'write'

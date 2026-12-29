@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { validateLoopbackAnswer, loopbackError } from '../src/extensions/useLoopbackAuthorization.ts'
+import { validateLoopbackAnswer, loopbackError, receivable } from '../src/extensions/useLoopbackAuthorization.ts'
 const config = { redirectUri: 'http://localhost:8082/callback', authorizationUrl: 'https://example.test/login', state: 'this-attempt' }
 test('automatic answers belong to the current redirect path and state', () => {
  const url = config.redirectUri + '?code=code&state=this-attempt'
@@ -13,4 +13,13 @@ test('native errors expose safe retry guidance instead of URLs or one-time codes
  assert.match(loopbackError(new Error('TIMED_OUT')),/timed out/)
  assert.match(loopbackError(new Error('SUBMIT_FAILED')),/submit/)
  assert.equal(loopbackError(new Error('private-code')), 'Could not receive the authorization callback. Start authorization again.')
+})
+test('only an address on this device is waited for, another one is brought back', () => {
+ assert.equal(receivable(config), true)
+ const page = { ...config, redirectUri: 'https://heykami.com/docs/connected/' }
+ assert.equal(receivable(page), false)
+ assert.equal(receivable(undefined), false)
+ const url = page.redirectUri + '?code=code&state=this-attempt'
+ assert.equal(validateLoopbackAnswer(url, page), url)
+ assert.throws(() => validateLoopbackAnswer(url.replace('heykami.com', 'example.test'), page), /INVALID_CALLBACK/)
 })

@@ -196,6 +196,12 @@ func (s *Service) syncDue(ctx context.Context, id string, due map[string]time.Ti
 		return err
 	}
 	var all error
+	last := s.store.lastRecord(id)
+	defer func() {
+		if s.recorded != nil && ctx.Err() == nil && s.store.lastRecord(id) != last {
+			s.recorded(c)
+		}
+	}()
 	for _, source := range client.Service.Sources {
 		if !slices.Contains(c.Index, source.ID) || c.Method == App && !readable(client.Service, c, g, source.ID) {
 			continue
@@ -207,10 +213,14 @@ func (s *Service) syncDue(ctx context.Context, id string, due map[string]time.Ti
 			continue
 		}
 		started := clock.Now()
+		client.Since = s.store.since(id, source, started)
 		// A number for this run, not a date. Simulated time may stand still
 		// between two runs, and equal numbers would keep deleted items.
 		run := time.Now().UnixNano()
 		complete, err := s.syncListing(ctx, client, id, source, run)
+		if err == nil && (source.Recent || !client.Since.IsZero()) {
+			err = s.store.rest(id, source.ID, run)
+		}
 		due[source.ID] = clock.Now().Add(max(s.sourceEvery(source.ID), client.Service.Every))
 		var refused *accounts.Error
 		if errors.As(err, &refused) && refused.Status == 429 && refused.Wait > 0 {
@@ -227,6 +237,9 @@ func (s *Service) syncDue(ctx context.Context, id string, due map[string]time.Ti
 			failure = clip(s.options.Credentials.Redact(err.Error()), 400)
 		}
 		all = errors.Join(all, err, s.store.complete(id, source.ID, run, started, complete, failure))
+		if err == nil && complete && client.Since.IsZero() {
+			all = errors.Join(all, s.store.wholeAt(id, source.ID, started))
+		}
 		if refusedSignIn(err) {
 			break
 		}
@@ -303,15 +316,19 @@ func (s *Service) syncListing(ctx context.Context, client *accounts.Client, id s
 			}
 		}()
 	}
-	count := 0
+	count, most := 0, s.options.Items
+	if len(source.Records) > 0 {
+		most = max(most, manyRecords)
+	}
 	err := source.List(ctx, client, func(item accounts.Item) error {
-		if count++; count > s.options.Items {
+		if count++; count > most {
 			return errFull
 		}
 		if item.Version == "" && item.Fetch == nil {
 			digest := sha256.Sum256([]byte(item.Title + "\x00" + item.Text + "\x00" + item.At.String() + "\x00" + fmt.Sprint(item.Ends, item.WholeDay, item.Free, item.Edited, item.Series)))
 			item.Version = hex.EncodeToString(digest[:])
 		}
+		item = versioned(item)
 		same, err := s.store.unchanged(id, source.ID, item, run)
 		if err != nil || same {
 			return err

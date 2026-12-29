@@ -18,6 +18,9 @@ export function validateLoopbackAnswer(value: string, config: Loopback) {
 }
 export const wrongCallback = 'This is not the address from this sign-in. Copy the full address of the page that did not load.'
 export const pasteCallbackHint = 'If the last page does not load, that is fine. Copy its full address, which starts with {address}, and paste it here.'
+export const returnedCallbackHint = 'The last page shows an address. Copy it and paste it here.'
+/** Only an address on this device can be received here. Of another page the owner brings it back. */
+export const receivable = (config?: Loopback) => !!config?.redirectUri.startsWith('http://')
 export function loopbackError(error: unknown) {
   const code = error instanceof Error ? error.message : ''
   if (code.includes('PORT_IN_USE')) return 'The authorization port is already in use. Close the other authorization and try again.'
@@ -29,10 +32,11 @@ export function loopbackError(error: unknown) {
 }
 
 // A panel owns its local receiver. The Host still owns admission and completion.
-export function useLoopbackAuthorization(state: ReturnType<typeof useAuthorization>, receiver?: LoopbackReceiver) {
+export function useLoopbackAuthorization(state: ReturnType<typeof useAuthorization>, device?: LoopbackReceiver) {
   const attempt = state.attempt
   const prompt = attempt?.status === 'running' ? attempt.prompts.find(p => p.kind === 'text' && p.loopback) : undefined
   const config = prompt?.kind === 'text' ? prompt.loopback : undefined
+  const receiver = receivable(config) ? device : undefined
   const id = attempt && prompt ? attempt.id + ':' + prompt.id : undefined
   const remembered = useRef<{ attempt: string; url: string } | undefined>(undefined)
   if (receiver && config && attempt) remembered.current = { attempt: attempt.id, url: config.authorizationUrl }

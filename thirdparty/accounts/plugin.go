@@ -43,11 +43,15 @@ type Description struct {
 	Sign map[string]string `json:"sign"`
 	// TokenQuery names the parameter that carries the token, for a service that does not
 	// take it from the Authorization header.
-	TokenQuery string   `json:"tokenQuery"`
-	Guide      string   `json:"guide"`
-	Reads      []string `json:"reads"`
-	GraphQL    string   `json:"graphql"`
-	SafeGets   []string `json:"safeGets"`
+	TokenQuery string `json:"tokenQuery"`
+	// TokenJSON names the member of a request's JSON that carries the token.
+	TokenJSON string `json:"tokenJSON"`
+	// Signed is a token that Kami signs for each request. Headers name it as {jwt}.
+	Signed   *Signed  `json:"signed"`
+	Guide    string   `json:"guide"`
+	Reads    []string `json:"reads"`
+	GraphQL  string   `json:"graphql"`
+	SafeGets []string `json:"safeGets"`
 	// ReadsIf are POST requests that only look something up when a member of their JSON
 	// has one of these values, for a service with one address for everything.
 	ReadsIf []ReadsIf `json:"readsIf"`
@@ -65,11 +69,16 @@ type Description struct {
 		Write          []string          `json:"write"`
 		Extra          map[string]string `json:"extra"`
 		SecretOptional bool              `json:"secretOptional"`
+		Basic          bool              `json:"basic"`
+		Keep           map[string]string `json:"keep"`
+		Visit          *Visit            `json:"visit"`
 	} `json:"oauth"`
 	Session *SessionForm `json:"session"`
 	Sources []Source     `json:"sources"`
-	Post    *PostForm    `json:"post"`
-	Actions []Action     `json:"actions"`
+	// Minutes is the least time between two looks at a source, for a service that allows few.
+	Minutes int       `json:"minutes"`
+	Post    *PostForm `json:"post"`
+	Actions []Action  `json:"actions"`
 }
 
 // ReadsIf names a member with dots, and a place in a list with its number: params.args.4.
@@ -115,18 +124,42 @@ func member(value any, name string) any {
 	return value
 }
 
-var signPart = regexp.MustCompile(`\{(basic:)?([a-zA-Z0-9_-]+)(?::([a-zA-Z0-9_-]+))?\}`)
+var formPart = regexp.MustCompile(`\{(?:(basic|base64):)?([a-zA-Z0-9_.-]+)(?::([a-zA-Z0-9_-]+))?\}`)
+
+// fill puts values where a text names them. {basic:user:password} makes HTTP Basic and
+// {base64:id} reads what is encoded in a value. A name that has no value stays as it is.
+func fill(text string, value func(string) (string, bool)) string {
+	return formPart.ReplaceAllStringFunc(text, func(part string) string {
+		found := formPart.FindStringSubmatch(part)
+		one, ok := value(found[2])
+		switch {
+		case !ok || found[3] != "" && found[1] != "basic":
+			return part
+		case found[1] == "basic":
+			other, _ := value(found[3])
+			return "Basic " + base64.StdEncoding.EncodeToString([]byte(one+":"+other))
+		case found[1] == "base64":
+			data, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(one), ""))
+			if err != nil {
+				return part
+			}
+			return strings.TrimSpace(string(data))
+		}
+		return one
+	})
+}
 
 // signature fills the headers that carry the sign-in.
-func signature(form map[string]string) func(map[string]string, http.Header) {
+func signature(form map[string]string, signed *Signed) func(map[string]string, http.Header) {
 	return func(values map[string]string, h http.Header) {
 		for name, text := range form {
-			h.Set(name, signPart.ReplaceAllStringFunc(text, func(part string) string {
-				found := signPart.FindStringSubmatch(part)
-				if found[1] != "" {
-					return "Basic " + base64.StdEncoding.EncodeToString([]byte(values[found[2]]+":"+values[found[3]]))
+			h.Set(name, fill(text, func(name string) (string, bool) {
+				if name == "jwt" && signed != nil {
+					// A key that cannot be read was refused when the owner signed in.
+					token, _ := signed.token(values, time.Now())
+					return token, true
 				}
-				return values[found[2]]
+				return values[name], true
 			}))
 		}
 	}
@@ -146,15 +179,18 @@ type SessionForm struct {
 	Seconds int64 `json:"seconds"`
 	// RenewBefore is how many seconds before its end a token is renewed.
 	RenewBefore int64 `json:"renewBefore"`
+	// Answer is "login" when the answer to Start is no JSON, but an address with a name and a
+	// password. The token is then what HTTP Basic wants, and the host becomes the field "site".
+	Answer string `json:"answer"`
 }
 
 // SessionRequest can name the owner's values as {id}, and the tokens as {access} and
-// {refresh}.
+// {refresh}. JSON can have lists and objects, and texts in them are filled too.
 type SessionRequest struct {
 	Method string            `json:"method"`
 	URL    string            `json:"url"`
 	Header map[string]string `json:"header"`
-	JSON   map[string]string `json:"json"`
+	JSON   map[string]any    `json:"json"`
 	Form   map[string]string `json:"form"`
 }
 
@@ -204,6 +240,34 @@ func ReadDescription(data []byte) (Description, error) {
 	if (d.Local || slices.Contains(d.Hosts, "{site}")) && !has("site") {
 		return d, errors.New(`a server that the owner names needs a field "site"`)
 	}
+	if d.OAuth != nil {
+		for _, field := range d.OAuth.Keep {
+			if !has(field) {
+				return d, fmt.Errorf("what the sign-in fills in needs a field %q", field)
+			}
+		}
+		if v := d.OAuth.Visit; v != nil {
+			for _, field := range v.Keep {
+				if !has(field) {
+					return d, fmt.Errorf("what the sign-in fills in needs a field %q", field)
+				}
+			}
+			switch {
+			case v.Open.URL == "" || v.Page == "":
+				return d, errors.New(`"visit" needs "open" and the member "page" of its answer`)
+			case v.Finish == nil || v.Access == "":
+				return d, errors.New(`"visit" needs "finish" and the member "access" of its answer`)
+			case v.Choose != nil && !has(v.Choose.Field):
+				return d, fmt.Errorf("the choice needs a field %q", v.Choose.Field)
+			}
+		}
+	}
+	if d.Signed != nil && (!has(d.Signed.Key) || !has(d.Signed.KeyID)) {
+		return d, errors.New(`"signed" needs fields for "key" and "keyId"`)
+	}
+	if d.Session != nil && d.Session.Answer != "" && (d.Session.Answer != "login" || !has("site")) {
+		return d, errors.New(`the "answer" of a session can only be "login", with a field "site"`)
+	}
 	ids := map[string]bool{}
 	for _, source := range d.Sources {
 		if source.ID == "" || source.Name == "" || ids[source.ID] {
@@ -228,12 +292,13 @@ func ReadDescription(data []byte) (Description, error) {
 func (d Description) Service(run RunProgram) Service {
 	s := Service{ID: d.ID, Name: d.Name, Category: d.Category, About: d.About, Fields: d.Fields, Steps: d.Steps, Help: d.Help,
 		Hosts: d.Hosts, Header: d.Header, Guide: d.Guide, Reads: d.Reads, GraphQL: d.GraphQL, readsIf: d.ReadsIf, SafeGets: d.SafeGets,
-		Plugin: &Plugin{Version: d.Version, Publisher: d.Publisher}, Local: d.Local, Actions: d.Actions, Session: d.Session, tokenQuery: d.TokenQuery, methodParameter: d.MethodParameter}
+		Plugin: &Plugin{Version: d.Version, Publisher: d.Publisher}, Local: d.Local, Actions: d.Actions, Session: d.Session, tokenQuery: d.TokenQuery, tokenJSON: d.TokenJSON, signed: d.Signed, methodParameter: d.MethodParameter}
+	s.Every = time.Duration(d.Minutes) * time.Minute
 	if d.Sign != nil {
-		s.Sign = signature(d.Sign)
+		s.Sign = signature(d.Sign, d.Signed)
 	}
 	if d.OAuth != nil {
-		s.OAuth = &OAuth{Authorize: d.OAuth.Authorize, Token: d.OAuth.Token, Redirect: d.OAuth.Redirect, Read: d.OAuth.Read, Write: d.OAuth.Write, Extra: d.OAuth.Extra, SecretOptional: d.OAuth.SecretOptional}
+		s.OAuth = &OAuth{Authorize: d.OAuth.Authorize, Token: d.OAuth.Token, Redirect: d.OAuth.Redirect, Read: d.OAuth.Read, Write: d.OAuth.Write, Extra: d.OAuth.Extra, SecretOptional: d.OAuth.SecretOptional, Basic: d.OAuth.Basic, Keep: d.OAuth.Keep, Visit: d.OAuth.Visit}
 	}
 	for _, change := range d.Undo {
 		s.Undo = append(s.Undo, Change{Method: change.Method, Path: change.Path})
@@ -330,70 +395,36 @@ func (s Service) Continue(ctx context.Context, transport http.RoundTripper, valu
 }
 
 func (s Service) session(ctx context.Context, transport http.RoundTripper, values map[string]string, form SessionRequest, old Grant) (Grant, error) {
-	// {site} and the like go into an address as they are, keys never without quoting.
-	fill := func(text string, quote func(string) string) string {
-		for name, value := range values {
-			text = strings.ReplaceAll(text, "{"+name+"}", quote(value))
+	data, err := s.ask(ctx, transport, form, func(name string) (string, bool) {
+		switch name {
+		case "access":
+			return old.Access, true
+		case "refresh":
+			return old.Refresh, true
 		}
-		return strings.NewReplacer("{access}", quote(old.Access), "{refresh}", quote(old.Refresh)).Replace(text)
-	}
-	same := func(text string) string { return text }
-	client := Client{Service: s, Values: values}
-	base, query, _ := strings.Cut(form.URL, "?")
-	if strings.HasPrefix(base, "/") {
-		base = client.Base() + base
-	}
-	address := fill(base, same)
-	if query != "" {
-		address += "?" + fill(query, url.QueryEscape)
-	}
-	if !client.Allowed(address) {
-		return old, ErrHost
-	}
-	var body io.Reader
-	if form.JSON != nil {
-		filled := map[string]string{}
-		for name, text := range form.JSON {
-			filled[name] = fill(text, same)
-		}
-		data, _ := json.Marshal(filled)
-		body = bytes.NewReader(data)
-	}
-	kind := "application/json"
-	if form.Form != nil {
-		filled := url.Values{}
-		for name, text := range form.Form {
-			filled.Set(name, fill(text, same))
-		}
-		body, kind = strings.NewReader(filled.Encode()), "application/x-www-form-urlencoded"
-	}
-	req, err := http.NewRequestWithContext(ctx, form.Method, address, body)
+		text, ok := values[name]
+		return text, ok
+	})
 	if err != nil {
 		return old, err
 	}
-	req.Header.Set("Accept", "application/json")
-	if body != nil {
-		req.Header.Set("Content-Type", kind)
-	}
-	for name, text := range form.Header {
-		req.Header.Set(name, fill(text, same))
-	}
-	res, err := (&http.Client{Transport: transport, Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(req)
-	if err != nil {
-		return old, errors.New("could not reach " + s.Name)
-	}
-	defer res.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-	if err != nil {
-		return old, errors.New("could not reach " + s.Name)
+	next := old
+	next.SignedAt = time.Now().UTC()
+	if s.Session.Answer == "login" {
+		u, err := url.Parse(strings.TrimSpace(string(data)))
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User == nil {
+			return old, errors.New(s.Name + " gave no access")
+		}
+		password, _ := u.User.Password()
+		next.Access = base64.StdEncoding.EncodeToString([]byte(u.User.Username() + ":" + password))
+		next.Kept = map[string]string{"site": u.Host}
+		return next, nil
 	}
 	var answer map[string]any
 	_ = json.Unmarshal(data, &answer)
-	next := old
-	next.SignedAt = time.Now().UTC()
 	access, _ := member(answer, s.Session.Access).(string)
-	if res.StatusCode >= 300 || access == "" {
-		return old, &Error{Service: s.Name, Status: res.StatusCode, Detail: detail(data)}
+	if access == "" {
+		return old, &Error{Service: s.Name, Status: 200, Detail: detail(data)}
 	}
 	next.Access = access
 	if refresh, _ := member(answer, s.Session.Refresh).(string); refresh != "" {
@@ -408,4 +439,110 @@ func (s Service) session(ctx context.Context, transport http.RoundTripper, value
 		next.Expires = next.SignedAt.Add(time.Duration(seconds) * time.Second)
 	}
 	return next, nil
+}
+
+// ask makes one request of a sign-in and returns the answer. value knows what the request
+// may name.
+func (s Service) ask(ctx context.Context, transport http.RoundTripper, form SessionRequest, value func(string) (string, bool)) ([]byte, error) {
+	jwt := ""
+	if s.signed != nil {
+		values := map[string]string{}
+		for _, id := range []string{s.signed.Key, s.signed.KeyID} {
+			values[id], _ = value(id)
+		}
+		var err error
+		if jwt, err = s.signed.token(values, time.Now()); err != nil {
+			return nil, err
+		}
+	}
+	known := func(name string) (string, bool) {
+		if name == "jwt" && jwt != "" {
+			return jwt, true
+		}
+		return value(name)
+	}
+	same := func(text string) string { return fill(text, known) }
+	// {site} and the like go into an address as they are, and its parameters are quoted.
+	quoted := func(text string) string {
+		return fill(text, func(name string) (string, bool) { text, ok := known(name); return url.QueryEscape(text), ok })
+	}
+	site, _ := value("site")
+	client := Client{Service: s, Values: map[string]string{"site": site}}
+	base, query, _ := strings.Cut(form.URL, "?")
+	if strings.HasPrefix(base, "/") {
+		base = client.Base() + base
+	}
+	address := same(base)
+	if query != "" {
+		address += "?" + quoted(query)
+	}
+	if strings.HasPrefix(form.URL, "{base64:") {
+		// The owner pasted this address, and the request has no key in it.
+		if u, err := url.Parse(address); err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+			return nil, errors.New("this is not the whole token of " + s.Name + ". Copy it again")
+		}
+	} else if !client.Allowed(address) {
+		return nil, ErrHost
+	}
+	var body io.Reader
+	if form.JSON != nil {
+		data, _ := json.Marshal(fillAll(form.JSON, same))
+		body = bytes.NewReader(data)
+	}
+	kind := "application/json"
+	if form.Form != nil {
+		filled := url.Values{}
+		for name, text := range form.Form {
+			filled.Set(name, same(text))
+		}
+		body, kind = strings.NewReader(filled.Encode()), "application/x-www-form-urlencoded"
+	}
+	req, err := http.NewRequestWithContext(ctx, form.Method, address, body)
+	if err != nil {
+		return nil, errors.New("the address of " + s.Name + " is not valid")
+	}
+	req.Header.Set("Accept", "application/json")
+	if s.Session != nil && s.Session.Answer != "" {
+		req.Header.Set("Accept", "text/plain")
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", kind)
+	}
+	for name, text := range form.Header {
+		req.Header.Set(name, same(text))
+	}
+	res, err := (&http.Client{Transport: transport, Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(req)
+	if err != nil {
+		return nil, errors.New("could not reach " + s.Name)
+	}
+	defer res.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(res.Body, 8<<20))
+	if err != nil {
+		return nil, errors.New("could not reach " + s.Name)
+	}
+	if res.StatusCode >= 300 {
+		return nil, &Error{Service: s.Name, Status: res.StatusCode, Detail: detail(data)}
+	}
+	return data, nil
+}
+
+// fillAll fills every text in a JSON value.
+func fillAll(value any, fill func(string) string) any {
+	switch v := value.(type) {
+	case string:
+		return fill(v)
+	case []any:
+		out := make([]any, len(v))
+		for i := range v {
+			out[i] = fillAll(v[i], fill)
+		}
+		return out
+	case map[string]any:
+		out := map[string]any{}
+		for name, one := range v {
+			out[name] = fillAll(one, fill)
+		}
+		return out
+	}
+	return value
 }

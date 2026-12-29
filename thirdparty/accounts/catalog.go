@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/url"
 	"path"
@@ -31,15 +32,31 @@ type Item struct {
 	// Free says that a calendar entry takes none of the owner's time.
 	Free  bool
 	Fetch func(context.Context, *Item) error
+	// Record is what the item is in the data of the business, or nil.
+	Record *Record
+}
+
+// Record is an item as a record of a collection in docs/company-data.md, such as an invoice in
+// papers. A field that links to another record has the ID of that item.
+type Record struct {
+	Collection string                     `json:"collection"`
+	Value      map[string]json.RawMessage `json:"value"`
 }
 
 // Source is one collection that can be searched, such as mail or files.
 type Source struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Records are the collections that its items belong to, if they say so.
+	Records []string `json:"records,omitempty"`
+	// Since says that the listing can begin with what changed after Client.Since.
+	Since bool `json:"since,omitempty"`
 	// List passes on every item, the newest first where the service can sort.
 	// It stops and returns the error when emit fails.
 	List func(ctx context.Context, c *Client, emit func(Item) error) error `json:"-"`
+	// Recent says that the listing goes back only for some time. What it no longer has is
+	// kept then, because it is only older.
+	Recent bool `json:"recent,omitempty"`
 }
 
 type Field struct {
@@ -50,6 +67,8 @@ type Field struct {
 	Optional    bool   `json:"optional,omitempty"`
 	Default     string `json:"default,omitempty"`
 	Placeholder string `json:"placeholder,omitempty"`
+	// Filled fields get their value from the sign-in. Nobody is asked for them.
+	Filled bool `json:"filled,omitempty"`
 	// Env is the variable that command-line tools read this value from.
 	Env []string `json:"-"`
 }
@@ -112,17 +131,30 @@ type Service struct {
 	act     func(context.Context, *Client, Action, json.RawMessage, *Run) (json.RawMessage, error)
 
 	tokenQuery      string
+	tokenJSON       string
+	signed          *Signed
 	methodParameter string
+}
+
+// Asked are the fields that the owner fills in.
+func (s Service) Asked() []Field {
+	return slices.DeleteFunc(slices.Clone(s.Fields), func(f Field) bool { return f.Filled })
 }
 
 func (s Service) sign(values map[string]string, token string, h http.Header) {
 	if s.tokenQuery != "" {
 		return // It goes into the address.
 	}
-	if s.OAuth != nil || s.Session != nil {
-		h.Set("Authorization", "Bearer "+token)
-	} else if s.Sign != nil {
+	if signedIn := s.OAuth != nil || s.Session != nil; s.Sign != nil {
+		if signedIn { // {token} is the one that the sign-in gave.
+			values = maps.Clone(values)
+			values["token"] = token
+		}
 		s.Sign(values, h)
+	} else if s.tokenJSON != "" {
+		return
+	} else if signedIn {
+		h.Set("Authorization", "Bearer "+token)
 	} else {
 		h.Set("Authorization", "Bearer "+values["token"])
 	}
@@ -202,7 +234,7 @@ var Catalog = []Service{
 			Write:    []string{"user-library-read", "user-top-read", "playlist-read-private", "playlist-modify-private"}},
 		Hosts:   []string{"api.spotify.com"},
 		Guide:   "Spotify Web API https://api.spotify.com/v1. Metadata only: GET /me/tracks (saved library), /me/top/tracks, /me/playlists; GET /search?q=...&type=track&limit=10. A playlist takes two calls: POST /me/playlists {name,description,public:false}, always with a description of a few words, because Spotify shows the word null without one; then POST /playlists/{id}/items {uris:[...]} with up to 100 track URIs in order. The answers show that it worked, and one GET /playlists/{id}?fields=name,description,items.total is check enough. Do not page through the owner's playlists to look for one of the same name. public:false only keeps it off the owner's profile: whoever has the link can still open it, and no request can change that. Do not try; say in one sentence that Make private in the playlist's ⋯ menu in Spotify does. Creating a public or collaborative playlist and deleting need the owner's approval. Spotify allows few requests, so make no more than you need. No playback, audio downloads, recommendations or audio-features endpoints.",
-		Sources: []Source{{"library", "Saved tracks", listSpotifyLibrary}, {"top", "Top tracks", listSpotifyTop}},
+		Sources: []Source{{ID: "library", Name: "Saved tracks", List: listSpotifyLibrary}, {ID: "top", Name: "Top tracks", List: listSpotifyTop}},
 		Every:   12 * time.Hour,
 		Undo:    spotifyChanges,
 		Whoami:  whoami("https://api.spotify.com/v1/me", "account_id")},
@@ -219,7 +251,7 @@ var Catalog = []Service{
 		Hosts:   []string{"gmail.googleapis.com", "www.googleapis.com", "docs.googleapis.com", "sheets.googleapis.com", "slides.googleapis.com", "openidconnect.googleapis.com"},
 		Guide:   "Gmail https://gmail.googleapis.com/gmail/v1/users/me (send: POST /messages/send with {raw: base64url RFC 822, threadId for an answer}; write text/plain, so that the user can edit the mail before it goes out), Calendar https://www.googleapis.com/calendar/v3, Drive https://www.googleapis.com/drive/v3, Docs https://docs.googleapis.com/v1, Sheets https://sheets.googleapis.com/v4, Slides https://slides.googleapis.com/v1",
 		Reads:   []string{"/calendar/v3/freeBusy"},
-		Sources: []Source{{"mail", "Gmail", listGmail}, {"calendar", "Calendar", listGoogleCalendar}, {"files", "Drive", listDrive}},
+		Sources: []Source{{ID: "mail", Name: "Gmail", List: listGmail}, {ID: "calendar", Name: "Calendar", List: listGoogleCalendar}, {ID: "files", Name: "Drive", List: listDrive}},
 		Undo:    googleChanges,
 		Whoami:  whoami("https://openidconnect.googleapis.com/v1/userinfo", "email")},
 	{ID: "microsoft", Name: "Microsoft 365", Category: "Mail, calendar and files", About: "Outlook mail and calendar, and OneDrive",
@@ -235,7 +267,7 @@ var Catalog = []Service{
 		Hosts:   []string{"graph.microsoft.com"},
 		Guide:   "Microsoft Graph https://graph.microsoft.com/v1.0 (/me/messages, /me/events, /me/drive). Send: POST /me/sendMail {message:{subject,body:{contentType:\"Text\",content},toRecipients:[{emailAddress:{address}}]}}. Answer: POST /me/messages/{id}/reply {message:{toRecipients:[…]},comment}, always with the recipients. With exactly these fields the user can edit the mail before it goes out",
 		Reads:   []string{"/v1.0/search/query", "/v1.0/me/calendar/getSchedule"},
-		Sources: []Source{{"mail", "Outlook mail", listOutlook}, {"calendar", "Outlook calendar", listOutlookCalendar}, {"files", "OneDrive", listOneDrive}},
+		Sources: []Source{{ID: "mail", Name: "Outlook mail", List: listOutlook}, {ID: "calendar", Name: "Outlook calendar", List: listOutlookCalendar}, {ID: "files", Name: "OneDrive", List: listOneDrive}},
 		Undo:    microsoftChanges,
 		Whoami:  whoami(graph+"/me", "mail", "userPrincipalName")},
 	{ID: "imap", Name: "IMAP mail", Category: "Mail, calendar and files", About: "Incoming mail from any provider that offers IMAP", Fields: mailFields("imap.example.com", "993"),
@@ -244,7 +276,7 @@ var Catalog = []Service{
 			"Enter your username, which is often your full address. If your provider uses two-step sign-in, create an app password and enter that one.",
 		},
 		ReadOnly: true,
-		Sources:  []Source{{"mail", "Mail", listIMAP}},
+		Sources:  []Source{{ID: "mail", Name: "Mail", List: listIMAP}},
 		Whoami:   whoamiIMAP},
 	{ID: "pop3", Name: "POP3 mail", Category: "Mail, calendar and files", About: "Incoming mail from a provider without IMAP", Fields: mailFields("pop.example.com", "995"),
 		Steps: []string{
@@ -252,7 +284,7 @@ var Catalog = []Service{
 			"Enter your username, which is often your full address. If your provider uses two-step sign-in, create an app password and enter that one.",
 		},
 		ReadOnly: true,
-		Sources:  []Source{{"mail", "Mail", listPOP3}},
+		Sources:  []Source{{ID: "mail", Name: "Mail", List: listPOP3}},
 		Whoami:   whoamiPOP3},
 	{ID: "dropbox", Name: "Dropbox", Category: "Files", About: "Files and folders",
 		Fields: []Field{{ID: "clientId", Label: "App key"}, {ID: "clientSecret", Label: "App secret", Secret: true, Optional: true}},
@@ -269,7 +301,7 @@ var Catalog = []Service{
 		Hosts:   []string{"api.dropboxapi.com", "content.dropboxapi.com"},
 		Guide:   "Dropbox API v2: POST JSON to https://api.dropboxapi.com/2/files/...; POST https://content.dropboxapi.com/2/files/download or /upload with arguments in the Dropbox-API-Arg header",
 		Reads:   []string{"/2/files/list_folder", "/2/files/list_folder/continue", "/2/files/search_v2", "/2/files/search/continue_v2", "/2/files/get_metadata", "/2/files/list_revisions", "/2/files/download", "/2/files/export", "/2/files/get_preview", "/2/sharing/list_shared_links", "/2/users/get_current_account"},
-		Sources: []Source{{"files", "Files", listDropbox}},
+		Sources: []Source{{ID: "files", Name: "Files", List: listDropbox}},
 		Undo:    dropboxChanges,
 		Whoami: func(ctx context.Context, c *Client) (string, error) {
 			var out struct{ Email string }
@@ -287,7 +319,7 @@ var Catalog = []Service{
 		OAuth:   &OAuth{Authorize: "https://account.box.com/api/oauth2/authorize", Token: "https://api.box.com/oauth2/token"},
 		Hosts:   []string{"api.box.com", "upload.box.com"},
 		Guide:   "Box API https://api.box.com/2.0",
-		Sources: []Source{{"files", "Files", listBox}},
+		Sources: []Source{{ID: "files", Name: "Files", List: listBox}},
 		Undo:    boxChanges,
 		Whoami:  whoami("https://api.box.com/2.0/users/me", "login", "name")},
 	{ID: "github", Name: "GitHub", Category: "Code", About: "Repositories, issues and pull requests",
@@ -297,7 +329,7 @@ var Catalog = []Service{
 		Header:  map[string]string{"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"},
 		GraphQL: "/graphql",
 		Guide:   "GitHub REST https://api.github.com (code search: GET /search/code?q=) and GraphQL https://api.github.com/graphql",
-		Sources: []Source{{"issues", "Issues and pull requests", listGitHubIssues}, {"repositories", "Repositories", listGitHubRepositories}},
+		Sources: []Source{{ID: "issues", Name: "Issues and pull requests", List: listGitHubIssues}, {ID: "repositories", Name: "Repositories", List: listGitHubRepositories}},
 		Undo:    githubChanges,
 		Whoami:  whoami("https://api.github.com/user", "login")},
 	{ID: "gitlab", Name: "GitLab", Category: "Code", About: "Projects, issues and merge requests", MCP: "https://gitlab.com/api/v4/mcp",
@@ -307,7 +339,7 @@ var Catalog = []Service{
 		Hosts:   []string{"{site}"},
 		Sign:    signHeader("Private-Token"),
 		Guide:   "GitLab REST https://{site}/api/v4",
-		Sources: []Source{{"work", "Projects, issues and merge requests", listGitLab}},
+		Sources: []Source{{ID: "work", Name: "Projects, issues and merge requests", List: listGitLab}},
 		Undo:    gitlabChanges,
 		Whoami:  whoami("https://{site}/api/v4/user", "username")},
 	{ID: "linear", Name: "Linear", Category: "Tasks and projects", About: "Issues, projects and documents", MCP: "https://mcp.linear.app/mcp",
@@ -318,7 +350,7 @@ var Catalog = []Service{
 		Sign:    signHeader("Authorization"),
 		GraphQL: "/graphql",
 		Guide:   "Linear GraphQL: POST {query, variables} to " + linearAPI,
-		Sources: []Source{{"issues", "Issues", listLinearIssues}, {"documents", "Projects and documents", listLinearDocuments}},
+		Sources: []Source{{ID: "issues", Name: "Issues", List: listLinearIssues}, {ID: "documents", Name: "Projects and documents", List: listLinearDocuments}},
 		Undo:    linearChanges,
 		Whoami:  whoamiGraphQL(linearAPI, "{viewer{email name}}", "viewer.email", "viewer.name")},
 	{ID: "trello", Name: "Trello", Category: "Tasks and projects", About: "Boards and cards", MCP: "https://mcp.trello.com/v1",
@@ -330,7 +362,7 @@ var Catalog = []Service{
 			h.Set("Authorization", `OAuth oauth_consumer_key="`+v["key"]+`", oauth_token="`+v["token"]+`"`)
 		},
 		Guide:   "Trello REST https://api.trello.com/1",
-		Sources: []Source{{"cards", "Cards", listTrello}},
+		Sources: []Source{{ID: "cards", Name: "Cards", List: listTrello}},
 		Undo:    trelloChanges,
 		Whoami:  whoami("https://api.trello.com/1/members/me", "username", "fullName")},
 	{ID: "notion", Name: "Notion", Category: "Notes and documents", About: "Pages and databases", MCP: "https://mcp.notion.com/mcp",
@@ -341,7 +373,7 @@ var Catalog = []Service{
 		Header:  map[string]string{"Notion-Version": "2022-06-28"},
 		Guide:   "Notion API https://api.notion.com/v1, version 2022-06-28",
 		Reads:   []string{"/v1/search", "/v1/databases/*/query"},
-		Sources: []Source{{"pages", "Pages", listNotion}},
+		Sources: []Source{{ID: "pages", Name: "Pages", List: listNotion}},
 		Undo:    notionChanges,
 		Whoami:  whoami("https://api.notion.com/v1/users/me", "bot.workspace_name", "name")},
 	{ID: "atlassian", Name: "Jira and Confluence", Category: "Tasks and projects", About: "Jira issues and Confluence pages", MCP: "https://mcp.atlassian.com/v2/mcp",
@@ -354,7 +386,7 @@ var Catalog = []Service{
 		},
 		Guide:   "Jira https://{site}/rest/api/3, Confluence https://{site}/wiki/api/v2",
 		Reads:   []string{"/rest/api/3/search/jql", "/rest/api/3/jql/parse"},
-		Sources: []Source{{"issues", "Jira issues", listJira}, {"pages", "Confluence pages", listConfluence}},
+		Sources: []Source{{ID: "issues", Name: "Jira issues", List: listJira}, {ID: "pages", Name: "Confluence pages", List: listConfluence}},
 		Undo:    atlassianChanges,
 		Whoami:  whoami("https://{site}/rest/api/3/myself", "emailAddress", "displayName")},
 	{ID: "asana", Name: "Asana", Category: "Tasks and projects", About: "Your tasks and projects",
@@ -363,7 +395,7 @@ var Catalog = []Service{
 		Steps:   []string{"Create a personal access token in the developer console."},
 		Hosts:   []string{"app.asana.com"},
 		Guide:   "Asana REST https://app.asana.com/api/1.0",
-		Sources: []Source{{"tasks", "Tasks assigned to you", listAsana}},
+		Sources: []Source{{ID: "tasks", Name: "Tasks assigned to you", List: listAsana}},
 		Undo:    asanaChanges,
 		Whoami:  whoami("https://app.asana.com/api/1.0/users/me", "data.email", "data.name")},
 	{ID: "todoist", Name: "Todoist", Category: "Tasks and projects", About: "Tasks and projects", MCP: "https://ai.todoist.net/mcp",
@@ -372,7 +404,7 @@ var Catalog = []Service{
 		Steps:   []string{"Copy the API token from the developer settings."},
 		Hosts:   []string{"api.todoist.com"},
 		Guide:   "Todoist API https://api.todoist.com/api/v1",
-		Sources: []Source{{"tasks", "Open tasks", listTodoist}},
+		Sources: []Source{{ID: "tasks", Name: "Open tasks", List: listTodoist}},
 		Undo:    todoistChanges,
 		Whoami:  whoami("https://api.todoist.com/api/v1/user", "email", "full_name")},
 	{ID: "clickup", Name: "ClickUp", Category: "Tasks and projects", About: "Tasks and lists", MCP: "https://mcp.clickup.com/mcp",
@@ -382,7 +414,7 @@ var Catalog = []Service{
 		Hosts:   []string{"api.clickup.com"},
 		Sign:    signHeader("Authorization"),
 		Guide:   "ClickUp API https://api.clickup.com/api/v2",
-		Sources: []Source{{"tasks", "Tasks", listClickUp}},
+		Sources: []Source{{ID: "tasks", Name: "Tasks", List: listClickUp}},
 		Undo:    clickupChanges,
 		Whoami:  whoami("https://api.clickup.com/api/v2/user", "user.email", "user.username")},
 	{ID: "airtable", Name: "Airtable", Category: "Notes and documents", About: "Bases and records", MCP: "https://mcp.airtable.com/mcp",
@@ -392,7 +424,7 @@ var Catalog = []Service{
 		Hosts:   []string{"api.airtable.com"},
 		Guide:   "Airtable API https://api.airtable.com/v0",
 		Reads:   []string{"/v0/*/*/listRecords"},
-		Sources: []Source{{"records", "Records", listAirtable}},
+		Sources: []Source{{ID: "records", Name: "Records", List: listAirtable}},
 		Undo:    airtableChanges,
 		Whoami:  whoami("https://api.airtable.com/v0/meta/whoami", "email", "id")},
 	{ID: "slack", Name: "Slack search", Category: "Messages", About: "Your own messages and channels. To let Kami take part in channels, use Channels instead.",
@@ -418,12 +450,12 @@ var Catalog = []Service{
 		}},
 	{ID: "hubspot", Name: "HubSpot", Category: "Business", About: "Contacts, companies and deals",
 		Fields:  []Field{token("Access token", "HUBSPOT_ACCESS_TOKEN")},
-		Help:    "https://app.hubspot.com/private-apps",
-		Steps:   []string{"Create a private app with read access to contacts, companies and deals, and copy its access token."},
+		Help:    "https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/account-service-keys",
+		Steps:   []string{"In HubSpot open Development, then Keys, then Service keys, and create a service key.", "Give it read access to contacts, companies and deals (crm.objects.contacts.read, crm.objects.companies.read, crm.objects.deals.read), and copy the key. The token of a private app that you have already works too."},
 		Hosts:   []string{"api.hubapi.com"},
 		Guide:   "HubSpot API https://api.hubapi.com (search: POST /crm/v3/objects/{type}/search)",
-		Reads:   []string{"/crm/v3/objects/*/search"},
-		Sources: []Source{{"records", "Contacts, companies and deals", listHubSpot}},
+		Reads:   []string{"/crm/v3/objects/*/search", "/crm/v4/associations/*/*/batch/read"},
+		Sources: []Source{{ID: "records", Name: "Contacts, companies and deals", Records: []string{"parties", "deals"}, Since: true, List: listHubSpot}},
 		Undo:    hubspotChanges,
 		Whoami:  whoami("https://api.hubapi.com/account-info/v3/details", "uiDomain")},
 	{ID: "monday", Name: "Monday", Category: "Tasks and projects", About: "Boards and items", MCP: "https://mcp.monday.com/mcp",
@@ -445,11 +477,16 @@ var Catalog = []Service{
 		Undo:   sentryChanges,
 		Whoami: whoami("https://sentry.io/api/0/organizations/", "name", "slug")},
 	{ID: "stripe", Name: "Stripe", Category: "Business", About: "Payments and customers", MCP: "https://mcp.stripe.com",
-		Fields: []Field{token("Restricted key", "STRIPE_API_KEY")},
+		Fields: []Field{token("Key", "STRIPE_API_KEY")},
 		Help:   "https://dashboard.stripe.com/apikeys",
-		Steps:  []string{"Create a restricted key with read access to what Kami should see. Do not enter your secret key."},
+		Steps:  []string{"Choose Create secret key, then custom permissions. Give Read to Customers, Products, Invoices, Credit notes, Balance, Balance transaction sources and Events, or to what Kami should see. Do not choose full access.", "Copy the key. It begins with rk_."},
 		Hosts:  []string{"api.stripe.com"},
 		Guide:  "Stripe API https://api.stripe.com/v1 (POST bodies are form-encoded)",
+		Sources: []Source{
+			{ID: "customers", Name: "Customers and products", Records: []string{"parties", "items"}, Since: true, List: listStripeCustomers},
+			{ID: "invoices", Name: "Invoices", Records: []string{"papers"}, Since: true, List: listStripeInvoices},
+			{ID: "balance", Name: "Payments and payouts", Records: []string{"accounts", "movements"}, Since: true, List: listStripeBalance},
+		},
 		Whoami: func(ctx context.Context, c *Client) (string, error) {
 			// A restricted key may lack any one permission, but a wrong key is
 			// always refused with 401.

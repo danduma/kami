@@ -12,7 +12,7 @@
       "GET /api/invoices?page=1": { "json": { "data": [{ "id": 7, "number": "2026-7", "customer": "Bo Lind", "amount": 40, "currency": "EUR", "status": "open", "date": "2026-12-01", "updated_at": "a", "link": "https://example.com/i/7" }], "next_page": 2 } },
       "GET /api/invoices?page=2": { "json": { "data": [{ "id": 6, "number": "2026-6", "customer": "Ana Ruiz", "amount": 12.5, "currency": "EUR", "status": "paid", "date": "2026-11-20", "updated_at": "b", "link": "https://example.com/i/6" }], "next_page": null } }
     },
-    "expect": { "items": [{ "id": "7", "title": "Invoice 2026-7, Bo Lind", "text": "40 EUR, open", "at": "2026-12-01T00:00:00Z" }, { "id": "6" }] }
+    "expect": { "items": [{ "id": "7", "title": "Invoice 2026-7, Bo Lind", "text": "40 EUR, open", "at": "2026-12-01T00:00:00Z", "record": { "collection": "papers", "value": { "number": "2026-7", "gross": { "amount": 4000, "currency": "EUR" }, "open": { "amount": 4000, "currency": "EUR" } } } }, { "id": "6" }] }
   },
   {
     "do": "act",

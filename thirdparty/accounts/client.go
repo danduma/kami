@@ -33,6 +33,8 @@ type Client struct {
 	Wait func(context.Context, time.Duration) error
 	// TLS is how mail servers are checked. Tests trust their own server with it.
 	TLS *tls.Config
+	// Since asks a listing whose source can do that for what changed after it only.
+	Since time.Time
 
 	mail *mailSession
 }
@@ -187,7 +189,16 @@ func (c *Client) send(ctx context.Context, u url.URL, in Request, refused string
 		query.Set(c.Service.tokenQuery, token)
 	}
 	u.RawQuery = query.Encode()
-	req, err := http.NewRequestWithContext(ctx, in.Method, u.String(), bytes.NewReader(in.Body))
+	body := in.Body
+	if member := c.Service.tokenJSON; member != "" && len(body) > 0 {
+		var whole map[string]json.RawMessage
+		if err := json.Unmarshal(body, &whole); err != nil {
+			return Response{}, "", errors.New("the body of a request to " + c.Service.Name + " has to be a JSON object")
+		}
+		whole[member], _ = json.Marshal(token)
+		body, _ = json.Marshal(whole)
+	}
+	req, err := http.NewRequestWithContext(ctx, in.Method, u.String(), bytes.NewReader(body))
 	if err != nil {
 		return Response{}, "", err
 	}
@@ -198,6 +209,9 @@ func (c *Client) send(ctx context.Context, u url.URL, in Request, refused string
 		}
 		// Downloads continue on storage hosts, which get no credentials.
 		if !c.allowed(next.URL) {
+			if c.Service.tokenJSON != "" { // It would be in the body.
+				return errors.New("unexpected redirect")
+			}
 			for key := range secret {
 				next.Header.Del(key)
 			}
@@ -218,7 +232,7 @@ func (c *Client) send(ctx context.Context, u url.URL, in Request, refused string
 	if limit == 0 {
 		limit = 16 << 20
 	}
-	body, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	body, err = io.ReadAll(io.LimitReader(res.Body, limit+1))
 	if err != nil {
 		return Response{}, "", fmt.Errorf("read the answer of %s: %w", c.Service.Name, err)
 	}
@@ -306,6 +320,7 @@ func detail(body []byte) string {
 		Message     string `json:"message"`
 		Description string `json:"error_description"`
 		Summary     string `json:"error_summary"`
+		ErrorText   string `json:"error_message"`
 	}
 	if json.Unmarshal(body, &value) != nil {
 		return ""
@@ -316,6 +331,9 @@ func detail(body []byte) string {
 	}
 	if text == "" {
 		text = value.Summary
+	}
+	if text == "" {
+		text = value.ErrorText
 	}
 	if text == "" {
 		switch e := value.Error.(type) {
