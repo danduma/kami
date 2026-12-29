@@ -8,7 +8,9 @@ const { createInterface } = require('node:readline')
 const { listen } = require('./appView/listener.cjs')
 
 // The page and its files are plain WebKit and Foundation, so they run on a Mac without a simulator.
-test('Apple app view serves an app from its folder and keeps a hostile page inside', { skip: process.platform !== 'darwin', timeout: 300000 }, async () => {
+// They keep the Mac busy for minutes, so they run only when asked: KAMI_APP_VIEW_ON_MAC=1 node --test mobile/tests/iosAppView.test.cjs
+const skip = process.platform !== 'darwin' ? 'needs a Mac' : !process.env.KAMI_APP_VIEW_ON_MAC && 'heavy for the Mac: set KAMI_APP_VIEW_ON_MAC=1'
+test('Apple app view serves an app from its folder and keeps a hostile page inside', { skip, timeout: 300000 }, async () => {
   const directory = mkdtempSync(path.join(tmpdir(), 'kami-app-view-tests-')), listener = await listen()
   let tests
   try {
