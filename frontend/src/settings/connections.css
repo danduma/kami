@@ -16,6 +16,13 @@
 .model-form details form label { width: 100%; }
 .connection-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
 .connection-confirm p { flex-basis: 100%; margin: 0; font-size: 12px; line-height: 1.6; }
+.program-part { display: grid; gap: 9px; font-size: 12px; }
+.program-part strong { font-weight: 500; }
+.program-part p { margin: 0; }
+.program-part p, .program-part input { width: 100%; }
+.provider-row a.model-secondary { color: inherit; text-decoration: none; }
+.program-copy { align-items: center; flex-wrap: wrap; }
+.program-copy .connection-confirm { flex-basis: 100%; }
 .channel-pair { margin: 14px 0 0; padding: 14px 16px; border-radius: 9px; background: var(--accent-soft); font-size: 12px; line-height: 1.8; }
 .channel-pair p { margin: 0; }
 .channel-list { list-style: none; margin: 14px 0 0; padding: 0 0 0 16px; border-left: 1px solid var(--line); }

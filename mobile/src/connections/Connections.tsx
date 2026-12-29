@@ -18,6 +18,7 @@ import { confirmChange, Fold, TextAction, Toggle, Toolbar } from '../extensions/
 import { useLocale } from '../locale'
 import { Logo } from '../Logo'
 import { Button, Field, fieldLook, Hint, IconButton, ink, muted, s, Sheet, SheetScroll } from '../ui'
+import { Programs } from './Programs'
 import { Publish } from './Publish'
 import { Card, Link, Remove, sender, SetupGuide, Steps, Trust, useChange, usePolled } from './shared'
 
@@ -71,6 +72,7 @@ export function Connections({ api, cache, onClose }: { api: Controller; cache: T
             <AddService calls={calls} service={offer.service} reload={reload} onAdded={connection => { setOpen(connection.method === 'signin' ? connection.id : undefined); if (connection.method === 'app') signIn(connection) }} />
           </Card>)}
           {data && (!found.length || matches(query, 'MCP server', t('MCP server'))) && <Card title={t('MCP server')} tag={t('Built in')} text={t('Any other service that has an MCP server')} icon={<Logo id="mcp" />} open={open === 'add/custom'} onToggle={() => toggle('add/custom')}><AddServer calls={calls} reload={reload} onAdded={connection => setOpen(connection.id)} /></Card>}
+          <Programs api={api} query={query} onConnect={service => { setQuery(data?.services.find(one => one.id === service)?.name ?? ''); setOpen('add/' + service) }} />
         </>}
       </SheetScroll>}
   </Sheet>

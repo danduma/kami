@@ -21,11 +21,23 @@ async function main() {
   const own = JSON.parse((await fs.readFile(root + '/internal/accountplugins/template/connector.json', 'utf8')).replaceAll('plugin-id', 'ledger').replaceAll('Plugin name', 'Ledger'))
   const services = () => [
     { id: 'google', name: 'Google', category: 'Work', about: 'Gmail, Calendar, Drive, Docs, Sheets and Slides', methods: ['app'] },
-    { id: 'dropbox', name: 'Dropbox', category: 'Files', about: 'Files and folders', methods: ['app'], fields: [{ id: 'clientId', label: 'App key' }], steps: ['Create an app with scoped access.', 'Add the redirect address below.'], help: 'https://www.dropbox.com/developers/apps' },
+    { id: 'dropbox', name: 'Dropbox', category: 'Files', about: 'Files and folders', methods: ['app'], fields: [{ id: 'clientId', label: 'App key' }], steps: ['Create an app with scoped access.', 'Add the redirect address below.'], redirect: 'http://localhost:47215/callback', help: 'https://www.dropbox.com/developers/apps' },
     { id: 'notion', name: 'Notion', category: 'Work', about: 'Pages and databases', methods: ['signin'] },
     ...plugins.map(({ id, name, category, about, fields, steps, help, sources, version, publisher, oauth }) => ({ id, name, category, about, fields, steps, help, sources, methods: [oauth ? 'app' : 'token'], posts: true, plugin: { version, publisher }, installed: installed.has(id) })),
     { ...own, methods: ['token'], installed: true, plugin: { version: '1.0.0', publisher: 'You', own: true, trust: ['Gets your sign-in: the server that you enter', 'Asks you for the secret: API key', 'Can be undone, so it goes ahead without a question: Add a label'] } },
   ]
+  // The programs beside Kami, as the list in the Host has them. What is asked of one is done at once.
+  const programs = await Promise.all(['listmonk', 'twenty', 'invoice-ninja'].map(async id => ({ ...JSON.parse(await fs.readFile(`${root}/internal/programs/catalog/${id}.json`, 'utf8')), service: id, copies: [] })))
+  for (const one of programs) one.memory = one.parts.reduce((sum, part) => sum + part.memory, 0)
+  Object.assign(programs[1], { tight: 'memory' }); Object.assign(programs[2], { needsEmail: true })
+  const asked = []
+  const program = (one, action, body) => {
+    asked.push([one.id, action, body])
+    if (action === 'install') Object.assign(one, { state: 'running', runs: one.version, address: 'http://localhost:8090', local: true, linked: one.id === 'listmonk', account: one.id === 'listmonk' ? 'kami' : undefined, copies: [{ name: '20261230-030000.tar.gz', at: '2026-12-30T03:00:00Z', size: 6900000 }] })
+    if (action === 'address') Object.assign(one, { address: body.address, own: true, local: false })
+    if (action === 'stop') one.state = 'stopped'
+    if (action === 'remove') { delete one.state; delete one.address; delete one.runs }
+  }
   try {
     await fs.writeFile(work + '/index.html', '<html><head><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"></head><body><div id="root"></div><script type="module" src="/entry.tsx"></script></body></html>')
     await fs.writeFile(work + '/entry.tsx', `import React from 'react'; import {createRoot} from 'react-dom/client'; import {LocaleProvider} from '${src}/locale.tsx'; import {ExtensionDialogs} from '${src}/extensions/Dialogs.tsx';
@@ -53,7 +65,11 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><ExtensionDia
           value = { id: 'ledger', name: 'Ledger', about: own.about, version: '1.0.0', publisher, digest: 'd1', account, page: 'https://github.com/kamiagent/kami-plugins/issues/new',
             files: [{ name: 'LICENSE', size: 20, text: 'Copyright ' + publisher }, { name: 'connector.json', size: 900, text: JSON.stringify(own, null, 2) }, { name: 'main.mjs', size: 90, text: 'export {}' }],
             findings: [{ file: 'main.mjs', line: 12, kind: 'key', text: 'tk-9…' }, { file: 'examples.json', line: 4, kind: 'email', text: 'mia@garden.net' }] }
-        } else if (plugin) {
+        } else if (at.startsWith('/v1/connectors/programs/')) {
+          const [id, action] = at.split('/').slice(4), one = programs.find(one => one.id === id)
+          if (action === 'account') value = { password: 'pw-of-' + id }; else program(one, action, body)
+        } else if (at === '/v1/connectors/programs') value = { programs, room: { free: 48e9, reserve: 5e9, memory: 8.2e9, freeMemory: 3.1e9 } }
+        else if (plugin) {
           if (req.method === 'PUT') installed.add(plugin)
           else { assert.equal(req.method, 'DELETE'); installed.delete(plugin); connections.splice(0, connections.length, ...connections.filter(item => item.service !== plugin)) }
         } else if (at === '/v1/connectors' && req.method === 'POST') {
@@ -81,10 +97,10 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><ExtensionDia
     await search.fill('twitter'); await offers.getByRole('button', { name: 'Install X', exact: true }).waitFor()
     assert.equal(await offers.getByRole('listitem').count(), 1)
     await search.fill('social')
-    assert.equal(await offers.getByRole('button', { name: /^Install / }).count(), plugins.length)
+    assert.equal(await offers.getByRole('button', { name: /^Install / }).count(), plugins.filter(plugin => plugin.category === 'Social').length)
     await search.fill('ledger'); await offers.getByText('Your own plugin').waitFor(); await offers.getByRole('button', { name: 'Set up Ledger' }).click()
     await offers.getByText('What this plugin does with your account').click(); await offers.getByText('Can be undone, so it goes ahead without a question').waitFor()
-    assert.equal(await offers.getByLabel('What Kami may do').inputValue(), 'ask'); await shot('own')
+    assert.match(await offers.getByLabel('What Kami may do').innerText(), /ask/i); await shot('own')
     await offers.getByRole('button', { name: 'Set up Ledger' }).click()
     const publish = async () => { await offers.getByRole('button', { name: 'More options: Ledger' }).click(); await page.getByRole('menuitem', { name: 'Publish…' }).click() }
     await publish()
@@ -117,6 +133,19 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><ExtensionDia
     await page.getByRole('dialog').getByRole('button').last().click()
     await offers.getByRole('button', { name: 'Install Bluesky' }).waitFor()
     assert.equal(connections.length, 0)
+    // A program beside Kami: installed, opened, given an address of its own, put back, removed.
+    const beside = page.getByRole('list', { name: 'Programs beside Kami' })
+    await page.evaluate(() => { delete document.documentElement.dataset.theme }); await page.setViewportSize({ width: 1000, height: 1100 })
+    await beside.getByRole('button', { name: 'Install: Invoice Ninja' }).click(); assert(await beside.getByLabel('Mail address for its first account').isVisible())
+    await beside.getByRole('button', { name: 'Install: Twenty' }).click(); await beside.getByText('Too little memory', { exact: false }).waitFor(); await beside.scrollIntoViewIfNeeded(); await shot('program-offer')
+    await beside.getByRole('button', { name: 'Install: listmonk' }).click(); await beside.getByRole('button', { name: 'Install', exact: true }).click()
+    await beside.getByRole('link', { name: 'Open' }).waitFor(); await beside.getByRole('button', { name: 'Show the password' }).click(); await beside.getByText('pw-of-listmonk').waitFor()
+    await beside.getByLabel('Its own address').fill('https://mail.example.com'); await beside.getByRole('button', { name: 'Save', exact: true }).click(); await beside.locator('a[href="https://mail.example.com"]').waitFor()
+    await beside.scrollIntoViewIfNeeded(); await shot('program'); await page.setViewportSize({ width: 390, height: 900 }); await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' }); await beside.scrollIntoViewIfNeeded(); await page.waitForTimeout(250); await shot('program-narrow-dark')
+    await beside.getByRole('button', { name: /^Put back:/ }).click(); await beside.getByRole('button', { name: 'Put back', exact: true }).click()
+    await beside.getByRole('button', { name: 'Remove', exact: true }).click(); await shot('program-remove'); await beside.getByRole('button', { name: 'Keep a copy of its data' }).click()
+    await beside.getByRole('button', { name: 'Install: listmonk' }).waitFor()
+    assert.deepEqual(asked.map(([id, action]) => id + ' ' + action), ['listmonk install', 'listmonk address', 'listmonk restore', 'listmonk remove'])
     // The sign-in with the owner's own app has not worked yet: its steps stay until it has.
     const dropbox = { id: 'dropbox', service: 'dropbox', method: 'app', name: 'Dropbox', access: 'read', index: [], shell: false, status: 'signin', values: { clientId: 'k' } }
     connections.push(dropbox); await page.reload()
@@ -136,7 +165,7 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><ExtensionDia
     await page.getByRole('button', { name: 'Edit Telegram mia_bot' }).click(); await page.getByText('Connection setup').waitFor(); assert.equal(await step.isVisible(), false)
     await page.getByText('Connection setup').click(); await step.waitFor()
     assert.equal(installed.size, 0); assert.deepEqual(errors, [])
-    console.log('Connectors journey passed: search, install, set up, publish, connect and uninstall')
+    console.log('Connectors journey passed: search, install, set up, publish, connect, uninstall and a program beside Kami')
   } catch (error) { if (errors.length) console.error(errors); throw error } finally {
     await browser?.close()
     if (server) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)) }

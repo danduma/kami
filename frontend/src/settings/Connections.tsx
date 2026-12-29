@@ -19,6 +19,7 @@ import { publishText } from '../connections/publishText'
 import { acts, matches, offers, origin, search, uninstallWarning } from '../connections/market'
 import { useLocale } from '../locale'
 import { Select } from '../layout/Select'
+import { Programs } from './Programs'
 import { reason } from './reason'
 import './connections.css'
 
@@ -94,7 +95,7 @@ export function Connections({ userId, cache, mail = false, onAll }: { userId: st
   const ready = !!data || failed
   const service = (service: ConnectionService) => {
     const name = mail && mailServices[service.id] || t(service.name)
-    return <li className="provider-row" key={service.id}>
+    return <li className="provider-row" key={service.id} id={'connect-' + service.id}>
       <Row title={name} tag={mail ? undefined : origin(service, t)} text={t(service.about)} icon={<Logo id={service.id} mail={mail} />} expanded={adding === service.id} label={t('Set up {name}', { name })} action={t('Set up')} onToggle={() => setAdding(adding === service.id ? undefined : service.id)}
         install={service.plugin && !service.installed ? () => { setAdding(service.id); void installing.change(() => api.install(service.id)) } : undefined}
         menu={service.plugin && <Uninstall userId={userId} service={service} name={name} busy={installing.busy} onUninstall={() => { setAdding(undefined); void installing.change(() => api.uninstall(service.id)) }} />} />
@@ -142,6 +143,7 @@ export function Connections({ userId, cache, mail = false, onAll }: { userId: st
         </li>}
       </ul>
     </>}
+    {!mail && <Programs userId={userId} query={query} onConnect={service => { setQuery(''); setAdding(service); requestAnimationFrame(() => document.getElementById('connect-' + service)?.scrollIntoView({ block: 'center' })) }} />}
     {authorization.attempt && <AuthorizationDialog state={authorization} connection />}
   </div>
 }
