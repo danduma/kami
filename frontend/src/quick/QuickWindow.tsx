@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { HarnessAvatar } from '../HarnessAvatar'
 import { AgentsManager } from '../agents/AgentsManager'
 import { AgentsContext } from '../agents/useAgents'
-import { accountStartError, APIError, createSession, openAccount, readHostStream, request } from '../api/controller'
+import { noStream, whenBack } from '../chat/whenBack'
+import { accountStartError, APIError, createSession, openAccount, followServer, readHostStream, request, requestNow } from '../api/controller'
 import { agentsAPI } from '../api/agents'
 import { routesAPI } from '../api/routes'
 import { BrowserAppMedia } from '../apps/browserMedia'
@@ -69,7 +70,7 @@ function SignedOut({ shell }: { shell: Shell }) {
 function QuickChat({ userId, appAccess, shell, call, shown, onTalk }: { userId: string; appAccess: string; shell: Shell; call?: { call: number; app?: string; title?: string }; shown: boolean; onTalk: (talking: boolean) => void }) {
   const { t, language } = useLocale()
   const ask = useCallback(<T,>(path: string, options?: RequestInit) => request<T>(path, options, userId), [userId])
-  const [apps] = useState(() => new AppCache(ask, browserAppStorage(platform.origin() + '/' + userId), new BrowserAppMedia(platform.origin() + '/' + userId, userId, appAccess, ask)))
+  const [apps] = useState(() => new AppCache((path, options) => requestNow(path, options, userId), browserAppStorage(platform.origin() + '/' + userId), new BrowserAppMedia(platform.origin() + '/' + userId, userId, appAccess, ask)))
   if (apps.media) apps.media.translate = t
   const [topics] = useState(() => new TopicsManager(ask)), [agents] = useState(() => new AgentsManager(agentsAPI(userId), () => !document.hidden, routesAPI(userId)))
   const [self] = useState(() => new SelfStore(selfCalls((path, init) => ask(path, init && { ...init, headers: { 'Content-Type': 'application/json' } }))))
@@ -83,13 +84,13 @@ function QuickChat({ userId, appAccess, shell, call, shown, onTalk }: { userId: 
     if (main) return
     let active = true
     setProblem('')
-    void openAccount(userId, language).then(({ mainSessionId }) => { if (active) setMain(mainSessionId) }, error => { if (active) setProblem(accountStartError(error)) })
+    void whenBack(() => openAccount(userId, language), noStream, { tries: 7 }).then(({ mainSessionId }) => { if (active) setMain(mainSessionId) }, error => { if (active) setProblem(accountStartError(error)) })
     return () => { active = false }
   }, [userId, main, attempt])
   useEffect(() => {
     if (!main) return
     const connection = new HostConnection(cache, (cursors, signal, opened, receive, traffic) => readHostStream(userId, cursors, signal, opened, receive, traffic), event => browser.receive(event), apps, agents)
-    const stops = [agents.start(), topics.start(cache), self.follow(cache)], resume = () => connection.restart()
+    const stops = [followServer(userId, cache), agents.start(), topics.start(cache), self.follow(cache)], resume = () => connection.restart()
     connection.start()
     window.addEventListener('desktop:resume', resume); window.addEventListener('online', resume)
     return () => { window.removeEventListener('desktop:resume', resume); window.removeEventListener('online', resume); connection.stop(); stops.forEach(stop => stop?.()) }

@@ -44,6 +44,7 @@ export class TopicsManager implements PlacesView {
   private chat = ''
   private reading?: AbortController
   private stopped = true
+  private events?: Events
   private timer?: ReturnType<typeof setTimeout>
   private retry?: ReturnType<typeof setTimeout>
   private wait = 1000
@@ -100,7 +101,7 @@ export class TopicsManager implements PlacesView {
   }
 
   start(events: Events) {
-    this.stopped = false
+    this.stopped = false; this.events = events
     const soon = () => { clearTimeout(this.timer); this.timer = setTimeout(this.refresh, this.pause) }
     const stops = ['@sessions', '@topics', '@moved'].map(key => events.subscribe(key, soon))
     // What changed while the stream was away is unknown, and an answer from before says nothing about it.
@@ -137,7 +138,8 @@ export class TopicsManager implements PlacesView {
       }
     } catch {
       if (reader.signal.aborted) return
-      this.failed = true; this.changed()
+      // While the server is away the list only waits for it.
+      this.failed = !this.events?.connecting; this.changed()
       clearTimeout(this.retry)
       this.retry = setTimeout(this.refresh, this.wait)
       this.wait = Math.min(this.wait * 2, 30_000)

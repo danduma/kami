@@ -66,6 +66,7 @@ import { WorkspaceHeader } from '../layout/WorkspaceHeader'
 import { useWide } from '../layout/wide'
 import { useDayPlace } from '../day/useDayPlace'
 import { attemptMessage, emptyTranscript, groupAssistantReplies, messageResults, messageText, textMessage, visibleQueue, type Message } from './transcript'
+import { whenBack } from './whenBack'
 import { prependTranscriptPage, type TranscriptCache } from './transcriptCache'
 
 function greeting() {
@@ -138,6 +139,12 @@ type ChatProps = {
   onUnavailable: (id: string) => void
   onTitleRefresh: () => void
   headerActions?: ReactNode
+}
+
+/** Stands in the place of the chat while the window waits for its server. A normal start is over before it shows. */
+export function Connecting() {
+  const { t } = useLocale(), shown = useDelayed(true, reconnectNoticeDelay)
+  return <main className="workspace"><div className="chat-empty">{shown && <div><HarnessAvatar className="welcome-avatar" size={128} state="idle" /><p className="chat-status" role="status" style={{ textAlign: 'center' }}>{t('Reconnecting…')}</p></div>}</div></main>
 }
 
 export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, filesOverlay, settingsVersion, onSettings, onConnections, onMail, onApp, isMain, onKami, waitingList, onReview, quick, dayStart, onNewcomer, onAccepted, onUnavailable, onTitleRefresh, headerActions, onOpenApp, onGoals, onTasks, onNote, outgoing, outgoingTaken, reveal, revealTaken, onClosePanel, onShow }: ChatProps) {
@@ -220,7 +227,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
       cache.beginLoad(sessionId)
       setLoading(true)
       setHistoryError('')
-      void readTranscript(userId, sessionId, null, abort.signal).then(page => {
+      void whenBack(signal => readTranscript(userId, sessionId, null, signal), cache, { signal: abort.signal }).then(page => {
         if (abort.signal.aborted) return
         cache.finishLoad(sessionId, page)
         refresh.current()
@@ -582,7 +589,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
             setAtBottom(following.current)
           }}>
             <div className="transcript" ref={thread} aria-label={t('Conversation')}>
-              {loading && !quick && <p className="chat-status" role="status">{t('Loading chat…')}</p>}
+              {loading && !quick && !reconnecting && <p className="chat-status" role="status">{t('Loading chat…')}</p>}
               {historyError && <div className="chat-status" role="alert">{t(historyError)} <button type="button" className="text-button" onClick={() => setLoadAttempt(attempt => attempt + 1)}>{t('Retry')}</button></div>}
               {!quick && before !== null && <div className="history-actions">
                 <button type="button" className="text-button" onClick={() => { void loadOlder() }} disabled={loadingOlder}>

@@ -13,6 +13,7 @@ import type { WaitingPage } from '../../frontend/src/agents/waiting'
 import { approvalAnswer, type SavedApproval } from '../../frontend/src/chat/cards/approval'
 import { draftAnswer, draftSave, type DraftText, type SavedDraft } from '../../frontend/src/chat/cards/draft'
 import { postPath, type PostCalls, type SavedPost } from '../../frontend/src/chat/cards/post'
+import { isRead, pagePatience, whenBack, type Connection } from '../../frontend/src/chat/whenBack'
 import { sendQuery } from '../../frontend/src/chat/marks'
 import type { Outcome } from '../../frontend/src/chat/opened'
 import type { Timing } from '../../frontend/src/chat/timing'
@@ -161,7 +162,20 @@ export class Controller {
     return response
   }
 
-  async request<T>(path: string, init?: RequestInit, timeout = requestDeadline()): Promise<T> {
+  /** The live stream, once there is one. While it is away, reads wait for the server. */
+  server?: Connection
+  request<T>(path: string, init?: RequestInit, timeout = requestDeadline()): Promise<T> {
+    if (!this.server || !isRead(init)) return this.requestNow(path, init, timeout)
+    return whenBack(async signal => {
+      const deadline = new AbortController(), leave = () => deadline.abort()
+      signal.addEventListener('abort', leave)
+      const timer = init?.signal ? undefined : setTimeout(leave, timeout)
+      try { return await this.requestNow<T>(path, { ...init, signal: deadline.signal }) }
+      finally { clearTimeout(timer); signal.removeEventListener('abort', leave) }
+    }, this.server, { ...pagePatience, signal: init?.signal })
+  }
+  /** Fails at once, for what has a stored copy to show. */
+  async requestNow<T>(path: string, init?: RequestInit, timeout = requestDeadline()): Promise<T> {
     const response = await this.response(path, init, timeout)
     return response.status === 204 ? undefined as T : await response.json() as T
   }
@@ -205,7 +219,7 @@ export class Controller {
   rename(id: string, title: string) { return this.request<{title: string}>(session(id) + '/title', json('PUT', {title})) }
   archive(id: string, stopActivity = false) { return this.request(session(id) + (stopActivity ? '?stopActivity=true' : ''), { method: 'DELETE' }) }
   transcript(id: string, before: number | null, signal?: AbortSignal) {
-    return this.request<TranscriptPage>(session(id) + '/transcript?limit=20' + (before === null ? '' : '&before=' + before), { signal })
+    return this.requestNow<TranscriptPage>(session(id) + '/transcript?limit=20' + (before === null ? '' : '&before=' + before), { signal })
   }
   async hostStream(cursors: Record<string, number | null>, signal: AbortSignal, onOpen: () => void, onEvent: (type: string, data: unknown) => void, onTraffic?: () => void) {
     const response = await this.response('/v1/host/stream?cursors=' + part(JSON.stringify(cursors)),
@@ -259,7 +273,7 @@ export class Controller {
   answer(id: string, callId: string, answers: Answer[]) {
     return this.request(session(id) + '/questions/' + part(callId) + '/answer', json('POST', { answers }))
   }
-  waiting() { return this.request<WaitingPage>('/v1/waiting') }
+  waiting() { return this.requestNow<WaitingPage>('/v1/waiting') }
   answerApproval(approval: SavedApproval, allow: boolean, always?: boolean, text?: string) {
     const { path, body } = approvalAnswer(approval, allow, always, text)
     return this.request<unknown>(path, json('POST', body))

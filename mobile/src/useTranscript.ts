@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { emptyTranscript } from '../../frontend/src/chat/transcript'
 import { prependTranscriptPage, type TranscriptCache } from '../../frontend/src/chat/transcriptCache'
+import { whenBack } from '../../frontend/src/chat/whenBack'
 import { ApiError, Controller, problem } from './api'
+import type { KeptChats } from './keptChats'
 
-export function useTranscript(api: Controller, id: string, cache: TranscriptCache) {
+export function useTranscript(api: Controller, id: string, cache: TranscriptCache, kept: KeptChats) {
   const cached = id ? cache.get(id) : undefined
-  const [state, setState] = useState(() => cached?.transcript ?? emptyTranscript())
+  // What this phone last showed stands there until the server has answered.
+  const [copy] = useState(() => id && !cached ? kept.read(id) : undefined), [old, setOld] = useState(!!copy)
+  const [state, setState] = useState(() => cached?.transcript ?? copy ?? emptyTranscript())
   const [before, setBefore] = useState<number | null>(() => cached?.before ?? null)
   const [loading, setLoading] = useState(Boolean(id && !cached))
   const [older, setOlder] = useState(false)
@@ -18,7 +22,6 @@ export function useTranscript(api: Controller, id: string, cache: TranscriptCach
   useEffect(() => {
     if (!id) return
     const life = new AbortController()
-    let failed = false
     historySignal.current = life.signal
     setOlder(false)
     setError('')
@@ -26,14 +29,10 @@ export function useTranscript(api: Controller, id: string, cache: TranscriptCach
     const update = () => {
       if (cache.isUnavailable(id)) { setUnavailable(true); return }
       const entry = cache.get(id)
-      if (entry) { setState(entry.transcript); setBefore(entry.before) }
+      if (entry) { setOld(false); setState(entry.transcript); setBefore(entry.before) }
     }
     const unsubscribe = cache.subscribe(id, update)
-    const connection = () => {
-      setConnecting(cache.connecting)
-      // The server is back, so nobody has to ask for the chat again.
-      if (failed && !cache.connecting) setRetry(value => value + 1)
-    }
+    const connection = () => setConnecting(cache.connecting)
     const unsubscribeConnection = cache.subscribe('@connection', connection)
     connection()
     const entry = cache.get(id)
@@ -44,13 +43,14 @@ export function useTranscript(api: Controller, id: string, cache: TranscriptCach
     } else {
       cache.beginLoad(id)
       setLoading(true)
-      api.transcript(id, null, life.signal).then(page => {
+      // While the server is away, for example for an update, this waits for it.
+      whenBack(signal => api.transcript(id, null, signal), cache, { signal: life.signal }).then(page => {
         if (!life.signal.aborted) cache.finishLoad(id, page)
       }).catch(e => {
         if (life.signal.aborted) return
         cache.cancelLoad(id)
         if (e instanceof ApiError && e.status === 404) setUnavailable(true)
-        else { failed = true; setError(problem(e, '无法读取会话。')) }
+        else setError(problem(e, 'Chat history could not be loaded.'))
       }).finally(() => { if (!life.signal.aborted) setLoading(false) })
     }
     return () => { life.abort(); unsubscribe(); unsubscribeConnection(); cache.cancelLoad(id) }
@@ -63,7 +63,7 @@ export function useTranscript(api: Controller, id: string, cache: TranscriptCach
     setOlder(true)
     setError('')
     try {
-      const page = await api.transcript(id, entry.before, signal)
+      const page = await whenBack(own => api.transcript(id, entry.before, own), cache, { signal })
       if (signal.aborted || cache.get(id) !== entry) return
       prependTranscriptPage(entry, page)
       setBefore(entry.before)
@@ -71,5 +71,5 @@ export function useTranscript(api: Controller, id: string, cache: TranscriptCach
     } catch (e) { if (!signal.aborted) setError(problem(e, '无法加载更早的消息。')) }
     finally { if (!signal.aborted) setOlder(false) }
   }
-  return { state, loading, older, connecting, error, unavailable, before, loadOlder, reload: () => setRetry(value => value + 1) }
+  return { state, loading: loading && !old, older, connecting: connecting || old, old, error, unavailable, before, loadOlder, reload: () => setRetry(value => value + 1) }
 }

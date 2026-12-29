@@ -31,6 +31,9 @@ export class TranscriptCache {
   onAttention?: (id: string, kind: 'approval' | 'question' | 'completed') => void
   /** What is unread in a chat changed, on this device or another. */
   onRead?: (id: string, data: unknown) => void
+  /** A loaded chat changed, or it is gone. A client can keep a copy. */
+  onChange?: (id: string) => void
+  onDelete?: (id: string) => void
   private readonly heard = new Map<string, number>()
   /** The calls whose questions wait in each chat. */
   private readonly asked = new Map<string, string>()
@@ -67,7 +70,7 @@ export class TranscriptCache {
     entry.transcript = { ...entry.transcript, marks: { ...marks, [messageId]: { ...marks?.[messageId], ...change } } }
     this.notify(id)
   }
-  private notify(key: string) { this.listeners.get(key)?.forEach(listener => listener()) }
+  private notify(key: string) { if (this.chats.has(key)) this.onChange?.(key); this.listeners.get(key)?.forEach(listener => listener()) }
   connection(connecting: boolean) {
     if (connecting) this.streamReady.clear()
     if (this.connecting === connecting) return
@@ -86,6 +89,7 @@ export class TranscriptCache {
     }
   }
   delete(id: string) {
+    this.onDelete?.(id)
     this.chats.delete(id)
     this.summaries.delete(id)
     this.loading.delete(id)

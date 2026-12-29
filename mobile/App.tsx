@@ -44,6 +44,9 @@ import { Apps } from './src/Apps'
 import { OpenApps, type OpenedFrom } from './src/apps/OpenApps'
 import type { AppFrom } from '../frontend/src/apps/widgetHost'
 import { WorkspaceSidebar } from './src/WorkspaceSidebar'
+import { forgetChats, mobileChatDisk } from './src/appStorage'
+import { KeptChats } from './src/keptChats'
+import { whenBack } from '../frontend/src/chat/whenBack'
 import { WorkspaceMenuButton } from './src/WorkspaceMenuButton'
 import { useWorkspaceDrawer } from './src/useWorkspaceDrawer'
 import { KeepSwipeContext, WorkspaceGestureBlockContext } from './src/WorkspaceGestures'
@@ -166,6 +169,7 @@ function Main() {
     const id = accountId(profileAccount(profile))
     turnNotifier?.stopWatching?.(profile.server, profile.account)
     forgetChief(id)
+    forgetChats(id)
     update(accounts => accounts.filter(account => accountId(account) !== id))
   }
   function resumed(account: Account) {
@@ -379,7 +383,9 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   const [appCache] = useState(() => mobileAppCache(api))
   const changeMessageIds = useRef(new MessageIds()).current
   const [browserEvents] = useState(() => new BrowserEvents(input => api.request('/v1/host/plugins/streams/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })))
-  const [transcriptCache] = useState(() => new TranscriptCache((id, sid, seq, replay, time) => { void appCache.shown(id, sid, seq, replay, time).catch(() => {}) }))
+  const [transcriptCache] = useState(() => api.server = new TranscriptCache((id, sid, seq, replay, time) => { void appCache.shown(id, sid, seq, replay, time).catch(() => {}) }))
+  const [keptChats] = useState(() => new KeptChats(mobileChatDisk(accountId(profileAccount(api.profile)))))
+  useEffect(() => { keptChats.follow(transcriptCache); return () => keptChats.stop() }, [keptChats, transcriptCache])
   const [topics] = useState(() => new TopicsManager((path, options) => api.request(path, options)))
   const [memory] = useState(() => new MemoryManager(memoryApi((path, options) => api.request(path, options)))), [memoryOpen, setMemoryOpen] = useState(false)
   const [activity] = useState(() => new ActivityManager(activityApi((path, options) => api.request(path, options))))
@@ -528,24 +534,23 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     if (AppState.currentState !== 'background') connection.start()
     openFromNotification()
     const listener = AppState.addEventListener('change', state => {
-      if (state === 'background') { work.leave(); caughtUp() }
+      if (state === 'background') { keptChats.flush(); work.leave(); caughtUp() }
       else if (state === 'active') { work.enter(); caughtUp(); openFromNotification() }
     })
     return () => { listener.remove(); trackBackgroundWork(); work.dispose() }
-  }, [api, boardCalls, transcriptCache, browserEvents, appCache, agents, waiting, openNotice, t])
+  }, [api, boardCalls, transcriptCache, keptChats, browserEvents, appCache, agents, waiting, openNotice, t])
 
   const [preparation, setPreparation] = useState<'running' | 'failed' | ''>('running')
-  const unprepared = useRef(false)
-  async function prepare() {
-    unprepared.current = false
+  async function prepare(signal?: AbortSignal) {
     setPreparation('running')
-    try { await api.preparePlugins(); setPreparation('') }
-    catch { unprepared.current = true; setPreparation('failed') }
+    // The app may have opened before the server could be reached.
+    try { await whenBack(() => api.preparePlugins(), transcriptCache, { signal }); setPreparation('') }
+    catch { if (!signal?.aborted) setPreparation('failed') }
   }
   useEffect(() => {
-    void prepare()
-    // The app may have opened before the server could be reached.
-    return transcriptCache.subscribe('@connection', () => { if (!transcriptCache.connecting && unprepared.current) void prepare() })
+    const life = new AbortController()
+    void prepare(life.signal)
+    return () => life.abort()
   }, [api, transcriptCache])
 
   function unavailable(id: string) {
@@ -623,7 +628,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     <View style={{ flex: 1, borderTopLeftRadius: navigationVisible ? 24 : 0, borderBottomLeftRadius: navigationVisible ? 24 : 0, overflow: 'hidden' }}>
     <View collapsable={false} style={styles.pages} accessibilityElementsHidden={navigationVisible} importantForAccessibility={navigationVisible ? 'no-hide-descendants' : 'auto'}>
     <Animated.View style={{ flex: 1, flexDirection: 'row', width: width * 2, transform: [{ translateX: Animated.multiply(pagePosition, -width) }] }}>
-      <View style={{ width, flexShrink: 0 }} pointerEvents={tab === 'chat' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'chat'} importantForAccessibility={tab === 'chat' ? 'auto' : 'no-hide-descendants'}><View style={{ flex: 1, display: page === 'chat' ? 'flex' : 'none' }}><Chat reveal={reveal} revealTaken={revealTaken} headerStart={<Bell floats chat={session} />} onNewcomer={greet} browserEvents={browserEvents} onOpenApp={openApp} onShow={showRequest} onGoals={topic => showPane({ board: 'goals', topic })} onTasks={showTasks} onNote={showMemory} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} api={api} cache={transcriptCache} id={session ?? ''} active={tab === 'chat' && !appId && !appMarketOpen && !board && !documentsOpen && !navigationVisible && !memoryOpen} bottomInset={bottomInset}
+      <View style={{ width, flexShrink: 0 }} pointerEvents={tab === 'chat' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'chat'} importantForAccessibility={tab === 'chat' ? 'auto' : 'no-hide-descendants'}><View style={{ flex: 1, display: page === 'chat' ? 'flex' : 'none' }}><Chat reveal={reveal} revealTaken={revealTaken} headerStart={<Bell floats chat={session} />} onNewcomer={greet} browserEvents={browserEvents} onOpenApp={openApp} onShow={showRequest} onGoals={topic => showPane({ board: 'goals', topic })} onTasks={showTasks} onNote={showMemory} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} api={api} cache={transcriptCache} kept={keptChats} id={session ?? ''} active={tab === 'chat' && !appId && !appMarketOpen && !board && !documentsOpen && !navigationVisible && !memoryOpen} bottomInset={bottomInset}
         preparation={preparation} retryPreparation={() => void prepare()} resolving={session === undefined} lookupError={lookupError} retryLookup={() => setLookupAttempt(value => value + 1)}
         selectSession={setSession} onUnavailable={unavailable} openModelSettings={openModelSettings} openConnections={openConnections} /></View>
         {board && <BoardScreen key={board} api={api} page={board} active={tab === 'chat' && !navigationVisible} topInset={inset.top} bottomInset={bottomInset} ask={(text, send, topic) => ask(text, send, topicChat(topic))} topic={plansTopic} onTopic={setPlansTopic} onTasks={() => showTasks(plansTopic)} />}

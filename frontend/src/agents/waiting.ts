@@ -1,4 +1,5 @@
 import { approvalTitle, type SavedApproval, type WaitingApprovals } from '../chat/cards/approval.ts'
+import { whenBack, type Connection } from '../chat/whenBack.ts'
 import type { PendingQuestion } from '../chat/transcript.ts'
 
 /** With `approval` a command asks for permission. */
@@ -32,6 +33,8 @@ export class WaitingList {
   private read = 0
   private listeners = new Set<() => void>()
   private load: () => Promise<WaitingPage>
+  private server?: Connection
+  private reading?: AbortController
   constructor(load: () => Promise<WaitingPage>) { this.load = load }
   get = () => this.snapshot
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
@@ -42,16 +45,19 @@ export class WaitingList {
   refresh = async () => {
     const read = ++this.read
     let next = { ...this.snapshot, error: true, read }
-    try { next = { items: itemsOf(await this.load()), error: false, read } } catch { /* Keeps the list and says so. */ }
+    this.reading?.abort()
+    const { signal } = this.reading = new AbortController()
+    try { next = { items: itemsOf(await (this.server ? whenBack(this.load, this.server, { signal }) : this.load())), error: false, read } } catch { /* Keeps the list and says so. */ }
     if (read !== this.read) return
     this.snapshot = next
     this.listeners.forEach(listener => listener())
   }
   /** Reads the list again, and gives the number of that read. */
   look() { void this.refresh(); return this.read }
-  follow(events: { subscribe(key: string, listener: () => void): () => void }) {
+  follow(events: Connection & { subscribe(key: string, listener: () => void): () => void }) {
+    this.server = events
     const stop = events.subscribe('@waiting', () => { void this.refresh() })
     void this.refresh()
-    return () => { stop(); this.read++ }
+    return () => { stop(); this.read++; this.reading?.abort() }
   }
 }

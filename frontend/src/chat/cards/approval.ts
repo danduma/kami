@@ -1,4 +1,5 @@
 import type { TranscriptCache } from '../transcriptCache.ts'
+import { whenBack } from '../whenBack.ts'
 import type { SavedDraft } from './draft.ts'
 import type { SavedPost } from './post.ts'
 import type { SelfChange } from '../../self/changes.ts'
@@ -70,13 +71,17 @@ export class ChatApprovals {
   private listeners = new Set<() => void>()
   private chat: string
   private load: () => Promise<WaitingApprovals>
+  private cache?: TranscriptCache
+  private reading?: AbortController
   constructor(chat: string, load: () => Promise<WaitingApprovals>) { this.chat = chat; this.load = load }
   get = () => this.snapshot
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   refresh = async () => {
     const revision = ++this.revision
+    this.reading?.abort()
+    const { signal } = this.reading = new AbortController()
     try {
-      const page = await this.load()
+      const page = await (this.cache ? whenBack(this.load, this.cache, { signal }) : this.load())
       if (revision !== this.revision) return
       this.snapshot = { requests: (page.approvals ?? []).filter(request => request.chat === this.chat && request.state === 'waiting'), error: false }
     } catch {
@@ -86,8 +91,9 @@ export class ChatApprovals {
     this.listeners.forEach(listener => listener())
   }
   follow(cache: TranscriptCache) {
+    this.cache = cache
     const stop = cache.subscribe('@waiting', () => { void this.refresh() })
     void this.refresh()
-    return () => { stop(); this.revision++ }
+    return () => { stop(); this.revision++; this.reading?.abort() }
   }
 }

@@ -8,6 +8,7 @@ import type { TranscriptCache } from '../../../frontend/src/chat/transcriptCache
 import type { Controller } from '../api'
 import { useLocale } from '../locale'
 import { accent, Button, Hint, s, wash } from '../ui'
+import { TextAction } from '../extensions/shared'
 import { changesKami } from '../../../frontend/src/self/changes'
 import { selfText } from '../../../frontend/src/self/words'
 import { ChangeFacts, ChangePlaces } from '../self/ChangeFacts'
@@ -23,7 +24,7 @@ export function WaitingApprovalCards({ chat, api, cache, drafts }: { chat: strin
   const state = useSyncExternalStore(list.subscribe, list.get)
   useEffect(() => list.follow(cache), [list, cache])
   return <>
-    {state.error && <Grow after={chatGap}><Hint error>{t('Could not load approvals.')}</Hint><Button label={t('Retry')} onPress={() => void list.refresh()} /></Grow>}
+    {state.error && <Grow after={chatGap}><View style={[s.row, { justifyContent: 'space-between' }]}><Hint>{t('Could not load approvals.')}</Hint><TextAction label="Retry" onPress={() => void list.refresh()} /></View></Grow>}
     <Arrivals after={chatGap} items={visibleApprovals(state.requests, drafts).map(request =>
       ({ key: request.id, place: request.id, node: <ApprovalCard key={request.hash} request={request} api={api} refresh={list.refresh} /> }))} />
   </>

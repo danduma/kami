@@ -37,7 +37,7 @@ export function mobileAppCache(api: Controller) {
     return new Uint8Array(await response.arrayBuffer())
   }, value => sha256(value))
   void pending.retry().catch(() => {})
-  return new MobileAppCache((path, options) => api.request(path, options, appDeadline(path)), {
+  return new MobileAppCache((path, options) => api.requestNow(path, options, appDeadline(path)), {
     ...storage,
     async remove(id) { await storage.remove(id); await pending.run(id) },
   }, builds, new MobileAppMedia(api))

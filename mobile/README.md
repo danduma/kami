@@ -147,6 +147,9 @@ measures in that film, with `ffmpeg` and Python's `numpy`, that the chat never j
 `SELF_ANDROID_SERIAL=<serial> node mobile/scripts/self-android-smoke.cjs` has Kami changed from a chat: the sheet, the
 line in the chat, both cards, the restart, the bar with Keep, and the page with changes and versions.
 
+`ANDROID_SERIAL=<serial> node mobile/scripts/away-android-smoke.cjs` takes the server away while the app opens, as
+an update does: the chat stands there as it was, no error shows, and it goes on by itself.
+
 `ORDER_ANDROID_SERIAL=<serial> node mobile/scripts/order-android-smoke.cjs` holds and drags topics and chats in the list.
 
 `WIDGETS_ANDROID_SERIAL=<serial> node mobile/scripts/widgets-android-smoke.cjs` uses Kami Apps inside a chat:

@@ -23,14 +23,14 @@ import type { Topic } from './topics/topic'
 import { useCallback, useMemo, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocale } from './locale'
 import { ArrowLeft, PanelRight, X } from 'lucide-react'
-import { request, APIError, archiveSession, renameSession, createSession, openAccount, readWaiting, accountStartError, readHostStream, getProactiveSettings, stopHost, onSignedOut, signOut, type SessionRow } from './api/controller'
+import { request, requestNow, followServer, APIError, archiveSession, renameSession, createSession, openAccount, readWaiting, accountStartError, readHostStream, getProactiveSettings, stopHost, onSignedOut, signOut, type SessionRow } from './api/controller'
 import { AccountEntry } from './AccountEntry'
 import { forgetAccount, onAccountsChanged, saveAccount, savedAccount, savedAccounts, type SavedAccount } from './savedAccount'
 import { OtherAccounts } from './accounts/others'
 import { chooseNewKind, saveNewKind } from './accounts/kind'
 import type { AccountSwitch } from './accounts/AccountList'
 import { forgetChief } from './bots/chiefCopies'
-import { Chat, type Outgoing, type Reveal } from './chat/Chat'
+import { Chat, Connecting, type Outgoing, type Reveal } from './chat/Chat'
 import { drafts } from './chat/Composer'
 import { TranscriptCache } from './chat/transcriptCache'
 import { HostConnection } from './chat/hostConnection'
@@ -40,6 +40,7 @@ import { HostFiles } from './files/HostFiles'
 import { ExtensionDialogs } from './extensions/Dialogs'
 import { ModelRequiredDialog } from './chat/ModelRequiredDialog'
 import { preparePlugins } from './api/extensions'
+import { noStream, whenBack } from './chat/whenBack'
 import { imageGenerationSettingsEnabled } from './features'
 import { SelfStore, selfCalls } from './self/changes'
 import { SelfContext } from './self/useSelf'
@@ -195,7 +196,7 @@ export function App() {
 function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { userId: string; appAccess: string; accounts: AccountSwitch; onStopped: () => void; onSignOut: () => void }) {
   const { t, language } = useLocale()
  const appRequest = useCallback(<T,>(path: string, options?: RequestInit) => request<T>(path, options, userId), [userId])
-  const [appCache] = useState(() => new AppCache(appRequest, browserAppStorage(platform.origin() + '/' + userId), new BrowserAppMedia(platform.origin() + '/' + userId, userId, appAccess, appRequest)))
+  const [appCache] = useState(() => new AppCache((path, options) => requestNow(path, options, userId), browserAppStorage(platform.origin() + '/' + userId), new BrowserAppMedia(platform.origin() + '/' + userId, userId, appAccess, appRequest)))
   const [topics] = useState(() => new TopicsManager(appRequest))
   const [memory] = useState(() => new MemoryManager(memoryApi(appRequest)))
   const [activity] = useState(() => new ActivityManager(activityApi(appRequest)))
@@ -263,7 +264,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
   const initialLocale = useRef(language)
   async function prepare() {
     setPreparingPlugins(true); setPrepareError(false)
-    try { await preparePlugins(userId) }
+    try { await whenBack(() => preparePlugins(userId), transcriptCache) }
     catch { setPrepareError(true) }
     finally { setPreparingPlugins(false) }
   }
@@ -324,6 +325,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
     return () => { window.removeEventListener('desktop:resume', resume); window.removeEventListener('online', resume); document.removeEventListener('visibilitychange', visible); connection.stop(); stopAgents(); unsubscribeSummaries() }
   }, [hostReady, userId, transcriptCache, appCache, agents])
 
+  useEffect(() => hostReady ? followServer(userId, transcriptCache) : undefined, [hostReady, userId, transcriptCache])
   useEffect(() => hostReady ? topics.start(transcriptCache) : undefined, [hostReady, topics, transcriptCache])
   useEffect(() => hostReady ? waiting.follow(transcriptCache) : undefined, [hostReady, waiting, transcriptCache])
   useEffect(() => hostReady ? self.follow(transcriptCache) : undefined, [hostReady, self, transcriptCache])
@@ -331,7 +333,8 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
   useEffect(() => {
     if (hostReady) return
     let active = true
-    void openAccount(userId, initialLocale.current).then(({ mainSessionId }) => {
+    // The computer may still be starting its server, or updating it.
+    void whenBack(() => openAccount(userId, initialLocale.current), noStream, { tries: 7 }).then(({ mainSessionId }) => {
       void saveNewKind(userId, appRequest).catch(() => {}) // Tried again when the account is next opened.
       if (active) {
         setMainSessionId(mainSessionId)
@@ -749,6 +752,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
       {kamiOpen && hostReady && <Page name="kami"><KamiSheet activity={activity} permissions={permissions} memory={memory} cache={transcriptCache} browser={browserEvents} proactive={proactive} chatTitle={chatTitle} close={closeKami}
         onOpen={showRequest} onPlans={() => showTasks()} onLook={() => openTab('companion')} onPersonality={() => openTab('personality')} onMemory={() => showMemory()} /></Page>}
       {review && <ReviewDialog key={review} list={waiting} id={review} userId={userId} chatTitle={chatTitle} onChat={item => showRequest(item.chat, item.request)} close={closeReview} />}
+      {!hostReady && !error && section === 'chats' && !settings && <Connecting />}
       {hostReady && <Chat dayStart={wide ? greeting => <DayStart greeting={greeting} userId={userId} mainChat={mainSessionId} waiting={waiting} activity={activity} cache={transcriptCache} chatTitle={chatTitle} onChat={showRequest} onSignIn={openWaiting} onApp={openApp} onTasks={() => showTasks()} /> : undefined} onKami={openKami} waitingList={waiting} onReview={panelShown && panelState.active === 'work' ? undefined : openWaiting} reveal={reveal} revealTaken={revealTaken} onNewcomer={greet} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} browserEvents={browserEvents} onOpenApp={openApp} onGoals={topic => showBoard('goals', topic)} onTasks={showTasks} onNote={showMemory} onShow={showRequest} onClosePanel={talking ? () => { setAppTalk(undefined); requestAnimationFrame(() => document.querySelector<HTMLElement>('.app-actions > summary')?.focus()) } : undefined} hidden={workspaceOpen && !talking} userId={userId} cache={transcriptCache} settingsVersion={settingsVersion} onSettings={showSettings} onConnections={() => openSettings('connections')} onMail={() => openSettings('connections', true)} onApp={prompt => void askForApp(prompt)} isMain={(talking ?? selected) === mainSessionId} drawerOpen={drawerOpen && small} filesOverlay={filesOverlay} headerActions={headerActions} key={talking ?? selected ?? 'welcome'} id={talking ?? selected}
         onAccepted={(id, text) => { markTitle(id, text); if (appId && id === talking) appCache.expectChange(appId)
           const app = appCache.list.rows?.find(row => row.chat === id); if (app && panelState.tabs.some(tab => tab.kind === 'app' && tab.app === app.id)) appCache.expectChange(app.id) }} onUnavailable={unavailable} onTitleRefresh={topics.refresh} />}

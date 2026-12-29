@@ -84,7 +84,9 @@ import { useTextPlayback } from '../../frontend/src/chat/useTextPlayback'
 import type { ChatTimings } from '../../frontend/src/chat/timing'
 import { AppChatBar } from './apps/AppHistory'
 import { chatTimingStore } from './appStorage'
+import { TextAction } from './extensions/shared'
 import { phoneTimings } from './timing'
+import type { KeptChats } from './keptChats'
 
 /** A request, task or message to bring into view, from the bell, a link or a notification. With `seq` it is a message that can be on an older page. */
 export type Reveal = { chat: string; id: string; seq?: number }
@@ -99,7 +101,7 @@ type Props = {
   /** The main chat has nothing in it but the greeting. */
   onNewcomer: () => void
   browserEvents: BrowserEvents
-  api: Controller; cache: TranscriptCache; id: string; active: boolean
+  api: Controller; cache: TranscriptCache; kept: KeptChats; id: string; active: boolean
   preparation: 'running' | 'failed' | ''; retryPreparation: () => void
   resolving: boolean; lookupError: boolean; retryLookup: () => void
   onOpenApp: (id: string, from?: AppFrom) => void
@@ -118,7 +120,7 @@ occupiedWhile(() => drafts.any())
 const messageIds = new MessageIds()
 type Overlay = 'improve' | 'topic' | 'files' | 'model' | 'permission' | 'tools' | 'image' | 'file' | ''
 
-export function Chat({ browserEvents, api, cache, id, active, preparation, retryPreparation, resolving, lookupError, retryLookup, selectSession, onUnavailable, openModelSettings, openConnections, bottomInset, onOpenApp, onShow, onGoals, onTasks, onNote, outgoing, outgoingTaken, onNewcomer, reveal, revealTaken, headerStart }: Props) {
+export function Chat({ browserEvents, api, cache, kept, id, active, preparation, retryPreparation, resolving, lookupError, retryLookup, selectSession, onUnavailable, openModelSettings, openConnections, bottomInset, onOpenApp, onShow, onGoals, onTasks, onNote, outgoing, outgoingTaken, onNewcomer, reveal, revealTaken, headerStart }: Props) {
   const { t, language } = useLocale()
   const { called } = useChief()
   const topics = useTopics(), knownApps = useKnownApps(), main = id === api.mainSessionId
@@ -300,7 +302,7 @@ export function Chat({ browserEvents, api, cache, id, active, preparation, retry
       {!overlay && !!notice && <View style={styles.createError}><Hint error={notice !== '将在下一轮使用此模型。'}>{t(notice)}</Hint>
         {notice.includes('默认模型') && <Button label={t('打开模型设置')} onPress={openModelSettings} />}
       </View>}
-    </View> : <Conversation reveal={reveal?.chat === id ? reveal : undefined} revealTaken={revealTaken} onNewcomer={onNewcomer} browserEvents={browserEvents} onOpenApp={onOpenApp} onShow={onShow} onNote={onNote} key={id} api={api} cache={cache} id={id} topInset={headerHeight} pinned={pinned} lead={preparationNotice} active={active && !overlay} onUnavailable={onUnavailable} timings={timings} openConnections={openConnections} quote={setReplyTo} say={(text, tapped, fromCard, about) => deliver(text, [], tapped, fromCard, about)} fill={text => setDraft(current => joinText(current, text))} calling={calling} endCall={() => setCalling(false)}
+    </View> : <Conversation reveal={reveal?.chat === id ? reveal : undefined} revealTaken={revealTaken} onNewcomer={onNewcomer} browserEvents={browserEvents} onOpenApp={onOpenApp} onShow={onShow} onNote={onNote} key={id} api={api} cache={cache} kept={kept} id={id} topInset={headerHeight} pinned={pinned} lead={preparationNotice} active={active && !overlay} onUnavailable={onUnavailable} timings={timings} openConnections={openConnections} quote={setReplyTo} say={(text, tapped, fromCard, about) => deliver(text, [], tapped, fromCard, about)} fill={text => setDraft(current => joinText(current, text))} calling={calling} endCall={() => setCalling(false)}
       pending={pending?.session === id ? pending : undefined} sending={sending} onActivityChange={reportActivity}
       renderComposer={({ fresh, generation, cancel, questionButton, review }) => <View pointerEvents="box-none" style={composerStyles.shell}>
         {questionButton}
@@ -422,7 +424,7 @@ function FloatingLogo({ active, state, main, named, topic, onTopic }: { active: 
 }
 
 type Pending = { id: string; session: string; text: string; files: LibraryEntry[]; replyTo?: MessageQuote }
-function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents, api, cache, id, pending, active, sending, onUnavailable, onActivityChange, renderComposer, topInset, pinned, lead, onOpenApp, onShow, onNote, openConnections, say, fill, quote, calling, endCall }: {
+function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents, api, cache, kept, id, pending, active, sending, onUnavailable, onActivityChange, renderComposer, topInset, pinned, lead, onOpenApp, onShow, onNote, openConnections, say, fill, quote, calling, endCall }: {
   reveal?: Reveal; revealTaken: () => void
   onNewcomer: () => void
   timings: ChatTimings
@@ -430,7 +432,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   quote: (message: MessageQuote) => void
   /** `about` is the message that the text answers. */
   say: (text: string, tapped?: number, fromCard?: boolean, about?: MessageQuote) => Promise<boolean>; calling: boolean; endCall: () => void
-  browserEvents: BrowserEvents; api: Controller; cache: TranscriptCache; id: string; pending?: Pending; active: boolean; sending: boolean
+  browserEvents: BrowserEvents; api: Controller; cache: TranscriptCache; kept: KeptChats; id: string; pending?: Pending; active: boolean; sending: boolean
   onUnavailable: (id: string) => void; topInset: number; pinned: AppRow[]; lead?: React.ReactNode
   /** Writes into the message box, after what is there. */
   fill: (text: string) => void
@@ -439,8 +441,8 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   renderComposer: (controls: { fresh: boolean; generation: boolean; cancel: () => void; questionButton?: React.ReactNode; review?: React.ReactNode }) => React.ReactNode
 }) {
   const { t, language } = useLocale()
-  const { state, before, older, loadOlder, loading, connecting, error, unavailable, reload } = useTranscript(api, id, cache)
-  const reconnecting = useDelayed(connecting && active, reconnectNoticeDelay)
+  const { state, before, older, loadOlder, loading, old, connecting, error, unavailable, reload } = useTranscript(api, id, cache, kept)
+  const reconnecting = useDelayed(connecting && active && !error, reconnectNoticeDelay), slow = useDelayed(loading, 400)
   useEffect(() => { if (unavailable) onUnavailable(id) }, [id, onUnavailable, unavailable])
   const [closedQuestion, hideQuestion] = useState('')
   const [preview, setPreview] = useState<Preview>()
@@ -565,7 +567,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     const timer = setTimeout(() => setHighlight(undefined), 1800)
     return () => clearTimeout(timer)
   }, [highlight])
-  const requests = useReveal(scroll, loading || !active ? undefined : reveal?.id, above, () => {
+  const requests = useReveal(scroll, loading || old || !active ? undefined : reveal?.id, above, () => {
     following.current = false
     setReadingBack(true)
     setHighlight(reveal)
@@ -628,8 +630,12 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
       onContentSizeChange={(_width, height) => { end.grew(height); lookAtEnd(); notifyVideoViewport(); opened.check(); if (requests.holdingPlace) requests.resized(); else { stay(); stayLater() } }}>
       {!!lead && <View style={styles.item}>{lead}</View>}
       {before !== null && <View style={styles.item}><Button label={t('加载更早的消息')} onPress={() => { following.current = false; void loadOlder() }} busy={older} /></View>}
-      {loading && <View style={styles.item}><Hint>{t('正在读取会话…')}</Hint></View>}
-      {!!error && <View style={[styles.item, { gap: chatGap }]}><Hint error>{t(error)}</Hint><Button label={t('重新加载')} onPress={reload} /></View>}
+      {!!error && !old && replies.length > 0 && <View style={[styles.item, { gap: chatGap }]}><Hint error>{t(error)}</Hint><Button label={t('重新加载')} onPress={reload} /></View>}
+      {!replies.length && (slow || !!error) && <View style={styles.welcome}>
+        <ChiefBit accessibilityLabel={called} state="idle" still={!active} size={120} />
+        <Hint>{t(error || (reconnecting ? '正在重新连接…' : 'Loading chat…'))}</Hint>
+        {!!error && <Button label={t('重新加载')} onPress={reload} />}
+      </View>}
       {!loading && !error && !replies.length && !awaiting && !generating && browserCards.cards.length === 0 && !work.last.length && <View style={styles.welcome}>
         <ChiefBit accessibilityLabel={called} state="idle" still={!active} size={184} />
         <Text style={styles.welcomeTitle}>{t('今天想做什么？')}</Text>
@@ -664,7 +670,8 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
         <IconButton label={t('删除排队消息')} onPress={() => action(() => api.updateQueue(id, item.id, false))}><X size={16} color={muted} /></IconButton>
       </View>)}
     </View>}
-    {reconnecting && <View pointerEvents="none" style={[composerStyles.note, styles.dockNote]}><Hint>{t('正在重新连接…')}</Hint></View>}
+    {old && !!error && <View style={[composerStyles.note, styles.dockNote, s.row]}><Hint>{t(error)}</Hint><TextAction label="Retry" onPress={reload} /></View>}
+    {reconnecting && !(loading && !replies.length) && <View pointerEvents="none" style={[composerStyles.note, styles.dockNote]}><Hint>{t('正在重新连接…')}</Hint></View>}
     {!!failed && <View style={[composerStyles.note, styles.dockNote]}><Hint error>{t(failed)}</Hint></View>}
     <AppChatBar chat={id} onOpen={app => openApp(app)} />
     {/* The message box gives its room to a widget that is written in. */}

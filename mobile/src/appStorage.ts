@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system'
 import { sha256 } from 'js-sha256'
 import type { AppStorage, StoredApp } from '../../frontend/src/apps/cache'
+import type { ChatDisk } from './keptChats'
 import { mobileRecordStorage } from './apps/records'
 
 export function mobileAppStorage(account: string): AppStorage {
@@ -22,6 +23,23 @@ export function mobileAppStorage(account: string): AppStorage {
     },
   }
 }
+
+const chatFolder = (account: string) => new Directory(Paths.cache, 'chats', sha256(account))
+/** The end of each chat, for when the app opens. The system may clear it, and it is in no backup of the phone. */
+export function mobileChatDisk(account: string): ChatDisk {
+  const root = chatFolder(account), fileOf = (id: string) => new File(root, sha256(id) + '.json')
+  return {
+    read: id => { const file = fileOf(id); return file.exists ? file.textSync() : null },
+    write(id, text) {
+      root.create({ intermediates: true, idempotent: true })
+      const file = fileOf(id), isNew = !file.exists
+      file.write(text)
+      if (isNew) for (const old of root.list().filter(item => item instanceof File).sort((a, b) => (b.modificationTime ?? 0) - (a.modificationTime ?? 0)).slice(20)) old.delete()
+    },
+    remove(id) { const file = fileOf(id); if (file.exists) file.delete() },
+  }
+}
+export function forgetChats(account: string) { try { chatFolder(account).delete() } catch { /* Nothing was kept. */ } }
 
 const timingFile = new File(Paths.document, 'chat-timings.json')
 /** How long recent messages took. It holds no message and no name. */

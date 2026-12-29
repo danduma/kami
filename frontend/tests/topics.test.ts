@@ -127,13 +127,18 @@ test('after a reconnect the lists are read again, and an answer from before is i
 })
 
 test('a list that cannot be read keeps what is shown, says so and is tried again', async () => {
-  const { manager, take, lists } = held(), stop = manager.start(new TranscriptCache())
+  const { manager, take, lists } = held(), cache = new TranscriptCache()
+  cache.connection(false)
+  const stop = manager.start(cache)
   await lists([topic('travel')], [chat('roses', 5)])
   manager.refresh()
   ;(await take('/v1/topics')).answer({ topics: [topic('travel')] }); (await take('/v1/sessions')).fail(Error('offline')); await settle()
   assert.equal(manager.failed, true); assert.equal(manager.side().length, 1)
   manager.refresh(); await lists([topic('travel')], [chat('roses', 5)])
   assert.equal(manager.failed, false)
+  cache.connection(true); manager.refresh()
+  ;(await take('/v1/topics')).fail(Error('offline')); (await take('/v1/sessions')).fail(Error('offline')); await settle()
+  assert.equal(manager.failed, false, 'a server that is away for an update is no problem of the owner')
   stop()
 })
 
