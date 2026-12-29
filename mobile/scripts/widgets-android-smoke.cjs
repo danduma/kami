@@ -134,6 +134,17 @@ async function run() {
     shot('cut'); await tap('Show all'); await find('Back'); await wait(700); shot('all'); input('keyevent', 'KEYCODE_BACK'); await find('Show all')
     passed('a long app is cut, and opens on the full screen')
 
+    // A new app is in the chat from its creation on, and turns into its widget when it is published.
+    await control('chat', { which: 'plain' }); await open('light'); await find('What shall I make?'); await wait(1500)
+    adb('shell', 'settings', 'put', 'global', motion, '1'); await control('make'); await find('Being made'); await wait(900); shot('being-made')
+    await control('publish'); await find('€420'); await gone('Being made'); await wait(1200); shot('made')
+    assert.ok(named(nodes(), 'It is on its way.').some(seen), 'the chat stays at its end')
+    press(await lastOf('Bread')); await wait(600); shot('ticked'); assert.ok(named(nodes(), 'Bread').some(node => node.checked === 'true'), 'a tick is set')
+    press(await lastOf('Three')); await wait(600); assert.ok(named(nodes(), 'Three').some(node => node.selected === 'true'), 'a tab is chosen'); shot('tab')
+    adb('shell', 'settings', 'put', 'global', motion, '0')
+    passed('a new app shows at once, and its card turns into the app')
+    await control('chat', { which: 'others' })
+
     // Kami is ended with the last widget in front, so that one waits for a tap.
     await open(); await find('That is all.'); await wait(2500); if (!named(nodes(), /^Open$/).some(seen)) await open(); await find(/^Open$/); await wait(1500); shot('ended')
     const memory = /TOTAL PSS:\s+(\d+)/.exec(adb('shell', 'dumpsys', 'meminfo', app))?.[1]; console.log('  memory', memory, 'KB')

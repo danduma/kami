@@ -4,6 +4,7 @@ const http = require('node:http')
 const fs = require('node:fs')
 const path = require('node:path')
 const { createHash } = require('node:crypto')
+const { pathToFileURL } = require('node:url')
 const { fakeHost } = require('../../frontend/tests/agentsJourney.cjs')
 const root = path.resolve(__dirname, '../..'), chat = '11111111-1111-4111-8111-111111111111', token = 'synthetic-phone', fallback = fakeHost()
 const app = n => `018f6d2e-0000-7000-8000-00000000000${n}`
@@ -31,37 +32,59 @@ const pages = {
   [app(3)]: { title: 'From the market', widget: {}, market: true, html: () => page('<button id="milk">Buy milk</button>', "document.getElementById('milk').onclick=e=>kami.chat.send('Buy milk').then(t=>{e.target.textContent=t})") },
   [app(4)]: { title: 'Broken', widget: {}, html: () => page('<p>Rates</p>', "setTimeout(()=>{throw new Error('No rates')},50)") },
   [app(5)]: { title: 'Budget', html: () => page('<h1>Budget</h1>') },
+  // Made of the shared controls, as an agent builds it.
+  [app(6)]: { title: 'Shopping', widget: { height: 420 }, html: () => shopping },
 }
 const runtime = fs.readFileSync(root + '/internal/apps/runtime.go', 'utf8').split('const bridgeJS = `')[1].split('`')[0] + fs.readFileSync(root + '/internal/apps/media_runtime.js', 'utf8')
 const inject = html => html.replace('<head>', () => '<head><script>' + runtime.replace(/<\//g, '<\\/') + '</script>')
 
-let events, seq, builds, deleted, calls
+let shopping
+async function buildShopping() {
+  fs.mkdirSync(root + '/work/tmp', { recursive: true })
+  const work = fs.mkdtempSync(root + '/work/tmp/shopping-'), modules = fs.realpathSync(root + '/build/apps/node_modules')
+  try {
+    const { build } = await import(pathToFileURL(modules + '/vite/dist/node/index.js'))
+    await build({ configFile: false, logLevel: 'error', root: work, define: { 'process.env.NODE_ENV': '"production"' }, oxc: { jsx: { runtime: 'classic' } }, resolve: { alias: [
+      { find: '@kami/apps/ui', replacement: root + '/build/apps/sdk/ui/index.jsx' }, { find: '@kami/apps', replacement: root + '/build/apps/sdk/index.jsx' },
+      { find: 'react-dom', replacement: modules + '/react-dom' }, { find: 'react', replacement: modules + '/react' }] },
+      build: { outDir: work, emptyOutDir: false, lib: { entry: root + '/frontend/tests/fixtures/appMotion.tsx', formats: ['iife'], name: 'shopping', fileName: () => 'app.js' } } })
+    const code = fs.readFileSync(work + '/app.js', 'utf8').replace(/<\//g, '<\\/')
+    shopping = '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script>' + code + '</script></body></html>'
+  } finally { fs.rmSync(work, { recursive: true, force: true }) }
+}
+
+let events, seq, builds, deleted, calls, drafts
 const streams = new Set(), send = (stream, type, data) => stream.write('event: host\ndata: ' + JSON.stringify({ sessionId: chat, type, data }) + '\n\n')
 const tell = (type, data) => streams.forEach(stream => send(stream, type, data))
 const add = (type, data) => { const event = { seq: ++seq, time: Date.now(), type, data }; events.push(event); tell('session', event) }
 const says = (id, text) => add('assistant/message', { turn: 1, step: seq, message: { id, blocks: [{ id: id + '-t', type: 'text', text }] } })
-const show = (id, of, input) => {
-  add('assistant/message', { turn: 1, step: seq, message: { id, blocks: [{ id: id + '-a', type: 'tool', name: 'show_app', callId: id + '-c' }] } })
+const show = (id, of, input, name = 'show_app') => {
+  add('assistant/message', { turn: 1, step: seq, message: { id, blocks: [{ id: id + '-a', type: 'tool', name, callId: id + '-c' }] } })
   add('tool/result', { callId: id + '-c', status: 'succeeded', app: { id: app(of), ...(input && { input }) } })
 }
 const user = (id, text) => add('user/message', { id, blocks: [{ id: id + '-t', type: 'text', text }] })
 const chats = {
+  plain() { says('p0', 'What shall I make?') },
   dinner() { says('a0', Array.from({ length: 14 }, () => 'Some words from earlier in this chat.').join('\n\n')); show('a1', 1, { day: 'Friday' }); says('a2', 'And for the day after:'); show('a3', 1, { day: 'Saturday' }); says('a4', 'Tell me what you like.') },
   document() { says('d0', 'I found nine programs. The largest one closes on 1 March.'); add('assistant/message', { turn: 1, delivery: true, message: { id: 'delivery/d', blocks: [{ id: 'file/1/d', type: 'file', name: 'startup-credits.md', description: 'Nine programs, with sources', file: { source: 'presented', path: '/root/harness/startup-credits.md', document: 'd0' } }] } }) },
   others() { for (const [at, of] of [2, 3, 4, 5, 1].entries()) { says('w' + at, 'Here is one more.'); show('b' + at, of, { day: 'Sunday' }) } says('end', 'That is all.') },
 }
 function start(which) {
-  events = []; seq = 0; builds = {}; deleted = new Set(); calls = []
+  events = []; seq = 0; builds = {}; deleted = new Set(); calls = []; drafts = new Set()
   user('u1', 'Let me pick dinner for Friday.'); add('turn/start', { turn: 1 }); chats[which](); add('turn/end', { turn: 1, reason: { kind: 'completed' } })
 }
 start('dinner')
-const row = id => ({ id, title: pages[id].title, type: 'other', published: true, pinned: false, position: 0, market: pages[id].market, build: builds[id] ?? 'b1', updatedAt: 'now', projectPath: '' })
+const row = id => ({ id, title: pages[id].title, type: 'other', published: !drafts.has(id), pinned: false, position: 0, market: pages[id].market, build: drafts.has(id) ? undefined : builds[id] ?? 'b1', updatedAt: drafts.has(id) ? new Date().toISOString() : 'now', projectPath: '' })
 let document
 const newDocument = () => { document = { version: 1, text: '# Startup credits\n\nPrograms that a **small company** can use, see [the list](https://example.com/list).\n\n## Cloud\n\n| Program | Credits |\n| --- | --- |\n| Northwind | 5,000 |\n| Contoso | 1,000 |\n\n- [x] Compare\n- [ ] Apply\n\nLast line.\n' } }
 newDocument()
 const controls = {
   document({ text }) { if (text !== undefined) document = { version: document.version + 1, text }; return document },
   chat: ({ which }) => start(which),
+  make() {
+    drafts.add(app(6)); add('turn/start', { turn: 2 }); show('m1', 6, undefined, 'app'); says('m2', 'It is on its way.'); add('turn/end', { turn: 2, reason: { kind: 'completed' } })
+  },
+  publish() { drafts.delete(app(6)); tell('apps.changed', { app: app(6), build: 'b1', position: 0 }) },
   build() { builds[app(1)] = 'b2'; tell('apps.changed', { app: app(1), build: 'b2' }) },
   remove() { deleted.add(app(1)); tell('apps.changed', { app: app(1), deleted: true }) },
   calls: () => calls,
@@ -95,7 +118,7 @@ const server = http.createServer(async (request, response) => {
   if (id) {
     if (!pages[id] || deleted.has(id)) return json({ error: 'app_not_found' }, 404)
     const files = build => Buffer.from(pages[id].html(build))
-    if (rest === 'view') return json({ app: row(id), html: inject(pages[id].html(builds[id])), presentation: pages[id].widget && { widget: pages[id].widget } })
+    if (rest === 'view') return json({ app: row(id), html: drafts.has(id) ? '' : inject(pages[id].html(builds[id])), presentation: !drafts.has(id) && pages[id].widget && { widget: pages[id].widget } })
     if (rest === 'tools/call') return json({ text: 'Dentist on Monday' })
     if (rest === 'records/changes') return json({ changes: [], position: 0, more: false })
     const [, of, file] = /^builds\/([^/]+)(\/files\/index\.html)?$/.exec(rest) ?? [], build = of === 'current' ? builds[id] ?? 'b1' : of
@@ -115,4 +138,4 @@ const server = http.createServer(async (request, response) => {
   return Array.isArray(result) && typeof result[0] === 'number' ? json(result[1], result[0]) : json(result)
 })
 server.keepAliveTimeout = 120_000 // The journeys wait for the phone longer than the usual five seconds.
-server.listen(Number(process.env.PORT) || 0, '127.0.0.1', () => console.log('http://127.0.0.1:' + server.address().port))
+buildShopping().then(() => server.listen(Number(process.env.PORT) || 0, '127.0.0.1', () => console.log('http://127.0.0.1:' + server.address().port)))
