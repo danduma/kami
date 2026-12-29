@@ -165,7 +165,10 @@ func TestOldBankLinesStay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	until(t, "the first look", func() bool { now, _ := f.get(t, c.ID); return !now.Syncing && len(now.Indexed) > 0 && now.Indexed[0].Items == 2 })
+	until(t, "the first look", func() bool {
+		now, _ := f.get(t, c.ID)
+		return !now.Syncing && len(now.Indexed) > 0 && now.Indexed[0].Items == 2
+	})
 	if err := f.syncAll(t.Context(), c.ID); err != nil {
 		t.Fatal(err)
 	}
