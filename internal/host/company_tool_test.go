@@ -281,6 +281,33 @@ func TestAnInvoiceIsMailedFromTheCard(t *testing.T) {
 	}
 }
 
+func TestAnAnswerIsMailedFromTheCard(t *testing.T) {
+	f := newCompanyFixture(t)
+	f.call(`{"operation":"write","changes":[{"operation":"put","collection":"business","id":"main","value":{"name":"Tinta Print","person":"Ann"}},{"operation":"put","collection":"cases","id":"red","value":{"title":"Wrong red","state":"new","sender":"nora@korn.test","messages":[{"from":"them","text":"It is too dark"}]}}]}`)
+	f.connectMail()
+	database, err := f.desk.Open(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := shared.Author{Kind: "owner", Name: "Support"}
+	if _, err := database.Run(t.Context(), app, "", "case.send", json.RawMessage(`{"id":"red"}`)); err == nil || !strings.Contains(err.Error(), "no answer yet") {
+		t.Fatal(err)
+	}
+	if _, err := database.Run(t.Context(), app, "", "case.send", json.RawMessage(`{"id":"red","text":"We print them again.","solve":true}`)); err != nil {
+		t.Fatal(err)
+	}
+	if out := f.call(`{"operation":"query","query":"SELECT state, draft FROM cases"}`); !strings.Contains(out, `["new","We print them again."]`) {
+		t.Fatal("it is answered only when the mail went out: " + out)
+	}
+	f.allow()
+	if sent := f.web.made(); len(sent) != 1 || !strings.HasSuffix(sent[0], "/messages/send") {
+		t.Fatal(sent)
+	}
+	if out := f.call(`{"operation":"query","query":"SELECT state, draft, json_extract(messages,'$[1].text'), json_extract(messages,'$[1].by') FROM cases"}`); !strings.Contains(out, `["solved",null,"We print them again.","Ann"]`) {
+		t.Fatal(out)
+	}
+}
+
 func writeTemp(t *testing.T, name, text string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), name)

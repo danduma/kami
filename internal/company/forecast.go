@@ -35,6 +35,10 @@ type Expected struct {
 	Kind   string `json:"kind"`   // invoice, bill, credit, repeats or change
 	ID     string `json:"id,omitempty"`
 	Why    string `json:"why,omitempty"`
+	// Due and PaysAfter say the same as Why for an App, which writes it in the language of the
+	// owner. PaysAfter is how many days late the customer usually pays; below 0 it is early.
+	Due       string `json:"due,omitempty"`
+	PaysAfter int    `json:"paysAfter,omitempty"`
 	// Guess marks what is only an estimate.
 	Guess bool `json:"guess,omitempty"`
 }
@@ -154,7 +158,7 @@ func (s *Service) forecast(ctx context.Context, tx *shared.Tx, in forecastInput)
 			if due < today {
 				why = "Overdue since " + due
 			}
-			both(expect("out", due, Expected{Name: name, Amount: open, Kind: p.Kind, ID: p.ID, Why: why}))
+			both(expect("out", due, Expected{Name: name, Amount: open, Kind: p.Kind, ID: p.ID, Why: why, Due: due}))
 			continue
 		}
 		late := daysBetween(due, today)
@@ -164,6 +168,7 @@ func (s *Service) forecast(ctx context.Context, tx *shared.Tx, in forecastInput)
 		}
 		days, known := habit[p.Party]
 		why := fmt.Sprintf("Due on %s", due)
+		usual := days
 		if !known {
 			days = everybody
 		}
@@ -178,7 +183,7 @@ func (s *Service) forecast(ctx context.Context, tx *shared.Tx, in forecastInput)
 			when = s.now().AddDate(0, 0, 7).Format(time.DateOnly)
 			why = "Late since " + due + ". Counted a week from today"
 		}
-		both(expect("in", when, Expected{Name: name, Amount: open, Kind: "invoice", ID: p.ID, Why: why, Guess: true}))
+		both(expect("in", when, Expected{Name: name, Amount: open, Kind: "invoice", ID: p.ID, Why: why, Due: due, PaysAfter: usual, Guess: true}))
 	}
 	for currency, sum := range foreign {
 		done.Left = append(done.Left, "Open papers in "+currency+": "+Amount{sum, currency}.String())

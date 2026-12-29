@@ -27,6 +27,9 @@ type Letter struct {
 	Text       string
 	Files      []LetterFile
 	Reason     string
+	// Thread is the conversation in Gmail that this answers, and ReplyTo the Message-ID of the mail in it.
+	Thread  string
+	ReplyTo string
 	// About is what the mail belongs to. Letters gets it before and after sending.
 	About json.RawMessage
 }
@@ -41,7 +44,8 @@ type LetterFile struct {
 type Letters interface {
 	// Ready says why a letter should not go out any more, such as an invoice paid meanwhile.
 	Ready(ctx context.Context, about json.RawMessage) error
-	Sent(ctx context.Context, about json.RawMessage, to string) error
+	// Sent gets the mail as it went out, with what the owner changed on the card.
+	Sent(ctx context.Context, about json.RawMessage, to, text string) error
 }
 
 // ErrNoMail says that no connected account can send a mail.
@@ -103,7 +107,10 @@ func (s *Service) Send(ctx context.Context, scope Scope, letter Letter) (string,
 		if err != nil {
 			return "", err
 		}
-		in.URL, body = gmailSend, map[string]string{"raw": base64.URLEncoding.EncodeToString(raw)}
+		in.URL, body = gmailSend, struct {
+			Raw    string `json:"raw"`
+			Thread string `json:"threadId,omitempty"`
+		}{base64.URLEncoding.EncodeToString(raw), letter.Thread}
 	} else {
 		message := graphMail{Subject: letter.Subject, Body: &graphBody{Type: "text", Content: letter.Text}}
 		if err := message.edit(cards.DraftText{To: letter.To, Subject: letter.Subject}); err != nil {
@@ -144,6 +151,9 @@ const (
 func (l Letter) mail() ([]byte, error) {
 	var out bytes.Buffer
 	parts := multipart.NewWriter(&out)
+	if id := strings.TrimSpace(l.ReplyTo); id != "" && !strings.ContainsAny(id, " \r\n\t") {
+		fmt.Fprintf(&out, "In-Reply-To: %s\r\nReferences: %s\r\n", id, id)
+	}
 	fmt.Fprintf(&out, "To: %s\r\nMime-Version: 1.0\r\nContent-Type: %s\r\n\r\n", "nobody@example.com", mime.FormatMediaType("multipart/mixed", map[string]string{"boundary": parts.Boundary()}))
 	part, err := parts.CreatePart(textproto.MIMEHeader{"Content-Type": {"text/plain; charset=utf-8"}})
 	if err != nil {

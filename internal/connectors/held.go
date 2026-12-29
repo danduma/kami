@@ -184,11 +184,11 @@ func (s *Service) sendHeld(ctx context.Context, r approvals.Request) (string, er
 		return "", fmt.Errorf("%w\n%s", err, clip(text, maxOutcome))
 	}
 	if held.About != nil && s.options.Letters != nil {
-		to := ""
+		to, text := "", ""
 		if d, ok := readDraft(r); ok {
-			to = d.draft.To
+			to, text = d.draft.To, d.draft.Body
 		}
-		if err := s.options.Letters.Sent(context.WithoutCancel(ctx), held.About, to); err != nil {
+		if err := s.options.Letters.Sent(context.WithoutCancel(ctx), held.About, to, text); err != nil {
 			return "The mail was sent, but that could not be noted: " + err.Error(), nil
 		}
 		return "The mail was sent, and that is noted.", nil

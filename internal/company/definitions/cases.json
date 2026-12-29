@@ -12,6 +12,7 @@
     {"name": "channel", "title": "Came by", "kind": "text"},
     {"name": "account", "title": "Account", "kind": "text", "hidden": true},
     {"name": "conversation", "title": "Conversation", "kind": "text", "hidden": true, "sort": true},
+    {"name": "messageId", "title": "Message-ID of the last mail", "kind": "text", "hidden": true},
     {"name": "link", "title": "Link", "kind": "text"},
     {"name": "receivedAt", "title": "Came in", "kind": "time", "sort": true, "place": "list"},
     {"name": "due", "title": "Answer until", "kind": "time", "sort": true, "place": "list"},

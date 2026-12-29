@@ -54,7 +54,7 @@ type companyDesk struct {
 // scopeKey keeps in the context of a command what the session that runs it may do.
 type scopeKey struct{}
 
-// send puts a mail with a paper before the owner: in the chat that asked, or in the main chat
+// send puts a mail to a customer before the owner: in the chat that asked, or in the main chat
 // when an App did.
 func (d *companyDesk) send(ctx context.Context, database *shared.Database, author shared.Author, l company.Letter) (string, error) {
 	scope, asked := ctx.Value(scopeKey{}).(connectors.Scope)
@@ -68,7 +68,7 @@ func (d *companyDesk) send(ctx context.Context, database *shared.Database, autho
 	if err != nil {
 		return "", err
 	}
-	letter := connectors.Letter{Connection: l.Connection, To: l.To, Subject: l.Subject, Text: l.Text, Reason: l.Subject, About: about}
+	letter := connectors.Letter{Connection: l.Connection, To: l.To, Subject: l.Subject, Text: l.Text, Reason: l.Subject, Thread: l.Thread, ReplyTo: l.ReplyTo, About: about}
 	for _, file := range l.Files {
 		data, _, err := database.ReadFile(ctx, file.File)
 		if err != nil {
@@ -77,6 +77,9 @@ func (d *companyDesk) send(ctx context.Context, database *shared.Database, autho
 		letter.Files = append(letter.Files, connectors.LetterFile{Name: file.Name, Mime: file.Mime, Data: data})
 	}
 	said, err := d.accounts.Send(ctx, scope, letter)
+	if errors.Is(err, connectors.ErrNoMail) && l.About.Case != "" {
+		return "", shared.Refuse("%s. Copy the answer meanwhile, and send it yourself", err)
+	}
 	if errors.Is(err, connectors.ErrNoMail) {
 		return "", shared.Refuse("%s. The files can be taken from the paper meanwhile", err)
 	}

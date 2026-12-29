@@ -42,7 +42,7 @@ func main() {
 	s.service.Send = func(_ context.Context, _ *shared.Database, _ shared.Author, l company.Letter) (string, error) {
 		about, err := json.Marshal(l.About)
 		if err == nil { // The owner's button, at once.
-			err = s.service.Sent(context.Background(), about, l.To)
+			err = s.service.Sent(context.Background(), about, l.To, l.Text)
 		}
 		return "sent to " + l.To, err
 	}

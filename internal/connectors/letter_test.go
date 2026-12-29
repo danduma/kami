@@ -19,7 +19,7 @@ type letterBook struct {
 }
 
 func (b *letterBook) Ready(context.Context, json.RawMessage) error { return b.wrong }
-func (b *letterBook) Sent(_ context.Context, about json.RawMessage, to string) error {
+func (b *letterBook) Sent(_ context.Context, about json.RawMessage, to, _ string) error {
 	b.sent = append(b.sent, string(about)+" "+to)
 	return nil
 }

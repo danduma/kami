@@ -35,7 +35,7 @@ func TestALetterWithAnInvoice(t *testing.T) {
 	if err := s.Ready(t.Context(), about); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Sent(t.Context(), about, "office@korn.test"); err != nil {
+	if err := s.Sent(t.Context(), about, "office@korn.test", ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := rows(t, d, "SELECT p.sentTo,t.kind,t.title,t.direction FROM papers p JOIN touches t ON t.paper=p.id"); got != "[[office@korn.test mail Invoice 2026-0007 out]]" {
@@ -47,8 +47,8 @@ func TestALetterWithAnInvoice(t *testing.T) {
 		if letter = run(t, d, "paper.letter", fmt.Sprintf(`{"id":%q,"reminder":true}`, id)); !strings.Contains(letter["subject"].(string), want) {
 			t.Fatal(letter)
 		}
-		about, _ = json.Marshal(LetterAbout{id, true})
-		if err := s.Sent(t.Context(), about, "office@korn.test"); err != nil {
+		about, _ = json.Marshal(LetterAbout{Paper: id, Reminder: true})
+		if err := s.Sent(t.Context(), about, "office@korn.test", ""); err != nil {
 			t.Fatal(err)
 		}
 	}

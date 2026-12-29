@@ -42,13 +42,17 @@ type Letter struct {
 	Text       string        `json:"text"`
 	Files      []shared.File `json:"files"`
 	Connection string        `json:"connection,omitempty"`
+	Thread     string        `json:"thread,omitempty"`
+	ReplyTo    string        `json:"replyTo,omitempty"`
 	About      LetterAbout   `json:"about"`
 }
 
 // LetterAbout is what is noted once the mail went out.
 type LetterAbout struct {
-	Paper    string `json:"paper"`
+	Paper    string `json:"paper,omitempty"`
+	Case     string `json:"case,omitempty"`
 	Reminder bool   `json:"reminder,omitempty"`
+	Solve    bool   `json:"solve,omitempty"`
 }
 
 type letterInput struct {
@@ -65,6 +69,8 @@ func (s *Service) letterCommands() []shared.Command {
 		command("paper.letter", "The mail that Kami would send with a paper, in the customer's language, to read and change before paper.send. reminder writes one for an invoice that is late, firmer each time.", `{"id":"id","reminder":false}`, true, s.letter),
 		{Name: "paper.send", About: "Puts the mail with the PDF and the e-invoice before the owner, who sends it with a button. Kami attaches the fixed files itself, and notes when it went out. What is left out is as in paper.letter. For a late invoice use reminder.",
 			Input: `{"id":"id","reminder":false,"to":"","subject":"","text":"","connection":"only with several mail accounts"}`, Work: s.sendPaper},
+		{Name: "case.send", About: "Puts the answer to a customer before the owner as a mail, who sends it with a button. Without text it is the draft of the case. When it went out, Kami adds it to the messages and the case waits for them, or it is solved with solve. For a case that came by another way than mail, answer there and add the message to the case.",
+			Input: `{"id":"id","to":"","subject":"","text":"","solve":false,"connection":"only with several mail accounts"}`, Work: s.sendCase},
 	}
 }
 
@@ -73,7 +79,7 @@ func (s *Service) letter(ctx context.Context, tx *shared.Tx, in letterInput) (an
 }
 
 func (s *Service) write(ctx context.Context, tx *shared.Tx, in letterInput) (Letter, error) {
-	l := Letter{About: LetterAbout{in.ID, in.Reminder}, Connection: in.Connection, Files: []shared.File{}}
+	l := Letter{About: LetterAbout{Paper: in.ID, Reminder: in.Reminder}, Connection: in.Connection, Files: []shared.File{}}
 	p, err := paper(ctx, tx, in.ID)
 	if err != nil {
 		return l, err
@@ -204,6 +210,10 @@ func (s *Service) sendPaper(ctx context.Context, d *shared.Database, author shar
 // Ready says why a letter should not go out any more: it may have waited for days.
 func (s *Service) Ready(ctx context.Context, raw json.RawMessage) error {
 	return s.about(ctx, raw, func(tx *shared.Tx, about LetterAbout) error {
+		if about.Case != "" {
+			_, err := supportCase(ctx, tx, about.Case)
+			return err
+		}
 		p, err := paper(ctx, tx, about.Paper)
 		if err != nil {
 			return err
@@ -212,9 +222,12 @@ func (s *Service) Ready(ctx context.Context, raw json.RawMessage) error {
 	})
 }
 
-// Sent notes that a letter went out, on the paper and in the history of the customer.
-func (s *Service) Sent(ctx context.Context, raw json.RawMessage, to string) error {
+// Sent notes that a letter went out: on the paper and in the history of the customer, or in the case.
+func (s *Service) Sent(ctx context.Context, raw json.RawMessage, to, text string) error {
 	return s.about(ctx, raw, func(tx *shared.Tx, about LetterAbout) error {
+		if about.Case != "" {
+			return s.answered(ctx, tx, about, text)
+		}
 		p, err := paper(ctx, tx, about.Paper)
 		if err != nil {
 			return err
