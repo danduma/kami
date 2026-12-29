@@ -36,11 +36,12 @@ function render(client: 'frontend' | 'mobile', service: ConnectionService, langu
   const Field = ({ label, secureTextEntry, ...props }: { label: string; secureTextEntry?: boolean; value?: string }) => React.createElement('label', null, label, React.createElement('input', { type: secureTextEntry ? 'password' : 'text', value: props.value, readOnly: true }))
   const Steps = ({ steps, children }: { steps: string[]; children?: ReactTypes.ReactNode }) => React.createElement('div', null, ...steps.map(step => React.createElement('p', { key: step }, t(step))), children)
   const Choice = ({ value }: { value: string }) => React.createElement('select', { value, readOnly: true }, React.createElement('option', { value }, value))
+  const AccessChoice = ({ value }: { value: string }) => React.createElement(Choice, { value })
   const Button = ({ label, disabled }: { label: string; disabled?: boolean }) => React.createElement('button', { disabled }, label)
   const result: { Form?: ReactTypes.ComponentType<Record<string, unknown>> } = {}
   const bindings = {
     useState: React.useState, useLocale: () => ({ t }), useChange: () => ({ busy: false, error: '', change: () => {} }),
-    accessLabels, accessOptions: Object.keys(accessLabels).map(value => ({ value, label: accessLabels[value as keyof typeof accessLabels] })), methodLabels, acts, Steps, Trust: () => null, Text, Field, Hint: Text, Choice, Button, s: { meta: {} },
+    accessLabels, accessOptions: Object.keys(accessLabels).map(value => ({ value, label: accessLabels[value as keyof typeof accessLabels] })), methodLabels, acts, Steps, Trust: () => null, Text, Field, Hint: Text, Choice, AccessChoice, Button, s: { meta: {} },
   }
   new Function('require', 'exports', ...Object.keys(bindings), code)(frontendRequire, result, ...Object.values(bindings))
   return renderToStaticMarkup(React.createElement(result.Form!, { service, redirect, reload() {}, onAdded() {}, user: 'synthetic', calls: {} }))
