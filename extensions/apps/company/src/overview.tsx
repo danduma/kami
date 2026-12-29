@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { app } from '@kami/apps'
 import { Button, Empty, List, Row, Section, Sheet, Stat, Stats } from '@kami/apps/ui'
-import { company, money, Note, Pill, Plain, RecordSheet, Round, t, tellKami, today, useCurrency, useLive, useRecords, Wait, type Area, type Drawing } from '@kami/apps/company'
+import { company, money, Note, Pill, Plain, RecordSheet, Round, say, t, tellKami, today, useCurrency, useLive, useRecords, Wait, type Area, type Drawing } from '@kami/apps/company'
 import { Boxes, MeasureView } from './box'
 import { childrenOf, valueOf, type Known, type Measured } from './types'
 
@@ -28,8 +28,8 @@ export const top = (known: Known) => { const inside = childrenOf(known, 'company
 export const Start = () => <Empty title={t('No map yet')} action={<Button kind="main" onPress={() => void tellKami(t('Let us set up my business.'))}>{t('Tell Kami about the business')}</Button>}>{t('Say in a few sentences what you sell, to whom and who works with you. Kami draws the parts, and each one gets its numbers.')}</Empty>
 
 const known: [string, string, string, Drawing][] = [
-  ['customers', 'Customers', 'People, firms, open deals and what was said', 'person'], ['invoices', 'Invoices', 'Quotes, invoices, reminders and who still owes', 'paper'], ['money', 'Money', 'Bank lines, receipts, the end of the month and the cash ahead', 'bank'], ['support', 'Support', 'Questions and complaints, and until when they are due', 'chat'], ['marketing', 'Marketing', 'Campaigns, posts and who agreed to get news', 'megaphone'],
-  ['stock', 'Products and stock', 'Products, prices and what is there', 'box'], ['people', 'People', 'The team, hours and absences', 'person'], ['projects', 'Projects and bookings', 'Jobs, projects and bookings', 'check'],
+  ['customers', say('Customers'), say('People, firms, open deals and what was said'), 'person'], ['invoices', say('Invoices'), say('Quotes, invoices, reminders and who still owes'), 'paper'], ['money', say('Money'), say('Bank lines, receipts, the end of the month and the cash ahead'), 'bank'], ['support', say('Support'), say('Questions and complaints, and until when they are due'), 'chat'], ['marketing', say('Marketing'), say('Campaigns, posts and who agreed to get news'), 'megaphone'],
+  ['stock', say('Products and stock'), say('Products, prices and what is there'), 'box'], ['people', say('People'), say('The team, hours and absences'), 'person'], ['projects', say('Projects and bookings'), say('Jobs, projects and bookings'), 'check'],
 ]
 /** Where each part has its data: in Kami, or in a program that Kami uses. */
 export function Places() {

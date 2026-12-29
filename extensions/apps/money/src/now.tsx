@@ -50,7 +50,7 @@ function ChangeForm({ onDone }: { onDone: (change: Change) => void }) {
     <span className="k-muted">{t('Try out a purchase, a new person or a large order. Nothing in the books changes.')}</span>
     <Field label={t('What')} value={change.name} onChange={name => set({ name })} placeholder={t('A second printer')} />
     <div className="b-two"><Select label={t('Direction')} value={change.flow} onChange={flow => set({ flow: flow as 'in' | 'out' })} options={[{ value: 'out', label: t('It costs') }, { value: 'in', label: t('It brings') }]} /><MoneyField label={t('Amount')} value={change.amount ? { amount: change.amount, currency } : undefined} onChange={value => set({ amount: Math.abs(value?.amount ?? 0) })} /></div>
-    <div className="b-two"><Field label={t('From')} type="date" value={change.on} onChange={on => set({ on })} /><Select label={t('How often')} value={change.every} onChange={next => set({ every: next })} options={every.map(one => ({ value: one.id, label: t(one.title ?? one.id) }))} /></div>
+    <div className="b-two"><Field label={t('Starting on')} type="date" value={change.on} onChange={on => set({ on })} /><Select label={t('How often')} value={change.every} onChange={next => set({ every: next })} options={every.map(one => ({ value: one.id, label: t(one.title ?? one.id) }))} /></div>
     <Button type="submit" kind="main" disabled={!change.amount}>{t('Show it')}</Button>
   </form>
 }

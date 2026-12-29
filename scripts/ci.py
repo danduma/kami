@@ -50,6 +50,8 @@ READS = {
     "mobile": CLIENT,
     "app-view": ["mobile/modules/app-view/", "mobile/tests/iosAppView.test.cjs", "mobile/tests/appView/", "mobile/tests/native/AppViewTests.swift"],
     "desktop": CLIENT + ["desktop/", "scripts/"],
+    "business-apps": ["build/apps/", "extensions/apps/", "internal/company/", "internal/shared/", "internal/apps/runtime.go", "tests/business/",
+                      "frontend/tests/businessApps.cjs", "frontend/tests/businessAppsTypes.cjs", "frontend/tests/businessAppsJourney.cjs"],
     "go": GO,
     "race": GO,
     "sim-go": GO,
@@ -78,7 +80,7 @@ SLOW = {
                         [*APP_CHECK, "internal/apps/check_test.go", "internal/apps/application_test_helpers_test.go", "build/apps/"]),
 }
 READS.update({name: reads for name, (_, _, reads) in SLOW.items()})
-EVERYDAY = ["ci-self", "plugin-runtime", "formatting", "web", "mobile", "app-view", "desktop", "go", *SLOW, "kami-prompt", "sim-quick", "vulnerabilities"]
+EVERYDAY = ["ci-self", "plugin-runtime", "formatting", "web", "mobile", "app-view", "desktop", "business-apps", "go", *SLOW, "kami-prompt", "sim-quick", "vulnerabilities"]
 WITHIN = {"go": list(SLOW), "sim-python": ["kami-prompt", "sim-quick"]}  # What a whole run of a check includes.
 DOCKER = ["images", "host-image", "web-chat", "integration", "self-change", "installer", "compose"]
 # Kami is changed, built from its source, updated and recovered, each time on an installation of its own.
@@ -288,7 +290,7 @@ def installs(files, stages, force):
     """Client packages are installed again only after their lockfile changed."""
     tasks = []
     # The other two clients are built from the sources of the web app, with its packages.
-    needed = [name for name, users in (("frontend", {"web", "mobile", "desktop"}), ("mobile", {"mobile"}), ("desktop", {"desktop"}))
+    needed = [name for name, users in (("frontend", {"web", "mobile", "desktop"}), ("mobile", {"mobile"}), ("desktop", {"desktop", "business-apps"}))
               if users & set(stages)]
     for name in needed:
         wanted = files.digest([f"{name}/package.json", f"{name}/package-lock.json", f"{name}/.npmrc", f"{name}/patches/"], output("node", "--version"))
@@ -450,6 +452,8 @@ def clients(stages):
                    "node --experimental-strip-types --test $(ls tests/*.test.ts tests/*.test.cjs | grep -v iosAppView)"],
         "app-view": ["node --test mobile/tests/iosAppView.test.cjs"],
         "desktop": ["npm --prefix desktop run check"],
+        "business-apps": ["[[ -d build/apps/node_modules ]] || npm --prefix build/apps ci --prefer-offline --no-audit --no-fund",
+                          "node --test frontend/tests/businessAppsTypes.cjs frontend/tests/businessAppsJourney.cjs"],
     }
     return [Task(name, name, *commands) for name, commands in known.items() if name in stages]
 

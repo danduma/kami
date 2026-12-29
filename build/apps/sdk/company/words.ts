@@ -24,6 +24,9 @@ export async function speak(languages: Languages = {}) {
   document.documentElement.lang = language()
 }
 
+/** Marks a text that reaches t() later, so that build/apps/words.mjs finds it. */
+export const say = (text: string) => text
+
 /** The text in the owner's language. What has no translation, such as the owner's own fields, stays as it is. */
 export function t(text: string, values: Record<string, string | number> = {}) {
   return (words[text] ?? text).replace(/\{(\w+)\}/g, (all, name: string) => name in values ? String(values[name]) : all)

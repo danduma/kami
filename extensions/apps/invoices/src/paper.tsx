@@ -41,7 +41,7 @@ function Issued({ id, record, open }: { id: string; record: AppRecord<Paper>; op
     <Payments paper={paper} />
     {(linked.length > 0 || origin) && <Section title={t('Belongs together')}><List>{[...(origin ? [origin] : []), ...linked].map(one => <Row key={one.id} title={[t(kinds[one.value.kind]), one.value.number].filter(Boolean).join(' ')} note={one.value.issued ? day(one.value.issued) : t('Draft')} after={<End amount={one.value.gross} />} onPress={() => open(one.id)} />)}</List></Section>}
     {!other && paper.kind === 'invoice' && paper.state !== 'cancelled' && <Buttons><Button onPress={() => void act(async () => {
-      const every = await app.ui.sheet({ title: t('Write this invoice again by itself'), items: [['month', 'Every month'], ['quarter', 'Every quarter'], ['year', 'Every year']].map(([key, label]) => ({ id: key, label: t(label) })) })
+      const every = await app.ui.sheet({ title: t('Write this invoice again by itself'), items: [['month', t('Every month')], ['quarter', t('Every quarter')], ['year', t('Every year')]].map(([id, label]) => ({ id, label })) })
       if (!every) return
       const next = new Date(paper.issued + 'T12:00:00'); next.setMonth(next.getMonth() + { month: 1, quarter: 3, year: 12 }[every]!)
       await company.collection('commitments').put({ name: [paper.partyName, paper.title || paper.lines?.[0]?.text].filter(Boolean).join(': '), kind: 'invoice', flow: 'in', amount: paper.gross, every, next: next.toLocaleDateString('sv'), party: paper.party, template: id })
