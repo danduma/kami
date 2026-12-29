@@ -1,6 +1,7 @@
 package company
 
 import (
+	"cmp"
 	"context"
 	"slices"
 
@@ -14,17 +15,19 @@ type Area struct {
 	App   string // The App that shows it, or "".
 	// Does is one line for the card of the setup.
 	Does string
+	// Topic is the starter of its topic with the scheduled tasks, or "".
+	Topic string
 	// Collections have their records in this area. One with an outside home is copied into them.
 	Collections []string
 }
 
 // Areas are in the order in which a business usually needs them.
 var Areas = []Area{
-	{"customers", "Customers", "customers", "People, firms, open deals and what was said", []string{"parties", "deals", "touches"}},
-	{"company", "Company", "company", "The map: what goes in and out, and how it runs", []string{"boxes"}},
-	{"stock", "Products and stock", "", "Products, prices and what is there", []string{"items"}},
-	{"people", "People", "", "The team, hours and absences", []string{"work"}},
-	{"projects", "Projects and bookings", "", "Jobs, projects and bookings", []string{"work"}},
+	{"customers", "Customers", "customers", "People, firms, open deals and what was said", "customers", []string{"parties", "deals", "touches"}},
+	{"company", "Company", "company", "The map: what goes in and out, and how it runs", "", []string{"boxes"}},
+	{"stock", "Products and stock", "", "Products, prices and what is there", "", []string{"items"}},
+	{"people", "People", "", "The team, hours and absences", "", []string{"work"}},
+	{"projects", "Projects and bookings", "", "Jobs, projects and bookings", "", []string{"work"}},
 }
 
 func AreaOf(id string) (Area, bool) {
@@ -50,7 +53,7 @@ type Home struct {
 func (s *Service) areaCommands() []shared.Command {
 	return []shared.Command{
 		command("area.set", "Sets an area up, or changes where it lives. home is kami or outside; outside needs the id and the name of the connected account.",
-			`{"id":"customers","home":"kami","connection":"","connectionName":"","link":"","how":"From your mail"}`, false, s.setArea),
+			`{"id":"customers","name":"Customers","home":"kami","connection":"","connectionName":"","link":"","how":"From your mail"}`, false, s.setArea),
 		command("area.off", "Stops an area. Its records stay.", `{"id":"customers"}`, false, func(ctx context.Context, tx *shared.Tx, in struct{ ID string }) (any, error) {
 			if _, err := tx.Get(ctx, "areas", in.ID); err != nil {
 				return nil, shared.Refuse("the area %q was not set up", in.ID)
@@ -61,7 +64,7 @@ func (s *Service) areaCommands() []shared.Command {
 	}
 }
 
-func (s *Service) setArea(ctx context.Context, tx *shared.Tx, in struct{ ID, Home, Connection, ConnectionName, Link, How, Topic string }) (any, error) {
+func (s *Service) setArea(ctx context.Context, tx *shared.Tx, in struct{ ID, Name, Home, Connection, ConnectionName, Link, How, Topic string }) (any, error) {
 	area, known := AreaOf(in.ID)
 	if !known {
 		ids := []string{}
@@ -79,7 +82,7 @@ func (s *Service) setArea(ctx context.Context, tx *shared.Tx, in struct{ ID, Hom
 	if in.Home == "kami" {
 		in.Connection, in.ConnectionName, in.Link = "", "", ""
 	}
-	set := map[string]any{"name": area.Title, "state": "on", "home": in.Home, "connection": orNil(in.Connection), "connectionName": orNil(in.ConnectionName), "link": orNil(in.Link)}
+	set := map[string]any{"name": cmp.Or(in.Name, area.Title), "state": "on", "home": in.Home, "connection": orNil(in.Connection), "connectionName": orNil(in.ConnectionName), "link": orNil(in.Link)}
 	if in.How != "" {
 		set["how"] = in.How
 	}

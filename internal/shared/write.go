@@ -40,8 +40,10 @@ type Command struct {
 	About string `json:"about"`
 	Input string `json:"input"` // How the input looks, as an example.
 	Reads bool   `json:"reads,omitempty"`
-	// Asks says that an App needs the owner's word for it, in words for the card, or "".
-	Run func(ctx context.Context, tx *Tx, input json.RawMessage) (any, error) `json:"-"`
+	// Ask gives the title and the text of the card that an agent needs before it runs this. Nil
+	// needs none. The owner's own tap in an App is the word already.
+	Ask func(ctx context.Context, tx *Tx, input json.RawMessage) (title, detail string, err error) `json:"-"`
+	Run func(ctx context.Context, tx *Tx, input json.RawMessage) (any, error)                      `json:"-"`
 }
 
 // Register adds commands to a database, before it is used.
@@ -577,6 +579,27 @@ func (d *Database) Run(ctx context.Context, author Author, once, name string, in
 		return err
 	})
 	return output, err
+}
+
+// Ask gives the card that an agent needs before it runs a command, or an empty title.
+func (d *Database) Ask(ctx context.Context, name string, input json.RawMessage) (title, detail string, err error) {
+	d.store.mu.Lock()
+	command, there := d.store.commands[d.Name][name]
+	d.store.mu.Unlock()
+	if !there {
+		return "", "", ErrUnknownCommand
+	}
+	if command.Ask == nil {
+		return "", "", nil
+	}
+	if len(input) == 0 {
+		input = json.RawMessage(`{}`)
+	}
+	err = d.transact(ctx, Author{Kind: "kami"}, name, true, func(tx *Tx) error {
+		title, detail, err = command.Ask(ctx, tx, input)
+		return err
+	})
+	return title, detail, err
 }
 
 // Decode reads the input of a command, and refuses what it does not know.

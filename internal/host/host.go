@@ -257,6 +257,8 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	pluginStreams := plugin.NewStreamHub()
 	native := &hostruntime.NativeHost{PluginStreams: pluginStreams, UserID: c.Host.AccountID, Mode: "host", StartedAt: time.Now().UTC(), ReserveScheduleModel: models.reserve}
 	announceApps(appStore, native)
+	firm := openCompany(dshHome, appStore, native)
+	defer firm.Shared.Close()
 	looks := themes.New(filepath.Join(root, "workspaces", "themes"), filepath.Join(dshHome, "storages", "chat-themes.json"))
 	looks.Changed = func() { native.PublishHostEvent("themes.changed", struct{}{}) }
 	desk, err := openApprovals(filepath.Join(dshHome, "approvals.sqlite"), native, pages)
@@ -588,6 +590,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		return err
 	}
 	desk.taskTitles = planned.Titles
+	firm.connect(desk.Service, planned, topicService)
 
 	// Goals and channels take the same topics as schedules do.
 	checkTopic := func(slug string) error { _, err := topicService.Active(slug); return err }
@@ -732,7 +735,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 					"app": func(ctx context.Context, identity assembly.NativeRuntimeIdentity, session *sessionformat.LiveSession, resources assembly.Resources) ([]agent.Tool, error) {
 						tools, err := newAppToolProvider(appStore, func() approvals.Origin { return scope(ctx).Origin })(ctx, identity, session, resources)
 						if personal {
-							tools = append(tools, pluginTool{maker: pluginMaking, scope: scope})
+							tools = append(tools, pluginTool{maker: pluginMaking, scope: scope}, companyTool{desk: firm, scope: scope, author: "Kami"})
 						}
 						return tools, err
 					},
@@ -763,6 +766,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 						sections = append(sections, agent.RuntimeContextSection{Name: "memory:business", Text: businessAccount, Source: "builtin:memory"})
 					}
 					if personal {
+						sections = append(sections, firm.section(ctx)...)
 						sections = append(sections, cliAgents.Load().agentSections()...)
 						sections = append(sections, appChats.section(ctx, id)...)
 						sections = append(sections, taggedApps(ctx, appStore, runtime)...)
@@ -1128,7 +1132,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	}()
 	defer func() { cancel(); <-reminderDone }()
 	toolSource := &cliToolSource{root: root, channels: channelService, connectors: connectorService,
-		apps: appStore, making: pluginMaking, memory: accountMemory, forget: forget.ask, history: history, scheduled: planned, presets: presets,
+		apps: appStore, firm: firm, making: pluginMaking, memory: accountMemory, forget: forget.ask, history: history, scheduled: planned, presets: presets,
 		plugins: extensions.Tools, mcp: mcpManager, did: did, search: builder.WebSearcher, fetch: builder.WebFetcher,
 		background: background.owns, mainOrigin: mainOrigin, approvals: taskApproval, presented: presented,
 		chatTurn: func(chat string) uint64 {
@@ -1290,6 +1294,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	jobs := jobHost.service(appFetch, appAsk)
 	appHTTP := withAppJobs(jobs, withAppAsk(appAsk, withAppFetch(appFetch, appStore.Handler())))
 	appMarketHTTP := appMarket.Handler()
+	firmHTTP := firm.Shared.Handler()
 	boardHTTP := board.NewHandler(board.Handler{Store: pages, Reminder: reminder.due, Image: func(ctx context.Context, id string) ([]byte, error) {
 		image, err := images.LoadReferenceImage(ctx, id)
 		return image.Data, err
@@ -1333,6 +1338,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	if sim == nil {   // On the owner's computer there is no sandbox.
 		announceApps(appStore, native, jobs.Changed, jobHost.changed)
 		go shipApps(runCtx, appStore, connectorService, wakeShipping)
+		go firm.start(runCtx)
 		changesDone := make(chan struct{})
 		go func() { defer close(changesDone); self.run(runCtx) }()
 		defer func() { cancel(); <-changesDone }()
@@ -1421,6 +1427,10 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 			}
 			if r.URL.Path == appmarket.Path || strings.HasPrefix(r.URL.Path, appmarket.Path+"/") {
 				appMarketHTTP.ServeHTTP(w, r)
+				return
+			}
+			if firm.serves(r) {
+				firmHTTP.ServeHTTP(w, r)
 				return
 			}
 			if r.URL.Path == board.Path || strings.HasPrefix(r.URL.Path, board.Path+"/") {

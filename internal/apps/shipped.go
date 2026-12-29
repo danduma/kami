@@ -17,11 +17,12 @@ type Shipped struct {
 	Title string
 	Files fs.FS  // The project.
 	Page  string // The folder in it with the finished page.
+	Again bool   // The owner wants it back after they deleted it.
 }
 
 // Ship installs an App that comes with Kami as one of the owner's own, and brings a newer
 // version while the owner's is as it was installed. One that the owner deleted does not
-// come back. Call it for one App at a time.
+// come back, unless Again says so. Call it for one App at a time.
 func (s *Store) Ship(ctx context.Context, shipped Shipped) error {
 	files, err := digestFiles(shipped.Files)
 	if err != nil {
@@ -31,6 +32,13 @@ func (s *Store) Ship(ctx context.Context, shipped Shipped) error {
 	err = s.db.QueryRowContext(ctx, "SELECT app_id,build,files FROM shipped_apps WHERE name=?", shipped.Name).Scan(&id, &build, &known)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
+	}
+	if id != "" && shipped.Again {
+		if _, err := s.Get(ctx, id); errors.Is(err, ErrNotFound) {
+			id, build, known = "", "", ""
+		} else if err != nil {
+			return err
+		}
 	}
 	if known == files {
 		return nil
@@ -88,6 +96,21 @@ func replaceFiles(folder, from string) error {
 		}
 	}
 	return os.CopyFS(folder, os.DirFS(from))
+}
+
+// ShippedID gives the App that Ship installed under this name, or "" when there is none.
+func (s *Store) ShippedID(ctx context.Context, name string) (string, error) {
+	var id string
+	err := s.db.QueryRowContext(ctx, "SELECT app_id FROM shipped_apps WHERE name=?", name).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err == nil {
+		if _, err = s.Get(ctx, id); errors.Is(err, ErrNotFound) {
+			return "", nil
+		}
+	}
+	return id, err
 }
 
 func digestFiles(files fs.FS) (string, error) {

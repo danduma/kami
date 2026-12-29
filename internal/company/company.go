@@ -96,6 +96,8 @@ func (s *Service) Make(ctx context.Context) (*shared.Database, error) {
 // update changes the records of an earlier version. Nothing did so far.
 func update(context.Context, *shared.Tx, int) error { return nil }
 
+// Today is the day in the owner's time zone.
+func (s *Service) Today() string { return s.today() }
 func (s *Service) today() string { return s.now().Format(time.DateOnly) }
 func (s *Service) now() time.Time {
 	zone := time.UTC

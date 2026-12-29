@@ -30,6 +30,7 @@ type cliToolSource struct {
 	connectors *connectors.Service
 	apps       *apps.Store
 	making     *pluginMaker
+	firm       *companyDesk
 	memory     *memory.Folder
 	// forget asks the owner before the memory tool forgets something.
 	forget    func(ctx context.Context, origin approvals.Origin, path string, phrases []string) (any, error)
@@ -194,6 +195,9 @@ func (s *cliToolSource) tools(ctx context.Context, task cliagent.ToolSession) ([
 	}
 	if s.making != nil && scope.All {
 		available = append(available, pluginTool{maker: s.making, scope: func(context.Context) connectors.Scope { return scope }})
+	}
+	if s.firm != nil && scope.All {
+		available = append(available, companyTool{desk: s.firm, scope: func(context.Context) connectors.Scope { return scope }, author: "agent", folder: workspace})
 	}
 	if s.mcp != nil {
 		s.mu.Lock()
