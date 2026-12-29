@@ -11,7 +11,7 @@ const { createInterface } = require('node:readline')
 
 /** A Host with one chat, in a process of its own, because the phone is inspected synchronously. */
 function serve() {
-  const { fakeHost, main } = require('../../frontend/tests/agentsJourney.cjs'), host = fakeHost(), token = 'synthetic-phone'
+  const { fakeHost, main } = require('../../frontend/tests/agentsJourney.cjs'), looks = require('../../frontend/tests/fixtures/themesHost.cjs').themesHost(), host = fakeHost(), token = 'synthetic-phone'
   let seq = 100
   const events = [], add = (type, data) => events.push({ seq: ++seq, time: Date.now(), type, data })
   const user = (id, text) => add('user/message', { id, blocks: [{ id: 'b-' + id, type: 'text', text }] })
@@ -37,7 +37,7 @@ function serve() {
     if (at === '/v1/host') return reply(200, { status: 'running' })
     if (at === '/v1/board/notices') return reply(200, { latest: 0, notices: [] })
     if (at === '/v1/sessions/' + main + '/transcript') return reply(200, { events, before: null, throughSeq: seq, queue: [], questions: [], drafts: [], marks })
-    const result = host.answer(request.method, url, /json/.test(request.headers['content-type']) && text ? JSON.parse(text) : undefined)
+    const result = at.startsWith('/v1/themes') ? looks.answer(request.method, url, text) : host.answer(request.method, url, /json/.test(request.headers['content-type']) && text ? JSON.parse(text) : undefined)
     return Array.isArray(result) && typeof result[0] === 'number' ? reply(...result) : reply(200, result)
   })
   server.listen(0, '127.0.0.1', () => console.log('http://127.0.0.1:' + server.address().port))
@@ -114,14 +114,16 @@ async function run() {
 
     input('swipe', width >> 1, 700, width >> 1, 1500, 400); await wait(700)
     const cell = await find(/Green corner/), y = (rect(cell)[1] + rect(cell)[3]) >> 1
-// Android does not always give the table the first swipe. That is no fault of the bubble: it was so before there were any.
-    let scrolled = false
-    for (let left = 5; left && !scrolled; left--) {
-      swipe(.7, .3, y); assert.ok(!await quoted(), 'a table keeps its swipes')
-      const after = named(nodes(), /Green corner/)[0]; scrolled = !after || rect(after)[0] < rect(cell)[0]
+    // The phone compares the row itself, which takes a moment and not the seconds of a look at the whole screen.
+    const row = () => adb('shell', `screencap | tail -c +${17 + (y - 20) * width * 4} | head -c ${40 * width * 4} | md5sum`)
+    for (const [from, to, slant] of [[.75, .3, 0], [.3, .75, 0], [.75, .3, 60], [.3, .75, 60], [.75, .3, 150], [.3, .75, 150]]) {
+      const before = row(); input('swipe', Math.round(width * from), y, Math.round(width * to), y + slant, 300); await wait(500)
+      assert.notEqual(row(), before, `every swipe on a table scrolls it: ${from} to ${to}, ${slant} down`)
     }
-    assert.ok(scrolled, 'and scrolls'); shot('table')
+    assert.ok(!await quoted(), 'and answers nothing'); shot('table')
     passed('a wide table in a bubble scrolls sideways')
+    input('swipe', width >> 1, y, width >> 1, y, 900); await find('Copy'); shot('table-pressed'); input('keyevent', 'KEYCODE_BACK'); await wait(500)
+    passed('a long press on it opens the menu of the message')
 
     await open('dark'); await find(words); await wait(800); shot('dark'); input('swipe', width >> 1, 700, width >> 1, 1500, 400); await wait(700); shot('table-dark')
     passed('the same in the dark theme')

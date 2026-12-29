@@ -8,7 +8,7 @@ import { keepSource, placeKeys } from './markdownSource'
 import type { Mention } from '../../frontend/src/chat/mentions'
 import { tagNodes } from './topics/mentionNodes'
 import { accent, ink, muted } from './messageTheme'
-import { SideScroll } from './WorkspaceGestures'
+import { PressInside, SideScroll } from './WorkspaceGestures'
 
 const mono = Platform.OS === 'ios' ? 'Menlo' : 'monospace'
 const border = '#e1e3e8', paper = '#f6f7f9'
@@ -36,7 +36,7 @@ function CodePanel({ node, style }: { node: SourceNode; style?: StyleProp<ViewSt
   return <View style={[styles.panel, style]}>
     <View style={styles.toolbar}><Text style={styles.caption}>{node.sourceInfo?.trim().split(/\s/)[0] || t('代码')}</Text><CopyButton raw={node.sourceMeta?.markdownSource ?? node.content} kind="code" /></View>
     <SideScroll nestedScrollEnabled directionalLockEnabled showsHorizontalScrollIndicator accessibilityLabel={t('代码，可左右滚动')} contentContainerStyle={styles.codeContent}>
-      <Text selectable style={styles.code}>{node.content.replace(/\n$/, '')}</Text>
+      <PressInside><Text selectable style={styles.code}>{node.content.replace(/\n$/, '')}</Text></PressInside>
     </SideScroll>
   </View>
 }
@@ -78,7 +78,7 @@ export const MarkdownText = memo(function MarkdownText({ text, mentions }: { tex
     table: (node: SourceNode, children) => <View key={node.key} style={[styles.panel, { backgroundColor: '#ffffff80' }]}>
       <View style={styles.toolbar}><Text style={styles.caption}>{t('表格')}</Text><CopyButton raw={node.sourceMeta?.markdownSource || ''} kind="table" /></View>
       <SideScroll nestedScrollEnabled directionalLockEnabled showsHorizontalScrollIndicator accessibilityLabel={t('表格，可左右滚动')}>
-        <View style={{ width: columnWidths(node).reduce((a, b) => a + b, 0) }}>{children}</View>
+        <PressInside><View style={{ width: columnWidths(node).reduce((a, b) => a + b, 0) }}>{children}</View></PressInside>
       </SideScroll>
     </View>,
     th: (node, children, parents) => {

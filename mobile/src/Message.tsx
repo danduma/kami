@@ -13,6 +13,7 @@ import { KamiReaction, LinkRoom, MessageLink, Quote, Reaction, UpdatedLink, type
 import { useRequestPlace } from './cards/requests'
 import { Replies } from './Replies'
 import { SwipeToReply } from './SwipeToReply'
+import { LongPressContext } from './WorkspaceGestures'
 import { useLanding } from '../../frontend/src/chat/reaction'
 import { splitReplies } from '../../frontend/src/chat/replies'
 import { ChatVideo } from './ChatVideo'
@@ -64,7 +65,7 @@ export const MessageView = memo(function MessageView({ tasks, highlighted, place
   const emoji = user ? undefined : mark?.user
   const open = place ? () => act(message, place) : undefined
   // Not one element for a screen reader, which would hide the links and buttons inside.
-  const body = <SwipeToReply onLayout={placed} reply={place ? () => reply(message, place) : undefined}><Pressable ref={!user && place ? view => frame(place, view) : undefined} accessible={false} onLongPress={open}>
+  const body = <LongPressContext value={open}><SwipeToReply onLayout={placed} reply={place ? () => reply(message, place) : undefined}><Pressable ref={!user && place ? view => frame(place, view) : undefined} accessible={false} onLongPress={open}>
     <Nudge on={!!highlighted} side={user ? 'right' : 'left'}>    <MessageLayout user={user} wide={user && message.blocks.some(block => block.type === 'text' && hasPanel(block.text))}>
       <MessageContent {...props} folds={mark?.user ? undefined : props.folds} topic={mark?.link && { link: mark.link, open: openLink }}
         below={offer && <Replies offer={offer} disabled={busy} choose={text => choose(text, performance.now(), offer.apart && place ? quoteOf(message, place) : undefined)} />} />
@@ -74,7 +75,7 @@ export const MessageView = memo(function MessageView({ tasks, highlighted, place
       {!!emoji && <Reaction emoji={emoji} remove={!user && place ? () => react(place, emoji) : undefined} />}
       {screenReader && open && <Pressable accessibilityRole="button" accessibilityLabel={t('Message actions')} onPress={open} style={styles.more}><Ellipsis size={18} color={muted} /></Pressable>}
     </View></Grow>}
-  </Pressable></SwipeToReply>
+  </Pressable></SwipeToReply></LongPressContext>
   // What Kami says rolls in, and makes its own room.
   return user ? <Grow side="right" after={chatGap} place={place} inner={tasks}>{body}</Grow> : <>{body}<Grow><View style={{ height: chatGap }} /></Grow></>
 })
