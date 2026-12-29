@@ -93,7 +93,7 @@ export function ToolProviders({ userId, page }: { userId: string; page: Provider
 
   return <div className="provider-settings">
     <div className="provider-settings-intro">
-      <h2 className="settings-section-title">{title}</h2>
+      <h2 className="sr-only">{title}</h2>
       <p className="model-muted">{isImage
         ? t('Choose the service your agent uses to generate images.')
         : t('Choose the service your agent uses to search the web.')}</p>

@@ -5,7 +5,7 @@ const path = require('node:path')
 const { chromium } = require('playwright')
 const { launch } = require('./electron.cjs')
 const { startNavigationFixture } = require('./navigation-fixture.cjs')
-const { signIn, openSettings } = require('./sign-in.cjs')
+const { choose, signIn, openSettings } = require('./sign-in.cjs')
 async function run() {
   const root = path.resolve(__dirname, '../..'), out = path.join(root, 'test-results/navigation-redesign')
   await fs.mkdir(out, { recursive: true })
@@ -71,7 +71,7 @@ async function run() {
     checks.push('App actions remain functional in the compact overflow menu')
     const speak = async id => {
       await openSettings(page, 'sliders-horizontal')
-      await page.locator('.language-settings select').selectOption(id); await page.waitForFunction(id => document.documentElement.lang === id, id)
+      await choose(page.locator('.language-settings .select-trigger'), id); await page.waitForFunction(id => document.documentElement.lang === id, id)
     }
     await speak('zh-CN'); await page.locator('.settings-back').click()
     await page.locator('.app-toolbar-title strong').waitFor(); await page.getByRole('button', { name: '返回', exact: true }).waitFor()

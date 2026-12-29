@@ -6,7 +6,7 @@ const http = require('node:http')
 const { chromium } = require('playwright')
 const { launch } = require('./electron.cjs')
 const { startModelOAuthFixture } = require('./model-oauth-fixture.cjs')
-const { signIn, openSettings } = require('./sign-in.cjs')
+const { choose, signIn, openSettings } = require('./sign-in.cjs')
 async function send(origin, route, options) { const r = await fetch(origin + route, options); assert.ok(r.ok, route + ': ' + r.status); return r.json() }
 async function pending(origin) {
  const entries = await send(origin, '/v1/settings/models/authorization'), entry = entries.find(e => e.inFlight)
@@ -23,7 +23,7 @@ async function prepare(page, origin) {
  const before = new Set(Object.keys((await send(origin, "/v1/settings/models")).endpoints))
  page.setDefaultTimeout(15000)
  await page.locator('input[autocomplete=username]').waitFor()
- await page.locator('.language-picker select').selectOption('en')
+ await choose(page.locator('.language-picker .select-trigger'), 'en')
  await signIn(page, 'model-oauth-qa')
  await openSettings(page, 'cpu', 'Models')
  await page.getByRole('heading', { name: 'Models', exact: true }).waitFor()
@@ -65,7 +65,7 @@ async function run() {
   page = await app.firstWindow(); const desktopID = await prepare(page, fixture.origin)
   await app.evaluate(({ shell }) => { global.modelOAuthOpened = []; shell.openExternal = async url => { global.modelOAuthOpened.push(url) } })
   await desktopSignIn(page, fixture.origin)
-  await chatGPTCard(page).getByRole('combobox', { name: 'Choose a ChatGPT model', exact: true }).selectOption('qa-balanced')
+  await choose(chatGPTCard(page).getByRole('combobox', { name: 'Model', exact: true }), 'qa-balanced')
   await page.getByRole('button', { name: 'Got it', exact: true }).last().click()
   await page.locator('.model-card').last().getByRole('button', { name: 'Got it', exact: true }).waitFor({ state: 'hidden' })
   await page.screenshot({ path: path.join(output, 'desktop-connected.png') })
@@ -77,7 +77,7 @@ async function run() {
   assert.equal(await page.getByRole('button', { name: 'Refresh models', exact: true }).count(), 0)
   assert.equal(await page.getByRole('button', { name: 'Set as default', exact: true }).count(), 0)
   assert.equal((await send(fixture.origin, '/v1/settings/models')).defaultEndpointId, desktopID)
-  await chatGPTCard(page).getByRole('combobox', { name: 'Choose a ChatGPT model', exact: true }).selectOption('qa-fast')
+  await choose(chatGPTCard(page).getByRole('combobox', { name: 'Model', exact: true }), 'qa-fast')
   await waitForModel(fixture.origin, desktopID, 'qa-fast')
   await page.getByRole('button', { name: 'More options', exact: true }).last().click()
   await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
@@ -103,7 +103,7 @@ async function run() {
   page = await browser.newPage({ viewport: { width: 390, height: 844 } }); await page.goto(fixture.origin); const webID = await prepare(page, fixture.origin)
   let failCatalog = true
   await page.route('**/available-models', route => {
-   if (failCatalog) { failCatalog = false; return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"qa_models_unavailable"}' }) }
+   if (failCatalog) { failCatalog = false; return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"qa_models_unavailable"}' }) }
    return route.continue()
   })
   await page.getByRole('dialog').getByRole('textbox').waitFor()
@@ -114,7 +114,7 @@ async function run() {
   await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByRole('button', { name: 'Retry', exact: true }).waitFor()
   await page.getByRole('button', { name: 'Retry', exact: true }).click()
-  await chatGPTCard(page).getByRole('combobox', { name: 'Choose a ChatGPT model', exact: true }).selectOption('qa-fast')
+  await choose(chatGPTCard(page).getByRole('combobox', { name: 'Model', exact: true }), 'qa-fast')
   await waitForModel(fixture.origin, webID, 'qa-fast')
   await page.screenshot({ path: path.join(output, 'web-390-connected.png'), fullPage: true })
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'mobile viewport overflow')
@@ -122,7 +122,7 @@ async function run() {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), '320px viewport overflow')
   await chatGPTCard(page).getByRole('button', { name: 'More options', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Remove', exact: true }).waitFor()
-  await page.getByRole('heading', { name: 'Models', exact: true }).click()
+  await page.getByRole('heading', { name: 'Settings', exact: true }).click()
   assert.equal(await page.getByRole('menu').count(), 0)
   console.log('Real Go Host OAuth + Desktop loopback + Web callback + compact menus + model replacement + default selection + catalog retry + renewal + expired authorization + 390/320px layouts passed.')
  } catch (error) { if (page) { await page.screenshot({ path: path.join(output, 'error.png'), fullPage: true }); console.error((await page.locator('body').innerText()).slice(-1800)) }; throw error }

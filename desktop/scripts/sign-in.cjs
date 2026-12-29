@@ -18,4 +18,9 @@ async function openChats(page) {
   if (await page.locator('#chat-sidebar').evaluate(item => item.inert)) await toggleSidebar(page)
   await page.locator('#chat-sidebar .main-chat-avatar').click()
 }
-module.exports = { signIn, openSettings, toggleSidebar, openChats }
+/** Chooses in a Select of the app, given its button. */
+async function choose(field, value) {
+  await field.click()
+  await field.page().locator('.select-options [data-value="' + value + '"]').click()
+}
+module.exports = { choose, signIn, openSettings, toggleSidebar, openChats }

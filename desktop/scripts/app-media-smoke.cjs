@@ -5,7 +5,7 @@ const os = require('node:os')
 const { chromium } = require('playwright')
 const { launch } = require('./electron.cjs')
 const { startFixture } = require('./controller-fixture.cjs')
-const { signIn, openChats } = require('./sign-in.cjs')
+const { choose, signIn, openChats } = require('./sign-in.cjs')
 async function run() {
  const root = path.resolve(__dirname, '../..'), native = process.env.APPS_NATIVE_DESKTOP === '1'
  const out = path.join(root, 'test-results/app-media', native ? 'desktop' : 'web')
@@ -26,7 +26,7 @@ async function run() {
   }
   page.on('console',message=>{if(message.type()==='error')console.error('BROWSER',message.text())});
   page.setDefaultTimeout(20000); page.on('pageerror', e => errors.push(e.message))
-  await page.locator('.language-picker select').selectOption('en')
+  await choose(page.locator('.language-picker .select-trigger'), 'en')
   await signIn(page)
   const card = page.locator('.chat-app-card').first()
   await card.waitFor()

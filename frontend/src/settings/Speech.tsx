@@ -2,6 +2,7 @@ import { useState } from 'react'
 import './speech.css'
 import { request } from '../api/controller'
 import { useLocale } from '../locale'
+import { Select } from '../layout/Select'
 import { speechDestinations, speechProblem, speechSources, type SpeechSource } from '../chat/voiceStream'
 import { megabytes, useSpeech } from './useSpeech'
 
@@ -9,11 +10,9 @@ export function Speech({ userId, onSignIn }: { userId: string; onSignIn: () => v
   const { t } = useLocale()
   const { value, message, busy, model, ready, needsChatGPT, setValue, save, download, remove } = useSpeech((path, options) => request(path, options, userId))
   const [key, setKey] = useState('')
-  return <section className="speech-settings"><h2 className="settings-section-title">{t('Speech')}</h2>
+  return <section className="speech-settings"><h2 className="sr-only">{t('Speech')}</h2>
     {value && <form onSubmit={event => { event.preventDefault(); void save(key).then(() => setKey('')) }}>
-      <label htmlFor="speech-service">{t('Speech service')}</label><select id="speech-service" aria-label={t('Speech service')} disabled={busy} value={value.source} onChange={event => setValue({ ...value, source: event.target.value as SpeechSource })}>
-        {Object.entries(speechSources).map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}
-      </select>
+      <Select label={t('Speech service')} disabled={busy} value={value.source} options={Object.entries(speechSources).map(([id, label]) => ({ value: id, label: t(label) }))} onChange={source => setValue({ ...value, source: source as SpeechSource })} />
       <p className="model-muted">{t(speechDestinations[value.source])}</p>
       {needsChatGPT && <><p>{t('You are not signed in to ChatGPT.')}</p><button type="button" onClick={onSignIn}>{t('Sign in to ChatGPT')}</button></>}
       {model && (model.downloaded !== undefined ? <>

@@ -8,6 +8,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { chromium } = require('../../desktop/node_modules/playwright')
+const { choose } = require('../../desktop/scripts/sign-in.cjs')
 const root = path.resolve(__dirname, '../..'), backend = process.env.APPS_BACKEND, shots = process.env.APP_PLACES_SHOTS
 const [main, travel, inTravel, plain, work_, development] = [1, 2, 3, 4, 5, 6].map(n => `${n}1111111-1111-4111-8111-111111111111`)
 const text = (id, value) => ({ id, type: 'text', text: value })
@@ -27,6 +28,7 @@ async function main_() {
     if (at.endsWith('/messages')) { sent.push({ chat: at.split('/').at(-2), text: body.content }); return { messageId: url.searchParams.get('id') } }
     if (at.endsWith('/permissions')) return { mode: 'read-only', approval: 'ask' }
     if (at === '/v1/settings/models') return { endpoints: {}, defaultEndpointId: '' }
+    if (at === '/v1/agents/routes') return { default: { engine: 'native' }, automatic: false, fixed: false, alternatives: [], preferences: {}, options: [] }
     if (at === '/v1/waiting') return { approvals: [] }
     if (at === '/v1/board/settings') return { name: 'Bit', introduced: true }
     return {}
@@ -138,7 +140,7 @@ async function main_() {
     await button(topics, 'All').click()
     await page.locator('.app-entry-row', { hasText: 'Notes' }).hover()
     await button(page, 'App actions: Notes').click()
-    await page.getByLabel('Topic', { exact: true }).selectOption('work')
+    await choose(page.getByLabel('Topic', { exact: true }), 'work')
     await button(topics, 'Work').click()
     await page.waitForFunction(() => [...document.querySelectorAll('.app-entry-label')].map(node => node.textContent).join() === 'Notes')
     assert.ok(changes.includes('PATCH  {"topic":"work"}'), changes.join('\n'))

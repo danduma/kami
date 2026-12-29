@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { accountGrant, channelsAPI, connectionsAPI, memoryGrant, pairing, replyLabels, ruleText, type Channel, type ChannelConnection, type ChannelMessage, type ChannelRule, type Channels as Data, type ChannelService, type Connection } from '../api/connections'
 import { useLocale } from '../locale'
+import { Select } from '../layout/Select'
 import { RemoveButton, Row, useChange, usePolled } from './Connections'
 import { SetupGuide, Steps } from '../connections/PluginFacts'
 
@@ -16,7 +17,7 @@ export function Channels({ userId }: { userId: string }) {
   const toggle = (id: string) => setOpen(open === id ? undefined : id)
   return <div className="provider-settings">
     <div className="provider-settings-intro">
-      <h2 className="settings-section-title">{t('Channels')}</h2>
+      <h2 className="sr-only">{t('Channels')}</h2>
       <p className="model-muted">{t('Let Kami take part in group chats on your behalf. When someone adds it to a group, it asks you privately what you want it to do there. Until you answer, it stays out of the conversation.')}</p>
     </div>
     {failed && <p className="account-error" role="alert">{t('Could not load channels.')}</p>}
@@ -126,8 +127,7 @@ function Chat({ user, channel, business, accounts, expanded, onToggle, reload }:
         <label>{t('What should Kami do here?')}<textarea rows={4} maxLength={8000} value={instructions} placeholder={t('For example: answer questions about the launch, and tell me when someone needs a decision from me.')} onChange={event => { setTouched(true); setInstructions(event.target.value) }} /></label>
         {(touched || channel.status === 'pending') && <div className="model-settings-actions"><button type="submit" className="account-submit" disabled={!instructions.trim()}>{t('Save instructions')}</button></div>}
       </form>
-      <label>{t('Whom it answers')}<select value={channel.reply} onChange={event => { void update({ reply: event.target.value as Channel['reply'] }) }}>
-        {(Object.keys(replyLabels) as Channel['reply'][]).map(reply => <option key={reply} value={reply}>{t(replyLabels[reply])}</option>)}</select></label>
+      <Select label={t('Whom it answers')} value={channel.reply} options={(Object.keys(replyLabels) as Channel['reply'][]).map(reply => ({ value: reply, label: t(replyLabels[reply]) }))} onChange={reply => { void update({ reply: reply as Channel['reply'] }) }} />
       <div className="connection-checks" role="group" aria-label={t('What it may use here')}><strong>{t('What it may use here')}</strong>
         <p className="model-muted">{t('Everyone in this chat can get Kami to use and repeat what you turn on.')}</p>
         <label><input type="checkbox" checked={channel.grants.memory} onChange={() => { void update({ grants: { ...channel.grants, memory: !channel.grants.memory } }) }} /><span>{t(notes.label)}<small>{t(notes.help)}</small></span></label>

@@ -5,6 +5,7 @@ import { Check, ChevronDown, ExternalLink, KeyRound, LoaderCircle, Upload, X } f
 import { authorizationAPI, mcpAuthorizationAPI, type AuthorizationEntry, type AuthorizationPrompt, type MCPServer } from '../api/extensions'
 import type { TranscriptCache } from '../chat/transcriptCache'
 import { useLocale } from '../locale'
+import { Select } from '../layout/Select'
 import { authorizationLabel, authorizationURL, useAuthorization } from './useAuthorization'
 import { useReturnFocus } from './shared'
 import { JSONFile } from './JSONFile'
@@ -37,7 +38,7 @@ function AuthorizationRow({ entry, busy, onStart, onCancel, onView, onDisconnect
   const { t } = useLocale(), [method, setMethod] = useState(entry.methods[0]?.id ?? '')
   const labels = authorizationEntryLabels(entry)
   return <div className="extension-account-row"><KeyRound size={18} strokeWidth={1.6} /><div className="extension-identity"><strong>{entry.label}</strong><small>{t(labels.status)}{entry.accountLabel && <> · {entry.accountLabel}</>}</small></div>
-    {entry.methods.length > 1 && <select className="extension-auth-method" aria-label={t('Authorization method') + ': ' + entry.label} value={method} disabled={busy || entry.inFlight} onChange={event => setMethod(event.target.value)}>{entry.methods.map(method => <option key={method.id} value={method.id}>{t(method.label)}</option>)}</select>}
+    {entry.methods.length > 1 && <div className="extension-auth-method"><Select name={t('Authorization method') + ': ' + entry.label} value={method} disabled={busy || entry.inFlight} options={entry.methods.map(method => ({ value: method.id, label: t(method.label) }))} onChange={setMethod} /></div>}
     <button className="model-secondary" type="button" disabled={busy} onClick={() => onStart(method)}>{t(labels.start)}</button>
     {entry.configured && entry.canDisconnect && !entry.inFlight && <button type="button" className="extension-text" disabled={busy} onClick={onDisconnect}>{t(labels.disconnect)}</button>}
     {entry.inFlight && <button className="extension-text" type="button" disabled={busy} onClick={onCancel}>{t('Cancel authorization')}</button>}

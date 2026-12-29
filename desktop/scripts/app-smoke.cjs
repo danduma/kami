@@ -5,7 +5,7 @@ const os = require('node:os')
 const {chromium} = require('playwright')
 const { launch } = require('./electron.cjs')
 const {startFixture} = require('./controller-fixture.cjs')
-const { signIn } = require('./sign-in.cjs')
+const { choose, signIn } = require('./sign-in.cjs')
 async function run(){
  const root=path.resolve(__dirname,'../..'),native=process.env.APPS_NATIVE_DESKTOP==='1'
  const csp=(await fs.readFile(path.join(root,'internal/controller/web.go'),'utf8')).match(/Set\("Content-Security-Policy", "([^"]+)"\)/)[1]
@@ -17,7 +17,7 @@ async function run(){
   if(native){app=await launch({ args:[path.join(root,'desktop')],env:{...process.env,KAMI_DESKTOP_USER_DATA:profile,KAMI_DESKTOP_CONTROLLER:fixture.origin}});page=await app.firstWindow()}
   else{browser=await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }), args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'] });page=await browser.newPage({viewport:{width:390,height:844}});await page.goto(fixture.origin)}
   page.setDefaultTimeout(20000);page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.error('browser:',m.text())})
-  await page.locator('.language-picker select').selectOption('en');await signIn(page)
+  await choose(page.locator('.language-picker .select-trigger'), 'en');await signIn(page)
   const card=page.locator('.chat-app-card').first();await card.waitFor();await card.click()
   const frame=page.frameLocator('.app-content > .app-view iframe')
   await frame.getByRole('status').filter({hasText:'Three r187 · Dynamic module loaded · model ready'}).waitFor()

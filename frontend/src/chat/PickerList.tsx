@@ -1,48 +1,20 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { find, type Findable } from '../layout/find'
+import { OptionRows } from '../layout/Select'
+import { useListbox, type ListOption } from '../layout/useListbox'
 import { useLocale } from '../locale'
 import './picker.css'
 
-export type PickerOption = { value: string; label: string; icon?: ReactNode; note?: string; disabled?: boolean }
-
 /** A choice that unfolds inside the menu it stands in, so that the menu never cuts it off. */
-export function PickerSelect({ label, value, options, disabled, onChange }: { label: string; value: string; options: PickerOption[]; disabled?: boolean; onChange: (value: string) => void }) {
-  const field = useId(), [open, setOpen] = useState(false), [active, setActive] = useState(0)
-  const chosen = options.find(option => option.value === value)
-  function show() { setActive(Math.max(0, options.findIndex(option => option.value === value))); setOpen(true) }
-  function choose(option?: PickerOption) {
-    if (!option || option.disabled || disabled) return
-    setOpen(false)
-    if (option.value !== value) onChange(option.value)
-  }
-  function move(by: 1 | -1) {
-    for (let step = 1; step <= options.length; step++) {
-      const next = (active + by * step + options.length * step) % options.length
-      if (!options[next].disabled) return setActive(next)
-    }
-  }
-  function key(event: KeyboardEvent) {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); if (open) move(event.key === 'ArrowDown' ? 1 : -1); else if (!disabled) show() }
-    else if (open && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); choose(options[active]) }
-    // Only this list closes, not the menu around it.
-    else if (open && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setOpen(false) }
-  }
-  return <div className="picker-select" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}>
-    <span id={field + 'label'} className="picker-caption">{label}</span>
-    {/* It is not `disabled` while saving, which would take the focus away. */}
-    <button type="button" className="picker-select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? field : undefined} aria-disabled={disabled}
-      aria-activedescendant={open ? field + active : undefined} aria-labelledby={field + 'label ' + field + 'value'}
-      onKeyDown={key} onClick={() => { if (open) setOpen(false); else if (!disabled) show() }}>
-      {chosen?.icon}<span id={field + 'value'}>{chosen?.label ?? value}</span><ChevronDown size={15} aria-hidden="true" />
+export function PickerSelect({ label, value, options, disabled, onChange }: { label: string; value: string; options: ListOption[]; disabled?: boolean; onChange: (value: string) => void }) {
+  const list = useListbox({ value, options, disabled, onChange }), { id, open, chosen } = list
+  return <div className="picker-select" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) list.hide() }}>
+    <span id={id + 'label'} className="picker-caption">{label}</span>
+    <button {...list.trigger} className="picker-select-trigger" aria-labelledby={id + 'label ' + id + 'value'}>
+      {chosen?.icon}<span id={id + 'value'}>{chosen?.label ?? value}</span><ChevronDown size={15} aria-hidden="true" />
     </button>
-    {open && <div id={field} className="picker-rows" role="listbox" aria-labelledby={field + 'label'}>
-      {options.map((option, index) => <div key={option.value} id={field + index} role="option" className="picker-row" aria-selected={option.value === value} aria-disabled={option.disabled}
-        data-active={index === active || undefined} onPointerMove={() => { if (!option.disabled) setActive(index) }}
-        onMouseDown={event => event.preventDefault()} onClick={() => choose(option)}>
-        {option.icon}<span>{option.label}{option.note && <small>{option.note}</small>}</span>{option.value === value && <Check size={15} aria-hidden="true" />}
-      </div>)}
-    </div>}
+    {open && <div id={id} className="picker-rows" role="listbox" aria-labelledby={id + 'label'}><OptionRows list={list} value={value} options={options} /></div>}
   </div>
 }
 

@@ -22,14 +22,14 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
 body { min-width: 320px; font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
-button, input, textarea, select { font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; background: transparent; border: 0; }
-button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button, a, input, textarea { -webkit-tap-highlight-color: transparent; }
 button { transition: background 150ms, color 150ms, border-color 150ms, box-shadow 150ms, transform 120ms; }
 button:active:not(:disabled) { transform: translateY(1px); }
 button:disabled { cursor: default; opacity: .45; }
-button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
-input, textarea, select { min-width: 0; }
+button:focus-visible, textarea:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+input, textarea { min-width: 0; }
 a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 svg { flex: none; }
 .lucide { stroke-width: 1.65; }
@@ -107,8 +107,9 @@ button.rail-brand:hover:not(:disabled) { background: var(--surface-2); }
 .text-button:hover { color: var(--accent); }
 .language-picker { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; }
 .language-picker > svg { display: none; }
-.language-picker select { border: 0; padding: 7px 3px; background: transparent; border-radius: 6px; font-size: inherit; max-width: 160px; cursor: pointer; }
-.language-picker select:hover { background: var(--surface-2); }
+/* On the sign-in screen the language is one quiet word. */
+.language-picker:not(.language-settings *) .select-trigger { min-height: 32px; padding: 6px 8px; gap: 4px; border-color: transparent; background: transparent; color: var(--muted); font-size: 12px; }
+.language-picker:not(.language-settings *) .select-trigger:is(:hover, [aria-expanded=true]) { background: var(--surface-2); color: var(--ink); }
 .feedback, .account-error { color: var(--danger); font-size: 12px; line-height: 1.6; }
 .preparation-banner { position: fixed; z-index: 5; top: 77px; right: 20px; max-width: min(420px,calc(100vw - 90px)); padding: 9px 13px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 9px; background: var(--canvas); box-shadow: var(--shadow); font-size: 11px; color: var(--muted); }
 .primary-button, .account-submit { background: var(--button-ink); color: var(--button-text); border: 1px solid transparent; border-radius: 8px; padding: 10px 16px; display: inline-flex; justify-content: center; align-items: center; gap: 8px; font-weight: 500; font-size: 13px; min-height: 38px; }

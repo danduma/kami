@@ -1,0 +1,24 @@
+/* A choice in a form, as wide as a choice needs and not as the form. */
+.select { display: grid; gap: 8px; width: 100%; max-width: 320px; min-width: 0; }
+.select .select-trigger { display: flex; align-items: center; justify-self: stretch; gap: 8px; width: 100%; min-width: 0; min-height: 40px; padding: 8px 11px 8px 12px; border: 1px solid var(--field-line); border-radius: 7px; background: var(--field); color: var(--ink); font-size: 13px; font-weight: 400; line-height: 1.5; text-align: left; }
+.select .select-trigger:hover { border-color: var(--muted); }
+.select .select-trigger[aria-expanded=true] { border-color: var(--accent); }
+.select .select-trigger:active { transform: none; }
+.select-trigger > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.select-trigger > svg:last-child { color: var(--muted); transition: transform 160ms var(--ease); }
+.select-trigger[aria-expanded=true] > svg:last-child { transform: rotate(180deg); }
+.select-trigger[aria-disabled=true] { cursor: default; opacity: .6; }
+.select-options { position: fixed; inset: auto; z-index: 90; width: max-content; max-width: min(400px, calc(100vw - 16px)); margin: 0; padding: 4px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--floating); color: var(--ink); box-shadow: var(--popover-shadow); font-weight: 400; text-align: left; }
+.picker-row { display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 4px 9px; border-radius: 7px; color: var(--ink); font-size: 13px; cursor: pointer; }
+.picker-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.picker-row small { display: block; color: var(--muted); font-size: 11px; }
+.picker-row > svg { flex: none; }
+.picker-row[data-active] { background: var(--surface-2); }
+.picker-row[aria-selected=true] { background: var(--accent-soft); color: var(--accent); }
+.picker-row[aria-disabled=true] { opacity: .5; cursor: default; }
+@media (max-width: 760px) {
+  .select { max-width: none; }
+  .select .select-trigger { min-height: 44px; font-size: 14px; }
+  .picker-row { min-height: 44px; font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .select-trigger > svg:last-child { transition: none; } }

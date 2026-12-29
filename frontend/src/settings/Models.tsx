@@ -3,6 +3,7 @@ import { saveChatGPT } from './modelOAuth'
 import { request } from '../api/controller'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLocale } from '../locale'
+import { Select } from '../layout/Select'
 import { changeProtocolURL, modelProtocol, modelRequestURL, protocolNames, protocolURLs, type ModelProtocol } from './modelProtocol'
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
 import { APIError, deleteEndpoint, getModelSettings, saveDefaultEndpoint, saveEndpoint, settingsApplyFailed, type ModelEndpoint, type ModelSettings } from '../api/controller'
@@ -55,7 +56,7 @@ export function Models({ userId }: { userId: string }) {
 
   return (
     <>
-      <h2 className="settings-section-title">{t('Models')}</h2>
+      <h2 className="sr-only">{t('Models')}</h2>
       <p className="model-muted">{t('Supports OpenAI Responses and Anthropic Messages compatible endpoints.')}</p>
       {error && <p role="alert" className="account-error">{t(error)}</p>}
       {notice && <p role="status">{t(notice)}</p>}
@@ -128,10 +129,10 @@ function EndpointForm({ endpoint, busy, onSave, onCancel }: {
     <h2>{endpoint ? t('Edit endpoint') : t('Add endpoint')}</h2>
     <fieldset disabled={busy}>
       <label>{t('Name')}<input value={name} required maxLength={128} onChange={event => setName(event.target.value)} /></label>
-      <label>{t('API protocol')}<select value={protocol} onChange={event => {
-        const next = event.target.value as ModelProtocol
+      <Select label={t('API protocol')} value={protocol} options={(Object.keys(protocolNames) as ModelProtocol[]).map(id => ({ value: id, label: protocolNames[id] }))} onChange={value => {
+        const next = value as ModelProtocol
         setBaseURL(changeProtocolURL(baseUrl, protocol, next)); setProtocol(next)
-      }}><option value="responses">OpenAI Responses</option><option value="anthropic_messages">Anthropic Messages</option></select></label>
+      }} />
       <small>{t('Choose the API format provided by your service, regardless of the model name.')}</small>
       <label>{t('Base URL')}<input type="url" value={baseUrl} required placeholder={protocolURLs[protocol]} onChange={event => setBaseURL(event.target.value)} /></label>
       <small className="model-request-url">{t('Request URL')}: {modelRequestURL(baseUrl, protocol)}</small>

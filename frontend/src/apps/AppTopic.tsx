@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Hash } from 'lucide-react'
+import { Select } from '../layout/Select'
 import { appPath, type AppRequest, type AppRow } from './bridge'
 import { usePlaces } from './placesContext'
 import { placeText } from './placeText'
@@ -17,12 +18,8 @@ export function AppTopic({ app, language, request, t }: { app: AppRow; language:
     finally { setBusy(false) }
   }
   return <div className="app-topic">
-    <label><Hash size={16} aria-hidden="true" /><span aria-hidden="true">{placeText(language, 'topic')}</span>
-      <select aria-label={placeText(language, 'topic')} value={current} disabled={busy} onChange={event => void choose(event.target.value)}>
-        <option value="">{placeText(language, 'noTopic')}</option>
-        {current && !topics.some(topic => topic.slug === current) && <option value={current} disabled>{places.title(current)}</option>}
-        {topics.map(topic => <option key={topic.slug} value={topic.slug}>{topic.title}</option>)}
-      </select></label>
+    <Hash size={16} aria-hidden="true" /><Select label={placeText(language, 'topic')} value={current} placeholder={places.title(current)} disabled={busy}
+      options={[{ value: '', label: placeText(language, 'noTopic') }, ...topics.map(topic => ({ value: topic.slug, label: topic.title }))]} onChange={topic => void choose(topic)} />
     {error && <p role="alert">{error}</p>}
   </div>
 }

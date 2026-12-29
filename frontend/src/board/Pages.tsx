@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CalendarDays, EllipsisVertical, Hash, LoaderCircle, MessageCircle, Plus, RefreshCw, Sparkles, ThumbsDown, ThumbsUp, X } from 'lucide-react'
 import { MarkdownText } from '../chat/MarkdownText'
 import { useLocale } from '../locale'
+import { Select } from '../layout/Select'
 import { boardTitles, goalMessage, postMessage, validDue, type Board, type BoardPage, type Goal, type GoalInput, type Media, type Post } from './board'
 import type { BoardCalls, ProactiveSwitch } from './boardState'
 import { useBoardState, type BoardPageState } from './useBoardState'
@@ -137,11 +138,7 @@ function GoalDialog({ goal, close, save }: { goal: Goal | { topic?: string }; cl
     <label>{t('What do you want to achieve?')}<input value={title} maxLength={120} required autoFocus onChange={event => setTitle(event.target.value)} /></label>
     <label>{t('Details')}<textarea rows={3} value={detail} maxLength={2000} onChange={event => setDetail(event.target.value)} /></label>
     <label>{t('Due {date}', { date: '' }).trim()}<input type="date" value={due} onChange={event => setDue(event.target.value)} /></label>
-    {(topics.active().length > 0 || topic) && <label>{t('Topic')}<select value={topic} onChange={event => setTopic(event.target.value)}>
-      <option value="">{t('No topic')}</option>
-      {topic && !topics.active().some(item => item.slug === topic) && <option value={topic}>{topics.title(topic)}</option>}
-      {topics.active().map(item => <option key={item.slug} value={item.slug}>{item.title}</option>)}
-    </select></label>}
+    {(topics.active().length > 0 || topic) && <Select label={t('Topic')} value={topic} placeholder={topics.title(topic)} options={[{ value: '', label: t('No topic') }, ...topics.active().map(item => ({ value: item.slug, label: item.title }))]} onChange={setTopic} />}
     {error && <p className="feedback" role="alert">{t(error)}</p>}
     <button type="submit" className="primary-button" disabled={busy || !title.trim() || !validDue(due)}>{t('Save')}</button>
   </form></Dialog>

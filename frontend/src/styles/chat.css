@@ -77,7 +77,6 @@
 .model-picker-trigger > svg:last-child { width: 12px; }
 .model-picker-menu { position: absolute; z-index: 60; top: calc(100% + 10px); left: 0; width: min(310px,calc(100vw - 90px)); border: 1px solid var(--line); background: var(--canvas); border-radius: 11px; padding: 10px; box-shadow: var(--popover-shadow); animation: popover-enter 180ms var(--ease); font-size: 12px; }
 .model-picker-menu label { display: grid; gap: 7px; color: var(--muted); }
-.model-picker-menu select { width: 100%; background: var(--field); border: 1px solid var(--field-line); border-radius: 7px; padding: 8px; color: var(--ink); }
 .model-picker-options { max-height: 260px; overflow: auto; display: grid; gap: 3px; margin-top: 8px; }
 .model-picker-options > button { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 10px 9px; border-radius: 7px; text-align: left; }
 .model-picker-options > button:hover, .model-picker-options > button[aria-checked='true'], .model-picker-options > button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); }
@@ -195,7 +194,7 @@
   .model-picker-label { max-width: min(210px,46vw); }.model-picker-trigger { min-height: 44px; padding: 5px 10px; }
   .model-picker-label, .model-picker-label strong { font-size: 13px; }.model-picker-trigger > svg:first-child { display: none; }
   .model-picker-menu { position: fixed; top: 62px; left: 12px; right: 12px; width: auto; max-height: calc(100dvh - 140px); overflow: auto; font-size: 13px; }
-  .model-picker-options > button, .model-picker-effort button, .model-picker-menu select { min-height: 44px; font-size: 13px; }
+  .model-picker-options > button, .model-picker-effort button { min-height: 44px; font-size: 13px; }
   .model-picker-options strong { font-size: 14px; }.model-picker-options small { font-size: 12px; }
   .composer textarea { min-height: 44px; padding: 11px 4px; font-size: 16px; }
   .composer { padding: 3px; border-radius: 26px; }

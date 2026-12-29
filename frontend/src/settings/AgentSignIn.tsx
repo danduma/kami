@@ -9,6 +9,7 @@ import { useAccount, useAgents, useSignIn } from '../agents/useAgents'
 import { useReturnFocus } from '../extensions/shared'
 import { Logo } from '../brands/Logo'
 import { useLocale } from '../locale'
+import { Select } from '../layout/Select'
 import { reason } from './reason'
 
 export function CLIChoices({ busy, onChoose }: { busy: boolean; onChoose: (cli: AgentCLIId) => void }) {
@@ -69,9 +70,7 @@ function ServiceForm({ busy, onSubmit }: { busy: boolean; onSubmit: (login: Agen
   const { t } = useLocale(), [service, setService] = useState('opencode'), [other, setOther] = useState(''), [apiKey, setKey] = useState('')
   const id = service || other.trim()
   return <form className="extension-auth-question model-form" onSubmit={event => { event.preventDefault(); onSubmit({ service: id, ...(apiKey.trim() && { apiKey: apiKey.trim() }) }) }}><fieldset disabled={busy}>
-    <label>{t('Provider')}<select value={service} onChange={event => setService(event.target.value)}>
-      {services.map(([id, name]) => <option key={id} value={id}>{name}</option>)}<option value="">{t('Another provider')}</option>
-    </select></label>
+    <Select label={t('Provider')} value={service} options={[...services.map(([id, name]) => ({ value: id, label: name })), { value: '', label: t('Another provider') }]} onChange={setService} />
     {!service && <label>{t('OpenCode’s name for it')}<input value={other} required spellCheck={false} autoCapitalize="none" maxLength={100} placeholder="mistral" onChange={event => setOther(event.target.value)} /></label>}
     <label>{t('API key')}<input type="password" value={apiKey} autoComplete="off" maxLength={8192} onChange={event => setKey(event.target.value)} /><small>{t('Leave it empty to sign in on the provider’s page.')}</small></label>
     <div className="extension-actions"><button type="submit" className="account-submit" disabled={!id}>{t('Continue')}</button></div>

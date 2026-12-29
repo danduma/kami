@@ -21,17 +21,10 @@
 .picker-search:focus-within { border-color: var(--accent); }
 .picker-search input:focus-visible { outline: none; }
 .picker-search input { flex: 1; min-width: 0; height: 34px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font-size: 13px; }
-.picker-row { display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 4px 9px; border-radius: 7px; color: var(--ink); font-size: 13px; cursor: pointer; }
-.picker-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.picker-row small { display: block; color: var(--muted); font-size: 11px; }
-.picker-row > svg { flex: none; }
-.picker-row[data-active] { background: var(--surface-2); }
-.picker-row[aria-selected=true] { background: var(--accent-soft); color: var(--accent); }
-.picker-row[aria-disabled=true] { opacity: .5; cursor: default; }
 @media (max-width: 760px) {
   .picker-models { --row: 44px; --list: min(calc(var(--rows) * var(--row)), 264px); }
   .picker-models > .picker-rows { max-height: 264px; }
-  .picker-row, .picker-select-trigger, .picker-search { min-height: 44px; font-size: 14px; }
+  .picker-select-trigger, .picker-search { min-height: 44px; font-size: 14px; }
   .picker-search input { height: 42px; font-size: 16px; }
 }
 @media (min-width: 761px) { .composer.has-tools .model-picker-menu.model-menu { max-height: min(500px, 70dvh); } }

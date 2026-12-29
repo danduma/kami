@@ -1,7 +1,7 @@
 .extensions-settings { min-width: 0; }
 .extension-account-row { display: flex; align-items: center; gap: 14px; padding: 18px 0; border-top: 1px solid var(--line); }
 .extension-account-row > svg { color: var(--muted); flex: none; }
-.extension-auth-method { min-width: 0; max-width: 160px; padding: 9px; font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); color: inherit; }
+.extension-auth-method { flex: 0 1 180px; min-width: 0; }
 .extension-auth-dialog { width: min(540px, calc(100vw - 36px)); max-height: calc(100dvh - 64px); margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--sheet); color: var(--ink); box-shadow: 0 20px 90px #00000008; }
 .extension-auth-dialog::backdrop { background: var(--scrim, #17172055); backdrop-filter: blur(7px); }
 .extension-auth-heading { display: flex; align-items: center; gap: 13px; padding: 24px 24px 20px; border-bottom: 1px solid var(--surface-2); }

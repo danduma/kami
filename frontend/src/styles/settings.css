@@ -1,7 +1,7 @@
 .model-form fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 17px; min-width: 0; }
 .model-form label { display: grid; gap: 8px; font-size: 12px; font-weight: 500; }
-.model-form input, .model-form select, .model-form textarea { width: 100%; min-height: 40px; border: 1px solid var(--field-line); border-radius: 7px; background: var(--field); color: var(--ink); padding: 9px 11px; font-size: 13px; }
-.model-form input:focus, .model-form select:focus, .model-form textarea:focus { border-color: var(--accent); }
+.model-form input, .model-form textarea { width: 100%; min-height: 40px; border: 1px solid var(--field-line); border-radius: 7px; background: var(--field); color: var(--ink); padding: 9px 11px; font-size: 13px; }
+.model-form input:focus, .model-form textarea:focus { border-color: var(--accent); }
 .account-submit { margin-top: 5px; }
 .model-settings { overflow: hidden; }
 .model-settings-panel { width: min(100%,1040px); min-height: 0; flex: 1; padding: 30px 40px 50px; margin: 0 auto; overflow: auto; scrollbar-width: thin; }
@@ -23,7 +23,6 @@
 .memory-settings-panel .settings-content { display: flex; flex: 1; min-height: 0; }
 .settings-content { min-width: 0; }
 .language-settings .language-picker { margin-top: 16px; font-size: 14px; }
-.language-settings .language-picker select { width: min(100%,320px); max-width: none; min-height: 44px; padding: 10px 12px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--field); color: var(--ink); }
 .settings-section-title { font-size: 19px; font-weight: 550; letter-spacing: -.025em; margin: 0 0 6px; }
 .model-muted { font-size: 12px; line-height: 1.75; color: var(--muted); }
 .model-settings-toolbar, .provider-settings-intro { margin: 0 0 22px; }
@@ -33,7 +32,7 @@
 .model-list { display: grid; gap: 7px; padding: 0; list-style: none; margin: 18px 0; font-size: 12px; }
 .model-list li { padding: 9px 11px; background: var(--surface-2); border-radius: 6px; }
 .model-list li span { color: var(--muted); font-size: 10px; }
-.model-card + .model-card, .model-card ~ .settings-add { margin-top: 14px; }
+.model-card + .model-card, .model-card ~ .settings-add, .settings-add + .model-card { margin-top: 14px; }
 .settings-add:not(:last-child) { margin-right: 8px; }
 .model-card { padding: 20px; border: 1px solid var(--line); background: var(--card); border-radius: 11px; }
 .model-card header { display: flex; gap: 15px; justify-content: space-between; align-items: flex-start; }
@@ -44,9 +43,12 @@
 .model-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--control-line); border-radius: 7px; background: var(--control); padding: 8px 12px; font-size: 12px; line-height: 1.5; min-height: 34px; }
 .model-secondary:hover { background: var(--control-hover); }
 .model-secondary.danger { color: var(--danger); }
+.model-card h2:has(.model-default) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .model-default, .model-protocol-badge { display: inline-block; vertical-align: middle; color: var(--muted); background: var(--surface-2); padding: 2px 7px; margin: 0 5px 0 0; border-radius: 5px; font-size: 10px; font-weight: 400; }
 .model-default { color: var(--accent); background: var(--accent-soft); }
 .model-form { padding: 23px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; max-width: 700px; }
+/* A card is already the box around its form. */
+.model-card > .model-form { padding: 0; border: 0; border-radius: 0; background: none; }
 .model-form h2 { margin: 0 0 23px; font-size: 19px; font-weight: 550; }
 .model-form small { font-size: 11px; color: var(--muted); line-height: 1.6; }
 .model-request-url { overflow-wrap: anywhere; }
@@ -122,14 +124,17 @@
 }
 
 /* ChatGPT connections keep secondary actions behind one compact menu. */
-.model-more { position: relative; flex: none; }
+.model-more { position: relative; flex: none; margin: -7px -8px 0 0; }
 .model-more-button { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; color: var(--muted); }
 .model-more-button:hover, .model-more-button[aria-expanded='true'] { background: var(--surface); color: var(--ink); }
 .model-action-menu { position: absolute; right: 0; top: calc(100% + 5px); z-index: 5; width: 170px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--canvas); box-shadow: var(--popover-shadow); }
 .model-action-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px; text-align: left; border-radius: 8px; font-size: 13px; }
 .model-action-menu button:hover, .model-action-menu button:focus-visible { background: var(--surface); }
 .model-action-menu .danger { color: var(--danger); }
-.model-connection-form { margin-top: 16px; padding: 0; border: 0; background: transparent; }
+.model-connection-form { max-width: 454px; margin-top: 18px; padding: 0; border: 0; background: transparent; }
+/* The two choices of a connection stand side by side, each as wide as its content needs. */
+.model-connection-choices { display: grid; grid-template-columns: minmax(0,1fr) 170px; gap: 14px; }
+@media (max-width: 760px) { .model-connection-form { max-width: none; } .model-connection-choices { grid-template-columns: minmax(0,1fr); } }
 .model-load-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
 .phone-warning { margin: 14px 0; font-size: 13px; line-height: 1.6; }.phone-warning strong { font-weight: 550; }
 .phone-code { display: grid; justify-items: start; gap: 12px; margin-top: 22px; max-width: 700px; }.phone-code p { margin: 0; }

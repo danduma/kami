@@ -2,9 +2,11 @@ import { effortNames, efforts, type ReasoningEffort } from './effort'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { useLocale } from '../locale'
+import { Select } from '../layout/Select'
 import { request, type ModelEndpoint } from '../api/controller'
 import { AuthorizationDialog } from '../extensions/Authorizations'
 import { chatGPTModelSelection, chatGPTStatuses, saveChatGPT, type ModelRequest } from './modelOAuth'
+import { modelName, namedModels } from './modelName'
 import { useModelAuthorization } from './useModelAuthorization'
 import { useChatGPTModels } from './useChatGPTModels'
 
@@ -24,6 +26,8 @@ export function ChatGPTConnection({ userId, id, endpoint, isDefault, defaultEffo
   const menu = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null)
   const busy = state.busy || saving
   const selected = endpoint.models[0] ?? ''
+  // The id behind the address only tells several accounts apart.
+  const account = hasMultipleConnections ? endpoint.accountLabel : endpoint.accountLabel?.split(' · ')[0]
   useEffect(() => { setName(endpoint.name) }, [endpoint.name])
   useEffect(() => {
     if (!menuOpen) return
@@ -48,7 +52,7 @@ export function ChatGPTConnection({ userId, id, endpoint, isDefault, defaultEffo
   return <section className="model-card">
     <header>
       <div><h2>{endpoint.name} {isDefault && <span className="model-default">{t('Default endpoint')}</span>}</h2>
-        <p className="model-muted">{t('ChatGPT plan')} · {t(chatGPTStatuses[endpoint.connectionStatus ?? 'not_connected'])}{endpoint.accountLabel && <> · {endpoint.accountLabel}</>}</p>
+        <p className="model-muted">{t('ChatGPT plan')} · {t(chatGPTStatuses[endpoint.connectionStatus ?? 'not_connected'])}{account && <> · {account}</>}</p>
       </div>
       <div className="model-more" ref={menu} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false) }}>
         <button ref={trigger} type="button" className="model-more-button" aria-label={t('More options')} aria-haspopup="menu" aria-expanded={menuOpen} disabled={busy} onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={20} /></button>
@@ -63,14 +67,12 @@ export function ChatGPTConnection({ userId, id, endpoint, isDefault, defaultEffo
       <div className="model-settings-actions"><button className="account-submit" disabled={busy}>{t('Save')}</button><button className="model-secondary" type="button" disabled={saving} onClick={() => { setName(endpoint.name); setRenaming(false) }}>{t('Cancel')}</button></div>
     </form>}
     {connected && <div className="model-form model-connection-form">
-      <label>{t('Choose a ChatGPT model')}<select aria-label={t('Choose a ChatGPT model')} value={selected} disabled={busy || catalog.loading || !catalog.models.length} onChange={event => { void save({ models: chatGPTModelSelection(event.target.value, catalog.models) }) }}>
-        <option value="" disabled>{t('Choose a ChatGPT model')}</option>
-        {selected && !catalog.models.some(model => model.slug === selected) && <option value={selected}>{selected}</option>}
-        {catalog.models.map(model => <option key={model.slug} value={model.slug}>{model.display_name || model.slug}</option>)}
-      </select></label>
-      <label>{t('Default effort')}<select value={endpoint.reasoningEffort || defaultEffort} disabled={busy} onChange={event => { void save({ reasoningEffort: event.target.value }) }}>
-        {efforts.map(value => <option key={value} value={value}>{t(effortNames[value])}</option>)}
-      </select></label>
+      <div className="model-connection-choices">
+        <Select label={t('Model')} value={selected} placeholder={selected ? modelName(selected) : t('Choose a ChatGPT model')} disabled={busy || catalog.loading || !catalog.models.length}
+          options={namedModels(catalog.models.map(model => ({ id: model.slug, name: model.display_name }))).map(model => ({ value: model.id, label: model.name }))} onChange={slug => { void save({ models: chatGPTModelSelection(slug, catalog.models) }) }} />
+        <Select label={t('Default effort')} value={endpoint.reasoningEffort || defaultEffort} disabled={busy}
+          options={efforts.map(value => ({ value, label: t(effortNames[value]) }))} onChange={reasoningEffort => { void save({ reasoningEffort }) }} />
+      </div>
       {catalog.loading && <p className="model-muted" role="status">{t('Loading…')}</p>}
       {catalog.error && <div className="model-load-error"><p className="account-error" role="alert">{t(catalog.error)}</p><button className="model-secondary" type="button" disabled={catalog.loading || busy} onClick={catalog.retry}>{t('Retry')}</button></div>}
     </div>}

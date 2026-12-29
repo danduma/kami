@@ -6,7 +6,7 @@ const { chromium } = require('playwright')
 const { launch } = require('./electron.cjs')
 const { startFixture } = require('./controller-fixture.cjs')
 const { languages, resolveLanguage } = require('../../frontend/src/i18n/languages.cjs')
-const { signIn, openSettings } = require('./sign-in.cjs')
+const { choose, signIn, openSettings } = require('./sign-in.cjs')
 
 async function run() {
   const { translate } = await import('../../frontend/src/i18n/translate.ts')
@@ -29,10 +29,12 @@ async function run() {
       const page = await context.newPage(); watch(page)
       await page.goto(fixture.origin)
       const expected = resolveLanguage([preferred])
-      const picker = page.locator('.language-picker select').first()
+      const picker = page.locator('.language-picker .select-trigger').first()
       await picker.waitFor()
-      assert.equal(await picker.inputValue(), expected)
-      assert.deepEqual(await picker.locator('option').evaluateAll(options => options.map(option => option.value)), languages.map(item => item.id))
+      assert.equal(await picker.getAttribute('data-value'), expected)
+      await picker.click()
+      assert.deepEqual(await page.locator('.select-options [role=option]').evaluateAll(options => options.map(option => option.dataset.value)), languages.map(item => item.id))
+      await page.keyboard.press('Escape')
       await page.getByRole('heading', { name: translate(expected, 'Sign in to Kami'), exact: true }).waitFor()
       if (preferred !== 'ar') await screenshot(page, 'web-account-' + expected)
       if (expected === 'pt-BR') {
@@ -43,8 +45,8 @@ async function run() {
         assert.ok(preferences.y + preferences.height <= kami.y, 'account controls do not overlap Kami')
       }
       const next = expected === 'ja' ? 'fr' : 'ja'
-      await picker.selectOption(next); await page.reload()
-      assert.equal(await picker.inputValue(), next, 'saved choice overrides browser language')
+      await choose(picker, next); await page.reload()
+      assert.equal(await picker.getAttribute('data-value'), next, 'saved choice overrides browser language')
       await context.close()
     }
     const context = await browser.newContext({ locale: 'fr-CA', viewport: { width: 1440, height: 960 } })
@@ -60,10 +62,10 @@ async function run() {
     let refused = 0
     await retry.route(/\/assets\/ko-[^/]*\.js$/, route => refused++ ? route.continue() : route.abort())
     await retry.goto(fixture.origin)
-    await Promise.all([retry.waitForEvent('requestfailed'), retry.locator('.language-picker select').first().selectOption('ko')])
+    await Promise.all([retry.waitForEvent('requestfailed'), choose(retry.locator('.language-picker .select-trigger').first(), 'ko')])
     await retry.waitForTimeout(100)
-    assert.equal(await retry.locator('.language-picker select').first().inputValue(), 'en')
-    await retry.locator('.language-picker select').first().selectOption('ko')
+    assert.equal(await retry.locator('.language-picker .select-trigger').first().getAttribute('data-value'), 'en')
+    await choose(retry.locator('.language-picker .select-trigger').first(), 'ko')
     await retry.waitForFunction(() => document.documentElement.lang === 'ko')
 
     const launchDesktop = async () => {
@@ -73,7 +75,7 @@ async function run() {
       })
       const page = await app.firstWindow(); watch(page)
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 998))
-      await page.locator('.language-picker select, #chat-sidebar').first().waitFor()
+      await page.locator('.language-picker .select-trigger, #chat-sidebar').first().waitFor()
       return page
     }
     let desktop = await launchDesktop()
@@ -82,7 +84,7 @@ async function run() {
     for (const [name, page] of [['web', web], ['desktop', desktop]]) {
       await openSettings(page, 'sliders-horizontal')
       for (const { id } of languages) {
-        await page.locator('.language-settings select').selectOption(id)
+        await choose(page.locator('.language-settings .select-trigger'), id)
         await page.waitForFunction(language => document.documentElement.lang === language, id)
         await page.getByRole('heading', { name: translate(id, 'Language'), exact: true }).waitFor()
         if (name === 'desktop') {
@@ -93,7 +95,7 @@ async function run() {
         await screenshot(page, name + '-settings-' + id)
       }
     }
-    await desktop.locator('.language-picker select').first().selectOption('ja')
+    await choose(desktop.locator('.language-picker .select-trigger').first(), 'ja')
     await desktop.waitForTimeout(100)
     await assert.rejects(desktop.evaluate(() => window.desktop.setLanguage('invalid')), /Invalid language/)
     await app.close(); app = undefined

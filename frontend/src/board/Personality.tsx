@@ -28,7 +28,7 @@ export function Personality({ calls }: { calls: BoardCalls }) {
       setSaved(form); setStatus('Saved')
     } catch { setStatus('Could not save. Try again.') } finally { setBusy(false) }
   }
-  return <section className="board-settings"><h2 className="settings-section-title">{t('Personality')}</h2>
+  return <section className="board-settings"><h2 className="sr-only">{t('Personality')}</h2>
     {form && saved && <form onSubmit={event => { event.preventDefault(); void save(form, saved) }}><fieldset disabled={busy}>
       <div className="board-chips" role="group" aria-label={t('Personality')}>{manners.map(item => <button key={item.id} type="button" aria-pressed={mannerOf(form.personality, t) === item} onClick={() => edit({ personality: mannerText(item, t) })}>{t(item.label)}</button>)}</div>
       <label>{t('Personality')}<textarea rows={4} maxLength={4000} placeholder={t('Describe how {name} should sound.', { name: called })} value={form.personality} onChange={event => edit({ personality: event.target.value })} /></label>

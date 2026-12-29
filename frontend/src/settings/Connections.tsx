@@ -18,6 +18,7 @@ import { Publish } from '../connections/Publish'
 import { publishText } from '../connections/publishText'
 import { acts, matches, offers, origin, search, uninstallWarning } from '../connections/market'
 import { useLocale } from '../locale'
+import { Select } from '../layout/Select'
 import { reason } from './reason'
 import './connections.css'
 
@@ -108,7 +109,7 @@ export function Connections({ userId, cache, mail = false, onAll }: { userId: st
 
   return <div className="provider-settings">
     <div className="provider-settings-intro">
-      <h2 className="settings-section-title">{t(mail ? 'Connect your email' : 'Connectors')}</h2>
+      <h2 className={mail ? 'settings-section-title' : 'sr-only'}>{t(mail ? 'Connect your email' : 'Connectors')}</h2>
       <p className="model-muted">{t(mail ? 'Choose where your mail is. Kami can then search it, and only reads it unless you allow more.' : 'Connect your accounts, or install a plugin for more. Kami keeps a private copy of the accounts you connect so it can search them, and uses each one only as you allow here.')}</p>
     </div>
     {failed && <p className="account-error" role="alert">{t('Could not load connections.')}</p>}
@@ -196,11 +197,7 @@ function Account({ user, data, connection, expanded, onToggle, onSignIn, signing
     {error && <p className="account-error" role="alert">{error}</p>}
     {unfinished && guide}
     {expanded && <div className="model-form provider-form"><fieldset disabled={busy}>
-      {service?.readOnly ? <ReadOnlyNote /> : <label>{t('What Kami may do')}
-        <select value={connection.access} onChange={event => { void update({ access: event.target.value as ConnectionAccess }) }}>
-          {(Object.keys(accessLabels) as ConnectionAccess[]).map(access => <option key={access} value={access}>{t(accessLabels[access])}</option>)}
-        </select>
-      </label>}
+      {service?.readOnly ? <ReadOnlyNote /> : <AccessChoice value={connection.access} onChange={access => { void update({ access }) }} />}
       {!!connection.permissions?.length && <div className="connection-checks" role="group" aria-label={permissionText(language, 'What Kami may use')}><strong>{permissionText(language, 'What Kami may use')}</strong>
         {connection.permissions.map(part => {
           const parts = toggled(connection.permissions!, part.id)
@@ -279,13 +276,16 @@ function AddService({ user, service, redirect, reload, onAdded }: { user: string
         {service.permissions.map(part => <label key={part.id}><input type="checkbox" checked={parts.includes(part.id)} onChange={event => setParts(event.target.checked ? [...parts, part.id] : parts.filter(id => id !== part.id))} />
           <span>{t(part.name)}<small>{permissionText(language, permissionHints[part.id])}</small></span></label>)}
       </div>}
-      {service.readOnly ? <ReadOnlyNote /> : <label>{t('What Kami may do')}<select value={access} onChange={event => setAccess(event.target.value as ConnectionAccess)}>
-        {(Object.keys(accessLabels) as ConnectionAccess[]).map(option => <option key={option} value={option}>{t(accessLabels[option])}</option>)}
-      </select></label>}
+      {service.readOnly ? <ReadOnlyNote /> : <AccessChoice value={access} onChange={setAccess} />}
     </>}
     {error && <p className="account-error" role="alert">{error}</p>}
     <button type="submit" className="account-submit" disabled={method !== 'signin' && !!service.permissions?.length && !parts.length}>{t(busy ? 'Connecting…' : 'Connect')}</button>
   </fieldset></form>
+}
+
+function AccessChoice({ value, onChange }: { value: ConnectionAccess; onChange: (value: ConnectionAccess) => void }) {
+  const { t } = useLocale()
+  return <Select label={t('What Kami may do')} value={value} options={(Object.keys(accessLabels) as ConnectionAccess[]).map(access => ({ value: access, label: t(accessLabels[access]) }))} onChange={access => onChange(access as ConnectionAccess)} />
 }
 
 function AddServer({ user, reload, onAdded }: { user: string; reload: () => void; onAdded: (connection: Connection) => void }) {

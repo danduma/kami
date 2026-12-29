@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Select } from './layout/Select'
 import { Languages } from 'lucide-react'
 import type { Language } from './i18n/languages.cjs'
 import { loadDictionary } from './i18n/load'
@@ -74,14 +75,11 @@ export function useLocale() {
 
 export function LanguagePicker() {
   const { language, setLanguage, t } = useLocale()
-  return <label className="language-picker">
+  return <div className="language-picker">
     <Languages size={16} aria-hidden="true" />
-    <span className="sr-only">{t('Language')}</span>
-    <select aria-label={t('Language')} value={language} onChange={event => {
-      const next = languages.find(option => option.id === event.currentTarget.value)
+    <Select name={t('Language')} value={language} options={languages.map(({ id, name }) => ({ value: id, label: name, lang: id }))} onChange={value => {
+      const next = languages.find(option => option.id === value)
       if (next) setLanguage(next.id)
-    }}>
-      {languages.map(option => <option key={option.id} value={option.id} lang={option.id}>{option.name}</option>)}
-    </select>
-  </label>
+    }} />
+  </div>
 }

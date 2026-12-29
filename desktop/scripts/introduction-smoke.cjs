@@ -4,7 +4,7 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const { chromium } = require('playwright')
 const { startFixture } = require('./controller-fixture.cjs')
-const { signIn, openSettings } = require('./sign-in.cjs')
+const { choose, signIn, openSettings } = require('./sign-in.cjs')
 const languages = require('../../frontend/src/i18n/languages.json')
 
 async function run() {
@@ -52,7 +52,7 @@ async function run() {
   const act = name => actions().getByRole('button', { name, exact: true })
   // The language is in Settings, and only there once somebody is signed in.
   const speak = async id => {
-    await page.goto(fixture.origin + '/settings/language'); await page.locator('.language-settings select').selectOption(id)
+    await page.goto(fixture.origin + '/settings/language'); await choose(page.locator('.language-settings .select-trigger'), id)
     await page.waitForFunction(id => document.documentElement.lang === id, id); await page.goto(fixture.origin); await page.locator('.first-actions').waitFor()
   }
   const drafted = async text => { await page.waitForFunction(text => document.querySelector('.composer textarea')?.value === text, text); assert.ok(await box().evaluate(node => node === document.activeElement)) }
@@ -127,8 +127,8 @@ async function run() {
     assert.equal(await page.locator('.language-picker').count(), 0); await page.getByRole('button', { name: 'Account actions', exact: true }).click(); assert.equal(await page.locator('.language-picker').count(), 0); await page.keyboard.press('Escape')
     await openSettings(page); const tabs = page.locator('.settings-nav')
     assert.deepEqual((await tabs.getByRole('button').allInnerTexts()).map(text => text.trim()), ['Assistant', 'Memory', 'Accounts', 'AI', 'General'])
-    await tabs.getByRole('button', { name: 'General', exact: true }).click(); await page.getByLabel('Language', { exact: true }).selectOption('de'); await page.getByRole('heading', { name: 'Sprache', exact: true }).waitFor()
-    await page.reload(); await page.getByRole('heading', { name: 'Sprache', exact: true }).waitFor(); await page.getByLabel('Sprache', { exact: true }).selectOption('en'); await page.getByRole('heading', { name: 'Language', exact: true }).waitFor(); await shot('language')
+    await tabs.getByRole('button', { name: 'General', exact: true }).click(); await choose(page.getByLabel('Language', { exact: true }), 'de'); await page.getByRole('heading', { name: 'Sprache', exact: true }).waitFor()
+    await page.reload(); await page.getByRole('heading', { name: 'Sprache', exact: true }).waitFor(); await choose(page.getByLabel('Sprache', { exact: true }), 'en'); await page.getByRole('heading', { name: 'Language', exact: true }).waitFor(); await shot('language')
     await page.getByRole('button', { name: 'Back to chats', exact: true }).click(); await actions().waitFor()
 
     // Mail leads to the mailboxes alone, and needs no model.

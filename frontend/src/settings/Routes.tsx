@@ -7,7 +7,9 @@ import { resetTime, windowName } from '../agents/text'
 import { useRouteNotices, useRoutes, useRoutesManager } from '../agents/useRoutes'
 import { Logo } from '../brands/Logo'
 import { useLocale } from '../locale'
+import { Select } from '../layout/Select'
 import { useChange } from './Connections'
+import { effortName } from './effort'
 import './routes.css'
 
 const choicesOf = ({ default: route, automatic, fixed, alternatives, preferences }: RoutesView): RouteChoices => ({ default: route, automatic, fixed, alternatives, preferences })
@@ -28,28 +30,15 @@ export function ChatHarness() {
     {problem && <p className="account-error" role="alert">{t('Could not load the chat harnesses.')}</p>}
     {!view && !problem && <p role="status">{t('Loading…')}</p>}
     {view && <div className="model-form route-form"><fieldset disabled={busy}>
-      <label htmlFor={field + 'default'}>{t('New chats use')}
-        <select id={field + 'default'} value={chosen?.id ?? 'native'} onChange={event => {
-          const option = view.options.find(item => item.id === event.target.value)
-          save({ default: option ? routeOf(option) : nativeRoute })
-        }}>
-          <option value="native">{t('Kami, with the chat’s model')}</option>
-          {view.options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
-        </select>
-      </label>
+      <Select label={t('New chats use')} value={chosen?.id ?? 'native'} options={[{ value: 'native', label: t('Kami, with the chat’s model') }, ...view.options.map(option => ({ value: option.id, label: option.label }))]} onChange={id => {
+        const option = view.options.find(item => item.id === id)
+        save({ default: option ? routeOf(option) : nativeRoute })
+      }} />
       {chosen && !!chosen.models?.length && <div className="route-pair">
-        <label htmlFor={field + 'model'}>{t('Model')}
-          <select id={field + 'model'} value={view.default.model ?? ''} onChange={event => save({ default: routeOf(chosen, event.target.value) })}>
-            <option value="">{t('Default ({name})', { name: defaultModel(chosen)?.name || defaultModel(chosen)?.id || '' })}</option>
-            {chosen.models.map(item => <option key={item.id} value={item.id}>{item.name || item.id}</option>)}
-          </select>
-        </label>
-        {!!model?.efforts?.length && <label htmlFor={field + 'effort'}>{t('Effort')}
-          <select id={field + 'effort'} value={view.default.effort ?? ''} onChange={event => save({ default: routeOf(chosen, model.id, event.target.value) })}>
-            <option value="">{t('Default')}</option>
-            {model.efforts.map(effort => <option key={effort} value={effort}>{effort}</option>)}
-          </select>
-        </label>}
+        <Select label={t('Model')} value={view.default.model ?? ''} onChange={id => save({ default: routeOf(chosen, id) })}
+          options={[{ value: '', label: t('Default ({name})', { name: defaultModel(chosen)?.name || defaultModel(chosen)?.id || '' }) }, ...chosen.models.map(item => ({ value: item.id, label: item.name || item.id }))]} />
+        {!!model?.efforts?.length && <Select label={t('Effort')} value={view.default.effort ?? ''} onChange={effort => save({ default: routeOf(chosen, model.id, effort) })}
+          options={[{ value: '', label: t('Default') }, ...model.efforts.map(effort => ({ value: effort, label: effortName(effort, t) }))]} />}
       </div>}
       <label className="route-check"><input type="checkbox" checked={view.automatic} onChange={event => save({ automatic: event.target.checked })} />
         <span>{t('Let Kami choose the best harness for each turn')}<small>{t('It follows your cost and speed choices below.')}</small></span></label>
@@ -64,25 +53,16 @@ export function ChatHarness() {
           <button type="button" className="icon-button" disabled={index === view.alternatives.length - 1} aria-label={t('Move {name} down', { name: routeName(view.options, route, t) })} title={t('Move down')} onClick={() => save({ alternatives: moveRoute(view.alternatives, index, 1) })}><ArrowDown size={15} /></button>
           <button type="button" className="icon-button" aria-label={t('Remove {name}', { name: routeName(view.options, route, t) })} title={t('Remove')} onClick={() => save({ alternatives: view.alternatives.filter((_, at) => at !== index) })}><X size={15} /></button>
         </li>)}</ol>}
-        {unused.length > 0 && <select aria-label={t('Add a fallback')} value="" onChange={event => {
-          const option = view.options.find(item => item.id === event.target.value)
+        {unused.length > 0 && <Select name={t('Add a fallback')} placeholder={t('Add a fallback')} value="" options={unused.map(option => ({ value: option.id, label: option.label }))} onChange={id => {
+          const option = view.options.find(item => item.id === id)
           if (option) save({ alternatives: [...view.alternatives, routeOf(option)] })
-        }}>
-          <option value="">{t('Add a fallback')}</option>
-          {unused.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
-        </select>}
+        }} />}
       </div>}
       <div className="route-pair">
-        <label htmlFor={field + 'cost'}>{t('Cost')}
-          <select id={field + 'cost'} value={view.preferences.cost || 'subscription'} onChange={event => save({ preferences: { ...view.preferences, cost: event.target.value as RouteCost } })}>
-            {(Object.keys(costNames) as RouteCost[]).map(cost => <option key={cost} value={cost}>{t(costNames[cost])}</option>)}
-          </select>
-        </label>
-        <label htmlFor={field + 'speed'}>{t('Speed')}
-          <select id={field + 'speed'} value={view.preferences.speed || 'balanced'} onChange={event => save({ preferences: { ...view.preferences, speed: event.target.value as RouteSpeed } })}>
-            {(Object.keys(speedNames) as RouteSpeed[]).map(speed => <option key={speed} value={speed}>{t(speedNames[speed])}</option>)}
-          </select>
-        </label>
+        <Select label={t('Cost')} value={view.preferences.cost || 'subscription'} onChange={cost => save({ preferences: { ...view.preferences, cost: cost as RouteCost } })}
+          options={(Object.keys(costNames) as RouteCost[]).map(cost => ({ value: cost, label: t(costNames[cost]) }))} />
+        <Select label={t('Speed')} value={view.preferences.speed || 'balanced'} onChange={speed => save({ preferences: { ...view.preferences, speed: speed as RouteSpeed } })}
+          options={(Object.keys(speedNames) as RouteSpeed[]).map(speed => ({ value: speed, label: t(speedNames[speed]) }))} />
       </div>
     </fieldset></div>}
     {error && <p className="account-error" role="alert">{error}</p>}

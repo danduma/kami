@@ -6,7 +6,7 @@ const os = require('node:os')
 const {chromium} = require('playwright')
 const { launch } = require('./electron.cjs')
 const {startFixture} = require('./controller-fixture.cjs')
-const { signIn } = require('./sign-in.cjs')
+const { choose, signIn } = require('./sign-in.cjs')
 
 async function run() {
   const root = path.resolve(__dirname, '../..'), native = process.env.APPS_NATIVE_DESKTOP === '1'
@@ -20,7 +20,7 @@ async function run() {
     if (native) { app = await launch({ args: [path.join(root, 'desktop')], env: {...process.env, KAMI_DESKTOP_USER_DATA: profile, KAMI_DESKTOP_CONTROLLER: fixture.origin}}); page = await app.firstWindow() }
     else { browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) }); page = await browser.newPage({viewport:{width:1440,height:1000}}); await page.goto(fixture.origin) }
     page.setDefaultTimeout(30000); page.on('pageerror', error => errors.push(error.message))
-    await page.locator('.language-picker select').selectOption('en')
+    await choose(page.locator('.language-picker .select-trigger'), 'en')
     await signIn(page)
     await page.getByRole('button', {name:'Apps',exact:true}).click()
     await page.getByRole('button', {name:'App market',exact:true}).click()

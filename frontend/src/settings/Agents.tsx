@@ -34,7 +34,7 @@ export function Agents({ focus }: { focus?: { id: string } }) {
   const keysReady = accounts.some(row => row.source === 'kami-settings' && row.ready)
   return <div className="provider-settings">
     <div className="provider-settings-intro agent-intro"><div>
-      <h2 className="settings-section-title">{t('Agents')}</h2>
+      <h2 className="sr-only">{t('Agents')}</h2>
       <p className="model-muted">{t('For bigger work, Kami gives tasks to these coding agents. It tries their accounts in the order of their numbers.')}</p>
     </div>{own.length > 0 && <button type="button" className="account-submit" onClick={() => setStep(addStep(manager))}><Plus size={16} aria-hidden="true" /> {t('Add account')}</button>}</div>
     {problem && <p className="account-error" role="alert">{t(problem === 'unavailable' ? 'This Host cannot run agents.' : 'Could not load the agents.')} <button type="button" className="text-button" onClick={() => { void manager.refresh() }}>{t('Retry')}</button></p>}
