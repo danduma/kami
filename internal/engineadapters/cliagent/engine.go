@@ -51,8 +51,13 @@ const askedIn = "chat:"
 func AskedIn(chat string) string { return askedIn + chat }
 
 // AskedIn is that chat, or empty if there is none.
-func (n Notice) AskedIn() string {
-	if chat, other := strings.CutPrefix(n.Source, askedIn); other {
+func (n Notice) AskedIn() string { return askedFrom(n.Source) }
+
+// AskedIn is that chat, or empty if there is none.
+func (r RunView) AskedIn() string { return askedFrom(r.Source) }
+
+func askedFrom(source string) string {
+	if chat, other := strings.CutPrefix(source, askedIn); other {
 		return chat
 	}
 	return ""

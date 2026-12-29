@@ -38,6 +38,10 @@ export type AgentTask = {
   agent?: AgentWorker; state: AgentTaskState; step?: string; since?: string; background?: number
   questions?: { id: string; kind: string; title: string; detail?: string }[]
   failure?: { code: string; message: string; resetsAt?: string }; helpers?: AgentTask[]
+  /** The separate times that it was given work, the oldest first, if there is more than one. `chat` is where, if not in `parent`. */
+  works?: { id: string; at: string; state: AgentTaskState; chat?: string }[]
+  /** Set by the client where this shows one of the works, and `past` for all but the last. */
+  work?: string; past?: boolean
 }
 export type AgentTaskList = AgentsVersion & { tasks: AgentTask[] }
 export type AgentTalk = { at: string; kind: 'start' | 'message' | 'result'; from: string; fromName: string; to: string; toName: string; text: string; state: 'sent' | 'delivered' | 'failed' }
@@ -74,7 +78,7 @@ export const agentCalls = (send: Send) => ({
   code: (id: string, code: string) => send<AgentSignIn>(at('sign-ins', id) + '/code', body('POST', { code })),
   cancel: (id: string) => send<void>(at('sign-ins', id), { method: 'DELETE' }),
   tasks: (signal?: AbortSignal) => send<AgentTaskList>(root + '/tasks', { signal }),
-  task: (id: string, signal?: AbortSignal) => send<AgentTaskDetail>(at('tasks', id), { signal }),
+  task: (id: string, signal?: AbortSignal, work?: string) => send<AgentTaskDetail>(at('tasks', id) + (work ? '?work=' + encodeURIComponent(work) : ''), { signal }),
   /** Entries from the given one on, or the last ones. */
   log: (id: string, from?: number, limit?: number, signal?: AbortSignal) => send<AgentLog>(at('tasks', id) + '/log' + (from === undefined ? '' : `?from=${from}${limit ? '&limit=' + limit : ''}`), { signal }),
   logEntry: (id: string, seq: number) => send<AgentLogEntry>(at('tasks', id) + '/log/' + seq),

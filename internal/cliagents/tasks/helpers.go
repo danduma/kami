@@ -150,7 +150,7 @@ func (s *Service) ReadHelper(ctx context.Context, lead, wanted string) (Detail, 
 	if err != nil {
 		return Detail{}, err
 	}
-	return s.detail(ctx, engine, task)
+	return s.detail(ctx, engine, task, "")
 }
 
 // StopHelper ends what a helper does. Its orchestrator knows, so no message follows.

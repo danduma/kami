@@ -19,6 +19,8 @@ export const useAccount = (id: string) => useValue('account/' + id, manager => m
 export const useSignIn = (id: string) => useValue('sign-in/' + id, manager => manager.signIn(id))
 export const useTasks = () => useValue('tasks', manager => manager.tasks) ?? noTasks
 export const useTask = (id: string) => useValue('task/' + id, manager => manager.task(id))
+/** What to read for a task, or for the one piece of its work that is shown. */
+export const pieceId = ({ task, work }: AgentTask) => work ? task.id + '/' + work : task.id
 /** Reads the log while the component shows it. */
 export function useTaskDetail(id: string) {
   const manager = useAgents()

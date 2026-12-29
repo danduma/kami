@@ -3,12 +3,13 @@ import type { Message, Transcript } from '../chat/transcript'
 import { foldWords, placeCards } from './placeCards'
 import { useAccounts, useTasks } from './useAgents'
 
-/** What the agents do for one chat, by the reply that started it. `last` are the tasks that stand at the end.
+/** What the agents do for one chat, by the reply that started it. An agent that is given more work has another line
+ *  where that was asked for, so these are pieces of tasks. `last` are those that stand at the end.
  *  `replies` are as far as they are shown, `known` is all that has come, and `answering` says that words still come in. */
 export function useChatWork(chat: string, replies: readonly Message[], results: Transcript['toolResults'], activeTurn: number | null, known: readonly Message[], answering: boolean) {
   const { rows } = useTasks(), { accounts } = useAccounts()
   const shown = useRef(new Set<string>()), [opened] = useState(Date.now)
-  const tasks = useMemo(() => rows.filter(row => row.chats.includes(chat)), [rows, chat])
+  const tasks = useMemo(() => rows.flatMap(row => row.pieces).filter(piece => piece.chats.includes(chat)), [rows, chat])
   return useMemo(() => {
     const work = placeCards(tasks, replies, results, activeTurn), signIns = placeCards(accounts.map(row => ({ id: row.id, createdAt: row.signInAt })), replies, results, activeTurn, 'agent_account')
     // What an earlier part of the history began is shown at the end while it runs, and stays there once somebody may be reading it.

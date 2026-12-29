@@ -1,9 +1,9 @@
 ---
 title: How bigger work gets done
-description: Kami hands work to coding agents, shows what they do and checks the result.
+description: Kami hands long work to coding agents, shows what they do and checks the result.
 ---
 
-You talk to Kami. The work itself is done by agents: Claude Code, Codex, Antigravity or OpenCode. Kami picks the one that fits the work, tells it what to do, checks what comes back and reports to you. For a wide search of the internet, such as a place to stay or a comparison of products, it sends all you have at once, because each finds different things, and makes one answer of what they bring back. You can go on talking in the meantime.
+You talk to Kami. What takes a few steps, such as making a playlist or adding an event, it does itself. Longer work is done by agents: Claude Code, Codex, Antigravity or OpenCode. Kami picks the one that fits the work, tells it what to do, checks what comes back and reports to you. For a wide search of the internet, such as a place to stay or a comparison of products, it sends all you have at once, because each finds different things, and makes one answer of what they bring back. You can go on talking in the meantime.
 
 ![Two agents at work in a chat](images/agents.png)
 
@@ -11,7 +11,7 @@ You talk to Kami. The work itself is done by agents: Claude Code, Codex, Antigra
 
 While an agent works, one line in the chat where you asked says what it is doing. When it is done, only its job is left above the answer: Researcher, App builder, Writer. The small mark beside it shows which agent it is. **Tap the line** to see what it said last, what it has done so far, such as which sites it looked on or which files it changed, and its latest steps. Once it is done, its full report is there too. **Full output** opens everything the agent said and did, in order: each command with what it printed, and each changed file with the lines that are new or gone. The button with the number at the top shows everything that is running, in every chat, and [what is done](what-kami-did.md).
 
-- **To change course, tell Kami:** "Look at Porto instead." It passes this on to the agent.
+- **To change course, tell Kami:** "Look at Porto instead." It passes this on to the agent. The work then goes on in a new line below your message, also when it is the same agent.
 - **The square** at the end of the line stops the work.
 - **If an agent has a question**, it appears in the chat and under the bell.
 

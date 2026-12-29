@@ -427,7 +427,7 @@ func (s *Service) TellApp(ctx context.Context, app, text, except string) error {
 			if err != nil || (enginebridge.RunState{Execution: status.State}).Terminal() {
 				return err
 			}
-			return s.deliver(ctx, engine, task, "", text)
+			return s.deliver(ctx, engine, task, byHost, text)
 		}())
 	}
 	return errors.Join(problems...)
@@ -441,8 +441,11 @@ func (s *Service) approve(task Task, more Approval) error {
 	return s.change(task.ID, func(t *Task) { t.Add(more) })
 }
 
+// byHost stands for the chat in a message of the Host, which nobody asked for.
+const byHost = "host"
+
 // deliver returns once the message is in the engine's journal. asker is the chat that it is
-// from, or empty for the Host.
+// from, or byHost.
 func (s *Service) deliver(ctx context.Context, engine *cliagent.Engine, task Task, asker, text string) error {
 	session, err := engine.Resume(ctx, task.ref())
 	if err != nil {
@@ -467,8 +470,10 @@ func (s *Service) deliver(ctx context.Context, engine *cliagent.Engine, task Tas
 }
 
 func input(task Task, asker, text string) enginebridge.Input {
-	source := "task:" + task.ID
-	if asker != "" && asker != task.Parent && task.Lead == "" {
+	source := task.scope()
+	if asker == byHost {
+		source = byHost + ":" + task.ID
+	} else if asker != "" && asker != task.Parent && task.Lead == "" {
 		source = cliagent.AskedIn(asker) // It hears of the outcome too.
 	}
 	return enginebridge.Input{Observations: []enginebridge.Observation{{
@@ -480,7 +485,7 @@ func input(task Task, asker, text string) enginebridge.Input {
 // standing is the text that a session keeps in front of all its messages.
 func (s *Service) standing(ctx context.Context, task Task) (string, error) {
 	lead := fmt.Sprintf("You lead a task for Kami, the assistant of the person this work is for. Your job: %s. "+
-		"Do the work, check the result, and end with a message that says what you did and found, and what is left. Kami reads only that last message.", task.Job)
+		"Do the work until the person has what they wanted, in the place where they will use it, and not only a description of it. Check the result, and end with a message that says what you did and found, and what is left. Kami reads only that last message.", task.Job)
 	if task.Lead != "" {
 		lead = helperLead(task, s.get(task.Lead))
 	}
@@ -709,6 +714,9 @@ type Status struct {
 	Questions  []enginebridge.Interaction `json:"questions,omitempty"`
 	Failure    *enginebridge.Error        `json:"failure,omitempty"`
 	Helpers    []Status                   `json:"helpers,omitempty"` // of List and Read
+	// Works are the separate times that somebody gave it work, the oldest first, if there is
+	// more than one. A chat shows each where it was asked for.
+	Works []Work `json:"works,omitempty"`
 }
 
 // Detail is a Status with what the agent has said and changed.
@@ -771,6 +779,11 @@ func (s *Service) status(ctx context.Context, engine *cliagent.Engine, task Task
 	if run := current(view.Runs); run != nil {
 		status.State, status.Since, status.Step, status.Failure = run.State.Execution, run.At, run.Step, run.State.Failure
 	}
+	if parts := partsOf(task, view.Runs); len(parts) > 1 {
+		for _, part := range parts {
+			status.Works = append(status.Works, part.Work)
+		}
+	}
 	return status, view, nil
 }
 
@@ -798,6 +811,12 @@ const (
 
 // Read returns a task with its last messages, changed files and result.
 func (s *Service) Read(ctx context.Context, caller, id string) (Detail, error) {
+	return s.ReadWork(ctx, caller, id, "")
+}
+
+// ReadWork is Read for one of its Works: the steps, words and result are of that one only.
+// Without a work, or with one that is not there any more, it is about the whole task.
+func (s *Service) ReadWork(ctx context.Context, caller, id, work string) (Detail, error) {
 	engine, err := s.running()
 	if err != nil {
 		return Detail{}, err
@@ -806,7 +825,7 @@ func (s *Service) Read(ctx context.Context, caller, id string) (Detail, error) {
 	if err != nil {
 		return Detail{}, err
 	}
-	detail, err := s.detail(ctx, engine, task)
+	detail, err := s.detail(ctx, engine, task, work)
 	if err != nil {
 		return Detail{}, err
 	}
@@ -824,7 +843,7 @@ func shortened(text string, most int) string {
 	return strings.ToValidUTF8(text[:most], "") + "…"
 }
 
-func (s *Service) detail(ctx context.Context, engine *cliagent.Engine, task Task) (Detail, error) {
+func (s *Service) detail(ctx context.Context, engine *cliagent.Engine, task Task, work string) (Detail, error) {
 	status, view, err := s.status(ctx, engine, task, shownMessages)
 	if err != nil {
 		return Detail{}, err
@@ -833,11 +852,22 @@ func (s *Service) detail(ctx context.Context, engine *cliagent.Engine, task Task
 	for _, message := range view.Messages {
 		detail.Messages = append(detail.Messages, shortened(message, shownMessage))
 	}
+	steps, runs := view.Steps, view.Runs
 	detail.Found = view.Found
-	for _, step := range view.Steps[max(0, len(view.Steps)-shownSteps):] {
+	parts := partsOf(task, view.Runs)
+	if i := slices.IndexFunc(parts, func(p part) bool { return p.ID == work }); i >= 0 && len(parts) > 1 {
+		steps, runs, detail.Found = nil, parts[i].runs, 0
+		for _, run := range runs {
+			steps = append(steps, run.Steps...)
+		}
+		if parts[i].joined {
+			runs = nil // What came of it is told with the one that it became part of.
+		}
+	}
+	for _, step := range steps[max(0, len(steps)-shownSteps):] {
 		detail.Steps = append(detail.Steps, shortened(step, shownStep))
 	}
-	if run := current(view.Runs); run != nil {
+	if run := current(runs); run != nil {
 		detail.Result, detail.Said = run.Output, shortened(run.Answer, shownMessage)
 	}
 	detail.Changed, err = s.changed(ctx, task)

@@ -73,6 +73,10 @@ function fakeHost() {
       { name: 'subagent', run: () => start('Writer of the trip plan', 'Write a plan for the weekend', 'Write: plan.md', { since: new Date(Date.now() - 130_000).toISOString() }) },
     ], 'I’ll look into both.')
     else if (/Geneva/.test(text)) { geneva(); say(chat, 'I told the researcher.') }
+    else if (/museum/.test(text)) say(chat, 'I’ll pass that on.', [{ name: 'send_message', run: () => {
+      const { task } = tasks.find(item => item.task.job === 'Writer of the trip plan'), at = new Date().toISOString()
+      update(task.job, { state: 'running', step: 'webSearch: museums Lyon', since: at, result: undefined, works: [{ id: 'work-1', at: task.createdAt, state: 'completed' }, { id: 'work-2', at, state: 'running' }] }, 'started')
+    } }], 'One moment.')
     else if (/Claude again/.test(text)) say(chat, 'Please sign in again.', [{ name: 'agent_account', run: () => {
       const account = accounts.find(item => item.account.id === 'claude-1')
       account.signIn = { id: 'chat-attempt-3', cli: 'claude', accountId: 'claude-1', state: 'waiting', url: 'https://claude.example/third', needsCode: true, askedAt: new Date().toISOString() }
@@ -402,6 +406,18 @@ async function run(browser, port, host, width, shots) {
     assert.equal(await page.getByText('Leave on Friday at 9.').count(), 1)
     assert.equal(await page.getByRole('button', { name: /^(Working now|Active tasks):/ }).count(), 0)
     await fits('the result'); await shot('result')
+
+    // More work for the same agent is a line of its own, below the message that asked for it. The line before is over.
+    await say('Add a museum to the plan')
+    await plan.nth(1).getByText('Searching the web').waitFor(); assert.equal(await plan.count(), 2)
+    await order('Take the early train on Friday.', 'Add a museum to the plan', 'Searching the web', 'I’ll pass that on.')
+    assert.equal(await plan.first().locator('.spinner, .agent-line-stop').count(), 0)
+    await button(/^(Working now|Active tasks): 1$/).waitFor()
+    await fits('more work'); await shot('more-work')
+    await page.reload(); await plan.nth(1).getByText('Searching the web').waitFor()
+    await order('Take the early train on Friday.', 'Add a museum to the plan', 'Searching the web', 'I’ll pass that on.')
+    host.update('Writer of the trip plan', { state: 'completed', step: undefined, works: host.tasks.find(item => item.task.job === 'Writer of the trip plan').works.map(work => ({ ...work, state: 'completed' })) }, 'completed')
+    await plan.nth(1).getByText('Writer of the trip plan', { exact: true }).waitFor()
 
     // A sign-in that Kami begins is a card in the chat. When it ends too late, the card offers another.
     await say('Add my Claude account')

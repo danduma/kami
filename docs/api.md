@@ -318,7 +318,7 @@ Controller only passes them on. Responses never contain a login or an API key.
 | POST /v1/agents/clis/{cli}/install, /update, /previous-version | Install, look for a newer version now, or go back and stay there. `202` after 20 seconds: it goes on by itself |
 | GET /v1/agents/tasks?sessionId=&active=true | Tasks with their helpers |
 | POST /v1/agents/tasks | Start one with `{description, prompt}` and optionally `sessionId`, `job`, `cli`, `account`, `model`, `effort`, `cwd`, `alsoWrite`, `worktree`, `includeConversation` |
-| GET /v1/agents/tasks/{id} | Messages, changed files and result |
+| GET /v1/agents/tasks/{id}?work= | Messages, changed files and result. A task that was given work more than once has `works`, each with its `id`, time, state and chat; `work` limits the steps, words and result to one of them |
 | GET /v1/agents/tasks/{id}/log?from=&limit= | All that the agent said and did, with the output of its tools; the last entries without `from`. Long texts are cut |
 | GET /v1/agents/tasks/{id}/log/{seq} | One entry with its texts whole, up to 256 KB each |
 | POST /v1/agents/tasks/{id}/messages | `{text, questionId}` |

@@ -519,7 +519,7 @@ func (h *agentsHTTP) read(w http.ResponseWriter, r *http.Request) error {
 	}
 	h.tasks.Lock()
 	version := h.version()
-	detail, err := h.Tasks.Read(r.Context(), "", task.ID)
+	detail, err := h.Tasks.ReadWork(r.Context(), "", task.ID, r.URL.Query().Get("work"))
 	h.tasks.Unlock()
 	if err != nil {
 		return err

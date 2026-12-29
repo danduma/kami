@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { AgentsManager, unfinishedSignIn } from '../src/agents/AgentsManager.ts'
+import { AgentsManager, taskPieces, unfinishedSignIn } from '../src/agents/AgentsManager.ts'
 import { agentCalls, type AgentAccount, type AgentsSnapshot, type AgentSignIn, type AgentTask, type AgentTaskDetail, type AgentTaskList } from '../src/api/agentCalls.ts'
 import { accountState, elapsed, resetTime, taskLine, taskMinutes, taskState, windowName } from '../src/agents/text.ts'
 import { foldWords, placeCards } from '../src/agents/placeCards.ts'
@@ -248,6 +248,37 @@ test('cards stand after the reply whose tool made them; unfinished ones without 
   assert.deepEqual(last, ['d'])
   // A sign-in belongs to one kind of tool only.
   assert.deepEqual(placeCards([{ id: 'a', createdAt: made(0.5) }], messages, results, 2, 'agent_account').last, ['a'])
+})
+
+test('more work for the same agent has a line of its own where it was asked for', async () => {
+  const minute = (count: number) => new Date(Date.parse('2026-12-26T10:00:00Z') + count * 60_000).toISOString(), at = (count: number) => Date.parse(minute(count))
+  const { manager, state } = host(), pieces = () => manager.tasks.rows.flatMap(row => row.pieces)
+  const builds = task('globe', { state: 'running', since: minute(0.5), step: 'edit: a.ts' })
+  builds.task.askers = ['topic']; builds.task.createdAt = minute(0.5)
+  state.tasks = [builds]
+  await manager.refresh()
+  assert.deepEqual(pieces().map(({ id, active, chats }) => [id, active, chats]), [['globe/0', true, ['chat', 'topic']]])
+  assert.equal(manager.task('globe/0')?.step, 'edit: a.ts')
+
+  // It was done, and then the owner asked for improvements.
+  state.tasks = [{ ...builds, since: minute(9), questions: [{ id: 'q', kind: 'question', title: 'Which?' }], works: [{ id: 'w1', at: minute(0.5), state: 'completed', chat: 'topic' }, { id: 'w2', at: minute(9), state: 'running' }] }]
+  await manager.refresh()
+  assert.deepEqual(pieces().map(({ id, active, chats }) => [id, active, chats]), [['globe/0', false, ['chat', 'topic']], ['globe/1', true, ['chat']]])
+  const reply = (id: string, turn: number, callId: string): Message => ({ ...textMessage(id, 'ok', 'assistant'), turn, blocks: [{ id: id + '/t', type: 'tool', name: 'subagent', callId }] })
+  const messages = [reply('first', 1, 'c1'), textMessage('ask', 'Make it better'), reply('second', 2, 'c2')]
+  const { after, last } = placeCards(pieces(), messages, { c1: { startedAt: at(0), endedAt: at(1) }, c2: { startedAt: at(8.9), endedAt: at(9.1) } }, null)
+  assert.deepEqual([...after], [['first', ['globe/0']], ['second', ['globe/1']]])
+  assert.deepEqual(last, [])
+
+  // The first line is over and says nothing of what goes on now. Lists still have one row for the task.
+  const [done, now] = ['globe/0', 'globe/1'].map(id => manager.task(id)!)
+  assert.deepEqual([done.state, done.step, done.questions, done.past, done.task.description], ['completed', undefined, undefined, true, ''])
+  assert.deepEqual([now.state, now.step, now.questions?.length, now.past, now.since], ['running', 'edit: a.ts', 1, undefined, minute(9)])
+  assert.equal(manager.tasks.rows.length, 1)
+  const close = manager.openTask('globe/w1'); await tick(); close()
+  assert.equal(state.reads.at(-1), '/v1/agents/tasks/globe?work=w1')
+  // While a message waits behind the work of before, the step is that of the work that goes on.
+  assert.deepEqual(taskPieces({ ...builds, works: [{ id: 'w1', at: '', state: 'running' }, { id: 'w2', at: '', state: 'queued' }] }).map(([, piece]) => piece.step), ['edit: a.ts', undefined])
 })
 
 test('the words that announce a task fold away when the task is over and its answer is there', () => {

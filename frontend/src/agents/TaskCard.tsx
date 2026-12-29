@@ -13,7 +13,7 @@ import { harnessIcons } from './harnessIcons'
 import { recentSteps } from './outputText'
 import { TaskOutput } from './TaskOutput'
 import { elapsed, taskFailure, taskLine, taskMinutes, taskPose, taskState, workerText } from './text'
-import { useAgents, useNow, useTask, useTaskDetail, useTeam } from './useAgents'
+import { pieceId, useAgents, useNow, useTask, useTaskDetail, useTeam } from './useAgents'
 import './agents.css'
 
 /** What a task does now and for how long it has been at it. */
@@ -42,11 +42,11 @@ export const TaskCard = memo(function TaskCard({ id }: { id: string }) {
   const failure = taskFailure(task, t, language), job = t(task.task.job), line = taskLine(task, doing(task, t), t), minutes = taskMinutes(task, now, language)
   async function stop() {
     setStopping(true); setError('')
-    try { await manager!.stopTask(id) }
+    try { await manager!.stopTask(task!.task.id) }
     catch (failure) { if (alive.current) setError(reason(failure, t('The task could not be stopped. Try again.'))) }
     finally { if (alive.current) setStopping(false) }
   }
-  return <section className={active ? 'agent-task working' : 'agent-task'} data-request={id} tabIndex={-1} aria-label={job}>
+  return <section className={active ? 'agent-task working' : 'agent-task'} data-request={task.past ? undefined : task.task.id} tabIndex={-1} aria-label={job}>
     <div className="agent-line">
       <button type="button" className="agent-line-main" aria-expanded={open} aria-controls={detail} title={t(open ? 'Hide the work' : task.state === 'completed' ? 'Show the result' : 'Show the work')} onClick={() => setOpen(!open)}>
         <span className="agent-line-bit"><Bit look={looks[0]} state={taskPose[task.state]} size={30} still={!active} /></span>
@@ -62,7 +62,7 @@ export const TaskCard = memo(function TaskCard({ id }: { id: string }) {
     {failure && <p>{failure}</p>}
     {error && <p role="alert" className="feedback">{error}</p>}
     <div id={detail} hidden={!open}>{open && <div className="agent-detail">
-      <strong className="agent-about">{task.task.description}</strong>
+      {task.task.description && <strong className="agent-about">{task.task.description}</strong>}
       {!!task.helpers?.length && <ul className="agent-helpers" aria-label={t('Helpers')}>
         {task.helpers.map((helper, index) => <Helper key={helper.task.id} task={helper} look={looks[index + 1]} />)}
       </ul>}
@@ -84,7 +84,7 @@ function Helper({ task, look }: { task: AgentTask; look: Character }) {
 
 /** What the agent did, a line for each kind of thing. What it is at now turns. */
 function Work({ task }: { task: AgentTask }) {
-  const { t } = useLocale(), detail = useTaskDetail(task.task.id), [open, setOpen] = useState(false), [output, setOutput] = useState(false), place = useId(), active = taskActive(task)
+  const { t } = useLocale(), detail = useTaskDetail(pieceId(task)), [open, setOpen] = useState(false), [output, setOutput] = useState(false), place = useId(), active = taskActive(task)
   const rows = activities(task, detail ?? {}, active, t), report = taskReport(detail?.result?.content), recent = active ? recentSteps(detail?.steps, t) : []
   return <>
     {detail?.said && !report && <div className="agent-said markdown"><MarkdownText text={detail.said} /></div>}

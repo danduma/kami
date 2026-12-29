@@ -7,7 +7,7 @@ import { taskActive } from '../../../frontend/src/agents/AgentsManager'
 import { harnessIcons } from '../../../frontend/src/agents/harnessIcons'
 import { recentSteps } from '../../../frontend/src/agents/outputText'
 import { elapsed, taskFailure, taskLine, taskMinutes, taskPose, taskState, workerText } from '../../../frontend/src/agents/text'
-import { useAgents, useNow, useTask, useTaskDetail, useTeam } from '../../../frontend/src/agents/useAgents'
+import { pieceId, useAgents, useNow, useTask, useTaskDetail, useTeam } from '../../../frontend/src/agents/useAgents'
 import type { AgentTask, AgentWorker } from '../../../frontend/src/api/agentCalls'
 import { plainText } from '../../../frontend/src/chat/plainText'
 import type { Character } from '../../../frontend/src/bots/bits'
@@ -48,13 +48,13 @@ export const TaskCard = memo(function TaskCard({ id }: { id: string }) {
   first.current ??= line
   async function stop() {
     setStopping(true); setError('')
-    try { await manager!.stopTask(id) }
+    try { await manager!.stopTask(task!.task.id) }
     catch (failure) { if (alive.current) setError(reason(failure, t('The task could not be stopped. Try again.'))) }
     finally { if (alive.current) setStopping(false) }
   }
   return <View>
     <View style={styles.line}>
-      <Pressable testID={'task-' + id} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={[active && job, line, minutes, task.agent && workerText(task.agent)].filter(Boolean).join(', ')} accessibilityHint={t(open ? 'Hide the work' : task.state === 'completed' ? 'Show the result' : 'Show the work')}
+      <Pressable testID={'task-' + (task.past ? id : task.task.id)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={[active && job, line, minutes, task.agent && workerText(task.agent)].filter(Boolean).join(', ')} accessibilityHint={t(open ? 'Hide the work' : task.state === 'completed' ? 'Show the result' : 'Show the work')}
         onPress={() => setOpen(!open)} style={({ pressed }) => [styles.main, active && styles.fill, pressed && s.pressed]}>
         {/* The agent is large while it works, and settles into the line when it is done. */}
         <Animated.View style={[!active && styles.settled, { transform: [{ scale: working.interpolate({ inputRange: [0, 1], outputRange: [.68, 1] }) }] }]}><Bit look={looks[0]} state={taskPose[task.state]} size={32} still={!active} /></Animated.View>
@@ -69,7 +69,7 @@ export const TaskCard = memo(function TaskCard({ id }: { id: string }) {
     {!!failure && <Text selectable style={[s.body, styles.under]}>{failure}</Text>}
     {!!error && <Hint error>{error}</Hint>}
     {open && <Appear style={styles.opened}>
-      <Text style={x.title}>{task.task.description}</Text>
+      {!!task.task.description && <Text style={x.title}>{task.task.description}</Text>}
       {!!task.helpers?.length && <View accessibilityLabel={t('Helpers')} style={styles.helpers}>
         {task.helpers.map((helper, index) => <Helper key={helper.task.id} task={helper} look={looks[index + 1]} />)}
       </View>}
@@ -91,7 +91,7 @@ function Helper({ task, look }: { task: AgentTask; look: Character }) {
 
 /** What the agent did, a line for each kind of thing. What it is at now turns. */
 function Work({ task }: { task: AgentTask }) {
-  const { t } = useLocale(), detail = useTaskDetail(task.task.id), [open, setOpen] = useState(false), [output, setOutput] = useState(false), turned = useSpring(open), active = taskActive(task)
+  const { t } = useLocale(), detail = useTaskDetail(pieceId(task)), [open, setOpen] = useState(false), [output, setOutput] = useState(false), turned = useSpring(open), active = taskActive(task)
   const rows = activities(task, detail ?? {}, active, t), report = taskReport(detail?.result?.content), recent = active ? recentSteps(detail?.steps, t) : []
   return <>
     {!!detail?.said && !report && <Text selectable numberOfLines={6} style={styles.step}>{plainText(detail.said)}</Text>}

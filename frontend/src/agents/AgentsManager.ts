@@ -9,7 +9,10 @@ export type TaskRow = {
   id: string; createdAt: string; chats: string[]; active: boolean
   /** The accounts that it and its helpers work on now. */
   accounts: string[]
+  /** What the chats show of it: a line for each time that it was given work, where that was asked for. */
+  pieces: TaskPiece[]
 }
+export type TaskPiece = { id: string; createdAt: string; chats: string[]; active: boolean }
 type Loaded = { loaded: boolean; problem: '' | 'unavailable' | 'failed' }
 export type AgentsOverview = Loaded & { clis: AgentCLI[]; accounts: AccountRow[] }
 export type TasksOverview = Loaded & { rows: TaskRow[] }
@@ -21,7 +24,20 @@ export function unfinishedSignIn(manager: AgentsManager, account?: string) {
   const ids = account ? [account] : manager.overview.accounts.map(row => row.id)
   return ids.map(id => manager.account(id)?.signIn).find(attempt => attempt && !signInEnded(attempt))?.id
 }
-export const taskActive = (task: AgentTask) => ['queued', 'running', 'waiting'].includes(task.state)
+/** A task as it stands in the chats. The names of the pieces stay when more work comes. */
+export function taskPieces(task: AgentTask): [string, AgentTask][] {
+  const { works, ...rest } = task, name = (index: number) => task.task.id + '/' + index
+  if (!works || works.length < 2) return [[name(0), task]]
+  const last = works.length - 1, running = works.findIndex(work => active(work.state)), present = running < 0 ? last : running
+  return works.map(({ id, at, state }, index) => {
+    // What the task is at, asks or failed with belongs to one of them.
+    const { step: _step, questions: _questions, background: _background, failure: _failure, helpers: _helpers, ...bare } = rest
+    const shown = index === present ? rest : bare
+    return [name(index), { ...shown, task: index === last ? task.task : { ...task.task, description: '' }, state, since: at, work: id, ...index < last && { past: true } }]
+  })
+}
+const active = (state: AgentTask['state']) => ['queued', 'running', 'waiting'].includes(state)
+export const taskActive = (task: AgentTask) => active(task.state)
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 // The Host tells when a task starts, waits or ends, but not each step that it takes.
@@ -86,6 +102,7 @@ export class AgentsManager {
   tasks: TasksOverview = { loaded: false, problem: '', rows: [] }
   private accountsById = new Map<string, AgentAccount>()
   private tasksById = new Map<string, AgentTask>()
+  private piecesById = new Map<string, AgentTask>()
   private details = new Map<string, AgentTaskDetail>()
   private open = new Map<string, { count: number; reader: Reader; newest: Newest }>()
   /** `read` is the last read that had begun when the attempt was heard of. */
@@ -132,7 +149,8 @@ export class AgentsManager {
 
   account(id: string) { return this.accountsById.get(id) }
   signIn(id: string) { return this.attempts.get(id)?.view }
-  task(id: string) { return this.tasksById.get(id) }
+  /** A task by its id, or a piece of one. */
+  task(id: string) { return this.tasksById.get(id) ?? this.piecesById.get(id) }
   detail(id: string) { return this.details.get(id) }
   /** The full output of a task or a helper, which whoever shows it opens. */
   log(id: string) {
@@ -167,7 +185,8 @@ export class AgentsManager {
     if (!type.startsWith('agent.')) return
     if (type.startsWith('agent.task.') || type.startsWith('agent.helper.') || type.startsWith('agent.peer.')) {
       if (!type.startsWith('agent.peer.')) void this.lists.read()
-      void this.open.get((data as { task?: string }).task ?? '')?.reader.read()
+      const { task } = data as { task?: string }
+      for (const [id, { reader }] of this.open) if (taskOf(id) === task) void reader.read()
       return
     }
     if (type === 'agent.usage.changed') return // Not shown.
@@ -207,6 +226,12 @@ export class AgentsManager {
       if (same(this.tasksById.get(task.task.id), task)) continue
       this.tasksById.set(task.task.id, task); this.notify('task/' + task.task.id)
     }
+    const pieces = new Map(answer.tasks.flatMap(taskPieces))
+    for (const id of [...this.piecesById.keys()]) if (!pieces.has(id)) { this.piecesById.delete(id); this.notify('task/' + id) }
+    for (const [id, piece] of pieces) {
+      if (same(this.piecesById.get(id), piece)) continue
+      this.piecesById.set(id, piece); this.notify('task/' + id)
+    }
     const next: TasksOverview = { loaded: true, problem: '', rows: answer.tasks.map(taskRow) }
     if (!same(this.tasks, next)) { this.tasks = next; this.notify('tasks') }
   }
@@ -214,7 +239,7 @@ export class AgentsManager {
     if (!this.started || !this.tasks.rows.some(row => row.active)) return
     this.lists.later(stepInterval)
     // An open log shows what the agent has just said, for which there is no event either.
-    for (const [id, { reader }] of this.open) if (this.tasks.rows.some(row => row.id === id && row.active)) void reader.read()
+    for (const [id, { reader }] of this.open) if (this.tasks.rows.some(row => row.id === taskOf(id) && row.active)) void reader.read()
   }
 
   private setOverview(next: AgentsOverview) { if (!same(this.overview, next)) { this.overview = next; this.notify('accounts') } }
@@ -288,13 +313,13 @@ export class AgentsManager {
   }
   async stopTask(id: string) { await this.calls.stop(id); await this.lists.restart() }
 
-  /** Keeps the log of a task current until the returned function is called. */
+  /** Keeps the log of a task current until the returned function is called. `id/work` is about one of its works. */
   openTask(id: string) {
     let entry = this.open.get(id)
     if (!entry) {
       const newest = new Newest()
       const reader = new Reader(async signal => {
-        const answer = await this.calls.task(id, signal)
+        const answer = await this.calls.task(taskOf(id), signal, id.split('/')[1])
         if (signal.aborted || !newest.takes(answer)) return
         const { bootId: _boot, revision: _revision, ...shown } = this.details.get(id) ?? answer, { bootId: _b, revision: _r, ...next } = answer
         if (this.details.has(id) && same(shown, next)) return
@@ -316,10 +341,16 @@ export class AgentsManager {
 }
 
 const rowOf = ({ account: { id, cli, source, enabled }, signedIn, signIn }: AgentAccount): AccountRow => ({ id, cli, source, ready: signedIn && enabled, signInAt: signIn?.askedAt })
+const taskOf = (id: string) => id.split('/')[0]
 function taskRow(task: AgentTask): TaskRow {
   const { id, createdAt, parent, askers } = task.task
+  const chats = [...parent ? [parent] : [], ...askers ?? []], works = (task.works?.length ?? 0) > 1 ? task.works! : undefined
   return {
-    id, createdAt, active: taskActive(task), chats: [...parent ? [parent] : [], ...askers ?? []],
+    id, createdAt, active: taskActive(task), chats,
+    pieces: taskPieces(task).map(([name, piece], index) => ({
+      id: name, createdAt: works?.[index].at ?? createdAt, active: taskActive(piece),
+      chats: works ? [...new Set([parent, works[index].chat].flatMap(chat => chat ?? []))] : chats,
+    })),
     accounts: [...new Set([task, ...task.helpers ?? []].filter(taskActive).flatMap(item => item.agent?.account ?? []))],
   }
 }

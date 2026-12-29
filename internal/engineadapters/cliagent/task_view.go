@@ -36,6 +36,10 @@ type RunView struct {
 	Answer   string // the agent's own last message, without what the engine adds in Output
 	Output   *enginebridge.FinalOutput
 	Peer     *Peer // the agent that asked for it, if one did
+	// Source is the SourceRef of its message, and empty for what the engine asked for itself.
+	Source string
+	Turn   string   // the CLI's own turn, which messages that joined it share
+	Steps  []string // every tool that it started, written as Step; only with messages
 }
 
 // View returns a copy with up to the given number of messages.
@@ -50,7 +54,10 @@ func (e *Engine) View(ctx context.Context, ref enginebridge.SessionRef, messages
 	view := View{Picked: copyJSON(s.data.Picked), Effort: s.data.Effort, Background: s.data.Background, Helpers: slices.Clone(s.data.Helpers)}
 	view.Untold = slices.ContainsFunc(s.data.Notices, func(n noticeState) bool { return !n.Accepted })
 	for _, r := range s.data.Runs {
-		run := RunView{Ref: s.runRef(r), At: r.At, Ended: r.Ended, State: copyJSON(r.State), Stopping: r.Cancelled, Answer: r.Text, Peer: copyJSON(r.Peer)}
+		run := RunView{Ref: s.runRef(r), At: r.At, Ended: r.Ended, State: copyJSON(r.State), Stopping: r.Cancelled, Answer: r.Text, Peer: copyJSON(r.Peer), Source: r.Source, Turn: r.Turn}
+		if messages > 0 {
+			run.Steps = slices.Clone(r.Tools)
+		}
 		if len(r.Tools) > 0 {
 			run.Step = r.Tools[len(r.Tools)-1]
 		}

@@ -117,6 +117,10 @@ func TestMessageAndAnswerJoinTheRunningTurn(t *testing.T) {
 	if err := h.Send(t.Context(), answer); err == nil {
 		t.Fatal("one question was answered twice")
 	}
+	// The message has a line of its own in the chat, where the work goes on. The answer has none.
+	if works := h.view(task.ID).Works; len(works) != 2 || works[0].State != "completed" || works[1].State != "running" && works[1].State != "waiting" {
+		t.Fatalf("works: %+v", works)
+	}
 	open()
 	eventually(t, "it completes", func() bool { return h.state(task.ID) == "completed" })
 }
@@ -206,6 +210,20 @@ func TestAnAppKeepsOneSessionAcrossRequestsAndRestarts(t *testing.T) {
 	eventually(t, "it is changed", func() bool { return slices.Contains(h.answers(), "Grouped.") })
 	if session := a.openedWith(t, 1).SessionID; session != "fixture" {
 		t.Fatalf("the CLI went on in %q", session)
+	}
+	// Each request keeps a place of its own, in the chat that it is from. The second one joined
+	// the turn of the first, so what came of both is told with it.
+	works := h.view(id).Works
+	if len(works) != 3 || works[2].Chat != "" || works[2].State != "completed" || !works[0].At.Equal(again.Task.CreatedAt) || !works[2].At.After(works[1].At) {
+		t.Fatalf("works: %+v", works)
+	}
+	if asked := []string{works[0].Chat, works[1].Chat}; !slices.Contains(asked, "travel") || !slices.Contains(asked, "main") {
+		t.Fatalf("asked in %q", asked)
+	}
+	for i, want := range []string{"", "Built.", "Grouped."} {
+		if detail, err := h.ReadWork(t.Context(), "", id, works[i].ID); err != nil || detail.Said != want || (detail.Result != nil) != (want != "") {
+			t.Fatalf("work %d: said %q, result %v, %v", i, detail.Said, detail.Result, err)
+		}
 	}
 	for _, chat := range []string{"travel", "main", "app-chat"} {
 		if list, err := h.List(t.Context(), chat); err != nil || len(list) != 1 {
