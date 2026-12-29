@@ -589,3 +589,18 @@ func TestPartsThatProtectTheOwnerAreNamed(t *testing.T) {
 		}
 	}
 }
+
+func TestTheCardSaysInWhichAppsAChangeShows(t *testing.T) {
+	for want, files := range map[string][]string{
+		"not in the phone app":  {"frontend/src/topics/TopicsList.tsx", "internal/host/server.go"},
+		"in the phone app only": {"mobile/src/topics/ChatRow.tsx"},
+		"and in the phone app.": {"frontend/src/topics/TopicsList.tsx", "mobile/src/topics/ChatRow.tsx"},
+	} {
+		if got := installDetail(Change{Said: "Done.", Files: files}); !strings.Contains(got, want) {
+			t.Errorf("%v: %q does not say %q", files, got, want)
+		}
+	}
+	if got := installDetail(Change{Said: "Done.", Files: []string{"internal/host/server.go"}}); got != "Done." {
+		t.Errorf("a change of the server says %q", got)
+	}
+}

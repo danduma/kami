@@ -8,7 +8,7 @@ export type SelfChange = {
   id: string; title: string; state: ChangeState; created: string; updated: string
   request?: string; plan?: string; reason?: string; said?: string; findings?: string
   asked?: string; seen?: boolean; approval?: string
-  parts?: ProtectingPart[]; failures?: { check: string; tests: string[]; text?: string }[]
+  files?: string[]; parts?: ProtectingPart[]; failures?: { check: string; tests: string[]; text?: string }[]
   oneWay?: boolean; shared?: boolean; team?: boolean; version?: string; release?: string; on?: boolean; sets?: { update?: boolean }
 }
 /** `release` is set for one that the owner did not change. */
@@ -84,9 +84,17 @@ export function findingsOf(change: SelfChange) {
   return /NO FINDINGS/i.test(text) ? '' : text
 }
 
+/** Where the owner sees a change. The apps have their own pages, so one of them can lack it. It is empty for what only Kami's server does. */
+export function shownIn(change: Pick<SelfChange, 'files'>): 'onWide' | 'onPhone' | 'onAll' | undefined {
+  const drawn = (change.files ?? []).filter(file => /\.(tsx|css|html|svg|png)$/.test(file)), wide = drawn.some(file => /^(frontend|desktop)\//.test(file)), phone = drawn.some(file => file.startsWith('mobile/'))
+  return wide && phone ? 'onAll' : wide ? 'onWide' : phone ? 'onPhone' : undefined
+}
+
 /** What an owner should know before installing: how far it reaches, what it touches, and which checks fail. */
-export function factsOf(change: SelfChange, say: (key: 'oneWay' | 'shared' | 'team' | 'parts' | 'fails' | ProtectingPart, name?: string) => string) {
+export function factsOf(change: SelfChange, say: (key: 'onWide' | 'onPhone' | 'onAll' | 'oneWay' | 'shared' | 'team' | 'parts' | 'fails' | ProtectingPart, name?: string) => string) {
+  const where = shownIn(change)
   return [
+    ...(where ? [say(where)] : []),
     ...(['oneWay', 'shared', 'team'] as const).filter(fact => change[fact]).map(fact => say(fact)),
     ...(change.parts?.length ? [say('parts', change.parts.map(part => say(part)).join(', '))] : []),
     ...(change.failures ?? []).map(failure => say('fails', [failure.check, ...(failure.tests ?? [])].join(' · '))),

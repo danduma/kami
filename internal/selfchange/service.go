@@ -905,10 +905,35 @@ func (s *Service) decide(ctx context.Context, change Change) error {
 	return err
 }
 
+// shownIn says in which of the apps the owner sees a change. The phone app has pages of its own, so a change of the web
+// interface alone does not show there. It is empty for a change of only the server.
+func shownIn(files []string) string {
+	var wide, phone bool
+	for _, file := range files {
+		switch filepath.Ext(file) {
+		case ".tsx", ".css", ".html", ".svg", ".png":
+			wide = wide || strings.HasPrefix(file, "frontend/") || strings.HasPrefix(file, "desktop/")
+			phone = phone || strings.HasPrefix(file, "mobile/")
+		}
+	}
+	switch {
+	case wide && phone:
+		return "You see it in the browser, in the Mac and Windows app and in the phone app."
+	case wide:
+		return "You see it in the browser and in the Mac and Windows app, not in the phone app."
+	case phone:
+		return "You see it in the phone app only."
+	}
+	return ""
+}
+
 // installDetail is the card in words. The apps show the same from the record of the change.
 func installDetail(c Change) string {
 	var text strings.Builder
 	text.WriteString(cmp.Or(c.Said, c.Plan, "Kami starts again with this selection of your changes."))
+	if where := shownIn(c.Files); where != "" {
+		text.WriteString("\n\n" + where)
+	}
 	if c.OneWay {
 		text.WriteString("\n\nThis changes how data is saved. Going back would lose what came after.")
 	}

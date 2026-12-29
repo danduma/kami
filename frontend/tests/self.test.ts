@@ -55,6 +55,15 @@ test('the card says how far a change reaches, what it touches and what fails', (
   assert.deepEqual([changesKami({ kind: 'kami.write' }), changesKami({ kind: 'kami.install' }), changesKami({ kind: 'mail.send' })], ['make', 'install', undefined])
 })
 
+test('the card says in which of the apps a change shows', () => {
+  const say = (key: Parameters<Parameters<typeof factsOf>[1]>[0], name?: string) => selfText('en', key, name)
+  const where = (...files: string[]) => factsOf(change({ files }), say)[0]
+  assert.match(where('frontend/src/topics/TopicsList.tsx', 'frontend/tests/topics.test.ts'), /not in the phone app/)
+  assert.match(where('mobile/src/topics/ChatRow.tsx'), /phone app only/)
+  assert.match(where('frontend/src/topics/TopicsList.tsx', 'mobile/src/topics/ChatRow.tsx'), /and in the phone app/)
+  assert.equal(where('internal/host/server.go', 'docs/changing-kami.md'), undefined)
+})
+
 test('only an installed change is turned off and on', () => {
   assert.equal(canSwitch(change({ state: 'installed', version: 'v', on: true })), true)
   assert.equal(canSwitch(change({ state: 'installed', version: 'v', on: false })), true)
