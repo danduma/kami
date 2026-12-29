@@ -57,6 +57,25 @@ An area such as Customers lives either in Kami or in one connected program. `are
 Records from outside have `from` with the connection, the number there and a link, and are
 read-only in Kami. That way no two places can disagree about who is right.
 
+A plugin says with `record` what an item is (`accounts.Record`). The connected account keeps
+these records in its own table (`internal/connectors/records.go`) with a mark that rises with
+each change, also while nobody uses them. `internal/company/mirror.go` copies them, in one of
+three ways:
+
+- `theirs`: the area lives there. What the program says replaces what is here. Fields that only
+  Kami has stay, and those are the owner's to change.
+- `ours`: papers and deals name customers and products. If those live in Kami, they are only
+  completed, never replaced.
+- `lines`: bank lines go through the same command as a file, so they are matched and sorted, and
+  none comes twice.
+
+What has no field goes into `extra`. The collection `copies` says for each program when it was read
+and what went wrong. `area.compare` puts both sides beside each other before an area moves. After
+it moved to Kami, `from.left` has the day, and the records are the owner's.
+
+A connected account of the category Banks is read without being asked for. An accounting program
+or Stripe gives its bank lines after `area.feed`.
+
 ## Invoices of a country
 
 `internal/company/invoice` has the rules of the countries that Kami knows: tax rates, what an

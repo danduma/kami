@@ -32,14 +32,46 @@ read.
 | Todoist | Token or browser | Open tasks |
 | ClickUp | Token or browser | Tasks |
 | Airtable | Token or browser | Records |
-| HubSpot | Token | Contacts, companies, deals |
+| HubSpot | Service key | Contacts, companies, deals |
+| Stripe | Restricted key or browser | Customers, invoices, bank lines of the balance |
 | Slack search, Figma, Calendly | Token | No copy; Kami asks the service |
-| Monday, Sentry, Stripe, Intercom | Token or browser | No copy; Kami asks the service |
+| Monday, Sentry, Intercom | Token or browser | No copy; Kami asks the service |
 | Any other service with an MCP server | Address, with a token or browser sign-in | No copy |
 
 "Browser" uses the MCP server that the service itself runs. It needs no setup,
 but Kami cannot keep a searchable copy that way. To let Kami take part in Slack
 conversations, use [Channels](channels.md).
+
+### Programs of a business
+
+| Program | Connect with | Kept searchable |
+| --- | --- | --- |
+| Xero | Your own Xero app | Contacts, invoices, bills, credit notes, products, bank lines |
+| QuickBooks | Your own Intuit app | Customers, suppliers, invoices, quotes, bills, products, bank lines |
+| Shopify | Your own app in the Shopify Dev Dashboard | Customers, orders, products, stock |
+| Mailchimp | API key | Newsletter contacts, campaigns |
+
+These are plugins. HubSpot, Stripe and these four also say what their data is: a customer, an
+invoice, a payment. Once you say that customers live in HubSpot, or that the accounts are in
+Xero, the ready Apps, the reports and Kami's answers use those records.
+[Data of the business](company-data.md#one-home-for-each-area) explains how.
+
+### Banks
+
+Kami can only read there. It cannot pay.
+
+| Service | Where | Connect with |
+| --- | --- | --- |
+| SimpleFIN | United States, Canada | Setup token. SimpleFIN charges a small yearly price |
+| Plaid | United States, Canada | Your own Plaid account; the trial has ten bank sign-ins |
+| Enable Banking | Europe | Your own application there, linked to your own accounts. For a company's accounts, ask Enable Banking whether you need an agreement |
+
+New lines come in about four times a day, and go to **Money** by themselves. A bank in Europe wants
+you to sign in again about every six months. Kami tells you ten days before. Until then, and for
+every other bank, a statement as a file works too.
+
+Some sign-ins end on a page of heykami.com that shows an address. Copy it and paste it into Kami.
+The page sends nothing anywhere; the address works only together with the keys in your Kami.
 
 ### Social networks
 

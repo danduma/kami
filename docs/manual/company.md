@@ -42,6 +42,8 @@ Some countries only accept invoices from an approved program. Kami tells you if 
 
 Download a statement from your bank and choose the file in **Money**. Kami finds which invoice or bill each line pays, and asks about the rest. It remembers your answers.
 
+Or connect your bank on the page **Plugins**, under **Banks**. New lines then come in by themselves. Kami can read there, and cannot pay.
+
 ![The cash of the next weeks, with the least that should stay](images/cash.png)
 
 **The next 13 weeks** shows what will come in and go out. Try something out before you decide:
@@ -70,13 +72,19 @@ Kami names the place and the few things behind it. Tap a number to see them your
 
 ## Use the program you have
 
-If your customers are in HubSpot or your payments in Stripe, they can stay there. Tell Kami, or look under **Company → Where things are**. Each part has one home: Kami shows what is in the other program and changes it there.
+Your customers can stay in HubSpot, your invoices in Xero or QuickBooks, your products in Shopify. Connect the program on the page **Plugins** and tell Kami:
 
-You can also move. Kami brings in customers from contacts or a table, and bank lines from most formats.
+> Our customers are in HubSpot. Use those.
+
+Each part has one home. Kami shows what is in the other program, counts with it, and changes it there after you agree. **Company → Where things are** shows what comes from where, and when it was last read.
+
+For a program that is not on the list, ask Kami to make a plugin.
+
+You can also move to Kami. It first compares both sides and shows you the difference. Kami brings in customers from contacts or a table, and bank lines from most formats.
 
 ## What needs you today
 
-**Today** has a line for the business only when something waits for you: a customer without an answer, a bill that is due, a question about a bank line, or a week in which the cash gets short. Tap it to go there. On a quiet day there is nothing.
+**Today** has a line for the business only when something waits for you: a customer without an answer, a bill that is due, a question about a bank line, a week in which the cash gets short, or a connected program that could not be read. Tap it to go there. On a quiet day there is nothing.
 
 ## Let your team help
 
