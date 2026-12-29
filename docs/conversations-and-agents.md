@@ -365,7 +365,7 @@ Settings says so beside each of these.
 
 **Five places, on every device:** Chats, Today, Plans, Documents, Apps. Today holds ideas
 and the feed. Plans holds goals and scheduled tasks. Everything else is in Settings, in five
-groups: Assistant, Memory, Accounts, AI and General.
+groups: General, Assistant, AI, Accounts and Memory.
 
 - **Chat** opens on the main chat. Pinned apps sit in one row at its top, as
   icons with a short live line such as "€420 left" or "3 due". The row folds away
