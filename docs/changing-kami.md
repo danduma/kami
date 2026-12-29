@@ -12,8 +12,9 @@ it. This page says how it works and how to get out of trouble.
 | --- | --- |
 | Host: chats, tools, memory, schedules | Yes, for the account that asks |
 | Web interface and Controller | Yes. All accounts share them, so only the owner of the installation can change them |
-| Desktop app | It has its own copy of the interface. **Use my changed interface** in its menu shows the one of the server |
-| Phone app | No. It needs [a new build](../mobile/README.md) |
+| App for Mac and Windows | Its pages, which are those of the web interface. Windows, menus and tray need [a new build](../desktop/README.md) |
+| Android app | Its pages. Permissions, widgets and other native code need [a new build](../mobile/README.md) |
+| iPhone app | No. It needs [a new build](../mobile/README.md) |
 | Recovery service | No. It comes only from releases |
 
 It needs a Docker installation with the recovery service, and an account of a coding CLI under
@@ -41,6 +42,30 @@ change itself there.
 7. **Kept.** A bar on every screen asks for **Keep**.
 
 Both cards need a press. Typing yes is not enough, also where that is switched on.
+
+## Where a change shows
+
+The browser and the app for Mac and Windows share their pages (`frontend`). The phone app has its own (`mobile`)
+and uses the code of `frontend/src` that draws nothing. A change can therefore show in one app and not in the other, so Kami
+says it at each step:
+
+- Every message tells Kami in which app it was written (`X-Client-App`). A plan names the apps in which the owner
+  will see the change, which are all of them unless there is a reason.
+- The coding agent ends with a line for each app that says where to look. The files of the change have to agree. If an
+  app of the plan is missing, the agent is sent back once.
+- Both cards and **Your changes** name every app, also one in which nothing looks different. The bar with
+  **Keep** says it for the app that it is in: where to look, or in which other app to look.
+
+The apps have their own copy of the pages. They get the changed ones from the server that they are signed in to:
+
+- They ask `/v1/interface` when they start, when the owner comes back to them, and when Kami runs another version.
+- **The owner decides once for each server**, because the pages can do all that the app can. An app never shows the pages
+  of one server for an account on another.
+- **The Android app** gets a script and its images, compares them with the hashes in the list, and starts its pages
+  anew. It waits while a message is being written or spoken. If the new pages do not start twice, and after each update of the app, it
+  shows its own. They must need the same native parts as the installed app has
+  (`mobile/scripts/native-parts.cjs`); otherwise the app says that both have to be updated.
+- When the owner goes back or turns the change off, the apps return to their own pages.
 
 ## The recovery service
 

@@ -40,7 +40,11 @@ Often there is an easier way: a setting, a preference, [an app](apps.md), a [sch
 
 Then you have ten minutes to try it and press **Keep**. If you don't, or if something is broken, the version before comes back by itself. Your chats and memories stay.
 
-It needs an account for a [coding agent](agents.md). The phone app doesn't change this way. The Mac and Windows app shows a changed interface after you choose **Use my changed interface** in its menu.
+It needs an account for a [coding agent](agents.md).
+
+**In which app do you see it?** The browser, the Mac and Windows app and the phone app look different, so Kami makes a change for all of them unless you want it in only one. Both cards say for each app where to look, or that nothing looks different there. So does the bar with **Keep**, for the app that you have in front of you.
+
+The first time, the phone app and the Mac and Windows app ask whether to show your changes. Choose **Show it** on the phone or **Show them** on the computer. Later changes then appear by themselves. You can turn this off on the phone under **Your changes**, and on the computer with **Use my changed interface** in the menu. The iPhone app doesn't show your changes.
 
 ### Your changes
 
