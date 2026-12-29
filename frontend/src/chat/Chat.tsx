@@ -9,7 +9,7 @@ import { useChief } from '../bots/chief'
 import { FirstActions } from './FirstActions'
 import { greetedBy, isGreeting } from './welcome'
 import { useLocale } from '../locale'
-import { Hammer, Phone, X } from 'lucide-react'
+import { Hammer, Palette, Phone, X } from 'lucide-react'
 import { HarnessAvatar } from '../HarnessAvatar'
 import { useChiefState } from '../bots/useChiefState'
 import { APIError, logChatTiming, postCalls, readTranscript, saveReaction, sendMessage, stopTurn, updateQueue } from '../api/controller'
@@ -43,6 +43,11 @@ import { messagePlaces, offeredReplies, quoteOf, toggleReaction, type MessageQuo
 import type { MessageCalls } from './MessageParts'
 import { TypingBubble } from './TypingBubble'
 import { WhyThis } from '../memory/WhyThis'
+import { useThemeMode } from '../layout/Theme'
+import { ThemePicker } from '../themes/ThemePicker'
+import { useChatLook } from '../themes/useChatThemes'
+import { lookStyle, Wallpaper } from '../themes/Wallpaper'
+import { themeText } from '../themes/words'
 import { FeedbackDialog } from './FeedbackDialog'
 import { currentSign } from './sign'
 import { useAwaited } from './useAwaited'
@@ -154,6 +159,9 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   const app = useKnownApps().find(row => row.chat && row.chat === id)
   const showChat = useStable(onShow)
   const topics = useTopics(), slug = isMain || app ? '' : topics.topicOf(id ?? ''), topic = slug ? topics.topics.find(item => item.slug === slug) : undefined
+  // The quick window stands over other apps, and stays plain.
+  const mode = useThemeMode(), look = useChatLook(quick ? undefined : id, topic?.sessionId, mode)
+  const [theming, setTheming] = useState(''), closeTheming = useCallback(() => setTheming(''), [])
   const timings = useMemo(() => browserTimings(platform.storage + '-chat-timings', timing => logChatTiming(userId, timing)), [userId])
   const cached = id ? cache.get(id) : undefined
   const [transcript, setTranscript] = useState(() => cached?.transcript ?? emptyTranscript())
@@ -552,7 +560,8 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   </>, [answering, userId, id, settingsVersion, openModels, permission, submitting])
   const phone = id && voiceAvailable && <button type="button" className="icon-button" aria-label={t('Talk to {name}', { name: called })} title={t('Talk to {name}', { name: called })} onClick={() => { composerText.current?.stopDictation(); setCalling(true) }}><Phone size={wide ? 17 : 18} /></button>
   const improve = id && <button type="button" className="chat-improve" onClick={() => { setOptionsOpen(false); setImproving(true) }}><Hammer size={16} />{selfText(language, 'improve')}</button>
-  const options = (!wide || improve) && <ChatOptions open={optionsOpen} setOpen={setOptionsOpen} more={wide}>{!wide && pickers}{improve}</ChatOptions>
+  const themed = id && !quick && <button type="button" className="chat-improve" onClick={() => { setOptionsOpen(false); setTheming(id) }}><Palette size={16} />{themeText(language, 'title')}</button>
+  const options = (!wide || improve) && <ChatOptions open={optionsOpen} setOpen={setOptionsOpen} more={wide}>{!wide && pickers}{themed}{improve}</ChatOptions>
   return (
     <main className="workspace" hidden={hidden} inert={drawerOpen || filesOverlay}>
       <WorkspaceHeader title="New chat" name={isMain ? called : app?.title ?? (topics.titleOf(id ?? '') || undefined)} onTitle={isMain ? onKami : undefined} actions={!onClosePanel ? <>{headerActions}{wide && <>{phone}{options}</>}</> : wide && options} start={<>
@@ -564,6 +573,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
         onSettings={() => { setModelRequired(undefined); onSettings() }} onChoose={() => {
           setModelRequired(undefined); if (!wide) setOptionsOpen(true); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.model-picker-trigger')?.click())
         }} />}
+      {theming && theming === id && <ThemePicker key={id} userId={userId} chat={id} topicChat={topic?.sessionId} close={closeTheming} onMake={text => { composerText.current?.suggest(text, [text.trim()]); composer.current?.focus() }} />}
       {improving && id && <ImproveKami key={id} chat={id} close={() => setImproving(false)} />}
       {rating && id && <FeedbackDialog userId={userId} chat={id} message={rating} close={() => setRating(undefined)} />}
       {why && id && <WhyThis userId={userId} chat={id} turn={why.turn} close={() => setWhy(undefined)} onNote={onNote} tell={(text, tapped) => deliver(text, [], tapped, true, why.quote)} />}
@@ -573,7 +583,8 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
           <HarnessAvatar className="welcome-avatar" size={128} state="idle" />
         </div>
       ) : (
-        <div className={'conversation' + (showWelcome ? ' is-welcome' : '') + (quick && !talks ? ' is-quiet' : '') + (pinned.length ? ' has-pinned-apps' : '')}>
+        <div style={look && lookStyle(look)} className={'conversation' + (look ? ' themed' : '') + (showWelcome ? ' is-welcome' : '') + (quick && !talks ? ' is-quiet' : '') + (pinned.length ? ' has-pinned-apps' : '')}>
+          {look && <Wallpaper look={look} userId={userId} dark={mode === 'dark'} />}
           {!quick && pinned.length > 0 && <PinnedApps apps={pinned} folded={!atBottom} onOpen={openApp} />}
           <div className="welcome-copy" aria-hidden={!showWelcome}>
             <HarnessAvatar className="welcome-avatar" size={128} state="idle" />

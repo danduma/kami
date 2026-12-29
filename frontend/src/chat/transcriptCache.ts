@@ -123,6 +123,7 @@ export class TranscriptCache {
       else if (type === 'schedule/changed') this.notify('@schedule')
       else if (type === 'self.changed') this.notify('@self')
       else if (type === 'topics.changed') this.notify('@topics')
+      else if (type === 'themes.changed') this.notify('@themes')
       else if (type === 'extensions.changed' || type === 'plugins.state' || type === 'mcp.state') this.notify('@extensions')
       else if (type === 'sessions.changed') this.notify('@sessions')
       return

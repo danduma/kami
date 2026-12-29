@@ -40,7 +40,7 @@ NOT_CODE = ["!docs/", "!reports/", "!research_notes/", "!test-results/"]
 GO = ["", *NOT_CODE, "!sim/", "!assets/", "!frontend/", "!mobile/", "!desktop/", "frontend/embed_disabled.go", "frontend/embed_release.go", "frontend/src/i18n/", "frontend/tests/",
       "mobile/scripts/", "desktop/scripts/", "!*.test.ts", "!*.test.cjs", "!AGENTS.md", "!CONTRIBUTING.md", "!README.md", "!README.zh-CN.md"]
 CLIENT = ["frontend/", "mobile/", "extensions/", "api/", "assets/", "build/apps/", "internal/apps/", "internal/cards/",
-          "internal/clientlocale/", "docs/providers.md"]
+          "internal/clientlocale/", "internal/themes/", "docs/providers.md"]
 IMAGES = ["", *NOT_CODE, "!sim/", "!mobile/", "!desktop/", "docs/providers.md"]
 READS = {
     "ci-self": ["scripts/", "frontend/", "mobile/", "desktop/"],

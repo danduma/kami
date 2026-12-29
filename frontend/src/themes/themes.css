@@ -1,0 +1,62 @@
+.chat-wallpaper { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.chat-wallpaper > i { position: absolute; inset: 0; animation: wallpaper-shows 260ms ease-out; }
+.chat-wallpaper > .cover { background-position: center; background-size: cover; }
+.chat-wallpaper > .dimmed { filter: brightness(.4) saturate(.85); }
+.chat-wallpaper > .tile { opacity: var(--shown); -webkit-mask: var(--picture) center top / var(--tile-size,460px); mask: var(--picture) center top / var(--tile-size,460px); }
+@keyframes wallpaper-shows { from { opacity: 0; } }
+
+/* Over a picture every word stands on a ground of its own. */
+.conversation.themed .chat-input::before { display: none; }
+.conversation.themed > .pinned-apps { background: none; }
+.conversation.themed .assistant-message:not(.quiet) > .message-blocks { width: fit-content; max-width: 100%; padding: 11px 16px; border-radius: 4px 14px 14px 14px; background: var(--kami-bubble); }
+.conversation.themed .user-message .message-blocks { border-radius: 14px 14px 4px 14px; }
+.conversation.themed .assistant-message.linked-message > .message-blocks { border-radius: 4px 14px 14px 14px; }
+.conversation.themed .typing-bubble { background: var(--kami-bubble); }
+.conversation.themed :is(.transcript > .chat-status, .history-actions > .text-button, .grow-in > .chat-status) { width: fit-content; max-width: 100%; margin-inline: auto; padding: 4px 13px; border-radius: 14px; background: var(--kami-bubble); }
+.conversation.themed :is(.message-actions, .message-topic, .message-updated, .message > .message-quote) { width: fit-content; padding-inline: 8px; border-radius: 14px; background: color-mix(in srgb,var(--kami-bubble) 88%,transparent); }
+.conversation.themed .message-actions { padding-inline: 2px; }
+.conversation.themed .message > .message-quote { padding-block: 5px; }
+.conversation.themed :not(.message-blocks *).agent-task { padding: 1px 12px; background: color-mix(in srgb,var(--kami-bubble) 92%,transparent); }
+.conversation.themed .day-start { padding: 16px 20px 20px; border-radius: 18px; background: color-mix(in srgb,var(--kami-bubble) 88%,transparent); }
+.conversation.themed .message-reaction { background: var(--kami-bubble); }
+.conversation.themed .quick-replies button:not([aria-pressed=true]) { background: var(--kami-bubble); }
+.conversation.themed .composer { background: var(--kami-bubble); }
+
+.workspace:has(> .theme-picker) { position: relative; }
+.theme-picker { position: absolute; z-index: 40; top: 80px; right: 16px; bottom: 16px; width: 372px; max-height: 660px; display: flex; flex-direction: column; gap: 14px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--floating); box-shadow: var(--popover-shadow); outline: none; animation: popover-enter 180ms var(--ease); }
+.theme-picker > * { flex: none; }
+.theme-picker > header { display: flex; align-items: center; justify-content: space-between; }
+.theme-picker h2 { margin: 0; font-size: 15px; font-weight: 560; }
+.theme-own { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.theme-own button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 6px 8px; border-radius: 10px; background: var(--surface-2); color: var(--ink); font-size: 13px; }
+.theme-own button:hover { background: var(--surface-hover); }
+.theme-own svg { flex: none; color: var(--accent); }
+.theme-picker > .theme-tiles { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(3,1fr); align-content: start; gap: 14px 12px; margin: 0 -6px; padding: 4px 6px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.theme-tile { display: grid; gap: 7px; min-width: 0; padding: 0; text-align: center; }
+.theme-sample { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; height: 124px; padding: 9px; overflow: hidden; border-radius: 12px; background: var(--canvas); box-shadow: inset 0 0 0 1px var(--line); --tile-size: 170px; transition: box-shadow 140ms; }
+.theme-sample > .chat-wallpaper { z-index: -1; }
+.theme-sample > i { width: 62%; height: 17px; border-radius: 3px 8px 8px 8px; background: var(--sample,var(--surface-2)); }
+.theme-sample > i:last-child { align-self: flex-end; width: 50%; border-radius: 8px 8px 3px 8px; background: var(--bubble); }
+.theme-tile:hover .theme-sample { box-shadow: 0 0 0 1px var(--line-strong); }
+.theme-tile[aria-checked=true] .theme-sample { box-shadow: 0 0 0 2px var(--floating), 0 0 0 4px var(--ink); }
+.theme-name { overflow: hidden; color: var(--muted); font-size: 12px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.theme-tile[aria-checked=true] .theme-name { color: var(--ink); font-weight: 550; }
+.theme-colours.look-colours { flex-wrap: nowrap; justify-content: space-between; gap: 5px; padding: 4px; }
+.theme-colours.look-colours button { width: 20px; height: 20px; flex: none; }
+.theme-colours.look-colours button[aria-checked='true'] { box-shadow: 0 0 0 2px var(--floating), 0 0 0 4px var(--ink); }
+.theme-picker > footer { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-height: 38px; }
+.theme-picker > footer > p { flex: 1; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.theme-picker > footer > .text-button:first-child { margin-right: auto; }
+.theme-picker .primary-button { min-width: 92px; } .theme-picker .primary-button:disabled { opacity: .35; }
+.theme-picker .danger-button { min-height: 38px; padding: 0 14px; border-radius: 8px; background: var(--danger-soft); color: var(--danger); font-size: 13px; font-weight: 500; }
+.theme-picker > .feedback { margin: 0; }
+@media (max-width: 760px) {
+  /* A sheet below the chat, with the looks in a row, so that the chat stays in view. */
+  .theme-picker { inset: auto 0 0; width: auto; max-height: none; gap: 12px; padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 20px 20px 0 0; }
+  .theme-picker > .theme-tiles { flex: none; display: flex; overflow: auto hidden; gap: 12px; margin: 0 -16px; padding: 4px 16px; scrollbar-width: none; }
+  .theme-tile { flex: 0 0 88px; }
+  .theme-colours.look-colours { justify-content: flex-start; gap: 13px; margin: 0 -16px; padding: 4px 16px; overflow: auto hidden; scrollbar-width: none; }
+  .theme-colours.look-colours button { width: 32px; height: 32px; }
+  .theme-own button { min-height: 44px; font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .chat-wallpaper > i, .theme-picker { animation: none; } }

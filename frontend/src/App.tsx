@@ -20,6 +20,9 @@ import { PlacesContext } from './apps/placesContext'
 import { TopicsManager } from './topics/TopicsManager'
 import { TopicsContext } from './topics/useTopics'
 import type { Topic } from './topics/topic'
+import { ThemesStore } from './themes/store'
+import { ThemesContext } from './themes/useChatThemes'
+import { forgetThemes, webThemes } from './themes/webKept'
 import { useCallback, useMemo, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocale } from './locale'
 import { ArrowLeft, PanelRight, X } from 'lucide-react'
@@ -198,6 +201,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
  const appRequest = useCallback(<T,>(path: string, options?: RequestInit) => request<T>(path, options, userId), [userId])
   const [appCache] = useState(() => new AppCache((path, options) => requestNow(path, options, userId), browserAppStorage(platform.origin() + '/' + userId), new BrowserAppMedia(platform.origin() + '/' + userId, userId, appAccess, appRequest)))
   const [topics] = useState(() => new TopicsManager(appRequest))
+  const [themes] = useState(() => new ThemesStore(appRequest, webThemes(userId)))
   const [memory] = useState(() => new MemoryManager(memoryApi(appRequest)))
   const [activity] = useState(() => new ActivityManager(activityApi(appRequest)))
   const [permissions] = useState(() => new PermissionsManager(permissionsApi(appRequest)))
@@ -327,6 +331,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
 
   useEffect(() => hostReady ? followServer(userId, transcriptCache) : undefined, [hostReady, userId, transcriptCache])
   useEffect(() => hostReady ? topics.start(transcriptCache) : undefined, [hostReady, topics, transcriptCache])
+  useEffect(() => hostReady ? themes.start(transcriptCache) : undefined, [hostReady, themes, transcriptCache])
   useEffect(() => hostReady ? waiting.follow(transcriptCache) : undefined, [hostReady, waiting, transcriptCache])
   useEffect(() => hostReady ? self.follow(transcriptCache) : undefined, [hostReady, self, transcriptCache])
 
@@ -692,7 +697,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
   const unread = { chats: chatsUnread, apps: appsUnread }, newChat = () => { void start().catch(() => {}) }
   const plansTabs = (value: 'goals' | 'tasks', topic?: string) => <PlansTabs value={value} onChange={next => { if (next !== value) next === 'goals' ? showBoard('goals', topic) : showTasks(topic) }} />
   return (
-    <AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><SelfContext.Provider value={self}>
+    <AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><ThemesContext.Provider value={themes}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><SelfContext.Provider value={self}>
     <KeepBar />
     <div className={'app' + (filesOpen ? ' app-files-open' : '') + (chatsShown ? ' app-sidebar-open' : '') + (panelShown ? ' app-panel-open' : '') + (section === 'apps' ? ' app-apps' : '') + (talking ? ' app-talking' : '')}>
       {(small || !chatsShown) && <NavigationRail {...account} page={railPage} chatsOpen={drawerOpen} unread={unread} onOpen={openPage} onSidebar={wide ? () => keepSidebar(true) : undefined} />}
@@ -761,6 +766,6 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
         onAsk={askAbout} onAppPage={(id, from) => showApps(id, from)} onTalk={(chat, text) => { if (text) setOutgoing({ session: chat, text, send: true }); if (chat !== selected || section !== 'chats') choose(chat) }}
         onChat={(chat, id, seq) => showRequest(chat, id, seq)} onSignIn={openWaiting} onPlans={() => showTasks()} onAll={openKami} />}
       {hostReady && <HostFiles userId={userId} open={filesOpen} overlay={filesOverlay} onClose={closeFiles} />}
-    </div></SelfContext.Provider></AgentsContext.Provider></PlacesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider>
+    </div></SelfContext.Provider></AgentsContext.Provider></PlacesContext.Provider></ThemesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider>
   )
 }

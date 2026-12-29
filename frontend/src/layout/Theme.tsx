@@ -18,6 +18,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return <Context.Provider value={{ theme, setTheme, toggle: () => setTheme(value => value === 'light' ? 'dark' : 'light') }}>{children}</Context.Provider>
 }
 export const useTheme = () => useContext(Context)!
+/** Light in a page on its own, without a provider. */
+export const useThemeMode = () => useContext(Context)?.theme ?? 'light'
 export function ThemeToggle() {
   const { t } = useLocale(), value = useTheme()
   const label = t(value.theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme')

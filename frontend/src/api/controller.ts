@@ -365,6 +365,10 @@ export async function fetchChatFile(userId: string, id: string, file: FileRef, n
   return response.blob()
 }
 
+export async function fetchThemePicture(userId: string, path: string) {
+  return (await requireSuccess(await fetch(path, { headers: { 'X-User-ID': userId } }), userId)).blob()
+}
+
 export async function fetchDocument(userId: string, id: string, signal?: AbortSignal) {
   return (await requireSuccess(await fetch(documentContent(id), { headers: { 'X-User-ID': userId }, signal }), userId)).blob()
 }
