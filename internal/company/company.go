@@ -25,7 +25,7 @@ const Name = "company"
 
 // version of the definitions. Raise it with any change below definitions/, and add what
 // changes the records to update.
-const version = 4
+const version = 5
 
 //go:embed definitions/*.json
 var definitions embed.FS
@@ -77,7 +77,7 @@ func New(store *shared.Store) *Service {
 }
 
 func (s *Service) commands() []shared.Command {
-	return slices.Concat(partyCommands(), s.areaCommands(), s.paperCommands(), s.movementCommands(), s.periodCommands(), s.reportCommands(), s.fileCommands(), s.letterCommands(), s.mapCommands(), s.needCommands())
+	return slices.Concat(partyCommands(), s.areaCommands(), s.paperCommands(), s.movementCommands(), s.periodCommands(), s.reportCommands(), s.ledgerCommands(), s.fileCommands(), s.letterCommands(), s.mapCommands(), s.needCommands())
 }
 
 func (s *Service) Exists() bool { return s.Shared.Has(Name) }
@@ -153,6 +153,8 @@ type Business struct {
 	OrderNumbers      string       `json:"orderNumbers,omitempty"`
 	Accountant        string       `json:"accountant,omitempty"`
 	MinimumCash       *Amount      `json:"minimumCash,omitempty"`
+	YearStarts        int          `json:"yearStarts,omitempty"`
+	Chart             string       `json:"chart,omitempty"`
 }
 
 type Address struct {

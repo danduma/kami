@@ -25,7 +25,7 @@ type Area struct {
 var Areas = []Area{
 	{"customers", "Customers", "customers", "People, firms, open deals and what was said", "customers", []string{"parties", "deals", "touches"}},
 	{"invoices", "Invoices", "invoices", "Quotes, invoices, reminders and who still owes", "money", []string{"papers"}},
-	{"money", "Money", "money", "Bank lines, receipts, the end of the month and the cash ahead", "money", []string{"accounts", "movements", "categories", "commitments", "periods", "rules"}},
+	{"money", "Money", "money", "Bank lines, receipts, the end of the month and the cash ahead", "money", []string{"accounts", "movements", "categories", "commitments", "periods", "rules", "entries", "chart"}},
 	{"support", "Support", "support", "Questions and complaints, and until when they are due", "support", []string{"cases"}},
 	{"marketing", "Marketing", "marketing", "Campaigns, posts and who agreed to get news", "marketing", []string{"campaigns"}},
 	{"company", "Company", "company", "The map: what goes in and out, and how it runs", "", []string{"boxes"}},

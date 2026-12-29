@@ -13,6 +13,7 @@
     {"name": "reason", "title": "Reason", "kind": "text"},
     {"name": "closedAt", "title": "Closed at", "kind": "time"},
     {"name": "closedBy", "title": "Closed by", "kind": "text"},
+    {"name": "booked", "title": "Its entries stay", "kind": "yesno", "hidden": true},
     {"name": "folder", "title": "Folder", "kind": "file"}
   ]
 }

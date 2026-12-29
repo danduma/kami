@@ -1,0 +1,19 @@
+{
+  "collection": "chart",
+  "title": "Accounts of the ledger",
+  "about": "What the ledger is kept in. Kami adds the accounts that it needs. The number and the name can be changed at any time.",
+  "commands": [
+    "type",
+    "group",
+    "category",
+    "account"
+  ],
+  "fields": [
+    {"name": "number", "title": "Number", "kind": "text", "needed": true, "search": true, "sort": true, "place": "list"},
+    {"name": "name", "title": "Name", "kind": "text", "needed": true, "search": true, "place": "list"},
+    {"name": "type", "title": "Kind", "kind": "choice", "choices": [{"id": "asset", "title": "Has"}, {"id": "liability", "title": "Owes"}, {"id": "equity", "title": "Own money"}, {"id": "income", "title": "Income"}, {"id": "cost", "title": "Cost"}], "sort": true, "place": "list"},
+    {"name": "group", "title": "Group", "kind": "text", "hidden": true},
+    {"name": "category", "title": "Category", "kind": "link", "to": "categories"},
+    {"name": "account", "title": "Bank account", "kind": "link", "to": "accounts"}
+  ]
+}

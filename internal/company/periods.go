@@ -262,8 +262,10 @@ func (s *Service) closePeriod(ctx context.Context, tx *shared.Tx, in periodInput
 	}
 	set["balances"] = balances
 	checked.Closed = true
-	_, err = tx.Put(ctx, "periods", in.Month, set)
-	return checked, err
+	if _, err = tx.Put(ctx, "periods", in.Month, set); err != nil {
+		return checked, err
+	}
+	return checked, s.fixLedger(ctx, tx)
 }
 
 func (s *Service) openPeriod(ctx context.Context, tx *shared.Tx, in periodInput) (any, error) {
@@ -276,7 +278,7 @@ func (s *Service) openPeriod(ctx context.Context, tx *shared.Tx, in periodInput)
 	}
 	opened := []string{}
 	for _, r := range all {
-		if _, err := tx.Put(ctx, "periods", r.ID, map[string]any{"state": "open", "reason": orNil(in.Reason)}); err != nil {
+		if _, err := tx.Put(ctx, "periods", r.ID, map[string]any{"state": "open", "reason": orNil(in.Reason), "booked": nil}); err != nil {
 			return nil, err
 		}
 		opened = append(opened, r.ID)

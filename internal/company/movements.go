@@ -58,17 +58,19 @@ type Suggestion struct {
 
 // Account is a bank account, the till, a card, a loan or a payment service.
 type Account struct {
-	ID        string  `json:"id"`
-	Name      string  `json:"name"`
-	Kind      string  `json:"kind"`
-	Currency  string  `json:"currency"`
-	IBAN      string  `json:"iban,omitempty"`
-	Opening   *Amount `json:"opening,omitempty"`
-	OpenedOn  string  `json:"openedOn,omitempty"`
-	Balance   *Amount `json:"balance,omitempty"`
-	BalanceOn string  `json:"balanceOn,omitempty"`
-	Private   bool    `json:"private,omitempty"`
-	Archived  bool    `json:"archived,omitempty"`
+	ID       string  `json:"id"`
+	Name     string  `json:"name"`
+	Kind     string  `json:"kind"`
+	Currency string  `json:"currency"`
+	IBAN     string  `json:"iban,omitempty"`
+	Opening  *Amount `json:"opening,omitempty"`
+	OpenedOn string  `json:"openedOn,omitempty"`
+	// OpeningRate is what one of its currency was worth then.
+	OpeningRate float64 `json:"openingRate,omitempty"`
+	Balance     *Amount `json:"balance,omitempty"`
+	BalanceOn   string  `json:"balanceOn,omitempty"`
+	Private     bool    `json:"private,omitempty"`
+	Archived    bool    `json:"archived,omitempty"`
 }
 
 func account(ctx context.Context, tx *shared.Tx, id string) (Account, error) {

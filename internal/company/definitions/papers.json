@@ -26,7 +26,9 @@
     "of",
     "reminders",
     "sentAt",
-    "sentTo"
+    "sentTo",
+    "rate",
+    "rateOn"
   ],
   "locked": "issued",
   "open": [
@@ -77,6 +79,8 @@
     {"name": "category", "title": "Category", "kind": "text"},
     {"name": "tags", "title": "Tags", "kind": "text", "many": true, "search": true},
     {"name": "unsure", "title": "Read by Kami, not checked yet", "kind": "yesno"},
+    {"name": "rate", "title": "Exchange rate", "kind": "number"},
+    {"name": "rateOn", "title": "Rate on", "kind": "date"},
     {"name": "archived", "title": "Archived", "kind": "yesno"},
     {"name": "note", "title": "Note", "kind": "text", "search": true}
   ]

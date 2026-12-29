@@ -30,8 +30,8 @@ var parts = map[string]struct {
 	"customers": {[]string{"items"}, []string{"party.twins"}, []string{"party.join", "party.split", "party.file"}},
 	"invoices": {[]string{"parties", "items"}, []string{"country", "paper.letter", "paper.page", "report"},
 		[]string{"paper.answer", "paper.cancel", "paper.discard", "paper.file", "paper.files", "paper.issue", "paper.pay", "paper.receive", "paper.remind", "paper.repeat", "paper.save", "paper.send", "paper.sent", "paper.turn"}},
-	"money": {[]string{"papers", "parties"}, []string{"country", "forecast", "movement.suggest", "needs", "paper.page", "period.check", "report"},
-		[]string{"movement.add", "movement.answer", "movement.file", "movement.import", "movement.match", "movement.rate", "movement.remove", "movement.sort", "movement.transfer", "movement.unmatch", "paper.file", "paper.files", "paper.pay", "paper.receive", "period.close", "period.folder", "period.open"}},
+	"money": {[]string{"papers", "parties"}, []string{"books", "country", "forecast", "movement.suggest", "needs", "paper.page", "period.check", "report"},
+		[]string{"ledger.account", "ledger.add", "ledger.export", "ledger.make", "ledger.rate", "ledger.remove", "ledger.start", "movement.add", "movement.answer", "movement.file", "movement.import", "movement.match", "movement.rate", "movement.remove", "movement.sort", "movement.transfer", "movement.unmatch", "paper.file", "paper.files", "paper.pay", "paper.receive", "period.close", "period.folder", "period.open"}},
 	"support":   {[]string{"parties", "papers", "items", "touches"}, nil, []string{"case.send"}},
 	"marketing": {[]string{"parties"}, nil, nil},
 	// The numbers of the map show the money too, so they need both.

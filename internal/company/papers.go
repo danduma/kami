@@ -115,6 +115,8 @@ type Paper struct {
 	Unsure      bool          `json:"unsure,omitempty"`
 	Archived    bool          `json:"archived,omitempty"`
 	Note        string        `json:"note,omitempty"`
+	Rate        float64       `json:"rate,omitempty"`
+	RateOn      string        `json:"rateOn,omitempty"`
 	From        *Origin       `json:"from,omitempty"`
 }
 

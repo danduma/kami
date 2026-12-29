@@ -33,6 +33,7 @@
     {"name": "orderNumbers", "title": "Order numbers", "kind": "text"},
     {"name": "quoteNumbers", "title": "Quote numbers", "kind": "text"},
     {"name": "yearStarts", "title": "First month of the business year", "kind": "number"},
+    {"name": "chart", "title": "Chart of accounts of the ledger", "kind": "text", "hidden": true},
     {"name": "minimumCash", "title": "Warn when cash falls below", "kind": "amount"},
     {"name": "accountant", "title": "Accountant (mail)", "kind": "text"}
   ]

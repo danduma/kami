@@ -15,6 +15,7 @@
     {"name": "bank", "title": "Bank", "kind": "text"},
     {"name": "opening", "title": "Balance at the start", "kind": "amount"},
     {"name": "openedOn", "title": "Start", "kind": "date"},
+    {"name": "openingRate", "title": "Exchange rate at the start", "kind": "number"},
     {"name": "balance", "title": "Balance at the bank", "kind": "amount", "place": "list"},
     {"name": "balanceOn", "title": "Balance of", "kind": "date"},
     {"name": "connection", "title": "Connected account (its id)", "kind": "text", "hidden": true},
