@@ -7,6 +7,7 @@ import { useModelAuthorization } from '../../frontend/src/settings/useModelAutho
 import { useChatGPTModels } from '../../frontend/src/settings/useChatGPTModels'
 import { AuthorizationProgress } from './extensions/Authorizations'
 import { Choice } from './extensions/Choice'
+import { EffortSlider } from './EffortSlider'
 import { Controller } from './api'
 import { effortNames, efforts, type ReasoningEffort } from '../../frontend/src/settings/effort'
 import { useLocale } from './locale'
@@ -52,7 +53,7 @@ export function ChatGPTConnection({ api, id, endpoint, isDefault, defaultEffort 
         ...(selected && !catalog.models.some(model => model.slug === selected) ? [{ value: selected, label: selected }] : []),
         ...catalog.models.map(model => ({ value: model.slug, label: model.display_name || model.slug })),
       ]} onChange={slug => { void save({ models: chatGPTModelSelection(slug, catalog.models) }) }} />
-      <Choice label="Default effort" value={endpoint.reasoningEffort || defaultEffort} disabled={busy} options={efforts.map(value => ({ value, label: t(effortNames[value]) }))} onChange={value => { void save({ reasoningEffort: value }) }} />
+      <EffortSlider label="Default effort" value={endpoint.reasoningEffort || defaultEffort} disabled={busy} options={efforts.map(value => ({ value, label: t(effortNames[value]) }))} onChange={value => { void save({ reasoningEffort: value as ReasoningEffort }) }} />
       {catalog.loading && <Hint>{t('Loading…')}</Hint>}
       {catalog.error && <><Hint error>{t(catalog.error)}</Hint><Button label={t('Retry')} disabled={busy || catalog.loading} onPress={catalog.retry} /></>}
     </>}

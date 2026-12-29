@@ -1,12 +1,13 @@
-import { effortName } from '../../frontend/src/settings/effort'
+import { effortName, keptEffort, routeEfforts } from '../../frontend/src/settings/effort'
 import { modelName, namedModels } from '../../frontend/src/settings/modelName'
 import { useState, type ComponentRef, type ReactNode, type Ref } from 'react'
 import { Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
 import { FileText, ImagePlus, Images, X } from 'lucide-react-native'
-import type { ChatQuestion, Route } from '../../frontend/src/api/routeCalls'
+import type { ChatQuestion, Route, RouteOption } from '../../frontend/src/api/routeCalls'
 import { chatRouteState, defaultModel, healthText, nativeRoute, optionFor, routeOf, waitingText } from '../../frontend/src/agents/routes'
 import { useRoutes } from '../../frontend/src/agents/useRoutes'
 import { Choice } from './extensions/Choice'
+import { EffortSlider } from './EffortSlider'
 import { FileIcon } from './FileIcon'
 import type { LibraryEntry } from './library'
 import { useLocale } from './locale'
@@ -58,31 +59,24 @@ export function AttachmentToolbarSheet({ close, photos, images, files }: { close
   </SheetScroll>}</Sheet>
 }
 
-/** Chooses the harness of one chat: Kami's own, Kami's automatic choice or a coding agent's account. */
-export function ChatRouteChoice({ chat }: { chat: string }) {
-  const { t, language } = useLocale(), { manager, view } = useRoutes(chat)
-  const [busy, setBusy] = useState(false), [error, setError] = useState('')
-  const clis = view?.options.filter(option => option.engine === 'cli') ?? []
-  if (!manager || !view?.chat || !clis.length) return null
-  const preferred = view.chat.preferred, chosen = optionFor(view.options, preferred)
-  const model = chosen?.models?.find(item => item.id === preferred.model)
-  async function choose(route: Route) {
-    setBusy(true); setError('')
-    try { await manager!.saveChat(chat, route) }
-    catch { setError(t('Could not switch the harness. Try again.')) }
-    finally { setBusy(false) }
-  }
+/** Chooses the harness of one chat: Kami's own, Kami's automatic choice or a coding agent's account, with its model and effort.
+ * Nothing is saved here; the sheet applies the choice. */
+export function ChatRouteChoice({ options, value, disabled, onChange }: { options: readonly RouteOption[]; value: Route; disabled?: boolean; onChange: (route: Route) => void }) {
+  const { t, language } = useLocale()
+  const clis = options.filter(option => option.engine === 'cli')
+  if (!clis.length) return null
+  const chosen = optionFor(options, value), cli = chosen?.engine === 'cli' ? chosen : undefined
+  const usual = defaultModel(cli)
   return <View style={{ gap: 10 }}>
-    <Choice label="Harness" value={preferred.engine === 'auto' ? 'auto' : chosen?.engine === 'cli' ? chosen.id : 'native'} disabled={busy} onChange={value => {
-      const option = clis.find(item => item.id === value)
-      void choose(value === 'auto' ? { engine: 'auto' } : option ? routeOf(option) : nativeRoute)
+    <Choice label="Harness" value={value.engine === 'auto' ? 'auto' : cli ? cli.id : 'native'} disabled={disabled} onChange={next => {
+      const option = clis.find(item => item.id === next)
+      onChange(next === 'auto' ? { engine: 'auto' } : option ? routeOf(option) : nativeRoute)
     }} options={[{ value: 'native', label: 'Kami, with the chat’s model' }, { value: 'auto', label: 'Automatic' },
       ...clis.map(option => ({ value: option.id, label: option.label + (option.health === 'ready' ? '' : ' · ' + healthText(option, t, language)) }))]} />
-    {chosen?.engine === 'cli' && !!chosen.models?.length && <Choice label="Model" value={preferred.model ?? ''} disabled={busy} onChange={value => { void choose(routeOf(chosen, value)) }}
-      options={[{ value: '', label: t('Default ({name})', { name: modelName(defaultModel(chosen)?.name || defaultModel(chosen)?.id || '') }) }, ...namedModels(chosen.models).map(item => ({ value: item.id, label: item.name }))]} />}
-    {chosen?.engine === 'cli' && !!model?.efforts?.length && <Choice label="Effort" value={preferred.effort ?? ''} disabled={busy} onChange={value => { void choose(routeOf(chosen, model.id, value)) }}
-      options={[{ value: '', label: 'Default' }, ...model.efforts.map(effort => ({ value: effort, label: effortName(effort, t) }))]} />}
-    <Hint error>{error}</Hint>
+    {cli && !!cli.models?.length && <Choice label="Model" value={value.model ?? ''} disabled={disabled} onChange={model => onChange(routeOf(cli, model, keptEffort(value.effort, cli, model)))}
+      options={[{ value: '', label: t('Default ({name})', { name: modelName(usual?.name || usual?.id || '') }) }, ...namedModels(cli.models).map(item => ({ value: item.id, label: item.name }))]} />}
+    {cli && <EffortSlider label="Effort" value={value.effort ?? ''} disabled={disabled} onChange={effort => onChange(routeOf(cli, value.model, effort))}
+      options={[{ value: '', label: t('Default') }, ...routeEfforts(cli, value.model).map(effort => ({ value: effort, label: effortName(effort, t) }))]} />}
   </View>
 }
 

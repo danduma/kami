@@ -2,74 +2,100 @@ import { activeEffort, effortNames, efforts, type ReasoningEffort } from '../../
 import { namedModels } from '../../frontend/src/settings/modelName'
 import { find } from '../../frontend/src/layout/find'
 import { useLocale } from './locale'
-import { chatHarness } from '../../frontend/src/agents/routes'
+import { sameRoute } from '../../frontend/src/agents/routes'
+import type { Route } from '../../frontend/src/api/routeCalls'
+import { EffortSlider } from './EffortSlider'
 import { useRoutes } from '../../frontend/src/agents/useRoutes'
 import { ChatRouteChoice } from './ChatComposer'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Alert, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
-import { Check, Plus, Share2, Trash2 } from 'lucide-react-native'
+import { Check, Plus, Settings2, Share2, Trash2 } from 'lucide-react-native'
 import { Controller, problem, type ModelSelection, type ModelSettings } from './api'
 import type { Answer, PendingQuestion } from '../../frontend/src/chat/transcript'
 import { FileIcon } from './FileIcon'
 import { deleteLibrarySelection, formatSize, pickFiles, pickPhotos, readLibrary, shareLibrarySelection, subscribeLibrary, type Kind, type LibraryEntry } from './library'
 import { accent, Button, Field, edge, glass, Hint, IconButton, ink, muted, Panel, s, Sheet, SheetScroll, wash } from './ui'
 
+const sameSelection = (a?: ModelSelection | null, b?: ModelSelection | null) => a?.endpointId === b?.endpointId && a?.modelId === b?.modelId && (a?.reasoningEffort ?? '') === (b?.reasoningEffort ?? '')
+
+/** The harness, model and effort of a chat. What the owner changes here is saved together with Apply. */
 export function ModelSheet({ api, chat, choice, close, choose, settingsOpen }: {
   api: Controller; chat?: string; choice?: ModelSelection | null; close: () => void; choose: (choice: ModelSelection) => Promise<void>; settingsOpen: () => void
 }) {
   const { t } = useLocale()
-  // Kami's models do not matter to a chat that a coding agent answers.
-  const harness = Boolean(chat && chatHarness(useRoutes(chat, Boolean(chat)).view))
+  const { view: routes, manager } = useRoutes(chat, Boolean(chat))
   const [data, setData] = useState<ModelSettings>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [search, setSearch] = useState('')
+  const [draftRoute, setDraftRoute] = useState<Route>()
+  const [draftModel, setDraftModel] = useState<ModelSelection>()
   useEffect(() => {
     api.modelSettings().then(setData).catch(e => setError(problem(e, '无法读取模型列表。')))
   }, [api])
-  const selected = choice ?? { endpointId: data?.defaultEndpointId ?? '', modelId: data?.endpoints[data.defaultEndpointId]?.models[0] }
+  const saved = routes?.chat?.preferred, route = draftRoute ?? saved
+  // Kami's models do not matter to a chat that a coding agent answers.
+  const harness = Boolean(chat && route?.engine && route.engine !== 'native')
+  const usual: { endpointId: string; modelId?: string; reasoningEffort?: ReasoningEffort } = { endpointId: data?.defaultEndpointId ?? '', modelId: data?.endpoints[data.defaultEndpointId]?.models[0] }
+  const selected = draftModel ?? choice ?? usual
   const endpoints = Object.entries(data?.endpoints ?? {}), all = endpoints.reduce((sum, [, endpoint]) => sum + endpoint.models.length, 0)
   const groups = endpoints.map(([endpointId, endpoint]) => ({ endpointId, name: endpoint.name,
     models: find(namedModels(endpoint.models.map(id => ({ id }))).map(model => ({ modelId: model.id, title: model.name, also: model.id })), search, Infinity) })).filter(group => group.models.length)
   const effort = activeEffort(data, selected.modelId ? { ...selected, modelId: selected.modelId } : undefined)
-  async function setEffort(reasoningEffort: ReasoningEffort) {
-    if (!selected.modelId) return
+  async function apply(dismiss: (action: () => void) => void) {
+    const routeChanged = Boolean(chat && draftRoute && saved && !sameRoute(draftRoute, saved))
+    const modelChanged = Boolean(draftModel && !sameSelection(draftModel, choice))
     setBusy(true); setError('')
-    try { await choose({ ...selected, modelId: selected.modelId, reasoningEffort }) }
-    catch (e) { setError(problem(e, '无法切换模型。')) }
+    try {
+      if (modelChanged) {
+        try { await choose(draftModel!) }
+        catch (e) { throw new Error(problem(e, '无法切换模型。')) }
+      }
+      if (routeChanged) {
+        try { await manager!.saveChat(chat!, draftRoute!) }
+        catch { throw new Error('Could not switch the harness. Try again.') }
+      }
+      dismiss(() => {})
+    } catch (e) { setError((e as Error).message) }
     finally { setBusy(false) }
   }
-  return <Sheet title={t('选择模型')} onClose={close}>{afterClose => <SheetScroll>
-    {!!chat && <ChatRouteChoice chat={chat} />}
-    {!harness && effort && <View style={{ gap: 6 }}><Text style={s.caption}>{t('Effort')}</Text><View style={[s.row, { gap: 6 }]}>
-      {efforts.map(value => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: value === effort }} disabled={busy} onPress={() => { void setEffort(value) }}
-        style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: value === effort ? wash : glass }}>
-        <Text numberOfLines={2} style={[s.meta, { textAlign: 'center', color: value === effort ? accent : ink }]}>{t(effortNames[value])}</Text></Pressable>)}
-    </View></View>}
-    {!harness && data && !Object.keys(data.endpoints).length && <Hint>{t('请先添加端点并设置默认模型。')}</Hint>}
-    {!harness && all > 1 && <TextInput accessibilityLabel={t('Search models')} placeholder={t('Search models')} placeholderTextColor={muted} value={search} onChangeText={setSearch}
-      autoCapitalize="none" autoCorrect={false} style={s.field} />}
-    {!harness && !!search.trim() && !groups.length && <Hint>{t('No matching models.')}</Hint>}
-    {!harness && groups.map(({ endpointId, name, models }) => <View key={endpointId} style={{ gap: 6 }}>
-      {/* Which endpoint a model comes from only matters when there are several. */}
-      {endpoints.length > 1 && <Text style={s.caption}>{name}</Text>}
-      {models.map(({ modelId, title }) => {
-        const active = endpointId === selected.endpointId && modelId === selected.modelId
-        return <Pressable key={modelId} accessibilityRole="button" accessibilityState={{ selected: active }} disabled={busy} onPress={async () => {
-          setBusy(true)
-          setError('')
-          try { await choose({ endpointId, modelId, ...(choice?.reasoningEffort && { reasoningEffort: choice.reasoningEffort }) }); close() }
-          catch (e) { setError(problem(e, '无法切换模型。')) }
-          finally { setBusy(false) }
-        }} style={[s.row, { minHeight: 48, paddingHorizontal: 13, borderRadius: 13, backgroundColor: active ? wash : glass }]}>
-          <Text numberOfLines={2} style={[s.body, { flex: 1 }]}>{title}</Text>{active && <Check size={17} color={accent} />}
-        </Pressable>
-      })}
-    </View>)}
-    <Button label={t('打开模型设置')} onPress={() => afterClose(settingsOpen)} />
-    <Hint error>{t(error)}</Hint>
-  </SheetScroll>}</Sheet>
+  return <Sheet title={t('选择模型')} onClose={close}>{afterClose => <>
+    <SheetScroll>
+      {!!chat && routes && route && <ChatRouteChoice options={routes.options} value={route} disabled={busy} onChange={setDraftRoute} />}
+      {!harness && data && !Object.keys(data.endpoints).length && <Hint>{t('请先添加端点并设置默认模型。')}</Hint>}
+      {!harness && all > 1 && <TextInput accessibilityLabel={t('Search models')} placeholder={t('Search models')} placeholderTextColor={muted} value={search} onChangeText={setSearch}
+        autoCapitalize="none" autoCorrect={false} style={[s.field, styles.search]} />}
+      {!harness && !!search.trim() && !groups.length && <Hint>{t('No matching models.')}</Hint>}
+      {!harness && groups.map(({ endpointId, name, models }) => <View key={endpointId} style={{ gap: 4 }}>
+        {/* Which endpoint a model comes from only matters when there are several. */}
+        {endpoints.length > 1 && <Text style={s.caption}>{name}</Text>}
+        {models.map(({ modelId, title }) => {
+          const active = endpointId === selected.endpointId && modelId === selected.modelId
+          return <Pressable key={modelId} accessibilityRole="button" accessibilityState={{ selected: active }} disabled={busy}
+            onPress={() => setDraftModel({ endpointId, modelId, ...(selected.reasoningEffort && { reasoningEffort: selected.reasoningEffort }) })}
+            style={[s.row, styles.model, { backgroundColor: active ? wash : glass }]}>
+            <Text numberOfLines={1} style={[styles.modelName, active && { fontWeight: '600' }]}>{title}</Text>{active && <Check size={16} color={accent} />}
+          </Pressable>
+        })}
+      </View>)}
+      {!harness && effort && selected.modelId && <EffortSlider label="Effort" value={effort} disabled={busy} options={efforts.map(value => ({ value, label: t(effortNames[value]) }))}
+        onChange={value => setDraftModel({ ...selected, modelId: selected.modelId!, reasoningEffort: value as ReasoningEffort })} />}
+      <Hint error>{t(error)}</Hint>
+    </SheetScroll>
+    <View style={styles.actions}>
+      <IconButton label={t('打开模型设置')} disabled={busy} onPress={() => afterClose(settingsOpen)}><Settings2 color={muted} size={20} /></IconButton>
+      <View style={{ flex: 1 }}><Button label={t('Cancel')} disabled={busy} onPress={() => afterClose(() => {})} /></View>
+      <View style={{ flex: 1 }}><Button primary label={t('Apply')} busy={busy} onPress={() => { void apply(afterClose) }} /></View>
+    </View>
+  </>}</Sheet>
 }
+
+const styles = StyleSheet.create({
+  search: { minHeight: 42, fontSize: 15, paddingVertical: 8 },
+  model: { minHeight: 42, paddingHorizontal: 12, borderRadius: 12, gap: 8 },
+  modelName: { flex: 1, color: ink, fontSize: 15, lineHeight: 20 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8 },
+})
 
 export function LibrarySheet({ kind, close, add, remove }: {
   kind: Kind; close: () => void; add: (items: LibraryEntry[]) => void; remove: (ids: string[]) => void

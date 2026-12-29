@@ -169,6 +169,7 @@ export const chinese: Readonly<Record<string, string>> = {
   "Delete chat?": "删除此会话？",
   "will disappear from the chat list. Its data will stay on disk.": "将从会话列表隐藏，数据会保留在磁盘上。",
   "Cancel": "取消",
+  "Apply": "应用",
   "Deleting…": "正在删除…",
   "Could not load model settings.": "无法读取模型设置。",
   "Settings were saved, but the Host could not apply them. Reopen the account to load the saved settings.": "设置已保存，但 Host 未能应用。请重新打开账号。",

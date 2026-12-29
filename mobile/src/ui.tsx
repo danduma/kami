@@ -157,7 +157,7 @@ export function Sheet({ title, children, onClose, onBack, drawer = false, raised
 export type PageChrome = { header?: ReactNode; navigation?: ReactNode; bottomInset?: number }
 
 export function SheetScroll({ children, header, navigation, bottomInset = 0, embedded = false, scrollOffset }: PageChrome & { children: ReactNode; embedded?: boolean; scrollOffset?: { current: number } }) {
-  if (!embedded) return <ScrollView bounces={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={s.sheetBody}>{children}</ScrollView>
+  if (!embedded) return <ScrollView bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={s.sheetBody}>{children}</ScrollView>
   return <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentOffset={{ x: 0, y: scrollOffset?.current ?? 0 }} scrollEventThrottle={120} onScroll={event => { if (scrollOffset) scrollOffset.current = event.nativeEvent.contentOffset.y }} stickyHeaderIndices={navigation ? [1] : undefined}
     contentContainerStyle={{ paddingBottom: bottomInset + 24 }}>
     <View>{header}</View>

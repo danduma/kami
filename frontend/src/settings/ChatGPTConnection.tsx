@@ -1,4 +1,5 @@
 import { effortNames, efforts, type ReasoningEffort } from './effort'
+import { EffortSlider } from '../layout/EffortSlider'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { useLocale } from '../locale'
@@ -70,9 +71,9 @@ export function ChatGPTConnection({ userId, id, endpoint, isDefault, defaultEffo
       <div className="model-connection-choices">
         <Select label={t('Model')} value={selected} placeholder={selected ? modelName(selected) : t('Choose a ChatGPT model')} disabled={busy || catalog.loading || !catalog.models.length}
           options={namedModels(catalog.models.map(model => ({ id: model.slug, name: model.display_name }))).map(model => ({ value: model.id, label: model.name }))} onChange={slug => { void save({ models: chatGPTModelSelection(slug, catalog.models) }) }} />
-        <Select label={t('Default effort')} value={endpoint.reasoningEffort || defaultEffort} disabled={busy}
-          options={efforts.map(value => ({ value, label: t(effortNames[value]) }))} onChange={reasoningEffort => { void save({ reasoningEffort }) }} />
       </div>
+      <EffortSlider label={t('Default effort')} value={endpoint.reasoningEffort || defaultEffort} disabled={busy}
+        options={efforts.map(value => ({ value, label: t(effortNames[value]) }))} onChange={reasoningEffort => { void save({ reasoningEffort: reasoningEffort as ReasoningEffort }) }} />
       {catalog.loading && <p className="model-muted" role="status">{t('Loading…')}</p>}
       {catalog.error && <div className="model-load-error"><p className="account-error" role="alert">{t(catalog.error)}</p><button className="model-secondary" type="button" disabled={catalog.loading || busy} onClick={catalog.retry}>{t('Retry')}</button></div>}
     </div>}

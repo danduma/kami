@@ -9,7 +9,8 @@ import { Logo } from '../brands/Logo'
 import { useLocale } from '../locale'
 import { Select } from '../layout/Select'
 import { useChange } from './Connections'
-import { effortName } from './effort'
+import { effortName, keptEffort, routeEfforts } from './effort'
+import { EffortSlider } from '../layout/EffortSlider'
 import './routes.css'
 
 const choicesOf = ({ default: route, automatic, fixed, alternatives, preferences }: RoutesView): RouteChoices => ({ default: route, automatic, fixed, alternatives, preferences })
@@ -21,7 +22,6 @@ export function ChatHarness() {
   const save = (patch: Partial<RouteChoices>) => { if (view) void change(() => manager.save({ ...choicesOf(view), ...patch })) }
   const options = view ? rankedOptions(view.options) : []
   const chosen = view && optionFor(view.options, view.default)
-  const model = chosen?.models?.find(item => item.id === view?.default.model)
   const unused = view ? view.options.filter(option => !view.alternatives.some(route => optionFor(view.options, route) === option) && option !== chosen) : []
   return <section className="route-settings" aria-labelledby={field + 'title'}>
     <h3 id={field + 'title'} className="connection-heading">{t('Chat harness')}</h3>
@@ -35,11 +35,11 @@ export function ChatHarness() {
         save({ default: option ? routeOf(option) : nativeRoute })
       }} />
       {chosen && !!chosen.models?.length && <div className="route-pair">
-        <Select label={t('Model')} value={view.default.model ?? ''} onChange={id => save({ default: routeOf(chosen, id) })}
+        <Select label={t('Model')} value={view.default.model ?? ''} onChange={id => save({ default: routeOf(chosen, id, keptEffort(view.default.effort, chosen, id)) })}
           options={[{ value: '', label: t('Default ({name})', { name: defaultModel(chosen)?.name || defaultModel(chosen)?.id || '' }) }, ...chosen.models.map(item => ({ value: item.id, label: item.name || item.id }))]} />
-        {!!model?.efforts?.length && <Select label={t('Effort')} value={view.default.effort ?? ''} onChange={effort => save({ default: routeOf(chosen, model.id, effort) })}
-          options={[{ value: '', label: t('Default') }, ...model.efforts.map(effort => ({ value: effort, label: effortName(effort, t) }))]} />}
       </div>}
+      {chosen?.engine === 'cli' && <EffortSlider label={t('Effort')} value={view.default.effort ?? ''} disabled={busy} onChange={effort => save({ default: routeOf(chosen, view.default.model, effort) })}
+        options={[{ value: '', label: t('Default') }, ...routeEfforts(chosen, view.default.model).map(effort => ({ value: effort, label: effortName(effort, t) }))]} />}
       <label className="route-check"><input type="checkbox" checked={view.automatic} onChange={event => save({ automatic: event.target.checked })} />
         <span>{t('Let Kami choose the best harness for each turn')}<small>{t('It follows your cost and speed choices below.')}</small></span></label>
       <label className="route-check"><input type="checkbox" checked={view.fixed} onChange={event => save({ fixed: event.target.checked })} />

@@ -5,6 +5,8 @@ import { resetTime, windowName } from '../../../frontend/src/agents/text'
 import { useRouteNotices, useRoutes, useRoutesManager } from '../../../frontend/src/agents/useRoutes'
 import { useChange } from '../connections/shared'
 import { Choice } from '../extensions/Choice'
+import { EffortSlider } from '../EffortSlider'
+import { effortName, keptEffort, routeEfforts } from '../../../frontend/src/settings/effort'
 import { TextAction, Toggle, x } from '../extensions/shared'
 import { useLocale } from '../locale'
 import { Logo } from '../Logo'
@@ -18,7 +20,6 @@ export function ChatHarness() {
   if (!manager) return null
   const save = (patch: Partial<RouteChoices>) => { if (view) void change(() => manager.save({ ...choicesOf(view), ...patch })) }
   const chosen = view && optionFor(view.options, view.default)
-  const model = chosen?.models?.find(item => item.id === view?.default.model)
   const unused = view ? view.options.filter(option => option !== chosen && !view.alternatives.some(route => optionFor(view.options, route) === option)) : []
   return <View style={styles.group}>
     <Text accessibilityRole="header" style={s.caption}>{t('Chat harness')}</Text>
@@ -31,10 +32,10 @@ export function ChatHarness() {
         const option = view.options.find(item => item.id === value)
         save({ default: option ? routeOf(option) : nativeRoute })
       }} options={[{ value: 'native', label: 'Kami, with the chat’s model' }, ...view.options.map(option => ({ value: option.id, label: option.label }))]} />
-      {chosen && !!chosen.models?.length && <Choice label="Model" value={view.default.model ?? ''} disabled={busy} onChange={value => save({ default: routeOf(chosen, value) })}
+      {chosen && !!chosen.models?.length && <Choice label="Model" value={view.default.model ?? ''} disabled={busy} onChange={value => save({ default: routeOf(chosen, value, keptEffort(view.default.effort, chosen, value)) })}
         options={[{ value: '', label: t('Default ({name})', { name: defaultModel(chosen)?.name || defaultModel(chosen)?.id || '' }) }, ...chosen.models.map(item => ({ value: item.id, label: item.name || item.id }))]} />}
-      {chosen && !!model?.efforts?.length && <Choice label="Effort" value={view.default.effort ?? ''} disabled={busy} onChange={value => save({ default: routeOf(chosen, model.id, value) })}
-        options={[{ value: '', label: 'Default' }, ...model.efforts.map(effort => ({ value: effort, label: effort }))]} />}
+      {chosen?.engine === 'cli' && <EffortSlider label="Effort" value={view.default.effort ?? ''} disabled={busy} onChange={value => save({ default: routeOf(chosen, view.default.model, value) })}
+        options={[{ value: '', label: t('Default') }, ...routeEfforts(chosen, view.default.model).map(effort => ({ value: effort, label: effortName(effort, t) }))]} />}
       <Toggle label="Let Kami choose the best harness for each turn" checked={view.automatic} disabled={busy} onChange={automatic => save({ automatic })} />
       <Toggle label="Stay on the chosen harness when it fails" checked={view.fixed} disabled={busy} onChange={fixed => save({ fixed })} />
       {!view.fixed && <View style={styles.group}>

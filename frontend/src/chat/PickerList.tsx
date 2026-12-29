@@ -57,10 +57,3 @@ function grouped(rows: ModelRow[]) {
   for (const row of rows) groups.set(row.group, [...groups.get(row.group) ?? [], row])
   return [...groups.values()].flat()
 }
-
-/** A row of small buttons, for the effort. */
-export function PickerSegments({ label, value, options, disabled, onChange }: { label: string; value: string; options: { value: string; label: string }[]; disabled?: boolean; onChange: (value: string) => void }) {
-  return <div className="model-picker-effort" role="group" aria-label={label}><span>{label}</span><div>
-    {options.map(option => <button type="button" key={option.value} disabled={disabled} aria-pressed={option.value === value} onClick={() => onChange(option.value)}>{option.label}</button>)}
-  </div></div>
-}
