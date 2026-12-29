@@ -52,6 +52,8 @@ Or connect your bank on the page **Plugins**, under **Banks**. New lines then co
 
 At the end of a month, **Months** says what is still missing. Then you close it and get a folder for your accountant with all lines, invoices and receipts.
 
+Does your accountant want a full ledger with a balance sheet? Choose **Keep a full ledger** under **Months**. Kami makes it from your invoices, bills and bank lines, also from older ones, and saves it as tables. You enter nothing twice. Let your accountant look at it before you rely on it.
+
 Kami never pays anything. It adds up the money by fixed rules, not by guessing. What you owe in tax is for your accountant to say.
 
 ## Support and marketing
@@ -81,6 +83,16 @@ Each part has one home. Kami shows what is in the other program, counts with it,
 For a program that is not on the list, ask Kami to make a plugin.
 
 You can also move to Kami. It first compares both sides and shows you the difference. Kami brings in customers from contacts or a table, and bank lines from most formats.
+
+### When Kami's apps are too small
+
+A sales team may want a full CRM, and a shop may send news to thousands. For this, Kami can run larger free programs beside itself: **Twenty** for customers and sales, **Invoice Ninja** for invoices, **listmonk** for newsletters.
+
+> We need a real CRM for five people.
+
+Kami shows a card with what the program takes and how much room there is. After you agree, it installs the program, connects itself to it, and copies its data every night. Under **Plugins → Programs beside Kami** you open it, find its first password, update it or remove it.
+
+These programs need a good amount of memory. If your computer has too little, Kami says so before it begins.
 
 ## What needs you today
 

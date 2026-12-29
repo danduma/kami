@@ -35,7 +35,7 @@ backups and a move to another computer take it along. The Host answers searches,
 | `periods` | Closed months |
 | `cases`, `campaigns`, `work` | Questions and complaints; marketing; projects, bookings and hours |
 | `boxes` | The map |
-| `entries` | For double entries; nothing writes them yet |
+| `entries`, `chart` | The ledger, if there is one: double entries, and the accounts that they are kept in |
 
 ## Commands
 
@@ -50,6 +50,25 @@ the `company` tool lists them all with their input.
 - A command that reaches outside or cannot be taken back asks with a card when an agent runs
   it. The owner's own tap in an app needs none.
 - Nothing here pays. A mail to a customer always waits for **Send**.
+
+## The ledger
+
+`ledger.start` turns the cash book into a full ledger (`internal/company/ledger.go`, `charts.go`, `books.go`). It is made of
+the papers, bank lines and balances at the start, so there is nothing to enter twice:
+
+- An invoice or bill counts on its day, and its payment clears what is owed. A bank line without a paper counts on the day
+  of payment, by its category. A question stands on an account of its own until it is answered.
+- Every entry has a `source`. While a month is open its entries follow the books. `period.close` lets them stay. If the
+  books say something else later, the difference is a correction in the first open month.
+- `books` works out the ledger anew each time. The records in `entries` are written by `ledger.make`, at the end of a month and
+  before an export.
+- What needs an exchange rate that nobody has said is in no sum, and stands in `lacking`.
+- The accounts have ids that stay, and numbers from `charts.json`: a general chart, and SKR03 for Germany. The owner or the
+  accountant changes the numbers. Income has an account for each tax rate.
+- Entries by hand (`ledger.add`) are for what no paper shows, such as the wear of a machine.
+
+`ledger_test.go` runs an invented year and compares each month with the bank, the open papers and the report. No accountant has
+checked the charts, and no accounting program has read an export so far.
 
 ## One home for each area
 

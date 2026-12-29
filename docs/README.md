@@ -22,6 +22,7 @@ feature changes, change its page too. The pictures come from
 | [Architecture](architecture.md) | Controller, Redis, Host, Go composition and storage |
 | [Kami Apps](apps.md) | App runtime, per-app SQLite databases, market isolation, and evolution from Spaces |
 | [Data of the business](company-data.md) | The shared database of customers, papers and money, its commands and the apps over it |
+| [Programs beside Kami](programs.md) | Larger open-source programs that Kami installs, copies and updates on its own computer |
 | [Extending capabilities](providers.md) | Model, runtime, search and tool adapters |
 | [Plugin accounts](plugin-account-setup.md) · [Google application setup](google-workspace-app-setup.md) | Configure plugin services and OAuth applications |
 | [Channels](channels.md) | Kami in Telegram, Slack and Discord: setup, groups, access and limits |
