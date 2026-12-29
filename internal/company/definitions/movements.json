@@ -17,12 +17,15 @@
     "question",
     "suggestion",
     "transfer",
+    "party",
     "rate",
     "rateOn",
     "month",
-    "closed"
+    "source",
+    "by",
+    "commitment"
   ],
-  "locked": "closed",
+  "locked": "day",
   "open": [
     "note",
     "receipt",
@@ -48,8 +51,10 @@
     {"name": "rateOn", "title": "Rate on", "kind": "date"},
     {"name": "receipt", "title": "Receipt", "kind": "file"},
     {"name": "noReceipt", "title": "No receipt needed", "kind": "yesno"},
+    {"name": "commitment", "title": "Pays what repeats", "kind": "link", "to": "commitments"},
+    {"name": "source", "title": "Came from", "kind": "text", "hidden": true},
+    {"name": "by", "title": "Sorted by", "kind": "choice", "choices": [{"id": "owner", "title": "You"}, {"id": "rule", "title": "A rule"}, {"id": "match", "title": "Its paper"}, {"id": "kami", "title": "Kami"}]},
     {"name": "month", "title": "Month", "kind": "text", "hidden": true, "sort": true},
-    {"name": "closed", "title": "Closed", "kind": "yesno", "hidden": true},
     {"name": "note", "title": "Note", "kind": "text", "search": true}
   ]
 }

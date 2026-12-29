@@ -24,7 +24,7 @@ const Name = "company"
 
 // version of the definitions. Raise it with any change below definitions/, and add what
 // changes the records to update.
-const version = 1
+const version = 2
 
 //go:embed definitions/*.json
 var definitions embed.FS
@@ -57,6 +57,7 @@ type Service struct {
 	Print func(ctx context.Context, html string) ([]byte, error)
 	// Zone is the owner's time zone. A day in the books is a day there.
 	Zone func() *time.Location
+	at   func() time.Time // A fixed time, in tests.
 }
 
 // New adds the commands of a company to the shared databases.
@@ -67,7 +68,7 @@ func New(store *shared.Store) *Service {
 }
 
 func (s *Service) commands() []shared.Command {
-	return slices.Concat(partyCommands(), s.areaCommands())
+	return slices.Concat(partyCommands(), s.areaCommands(), s.paperCommands(), s.movementCommands(), s.periodCommands(), s.reportCommands())
 }
 
 func (s *Service) Exists() bool { return s.Shared.Has(Name) }
@@ -104,6 +105,9 @@ func (s *Service) now() time.Time {
 	if s.Zone != nil {
 		zone = cmp.Or(s.Zone(), time.UTC)
 	}
+	if s.at != nil {
+		return s.at().In(zone)
+	}
 	return clock.Now().In(zone)
 }
 
@@ -116,6 +120,7 @@ type Business struct {
 	Currency          string       `json:"currency,omitempty"`
 	Language          string       `json:"language,omitempty"`
 	Address           *Address     `json:"address,omitempty"`
+	Person            string       `json:"person,omitempty"`
 	Email             string       `json:"email,omitempty"`
 	Phone             string       `json:"phone,omitempty"`
 	Website           string       `json:"website,omitempty"`
@@ -135,6 +140,9 @@ type Business struct {
 	Footer            string       `json:"footer,omitempty"`
 	InvoiceNumbers    string       `json:"invoiceNumbers,omitempty"`
 	QuoteNumbers      string       `json:"quoteNumbers,omitempty"`
+	CreditNumbers     string       `json:"creditNumbers,omitempty"`
+	OrderNumbers      string       `json:"orderNumbers,omitempty"`
+	Accountant        string       `json:"accountant,omitempty"`
 	MinimumCash       *Amount      `json:"minimumCash,omitempty"`
 }
 

@@ -9,6 +9,7 @@
     {"name": "amount", "title": "Amount", "kind": "amount", "needed": true, "place": "list"},
     {"name": "every", "title": "Every", "kind": "choice", "choices": [{"id": "once", "title": "Once"}, {"id": "week", "title": "Week"}, {"id": "month", "title": "Month"}, {"id": "quarter", "title": "Quarter"}, {"id": "year", "title": "Year"}], "needed": true, "place": "list"},
     {"name": "next", "title": "Next on", "kind": "date", "needed": true, "sort": true, "place": "list"},
+    {"name": "monthDay", "title": "Day of the month", "kind": "number", "hidden": true},
     {"name": "until", "title": "Until", "kind": "date"},
     {"name": "party", "title": "Party", "kind": "link", "to": "parties"},
     {"name": "account", "title": "Account", "kind": "link", "to": "accounts"},

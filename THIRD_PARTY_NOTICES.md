@@ -278,6 +278,14 @@ Speech models are not included. The Host downloads one from Hugging Face only wh
 it, in the conversions of the sherpa-onnx project: NVIDIA Parakeet TDT 0.6B v3 (CC-BY-4.0),
 SenseVoice Small by FunAudioLLM (FunASR Model License), and OpenAI Whisper large v3 turbo (MIT).
 
+## Invoices
+
+The Host adds up invoices and writes them as European e-invoices with [GOBL](https://github.com/invopop/gobl)
+0.513.0, [gobl.ubl](https://github.com/invopop/gobl.ubl) 0.107.0, [gobl.cii](https://github.com/invopop/gobl.cii)
+0.86.0 and [gobl.de.xinvoice](https://github.com/invopop/gobl.de.xinvoice) 0.0.13, all by Invopop under the Apache
+License 2.0. The payment code on an invoice is drawn with [rsc.io/qr](https://github.com/rsc/qr) 0.2.0 by Russ Cox,
+under the BSD 3-Clause License.
+
 ## Service and agent logos
 
 `frontend/src/brands/logos.ts` holds the logos shown beside services and coding agents in Connections and Agents.

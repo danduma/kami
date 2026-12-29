@@ -44,6 +44,9 @@ type Command struct {
 	// needs none. The owner's own tap in an App is the word already.
 	Ask func(ctx context.Context, tx *Tx, input json.RawMessage) (title, detail string, err error) `json:"-"`
 	Run func(ctx context.Context, tx *Tx, input json.RawMessage) (any, error)                      `json:"-"`
+	// Work is for what takes longer than a transaction may or keeps files, instead of Run. It
+	// makes its changes with Update or Run, and has to be safe to repeat.
+	Work func(ctx context.Context, d *Database, author Author, input json.RawMessage) (any, error) `json:"-"`
 }
 
 // Register adds commands to a database, before it is used.
@@ -549,6 +552,13 @@ func (d *Database) Run(ctx context.Context, author Author, once, name string, in
 	}
 	if len(input) == 0 {
 		input = json.RawMessage(`{}`)
+	}
+	if command.Work != nil {
+		answer, err := command.Work(ctx, d, author, input)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(answer)
 	}
 	sum := sha256.Sum256(input)
 	request := hex.EncodeToString(sum[:])

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="{{.Lang}}"><head><meta charset="utf-8"><title>{{.Heading}} {{.Number}}</title>
+<style>
+@page{size:{{if or (eq .Seller.Country "US") (eq .Seller.Country "CA") (eq .Seller.Country "MX")}}letter{{else}}A4{{end}};margin:18mm 18mm 16mm}
+*{box-sizing:border-box}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;display:flex;flex-direction:column;min-height:{{if or (eq .Seller.Country "US") (eq .Seller.Country "CA") (eq .Seller.Country "MX")}}244mm{{else}}262mm{{end}};color:#1f1f23;background:#fff;font:10pt/1.45 Inter,system-ui,-apple-system,"Segoe UI","Noto Sans","Noto Sans CJK JP",Arial,sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:24pt;min-height:14mm}
+header img{max-height:20mm;max-width:70mm;object-fit:contain}
+.name{font-size:15pt;font-weight:650;letter-spacing:-.01em;color:{{.Accent}}}
+.top{display:flex;justify-content:space-between;gap:24pt;margin:9mm 0 10mm}
+.to small{display:block;color:#71717a;font-size:7pt;margin-bottom:4pt}
+.to div:first-of-type{font-weight:600}
+.facts{border-collapse:collapse}
+.facts td{padding:1pt 0;vertical-align:top}
+.facts td:first-child{color:#71717a;padding-right:14pt}
+.facts td:last-child{text-align:right;font-weight:550}
+h1{margin:0 0 4mm;font-size:19pt;line-height:1.2;font-weight:650;letter-spacing:-.015em}
+h1 span{font-weight:400;color:#71717a}
+.text{margin:0 0 6mm;white-space:pre-line}
+.lines{width:100%;border-collapse:collapse;margin-bottom:5mm}
+.lines th{font-size:8pt;font-weight:550;color:#71717a;text-align:right;padding:0 0 5pt 10pt;border-bottom:1pt solid {{.Accent}}}
+.lines td{text-align:right;vertical-align:top;padding:6pt 0 6pt 10pt;border-bottom:.5pt solid #e4e4e7;white-space:nowrap}
+.lines th:first-child,.lines td:first-child{text-align:left;padding-left:0;white-space:normal;width:100%}
+.lines small{display:block;color:#71717a;font-size:8.5pt;white-space:pre-line}
+.lines tr{break-inside:avoid}
+.end{display:flex;justify-content:space-between;gap:24pt;break-inside:avoid}
+.sums{margin-left:auto;border-collapse:collapse}
+.sums td{padding:2.5pt 0}
+.sums td:last-child{text-align:right;padding-left:28pt;white-space:nowrap}
+.sums .all td{padding-top:6pt;border-top:1pt solid {{.Accent}};font-size:12.5pt;font-weight:650}
+.pay{display:flex;gap:14pt;align-items:center;margin-top:9mm;padding:10pt 12pt;border-radius:7pt;background:#f7f7f8;break-inside:avoid}
+.pay svg{flex:none;width:25mm;height:25mm;background:#fff;padding:1.5mm;border-radius:4pt}
+.pay h2{margin:0 0 4pt;font-size:10pt;font-weight:600}
+.pay .facts td:last-child{text-align:left}
+.pay small{display:block;color:#71717a;font-size:7.5pt;text-align:center;margin-top:2pt}
+.foot{margin-top:7mm;white-space:pre-line;break-inside:avoid}
+footer{display:flex;justify-content:space-between;gap:16pt;margin-top:auto;padding-top:7pt;border-top:.5pt solid #e4e4e7;color:#71717a;font-size:7.5pt;line-height:1.5;break-inside:avoid}
+</style></head><body>
+<header><div class="name">{{if .LogoImage}}<img src="{{.LogoImage}}" alt="{{.Seller.Name}}">{{else}}{{.Seller.Name}}{{end}}</div></header>
+<section class="top"><div class="to"><small>{{range $i, $t := .SellerTo}}{{if $i}} · {{end}}{{$t}}{{end}}</small>{{range .BuyerTo}}<div>{{.}}</div>{{end}}</div>
+<table class="facts">{{range .Facts}}<tr><td>{{index . 0}}</td><td>{{index . 1}}</td></tr>{{end}}</table></section>
+<h1>{{.Heading}}{{if .Number}} <span>{{.Number}}</span>{{end}}</h1>
+{{if .Intro}}<p class="text">{{.Intro}}</p>{{end}}
+<table class="lines"><thead><tr><th>{{.W.text}}</th><th>{{.W.quantity}}</th><th>{{.W.price}}</th>{{if .TaxShown}}<th>{{.W.tax}}</th>{{end}}<th>{{.W.total}}</th></tr></thead><tbody>
+{{range .Rows}}<tr><td>{{.Text}}{{if .More}}<small>{{.More}}</small>{{end}}</td><td>{{.Quantity}}</td><td>{{.Price}}</td>{{if $.TaxShown}}<td>{{.Tax}}</td>{{end}}<td>{{.Total}}</td></tr>{{end}}
+</tbody></table>
+<div class="end"><table class="sums">{{range .Sums}}<tr><td>{{index . 0}}</td><td>{{index . 1}}</td></tr>{{end}}<tr class="all"><td>{{index .Total 0}}</td><td>{{index .Total 1}}</td></tr></table></div>
+{{range .Reasons}}<p class="foot">{{.}}</p>{{end}}
+{{if .Pay}}<section class="pay"><div><h2>{{.W.pay}}</h2><table class="facts">{{range .Pay}}<tr><td>{{index . 0}}</td><td>{{index . 1}}</td></tr>{{end}}</table></div>{{if .QR}}<div style="margin-left:auto">{{.QR}}<small>{{.W.scan}}</small></div>{{end}}</section>{{end}}
+{{if .Footer}}<p class="foot">{{.Footer}}</p>{{end}}
+<div style="min-height:8mm"></div><footer>{{range .About}}<div>{{range .}}<div>{{.}}</div>{{end}}</div>{{end}}</footer>
+</body></html>
