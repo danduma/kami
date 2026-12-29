@@ -1,7 +1,7 @@
 import { BrowserEvents } from '../frontend/src/browser/store'
 import { MobileAppMedia, AppMediaViewer } from './src/appMedia'
 import { Introduction } from './src/Introduction'
-import { goals } from '../frontend/src/onboarding/steps'
+import { appPrompt } from '../frontend/src/onboarding/steps'
 import { placeText } from '../frontend/src/apps/placeText'
 import { DesignKami, ChiefProvider, ChiefBit, forgetChief, onAppShown, useChief } from './src/Bit'
 import { useChiefAccount } from '../frontend/src/bots/chief'
@@ -84,8 +84,6 @@ import { sender } from './src/connections/shared'
 import { BackgroundWork } from './src/backgroundWork'
 import { trackBackgroundWork, turnNotifier } from './src/turnNotifier'
 import { accent, Ambient, Button, edge, Field, glass, Hint, ink, muted, Panel, s, Sheet, useReducedMotion } from './src/ui'
-import { accountKindApi, kindHelp, kindLabels, type AccountKind } from '../frontend/src/accounts/kind'
-import { Choices } from './src/board/Personality'
 
 const profileFile = new File(Paths.document, 'controller-profile.json')
 
@@ -145,9 +143,6 @@ function Main() {
   /** The account to go back to while another one is added. */
   const [adding, setAdding] = useState<string>()
   const [create, setCreate] = useState(false)
-  const [kind, setKind] = useState<AccountKind>('personal')
-  /** The kind of a new account whose Host has not run yet. */
-  const newKind = useRef<{ id: string; kind: AccountKind } | undefined>(undefined)
   // Someone who is signed in goes straight to the chat, which connects by itself.
   const [api, setApi] = useState(() => saved.opens && resumed(saved.opens))
   const [, setMain] = useState(api?.mainSessionId)
@@ -251,7 +246,6 @@ function Main() {
   async function open(profile: Profile, session: Session) {
     const controller = new Controller(profile, session)
     await controller.connect(language)
-    if (newKind.current?.id === accountId(profileAccount(profile)) && newKind.current.kind === 'business') void accountKindApi((path, init) => controller.request(path, init)).save('business').then(() => { newKind.current = undefined }, () => {}) // It can also be chosen under General.
     controller.onSignedOut = () => signedOut(controller)
     // The address of its server has changed.
     if (known && session === known && known.server !== profile.server) forget(profileOf(known))
@@ -275,7 +269,6 @@ function Main() {
       let current: Session | undefined = known
       if (!current) {
         current = create && creator ? await Controller.createAccount(profile, password, creator) : await Controller.signIn(profile, password)
-        if (create) newKind.current = { id: accountId(profileAccount(profile)), kind }
         await keep(profile, current)
       }
       await open(profile, current)
@@ -367,8 +360,6 @@ function Main() {
                   {passwordShown ? <EyeOff size={19} color={muted} /> : <Eye size={19} color={muted} />}
                 </Pressable>
               </View>}
-              {create && !known && <View style={{ gap: 6 }}><Choices label={t('What is this account for?')} options={kindLabels} value={kind} onChange={setKind} />
-                {kind === 'business' && <Text style={s.meta}>{t(kindHelp)}</Text>}</View>}
               <Button label={busy ? t('正在连接…') : known ? t('Continue as {name}', { name: known.userId }) : t(create ? 'Create account' : 'Sign in')} primary onPress={() => connect()}
                 busy={busy} disabled={!ready}><LogIn color="white" size={18} /></Button>
             </View>}
@@ -419,7 +410,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   // The Apps list stays open under an app or the market opened from it.
   const [appsOpen, setAppsOpen] = useState(false)
   const [board, setBoard] = useState<BoardPage>(), [tasksOpen, setTasksOpen] = useState(false), [documentsOpen, setDocumentsOpen] = useState(false), [plansTopic, setPlansTopic] = useState<string>()
-  const [meeting, setMeeting] = useState(false)
+  const [meeting, setMeeting] = useState<'first' | 'again'>()
   const chief = useChief(), called = useRef(chief.called)
   called.current = chief.called
   const { others: otherAccounts, marks: otherMarks } = useContext(AccountsContext), several = useRef(false)
@@ -432,7 +423,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   useEffect(() => {
     if (!newcomer || chief.account === 'away' || chief.account === 'loading') return
     setNewcomer(false)
-    if (!chief.introduced) setMeeting(true)
+    if (!chief.introduced) setMeeting('first')
   }, [newcomer, chief.account, chief.introduced])
   const [outgoing, setOutgoing] = useState<Outgoing>()
   const [reveal, setReveal] = useState<Reveal>(), revealTaken = useCallback(() => setReveal(undefined), [])
@@ -518,7 +509,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     looking.current = whenWaiting(waiting, target.chat, id => setReveal({ chat: target.chat, id }))
   })
   useEffect(() => () => looking.current?.(), [])
-  const returnToSignIn = useStable((attempt: string) => showSettings('agents', { attempt }))
+  const returnToSignIn = useStable((attempt: string) => { if (signInNote.fromSetup) setMeeting('first'); else showSettings('agents', { attempt }) })
   useEffect(() => resumeSignIn(agents, signInNote, returnToSignIn), [agents, returnToSignIn])
 
   useEffect(() => {
@@ -604,7 +595,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     openingDevelopment.current = true
     try {
       const chat = (await topics.development()).sessionId
-      ask(text, false, chat, [placeText(language, 'draft').trim(), t(goals[0].prompt)])
+      ask(text, false, chat, [placeText(language, 'draft').trim(), t(appPrompt)])
     } catch {
       Alert.alert(t('Could not open the Development topic. Try again.'), undefined, [{ text: t('取消'), style: 'cancel' }, { text: t('Retry'), onPress: () => void askForApp(text) }])
     } finally { openingDevelopment.current = false }
@@ -624,7 +615,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   function openConnections() { activate('me'); setMePage('settings'); setSection('connections'); setReturnToChat(true) }
   const bottomInset = keyboard ? Platform.OS === 'ios' ? Math.max(inset.bottom, 8) : 8 : Math.max(inset.bottom, 12) + 76
 
-  return <WorkspaceGestureBlockContext.Provider value={blockWorkspaceGestures}><KeepSwipeContext.Provider value={keepSwipe}><AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><ThemesContext.Provider value={themes}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><SelfContext.Provider value={self}><BellContext.Provider value={{ api, list: waiting, onOpen: openWaiting, onTask: showRequest, onKami: () => setKamiOpen(true), onChat: showChat }}><KeepBar /><SafeAreaInsetsContext.Provider value={inset}>{meeting && <Introduction close={(prompt, app) => { setMeeting(false); if (prompt) { activate('chat'); if (app) void askForApp(prompt); else ask(prompt) } }} />}{memoryOpen && <MemorySheet manager={memory} close={() => setMemoryOpen(false)} />}<KeyboardAvoidingView {...panHandlers} style={[styles.app, { overflow: 'hidden', backgroundColor: '#fafafa' }]} behavior="padding">
+  return <WorkspaceGestureBlockContext.Provider value={blockWorkspaceGestures}><KeepSwipeContext.Provider value={keepSwipe}><AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><ThemesContext.Provider value={themes}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><SelfContext.Provider value={self}><BellContext.Provider value={{ api, list: waiting, onOpen: openWaiting, onTask: showRequest, onKami: () => setKamiOpen(true), onChat: showChat }}><KeepBar /><SafeAreaInsetsContext.Provider value={inset}>{meeting && <Introduction api={api} first={meeting === 'first'} close={(prompt, app) => { setMeeting(undefined); if (prompt || meeting === 'first') activate('chat'); if (prompt) { if (app) void askForApp(prompt); else ask(prompt) } }} />}{memoryOpen && <MemorySheet manager={memory} close={() => setMemoryOpen(false)} />}<KeyboardAvoidingView {...panHandlers} style={[styles.app, { overflow: 'hidden', backgroundColor: '#fafafa' }]} behavior="padding">
     <Animated.View collapsable={false} pointerEvents={navigationOpen ? 'auto' : 'none'} accessibilityElementsHidden={!navigationVisible} importantForAccessibility={navigationVisible ? 'auto' : 'no-hide-descendants'} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: sidebarWidth, opacity: navigationMotion, transform: [{ translateX: navigationMotion.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }) }] }}>
       <WorkspaceSidebar waiting={waiting} api={api} cache={transcriptCache} active={navigationOpen} selectedChat={session} topInset={inset.top} bottomInset={inset.bottom}
         close={closeNavigation} onSettings={() => { setMePage('settings'); setReturnToChat(true); activate('me') }}
@@ -649,7 +640,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
           onExit={closeApps} onOpen={id => openApp(id)} onMarket={() => setAppMarketOpen(true)} onAsk={text => void askForApp(text)} />}
         <OpenApps from={appFrom} active={tab === 'chat' && !navigationVisible} selectedId={appId} bottomInset={Math.max(inset.bottom, 8)} onExit={closeApp} onChange={requestAppChange} />
       </View>
-      <View style={{ width, flexShrink: 0 }} pointerEvents={tab === 'me' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'me'} importantForAccessibility={tab === 'me' ? 'auto' : 'no-hide-descendants'}><Me agentsFocus={agentsFocus} meetKami={() => setMeeting(true)} showMemory={() => showMemory()} api={api} cache={transcriptCache} active={tab === 'me'} page={mePage} onPageChange={setMePage}
+      <View style={{ width, flexShrink: 0 }} pointerEvents={tab === 'me' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'me'} importantForAccessibility={tab === 'me' ? 'auto' : 'no-hide-descendants'}><Me agentsFocus={agentsFocus} meetKami={() => setMeeting('again')} showMemory={() => showMemory()} api={api} cache={transcriptCache} active={tab === 'me'} page={mePage} onPageChange={setMePage}
         section={section} open={next => { setAgentsFocus(undefined); setSection(next) }} close={() => setSection(null)} signOut={signOut} onStopped={onStopped} bottomInset={bottomInset}
         openChat={id => { showPane(); setSession(id); activate('chat'); setReturnToChat(false) }} returnToChat={returnToChat ? () => { activate('chat'); setReturnToChat(false) } : undefined} /></View>
     </Animated.View>
@@ -673,7 +664,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   </KeyboardAvoidingView>{kamiOpen && <KamiSheet api={api} activity={activity} permissions={permissions} memory={memory} cache={transcriptCache} browser={browserEvents} close={() => setKamiOpen(false)} chatTitle={id => id === api.mainSessionId ? chief.called : topics.titleOf(id)}
     onOpen={showRequest} onPlans={() => { setTab('chat'); setSection(null); showTasks() }} onLook={() => setAbout('look')} onPersonality={() => setAbout('personality')} onMemory={() => showMemory()} />}
   {!!review && <ReviewSheet key={review} id={review} api={api} place={id => id === api.mainSessionId ? chief.called : topics.titleOf(id) ?? ''} onChat={item => showRequest(item.chat, item.request)} close={closeReview} />}
-  {about === 'look' && <Sheet title={t('Name and look')} onClose={() => setAbout(undefined)}>{afterClose => <DesignKami onIntroduction={() => afterClose(() => setMeeting(true))} />}</Sheet>}
+  {about === 'look' && <Sheet title={t('Name and look')} onClose={() => setAbout(undefined)}>{afterClose => <DesignKami onIntroduction={() => afterClose(() => setMeeting('again'))} />}</Sheet>}
   {about === 'personality' && <Sheet title={t('Personality')} onClose={() => setAbout(undefined)}>{afterClose => <Personality api={api} close={() => afterClose(() => {})} />}</Sheet>}
   <DocumentHost api={api} ask={text => ask(text)} /><AppMediaViewer media={appCache.media as MobileAppMedia} /></SafeAreaInsetsContext.Provider></BellContext.Provider></SelfContext.Provider></AgentsContext.Provider></PlacesContext.Provider></ThemesContext.Provider></TopicsContext.Provider></AppCacheContext.Provider></KeepSwipeContext.Provider></WorkspaceGestureBlockContext.Provider>
 }

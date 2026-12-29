@@ -102,7 +102,7 @@ test('a request for an app is drafted in the Development topic, never in the mai
   const request = (development: () => Promise<{ sessionId: string }>) => new Function('topics', ts.transpile(`
     let session = 'other', outgoing, alert
     const setSession = next => { session = next }, setOutgoing = next => { outgoing = next }, showPane = () => {}, api = { mainSessionId: 'main' }
-    const openingDevelopment = { current: false }, language = 'en', t = text => text, placeText = () => 'Make me an app that ', goals = [{ prompt: 'Help me' }]
+    const openingDevelopment = { current: false }, language = 'en', t = text => text, placeText = () => 'Make me an app that ', appPrompt = 'Help me'
     const Alert = { alert: (title, _text, buttons) => { alert = { title, buttons: buttons.map(button => button.text) } } }
     ${found.join('\n')}
     return askForApp('Make me an app that ').then(() => ({ session, outgoing, alert }))`, { target: ts.ScriptTarget.ES2022 }))({ development })

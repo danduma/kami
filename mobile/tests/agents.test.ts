@@ -60,6 +60,15 @@ test('after the system closed the app, it opens the sign-in that went to the bro
   } finally { server.close() }
 })
 
+test('a sign-in that began in the setup is known as such after the app was closed', () => {
+  const phone = memory(), before = phone.note()
+  before.inSetup = true; before.keep('try-1')
+  const after = phone.note()
+  assert.equal(after.read(), 'try-1'); assert.ok(after.fromSetup)
+  after.forget('try-1'); assert.equal(phone.disk.text, ''); assert.ok(!phone.note().fromSetup)
+  after.keep('try-2'); assert.ok(!phone.note().fromSetup, 'one from Settings goes back there')
+})
+
 test('a sign-in that has ended meanwhile, or belongs to another owner, is not opened', async () => {
   for (const signIn of [attempt({ state: 'expired' }), attempt({ id: 'other' }), undefined]) {
     const phone = memory('try-1'), server = await host(() => [account(signIn)])
