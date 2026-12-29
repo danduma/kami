@@ -122,6 +122,9 @@ func (w *scriptedWorkers) Forget(ctx context.Context, account, conversation stri
 	if err != nil {
 		return err
 	}
+	if err := durablefs.EnsureDirectory(env.Files); err != nil { // The program starts there.
+		return err
+	}
 	return driver.Forget(ctx, string(cliagents.Codex), env, conversation)
 }
 
