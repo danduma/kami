@@ -15,6 +15,8 @@ async function main() {
   let browser, server, release
   const writes = [], reads = []
   const rows = ['market', 'own'].map(id => ({ id, title: id === 'market' ? 'Market app' : 'Own app', type: 'other', published: false, pinned: false, projectPath: '', updatedAt: '', ...(id === 'market' ? { market: true } : {}) }))
+  const travel = { app: 'own', appTitle: 'Own app', name: 'travel', target: 'y', targetTitle: 'Travel Journal', collections: ['trips', 'costs'], write: false, on: true }
+  let link = { ...travel }
   let failSave = false, failConnectors = false, failLoad = false, hold = false
   let view = { market: true, declaredNetwork: ['https://weather.example'], hasJobs: false, allowAsk: false, allowJobs: false, networkOrigins: [], connections: [], allowConnectionWrites: false }
   try {
@@ -26,7 +28,7 @@ import {LocaleProvider} from '${root}/frontend/src/locale.tsx';import {Apps} fro
 const request=async(path,options)=>{const response=await fetch(path,options);if(!response.ok)throw Error('failed');return response.json()};
 const cache=new AppCache(request,browserAppStorage('synthetic-market-permissions')),waiting=new WaitingList(()=>request('/v1/waiting'));
 function Menus(){const [selectedId,onSelect]=React.useState();return <AppCacheContext.Provider value={cache}><Apps userId="synthetic" language="en" request={request} waiting={waiting} onTalk={()=>{}} onRequest={()=>{}} t={text=>text} selectedId={selectedId} onSelect={onSelect}/></AppCacheContext.Provider>}
-createRoot(document.getElementById('root')).render(location.search ? <LocaleProvider><Menus/></LocaleProvider> : <div className="app-actions-menu"><AppPermissions id="market" language="en" request={request}/></div>);`)
+createRoot(document.getElementById('root')).render(location.search ? <LocaleProvider><Menus/></LocaleProvider> : <div className="app-actions-menu"><AppPermissions id="market" market language="en" request={request}/></div>);`)
     await build({ configFile: false, logLevel: 'error', root: work, resolve: { alias: { react: modules + '/react', 'react-dom': modules + '/react-dom' } }, build: { outDir: work + '/dist' } })
     server = http.createServer(async (req, res) => {
       const json = (value, status = 200) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(value))
@@ -34,6 +36,14 @@ createRoot(document.getElementById('root')).render(location.search ? <LocaleProv
       const appView = /^\/v1\/apps\/(market|own)\/view$/.exec(req.url)
       if (appView) return json({ app: rows.find(row => row.id === appView[1]), html: '' })
       if (req.url === '/v1/connectors') return json({ connections: [{ id: 'calendar', name: 'Work calendar', service: 'google', account: 'synthetic@example.test' }, { id: 'notes', name: 'Notes', service: 'notion' }] }, failConnectors ? 503 : 200)
+      const own = /^\/v1\/apps\/(market|own)\/links(?:\/(\w+))?$/.exec(req.url)
+      if (own) {
+        let body = ''; for await (const chunk of req) body += chunk
+        if (req.method === 'PUT') Object.assign(link, JSON.parse(body))
+        if (req.method === 'DELETE') link = undefined
+        const none = { uses: [], usedBy: [] }
+        return json(own[1] !== 'own' ? none : { uses: link ? [link] : [], usedBy: [{ ...travel, app: 'x', appTitle: 'Year in numbers', name: 'costs', on: false }] })
+      }
       if (req.url === '/v1/apps/market/grants') {
         if (req.method !== 'PUT') { reads.push(req.url); return json(view, failLoad ? 503 : 200) }
         let body = ''; for await (const chunk of req) body += chunk
@@ -122,18 +132,35 @@ createRoot(document.getElementById('root')).render(location.search ? <LocaleProv
     await button.click(); await button.click(); await ai.waitFor()
     assert.equal(await page.getByText('This app has no background jobs.', { exact: true }).count(), 0)
     await page.setViewportSize({ width: 1280, height: 844 })
-    await page.goto('http://127.0.0.1:' + server.address().port + '/?menus=1')
     for (const [title, market] of [['Market app', true], ['Own app', false]]) {
+      // An open app takes the place of the list.
+      await page.goto('http://127.0.0.1:' + server.address().port + '/?menus=1')
       await page.getByRole('button', { name: 'App actions: ' + title, exact: true }).click()
-      assert.equal(await page.locator('.app-row-menu').getByRole('button', { name: 'Permissions', exact: true }).count(), market ? 1 : 0)
+      assert.equal(await page.locator('.app-row-menu').getByRole('button', { name: 'Permissions', exact: true }).count(), 1)
       await page.keyboard.press('Escape')
       await page.locator('.app-entry').filter({ hasText: title }).click()
       await page.locator('.app-actions summary').click()
-      assert.equal(await page.locator('.app-actions').getByRole('button', { name: 'Permissions', exact: true }).count(), market ? 1 : 0)
+      if (!market) {
+        const menu = page.locator('.app-actions')
+        await menu.getByRole('button', { name: 'Permissions', exact: true }).click()
+        const travel = menu.getByRole('checkbox', { name: /Travel Journal/ })
+        await travel.waitFor(); assert.equal(await travel.isChecked(), true)
+        assert.equal(await menu.getByRole('checkbox', { name: /Allow AI/ }).count(), 0)
+        assert.equal(await menu.getByRole('checkbox', { name: /Year in numbers/ }).isChecked(), false)
+        if (process.env.PICTURES) { await page.screenshot({ path: process.env.PICTURES + '/links.png' }) }
+        await menu.getByRole('checkbox', { name: 'Allow changes', exact: true }).click()
+        await page.waitForFunction(() => !document.querySelector('.app-actions fieldset')?.disabled)
+        assert.equal(link.write, true)
+        await travel.click(); await page.waitForFunction(() => !document.querySelector('.app-actions fieldset')?.disabled)
+        assert.equal(link.on, false)
+        await menu.getByRole('button', { name: 'Remove: Travel Journal', exact: true }).click()
+        await travel.waitFor({ state: 'detached' })
+      }
+      assert.equal(await page.locator('.app-actions').getByRole('button', { name: 'Permissions', exact: true }).count(), 1)
       await page.keyboard.press('Escape')
     }
     assert.deepEqual(problems, [])
-    console.log('PASS: market owner panel loads on expansion; autosaves AI/jobs/origins/accounts/writes; disables pending edits; preserves failed edits; handles connector/load errors; retries by reopening; both menus show permissions only for market apps')
+    console.log('PASS: market owner panel loads on expansion; autosaves AI/jobs/origins/accounts/writes; disables pending edits; preserves failed edits; handles connector/load errors; retries by reopening; both menus show permissions; the owner\'s own app has its links to switch, change and remove')
   } finally {
     release?.()
     await browser?.close()

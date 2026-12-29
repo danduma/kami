@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { appGrants, saveAppGrants, listAppConnectors, appGrantsCopy, type AppGrantsView } from '../src/apps/grants.ts'
+import { appLinks, appLinksCopy, removeAppLink, saveAppLink } from '../src/apps/links.ts'
 import { handleAppMessage, type AppRequest } from '../src/apps/bridge.ts'
 
 const initial: AppGrantsView = { market: true, declaredNetwork: ['https://weather.example'], hasJobs: false, allowAsk: false, allowJobs: false, networkOrigins: [], connections: [], allowConnectionWrites: false }
@@ -40,10 +41,21 @@ test('permission copy is complete and translated in all nine locales', () => {
   assert.deepEqual(appGrantsCopy('unknown'), english)
 })
 
+test('links between apps are for the owner, in all nine locales', async () => {
+  const calls: string[] = [], link = { app: 'a/b', appTitle: 'Budget', name: 'travel', target: 'c', targetTitle: 'Travel', collections: ['trips'], write: false, on: false }
+  const request: AppRequest = async <T>(path: string, options?: RequestInit) => { calls.push([options?.method ?? 'GET', path, options?.body].join(' ').trim()); return {} as T }
+  await appLinks(request, 'a/b'); await saveAppLink(request, link); await removeAppLink(request, link)
+  assert.deepEqual(calls, ['GET /v1/apps/a%2Fb/links', 'PUT /v1/apps/a%2Fb/links/travel {"on":false,"write":false}', 'DELETE /v1/apps/a%2Fb/links/travel'])
+  for (const language of ['zh-CN', 'zh-TW', 'es', 'ja', 'pt-BR', 'fr', 'de', 'ko']) {
+    const copy = appLinksCopy(language), english = appLinksCopy('en')
+    for (const [name, value] of Object.entries(copy)) assert.ok(value && value !== english[name as keyof typeof english], language + ' ' + name)
+  }
+})
+
 test('app pages cannot read or edit owner grants or list connected accounts', async () => {
   const paths: string[] = []
   const request: AppRequest = async <T>(path: string) => { paths.push(path); return {} as T }
-  for (const method of ['grants', 'grants.get', 'grants.save', 'appGrants', 'saveAppGrants', 'listAppConnectors']) {
+  for (const method of ['grants', 'grants.get', 'grants.save', 'appGrants', 'saveAppGrants', 'listAppConnectors', 'links', 'appLinks', 'saveAppLink']) {
     const reply = await handleAppMessage({ channel: 'kami-app', id: '1', method, args: { allowAsk: true } }, 'one', request)
     assert.ok(reply?.error)
   }

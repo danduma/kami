@@ -34,6 +34,20 @@ const write = (method: string, body: unknown): RequestInit => {
   const raw = JSON.stringify(body)
   return { method, headers: { 'Content-Type': 'application/json' }, body: raw }
 }
+/** `/linked/travel` for data of another app, `/shared/company` for a shared database. */
+function sourcePath(source: unknown) {
+  const [kind, name] = Array.isArray(source) ? source : []
+  if (kind !== 'linked' && kind !== 'shared' || typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(name)) throw Error('invalid_source')
+  return '/' + kind + '/' + name
+}
+function queryOf(options: unknown) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries((options ?? {}) as Record<string, unknown>)) if (value !== undefined && value !== null) query.set(key, typeof value === 'object' ? JSON.stringify(value) : String(value))
+  const text = query.toString()
+  return text && '?' + text
+}
+/** Methods that the account's cache answers, with its outbox and what it keeps for offline use. */
+export const isRecordMethod = (message: unknown) => /^(records|source)\./.test(String((message as { method?: unknown } | null)?.method ?? ''))
 export async function handleAppMessage(raw: unknown, id: string, request: AppRequest, readOnly = false, media?: { transport: AppMediaTransport; signal: AbortSignal; progress: (p: MediaProgress) => void }, shell?: AppShell) {
   const m = raw as { channel?: string; id?: string; method?: string; args?: Record<string, unknown> } | null
   if (!m || m.channel !== 'kami-app' || typeof m.id !== 'string' || m.id.length > 64) return
@@ -46,7 +60,7 @@ export async function handleAppMessage(raw: unknown, id: string, request: AppReq
       base = appPath(id)
     // Apps set their line whenever they start, so a preview takes it without keeping it.
     if (readOnly && m.method === 'tile.set') { reply.value = null; return reply }
-    if (readOnly && !['records.collections', 'records.get', 'records.list', 'records.status', 'state.read', 'assets.get', 'assets.thumbnail'].includes(m.method ?? ''))
+    if (readOnly && !['records.collections', 'records.get', 'records.list', 'records.status', 'source.read', 'state.read', 'assets.get', 'assets.thumbnail'].includes(m.method ?? ''))
       throw Error('Read-only preview')
     if (shell && (m.method === 'error' || m.method === 'chat.send' || m.method?.startsWith?.('ui.'))) {
       reply.value = await shell.handle(m.method, a)
@@ -105,6 +119,17 @@ export async function handleAppMessage(raw: unknown, id: string, request: AppReq
         break
       case 'records.status':
         reply.value = await request(base + '/records/status')
+        break
+      case 'source.read':
+        reply.value = await request(base + sourcePath(a.source) + '/' + (a.path as string[]).map(part => encodeURIComponent(String(part))).join('/') + queryOf(a.options))
+        break
+      case 'source.write':
+        if (!Array.isArray(a.changes)) throw Error('invalid_mutation')
+        reply.value = await request(base + sourcePath(a.source) + '/records', write('POST', { changes: a.changes }))
+        break
+      case 'source.send':
+        reply.value = await request(base + sourcePath(a.source) + '/' + (a.path as string[]).map(part => encodeURIComponent(String(part))).join('/'), write('POST', a.body ?? {}))
+        if ((reply.value as { pending?: boolean } | null)?.pending) shell?.waits()
         break
       case 'tile.set':
         await request(base + '/tile', write('PUT', { text: String(a.text ?? '') }))

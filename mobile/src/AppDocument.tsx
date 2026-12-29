@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { AppState, Text, View } from 'react-native'
 import { WebView } from 'react-native-webview'
-import { handleAppMessage, type AppRequest } from '../../frontend/src/apps/bridge'
+import { handleAppMessage, isRecordMethod, type AppRequest } from '../../frontend/src/apps/bridge'
 import { mediaDocument, mediaLabelKeys } from '../../frontend/src/apps/documentMedia'
 import { bareCanvas, type AppLook } from '../../frontend/src/apps/environment'
 import { AppShell } from '../../frontend/src/apps/shell'
@@ -28,7 +28,7 @@ function PreviewDocument({ id, build = '', html, request, readOnly = false, look
     return { html: mediaDocument(html, media ? { baseURL: media.baseURL(id), query: media.query, build, preview: readOnly, labels: JSON.parse(labels) } : undefined, environment) }
   }, [html, readOnly, media, id, build, labels, environment])
   const tell = (message: unknown) => web.current?.injectJavaScript('window.kamiReceive(' + JSON.stringify(message).replace(/</g, '\\u003c') + ');true;')
-  const recordStatus = useAppRecords(id, () => tell({ channel: 'kami-app-records-changed' }), readOnly)
+  const recordStatus = useAppRecords(id, tell, readOnly)
   useEffect(() => cache.watchState(id, value => tell({ channel: 'kami-app-changed', value })), [cache, id])
   useEffect(() => {
     const listener = AppState.addEventListener('change', value => {
@@ -47,7 +47,7 @@ function PreviewDocument({ id, build = '', html, request, readOnly = false, look
         const picking = (message as { method?: string })?.method === 'assets.pick'
         if (picking && !readOnly) setUpload({ loaded: 0, total: 0 })
         const timeout = picking ? setTimeout(() => controller.abort(), 900000) : undefined
-        const records = typeof (message as { method?: unknown })?.method === 'string' && (message as { method: string }).method.startsWith('records.')
+        const records = isRecordMethod(message)
         void handleAppMessage(message, id, records ? cache.pageRequest(id, readOnly) : request, readOnly, media ? { transport: media, signal: controller.signal, progress: setUpload } : undefined).then(reply => {
           if (reply) tell(reply)
         }).finally(() => { clearTimeout(timeout); inflight.current--; transfers.current.delete(controller); if (picking) setUpload(undefined) })

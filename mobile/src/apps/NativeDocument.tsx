@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, View } from 'react-native'
 import { AppView, type AppViewHandle, type AppStart } from '../../modules/app-view'
-import { appPath, handleAppMessage, type AppRequest } from '../../../frontend/src/apps/bridge'
+import { appPath, handleAppMessage, isRecordMethod, type AppRequest } from '../../../frontend/src/apps/bridge'
 import { bareCanvas, type AppLook } from '../../../frontend/src/apps/environment'
 import type { AppStart as PageStart } from '../../../build/apps/sdk/shell'
 import type { AppShell } from '../../../frontend/src/apps/shell'
@@ -33,8 +33,8 @@ export function NativeDocument({ id, title, build, folder, html, request, paused
     const sent = await view.current?.postMessage(page.appId, page.start, text)
     if (!sent && matches(page)) replies.current.push({ page, text })
   }
-  const recordStatus = useAppRecords(id, () => {
-    void tell({ ...current.current }, JSON.stringify({ channel: 'kami-app-records-changed' }))
+  const recordStatus = useAppRecords(id, message => {
+    void tell({ ...current.current }, JSON.stringify(message))
   })
   useEffect(() => {
     const listener = AppState.addEventListener('change', state => setBackground(state !== 'active'))
@@ -76,7 +76,7 @@ export function NativeDocument({ id, title, build, folder, html, request, paused
         let message: unknown
         try { message = JSON.parse(nativeEvent.data) } catch { return }
         const page = { appId: nativeEvent.appId, start: nativeEvent.start }
-        const records = typeof (message as { method?: unknown })?.method === 'string' && (message as { method: string }).method.startsWith('records.')
+        const records = isRecordMethod(message)
         void handleAppMessage(message, id, records ? cache.pageRequest(id) : request, false, undefined, shell).then(reply => {
           if (reply) void tell(page, JSON.stringify(reply))
         })

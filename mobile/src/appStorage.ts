@@ -3,12 +3,13 @@ import { sha256 } from 'js-sha256'
 import type { AppStorage, StoredApp } from '../../frontend/src/apps/cache'
 import type { ChatDisk } from './keptChats'
 import type { KeptThemes } from '../../frontend/src/themes/store'
-import { mobileRecordStorage } from './apps/records'
+import { mobileRecordStorage, mobileSourceStorage } from './apps/records'
 
 export function mobileAppStorage(account: string): AppStorage {
   const root = new Directory(Paths.document, 'app-cache', sha256(account))
   return {
     records: mobileRecordStorage(mobileRecordDisk(account)),
+    sources: mobileSourceStorage(mobileRecordDisk(account)),
     async read(id) {
       const file = new File(root, encodeURIComponent(id) + '.json')
       return file.exists ? JSON.parse(await file.text()) as StoredApp : undefined

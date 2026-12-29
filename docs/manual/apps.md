@@ -37,8 +37,14 @@ Every app has its own chat. Open the app, press **App chat** and say what should
 - **Ask about it.** "How much have we spent?" works in any chat, because Kami can read the app's records.
 - **Keep it fresh.** An app can fetch the weather, read your calendar or update itself every morning. Tell Kami what it should show.
 
+## Let one app use another's data
+
+Say what you want to see: "Show my travel costs in the budget app." Kami connects the two, and the budget app reads the trips where they are. Nothing is copied. An app can only read, unless you want it to change something too.
+
+If an app asks for this by itself, you get a card with both names. **… → Permissions** shows which apps are connected. There you can switch a connection off.
+
 ## The app market
 
-**Apps → App market** has apps made by others. Such an app starts with nothing: it can't see your accounts, notes, chats or other apps. In a chat it can write a message for you, but only you can send it. If it needs more, you decide under **… → Permissions**.
+**Apps → App market** has apps made by others. Such an app starts with nothing: it can't see your accounts, notes, chats or other apps' data. In a chat it can write a message for you, but only you can send it. If it needs more, you decide under **… → Permissions**.
 
 Deleting an app also deletes what you entered in it. This can't be undone, so Kami asks first.

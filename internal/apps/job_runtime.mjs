@@ -99,8 +99,31 @@ const records = {
   }),
 }
 
+// Data that is not the app's own: of another app, or of a shared database.
+function elsewhere(base) {
+  const save = async changes => (await call('POST', `${base}/records`, { changes: changes.map(change => ({ changeId: randomUUID(), ...change, id: change.id ?? randomUUID() })) })).results.map(result => result.record)
+  const query = (options = {}) => {
+    const values = Object.entries(options).filter(([, value]) => value !== undefined && value !== null)
+    return values.length ? '?' + new URLSearchParams(values.map(([name, value]) => [name, typeof value === 'object' ? JSON.stringify(value) : String(value)])) : ''
+  }
+  return {
+    base, query, write: save,
+    collection: name => ({
+      list: async options => (await call('GET', `${base}/records/${part(name)}${query(options)}`)).records,
+      get: id => call('GET', `${base}/records/${part(name)}/${part(id)}`),
+      put: async (value, id) => (await save([{ operation: 'put', collection: name, id, value }]))[0],
+      patch: async (id, value) => (await save([{ operation: 'patch', collection: name, id, value }]))[0],
+    }),
+  }
+}
+const linked = name => {
+  const base = `/app/linked/${part(name)}`, { collection, write } = elsewhere(base)
+  return { collection, write, connect: options => call('POST', `${base}/connect`, options) }
+}
+
 globalThis.kami = {
   newId: randomUUID,
+  linked,
   records,
   db: records,
   async fetch(input, { key, ...init } = {}) {

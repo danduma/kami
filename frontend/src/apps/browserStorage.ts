@@ -1,5 +1,6 @@
 import type { AppStorage, StoredApp } from './cache'
 import type { RecordSnapshot } from './records.ts'
+import type { SourceSnapshot } from './sources.ts'
 
 // IndexedDB accommodates compiled pages and JSON beyond localStorage quotas.
 export function browserAppStorage(account: string): AppStorage {
@@ -27,6 +28,8 @@ export function browserAppStorage(account: string): AppStorage {
   }
   return {
     read: id => access<StoredApp>('views', id), write: async (id, value) => { await access('views', id, value) }, remove: async id => { await access('views', id, undefined, true) },
+    // Beside the app's own records, under a name that no app ID can have.
+    sources: { read: id => access<SourceSnapshot>('records', 'sources:' + id), write: async (id, value) => { await access('records', 'sources:' + id, value) }, remove: async id => { await access('records', 'sources:' + id, undefined, true) } },
     records: { read: id => access<RecordSnapshot>('records', id), write: async (id, value) => { await access('records', id, value) }, remove: async id => { await access('records', id, undefined, true) } },
   }
 }

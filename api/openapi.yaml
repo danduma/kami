@@ -1233,6 +1233,143 @@ paths:
               schema: {$ref: '#/components/schemas/AppGrantsView'}
         '400': {description: Unknown field, or a network origin that is not exact}
         '404': {description: App not found}
+  /v1/apps/{appId}/links:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: Read which apps this one reads, and which read it
+      description: For the owner's own clients. App pages and jobs have no access to it.
+      responses:
+        '200':
+          description: The links in both directions
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AppLinks'}
+        '404': {description: App not found}
+  /v1/apps/{appId}/links/{link}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: link, in: path, required: true, schema: {type: string}}
+    put:
+      summary: Switch a link on or off, and say whether it may change data
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: ['on', write]
+              additionalProperties: false
+              properties:
+                'on': {type: boolean}
+                write: {type: boolean}
+      responses:
+        '200':
+          description: All links of the app
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AppLinks'}
+        '404': {description: App or link not found}
+    delete:
+      summary: Take a link away
+      responses:
+        '200':
+          description: The links that are left
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AppLinks'}
+        '404': {description: App or link not found}
+  /v1/apps/{appId}/linked/{link}/connect:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: link, in: path, required: true, description: 'The name by which the code of the app calls the link', schema: {type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$'}}
+    post:
+      summary: An app asks for data of another app
+      description: The owner answers on a card. What is allowed already is not asked again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [app, collections]
+              additionalProperties: false
+              properties:
+                app: {type: string, description: Title or ID of the other app}
+                collections: {type: array, minItems: 1, items: {type: string}}
+                write: {type: boolean, default: false}
+      responses:
+        '200':
+          description: The link that is there, or the card that waits
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  link: {$ref: '#/components/schemas/AppLink'}
+                  pending: {type: boolean}
+                  approval: {type: object}
+        '400': {description: Invalid name or no collections}
+        '404': {description: 'No app, or more than one, has this title'}
+  /v1/apps/{appId}/linked/{link}/records:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: link, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Add or change records of the other app
+      description: As `/v1/apps/{appId}/records`, without deletions. A batch that touches a collection outside the link is refused as a whole.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [changes]
+              properties:
+                changes: {type: array, items: {type: object}}
+      responses:
+        '200': {description: The saved records}
+        '403': {description: 'app_not_linked, app_link_off, app_link_not_shared or app_link_read_only'}
+        '404': {description: linked_app_gone}
+  /v1/apps/{appId}/linked/{link}/records/{collection}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: link, in: path, required: true, schema: {type: string}}
+    - {name: collection, in: path, required: true, schema: {type: string}}
+    get:
+      summary: List records of the other app
+      description: Takes where, orderBy, limit and offset as `/v1/apps/{appId}/records/{collection}` does.
+      responses:
+        '200':
+          description: The records, and in source the ID of the app that they belong to
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [source, records]
+                properties:
+                  source: {type: string, format: uuid}
+                  records: {type: array, items: {type: object}}
+        '403': {description: 'app_not_linked, app_link_off or app_link_not_shared'}
+        '404': {description: linked_app_gone}
+  /v1/apps/{appId}/linked/{link}/records/{collection}/{record}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: link, in: path, required: true, schema: {type: string}}
+    - {name: collection, in: path, required: true, schema: {type: string}}
+    - {name: record, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Read one record of the other app
+      responses:
+        '200': {description: The record}
+        '403': {description: 'app_not_linked, app_link_off or app_link_not_shared'}
+        '404': {description: The record or the other app is gone}
   /v1/apps/{appId}/fetch-permissions:
     parameters:
     - $ref: '#/components/parameters/AccountName'
@@ -6794,6 +6931,25 @@ components:
           description: IDs of the connected accounts that its jobs may use. An unknown ID gives nothing.
           items: {type: string}
         allowConnectionWrites: {type: boolean, default: false, description: 'Its jobs may ask to change things in those accounts. The owner approves each change in the app''s chat.'}
+    AppLink:
+      type: object
+      required: [app, appTitle, name, target, targetTitle, collections, write, 'on']
+      properties:
+        app: {type: string, format: uuid}
+        appTitle: {type: string}
+        name: {type: string}
+        target: {type: string, format: uuid}
+        targetTitle: {type: string}
+        collections: {type: array, items: {type: string}}
+        write: {type: boolean, description: 'Also add and change records, never delete them'}
+        'on': {type: boolean}
+        gone: {type: boolean, description: The other app was deleted}
+    AppLinks:
+      type: object
+      required: [uses, usedBy]
+      properties:
+        uses: {type: array, items: {$ref: '#/components/schemas/AppLink'}}
+        usedBy: {type: array, items: {$ref: '#/components/schemas/AppLink'}}
     AppGrantsView:
       type: object
       required: [market, declaredNetwork, hasJobs, allowAsk, allowJobs, networkOrigins, connections, allowConnectionWrites]

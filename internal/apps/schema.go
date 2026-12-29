@@ -17,6 +17,7 @@ func (s *Store) initialize() error {
  CREATE TABLE IF NOT EXISTS app_errors(app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,build TEXT NOT NULL,message TEXT NOT NULL,detail TEXT NOT NULL,count INTEGER NOT NULL,first_at TEXT NOT NULL,last_at TEXT NOT NULL,PRIMARY KEY(app_id,build,message));
  CREATE TABLE IF NOT EXISTS app_places(app_id TEXT PRIMARY KEY REFERENCES apps(id) ON DELETE CASCADE,topic TEXT NOT NULL DEFAULT '',tile TEXT NOT NULL DEFAULT '');
  CREATE TABLE IF NOT EXISTS shipped_apps(name TEXT PRIMARY KEY,app_id TEXT NOT NULL,build TEXT NOT NULL,files TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS app_links(app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,name TEXT NOT NULL,target TEXT NOT NULL,target_title TEXT NOT NULL,collections TEXT NOT NULL,can_write INTEGER NOT NULL,is_on INTEGER NOT NULL,PRIMARY KEY(app_id,name));
  DROP TABLE IF EXISTS visibility;`)
 	if e != nil {
 		return e

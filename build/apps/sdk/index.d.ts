@@ -21,6 +21,16 @@ export interface Records {
  status():Promise<RecordStatus>
  watchStatus(listener:(status:RecordStatus)=>void,onError?:(error:Error)=>void):()=>void
 }
+/** Records that are not the app's own. The Host answers each time; the last answers stay for offline use. */
+export type ForeignCollection<T extends RecordValue = RecordValue> = Omit<Collection<T>,'delete'>
+export type ForeignChange = {changeId?:string;collection:string;id?:string;value:RecordValue;operation:'put'|'patch'}
+/** Data of another app, under the name that the link has. Error codes: app_not_linked, app_link_off, app_link_not_shared, app_link_read_only, linked_app_gone. */
+export interface LinkedApp {
+ collection<T extends RecordValue = RecordValue>(name:string):ForeignCollection<T>
+ write(changes:ForeignChange[]):Promise<AppRecord[]>
+ /** Asks the owner for the link, with the other app's title. Call it when the owner taps something, not when the app starts. */
+ connect(options:{app:string;collections:string[];write?:boolean}):Promise<{link:unknown}|{pending:true;approval:unknown}>
+}
 export type FetchOptions = RequestInit & {key?:string}
 export type FetchPending = {pending:true;approval:unknown}
 export type AppEnvironment = {
@@ -74,6 +84,7 @@ export interface AppSDK {
  tile:{set(text:string):Promise<void>}
  records: Records
  db: Records
+ linked(name:string):LinkedApp
  newId():string
  subscribe(listener:(state:{sequence:string;dataUpdatedAt:string})=>void):()=>void
  assets:{pick(options?:{kind?:'image'|'video'|'file'}):Promise<AssetReference|null>;url(ref:AssetReference|string,variant?:'original'|'thumbnail'|'playback'):string;get(ref:AssetReference|string):Promise<Upload>;retry(ref:AssetReference|string):Promise<Upload>;open(ref:AssetReference|string):Promise<void>;download(ref:AssetReference|string):Promise<void>}

@@ -21,7 +21,7 @@ func (s *JobService) session(secret string) (JobProcess, bool) {
 // SocketHandler serves the running jobs, on a socket that only they can reach. The
 // secret of a run says which App it belongs to; a script cannot name another one.
 //
-//	/app/records…, /app/fetch, /app/ask, /app/tile   as below /v1/apps/{id} for a page
+//	/app/records…, /app/linked…, /app/fetch, /app/ask, /app/tile   as below /v1/apps/{id} for a page
 //	/tools, /tools/call                   Kami's tools, also for `kami tools call`
 func (s *JobService) SocketHandler() http.Handler {
 	own := http.NewServeMux()
@@ -48,7 +48,7 @@ func (s *JobService) SocketHandler() http.Handler {
 			return
 		}
 		switch first, _, _ := strings.Cut(path, "/"); first {
-		case "records", "fetch", "ask", "tile":
+		case "records", "linked", "fetch", "ask", "tile":
 		default:
 			http.NotFound(w, r)
 			return

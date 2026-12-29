@@ -2,29 +2,46 @@ import { useEffect, useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 import { useAppCache } from '../../../frontend/src/apps/cacheContext'
 import { appGrants, saveAppGrants, listAppConnectors, appGrantsCopy, type AppGrants, type AppGrantsView, type ConnectorSummary } from '../../../frontend/src/apps/grants'
+import { appLinks, appLinksCopy, removeAppLink, saveAppLink, type AppLink, type AppLinks } from '../../../frontend/src/apps/links'
 import { useLocale } from '../locale'
 import { Hint, s, Switch } from '../ui'
 
-export function AppPermissions({ id }: { id: string }) {
-  const cache = useAppCache(), { language } = useLocale(), copy = appGrantsCopy(language)
+export function AppPermissions({ id, market }: { id: string; market?: boolean }) {
+  const cache = useAppCache(), { language } = useLocale(), copy = appGrantsCopy(language), linkCopy = appLinksCopy(language)
+  const [links, setLinks] = useState<AppLinks>()
   const [open, setOpen] = useState(false), [view, setView] = useState<AppGrantsView>()
   const [connectors, setConnectors] = useState<ConnectorSummary[]>([]), [origin, setOrigin] = useState('')
   const [busy, setBusy] = useState(false), [error, setError] = useState(false)
   useEffect(() => {
     if (!open) return
     let live = true
-    setView(undefined); setError(false)
-    void Promise.all([appGrants(cache.request, id), listAppConnectors(cache.request)]).then(([value, connections]) => {
-      if (live) { setView(value); setConnectors(connections) }
+    setView(undefined); setLinks(undefined); setError(false)
+    void Promise.all([appLinks(cache.request, id), market ? appGrants(cache.request, id) : undefined, market ? listAppConnectors(cache.request) : []]).then(([connected, value, connections]) => {
+      if (live) { setLinks(connected); setView(value); setConnectors(connections) }
     }, () => { if (live) setError(true) })
     return () => { live = false }
-  }, [open, cache, id])
+  }, [open, cache, id, market])
   async function save(changes: Partial<AppGrants>): Promise<boolean> {
     if (!view || busy) return false
     setBusy(true); setError(false)
     try { setView(await saveAppGrants(cache.request, id, { ...view, ...changes })); return true }
     catch { setError(true); return false }
     finally { setBusy(false) }
+  }
+  async function changeLink(run: Promise<void>) {
+    setBusy(true); setError(false)
+    try { await run; setLinks(await appLinks(cache.request, id)) } catch { setError(true) } finally { setBusy(false) }
+  }
+  function linkRows(title: string, list: AppLink[], name: (link: AppLink) => string) {
+    return !!list.length && <>
+      <Text style={{ fontWeight: '500' }}>{title}</Text>
+      {list.map(link => <View key={link.app + link.name}>
+        {link.gone ? <Text>{name(link)}</Text> : toggle(name(link), link.on, on => { void changeLink(saveAppLink(cache.request, { ...link, on })) })}
+        <Hint>{link.gone ? linkCopy.gone : link.collections.join(', ')}</Hint>
+        {!link.gone && link.on && toggle(linkCopy.write, link.write, write => { void changeLink(saveAppLink(cache.request, { ...link, write })) })}
+        {button(copy.remove, () => { void changeLink(removeAppLink(cache.request, link)) }, false, copy.remove + ': ' + name(link))}
+      </View>)}
+    </>
   }
   function toggle(label: string, value: boolean, change: (value: boolean) => void, disabled = false) {
     return <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -40,7 +57,12 @@ export function AppPermissions({ id }: { id: string }) {
   return <View>
     <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} disabled={busy} onPress={() => setOpen(value => !value)} style={{ padding: 14, minHeight: 52 }}><Text style={{ fontSize: 16 }}>{copy.title}</Text></Pressable>
     {open && <View style={{ padding: 14, gap: 12 }}>
-      {!view && !error && <Hint>{copy.loading}</Hint>}
+      {!links && !error && <Hint>{copy.loading}</Hint>}
+      {links && <>
+        {linkRows(linkCopy.uses, links.uses, link => link.targetTitle)}
+        {linkRows(linkCopy.usedBy, links.usedBy, link => link.appTitle)}
+        {!links.uses.length && !links.usedBy.length && <Hint>{linkCopy.none}</Hint>}
+      </>}
       {view && <>
         {toggle(copy.allowAsk, view.allowAsk, value => { void save({ allowAsk: value }) })}
         {toggle(copy.allowJobs, view.allowJobs, value => { void save({ allowJobs: value }) })}

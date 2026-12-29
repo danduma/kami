@@ -4,6 +4,9 @@
 .app-permission-check { display: flex; align-items: flex-start; gap: 6px; margin: 10px 0; overflow-wrap: anywhere; }
 .app-permission-check input { flex-shrink: 0; margin-top: 2px; }
 .app-permission-check small { display: block; color: var(--muted); }
+.app-link p { margin: 10px 0 0; }
+.app-link small { display: block; color: var(--muted); }
+.app-link-more, .app-actions-menu .app-link button { margin-left: 20px; }
 .app-permission-note { color: var(--muted); margin: 6px 0; }
 .app-permission-controls ul { padding: 0; margin: 6px 0; list-style: none; overflow-wrap: anywhere; }
 .app-permission-origin { margin-bottom: 8px; }

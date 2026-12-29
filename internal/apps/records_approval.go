@@ -39,6 +39,7 @@ func (s *Store) UseApprovals(service *approvals.Service, origin func() approvals
 	s.desk = service
 	service.Register(recordRestoreApproval, s.restoreAllowed)
 	service.Register(deleteApproval, s.deleteAllowed)
+	service.Register(linkApproval, s.linkAllowed)
 	service.Register(recordWriteApproval, func(ctx context.Context, request approvals.Request) (string, error) {
 		var saved approvedRecordBatch
 		if err := json.Unmarshal(request.Payload, &saved); err != nil {

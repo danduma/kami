@@ -13,11 +13,11 @@ func respond(w http.ResponseWriter, v any, err error) {
 	if err != nil {
 		status := 503
 		switch {
-		case errors.Is(err, ErrNotFound):
+		case errors.Is(err, ErrNotFound), errors.Is(err, ErrLinkedAppGone), errors.Is(err, ErrLinkUnknownApp):
 			status = 404
 		case errors.Is(err, ErrConflict), errors.Is(err, ErrRecordChangeConflict), errors.Is(err, ErrNothingToUndo), errors.Is(err, ErrBuildChanged):
 			status = 409
-		case errors.Is(err, ErrRecordApprovalRefused):
+		case errors.Is(err, ErrNotLinked), errors.Is(err, ErrLinkOff), errors.Is(err, ErrLinkCollection), errors.Is(err, ErrLinkReadOnly), errors.Is(err, ErrRecordApprovalRefused):
 			status = 403
 		case errors.Is(err, ErrRecordApprovalFailed), errors.Is(err, ErrRecordApprovalUnclear):
 			status = 409
@@ -95,6 +95,7 @@ func (s *Store) Handler() http.Handler {
 	s.recordRoutes(mux)
 	s.networkRoutes(mux)
 	s.grantRoutes(mux)
+	s.linkRoutes(mux)
 	mux.HandleFunc("GET /v1/apps/{id}/view", func(w http.ResponseWriter, r *http.Request) {
 		v, e := s.View(r.Context(), r.PathValue("id"))
 		respond(w, v, e)

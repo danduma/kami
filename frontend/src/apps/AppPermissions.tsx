@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AppRequest } from './bridge'
 import { appGrants, appGrantsCopy, listAppConnectors, saveAppGrants, type AppGrants, type AppGrantsView, type ConnectorSummary } from './grants'
+import { appLinks, appLinksCopy, removeAppLink, saveAppLink, type AppLink, type AppLinks } from './links'
 import './permissions.css'
 
 /** Owner controls live outside the app's frame. */
-export function AppPermissions({ id, language, request }: { id: string; language: string; request: AppRequest }) {
+export function AppPermissions({ id, market, language, request }: { id: string; market?: boolean; language: string; request: AppRequest }) {
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false)
   return <div className="app-permissions">
     <button type="button" aria-expanded={open} disabled={busy} onClick={() => setOpen(value => !value)}>{appGrantsCopy(language).title}</button>
-    {open && <PermissionControls key={id} id={id} language={language} request={request} busy={busy} setBusy={setBusy} />}
+    {open && market && <PermissionControls key={id} id={id} language={language} request={request} busy={busy} setBusy={setBusy} />}
+    {open && <LinkControls key={id + ':links'} id={id} language={language} request={request} />}
   </div>
 }
 function PermissionControls({ id, language, request, busy, setBusy }: { id: string; language: string; request: AppRequest; busy: boolean; setBusy: (busy: boolean) => void }) {
@@ -59,5 +61,39 @@ function PermissionControls({ id, language, request, busy, setBusy }: { id: stri
       <label className="app-permission-check"><input type="checkbox" checked={view.allowConnectionWrites} disabled={view.connections.length === 0} onChange={event => void save({ allowConnectionWrites: event.target.checked })} /><span>{copy.allowConnectionWrites}</span></label>
     </fieldset>}
     {error && <p role="alert">{copy.failed}</p>}
+  </div>
+}
+
+/** Which other apps this one reads, and which read it. The owner's own apps have only this. */
+function LinkControls({ id, language, request }: { id: string; language: string; request: AppRequest }) {
+  const [links, setLinks] = useState<AppLinks>(), [busy, setBusy] = useState(false), [error, setError] = useState(false)
+  const copy = appLinksCopy(language), words = appGrantsCopy(language)
+  useEffect(() => {
+    let live = true
+    void appLinks(request, id).then(value => { if (live) setLinks(value) }, () => { if (live) setError(true) })
+    return () => { live = false }
+  }, [id, request])
+  async function change(run: Promise<void>) {
+    setBusy(true); setError(false)
+    try { await run; setLinks(await appLinks(request, id)) } catch { setError(true) } finally { setBusy(false) }
+  }
+  const rows = (title: string, list: AppLink[], name: (link: AppLink) => string) => list.length > 0 && <>
+    <h4>{title}</h4>
+    {list.map(link => <div key={link.app + link.name} className="app-link">
+      {link.gone ? <p>{name(link)}<small>{copy.gone}</small></p> : <>
+        <label className="app-permission-check"><input type="checkbox" checked={link.on} onChange={event => void change(saveAppLink(request, { ...link, on: event.target.checked }))} /><span>{name(link)}<small>{link.collections.join(', ')}</small></span></label>
+        {link.on && <label className="app-permission-check app-link-more"><input type="checkbox" checked={link.write} onChange={event => void change(saveAppLink(request, { ...link, write: event.target.checked }))} /><span>{copy.write}</span></label>}
+      </>}
+      <button type="button" aria-label={words.remove + ': ' + name(link)} onClick={() => void change(removeAppLink(request, link))}>{words.remove}</button>
+    </div>)}
+  </>
+  return <div className="app-permission-controls" aria-busy={busy || (!links && !error)}>
+    {!links && !error && <p role="status">{words.loading}</p>}
+    {links && <fieldset disabled={busy}>
+      {rows(copy.uses, links.uses, link => link.targetTitle)}
+      {rows(copy.usedBy, links.usedBy, link => link.appTitle)}
+      {!links.uses.length && !links.usedBy.length && <p className="app-permission-note">{copy.none}</p>}
+    </fieldset>}
+    {error && <p role="alert">{words.failed}</p>}
   </div>
 }

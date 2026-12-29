@@ -1,4 +1,5 @@
-import { AppRecords, type RecordStorage, type RecordMutation, type RecordOptions } from './records.ts'
+import { AppRecords, type RecordStorage, type RecordMutation, type RecordOptions, type RecordStatus } from './records.ts'
+import { AppSources, type SourceStorage } from './sources.ts'
 import type { AppMediaTransport } from './media.ts'
 import { marketPath, type MarketView } from './market.ts'
 import type { AppLook } from './environment.ts'
@@ -8,7 +9,7 @@ import type { SavedApproval } from '../chat/cards/approval.ts'
 
 export type AppView = { app: AppRow; html: string; presentation?: AppLook }
 export type StoredApp = { view: AppView; shows: Record<string, number>; fetchedAt?: number; packageId?: string }
-export type AppStorage = { read(id: string): Promise<StoredApp | undefined>; write(id: string, value: StoredApp): Promise<void>; remove(id: string): Promise<void>; records?: RecordStorage }
+export type AppStorage = { read(id: string): Promise<StoredApp | undefined>; write(id: string, value: StoredApp): Promise<void>; remove(id: string): Promise<void>; records?: RecordStorage; sources?: SourceStorage }
 /** `newer`: the page is open and keeps its build, but the Host has another one by now. */
 export type CachedApp = { view?: AppView; loading: boolean; error: boolean; generation: number; newer?: boolean }
 /** What a page learns about itself: a new sequence means that its saved data changed. */
@@ -41,6 +42,7 @@ export class AppCache {
   private announced = new Map<string, { build?: string; position: number }>()
   private recheck = new Set<string>()
   private recordStores = new Map<string, AppRecords>()
+  private sourceStores = new Map<string, AppSources>()
   // Live lines that the Host does not have yet, and those being sent.
   private tiles = new Map<string, string>()
   private sendingTiles = new Set<string>()
@@ -101,6 +103,10 @@ export class AppCache {
     if (this.recordStores.has(id)) await this.recordStores.get(id)!.remove()
     else await this.storage.records?.remove(id)
     this.recordStores.delete(id)
+    if (this.sourceStores.has(id)) await this.sourceStores.get(id)!.remove()
+    else await this.storage.sources?.remove(id).catch(() => {})
+    this.sourceStores.delete(id)
+    for (const sources of this.sourceStores.values()) sources.appChanged(id)
   }
   private checkAlive(id: string) { if (this.deleted.has(id)) throw Error('App unavailable.') }
   get(id: string): CachedApp {
@@ -165,15 +171,17 @@ export class AppCache {
     this.live = live; this.synced = false
     clearTimeout(this.retry)
     if (live) { this.readList(); for (const records of this.recordStores.values()) void records.sync().catch(() => {})
+      for (const sources of this.sourceStores.values()) void sources.sync().catch(() => {}).then(() => sources.anythingChanged())
       for (const id of this.tiles.keys()) void this.sendTile(id).catch(() => {}) }
   }
   /** Follows `apps.changed` from the Host stream. */
   changed(data: unknown) {
     const { app: id, build, position = 0, deleted } = data as AppsChanged
-    if (!id) { this.readList(); return }
+    if (!id) { this.readList(); for (const sources of this.sourceStores.values()) sources.anythingChanged(); return }
     if (deleted) { this.listStale = true; void this.forget(id); return }
     const before = this.announced.get(id)
     this.announced.set(id, { build, position })
+    if (before?.position !== position) for (const sources of this.sourceStores.values()) sources.appChanged(id)
     // A list already on its way may still hold the older position.
     if (this.listing) this.listStale = true
     // Saved data alone changes nothing that the list shows.
@@ -355,6 +363,31 @@ export class AppCache {
     }
     return records
   }
+  /** Data of other apps and shared databases that this app uses. */
+  sources(id: string) {
+    this.checkAlive(id)
+    let sources = this.sourceStores.get(id)
+    if (!sources) this.sourceStores.set(id, sources = new AppSources(id, appPath(id), this.network, this.storage.sources))
+    return sources
+  }
+  /** Follows `shared.changed` from the Host stream. */
+  sharedChanged(data: unknown) {
+    const { name } = data as { name?: string }
+    for (const sources of this.sourceStores.values()) name ? sources.sharedChanged(name) : sources.anythingChanged()
+  }
+  /** What an open app has saved and the Host does not have yet, wherever it belongs. */
+  unsent(id: string) {
+    const records = this.records(id), sources = this.sources(id)
+    return {
+      watch(tell: () => void) { const stops = [records.watch(tell), sources.watch(tell)]; return () => stops.forEach(stop => stop()) },
+      async status(): Promise<RecordStatus> {
+        const [own, other] = await Promise.all([records.status(), sources.status()]), refused = (own.refused ?? 0) + (other.refused ?? 0)
+        return { pending: own.pending + other.pending, ...(refused ? { refused } : {}), error: own.error ?? other.error, approval: own.approval }
+      },
+      async sync() { await Promise.all([records.sync(), sources.sync()]) },
+      async discardRefused() { await Promise.all([records.discardRefused(), sources.discardRefused()]) },
+    }
+  }
   /** An owner decision may refuse a batch without advancing its records feed. */
   approvalsChanged() {
     for (const records of this.recordStores.values()) {
@@ -406,6 +439,10 @@ export class AppCache {
       const url = new URL(path, 'https://kami.invalid'), base = appPath(id)
       if (url.pathname === base + '/state') return appState(await this.ensure(id)) as T
       const prefix = base + '/records', method = options?.method ?? 'GET'
+      if (url.pathname.startsWith(base + '/linked/') || url.pathname.startsWith(base + '/shared/')) {
+        if (readOnly && method !== 'GET') throw Error('read_only')
+        return this.sources(id).request<T>(url.pathname.slice(base.length) + url.search, options)
+      }
       if (url.pathname === prefix && method === 'POST') {
         if (readOnly) throw Error('read_only')
         const body = JSON.parse(String(options?.body)) as { changes: RecordMutation[] }

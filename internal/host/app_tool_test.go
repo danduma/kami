@@ -290,3 +290,35 @@ func TestIndependentAppAgentsMergeDifferentFields(t *testing.T) {
 		t.Fatal(record, err)
 	}
 }
+
+func TestTheAgentConnectsTwoAppsAndSeesWhoReadsOne(t *testing.T) {
+	root := t.TempDir()
+	store, err := apps.Open(filepath.Join(root, "apps", "apps.sqlite"), filepath.Join(root, "projects"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	budget, _ := store.Create(t.Context(), "Budget", "finance")
+	travel, _ := store.Create(t.Context(), "Travel Journal", "travel")
+	run := func(args map[string]any) string {
+		t.Helper()
+		raw, _ := json.Marshal(args)
+		result, err := appTool{store: store}.Execute(t.Context(), raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	run(map[string]any{"operation": "link", "id": budget.ID, "name": "travel", "app": "Travel Journal", "collections": []string{"trips"}})
+	var seen struct{ Links apps.Links }
+	if err := json.Unmarshal([]byte(run(map[string]any{"operation": "inspect", "id": travel.ID})), &seen); err != nil || len(seen.Links.UsedBy) != 1 || seen.Links.UsedBy[0].AppTitle != "Budget" {
+		t.Fatalf("%+v %v", seen, err)
+	}
+	run(map[string]any{"operation": "unlink", "id": budget.ID, "name": "travel"})
+	if links, err := store.Links(t.Context(), budget.ID); err != nil || len(links.Uses) != 0 {
+		t.Fatalf("%+v %v", links, err)
+	}
+	if err := (appTool{}).Validate(json.RawMessage(`{"operation":"link","id":"` + budget.ID + `","name":"travel"}`)); err == nil {
+		t.Fatal("a link without an App")
+	}
+}

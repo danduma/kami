@@ -163,7 +163,7 @@ export class AppRecords {
     } while (more)
   }
 }
-function compare(a: unknown, b: unknown): number {
+export function compare(a: unknown, b: unknown): number {
   if (typeof a === 'boolean') a = Number(a)
   if (typeof b === 'boolean') b = Number(b)
   if (a === b || a == null && b == null) return 0
@@ -172,7 +172,7 @@ function compare(a: unknown, b: unknown): number {
   if (typeof a !== typeof b) return typeof a === 'number' ? -1 : 1
   return a < b ? -1 : 1
 }
-function matches(value: Record<string, unknown>, where: Record<string, unknown>) {
+export function matches(value: Record<string, unknown>, where: Record<string, unknown>) {
   return Object.entries(where).every(([field, expected]) => {
     const actual = value[field]
     if (!expected || typeof expected !== 'object' || Array.isArray(expected)) return compare(actual, expected) === 0
@@ -192,7 +192,7 @@ function matches(value: Record<string, unknown>, where: Record<string, unknown>)
 }
 
 /** The Host's answer to this batch, unlike a lost connection, a sign-in or a full disk. */
-function isRefusal(error: unknown) {
+export function isRefusal(error: unknown) {
   return [400, 403, 404, 409, 413].includes((error as { status?: number } | null)?.status ?? 0)
 }
 

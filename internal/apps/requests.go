@@ -43,7 +43,7 @@ func (s *Store) pageOrigin() approvals.Origin {
 }
 
 // askOwner makes a card, or returns the one that waits in the chat for the same change.
-func (s *Store) askOwner(kind string, origin approvals.Origin, title, detail string, change allowedAppChange) (AppRequest, error) {
+func (s *Store) askOwner(kind string, origin approvals.Origin, title, detail string, change any) (AppRequest, error) {
 	s.askMu.Lock()
 	defer s.askMu.Unlock()
 	if s.desk == nil {

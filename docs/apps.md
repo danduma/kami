@@ -205,7 +205,7 @@ picture that opens the app.
 
 An app installed from the **App Market** starts without access to the user’s
 connected accounts or other personal data. Capability grants never give it
-access to other apps, private chats, Host files, memory, channels, plugins, or
+access to private chats, Host files, memory, channels, plugins, or
 native phone health/device stores (such as Apple Health or Google Health Connect).
 
 For example, if an author publishes a health-tracking app to the App Market and
@@ -213,7 +213,8 @@ a user downloads it:
 
 - **Starts empty and isolated:** The app can only read and write its own
   `records.sqlite` and its own uploaded assets. It cannot inspect other apps,
-  chats, Host workspace files, or connected accounts.
+  chats, Host workspace files, or connected accounts. Only a link that the owner
+  allows opens named collections of one other app.
 - **Restricted defaults, owner-controlled grants:** The Host tracks market
   provenance (`market_apps`). New installs have `allowAsk=false`,
   `allowJobs=false`, `networkOrigins=[]`, `connections=[]`, and
@@ -236,20 +237,42 @@ a user downloads it:
      and the connection, reversible changes run immediately. Other changes wait
      for approval in the app’s chat.
 
-> **Trust boundary for third-party code:** While a market app cannot reach other
-> apps or chats, it can read accounts explicitly granted by the owner. Anything
+> **Trust boundary for third-party code:** A market app cannot reach chats, but
+> it can read the accounts and the data of other apps that the owner allows. Anything
 > a user *does* enter or upload into that app is accessible to its frontend
 > code. Because WebViews cannot
 > completely prevent exfiltration by a hostile script (see the WebRTC and
 > network notes in [kami-apps-plan.md](kami-apps-plan.md)), users should only
 > enter sensitive data into market apps whose author they trust.
 
+### Links between apps
+
+A link lets one app use named collections of another. It belongs to the app that
+reads, has a name that its code uses (`app.linked('travel')`), and reads only,
+unless the owner wants more. It never deletes records. The Host answers every
+request, so the data is not copied: a page keeps its last answers for offline
+use, and changes made offline wait in its outbox.
+
+- The owner's own apps are linked at once when the owner asks Kami for it. An app
+  that asks by itself, and every app from the market, gets a card that names both
+  apps and the collections. For a market app it says that the app could pass on
+  what it reads.
+- **… → Permissions** lists the links of every app in both directions, to switch
+  off, to open for changes, or to take away.
+- When the other app is deleted, the link stays as a plain error,
+  `linked_app_gone`, that the page can show. Data that several apps need for long
+  belongs in a shared database.
+- Links are in the table `app_links` (`internal/apps/links.go`). The routes below
+  `/v1/apps/{id}/links` are for the owner's clients; pages and jobs have only
+  those below `/v1/apps/{id}/linked/{name}`.
+
 ### Capability matrix: User's own app vs. App Market app
 
 | Capability | User's own app (built with Kami) | Installed from App Market |
 | --- | :---: | :---: |
 | Own `records.sqlite` and uploads | Yes | Yes |
-| Access to other apps, chats, or Host files | No | No |
+| Collections of another app | With a link, made when the owner asks | With a link that the owner allows on a card |
+| Access to chats or Host files | No | No |
 | Native OS stores (e.g. Apple Health / Health Connect) | No | No |
 | Kami agent can read/write its records on user request (`@app`) | Yes | Yes |
 | `app.fetch` to declared public APIs | Yes | Yes (`kami.json` `"network"`) |

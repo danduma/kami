@@ -106,7 +106,7 @@ func (s *Store) recordRoutes(mux *http.ServeMux) {
 	})
 }
 
-func (s *Store) listRecordsHTTP(w http.ResponseWriter, r *http.Request, collection string) {
+func recordListOptions(r *http.Request) (RecordListOptions, error) {
 	opts := RecordListOptions{OrderBy: r.URL.Query().Get("orderBy")}
 	var err error
 	opts.Limit, err = recordInteger(r, "limit")
@@ -118,6 +118,11 @@ func (s *Store) listRecordsHTTP(w http.ResponseWriter, r *http.Request, collecti
 			err = ErrInvalid
 		}
 	}
+	return opts, err
+}
+
+func (s *Store) listRecordsHTTP(w http.ResponseWriter, r *http.Request, collection string) {
+	opts, err := recordListOptions(r)
 	if err != nil {
 		respond(w, nil, err)
 		return
