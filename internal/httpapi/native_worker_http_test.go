@@ -316,6 +316,7 @@ func TestNativeWorkerHTTPPreservesClientTimeZoneOnSameMessage(t *testing.T) {
 		request := httptest.NewRequest(http.MethodPost, "/v1/sessions/root/messages", &body)
 		request.Header.Set("Content-Type", contentType)
 		request.Header.Set("X-Client-Time-Zone", check.zone)
+		request.Header.Set(ClientAppHeader, "phone")
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, request)
 		if response.Code != http.StatusAccepted || len(worker.messages) != 1 {
@@ -327,12 +328,13 @@ func TestNativeWorkerHTTPPreservesClientTimeZoneOnSameMessage(t *testing.T) {
 				Kind           string `json:"kind"`
 				RPCID          string `json:"rpcId"`
 				ClientTimeZone string `json:"clientTimeZone"`
+				ClientApp      string `json:"clientApp"`
 			} `json:"source"`
 		}
 		if err := json.Unmarshal(worker.messages[0], &message); err != nil {
 			t.Fatal(err)
 		}
-		if message.ID == "" || message.Source.Kind != "user" || message.Source.RPCID != message.ID || message.Source.ClientTimeZone != check.canonical {
+		if message.ID == "" || message.Source.Kind != "user" || message.Source.RPCID != message.ID || message.Source.ClientTimeZone != check.canonical || message.Source.ClientApp != "phone" {
 			t.Fatalf("time zone provenance = %s", worker.messages[0])
 		}
 	}

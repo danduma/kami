@@ -37,7 +37,7 @@ function evaluate(code: string, result: string, bindings: Values) {
   return exports.result
 }
 
-const zone = { timeZoneHeader: 'X-Client-Time-Zone', timeZone: () => 'Asia/Shanghai' }
+const zone = { appHeader: 'X-Client-App', timeZoneHeader: 'X-Client-Time-Zone', timeZone: () => 'Asia/Shanghai' }
 // The app's own request code, over real HTTP.
 const api = evaluate(declared('src/api.ts', 'ApiError', 'normalizeProfile', 'normalizeServer', 'askServer', 'json', 'Controller'), '{ ApiError, normalizeProfile, normalizeServer, askServer, Controller }', {
   fetch, certificateProblem, SignInProblem: strings.SignInProblem, Platform: { OS: 'android' }, requestDeadline: () => 5000, ...zone,

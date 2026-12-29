@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -260,7 +261,7 @@ func TestNativeTimeContextFollowsTheOwner(t *testing.T) {
 	clock := &nativeTimeContext{zone: "UTC", location: time.UTC, owner: func() string { return owner }}
 	read := func(browser map[string]struct{}) string {
 		t.Helper()
-		message, err := sampleNativeTimeContext(clock, now, 1, 1, "model-visible message", "1s", browser)
+		message, err := sampleNativeTimeContext(clock, now, 1, 1, "model-visible message", "1s", browser, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -279,5 +280,38 @@ func TestNativeTimeContextFollowsTheOwner(t *testing.T) {
 	owner = ""
 	if text := read(nil); !strings.Contains(text, "[UTC]") || !strings.Contains(text, "unavailable") {
 		t.Fatalf("time context = %s", text)
+	}
+}
+
+// The apps look different, so a move from the computer to the phone cannot wait for the next look at the clock.
+func TestTheModelLearnsWhichAppTheOwnerUses(t *testing.T) {
+	live, err := sessionformat.NewLiveSession(sessionformat.Header{Type: "session", Version: 4, ID: "apps", CreatedAt: 1, CWD: "/workspace"}, &nativeTestJournal{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	loop, err := NewNativeLoop(live, &nativeInstructionModel{}, "provider", "model", "system", nil, 3, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := loop.EnableTimeContext("UTC", 10*time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	for index, step := range []struct {
+		app   string
+		notes int
+		says  string
+	}{{"computer", 1, "Kami's app for Mac and Windows"}, {"computer", 1, ""}, {"phone", 2, "Kami's phone app"}} {
+		raw, _ := json.Marshal(map[string]any{"id": fmt.Sprint("m", index), "role": "user", "source": map[string]any{"kind": "user", "rpcId": fmt.Sprint("m", index), "clientApp": step.app},
+			"content": []any{map[string]any{"type": "text", "text": "hello"}}})
+		if _, err := loop.AcceptMessage(context.Background(), raw); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := loop.RunNext(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		notes := timeContextEvents(t, live.DurableEvents())
+		if len(notes) != step.notes || !strings.Contains(string(notes[len(notes)-1].Data), step.says) {
+			t.Fatalf("after a message from %s: %d notes, the last %s", step.app, len(notes), notes[len(notes)-1].Data)
+		}
 	}
 }

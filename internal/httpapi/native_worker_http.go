@@ -389,6 +389,9 @@ func nativeWorkerMessage(c *gin.Context, worker NativeWorkerHTTPRuntime, options
 	if clientTimeZone != "" {
 		source["clientTimeZone"] = clientTimeZone
 	}
+	if app := ClientApp(c.GetHeader(ClientAppHeader)); app != "" {
+		source["clientApp"] = app
+	}
 	if quote != nil {
 		source["replyTo"] = quote
 	}

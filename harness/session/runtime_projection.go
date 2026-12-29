@@ -23,6 +23,7 @@ type TimeContextState struct {
 	LastMessage, BeforeStepMessage, LastInjection, LastTurnInjection int64
 	HasMessage, HasBeforeStepMessage, HasInjection, HasTurnInjection bool
 	BrowserTimeZones                                                 []string
+	App, ToldApp                                                     string // that the last message was written in, and that the model knows of
 }
 type runtimeProjection struct {
 	TurnStarts            []uint64
@@ -118,6 +119,7 @@ var runtimeDefinition = ProjectionDefinition[runtimeProjection]{Key: "execution"
 				Source struct {
 					Kind                  string
 					RPCID, ClientTimeZone string
+					ClientApp             string
 					Entries               json.RawMessage
 				}
 			}
@@ -145,12 +147,16 @@ var runtimeDefinition = ProjectionDefinition[runtimeProjection]{Key: "execution"
 					s.Relayed[d.ID] = true
 				}
 				if s.Boundary.Open {
+					if d.Source.Kind == "user" {
+						s.Time.App = d.Source.ClientApp
+					}
 					if d.Source.Kind == "user" && d.Source.RPCID != "" && d.Source.ClientTimeZone != "" && !slices.Contains(s.Time.BrowserTimeZones, d.Source.ClientTimeZone) {
 						s.Time.BrowserTimeZones = append(s.Time.BrowserTimeZones, d.Source.ClientTimeZone)
 					}
 				}
 				if d.Source.Kind == "time-context" {
 					s.Time.HasInjection = true
+					s.Time.ToldApp = s.Time.App
 					s.Time.LastInjection = e.Time
 					s.Time.HasTurnInjection = true
 					s.Time.LastTurnInjection = e.Time

@@ -1,4 +1,4 @@
-import { timeZone, timeZoneHeader } from './timeZone.ts'
+import { appHeader, timeZone, timeZoneHeader } from './timeZone.ts'
 import { documentContent } from '../documents/documents.ts'
 import type { Schedule, SchedulePatch } from '../tasks/schedules.ts'
 import { topicsPath, type Topic } from '../topics/topic.ts'
@@ -89,6 +89,7 @@ function controllerHeaders(input?: HeadersInit, userId?: string) {
   if (userId) headers.set('X-User-ID', userId)
   if (platform.origin()) headers.set('X-Kami-Controller-Origin', platform.origin())
   headers.set(timeZoneHeader, timeZone())
+  headers.set(appHeader, platform.desktop ? 'computer' : 'browser')
   return headers
 }
 

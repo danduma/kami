@@ -14,6 +14,9 @@ import (
 	"kami/harness/session"
 )
 
+// clientApps are Kami's apps. They look different, so a word about a button or a page depends on them.
+var clientApps = map[string]string{"browser": "Kami in the browser", "computer": "Kami's app for Mac and Windows", "phone": "Kami's phone app"}
+
 // nativeTimeContext mirrors DeepSeek's opt-in, pre-step clock snapshot. Keep
 // time out of the system prompt so it does not go stale in a long-lived Host.
 type nativeTimeContext struct {
@@ -63,7 +66,7 @@ func (a *NativeLoop) ensureTimeContext(ctx context.Context, turn uint64, step in
 	for _, zone := range state.BrowserTimeZones {
 		browserZones[zone] = struct{}{}
 	}
-	if settings.refresh > 0 && hasInjection && now.UnixMilli() >= lastInjection &&
+	if settings.refresh > 0 && hasInjection && state.App == state.ToldApp && now.UnixMilli() >= lastInjection &&
 		now.Sub(time.UnixMilli(lastInjection)) < settings.refresh {
 		return nil
 	}
@@ -80,7 +83,7 @@ func (a *NativeLoop) ensureTimeContext(ctx context.Context, turn uint64, step in
 	if available {
 		elapsed = nativeTimeDuration(now.Sub(time.UnixMilli(previous)))
 	}
-	message, err := sampleNativeTimeContext(settings, now, turn, step, baseline, elapsed, browserZones)
+	message, err := sampleNativeTimeContext(settings, now, turn, step, baseline, elapsed, browserZones, state.App)
 	if err != nil {
 		return err
 	}
@@ -107,10 +110,10 @@ func (a *NativeLoop) SampleTimeContext() (json.RawMessage, error) {
 	if available {
 		elapsed = nativeTimeDuration(now.Sub(time.UnixMilli(previous)))
 	}
-	return sampleNativeTimeContext(a.timeContext, now, turn, 1, "model-visible message", elapsed, nil)
+	return sampleNativeTimeContext(a.timeContext, now, turn, 1, "model-visible message", elapsed, nil, "")
 }
 
-func sampleNativeTimeContext(clock *nativeTimeContext, now time.Time, turn uint64, step int, baseline, elapsed string, browserZones map[string]struct{}) (json.RawMessage, error) {
+func sampleNativeTimeContext(clock *nativeTimeContext, now time.Time, turn uint64, step int, baseline, elapsed string, browserZones map[string]struct{}, app string) (json.RawMessage, error) {
 	selected := *clock
 	browserText := "Browser time zone for this request: unavailable. Ask the user to clarify otherwise-unqualified dates and times."
 	if clock.owner != nil {
@@ -148,6 +151,9 @@ func sampleNativeTimeContext(clock *nativeTimeContext, now time.Time, turn uint6
 		nativeTimeTimestamp(now, &selected)) +
 		browserText + "\n" +
 		fmt.Sprintf("Elapsed since the preceding %s: %s.", baseline, elapsed)
+	if name := clientApps[app]; name != "" {
+		text += "\nThe user wrote this in " + name + "."
+	}
 	message := map[string]any{
 		"id": uuid.NewString(), "role": "user",
 		"source":  map[string]any{"kind": "time-context", "form": "snapshot", "sections": []any{map[string]any{"name": "time-context", "text": text}}},

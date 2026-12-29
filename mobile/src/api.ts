@@ -6,7 +6,7 @@ import { fetch } from 'expo/fetch'
 import { File } from 'expo-file-system'
 import { Platform } from 'react-native'
 import { createParser } from 'eventsource-parser'
-import { timeZone, timeZoneHeader } from '../../frontend/src/api/timeZone'
+import { appHeader, timeZone, timeZoneHeader } from '../../frontend/src/api/timeZone'
 import type { ModelEndpoint, ModelSelection, ModelSettings, ProviderPage, ProviderSettings, SessionEvent, SessionModel, SessionRow, TranscriptPage } from '../../frontend/src/api/controller'
 import type { Answer, FileRef } from '../../frontend/src/chat/transcript'
 import type { WaitingPage } from '../../frontend/src/agents/waiting'
@@ -127,7 +127,7 @@ export class Controller {
 
   get headers() {
     return {
-      'X-User-ID': this.profile.account, 'X-Kami-Controller-Origin': new URL(this.profile.server).origin, [timeZoneHeader]: timeZone(),
+      'X-User-ID': this.profile.account, 'X-Kami-Controller-Origin': new URL(this.profile.server).origin, [timeZoneHeader]: timeZone(), [appHeader]: 'phone',
       ...(this.session.token && { Authorization: 'Bearer ' + this.session.token }),
     } as Record<string, string>
   }
