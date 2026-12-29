@@ -152,10 +152,19 @@ async function journey(browser, program, work, width, shots) {
     // A new topic needs only a name, and opens its own chat.
     await button('New topic', sidebar).click()
     assert.equal(await dialog.locator('input, select, textarea').count(), 1)
+    // The Host makes it, but the answer is lost on the way. Asking again makes no second one.
+    let asked = 0
+    await page.route('**/v1/topics', async route => { if (route.request().method() !== 'POST' || asked++) return route.fallback(); await route.fetch(); await route.abort() })
     await fits('the dialog'); await shot('new-topic'); await name('Travel'); await field.waitFor()
+    assert.deepEqual((await host.api('GET', '/v1/topics?archived=true')).topics.map(item => item.title).sort(), ['Development', 'Old trips', 'Personal', 'Travel', 'Work'])
+    assert.equal(asked, 2, 'it was asked for twice')
     const travel = await topic('Travel')
     assert.equal(travel.slug, 'travel-2')
     await settled(() => slugAt() === '/chat/' + travel.sessionId, 'the chat of the new topic is open')
+    await act('Work', 'Rename topic'); await dialog.locator('input').fill('travel'); await button('Save', dialog).click()
+    await dialog.getByText('Another topic has this name. It may be archived.').waitFor(); await fits('the taken name'); await shot('name-taken'); await button('Cancel', dialog).click()
+    assert.equal(problems.length, 2, problems.join('\n')); assert.ok(problems.splice(0).every(item => /\/v1\/topics(\/work)?$/.test(item)))
+    await go('Travel')
     await say('I fly to Lisbon on Friday')
     await say('Check the fares every Monday').catch(async error => { if (!await page.getByText('Check the fares every Monday').count()) throw error })
     await settled(async () => (await tasks()).length === 1, 'the task is made')
