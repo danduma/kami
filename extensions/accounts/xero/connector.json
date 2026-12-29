@@ -1,0 +1,50 @@
+{
+  "kami": 1,
+  "id": "xero",
+  "name": "Xero",
+  "version": "1.0.0",
+  "publisher": "Kami",
+  "category": "Business",
+  "about": "Customers, invoices, bills, products and bank lines, and new invoices after you approve",
+  "help": "https://developer.xero.com/app/manage",
+  "steps": [
+    "Create an app at developer.xero.com under My Apps. Choose Mobile or desktop app, which needs no secret.",
+    "Enter the redirect address below there, and copy the client ID.",
+    "Enter the client ID here and sign in. If you have several organisations in Xero, choose the one that Kami should use."
+  ],
+  "fields": [
+    { "id": "clientId", "label": "Client ID" },
+    { "id": "organisation", "label": "Organisation, if you allowed several", "optional": true }
+  ],
+  "hosts": ["api.xero.com"],
+  "guide": "Xero accounting API https://api.xero.com/api.xro/2.0. Every request needs the header xero-tenant-id: take tenantId from GET https://api.xero.com/connections. GET /Invoices?where=&page=, /Contacts, /Items, /Accounts, /BankTransactions, /CreditNotes, /Payments, /Reports/ProfitAndLoss. POST /Invoices and /Contacts make or change one",
+  "oauth": {
+    "authorize": "https://login.xero.com/identity/connect/authorize",
+    "token": "https://identity.xero.com/connect/token",
+    "secretOptional": true,
+    "read": ["openid", "profile", "email", "offline_access", "accounting.contacts.read", "accounting.invoices.read", "accounting.payments.read", "accounting.banktransactions.read", "accounting.settings.read"],
+    "write": ["openid", "profile", "email", "offline_access", "accounting.contacts", "accounting.invoices", "accounting.payments.read", "accounting.banktransactions.read", "accounting.settings.read"]
+  },
+  "sources": [
+    { "id": "contacts", "name": "Customers and suppliers", "records": ["parties"], "since": true },
+    { "id": "invoices", "name": "Invoices, bills and credit notes", "records": ["papers"], "since": true },
+    { "id": "items", "name": "Products and services", "records": ["items"], "since": true },
+    { "id": "bank", "name": "Bank lines", "records": ["accounts", "movements"], "since": true }
+  ],
+  "actions": [
+    {
+      "id": "create_invoice",
+      "name": "Create an invoice in Xero",
+      "about": "Makes an invoice as a draft, or ready to send with approved. Amounts of the lines are without tax; Xero adds the tax of the account",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["customer", "lines"],
+        "properties": {
+          "customer": { "type": "string", "description": "Name in Xero" },
+          "lines": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["text", "price"], "properties": { "text": { "type": "string" }, "quantity": { "type": "number" }, "price": { "type": "number" }, "account": { "type": "string", "description": "Code of the sales account, 200 without it" } } } },
+          "date": { "type": "string", "description": "2027-01-31" }, "due": { "type": "string" }, "currency": { "type": "string" }, "reference": { "type": "string" }, "approved": { "type": "boolean" }
+        }
+      },
+      "shows": [{ "field": "customer", "label": "Customer" }, { "field": "due", "label": "Due" }, { "field": "reference", "label": "Reference" }]
+    }
+  ]
+}

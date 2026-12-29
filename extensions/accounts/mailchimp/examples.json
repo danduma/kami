@@ -1,0 +1,31 @@
+[
+  { "do": "profile", "answers": { "GET /3.0/": { "json": { "account_name": "Tinta Print", "email": "office@tinta.test" } } }, "expect": { "result": { "name": "Tinta Print", "handle": "office@tinta.test" } } },
+  {
+    "do": "list", "source": "contacts",
+    "answers": {
+      "GET /3.0/lists": { "json": { "lists": [{ "id": "l1", "name": "News" }, { "id": "l2", "name": "Workshops" }] } },
+      "GET /3.0/lists/l1/members": { "json": { "members": [{ "id": "m1", "email_address": "nora@berg.test", "full_name": "Nora Berg", "status": "subscribed", "merge_fields": { "PHONE": "", "ADDRESS": "" }, "tags": [{ "id": 1, "name": "matt" }], "timestamp_opt": "2026-02-03T10:00:00+00:00", "last_changed": "2026-02-03T10:00:00+00:00", "language": "sv" }, { "id": "m2", "email_address": "old@gone.test", "full_name": "", "status": "cleaned", "merge_fields": {}, "tags": [], "last_changed": "2026-03-01T00:00:00+00:00" }] } },
+      "GET /3.0/lists/l2/members": { "json": { "members": [{ "id": "m1", "email_address": "nora@berg.test", "full_name": "", "status": "unsubscribed", "merge_fields": { "PHONE": "+46 1", "ADDRESS": { "addr1": "Storgatan 1", "city": "Stockholm", "zip": "111 23", "country": "SE" } }, "tags": [], "last_changed": "2026-05-01T00:00:00+00:00" }] } }
+    },
+    "expect": { "items": [
+      { "id": "members/m1", "title": "Nora Berg", "record": { "collection": "parties", "value": { "name": "Nora Berg", "email": ["nora@berg.test"], "phone": ["+46 1"], "news": "yes", "newsAt": "2026-02-03T10:00:00+00:00", "newsHow": "Mailchimp, News, Workshops", "tags": ["matt"], "address": { "city": "Stockholm" } } } },
+      { "id": "members/m2", "title": "old@gone.test", "record": { "collection": "parties", "value": { "mailBounced": true } } }
+    ] }
+  },
+  {
+    "do": "list", "source": "campaigns",
+    "answers": { "GET /3.0/campaigns": { "json": { "campaigns": [
+      { "id": "k1", "status": "sent", "create_time": "2026-11-01T09:00:00+00:00", "send_time": "2026-11-03T09:00:00+00:00", "emails_sent": 412, "long_archive_url": "https://mailchi.mp/1", "settings": { "title": "Winter posters", "subject_line": "Posters for the dark months" }, "recipients": { "list_name": "News", "segment_text": "" }, "report_summary": { "unique_opens": 180, "subscriber_clicks": 31 } },
+      { "id": "k2", "status": "save", "create_time": "2026-12-01T09:00:00+00:00", "send_time": "", "emails_sent": 0, "settings": { "title": "", "subject_line": "" } }
+    ] } } },
+    "expect": { "items": [
+      { "id": "campaigns/k1", "title": "Winter posters", "record": { "collection": "campaigns", "value": { "state": "done", "channels": ["newsletter"], "starts": "2026-11-03", "reached": 412, "answers": 31, "audience": "News" } } },
+      { "id": "campaigns/k2", "title": "Campaign without a name", "record": { "collection": "campaigns", "value": { "state": "idea" } } }
+    ] }
+  },
+  {
+    "do": "act", "action": "invite", "input": { "email": "bo@lind.test", "name": "Bo Lind", "list": "news" },
+    "answers": { "GET /3.0/lists": { "json": { "lists": [{ "id": "l1", "name": "News" }, { "id": "l2", "name": "Workshops" }] } }, "POST /3.0/lists/l1/members": { "json": { "id": "m3", "status": "pending" } } },
+    "expect": { "result": { "state": "pending", "audience": "News" }, "sent": [{ "request": "POST /3.0/lists/l1/members", "json": { "email_address": "bo@lind.test", "status": "pending", "merge_fields": { "FNAME": "Bo", "LNAME": "Lind" } } }] }
+  }
+]

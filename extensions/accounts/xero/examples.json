@@ -1,0 +1,71 @@
+[
+  { "do": "profile", "answers": { "GET https://api.xero.com/connections": { "json": [{ "tenantId": "t1", "tenantType": "ORGANISATION", "tenantName": "Tinta Print" }] } }, "expect": { "result": { "name": "Tinta Print" } } },
+  { "name": "several organisations", "do": "profile", "answers": { "GET https://api.xero.com/connections": { "json": [{ "tenantId": "t1", "tenantType": "ORGANISATION", "tenantName": "Tinta Print" }, { "tenantId": "t2", "tenantType": "ORGANISATION", "tenantName": "Demo Company" }] } }, "expect": { "error": "Enter the name of one: Tinta Print, Demo Company" } },
+  {
+    "do": "list", "source": "contacts",
+    "answers": {
+      "GET https://api.xero.com/connections": { "json": [{ "tenantId": "t1", "tenantType": "ORGANISATION", "tenantName": "Tinta Print" }] },
+      "GET /api.xro/2.0/Contacts?includeArchived=true&page=1&pageSize=200": { "json": { "Contacts": [
+        { "ContactID": "c1", "ContactStatus": "ACTIVE", "Name": "Bakery Korn", "EmailAddress": "office@korn.test", "TaxNumber": "DE123456788", "IsCustomer": true, "IsSupplier": false, "DefaultCurrency": "EUR", "Phones": [{ "PhoneType": "DEFAULT", "PhoneNumber": "123", "PhoneAreaCode": "40", "PhoneCountryCode": "49" }, { "PhoneType": "FAX" }], "Addresses": [{ "AddressType": "POBOX" }, { "AddressType": "STREET", "AddressLine1": "Hafenstraße 1", "City": "Hamburg", "PostalCode": "20095", "Country": "Germany" }] },
+        { "ContactID": "c2", "ContactStatus": "ARCHIVED", "Name": "Papier Lund", "IsSupplier": true }
+      ] } }
+    },
+    "expect": { "items": [
+      { "id": "c1", "title": "Bakery Korn", "record": { "collection": "parties", "value": { "name": "Bakery Korn", "email": ["office@korn.test"], "phone": ["+49 40 123"], "roles": ["customer"], "taxId": "DE123456788", "address": { "street": "Hafenstraße 1", "city": "Hamburg" } } } },
+      { "id": "c2", "record": { "collection": "parties", "value": { "roles": ["supplier"], "archived": true } } }
+    ] }
+  },
+  { "name": "no contact changed", "do": "list", "source": "contacts", "since": "2026-12-30T09:00:00Z", "answers": { "GET https://api.xero.com/connections": { "json": [{ "tenantId": "t1", "tenantType": "ORGANISATION", "tenantName": "Tinta Print" }] }, "GET /api.xro/2.0/Contacts": { "status": 304 } }, "expect": { "items": [] } },
+  {
+    "do": "list", "source": "invoices", "since": "2026-12-01T00:00:00Z",
+    "answers": {
+      "GET https://api.xero.com/connections": { "json": [{ "tenantId": "t1", "tenantType": "ORGANISATION", "tenantName": "Tinta Print" }] },
+      "GET /api.xro/2.0/Invoices": { "json": { "Invoices": [
+        { "Type": "ACCREC", "InvoiceID": "i1", "InvoiceNumber": "INV-1", "Reference": "Menus", "Contact": { "ContactID": "c1", "Name": "Bakery Korn" }, "DateString": "2026-12-01T00:00:00", "DueDateString": "2026-12-15T00:00:00", "Status": "AUTHORISED", "LineAmountTypes": "Exclusive", "LineItems": [{ "Description": "Menu cards", "Quantity": 1000, "UnitAmount": 0.0125, "LineAmount": 12.5, "TaxAmount": 2.38, "Item": { "ItemID": "p1", "Code": "M", "Name": "Menu" } }], "SubTotal": 12.5, "TotalTax": 2.38, "Total": 14.88, "AmountDue": 4.88, "AmountPaid": 10, "AmountCredited": 0, "CurrencyCode": "EUR" },
+        { "Type": "ACCPAY", "InvoiceID": "b1", "InvoiceNumber": "77", "Contact": { "ContactID": "c2", "Name": "Papier Lund" }, "DateString": "2026-12-02T00:00:00", "Status": "PAID", "LineAmountTypes": "Inclusive", "LineItems": [{ "Description": "Paper", "Quantity": 1, "UnitAmount": 119, "LineAmount": 119, "TaxAmount": 19 }], "SubTotal": 100, "TotalTax": 19, "Total": 119, "AmountDue": 0, "AmountPaid": 119, "CurrencyCode": "EUR", "FullyPaidOnDate": "/Date(1796256000000+0000)/" }
+      ] } },
+      "GET /api.xro/2.0/CreditNotes": { "json": { "CreditNotes": [{ "Type": "ACCPAYCREDIT", "CreditNoteID": "n1", "CreditNoteNumber": "78", "Contact": { "ContactID": "c2", "Name": "Papier Lund" }, "DateString": "2026-12-03T00:00:00", "Status": "AUTHORISED", "SubTotal": 10, "TotalTax": 1.9, "Total": 11.9, "RemainingCredit": 11.9, "CurrencyCode": "EUR" }] } }
+    },
+    "expect": { "items": [
+      { "id": "i1", "title": "Invoice INV-1 Bakery Korn", "record": { "collection": "papers", "value": { "kind": "invoice", "number": "INV-1", "party": "c1", "issued": "2026-12-01", "due": "2026-12-15", "net": { "amount": 1250, "currency": "EUR" }, "gross": { "amount": 1488, "currency": "EUR" }, "paid": { "amount": 1000, "currency": "EUR" }, "open": { "amount": 488, "currency": "EUR" }, "lines": [{ "text": "Menu cards", "item": "p1", "quantity": 1000, "price": { "amount": 125, "currency": "EUR" }, "per": 100, "net": { "amount": 1250, "currency": "EUR" } }] } } },
+      { "id": "b1", "record": { "collection": "papers", "value": { "kind": "bill", "open": { "amount": 0, "currency": "EUR" }, "paidOn": "2026-12-03", "lines": [{ "net": { "amount": 10000, "currency": "EUR" } }] } } },
+      { "id": "n1", "record": { "collection": "papers", "value": { "kind": "bill", "gross": { "amount": -1190, "currency": "EUR" }, "open": { "amount": -1190, "currency": "EUR" } } } }
+    ] }
+  },
+  { "name": "invoices", "do": "list", "source": "invoices", "answers": { "GET https://api.xero.com/connections": { "json": [{ "tenantId": "t1", "tenantType": "ORGANISATION", "tenantName": "Tinta Print" }] }, "GET /api.xro/2.0/Invoices": { "json": { "Invoices": [{ "Type": "ACCREC", "InvoiceID": "i2", "Status": "DRAFT", "Total": 5, "AmountDue": 5, "CurrencyCode": "EUR", "DateString": "2026-12-01T00:00:00" }] } }, "GET /api.xro/2.0/CreditNotes": { "json": {} } }, "expect": { "items": [{ "id": "i2", "record": { "collection": "papers", "value": { "state": "draft" } } }] } },
+  {
+    "do": "list", "source": "items", "since": "2026-12-01T00:00:00Z",
+    "answers": {
+      "GET https://api.xero.com/connections": { "json": [{ "tenantId": "t1", "tenantType": "ORGANISATION", "tenantName": "Tinta Print" }] },
+      "GET /api.xro/2.0/Organisation": { "json": { "Organisations": [{ "BaseCurrency": "EUR" }] } },
+      "GET /api.xro/2.0/Items": { "json": { "Items": [{ "ItemID": "p1", "Code": "M", "Name": "Menu cards", "SalesDetails": { "UnitPrice": 49 }, "PurchaseDetails": { "UnitPrice": 20.5 }, "IsTrackedAsInventory": true, "QuantityOnHand": 12 }] } }
+    },
+    "expect": { "items": [{ "id": "p1", "record": { "collection": "items", "value": { "name": "Menu cards", "number": "M", "price": { "amount": 4900, "currency": "EUR" }, "cost": { "amount": 2050, "currency": "EUR" }, "stock": 12 } } }] }
+  },
+  {
+    "do": "list", "source": "bank", "since": "2026-12-01T00:00:00Z",
+    "answers": {
+      "GET https://api.xero.com/connections": { "json": [{ "tenantId": "t1", "tenantType": "ORGANISATION", "tenantName": "Tinta Print" }] },
+      "GET /api.xro/2.0/Accounts": { "json": { "Accounts": [{ "AccountID": "a1", "Name": "Business account", "Type": "BANK", "Status": "ACTIVE", "BankAccountType": "BANK", "CurrencyCode": "EUR", "BankAccountNumber": "123" }] } },
+      "GET /api.xro/2.0/BankTransactions": { "json": { "BankTransactions": [
+        { "BankTransactionID": "b1", "Type": "SPEND", "Status": "AUTHORISED", "Contact": { "Name": "Harbour Estates" }, "BankAccount": { "AccountID": "a1" }, "DateString": "2026-12-01T00:00:00", "Total": 800, "LineItems": [{ "Description": "Rent" }], "Reference": "Dec" },
+        { "BankTransactionID": "b2", "Type": "RECEIVE", "Status": "DELETED", "BankAccount": { "AccountID": "a1" }, "DateString": "2026-12-01T00:00:00", "Total": 1 }
+      ] } },
+      "GET /api.xro/2.0/Payments": { "json": { "Payments": [{ "PaymentID": "y1", "PaymentType": "ACCRECPAYMENT", "Status": "AUTHORISED", "Date": "/Date(1796256000000+0000)/", "Amount": 10, "Account": { "AccountID": "a1" }, "Invoice": { "InvoiceNumber": "INV-1", "Contact": { "Name": "Bakery Korn" } } }] } }
+    },
+    "expect": { "items": [
+      { "id": "a1", "record": { "collection": "accounts", "value": { "name": "Business account", "kind": "bank", "currency": "EUR" } } },
+      { "id": "b1", "title": "Harbour Estates: Rent", "record": { "collection": "movements", "value": { "account": "a1", "day": "2026-12-01", "amount": { "amount": -80000, "currency": "EUR" } } } },
+      { "id": "y1", "record": { "collection": "movements", "value": { "day": "2026-12-03", "amount": { "amount": 1000, "currency": "EUR" }, "name": "Bakery Korn", "text": "Payment of INV-1" } } }
+    ] }
+  },
+  {
+    "do": "act", "action": "create_invoice", "input": { "customer": "bakery korn", "lines": [{ "text": "Menu cards", "quantity": 2, "price": 49 }], "due": "2027-01-15" },
+    "answers": {
+      "GET https://api.xero.com/connections": { "json": [{ "tenantId": "t1", "tenantType": "ORGANISATION", "tenantName": "Tinta Print" }] },
+      "GET /api.xro/2.0/Contacts?searchTerm=bakery%20korn": { "json": { "Contacts": [{ "ContactID": "c1", "Name": "Bakery Korn" }, { "ContactID": "c3", "Name": "Bakery Korn Export" }] } },
+      "POST /api.xro/2.0/Invoices": { "json": { "Invoices": [{ "InvoiceID": "i9", "InvoiceNumber": "INV-9", "Status": "DRAFT", "Total": 116.62, "CurrencyCode": "EUR" }] } }
+    },
+    "expect": { "result": { "number": "INV-9", "state": "DRAFT" }, "sent": [{ "request": "POST /api.xro/2.0/Invoices", "json": { "Invoices": [{ "Type": "ACCREC", "Contact": { "ContactID": "c1" }, "Status": "DRAFT", "DueDate": "2027-01-15", "LineItems": [{ "Description": "Menu cards", "Quantity": 2, "UnitAmount": 49, "AccountCode": "200" }] }] } }] }
+  }
+]

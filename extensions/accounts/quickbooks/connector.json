@@ -1,0 +1,55 @@
+{
+  "kami": 1,
+  "id": "quickbooks",
+  "name": "QuickBooks",
+  "version": "1.0.0",
+  "publisher": "Kami",
+  "category": "Business",
+  "about": "Customers, invoices, bills, products and bank lines, and new invoices after you approve",
+  "help": "https://developer.intuit.com/app/developer/dashboard",
+  "steps": [
+    "Create an app at developer.intuit.com with the permission com.intuit.quickbooks.accounting.",
+    "Open its production settings, answer what Intuit asks about the app, and add the redirect address below.",
+    "Copy the client ID and the client secret of production, enter them here and sign in.",
+    "The page after the sign-in shows an address. Copy it and paste it into Kami."
+  ],
+  "fields": [
+    { "id": "clientId", "label": "Client ID" },
+    { "id": "clientSecret", "label": "Client secret", "secret": true },
+    { "id": "realm", "label": "Company", "filled": true },
+    { "id": "test", "label": "Write yes for a test company of Intuit", "optional": true }
+  ],
+  "hosts": ["quickbooks.api.intuit.com", "sandbox-quickbooks.api.intuit.com"],
+  "guide": "QuickBooks Online API https://quickbooks.api.intuit.com/v3/company/{the Company ID}. GET /query?query=select * from Invoice where … startposition 1 maxresults 100, /invoice/{id}, /customer/{id}, /reports/ProfitAndLoss, /reports/BalanceSheet. POST /invoice, /customer, /bill make one; with Id, SyncToken and sparse:true they change one",
+  "oauth": {
+    "authorize": "https://appcenter.intuit.com/connect/oauth2",
+    "token": "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer",
+    "redirect": "https://heykami.com/docs/connected/",
+    "read": ["com.intuit.quickbooks.accounting"],
+    "write": ["com.intuit.quickbooks.accounting"],
+    "basic": true,
+    "keep": { "realmId": "realm" }
+  },
+  "sources": [
+    { "id": "people", "name": "Customers and suppliers", "records": ["parties"], "since": true },
+    { "id": "papers", "name": "Invoices, quotes, bills and credit notes", "records": ["papers"], "since": true },
+    { "id": "items", "name": "Products and services", "records": ["items"], "since": true },
+    { "id": "bank", "name": "Bank lines", "records": ["accounts", "movements"], "since": true }
+  ],
+  "actions": [
+    {
+      "id": "create_invoice",
+      "name": "Create an invoice in QuickBooks",
+      "about": "Makes an invoice for a customer who is in QuickBooks. It is not sent. Every line needs a product or service that is there",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["customer", "lines"],
+        "properties": {
+          "customer": { "type": "string", "description": "Name in QuickBooks" },
+          "lines": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["item", "price"], "properties": { "item": { "type": "string", "description": "Name of the product or service there" }, "text": { "type": "string" }, "quantity": { "type": "number" }, "price": { "type": "number" } } } },
+          "date": { "type": "string", "description": "2027-01-31" }, "due": { "type": "string" }, "note": { "type": "string" }
+        }
+      },
+      "shows": [{ "field": "customer", "label": "Customer" }, { "field": "due", "label": "Due" }, { "field": "note", "label": "Note" }]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "kami": 1,
+  "id": "mailchimp",
+  "name": "Mailchimp",
+  "version": "1.0.0",
+  "publisher": "Kami",
+  "category": "Business",
+  "about": "Newsletter contacts and campaigns, and new contacts after you approve",
+  "help": "https://admin.mailchimp.com/account/api/",
+  "steps": ["Open your account in Mailchimp, then Extras and API keys. Create a key and copy it.", "Paste it here."],
+  "fields": [{ "id": "token", "label": "API key", "secret": true }],
+  "hosts": ["api.mailchimp.com"],
+  "minutes": 360,
+  "guide": "Mailchimp Marketing API https://api.mailchimp.com/3.0. GET /lists, /lists/{id}/members?count=&offset=, /campaigns?sort_field=send_time&sort_dir=DESC, /reports/{campaign id}. POST /lists/{id}/members adds one, POST /campaigns makes a draft",
+  "sources": [
+    { "id": "contacts", "name": "Newsletter contacts", "records": ["parties"] },
+    { "id": "campaigns", "name": "Campaigns", "records": ["campaigns"] }
+  ],
+  "actions": [
+    {
+      "id": "invite",
+      "name": "Invite somebody to the newsletter",
+      "about": "Mailchimp asks them by mail whether they want it. Only for people who asked for the newsletter",
+      "input": { "type": "object", "additionalProperties": false, "required": ["email"], "properties": { "email": { "type": "string" }, "name": { "type": "string" }, "list": { "type": "string", "description": "Name of the audience, if there are several" } } },
+      "shows": [{ "field": "email", "label": "Mail" }, { "field": "name", "label": "Name" }]
+    }
+  ]
+}
