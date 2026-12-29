@@ -1,0 +1,465 @@
+[
+ {
+  "do": "profile",
+  "values": {
+   "site": "http://program-twenty:3000",
+   "open": "https://crm.tinta.test"
+  },
+  "answers": {
+   "GET http://program-twenty:3000/rest/companies": {
+    "json": {
+     "data": {
+      "companies": []
+     },
+     "pageInfo": {
+      "hasNextPage": false,
+      "startCursor": "a",
+      "endCursor": "b"
+     },
+     "totalCount": 0
+    }
+   }
+  },
+  "expect": {
+   "result": {
+    "name": "Twenty",
+    "handle": "program-twenty:3000"
+   }
+  }
+ },
+ {
+  "name": "companies and people, and not the example ones",
+  "do": "list",
+  "source": "people",
+  "since": "2026-12-01T00:00:00Z",
+  "values": {
+   "site": "http://program-twenty:3000",
+   "open": "https://crm.tinta.test"
+  },
+  "answers": {
+   "GET /rest/companies": {
+    "json": {
+     "data": {
+      "companies": [
+       {
+        "id": "c1",
+        "createdAt": "2026-12-01T10:00:00Z",
+        "updatedAt": "2026-12-05T10:00:00Z",
+        "name": "Berg Bakery",
+        "createdBy": {
+         "source": "MANUAL",
+         "name": "Ana Prado"
+        },
+        "updatedBy": {
+         "source": "MANUAL",
+         "name": "Ana Prado"
+        },
+        "domainName": {
+         "primaryLinkUrl": "berg.test"
+        },
+        "address": {
+         "addressStreet1": "Storgatan 1",
+         "addressStreet2": "",
+         "addressCity": "Stockholm",
+         "addressPostcode": "111 23",
+         "addressState": "",
+         "addressCountry": "Sweden"
+        }
+       },
+       {
+        "id": "c9",
+        "createdAt": "2026-12-01T10:00:00Z",
+        "updatedAt": "2026-12-05T10:00:00Z",
+        "name": "Figma",
+        "createdBy": {
+         "source": "SYSTEM",
+         "name": "System"
+        },
+        "updatedBy": {
+         "source": "SYSTEM",
+         "name": "System"
+        },
+        "domainName": {
+         "primaryLinkUrl": "",
+         "primaryLinkLabel": "",
+         "secondaryLinks": []
+        },
+        "address": {
+         "addressStreet1": "",
+         "addressStreet2": "",
+         "addressCity": "",
+         "addressPostcode": "",
+         "addressState": "",
+         "addressCountry": ""
+        }
+       }
+      ]
+     },
+     "pageInfo": {
+      "hasNextPage": false,
+      "startCursor": "a",
+      "endCursor": "b"
+     },
+     "totalCount": 2
+    }
+   },
+   "GET /rest/people": {
+    "json": {
+     "data": {
+      "people": [
+       {
+        "id": "p1",
+        "createdAt": "2026-12-01T10:00:00Z",
+        "updatedAt": "2026-12-05T10:00:00Z",
+        "createdBy": {
+         "source": "MANUAL",
+         "name": "Ana Prado"
+        },
+        "updatedBy": {
+         "source": "MANUAL",
+         "name": "Ana Prado"
+        },
+        "name": {
+         "firstName": "Nora",
+         "lastName": "Berg"
+        },
+        "emails": {
+         "primaryEmail": "nora@berg.test",
+         "additionalEmails": []
+        },
+        "phones": {
+         "primaryPhoneNumber": "81234567",
+         "primaryPhoneCallingCode": "+46",
+         "additionalPhones": []
+        },
+        "jobTitle": "Owner",
+        "companyId": "c1"
+       },
+       {
+        "id": "p2",
+        "createdAt": "2026-12-01T10:00:00Z",
+        "updatedAt": "2026-12-05T10:00:00Z",
+        "createdBy": {
+         "source": "MANUAL",
+         "name": "Ana Prado"
+        },
+        "updatedBy": {
+         "source": "MANUAL",
+         "name": "Ana Prado"
+        },
+        "name": {
+         "firstName": "",
+         "lastName": ""
+        },
+        "emails": {
+         "primaryEmail": "leo@hafen.test",
+         "additionalEmails": []
+        },
+        "phones": {
+         "primaryPhoneNumber": "",
+         "primaryPhoneCallingCode": "",
+         "additionalPhones": []
+        },
+        "jobTitle": "",
+        "companyId": null
+       },
+       {
+        "id": "p9",
+        "createdAt": "2026-12-01T10:00:00Z",
+        "updatedAt": "2026-12-05T10:00:00Z",
+        "createdBy": {
+         "source": "SYSTEM",
+         "name": "System"
+        },
+        "updatedBy": {
+         "source": "SYSTEM",
+         "name": "System"
+        },
+        "name": {
+         "firstName": "Jony",
+         "lastName": "Sample"
+        },
+        "emails": {
+         "primaryEmail": "j@sample.test",
+         "additionalEmails": []
+        },
+        "phones": {
+         "primaryPhoneNumber": "",
+         "primaryPhoneCallingCode": "",
+         "additionalPhones": []
+        },
+        "jobTitle": "",
+        "companyId": "c9"
+       }
+      ]
+     },
+     "pageInfo": {
+      "hasNextPage": false,
+      "startCursor": "a",
+      "endCursor": "b"
+     },
+     "totalCount": 3
+    }
+   }
+  },
+  "expect": {
+   "items": [
+    {
+     "id": "company/c1",
+     "title": "Berg Bakery",
+     "url": "https://crm.tinta.test/object/company/c1",
+     "record": {
+      "collection": "parties",
+      "value": {
+       "name": "Berg Bakery",
+       "kind": "firm",
+       "website": "berg.test",
+       "address": {
+        "street": "Storgatan 1",
+        "postcode": "111 23",
+        "city": "Stockholm"
+       }
+      }
+     }
+    },
+    {
+     "id": "person/p1",
+     "title": "Nora Berg",
+     "record": {
+      "collection": "parties",
+      "value": {
+       "name": "Nora Berg",
+       "kind": "person",
+       "email": [
+        "nora@berg.test"
+       ],
+       "phone": [
+        "+46 81234567"
+       ],
+       "jobTitle": "Owner",
+       "firm": "company/c1"
+      }
+     }
+    },
+    {
+     "id": "person/p2",
+     "title": "leo@hafen.test"
+    }
+   ]
+  }
+ },
+ {
+  "name": "stages of its own",
+  "do": "list",
+  "source": "deals",
+  "values": {
+   "site": "http://program-twenty:3000",
+   "open": "https://crm.tinta.test"
+  },
+  "answers": {
+   "GET /rest/opportunities": {
+    "json": {
+     "data": {
+      "opportunities": [
+       {
+        "id": "d1",
+        "createdAt": "2026-12-01T10:00:00Z",
+        "updatedAt": "2026-12-05T10:00:00Z",
+        "createdBy": {
+         "source": "MANUAL",
+         "name": "Ana Prado"
+        },
+        "updatedBy": {
+         "source": "MANUAL",
+         "name": "Ana Prado"
+        },
+        "name": "Menus 2027",
+        "stage": "PROPOSAL",
+        "amount": {
+         "amountMicros": 1250500000,
+         "currencyCode": "SEK"
+        },
+        "closeDate": "2027-02-01T16:25:00.000Z",
+        "companyId": "c1",
+        "pointOfContactId": null
+       },
+       {
+        "id": "d2",
+        "createdAt": "2026-12-01T10:00:00Z",
+        "updatedAt": "2026-12-05T10:00:00Z",
+        "createdBy": {
+         "source": "MANUAL",
+         "name": "Ana Prado"
+        },
+        "updatedBy": {
+         "source": "MANUAL",
+         "name": "Ana Prado"
+        },
+        "name": "",
+        "stage": "CLOSED_LOST",
+        "amount": {
+         "amountMicros": null,
+         "currencyCode": ""
+        },
+        "closeDate": null,
+        "companyId": null,
+        "pointOfContactId": "p2"
+       },
+       {
+        "id": "d9",
+        "createdAt": "2026-12-01T10:00:00Z",
+        "updatedAt": "2026-12-05T10:00:00Z",
+        "createdBy": {
+         "source": "SYSTEM",
+         "name": "System"
+        },
+        "updatedBy": {
+         "source": "SYSTEM",
+         "name": "System"
+        },
+        "name": "Workspace Expansion",
+        "stage": "MEETING",
+        "amount": {
+         "amountMicros": null,
+         "currencyCode": ""
+        },
+        "closeDate": null,
+        "companyId": null,
+        "pointOfContactId": null
+       }
+      ]
+     },
+     "pageInfo": {
+      "hasNextPage": false,
+      "startCursor": "a",
+      "endCursor": "b"
+     },
+     "totalCount": 3
+    }
+   }
+  },
+  "expect": {
+   "items": [
+    {
+     "id": "deal/d1",
+     "title": "Menus 2027",
+     "url": "https://crm.tinta.test/object/opportunity/d1",
+     "record": {
+      "collection": "deals",
+      "value": {
+       "title": "Menus 2027",
+       "party": "company/c1",
+       "stage": "offer",
+       "worth": {
+        "amount": 125050,
+        "currency": "SEK"
+       },
+       "closes": "2027-02-01"
+      }
+     }
+    },
+    {
+     "id": "deal/d2",
+     "title": "Deal",
+     "record": {
+      "collection": "deals",
+      "value": {
+       "party": "person/p2",
+       "stage": "lost"
+      }
+     }
+    }
+   ]
+  },
+  "since": "2026-12-01T00:00:00Z"
+ },
+ {
+  "do": "act",
+  "action": "add_person",
+  "input": {
+   "name": "Leo Hafen",
+   "company": "berg bakery",
+   "phone": "+49 431 12 34"
+  },
+  "values": {
+   "site": "http://program-twenty:3000",
+   "open": "https://crm.tinta.test"
+  },
+  "answers": {
+   "GET /rest/companies": {
+    "json": {
+     "data": {
+      "companies": [
+       {
+        "id": "c1",
+        "createdAt": "2026-12-01T10:00:00Z",
+        "updatedAt": "2026-12-05T10:00:00Z",
+        "name": "Berg Bakery",
+        "createdBy": {
+         "source": "MANUAL",
+         "name": "Ana Prado"
+        },
+        "updatedBy": {
+         "source": "MANUAL",
+         "name": "Ana Prado"
+        },
+        "domainName": {
+         "primaryLinkUrl": "berg.test"
+        },
+        "address": {
+         "addressStreet1": "Storgatan 1",
+         "addressStreet2": "",
+         "addressCity": "Stockholm",
+         "addressPostcode": "111 23",
+         "addressState": "",
+         "addressCountry": "Sweden"
+        }
+       }
+      ]
+     },
+     "pageInfo": {
+      "hasNextPage": false,
+      "startCursor": "a",
+      "endCursor": "b"
+     },
+     "totalCount": 1
+    }
+   },
+   "POST /rest/people": {
+    "json": {
+     "data": {
+      "createPerson": {
+       "id": "p3",
+       "name": {
+        "firstName": "Leo",
+        "lastName": "Hafen"
+       }
+      }
+     }
+    }
+   }
+  },
+  "expect": {
+   "result": {
+    "added": "Leo Hafen",
+    "url": "https://crm.tinta.test/object/person/p3"
+   },
+   "sent": [
+    {
+     "request": "POST /rest/people",
+     "json": {
+      "name": {
+       "firstName": "Leo",
+       "lastName": "Hafen"
+      },
+      "companyId": "c1",
+      "phones": {
+       "primaryPhoneCallingCode": "+49",
+       "primaryPhoneNumber": "4311234"
+      }
+     }
+    }
+   ]
+  }
+ }
+]

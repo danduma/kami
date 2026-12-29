@@ -1,0 +1,35 @@
+{
+  "kami": 1,
+  "id": "twenty",
+  "name": "Twenty",
+  "version": "1.0.0",
+  "publisher": "Kami",
+  "category": "Business",
+  "about": "Companies, people and deals from the CRM Twenty, and new ones after you approve",
+  "help": "https://docs.twenty.com/developers/extend/api",
+  "steps": [
+    "In Twenty open Settings, Developers, API, and choose Create API key. Give it a name, keep the role Admin, and copy the key. It is shown once.",
+    "Enter the key here, with the address of your Twenty. For Twenty's own cloud that is https://api.twenty.com. If Kami installed Twenty, it is http://program-twenty:3000."
+  ],
+  "fields": [
+    { "id": "site", "label": "Server", "placeholder": "http://program-twenty:3000" },
+    { "id": "token", "label": "API key", "secret": true },
+    { "id": "open", "label": "Address in a browser", "filled": true }
+  ],
+  "hosts": [],
+  "local": true,
+  "guide": "Twenty {site}/rest. GET /companies, /people, /opportunities, /notes, /tasks and any object of the owner's own, each with ?limit=60&starting_after={endCursor}&filter=updatedAt[gte]:2026-12-01T00:00:00Z&order_by=updatedAt[DescNullsLast]. Answers are {data:{companies:[…]},pageInfo}. POST and PATCH /companies/{id} take the same fields: name, domainName {primaryLinkUrl}, address {addressStreet1,addressCity,…}; people have name {firstName,lastName}, emails {primaryEmail}, companyId; opportunities have amount {amountMicros,currencyCode}, stage, closeDate. GET /metadata/objects lists the objects and their fields",
+  "sources": [
+    { "id": "people", "name": "Companies and people", "records": ["parties"], "since": true },
+    { "id": "deals", "name": "Deals", "records": ["deals"], "since": true }
+  ],
+  "actions": [
+    {
+      "id": "add_person",
+      "name": "Add somebody to Twenty",
+      "about": "Makes a person, and their company if it is not there yet",
+      "input": { "type": "object", "additionalProperties": false, "required": ["name"], "properties": { "name": { "type": "string" }, "email": { "type": "string" }, "phone": { "type": "string", "description": "+34 600 000 000" }, "company": { "type": "string" }, "job": { "type": "string" } } },
+      "shows": [{ "field": "name", "label": "Name" }, { "field": "email", "label": "Mail" }, { "field": "company", "label": "Company" }]
+    }
+  ]
+}

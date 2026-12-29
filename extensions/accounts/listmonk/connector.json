@@ -1,0 +1,45 @@
+{
+  "kami": 1,
+  "id": "listmonk",
+  "name": "listmonk",
+  "version": "1.0.0",
+  "publisher": "Kami",
+  "category": "Business",
+  "about": "Your own newsletter program: people and campaigns, and new people and drafts after you approve",
+  "help": "https://listmonk.app/docs/apis/apis/",
+  "steps": [
+    "If Kami installed listmonk, it is connected already.",
+    "Otherwise open Admin, Users in listmonk, and make a user of the type API with a role that may read and change lists, subscribers and campaigns. Copy the token, which is shown once.",
+    "Enter the address of your listmonk, the name of that user and the token here."
+  ],
+  "fields": [
+    { "id": "site", "label": "Server", "placeholder": "https://news.example.com" },
+    { "id": "user", "label": "API user" },
+    { "id": "token", "label": "Access token", "secret": true },
+    { "id": "open", "label": "Address in a browser", "filled": true }
+  ],
+  "hosts": [],
+  "local": true,
+  "sign": { "Authorization": "{basic:user:token}" },
+  "guide": "listmonk {site}/api. Answers are {data}. GET /lists, /subscribers?page=&per_page=&query=, /campaigns, /campaigns/{id}, /templates, /settings. POST /campaigns makes a draft {name, subject, lists:[id], type:\"regular\", content_type:\"richtext\", body}. PUT /campaigns/{id}/status {status:\"running\"} sends it to everybody. PUT /settings with the mail service under smtp needs all settings as GET gave them, and hides passwords",
+  "sources": [
+    { "id": "contacts", "name": "Newsletter contacts", "records": ["parties"] },
+    { "id": "campaigns", "name": "Campaigns", "records": ["campaigns"] }
+  ],
+  "actions": [
+    {
+      "id": "add",
+      "name": "Add somebody to the newsletter",
+      "about": "Only for people who asked for the newsletter. A list with double opt-in asks them by mail first",
+      "input": { "type": "object", "additionalProperties": false, "required": ["email"], "properties": { "email": { "type": "string" }, "name": { "type": "string" }, "list": { "type": "string", "description": "Name of the list, if there are several" } } },
+      "shows": [{ "field": "email", "label": "Mail" }, { "field": "name", "label": "Name" }]
+    },
+    {
+      "id": "draft",
+      "name": "Write a newsletter as a draft",
+      "about": "Makes a campaign that nobody gets yet. The owner looks at it in listmonk and sends it there",
+      "input": { "type": "object", "additionalProperties": false, "required": ["subject", "text"], "properties": { "subject": { "type": "string" }, "text": { "type": "string", "description": "Markdown" }, "name": { "type": "string" }, "list": { "type": "string", "description": "Name of the list, if there are several" } } },
+      "shows": [{ "field": "subject", "label": "Subject" }, { "field": "text", "label": "Text" }]
+    }
+  ]
+}

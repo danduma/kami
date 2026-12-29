@@ -1,0 +1,851 @@
+[
+ {
+  "name": "signs in and keeps the token",
+  "do": "signin",
+  "values": {
+   "site": "http://program-invoice-ninja:80",
+   "email": "ana@tinta.test",
+   "open": "https://bills.tinta.test"
+  },
+  "answers": {
+   "POST http://program-invoice-ninja:80/api/v1/login": {
+    "json": {
+     "data": [
+      {
+       "id": "u1",
+       "token": {
+        "token": "tok-1",
+        "name": "Ana"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "expect": {
+   "result": {
+    "access": "tok-1"
+   }
+  }
+ },
+ {
+  "do": "profile",
+  "values": {
+   "site": "http://program-invoice-ninja:80",
+   "email": "ana@tinta.test",
+   "open": "https://bills.tinta.test"
+  },
+  "answers": {
+   "GET /api/v1/companies": {
+    "json": {
+     "data": [
+      {
+       "id": "C1",
+       "settings": {
+        "name": "Tinta Print",
+        "currency_id": "3"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "expect": {
+   "result": {
+    "name": "Tinta Print",
+    "handle": "ana@tinta.test"
+   }
+  }
+ },
+ {
+  "do": "list",
+  "source": "clients",
+  "values": {
+   "site": "http://program-invoice-ninja:80",
+   "email": "ana@tinta.test",
+   "open": "https://bills.tinta.test"
+  },
+  "answers": {
+   "GET /api/v1/statics": {
+    "json": {
+     "currencies": [
+      {
+       "id": "1",
+       "name": "US Dollar",
+       "code": "USD"
+      },
+      {
+       "id": "3",
+       "name": "Euro",
+       "code": "EUR"
+      },
+      {
+       "id": "45",
+       "name": "Japanese Yen",
+       "code": "JPY"
+      }
+     ],
+     "countries": [
+      {
+       "id": "276",
+       "name": "Germany",
+       "iso_3166_2": "DE"
+      },
+      {
+       "id": "840",
+       "name": "United States",
+       "iso_3166_2": "US"
+      }
+     ]
+    }
+   },
+   "GET /api/v1/companies": {
+    "json": {
+     "data": [
+      {
+       "id": "C1",
+       "settings": {
+        "name": "Tinta Print",
+        "currency_id": "3"
+       }
+      }
+     ]
+    }
+   },
+   "GET /api/v1/clients": {
+    "json": {
+     "data": [
+      {
+       "id": "K1",
+       "number": "0001",
+       "name": "Hafen School",
+       "display_name": "Hafen School",
+       "website": "",
+       "vat_number": "DE123456789",
+       "id_number": "",
+       "phone": "",
+       "address1": "Hafenweg 1",
+       "address2": "",
+       "city": "Kiel",
+       "state": "",
+       "postal_code": "24103",
+       "country_id": "276",
+       "settings": {},
+       "updated_at": 1798584142,
+       "archived_at": 0,
+       "is_deleted": false,
+       "contacts": [
+        {
+         "first_name": "",
+         "last_name": "",
+         "email": "office@hafen.test",
+         "phone": "+49 431 1"
+        }
+       ]
+      },
+      {
+       "id": "K2",
+       "number": "0002",
+       "name": "",
+       "display_name": "Kenji Ito",
+       "website": "",
+       "vat_number": "",
+       "id_number": "",
+       "phone": "",
+       "address1": "",
+       "address2": "",
+       "city": "",
+       "state": "",
+       "postal_code": "",
+       "country_id": "",
+       "settings": {
+        "currency_id": "45"
+       },
+       "updated_at": 1798584142,
+       "archived_at": 0,
+       "is_deleted": true,
+       "contacts": [
+        {
+         "first_name": "Kenji",
+         "last_name": "Ito",
+         "email": "",
+         "phone": ""
+        }
+       ]
+      }
+     ],
+     "meta": {
+      "pagination": {
+       "total": 1,
+       "count": 1,
+       "per_page": 100,
+       "current_page": 1,
+       "total_pages": 1
+      }
+     }
+    }
+   }
+  },
+  "expect": {
+   "items": [
+    {
+     "id": "K1",
+     "title": "Hafen School",
+     "url": "https://bills.tinta.test/#/clients/K1/edit",
+     "record": {
+      "collection": "parties",
+      "value": {
+       "name": "Hafen School",
+       "roles": [
+        "customer"
+       ],
+       "email": [
+        "office@hafen.test"
+       ],
+       "phone": [
+        "+49 431 1"
+       ],
+       "taxId": "DE123456789",
+       "currency": "EUR",
+       "address": {
+        "street": "Hafenweg 1",
+        "postcode": "24103",
+        "city": "Kiel",
+        "country": "DE"
+       }
+      }
+     }
+    },
+    {
+     "id": "K2",
+     "title": "Kenji Ito",
+     "record": {
+      "collection": "parties",
+      "value": {
+       "currency": "JPY",
+       "archived": true
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "part of it is paid, and yen have no cents",
+  "do": "list",
+  "source": "invoices",
+  "values": {
+   "site": "http://program-invoice-ninja:80",
+   "email": "ana@tinta.test",
+   "open": "https://bills.tinta.test"
+  },
+  "answers": {
+   "GET /api/v1/statics": {
+    "json": {
+     "currencies": [
+      {
+       "id": "1",
+       "name": "US Dollar",
+       "code": "USD"
+      },
+      {
+       "id": "3",
+       "name": "Euro",
+       "code": "EUR"
+      },
+      {
+       "id": "45",
+       "name": "Japanese Yen",
+       "code": "JPY"
+      }
+     ],
+     "countries": [
+      {
+       "id": "276",
+       "name": "Germany",
+       "iso_3166_2": "DE"
+      },
+      {
+       "id": "840",
+       "name": "United States",
+       "iso_3166_2": "US"
+      }
+     ]
+    }
+   },
+   "GET /api/v1/companies": {
+    "json": {
+     "data": [
+      {
+       "id": "C1",
+       "settings": {
+        "name": "Tinta Print",
+        "currency_id": "3"
+       }
+      }
+     ]
+    }
+   },
+   "GET /api/v1/clients": {
+    "json": {
+     "data": [
+      {
+       "id": "K1",
+       "number": "0001",
+       "name": "Hafen School",
+       "display_name": "Hafen School",
+       "website": "",
+       "vat_number": "DE123456789",
+       "id_number": "",
+       "phone": "",
+       "address1": "Hafenweg 1",
+       "address2": "",
+       "city": "Kiel",
+       "state": "",
+       "postal_code": "24103",
+       "country_id": "276",
+       "settings": {},
+       "updated_at": 1798584142,
+       "archived_at": 0,
+       "is_deleted": false,
+       "contacts": [
+        {
+         "first_name": "",
+         "last_name": "",
+         "email": "office@hafen.test",
+         "phone": "+49 431 1"
+        }
+       ]
+      },
+      {
+       "id": "K2",
+       "number": "0002",
+       "name": "",
+       "display_name": "Kenji Ito",
+       "website": "",
+       "vat_number": "",
+       "id_number": "",
+       "phone": "",
+       "address1": "",
+       "address2": "",
+       "city": "",
+       "state": "",
+       "postal_code": "",
+       "country_id": "",
+       "settings": {
+        "currency_id": "45"
+       },
+       "updated_at": 1798584142,
+       "archived_at": 0,
+       "is_deleted": true,
+       "contacts": [
+        {
+         "first_name": "Kenji",
+         "last_name": "Ito",
+         "email": "",
+         "phone": ""
+        }
+       ]
+      }
+     ],
+     "meta": {
+      "pagination": {
+       "total": 1,
+       "count": 1,
+       "per_page": 100,
+       "current_page": 1,
+       "total_pages": 1
+      }
+     }
+    }
+   },
+   "GET /api/v1/invoices": {
+    "json": {
+     "data": [
+      {
+       "custom": "",
+       "discount": 0,
+       "is_amount_discount": true,
+       "uses_inclusive_taxes": false,
+       "archived_at": 0,
+       "is_deleted": false,
+       "public_notes": "",
+       "created_at": 1798584000,
+       "id": "I1",
+       "number": "0001",
+       "client_id": "K1",
+       "status_id": "3",
+       "amount": 358.9,
+       "balance": 258.9,
+       "paid_to_date": 100,
+       "total_taxes": 49.4,
+       "date": "2026-12-28",
+       "due_date": "2027-01-15",
+       "po_number": "PO 7",
+       "line_items": [
+        {
+         "product_key": "",
+         "notes": "Menu cards",
+         "quantity": 200,
+         "cost": 1.3,
+         "discount": 0,
+         "is_amount_discount": true,
+         "tax_name1": "VAT",
+         "tax_rate1": 19,
+         "tax_amount": 49.4,
+         "line_total": 260
+        },
+        {
+         "product_key": "",
+         "notes": "Design",
+         "quantity": 1,
+         "cost": 49.5,
+         "discount": 0,
+         "is_amount_discount": true,
+         "tax_name1": "",
+         "tax_rate1": 0,
+         "tax_amount": 0,
+         "line_total": 49.5
+        }
+       ]
+      },
+      {
+       "custom": "",
+       "discount": 0,
+       "is_amount_discount": true,
+       "uses_inclusive_taxes": false,
+       "archived_at": 0,
+       "is_deleted": false,
+       "public_notes": "",
+       "created_at": 1798584000,
+       "id": "I2",
+       "number": "",
+       "client_id": "K2",
+       "status_id": "1",
+       "amount": 1200,
+       "balance": 0,
+       "paid_to_date": 0,
+       "total_taxes": 0,
+       "date": "2026-12-29",
+       "due_date": "",
+       "po_number": "",
+       "line_items": [
+        {
+         "product_key": "",
+         "notes": "",
+         "quantity": 1,
+         "cost": 1200,
+         "discount": 0,
+         "is_amount_discount": true,
+         "tax_name1": "",
+         "tax_rate1": 0,
+         "tax_amount": 0,
+         "line_total": 1200
+        }
+       ]
+      }
+     ],
+     "meta": {
+      "pagination": {
+       "total": 1,
+       "count": 1,
+       "per_page": 100,
+       "current_page": 1,
+       "total_pages": 1
+      }
+     }
+    }
+   },
+   "GET /api/v1/quotes": {
+    "json": {
+     "data": [
+      {
+       "custom": "",
+       "discount": 0,
+       "is_amount_discount": true,
+       "uses_inclusive_taxes": false,
+       "archived_at": 0,
+       "is_deleted": false,
+       "public_notes": "",
+       "created_at": 1798584000,
+       "id": "Q1",
+       "number": "0001",
+       "client_id": "K1",
+       "status_id": "2",
+       "amount": 160,
+       "balance": 0,
+       "total_taxes": 0,
+       "date": "2026-12-29",
+       "due_date": "",
+       "po_number": "",
+       "line_items": [
+        {
+         "product_key": "",
+         "notes": "Banner",
+         "quantity": 2,
+         "cost": 80,
+         "discount": 0,
+         "is_amount_discount": true,
+         "tax_name1": "",
+         "tax_rate1": 0,
+         "tax_amount": 0,
+         "line_total": 160
+        }
+       ]
+      }
+     ],
+     "meta": {
+      "pagination": {
+       "total": 1,
+       "count": 1,
+       "per_page": 100,
+       "current_page": 1,
+       "total_pages": 1
+      }
+     }
+    }
+   },
+   "GET /api/v1/credits": {
+    "json": {
+     "data": [
+      {
+       "custom": "",
+       "discount": 0,
+       "is_amount_discount": true,
+       "uses_inclusive_taxes": false,
+       "archived_at": 0,
+       "is_deleted": false,
+       "public_notes": "",
+       "created_at": 1798584000,
+       "id": "R1",
+       "number": "0001",
+       "client_id": "K1",
+       "status_id": "2",
+       "amount": 12,
+       "balance": 0,
+       "total_taxes": 0,
+       "date": "2026-12-29",
+       "due_date": "",
+       "po_number": "",
+       "line_items": [
+        {
+         "product_key": "",
+         "notes": "Torn cards",
+         "quantity": 1,
+         "cost": 12,
+         "discount": 0,
+         "is_amount_discount": true,
+         "tax_name1": "",
+         "tax_rate1": 0,
+         "tax_amount": 0,
+         "line_total": 12
+        }
+       ]
+      }
+     ],
+     "meta": {
+      "pagination": {
+       "total": 1,
+       "count": 1,
+       "per_page": 100,
+       "current_page": 1,
+       "total_pages": 1
+      }
+     }
+    }
+   }
+  },
+  "expect": {
+   "items": [
+    {
+     "id": "invoice/I1",
+     "title": "Invoice 0001 Hafen School",
+     "url": "https://bills.tinta.test/#/invoices/I1/edit",
+     "record": {
+      "collection": "papers",
+      "value": {
+       "kind": "invoice",
+       "number": "0001",
+       "party": "K1",
+       "reference": "PO 7",
+       "issued": "2026-12-28",
+       "due": "2027-01-15",
+       "net": {
+        "amount": 30950,
+        "currency": "EUR"
+       },
+       "tax": {
+        "amount": 4940,
+        "currency": "EUR"
+       },
+       "gross": {
+        "amount": 35890,
+        "currency": "EUR"
+       },
+       "paid": {
+        "amount": 10000,
+        "currency": "EUR"
+       },
+       "open": {
+        "amount": 25890,
+        "currency": "EUR"
+       }
+      }
+     }
+    },
+    {
+     "id": "invoice/I2",
+     "title": "Invoice Kenji Ito",
+     "record": {
+      "collection": "papers",
+      "value": {
+       "state": "draft",
+       "gross": {
+        "amount": 1200,
+        "currency": "JPY"
+       }
+      }
+     }
+    },
+    {
+     "id": "quote/Q1",
+     "record": {
+      "collection": "papers",
+      "value": {
+       "kind": "quote",
+       "state": "open",
+       "gross": {
+        "amount": 16000,
+        "currency": "EUR"
+       }
+      }
+     }
+    },
+    {
+     "id": "credit/R1",
+     "record": {
+      "collection": "papers",
+      "value": {
+       "kind": "credit",
+       "gross": {
+        "amount": 1200,
+        "currency": "EUR"
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "do": "list",
+  "source": "products",
+  "values": {
+   "site": "http://program-invoice-ninja:80",
+   "email": "ana@tinta.test",
+   "open": "https://bills.tinta.test"
+  },
+  "answers": {
+   "GET /api/v1/statics": {
+    "json": {
+     "currencies": [
+      {
+       "id": "1",
+       "name": "US Dollar",
+       "code": "USD"
+      },
+      {
+       "id": "3",
+       "name": "Euro",
+       "code": "EUR"
+      },
+      {
+       "id": "45",
+       "name": "Japanese Yen",
+       "code": "JPY"
+      }
+     ],
+     "countries": [
+      {
+       "id": "276",
+       "name": "Germany",
+       "iso_3166_2": "DE"
+      },
+      {
+       "id": "840",
+       "name": "United States",
+       "iso_3166_2": "US"
+      }
+     ]
+    }
+   },
+   "GET /api/v1/companies": {
+    "json": {
+     "data": [
+      {
+       "id": "C1",
+       "settings": {
+        "name": "Tinta Print",
+        "currency_id": "3"
+       }
+      }
+     ]
+    }
+   },
+   "GET /api/v1/products": {
+    "json": {
+     "data": [
+      {
+       "id": "P1",
+       "product_key": "CARD-A6",
+       "notes": "Menu card A6",
+       "price": 1.3,
+       "cost": 0.4,
+       "in_stock_quantity": 500,
+       "tax_rate1": 19,
+       "updated_at": 1798584142,
+       "archived_at": 0,
+       "is_deleted": false
+      }
+     ],
+     "meta": {
+      "pagination": {
+       "total": 1,
+       "count": 1,
+       "per_page": 100,
+       "current_page": 1,
+       "total_pages": 1
+      }
+     }
+    }
+   }
+  },
+  "expect": {
+   "items": [
+    {
+     "id": "P1",
+     "title": "CARD-A6",
+     "record": {
+      "collection": "items",
+      "value": {
+       "name": "CARD-A6",
+       "about": "Menu card A6",
+       "price": {
+        "amount": 130,
+        "currency": "EUR"
+       },
+       "cost": {
+        "amount": 40,
+        "currency": "EUR"
+       },
+       "tax": 19,
+       "stock": 500
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "do": "act",
+  "action": "create_invoice",
+  "input": {
+   "customer": "hafen school",
+   "lines": [
+    {
+     "text": "Menu cards",
+     "quantity": 200,
+     "price": 1.3,
+     "tax": 19
+    }
+   ],
+   "due": "2027-01-15"
+  },
+  "values": {
+   "site": "http://program-invoice-ninja:80",
+   "email": "ana@tinta.test",
+   "open": "https://bills.tinta.test"
+  },
+  "answers": {
+   "GET /api/v1/clients": {
+    "json": {
+     "data": [
+      {
+       "id": "K1",
+       "number": "0001",
+       "name": "Hafen School",
+       "display_name": "Hafen School",
+       "website": "",
+       "vat_number": "DE123456789",
+       "id_number": "",
+       "phone": "",
+       "address1": "Hafenweg 1",
+       "address2": "",
+       "city": "Kiel",
+       "state": "",
+       "postal_code": "24103",
+       "country_id": "276",
+       "settings": {},
+       "updated_at": 1798584142,
+       "archived_at": 0,
+       "is_deleted": false,
+       "contacts": [
+        {
+         "first_name": "",
+         "last_name": "",
+         "email": "office@hafen.test",
+         "phone": "+49 431 1"
+        }
+       ]
+      }
+     ],
+     "meta": {
+      "pagination": {
+       "total": 1,
+       "count": 1,
+       "per_page": 100,
+       "current_page": 1,
+       "total_pages": 1
+      }
+     }
+    }
+   },
+   "POST /api/v1/invoices": {
+    "json": {
+     "data": {
+      "id": "I3",
+      "number": "0003",
+      "amount": 309.4,
+      "status_id": "1"
+     }
+    }
+   }
+  },
+  "expect": {
+   "result": {
+    "number": "0003",
+    "state": "draft",
+    "total": 309.4,
+    "url": "https://bills.tinta.test/#/invoices/I3/edit"
+   },
+   "sent": [
+    {
+     "request": "POST /api/v1/invoices",
+     "json": {
+      "client_id": "K1",
+      "due_date": "2027-01-15",
+      "line_items": [
+       {
+        "notes": "Menu cards",
+        "quantity": 200,
+        "cost": 1.3,
+        "tax_name1": "Tax",
+        "tax_rate1": 19
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+]

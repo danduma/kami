@@ -1,0 +1,52 @@
+{
+  "kami": 1,
+  "id": "invoice-ninja",
+  "name": "Invoice Ninja",
+  "version": "1.0.0",
+  "publisher": "Kami",
+  "category": "Business",
+  "about": "Customers, invoices, quotes and products from Invoice Ninja, and new invoices as drafts after you approve",
+  "help": "https://api-docs.invoicing.co/",
+  "steps": [
+    "If Kami installed Invoice Ninja, it is connected already.",
+    "Otherwise enter the address of your Invoice Ninja, or https://invoicing.co for the one that its maker runs, and the mail address and password with which you sign in there.",
+    "A sign-in with a second step does not work here. Make a user for Kami without one."
+  ],
+  "fields": [
+    { "id": "site", "label": "Server", "placeholder": "https://invoicing.co" },
+    { "id": "email", "label": "Mail" },
+    { "id": "password", "label": "Password", "secret": true },
+    { "id": "open", "label": "Address in a browser", "filled": true }
+  ],
+  "hosts": [],
+  "local": true,
+  "header": { "X-Requested-With": "XMLHttpRequest" },
+  "sign": { "X-API-TOKEN": "{token}" },
+  "session": {
+    "start": { "method": "POST", "url": "{site}/api/v1/login?include=token", "header": { "X-Requested-With": "XMLHttpRequest" }, "json": { "email": "{email}", "password": "{password}" } },
+    "access": "data.0.token.token",
+    "seconds": 2592000
+  },
+  "guide": "Invoice Ninja v5 {site}/api/v1. GET /clients, /invoices, /quotes, /payments, /products, /vendors, /expenses, each with ?per_page=100&page=&sort=updated_at|desc; /statics has the numbers of currencies and countries. Amounts are decimals. status_id of an invoice: 1 draft, 2 sent, 3 partly paid, 4 paid, 5 cancelled. POST /invoices makes a draft; POST /invoices/bulk {action:\"email\",ids:[…]} sends it to the customer; POST /payments {client_id,amount,date,invoices:[{invoice_id,amount}]} enters money",
+  "sources": [
+    { "id": "clients", "name": "Customers", "records": ["parties"] },
+    { "id": "invoices", "name": "Invoices, quotes and credit notes", "records": ["papers"] },
+    { "id": "products", "name": "Products and services", "records": ["items"] }
+  ],
+  "actions": [
+    {
+      "id": "create_invoice",
+      "name": "Create an invoice in Invoice Ninja",
+      "about": "Makes an invoice as a draft, and the customer if there is none of that name. Prices are without tax",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["customer", "lines"],
+        "properties": {
+          "customer": { "type": "string", "description": "Name in Invoice Ninja" }, "email": { "type": "string", "description": "For a new customer" },
+          "lines": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["text", "price"], "properties": { "text": { "type": "string" }, "quantity": { "type": "number" }, "price": { "type": "number" }, "taxName": { "type": "string" }, "tax": { "type": "number", "description": "Percent" } } } },
+          "date": { "type": "string", "description": "2027-01-31" }, "due": { "type": "string" }, "reference": { "type": "string" }
+        }
+      },
+      "shows": [{ "field": "customer", "label": "Customer" }, { "field": "due", "label": "Due" }, { "field": "reference", "label": "Reference" }]
+    }
+  ]
+}

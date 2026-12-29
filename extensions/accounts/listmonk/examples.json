@@ -1,0 +1,476 @@
+[
+  {
+    "do": "profile",
+    "values": {
+      "site": "http://program-listmonk:9000",
+      "user": "kami-api",
+      "open": "https://news.tinta.test"
+    },
+    "answers": {
+      "GET http://program-listmonk:9000/api/lists": {
+        "json": {
+          "data": {
+            "results": [
+              {
+                "id": 1,
+                "name": "Friends",
+                "type": "private",
+                "optin": "single",
+                "status": "active"
+              },
+              {
+                "id": 2,
+                "name": "News",
+                "type": "public",
+                "optin": "double",
+                "status": "active"
+              }
+            ],
+            "total": 2,
+            "per_page": 500,
+            "page": 1
+          }
+        }
+      }
+    },
+    "expect": {
+      "result": {
+        "name": "listmonk",
+        "handle": "program-listmonk:9000"
+      }
+    }
+  },
+  {
+    "name": "who agreed, who did not, and nobody from the example",
+    "do": "list",
+    "source": "contacts",
+    "values": {
+      "site": "http://program-listmonk:9000",
+      "user": "kami-api",
+      "open": "https://news.tinta.test"
+    },
+    "answers": {
+      "GET /api/subscribers": {
+        "json": {
+          "data": {
+            "results": [
+              {
+                "id": 4,
+                "created_at": "2026-12-04T10:00:00Z",
+                "updated_at": "2026-12-05T10:00:00Z",
+                "email": "leo@hafen.test",
+                "name": "Leo Hafen",
+                "attribs": {},
+                "status": "enabled",
+                "lists": [
+                  {
+                    "id": 1,
+                    "name": "Friends",
+                    "type": "private",
+                    "optin": "single",
+                    "status": "active",
+                    "subscription_status": "unconfirmed",
+                    "subscription_updated_at": "2026-12-05T10:00:00.245345+00:00"
+                  }
+                ]
+              },
+              {
+                "id": 3,
+                "created_at": "2026-12-04T10:00:00Z",
+                "updated_at": "2026-12-05T10:00:00Z",
+                "email": "nora@berg.test",
+                "name": "Nora Berg",
+                "attribs": {},
+                "status": "enabled",
+                "lists": [
+                  {
+                    "id": 2,
+                    "name": "News",
+                    "type": "public",
+                    "optin": "double",
+                    "status": "active",
+                    "subscription_status": "unconfirmed",
+                    "subscription_updated_at": "2026-12-05T10:00:00.245345+00:00"
+                  }
+                ]
+              },
+              {
+                "id": 5,
+                "created_at": "2026-12-04T10:00:00Z",
+                "updated_at": "2026-12-05T10:00:00Z",
+                "email": "mia@lund.test",
+                "name": "",
+                "attribs": {},
+                "status": "enabled",
+                "lists": [
+                  {
+                    "id": 2,
+                    "name": "News",
+                    "type": "public",
+                    "optin": "double",
+                    "status": "active",
+                    "subscription_status": "confirmed",
+                    "subscription_updated_at": "2026-12-05T10:00:00.245345+00:00"
+                  }
+                ]
+              },
+              {
+                "id": 6,
+                "created_at": "2026-12-04T10:00:00Z",
+                "updated_at": "2026-12-05T10:00:00Z",
+                "email": "bo@lind.test",
+                "name": "Bo Lind",
+                "attribs": {},
+                "status": "enabled",
+                "lists": [
+                  {
+                    "id": 2,
+                    "name": "News",
+                    "type": "public",
+                    "optin": "double",
+                    "status": "active",
+                    "subscription_status": "unsubscribed",
+                    "subscription_updated_at": "2026-12-05T10:00:00.245345+00:00"
+                  }
+                ]
+              },
+              {
+                "id": 1,
+                "created_at": "2026-12-04T10:00:00Z",
+                "updated_at": "2026-12-05T10:00:00Z",
+                "email": "john@example.com",
+                "name": "John Doe",
+                "attribs": {},
+                "status": "enabled",
+                "lists": []
+              }
+            ],
+            "total": 5,
+            "per_page": 500,
+            "page": 1
+          }
+        }
+      }
+    },
+    "expect": {
+      "items": [
+        {
+          "id": "subscribers/4",
+          "title": "Leo Hafen",
+          "url": "https://news.tinta.test/admin/subscribers/4",
+          "record": {
+            "collection": "parties",
+            "value": {
+              "name": "Leo Hafen",
+              "email": [
+                "leo@hafen.test"
+              ],
+              "news": "yes",
+              "newsHow": "listmonk, Friends"
+            }
+          }
+        },
+        {
+          "id": "subscribers/3",
+          "record": {
+            "collection": "parties",
+            "value": {
+              "name": "Nora Berg"
+            }
+          }
+        },
+        {
+          "id": "subscribers/5",
+          "title": "mia@lund.test",
+          "record": {
+            "collection": "parties",
+            "value": {
+              "news": "yes"
+            }
+          }
+        },
+        {
+          "id": "subscribers/6",
+          "record": {
+            "collection": "parties",
+            "value": {
+              "news": "no"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "do": "list",
+    "source": "campaigns",
+    "values": {
+      "site": "http://program-listmonk:9000",
+      "user": "kami-api",
+      "open": "https://news.tinta.test"
+    },
+    "answers": {
+      "GET /api/campaigns": {
+        "json": {
+          "data": {
+            "results": [
+              {
+                "id": 7,
+                "created_at": "2026-12-01T09:00:00Z",
+                "updated_at": "2026-12-02T09:00:00Z",
+                "views": 210,
+                "clicks": 31,
+                "bounces": 2,
+                "lists": [
+                  {
+                    "id": 2,
+                    "name": "News"
+                  }
+                ],
+                "started_at": "2026-12-02T08:00:00Z",
+                "to_send": 400,
+                "sent": 398,
+                "type": "regular",
+                "name": "Winter market",
+                "subject": "We open on Saturday",
+                "send_at": null,
+                "status": "finished",
+                "content_type": "markdown",
+                "tags": [
+                  "winter"
+                ]
+              },
+              {
+                "id": 1,
+                "name": "Test campaign",
+                "subject": "Welcome to listmonk",
+                "status": "draft",
+                "lists": [],
+                "tags": [
+                  "test-campaign"
+                ]
+              }
+            ],
+            "total": 2,
+            "per_page": 500,
+            "page": 1
+          }
+        }
+      }
+    },
+    "expect": {
+      "items": [
+        {
+          "id": "campaigns/7",
+          "title": "Winter market",
+          "url": "https://news.tinta.test/admin/campaigns/7",
+          "record": {
+            "collection": "campaigns",
+            "value": {
+              "name": "Winter market",
+              "state": "done",
+              "channels": [
+                "newsletter"
+              ],
+              "starts": "2026-12-02",
+              "ends": "2026-12-02",
+              "reached": 398,
+              "opened": 210,
+              "answers": 31,
+              "audience": "News",
+              "tags": [
+                "winter"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "do": "act",
+    "action": "add",
+    "input": {
+      "email": "bo@lind.test",
+      "name": "Bo Lind",
+      "list": "news"
+    },
+    "values": {
+      "site": "http://program-listmonk:9000",
+      "user": "kami-api",
+      "open": "https://news.tinta.test"
+    },
+    "answers": {
+      "GET /api/lists": {
+        "json": {
+          "data": {
+            "results": [
+              {
+                "id": 1,
+                "name": "Friends",
+                "type": "private",
+                "optin": "single",
+                "status": "active"
+              },
+              {
+                "id": 2,
+                "name": "News",
+                "type": "public",
+                "optin": "double",
+                "status": "active"
+              }
+            ],
+            "total": 2,
+            "per_page": 500,
+            "page": 1
+          }
+        }
+      },
+      "POST /api/subscribers": {
+        "json": {
+          "data": {
+            "id": 9,
+            "email": "bo@lind.test",
+            "name": "Bo Lind",
+            "status": "enabled",
+            "lists": []
+          }
+        }
+      }
+    },
+    "expect": {
+      "result": {
+        "added": "bo@lind.test",
+        "list": "News",
+        "asked": true
+      },
+      "sent": [
+        {
+          "request": "POST /api/subscribers",
+          "json": {
+            "email": "bo@lind.test",
+            "name": "Bo Lind",
+            "status": "enabled",
+            "lists": [
+              2
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "which list is not clear",
+    "do": "act",
+    "action": "add",
+    "input": {
+      "email": "bo@lind.test"
+    },
+    "values": {
+      "site": "http://program-listmonk:9000",
+      "user": "kami-api",
+      "open": "https://news.tinta.test"
+    },
+    "answers": {
+      "GET /api/lists": {
+        "json": {
+          "data": {
+            "results": [
+              {
+                "id": 1,
+                "name": "Friends",
+                "type": "private",
+                "optin": "single",
+                "status": "active"
+              },
+              {
+                "id": 2,
+                "name": "News",
+                "type": "public",
+                "optin": "double",
+                "status": "active"
+              }
+            ],
+            "total": 2,
+            "per_page": 500,
+            "page": 1
+          }
+        }
+      }
+    },
+    "expect": {
+      "error": "Name the list: Friends, News"
+    }
+  },
+  {
+    "do": "act",
+    "action": "draft",
+    "input": {
+      "subject": "Winter market",
+      "text": "We open on **Saturday**.",
+      "list": "News"
+    },
+    "values": {
+      "site": "http://program-listmonk:9000",
+      "user": "kami-api",
+      "open": "https://news.tinta.test"
+    },
+    "answers": {
+      "GET /api/lists": {
+        "json": {
+          "data": {
+            "results": [
+              {
+                "id": 1,
+                "name": "Friends",
+                "type": "private",
+                "optin": "single",
+                "status": "active"
+              },
+              {
+                "id": 2,
+                "name": "News",
+                "type": "public",
+                "optin": "double",
+                "status": "active"
+              }
+            ],
+            "total": 2,
+            "per_page": 500,
+            "page": 1
+          }
+        }
+      },
+      "POST /api/campaigns": {
+        "json": {
+          "data": {
+            "id": 8,
+            "name": "Winter market",
+            "status": "draft"
+          }
+        }
+      }
+    },
+    "expect": {
+      "result": {
+        "draft": "Winter market",
+        "url": "https://news.tinta.test/admin/campaigns/8"
+      },
+      "sent": [
+        {
+          "request": "POST /api/campaigns",
+          "json": {
+            "name": "Winter market",
+            "subject": "Winter market",
+            "lists": [
+              2
+            ],
+            "type": "regular",
+            "content_type": "markdown",
+            "body": "We open on **Saturday**."
+          }
+        }
+      ]
+    }
+  }
+]
