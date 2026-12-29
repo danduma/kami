@@ -24,6 +24,10 @@ type Area struct {
 // Areas are in the order in which a business usually needs them.
 var Areas = []Area{
 	{"customers", "Customers", "customers", "People, firms, open deals and what was said", "customers", []string{"parties", "deals", "touches"}},
+	{"invoices", "Invoices", "invoices", "Quotes, invoices, reminders and who still owes", "money", []string{"papers"}},
+	{"money", "Money", "money", "Bank lines, receipts, the end of the month and the cash ahead", "money", []string{"accounts", "movements", "categories", "commitments", "periods", "rules"}},
+	{"support", "Support", "support", "Questions and complaints, and until when they are due", "support", []string{"cases"}},
+	{"marketing", "Marketing", "marketing", "Campaigns, posts and who agreed to get news", "marketing", []string{"campaigns"}},
 	{"company", "Company", "company", "The map: what goes in and out, and how it runs", "", []string{"boxes"}},
 	{"stock", "Products and stock", "", "Products, prices and what is there", "", []string{"items"}},
 	{"people", "People", "", "The team, hours and absences", "", []string{"work"}},
@@ -91,6 +95,11 @@ func (s *Service) setArea(ctx context.Context, tx *shared.Tx, in struct{ ID, Nam
 	}
 	if _, err := tx.Get(ctx, "areas", in.ID); err != nil {
 		set["since"] = s.today()
+	}
+	if (in.ID == "money" || in.ID == "invoices") && in.Home == "kami" {
+		if err := seedCategories(ctx, tx); err != nil {
+			return nil, err
+		}
 	}
 	_, err := tx.Put(ctx, "areas", in.ID, set)
 	return map[string]string{"id": in.ID, "home": in.Home}, err

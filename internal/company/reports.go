@@ -39,6 +39,11 @@ func (s *Service) categories(ctx context.Context, tx *shared.Tx) (map[string]cat
 
 func (s *Service) reportCommands() []shared.Command {
 	return []shared.Command{
+		command("country", "What the authorities of a country ask of invoices: the rates, how long papers are kept, whether an approved program or a platform is needed, with the pages and the day this was checked. counts false: an invoice of Kami does not count there; connect the system that does.",
+			`{"country":"DE"}`, true, func(ctx context.Context, tx *shared.Tx, in struct{ Country string }) (any, error) {
+				b, err := business(ctx, tx)
+				return s.rules(cmp.Or(in.Country, b.Country)), err
+			}),
 		command("report", "Adds things up, so that nobody else has to. name is open (what customers and the business still owe), balances, profit (money in and out by category), tax (collected and paid), sales (what each customer brought) or months. from and to are days; by is payment, or paper for the date on it.",
 			`{"name":"profit","from":"2026-01-01","to":"2026-12-31","by":"payment"}`, true, s.report),
 		command("forecast", "The cash of the coming weeks, from the balances, the open papers, how late each customer usually pays, and what repeats. changes is a what-if: it changes nothing. flow is in or out, every is once, week, month, quarter or year.",

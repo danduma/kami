@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"kami/internal/shared"
@@ -14,6 +15,7 @@ var owner = shared.Author{Kind: "owner"}
 
 func open(t *testing.T) (*Service, *shared.Database) {
 	t.Helper()
+	t.Parallel()
 	store := shared.New(t.TempDir())
 	t.Cleanup(func() { store.Close() })
 	s := New(store)
@@ -27,12 +29,11 @@ func open(t *testing.T) (*Service, *shared.Database) {
 	return s, d
 }
 
-var last int
+var last atomic.Int64
 
 func save(t *testing.T, d *shared.Database, collection, id, value string) string {
 	t.Helper()
-	last++
-	saved, err := d.Write(t.Context(), owner, []shared.Mutation{{ChangeID: fmt.Sprint(last), Operation: "put", Collection: collection, ID: id, Value: json.RawMessage(value)}})
+	saved, err := d.Write(t.Context(), owner, []shared.Mutation{{ChangeID: fmt.Sprint(last.Add(1)), Operation: "put", Collection: collection, ID: id, Value: json.RawMessage(value)}})
 	if err != nil {
 		t.Fatal(err)
 	}

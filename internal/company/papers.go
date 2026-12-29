@@ -476,6 +476,13 @@ func (s *Service) askIssue(ctx context.Context, tx *shared.Tx, in issueInput) (s
 	for _, line := range p.Lines {
 		lines = append(lines, fmt.Sprintf("%s × %s: %s", strconv.FormatFloat(*line.Quantity, 'f', -1, 64), line.Text, line.Net))
 	}
+	b, err := business(ctx, tx)
+	if err != nil {
+		return "", "", err
+	}
+	if rules := s.rules(b.Country); !rules.Counts && (p.Kind == "invoice" || p.Kind == "credit") {
+		lines = append(lines, "In "+rules.Name+" this does not count as an invoice: "+rules.About)
+	}
 	lines = append(lines, "Without tax: "+p.text(p.cents(p.Net)), "Tax: "+p.text(p.cents(p.Tax)), "Total: "+p.text(p.cents(p.Gross)))
 	return fmt.Sprintf("Issue this %s?", map[string]string{"quote": "quote", "order": "order", "invoice": "invoice", "credit": "credit note"}[p.Kind]), strings.Join(lines, "\n"), nil
 }
@@ -550,6 +557,9 @@ func (s *Service) seller(b Business) Side {
 		Email: b.Email, Phone: b.Phone, Website: b.Website, IBAN: b.IBAN, BIC: b.BIC, Bank: b.Bank, Colour: b.Colour, Logo: b.Logo}
 	if b.SmallBusiness {
 		side.Note = b.SmallBusinessNote
+		if side.Note == "" {
+			side.Note = s.rules(b.Country).SmallNote
+		}
 	}
 	if side.Address == nil {
 		side.Address = &Address{}
