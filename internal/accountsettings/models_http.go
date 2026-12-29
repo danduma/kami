@@ -20,6 +20,9 @@ func (s *Store) ModelsHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"defaultEndpointId": c.DefaultEndpointID, "endpoints": endpoints, "defaultReasoningEffort": llm.DefaultReasoningEffort()})
 		return
 	}
+	if s.lookHTTP(w, r, path) {
+		return
+	}
 	var patch endpointPatch
 	var defaultID string
 	var endpointID string

@@ -3614,6 +3614,33 @@ paths:
         '200': {description: Endpoint removed}
         '503': {description: Settings could not be saved or the running Host could not apply them}
         '404': {description: Endpoint not found}
+  /v1/settings/models/look:
+    parameters:
+    - $ref: "#/components/parameters/AccountName"
+    post:
+      summary: List the models of an address before it is saved, which also checks the API key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [baseUrl]
+              properties:
+                protocol: {type: string, enum: [responses, anthropic_messages]}
+                baseUrl: {type: string}
+                apiKey: {type: string, writeOnly: true}
+      responses:
+        '200': {description: Models with id and name, the newest first}
+        '400': {description: Invalid address or protocol}
+        '422': {description: model_key_refused, model_address_unreachable or model_list_unavailable}
+  /v1/settings/models/local:
+    parameters:
+    - $ref: "#/components/parameters/AccountName"
+    get:
+      summary: Find Ollama and LM Studio on the computer where Kami runs
+      responses:
+        '200': {description: Programs with id, name, baseUrl and their models}
   /v1/settings/models/authorization:
     parameters:
     - $ref: "#/components/parameters/AccountName"

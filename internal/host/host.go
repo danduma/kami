@@ -1142,12 +1142,17 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 			return 0
 		}}
 	defer toolSource.Close()
+	signedIn := make(chan cliagents.SignInAttempt, 8)
 	agentEvent := func(name string, data any) {
 		if strings.HasPrefix(name, "agent.quota.") || strings.HasPrefix(name, "agent.signin.") || strings.HasPrefix(name, "agent.update.") || strings.HasPrefix(name, "agent.usage.") {
 			conversations.recovery.poke()
 		}
 		if done, ok := data.(cliagents.SignInAttempt); ok && name == "agent.signin.completed" {
 			background.signedIn.add(string(done.CLI) + " (coding agent)")
+			select {
+			case signedIn <- done:
+			default: // Nobody signs in to that many at once, and the chats find the account anyway.
+			}
 		}
 		desk.agentEvent(name, data)
 	}
@@ -1201,6 +1206,12 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	recoveryDone := make(chan struct{})
 	go func() { defer close(recoveryDone); recovery.run(runCtx) }()
 	defer func() { cancel(); <-recoveryDone }()
+	firstDone := make(chan struct{})
+	go func() {
+		defer close(firstDone)
+		conversations.takeFirst(runCtx, signedIn, func() []string { return ownChats(account.Snapshot().MainSessionID, topicService) })
+	}()
+	defer func() { cancel(); <-firstDone }()
 	go func() {
 		if err := conversations.questions.Redeliver(runCtx); err != nil && runCtx.Err() == nil {
 			slog.Warn("deliver the owner's answers to chats", "error", err) // Tried again at the next start.
