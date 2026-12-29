@@ -27,6 +27,7 @@ async function panel(context: test.TestContext) {
       if (connectorsUnavailable) { response.writeHead(503).end('{}'); return }
       response.end(JSON.stringify({ connections: [{ id: 'calendar', name: 'Work calendar', service: 'Google', account: 'test@example.invalid' }] })); return
     }
+    if (call.path === '/v1/apps/market/links') { calls.pop(); response.end(JSON.stringify({ uses: [], usedBy: [] })); return }
     assert.equal(call.path, '/v1/apps/market/grants')
     if ((call.method === 'PUT' && failSave) || (call.method === 'GET' && failLoad)) { response.writeHead(500).end('{}'); return }
     if (call.method === 'PUT') {
@@ -62,7 +63,7 @@ async function panel(context: test.TestContext) {
       effects[slot] = { deps, cleanup: effect() }
     },
   }
-  const shared = frontendRequire('./src/apps/grants.ts')
+  const shared = frontendRequire('./src/apps/grants.ts'), links = frontendRequire('./src/apps/links.ts')
   const exports: Record<string, any> = {}
   const code = ts.transpileModule(source(), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText
   new Function('require', 'exports', code)((name: string) => {
@@ -70,6 +71,7 @@ async function panel(context: test.TestContext) {
     if (name === 'react-native') return Object.fromEntries(['Pressable', 'Switch', 'Text', 'TextInput', 'View'].map(key => [key, key]))
     if (name.endsWith('/cacheContext')) return { useAppCache: () => cache }
     if (name.endsWith('/grants')) return shared
+    if (name.endsWith('/links')) return links
     if (name === '../locale') return { useLocale: () => ({ language }) }
     if (name === '../ui') return { Hint: 'Hint', s: {} }
     return frontendRequire(name)
@@ -77,7 +79,7 @@ async function panel(context: test.TestContext) {
   function render() {
     for (let pass = 0; dirty && pass < 10; pass++) {
       dirty = false; index = 0; effectIndex = 0
-      tree = exports.AppPermissions({ id: 'market' })
+      tree = exports.AppPermissions({ id: 'market', market: true })
     }
   }
   function nodes(): Element[] {
@@ -157,7 +159,7 @@ test('unavailable connectors leave mobile AI and jobs usable; load failures can 
   assert.equal(failed.find(c.allowJobs).props.value, false)
 })
 
-test('mobile permissions mount only for the live market app', () => {
+test('every app has permissions on mobile, and they know whether it is from the market now', () => {
   const source = readFileSync(new URL('../src/AppActionsSheet.tsx', import.meta.url), 'utf8')
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText
   for (const [snapshot, market] of [[false, true], [true, false], [false, undefined]]) {
@@ -181,8 +183,8 @@ test('mobile permissions mount only for the live market app', () => {
     const sheet = exports.AppActionsSheet({ app, onClose() {} })
     const walk = (value: any): Element[] => Array.isArray(value) ? value.flatMap(walk) : value?.props ? [value, ...walk(value.props.children)] : []
     const controls = walk(sheet.props.children(() => {})).filter(node => node.type === 'AppPermissions')
-    assert.equal(controls.length, market ? 1 : 0)
-    if (market) assert.equal(controls[0].props.id, app.id)
+    assert.equal(controls.length, 1)
+    assert.deepEqual([controls[0].props.id, controls[0].props.market], [app.id, market])
   }
 })
 

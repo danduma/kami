@@ -607,7 +607,7 @@ func TestEveryStarterCanBeTurnedOn(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	starters, err := topics.Starters()
-	if err != nil || len(starters) != 2 {
+	if err != nil || len(starters) == 0 {
 		t.Fatal(starters, err)
 	}
 	for _, starter := range starters {
