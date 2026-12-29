@@ -21,6 +21,7 @@ feature changes, change its page too. The pictures come from
 | [HTTP API](api.md) · [OpenAPI](../api/openapi.yaml) | Accounts, sessions, streaming, files, permissions and plugins |
 | [Architecture](architecture.md) | Controller, Redis, Host, Go composition and storage |
 | [Kami Apps](apps.md) | App runtime, per-app SQLite databases, market isolation, and evolution from Spaces |
+| [Data of the business](company-data.md) | The shared database of customers, papers and money, its commands and the apps over it |
 | [Extending capabilities](providers.md) | Model, runtime, search and tool adapters |
 | [Plugin accounts](plugin-account-setup.md) · [Google application setup](google-workspace-app-setup.md) | Configure plugin services and OAuth applications |
 | [Channels](channels.md) | Kami in Telegram, Slack and Discord: setup, groups, access and limits |

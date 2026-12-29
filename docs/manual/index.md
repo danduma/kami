@@ -16,6 +16,7 @@ Kami is an assistant that lives on your own computer. You talk to it as you woul
 | "Post this photo everywhere" | You see how it will look on each network, change what you like and press **Post** |
 | "Check the fares every Monday" | Kami looks each week and writes only if they drop |
 | "Make me an app for the trip budget" | You get a small app that you can open, use and change by asking |
+| "Write Leo an invoice for three hours" | You get a finished draft to look at and send |
 | "Compare these three suppliers" | An agent does the research while you go on talking |
 
 ## Five places
@@ -37,4 +38,4 @@ They have the same content in the browser, on the desktop and on the phone. [On 
 3. [Connect an account](../connections.md), such as your mail or calendar. This makes the biggest difference.
 4. [Put it on your phone](phone.md).
 
-For a team, read [Kami for a business](business.md).
+For the work of a business, such as invoices and bank lines, read [Run your business](company.md). For a team, read [Kami for a business](business.md).

@@ -1,0 +1,76 @@
+# Data of the business
+
+What a business consists of is in the shared database `company`: customers, papers, bank
+lines, cases, campaigns, and the map of how it all fits. Kami, its apps, scheduled tasks and
+plugins use the same records. [Run your business](manual/company.md) shows it from the
+owner's side.
+
+## Shared databases
+
+A shared database belongs to the owner and not to an app (`internal/shared`). It is the folder
+`.dsh/shared/NAME` with `records.sqlite` and `files/`, on the data volume of the account, so
+backups and a move to another computer take it along. The Host answers searches, lists and sums.
+
+- A **definition** says which fields a collection has: name, title, kind (`text`, `number`,
+  `amount`, `date`, `time`, `yesno`, `choice`, `link`, `file`, `group`), choices, and whether it
+  is searched. Kami's own are in `internal/company/definitions`. The owner's changes lie over
+  them, so a newer Kami does not take them away.
+- A value under a name that no definition has is kept in `extra` and is not lost. Once somebody
+  defines the field, it is an ordinary one.
+- An amount is `{amount, currency}` in whole cents.
+- Each change has an author and stays in the history.
+- `kami.json` names what an app reads, writes and runs. See
+  [Shared databases](apps.md#shared-databases).
+
+## Collections
+
+| Collection | What it holds |
+| --- | --- |
+| `business` | The business itself, in one record `main` |
+| `areas` | What was set up, and where each part lives |
+| `parties`, `touches`, `deals` | People and firms, what was said, chances to sell |
+| `papers`, `items` | Quotes, orders, invoices, credit notes, bills; what is sold |
+| `accounts`, `movements`, `categories`, `rules` | Accounts, bank lines, what they were for, how they are sorted |
+| `commitments` | Rent, wages, subscriptions, and invoices that repeat |
+| `periods` | Closed months |
+| `cases`, `campaigns`, `work` | Questions and complaints; marketing; projects, bookings and hours |
+| `boxes` | The map |
+| `entries` | For double entries; nothing writes them yet |
+
+## Commands
+
+Everything that must be right as a whole is a command and not a change of records: giving a
+number to an invoice, matching a payment, closing a month. A model never adds up money. The
+commands of an area are in the file of the same name below `internal/company`; `definitions` in
+the `company` tool lists them all with their input.
+
+- An issued paper and a closed month refuse ordinary changes. A credit note takes an invoice
+  back, and a month can be opened again.
+- `once` makes a repeated call harmless.
+- A command that reaches outside or cannot be taken back asks with a card when an agent runs
+  it. The owner's own tap in an app needs none.
+- Nothing here pays. A mail to a customer always waits for **Send**.
+
+## One home for each area
+
+An area such as Customers lives either in Kami or in one connected program. `areas` says where.
+Records from outside have `from` with the connection, the number there and a link, and are
+read-only in Kami. That way no two places can disagree about who is right.
+
+## Invoices of a country
+
+`internal/company/invoice` has the rules of the countries that Kami knows: tax rates, what an
+invoice must say, how long it is kept, and which e-invoice is used. Its format is EN 16931, as
+XRechnung or Peppol BIS. Where the state asks for an approved program, `country` says so, and Kami
+offers papers of its own only as quotes and drafts. A country without rules gets an honest note.
+
+## The map
+
+A box of `boxes` describes a part of the business: what goes in, what comes out, who does it.
+Its measures are SQL queries that `box.measure` tries before it keeps them. `map` gives all
+numbers and where it gets stuck; `map.records` gives what is behind one.
+
+## The apps
+
+The six apps are in [`extensions/apps`](../extensions/apps/README.md). Each area installs its
+own when it is set up. The skill `running-a-business` tells Kami how to use all of this.

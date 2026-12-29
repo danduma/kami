@@ -12,6 +12,8 @@ A business account is one Kami that knows the business and works with the whole 
 3. [Connect the accounts](../connections.md) of the business, such as mail, calendar, files and payments.
 4. [Add Kami to your team's chat](../channels.md). It asks you privately what it should do there and whether anyone is from outside.
 
+Kami can also do the daily work: customers, invoices, bank lines, complaints. [Run your business](company.md) shows how.
+
 ## What the team can ask
 
 Everyone in a chat where the memory is on can ask what Kami knows about the business: "What did we agree with the flour supplier?" They can also ask about the accounts you turned on for that chat.

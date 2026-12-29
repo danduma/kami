@@ -1370,6 +1370,265 @@ paths:
         '200': {description: The record}
         '403': {description: 'app_not_linked, app_link_off or app_link_not_shared'}
         '404': {description: The record or the other app is gone}
+  /v1/apps/{appId}/shared/{database}/definitions:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    get:
+      summary: Read what the collections and commands of a shared database are
+      responses:
+        '200': {description: 'collections with their fields, and commands with name, about and input'}
+        '404': {description: 'No such database, collection or record'}
+  /v1/apps/{appId}/shared/{database}/records:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    post:
+      summary: Change records of a shared database
+      description: One batch is saved as a whole or not at all. The same changeId again changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [changes]
+              properties:
+                changes: {type: array, items: {type: object, required: [changeId, operation, collection, id], properties: {changeId: {type: string}, operation: {type: string, enum: [put, patch, delete]}, collection: {type: string}, id: {type: string}, value: {type: object}}}}
+      responses:
+        '200': {description: 'results, one saved record for each change'}
+        '400': {description: 'A value does not fit. The body has error, reason, and field where it is about one'}
+        '403': {description: 'shared_not_allowed: kami.json does not name it, or the owner did not allow it'}
+        '409': {description: 'The record is locked, such as an issued invoice, or the changeId was used for something else'}
+  /v1/apps/{appId}/shared/{database}/records/{collection}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    - {name: collection, in: path, required: true, schema: {type: string}}
+    get:
+      summary: List records of a shared database
+      description: Takes where (JSON), q (the beginnings of words), orderBy, limit and offset.
+      responses:
+        '200': {description: 'records, and total for how many there are in all'}
+        '400': {description: 'A value does not fit. The body has error, reason, and field where it is about one'}
+        '403': {description: 'shared_not_allowed: kami.json does not name it, or the owner did not allow it'}
+        '404': {description: 'No such database, collection or record'}
+  /v1/apps/{appId}/shared/{database}/records/{collection}/{record}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    - {name: collection, in: path, required: true, schema: {type: string}}
+    - {name: record, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Read one record of a shared database
+      responses:
+        '200': {description: The record}
+        '403': {description: 'shared_not_allowed: kami.json does not name it, or the owner did not allow it'}
+        '404': {description: 'No such database, collection or record'}
+  /v1/apps/{appId}/shared/{database}/history/{collection}/{record}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    - {name: collection, in: path, required: true, schema: {type: string}}
+    - {name: record, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Read who changed a record, and what
+      responses:
+        '200': {description: 'history, the newest first'}
+        '403': {description: 'shared_not_allowed: kami.json does not name it, or the owner did not allow it'}
+        '404': {description: 'No such database, collection or record'}
+  /v1/apps/{appId}/shared/{database}/sum/{collection}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    - {name: collection, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Add up a field, or count
+      description: Takes field, by (names with commas between) and where. Different currencies stay apart.
+      responses:
+        '200': {description: 'groups with by, currency, sum and count'}
+        '400': {description: 'A value does not fit. The body has error, reason, and field where it is about one'}
+        '403': {description: 'shared_not_allowed: kami.json does not name it, or the owner did not allow it'}
+        '404': {description: 'No such database, collection or record'}
+  /v1/apps/{appId}/shared/{database}/commands/{command}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    - {name: command, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Run a command of a shared database
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                once: {type: string, description: Give the same one when trying again}
+                input: {type: object}
+      responses:
+        '200': {description: 'output of the command'}
+        '400': {description: 'A value does not fit. The body has error, reason, and field where it is about one'}
+        '403': {description: 'shared_not_allowed: kami.json does not name it, or the owner did not allow it'}
+        '404': {description: 'No such database, collection or record'}
+        '409': {description: The records do not allow it now}
+  /v1/apps/{appId}/shared/{database}/keep:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    post:
+      summary: Move an upload of the app into the shared database
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assetId]
+              properties:
+                assetId: {type: string}
+      responses:
+        '200': {description: 'file, name, mime and bytes, for a file field'}
+        '403': {description: 'shared_not_allowed: kami.json does not name it, or the owner did not allow it'}
+        '404': {description: 'No such database, collection or record'}
+  /v1/apps/{appId}/shared/{database}/files/{file}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    - {name: file, in: path, required: true, schema: {type: string}}
+    - {name: download, in: query, schema: {type: string, enum: ['1']}}
+    get:
+      summary: Read a file of the shared database
+      responses:
+        '200': {description: The file}
+        '404': {description: 'No such database, collection or record'}
+  /v1/shared/{database}/definitions:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    get:
+      summary: Read what the collections and commands of a shared database are
+      responses:
+        '200': {description: 'collections with their fields, and commands with name, about and input'}
+        '404': {description: 'No such database, collection or record'}
+  /v1/shared/{database}/records:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    post:
+      summary: Change records of a shared database
+      description: One batch is saved as a whole or not at all. The same changeId again changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [changes]
+              properties:
+                changes: {type: array, items: {type: object, required: [changeId, operation, collection, id], properties: {changeId: {type: string}, operation: {type: string, enum: [put, patch, delete]}, collection: {type: string}, id: {type: string}, value: {type: object}}}}
+      responses:
+        '200': {description: 'results, one saved record for each change'}
+        '400': {description: 'A value does not fit. The body has error, reason, and field where it is about one'}
+        '409': {description: 'The record is locked, such as an issued invoice, or the changeId was used for something else'}
+  /v1/shared/{database}/records/{collection}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    - {name: collection, in: path, required: true, schema: {type: string}}
+    get:
+      summary: List records of a shared database
+      description: Takes where (JSON), q (the beginnings of words), orderBy, limit and offset.
+      responses:
+        '200': {description: 'records, and total for how many there are in all'}
+        '400': {description: 'A value does not fit. The body has error, reason, and field where it is about one'}
+        '404': {description: 'No such database, collection or record'}
+  /v1/shared/{database}/records/{collection}/{record}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    - {name: collection, in: path, required: true, schema: {type: string}}
+    - {name: record, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Read one record of a shared database
+      responses:
+        '200': {description: The record}
+        '404': {description: 'No such database, collection or record'}
+  /v1/shared/{database}/history/{collection}/{record}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    - {name: collection, in: path, required: true, schema: {type: string}}
+    - {name: record, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Read who changed a record, and what
+      responses:
+        '200': {description: 'history, the newest first'}
+        '404': {description: 'No such database, collection or record'}
+  /v1/shared/{database}/sum/{collection}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    - {name: collection, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Add up a field, or count
+      description: Takes field, by (names with commas between) and where. Different currencies stay apart.
+      responses:
+        '200': {description: 'groups with by, currency, sum and count'}
+        '400': {description: 'A value does not fit. The body has error, reason, and field where it is about one'}
+        '404': {description: 'No such database, collection or record'}
+  /v1/shared/{database}/commands/{command}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    - {name: command, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Run a command of a shared database
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                once: {type: string, description: Give the same one when trying again}
+                input: {type: object}
+      responses:
+        '200': {description: 'output of the command'}
+        '400': {description: 'A value does not fit. The body has error, reason, and field where it is about one'}
+        '404': {description: 'No such database, collection or record'}
+        '409': {description: The records do not allow it now}
+  /v1/shared/{database}/files:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    - {name: name, in: query, schema: {type: string}}
+    post:
+      summary: Put a file into the shared database
+      requestBody: {required: true, content: {application/octet-stream: {schema: {type: string, format: binary}}}}
+      responses:
+        '200': {description: 'file, name, mime and bytes, for a file field'}
+        '413': {description: The file is too large}
+  /v1/shared/{database}/files/{file}:
+    parameters:
+    - $ref: '#/components/parameters/AccountName'
+    - {name: database, in: path, required: true, description: 'The name of the shared database, such as company', schema: {type: string}}
+    - {name: file, in: path, required: true, schema: {type: string}}
+    - {name: download, in: query, schema: {type: string, enum: ['1']}}
+    get:
+      summary: Read a file of the shared database
+      responses:
+        '200': {description: The file}
+        '404': {description: 'No such database, collection or record'}
   /v1/apps/{appId}/fetch-permissions:
     parameters:
     - $ref: '#/components/parameters/AccountName'

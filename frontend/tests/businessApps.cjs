@@ -11,7 +11,8 @@ const root = path.resolve(__dirname, '../..')
 const light = { canvas: '#ffffff', surface: '#f8f8fa', raised: '#f3f3f6', ink: '#202024', muted: '#74747d', line: '#eaeaf0', accent: '#7863be', accentSoft: '#f0ebfc', button: '#202024', buttonText: '#ffffff', danger: '#b5404d', dangerSoft: '#fff0f1' }
 const dark = { canvas: '#141416', surface: '#1b1b1e', raised: '#222226', ink: '#ececf1', muted: '#a0a0aa', line: '#303037', accent: '#baa8f2', accentSoft: '#30293f', button: '#eeedf4', buttonText: '#202024', danger: '#ef929b', dangerSoft: '#382329' }
 
-async function businessApps({ empty = false, build = true } = {}) {
+/** The invented shop as a program of its own, with the finished pages of the Apps in `pages`. */
+async function startShop({ empty = false, build = true } = {}) {
   const work = path.join(root, 'work/tmp/business-apps'), pages = path.join(work, 'pages')
   await fs.mkdir(pages, { recursive: true })
   if (build) execFileSync(process.execPath, [root + '/build/apps/ready.mjs', root + '/extensions/apps', pages], { stdio: ['ignore', 'ignore', 'inherit'] })
@@ -19,6 +20,11 @@ async function businessApps({ empty = false, build = true } = {}) {
   if (build) execFileSync('go', ['build', '-o', program, './tests/business'], { cwd: root, stdio: 'inherit' })
   const shop = spawn(program, [pages, ...(empty ? ['empty'] : [])], { stdio: ['ignore', 'pipe', 'inherit'] })
   const address = await new Promise((done, fail) => { shop.stdout.once('data', data => done(String(data).trim())); shop.once('exit', code => fail(Error('The shop ended with ' + code))) })
+  return { address, pages, stop: () => shop.kill() }
+}
+
+async function businessApps(options) {
+  const { address, stop } = await startShop(options)
   const { environmentScript, shellSDKScript } = await import(pathToFileURL(root + '/build/apps/sdk/shell.ts'))
   const runtime = (await fs.readFile(root + '/internal/apps/runtime.go', 'utf8')).split('const bridgeJS = `')[1].split('`')[0]
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
@@ -71,9 +77,9 @@ async function businessApps({ empty = false, build = true } = {}) {
     open.add(view)
     return { page: view, said, answers, close: () => { open.delete(view); return context.close() }, shot: (folder, name) => view.screenshot({ path: path.join(folder, name + '.png') }) }
   }
-  return { page, errors, address, close: async () => { shop.kill(); await browser.close() } }
+  return { page, errors, address, close: async () => { stop(); await browser.close() } }
 }
-module.exports = { businessApps, root }
+module.exports = { businessApps, startShop, root }
 
 if (require.main === module) void (async () => {
   const [folder, ...names] = process.argv.slice(2), shop = await businessApps()

@@ -33,7 +33,7 @@ The Host injects the App runtime before application scripts. With a bundler, imp
 - assets: id, optional offset. Lists SDK runtime resources and processing state.
 - export_asset: id, assetId, sourcePath. Copies the uploaded original to a new file inside projectPath.
 
-**The check before publishing.** A build is refused if, when it opens, it throws or leaves a promise rejected, stays blank for five seconds, does not finish loading in 15, or asks for files that are not in it, at the root of the server or outside the app. The live app then stays as it is. The error names each problem and theme, and two pictures in `.kami-check/` in the project show what was on the screen. A build with a widget is opened once more as in a chat, 340 pixels wide, with the `example` of `kami.json` as its input. Its problems begin with "As a widget in a chat", and its picture is kept as `.kami-check/widget.png`, also when all is well; publish returns the path as `widgetPicture`. Fix the project, build and publish again. The page gets a copy of the app's records, so what it saves during the check is not kept. `app.fetch`, `app.ask`, uploads and questions to the owner get no answer there: show something while waiting for them. A build that is only slow gets a second look before it is refused. If Kami's browser itself fails twice, the build goes live without the check and the result has a `warning`: tell the owner.
+**The check before publishing.** A build is refused if, when it opens, it throws or leaves a promise rejected, stays blank for five seconds, does not finish loading in 15, or asks for files that are not in it, at the root of the server or outside the app. The live app then stays as it is. The error names each problem and theme, and two pictures in `.kami-check/` in the project show what was on the screen. A build with a widget is opened once more as in a chat, 340 pixels wide, with the `example` of `kami.json` as its input. Its problems begin with "As a widget in a chat", and its picture is kept as `.kami-check/widget.png`, also when all is well; publish returns the path as `widgetPicture`. Fix the project, build and publish again. The page gets a copy of the app's records, so what it saves during the check is not kept. It reads shared databases as they are; what would change one gets no answer. `app.fetch`, `app.ask`, uploads and questions to the owner get no answer there: show something while waiting for them. A build that is only slow gets a second look before it is refused. If Kami's browser itself fails twice, the build goes live without the check and the result has a `warning`: tell the owner.
 
 Business data lives in named collections in one SQLite file per app. Each record has `{collection,id,value,deleted,position,updatedAt}`; value holds the app's fields. Put and patch merge supplied top-level fields, preserving unrelated fields; deletion wins over later edits to the same ID. An object or list inside a field is replaced whole, so two devices that edit the same one lose a change. Give each thing that is edited on its own a record, or a field such as `checks:2026-12-26`; set that field to null to remove it. Limits are 256 KiB per record and 100 MiB per app. Publishing leaves records and uploads alone. A failed read is not an empty collection.
 
@@ -63,7 +63,30 @@ const trips = app.linked('travel').collection<{cost:number}>('trips')
 const stop = trips.watch({where:{cost:{gt:0}},orderBy:'-cost',limit:50}, setTrips, error => setProblem(error.code))
 ```
 
-`list`, `get` and `watch` work as for own records, and with a link that may write also `put` and `patch`; there is no delete. Make the link yourself with the `app` tool when the owner asks to connect two apps, after `inspect` showed you the collections and `query` their fields. If the page should offer it instead, call `app.linked('travel').connect({app:'Travel Journal',collections:['trips']})` when the owner taps a button, never when the app starts; it gives `{pending:true}` while the card waits, and the watch then fills by itself. Show these codes as a sentence with a way on: `app_not_linked`, `app_link_off`, `app_link_not_shared`, `app_link_read_only`, `linked_app_gone`. A link ends when the other app is deleted, so data that several apps need for long belongs elsewhere.
+`list`, `get` and `watch` work as for own records, and with a link that may write also `put` and `patch`; there is no delete. Make the link yourself with the `app` tool when the owner asks to connect two apps, after `inspect` showed you the collections and `query` their fields. If the page should offer it instead, call `app.linked('travel').connect({app:'Travel Journal',collections:['trips']})` when the owner taps a button, never when the app starts; it gives `{pending:true}` while the card waits, and the watch then fills by itself. Show these codes as a sentence with a way on: `app_not_linked`, `app_link_off`, `app_link_not_shared`, `app_link_read_only`, `linked_app_gone`. A link ends when the other app is deleted, so data that several apps need for long belongs in a shared database.
+
+**Shared databases.** What a business consists of is in the shared database `company`: customers, deals, papers, bank lines, cases, campaigns, the map. It belongs to the owner and stays when an app is deleted. An app over such data must read it there and never keep a copy. Look first with the `company` tool (`definitions`, `query`) at what is there. `kami.json` names what the app needs, and only that; `write` includes reading:
+
+```json
+{"name":"Delivery round","shared":{"company":{"read":["papers"],"write":["parties"],"run":["paper.save"]}}}
+```
+
+```tsx
+const company = app.shared('company')
+const stop = company.collection<Party>('parties').watchPage({where:{roles:{has:'customer'}},q:text,orderBy:'name',limit:50}, setPage, showProblem)
+await company.collection('parties').patch(id, {phone:['+49 40 555 0101']}) // null empties a field, undefined changes nothing
+const owed = await company.collection('papers').sum('open', {where:{kind:'invoice',state:'open'},by:'party'})
+const paper = await company.run<{id:string}>('paper.save', {kind:'invoice',party:id,lines})
+```
+
+- `list`, `get`, `watch`, `put`, `patch` and `delete` work as for own records. `page` and `watchPage` also say how many there are in all, `search` finds the beginnings of words, `sum` adds up on the Host and keeps currencies apart, `history` says who changed what.
+- An amount is `{amount:12345,currency:'EUR'}` in whole cents. Never add up money in the page or leave it to a model: use `sum`, or a command.
+- What must be right as a whole goes through `run`: numbers for invoices, matching payments, closing a month. An issued paper or a closed month refuses an ordinary change. An error has `code` and `reason`, a sentence that the app may show, and `field` where a value does not fit.
+- A field that you need and that is missing is no reason for a table of your own. Values under unknown names are kept as they are. If the owner should see and edit the field everywhere, define it with the `company` tool.
+- A record with `from` came from another program. If the area lives there, it is read-only here: show it, and open `from.link` to change it.
+- `company.keep(await app.assets.pick({kind:'file'}))` moves an upload into the database; save the answer in a file field. AppImage, AppFile and `app.assets.url` take it like an upload.
+
+For an app in the manner of the ready ones (Customers, Invoices, Money, Support, Marketing, Company), import `@kami/apps/company`: `start(<App/>, languages)`, `t` for texts, `useRecords`, `useRecord`, `useAct`, `money`, `day`, `Wait`, `Split`, `RecordSheet` for a form out of the definition, `RecordFacts`, `Pick` to choose a record. The projects of the ready apps show how it is used; ask before you change one of them for something that could be an app of its own.
 
 SDK uploads follow a fixed platform flow. The generated page owns its buttons and business meaning; SDK owns file selection, upload, storage and returned references. Uploads never change the application directory and never invoke an Agent by themselves.
 
@@ -116,7 +139,7 @@ These questions belong to the app and carry its name. They never approve anythin
 
 Uncaught errors are reported by themselves; use `app.reportError(error)` for one the app caught. The owner sees that something went wrong, and `inspect` returns it.
 
-`kami.json` in the output directory or project is optional: `{"name":"Budget","icon":"wallet","accent":"#0a7f5c","titleBar":"standard"}`. `titleBar` can be `accent` (coloured) or `floating` (over the page, for games and maps; keep clear of `--kami-safe-top`). `widget` makes the App usable inside a chat, see below.
+`kami.json` in the output directory or project is optional: `{"name":"Budget","icon":"wallet","accent":"#0a7f5c","titleBar":"standard"}`. `icon` is one of bank, book, briefcase, building, cart, chess, dashboard, heart, layers, map, megaphone, message, people, receipt, share, wallet; without it the type decides. `titleBar` can be `accent` (coloured) or `floating` (over the page, for games and maps; keep clear of `--kami-safe-top`). `widget` makes the App usable inside a chat, see below.
 
 ## In a chat: the widget
 

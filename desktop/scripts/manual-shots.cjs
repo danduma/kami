@@ -7,6 +7,7 @@ const path = require('node:path')
 const { chromium } = require('playwright')
 
 const looks = require('../../frontend/tests/fixtures/themesHost.cjs').themesHost()
+const { startShop } = require('../../frontend/tests/businessApps.cjs')
 const root = path.resolve(__dirname, '../..'), web = path.join(root, 'frontend/dist')
 const out = process.env.MANUAL_IMAGES || path.join(root, 'docs/manual/images'), only = process.argv[2]
 const now = Date.UTC(2026, 11, 28, 8, 40), day = 86_400_000, iso = at => new Date(at).toISOString()
@@ -153,7 +154,22 @@ async function readPostsPage() {
   postsPage = (await part('index.html')).replace('<head>', () => '<head>' + script(runtime)).replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + style + '</style>').replace(/<script type="module"[^>]*><\/script>/, () => script(code, ' type="module"'))
 }
 
-let introduced = true, learning = false
+// The Apps of a business, over the invented print shop of tests/business with the real commands.
+const businessApps = [app(31, 'Company', 'work', { presentation: { icon: 'building', accent: '#5b6470' } }), app(32, 'Invoices', 'finance', { presentation: { icon: 'receipt', accent: '#0a7f5c' } }), app(33, 'Money', 'finance', { presentation: { icon: 'bank', accent: '#b97100' } })]
+const businessApp = at => businessApps.find(row => at.startsWith('/v1/apps/' + row.id + '/'))
+let shop, businessPages = {}
+async function openShop() {
+  shop = await startShop()
+  const runtime = (await fs.readFile(path.join(root, 'internal/apps/runtime.go'), 'utf8')).split('const bridgeJS = `')[1].split('`')[0] + await fs.readFile(path.join(root, 'internal/apps/media_runtime.js'), 'utf8')
+  for (const row of businessApps) {
+    const folder = path.join(shop.pages, row.title.toLowerCase(), 'page'), assets = await fs.readdir(folder + '/assets'), read = end => fs.readFile(path.join(folder, 'assets', assets.find(name => name.startsWith('index') && name.endsWith(end))), 'utf8')
+    // The frame takes every plain script tag apart, also one that stands in the code as text.
+    const code = (await read('.js')).replace(/<\//g, '<\\/').replaceAll('<script>', '<\\x73cript>'), style = await read('.css')
+    businessPages[row.id] = (await fs.readFile(folder + '/index.html', 'utf8')).replace('<head>', () => '<head><script>' + runtime.replace(/<\//g, '<\\/') + '</script>').replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + style + '</style>').replace(/<script type="module"[^>]*><\/script>/, () => '<script type="module">' + code + '</script>')
+  }
+}
+
+let introduced = true, learning = false, business = false
 function answer(method, url) {
   const at = url.pathname, id = Object.keys(chats).find(id => at.startsWith('/v1/sessions/' + id + '/'))
   if (at === '/v1/session') return { userId: 'maya', appAccess: 'x' }
@@ -177,7 +193,8 @@ function answer(method, url) {
   if (at === '/v1/memory/feedback') return { feedback: [] }
   if (at === '/v1/documents/d0/text') return url.searchParams.get('known') === '1' ? { version: '1' } : { version: '1', text: plan }
   if (at === '/v1/documents') return { documents, locations }
-  if (at === '/v1/apps') return apps
+  if (at === '/v1/apps') return business ? businessApps : apps
+  if (businessApp(at) && at.endsWith('/view')) return { app: businessApp(at), html: businessPages[businessApp(at).id], presentation: businessApp(at).presentation }
   if (at === '/v1/apps/' + postsApp + '/view') return { app: apps.find(row => row.id === postsApp), html: postsPage, presentation: { name: 'Posts', shows: ['post'], widget: { height: 380 } } }
   if (at === '/v1/apps/' + uuid(22) + '/view') return { app: apps.find(row => row.id === uuid(22)), html: habitsView, presentation: { name: 'Habits', widget: { height: 300 } } }
   if (at.startsWith('/v1/apps/') && at.endsWith('/records/changes')) return { changes: [], position: 0, more: false }
@@ -223,6 +240,11 @@ const server = http.createServer(async (request, response) => {
     let raw = ''; for await (const chunk of request) raw += chunk
     return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ text: JSON.parse(raw).name === 'post_picture' ? 'data:image/svg+xml,' + encodeURIComponent(loaves) : JSON.stringify(post) }))
   }
+  if (businessApp(url.pathname) && url.pathname.includes('/shared/company/')) {
+    const chunks = []; for await (const chunk of request) chunks.push(chunk)
+    const given = await fetch(shop.address + '/data/' + businessApp(url.pathname).title.toLowerCase() + '/' + url.pathname.split('/shared/company/')[1] + url.search, { method: request.method, ...(chunks.length && { body: Buffer.concat(chunks) }) })
+    return response.writeHead(given.status, { 'Content-Type': 'application/json' }).end(Buffer.from(await given.arrayBuffer()))
+  }
   if (url.pathname.startsWith('/v1/connectors/pictures/')) return response.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end(loaves)
   request.resume()
   if (looks.files.has(url.pathname)) return response.writeHead(200, { 'Content-Type': 'image/webp' }).end(looks.files.get(url.pathname))
@@ -253,6 +275,8 @@ const passage = async page => {
   await page.locator('.side-panel .editor-text li p').nth(2).click({ clickCount: 3 }); await page.locator('.editor-ask').click(); await page.keyboard.type('Is there a quieter way up?')
 }
 const whichAI = async page => { await button(page, /^My business/).click(); await button(page, 'Continue').click(); await page.getByRole('region', { name: 'Claude', exact: true }).waitFor() }
+/** The page of the open App. */
+const inApp = page => page.locator('iframe').first().contentFrame()
 const shots = {
   day: { at: '/chat/' + main, wide: true, prepare: yesterday, before: page => page.locator('.day-start').waitFor() },
   'at-work': { at: '/chat/' + main, wide: true, store: panelOpen }, passage: { at: '/chat/' + main, wide: true, before: passage },
@@ -271,6 +295,9 @@ const shots = {
   'why-this': { at: '/chat/' + main, before: page => page.getByRole('button', { name: 'Why this?' }).last().click({ force: true }) },
   phone: { at: '/settings/phone', before: async page => { await page.locator('.phone-pairing input').fill('http://my-computer.example.ts.net:8081'); await button(page, 'Create code').click(); await page.locator('.phone-pairing').evaluate(node => node.scrollIntoView()) } },
   'what-kami-did': { at: '/chat/' + main, before: openKami }, 'what-kami-may-do': { at: '/chat/' + main, before: async (page, small) => { await openKami(page, small); await button(page, /^What Kami may do/).click() } },
+  company: { at: '/apps/' + uuid(31), business: true, before: async page => { const app = inApp(page); await app.getByRole('tab', { name: 'Map' }).click(); await app.getByText('Inside').or(app.locator('.drawing')).first().waitFor() } },
+  invoice: { at: '/apps/' + uuid(32), business: true, before: page => inApp(page).getByRole('button', { name: /^Bakery.*2026-0143/ }).first().click() },
+  cash: { at: '/apps/' + uuid(33), business: true, before: page => inApp(page).getByText('The next 13 weeks').waitFor() },
   'phone-chat': { at: '/chat/' + main, phone: true },
 }
 ;(async () => {
@@ -282,15 +309,16 @@ const shots = {
   try {
     // One after the other, because a newcomer sees another start page.
     const all = Object.entries(shots).flatMap(([name, shot]) => shot.phone || shot.wide ? [[name, shot]] : [[name, shot], [name + '-phone', { ...shot, phone: true }]])
-    for (const [name, { at, before, phone, fresh, learn, prepare, store = {}, size, shell, clear }] of all) {
+    for (const [name, { at, before, phone, fresh, learn, prepare, store = {}, size, shell, clear, business: shows }] of all) {
       if (only && only !== name) continue
-      introduced = !fresh; learning = !!learn
+      introduced = !fresh; learning = !!learn; business = !!shows
+      if (shows && !shop) await openShop()
       const context = await browser.newContext({ locale: 'en-GB', timezoneId: 'Europe/London', viewport: phone ? { width: 390, height: 780 } : size ?? { width: 1200, height: 760 }, deviceScaleFactor: 2, hasTouch: !!phone, reducedMotion: 'reduce' })
       await context.addInitScript(store => { if (window === top) { localStorage.setItem('kami.web-account', JSON.stringify({ userId: 'maya', appAccess: 'x' })); for (const key in store) localStorage.setItem(key, store[key]) } }, store)
       if (shell) await context.addInitScript(quickShell)
       await context.route(url => url.origin !== origin, route => route.abort())
       const page = await context.newPage(); page.setDefaultTimeout(6000)
-      await page.clock.setFixedTime(now)
+      if (!shows) await page.clock.setFixedTime(now) // The shop goes by today.
       page.on('pageerror', error => problems.push(name + ': ' + error.message))
       try {
         await prepare?.(page); await page.goto(origin + at); await page.waitForTimeout(700)
@@ -299,6 +327,6 @@ const shots = {
       } catch (error) { problems.push(name + ': ' + error.message.split('\n')[0]); await page.screenshot({ path: path.join(out, name + '.png') }).catch(() => {}) }
       await context.close()
     }
-  } finally { await browser.close(); server.closeAllConnections(); server.close() }
+  } finally { shop?.stop(); await browser.close(); server.closeAllConnections(); server.close() }
   if (problems.length) { console.error(problems.join('\n')); process.exitCode = 1 } else console.log('Pictures are in ' + out)
 })()

@@ -1,5 +1,5 @@
-// Package shippedapps holds the Apps that come with Kami. Each folder is the project of
-// one App, with its finished page in page/. They are plain pages, so nothing is built.
+// Package shippedapps holds the App that comes inside the program: a plain page, so nothing
+// is built. The Apps of a business in the other folders are built into the image instead.
 // See README.md.
 package shippedapps
 

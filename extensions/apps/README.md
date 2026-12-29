@@ -8,8 +8,34 @@ one that was deleted does not come back.
 | Folder | What it does | Installed |
 | --- | --- | --- |
 | `posts` | Shows how a post will look on each social network, inside the card in the chat, and lets the owner write in it | With the first account that can post |
+| `customers` | People, firms, open deals and what was said | When the area Customers is set up |
+| `invoices` | Quotes, invoices, reminders, bills | When the area Invoices is set up |
+| `money` | Bank lines, receipts, the end of a month, the cash ahead | When the area Money is set up |
+| `support` | Questions and complaints with their answers | When the area Support is set up |
+| `marketing` | Campaigns, the calendar, who gets news | When the area Marketing is set up |
+| `company` | The map of the business and where it gets stuck | With the first area |
 
-A page is plain HTML, CSS and JavaScript in `page/`, without a build step. It uses
+## The Apps of a business
+
+They have no data of their own. All six work on the shared database `company`
+([Data of the business](../../docs/company-data.md)), and share the kit
+`build/apps/sdk/company`: lists, forms out of the definitions, amounts, dates, languages.
+
+Their source is TypeScript here, and `build/apps/ready.mjs` makes the finished pages while
+the image of the Host is built, into `/kami/apps/ready`. No built page is in Git. To see one:
+
+```sh
+node frontend/tests/businessApps.cjs work/tmp/pictures customers money
+```
+
+That opens them with the real commands over an invented print shop (`tests/business`). A new
+text needs its translation in every file of `src/words`; `node build/apps/words.mjs` says
+what is missing. `./scripts/ci.sh changed --only business-apps` runs types, languages and a
+journey through each.
+
+## Posts
+
+The page is plain HTML, CSS and JavaScript in `page/`, without a build step. It uses
 `window.kami` as every App does. `posts/page/texts.js` holds its translations.
 
 `"shows": ["post"]` in `kami.json` says that an App can draw a post. The card of a waiting

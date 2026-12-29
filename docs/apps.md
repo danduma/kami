@@ -266,6 +266,15 @@ use, and changes made offline wait in its outbox.
   `/v1/apps/{id}/links` are for the owner's clients; pages and jobs have only
   those below `/v1/apps/{id}/linked/{name}`.
 
+### Shared databases
+
+Data that many apps use, such as the customers of a business, belongs to the owner and
+not to an app. It is in a shared database (`internal/shared`, `app.shared('company')`),
+which stays when an app is deleted. `kami.json` names the collections and commands that
+an app needs. The owner's own apps have them at once; one from the market gets only what
+the owner allows on a card. [Data of the business](company-data.md) describes the one
+that Kami brings, and the ready apps over it.
+
 ### Capability matrix: User's own app vs. App Market app
 
 | Capability | User's own app (built with Kami) | Installed from App Market |

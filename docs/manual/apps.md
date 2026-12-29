@@ -43,6 +43,8 @@ Say what you want to see: "Show my travel costs in the budget app." Kami connect
 
 If an app asks for this by itself, you get a card with both names. **… → Permissions** shows which apps are connected. There you can switch a connection off.
 
+What a business consists of, such as customers and invoices, is shared by all its apps from the start. See [Run your business](company.md).
+
 ## The app market
 
 **Apps → App market** has apps made by others. Such an app starts with nothing: it can't see your accounts, notes, chats or other apps' data. In a chat it can write a message for you, but only you can send it. If it needs more, you decide under **… → Permissions**.
