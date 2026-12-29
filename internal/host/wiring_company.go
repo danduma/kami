@@ -64,11 +64,22 @@ func (d *companyDesk) send(ctx context.Context, database *shared.Database, autho
 			scope.Origin.Chat = d.mainChat()
 		}
 	}
+	if who := scope.Origin.Shared; who != nil {
+		// The mail account itself is not open to them. What goes out is a paper or an answer of the
+		// area that is, and to another address than the saved one only if the owner agrees.
+		there := *who
+		there.OwnerDecides = there.OwnerDecides || !l.Saved || scope.HoldAll
+		scope = connectors.Scope{All: true, Unattended: true, HoldAll: scope.HoldAll, AskFirst: true, Origin: scope.Origin}
+		scope.Origin.Shared, scope.Origin.Connection = &there, ""
+	}
 	about, err := json.Marshal(l.About)
 	if err != nil {
 		return "", err
 	}
 	letter := connectors.Letter{Connection: l.Connection, To: l.To, Subject: l.Subject, Text: l.Text, Reason: l.Subject, Thread: l.Thread, ReplyTo: l.ReplyTo, About: about}
+	if l.Repeats {
+		letter.Repeats = connectors.Reminders
+	}
 	for _, file := range l.Files {
 		data, _, err := database.ReadFile(ctx, file.File)
 		if err != nil {
@@ -77,6 +88,9 @@ func (d *companyDesk) send(ctx context.Context, database *shared.Database, autho
 		letter.Files = append(letter.Files, connectors.LetterFile{Name: file.Name, Mime: file.Mime, Data: data})
 	}
 	said, err := d.accounts.Send(ctx, scope, letter)
+	if errors.Is(err, connectors.ErrManyMail) && scope.Origin.Shared != nil {
+		return "", shared.Refuse("several mail accounts could send this. Pass it on to your owner")
+	}
 	if errors.Is(err, connectors.ErrNoMail) && l.About.Case != "" {
 		return "", shared.Refuse("%s. Copy the answer meanwhile, and send it yourself", err)
 	}
@@ -124,7 +138,15 @@ func (d *companyDesk) connect(requests *approvals.Service, planned *scheduled.Ta
 		return fmt.Sprintf("%d records were deleted.", len(change.Changes)), err
 	}))
 	// A command that did not go through changed nothing, because it is one transaction.
-	for _, kind := range []string{companySetupKind, companyRunKind, companyDeleteKind} {
+	requests.Register(companyChangeKind, held(func(ctx context.Context, r approvals.Request, change heldChanges) (string, error) {
+		database, err := d.database(ctx, change.Database, false)
+		if err != nil {
+			return "", err
+		}
+		_, err = database.Write(ctx, change.Author, change.Changes)
+		return fmt.Sprintf("%d records were changed.", len(change.Changes)), err
+	}))
+	for _, kind := range []string{companySetupKind, companyRunKind, companyDeleteKind, companyChangeKind} {
 		requests.Resumes(kind)
 	}
 }

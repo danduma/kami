@@ -102,6 +102,9 @@ type Shared struct {
 	Owner  bool   `json:"owner,omitempty"`
 	// OwnerDecides says that the person may not allow it themselves.
 	OwnerDecides bool `json:"ownerDecides,omitempty"`
+	// Area is the part of the business whose rules decide about it, if that is not the account
+	// in which it is done: an invoice goes out by the owner's mail.
+	Area string `json:"area,omitempty"`
 }
 
 // WaitText says for whom a change of this origin waits.

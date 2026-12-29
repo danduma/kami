@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
-import { accountGrant, channelsAPI, connectionsAPI, memoryGrant, pairing, replyLabels, ruleText, type Channel, type ChannelConnection, type ChannelMessage, type ChannelRule, type Channels as Data, type ChannelService, type Connection } from '../api/connections'
+import { accountGrant, channelsAPI, connectionsAPI, memoryGrant, pairing, replyLabels, ruleText, type Channel, type ChannelConnection, type ChannelMessage, type ChannelRule, type Channels as Data, type ChannelService, type Openable } from '../api/connections'
 import { useLocale } from '../locale'
 import { Select } from '../layout/Select'
 import { RemoveButton, Row, useChange, usePolled } from './Connections'
@@ -10,7 +10,7 @@ export function Channels({ userId }: { userId: string }) {
   const { t } = useLocale()
   const load = useCallback(async (signal: AbortSignal) => {
     const [channels, accounts] = await Promise.all([channelsAPI(userId).list(signal), connectionsAPI(userId).list(signal).catch(() => undefined)])
-    return { channels, accounts: accounts?.connections ?? [] }
+    return { channels, accounts: [...(accounts?.connections ?? []), ...(channels.areas ?? [])] as Openable[] }
   }, [userId])
   const { data, failed, reload } = usePolled(load)
   const [open, setOpen] = useState<string>(), [adding, setAdding] = useState<string>()
@@ -70,7 +70,7 @@ function Tokens({ service, tokens, onChange }: { service: ChannelService; tokens
     value={tokens[token.id] ?? ''} onChange={event => onChange({ ...tokens, [token.id]: event.target.value.trim() })} /></label>)}</>
 }
 
-function Bot({ user, data, accounts, connection, open, onToggle, reload }: { user: string; data: Data; accounts: Connection[]; connection: ChannelConnection; open?: string; onToggle: (id: string) => void; reload: () => void }) {
+function Bot({ user, data, accounts, connection, open, onToggle, reload }: { user: string; data: Data; accounts: Openable[]; connection: ChannelConnection; open?: string; onToggle: (id: string) => void; reload: () => void }) {
   const { t } = useLocale(), api = useMemo(() => channelsAPI(user), [user]), { busy, error, change } = useChange(reload)
   const service = data.services.find(service => service.id === connection.service)
   const [persona, setPersona] = useState(connection.persona), [tokens, setTokens] = useState<Record<string, string>>({})
@@ -111,7 +111,7 @@ function Bot({ user, data, accounts, connection, open, onToggle, reload }: { use
   </li>
 }
 
-function Chat({ user, channel, business, accounts, expanded, onToggle, reload }: { user: string; channel: Channel; business?: boolean; accounts: Connection[]; expanded: boolean; onToggle: () => void; reload: () => void }) {
+function Chat({ user, channel, business, accounts, expanded, onToggle, reload }: { user: string; channel: Channel; business?: boolean; accounts: Openable[]; expanded: boolean; onToggle: () => void; reload: () => void }) {
   const { t, language } = useLocale(), api = useMemo(() => channelsAPI(user), [user]), { busy, error, change } = useChange(reload)
   const [instructions, setInstructions] = useState(channel.instructions), [touched, setTouched] = useState(false), [messages, setMessages] = useState<ChannelMessage[]>()
   // Kami may save the owner's answer from a chat while this page is open.

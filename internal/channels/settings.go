@@ -18,6 +18,8 @@ import (
 type Overview struct {
 	Connections []Connection `json:"connections"`
 	Channels    []Channel    `json:"channels"`
+	// Areas are the parts of the business that can be opened to a chat, like an account.
+	Areas []Account `json:"areas,omitempty"`
 }
 
 func (s *Service) Overview() (Overview, error) {
@@ -32,7 +34,12 @@ func (s *Service) Overview() (Overview, error) {
 	for i := range connections {
 		connections[i] = s.describe(connections[i])
 	}
-	return Overview{Connections: connections, Channels: channels}, nil
+	accounts, err := s.accounts()
+	if err != nil {
+		return Overview{}, err
+	}
+	areas := slices.DeleteFunc(slices.Clone(accounts), func(a Account) bool { return !strings.HasPrefix(a.ID, areaPrefix) })
+	return Overview{Connections: connections, Channels: channels, Areas: areas}, nil
 }
 
 func (s *Service) describe(c Connection) Connection {

@@ -506,3 +506,71 @@ func TestOnlyAChangeThatWasMadeLetsTheWorkGoOn(t *testing.T) {
 		t.Errorf("%d messages: an outcome was told twice", n)
 	}
 }
+
+// An area of the business is opened like an account. An invoice of it goes out by the owner's
+// mail, which is not open to Bob, and his button counts all the same as long as his rule holds.
+func TestAnAreaOfTheBusinessIsOpenedLikeAnAccount(t *testing.T) {
+	f := newRuleFixture(t)
+	invoices := Account{ID: "area:invoices", Name: "Invoices", Account: "Tinta"}
+	f.accounts.Store(&[]Account{books, invoices})
+	f.activate()
+	f.agent.mu.Lock()
+	f.agent.answer = func(ch Channel, _ string, in enginebridge.Input) string {
+		if o := in.Observations[len(in.Observations)-1]; o.Author.Role == roleHost || !strings.Contains(last(in), "send") {
+			return "echo " + last(in)
+		}
+		rights, err := f.service.Rights(ch.ID)
+		if err != nil {
+			return err.Error()
+		}
+		decides, may := rights.Changes[invoices.ID]
+		if !may {
+			return "refused"
+		}
+		from := rights.Origin(origin)
+		shared := *from.Shared
+		shared.Area, shared.OwnerDecides = invoices.ID, !decides
+		from.Shared, from.Connection = &shared, "google"
+		r, err := f.desk.Create(approvals.Draft{Kind: "test.change", Origin: from, Card: approvals.Card{Title: "Send the invoice", Detail: "To: Korn"}})
+		if err != nil {
+			return err.Error()
+		}
+		return r.WaitText()
+	}
+	f.agent.mu.Unlock()
+	f.chat.write(t, Incoming{ID: "1", Chat: team, From: bob, Text: "@kami hi", ToMe: true})
+	f.expect("-5", "hi")
+	args, _ := json.Marshal(map[string]any{"action": "propose_rule", "person": "Bob", "sentence": "Bob does the invoices", "people": []string{f.id + "/2"}, "accounts": []string{invoices.ID}, "decides": true})
+	if out, err := f.owner(string(args)); err != nil || out != approvals.WaitText {
+		t.Fatal(out, err)
+	}
+	f.allow(ruleKind)
+	// The business gets another name. It is the same area.
+	invoices.Account = "Tinta and Sons"
+	f.accounts.Store(&[]Account{books, invoices})
+	f.chat.write(t, Incoming{ID: "2", Chat: bobDM, From: bob, Text: "send it"})
+	f.expect("2", "Waiting for Bob")
+	_, id := f.button("2")
+	yes := 0
+	f.chat.write(t, Incoming{ID: "press", Chat: bobDM, From: bob, ReplyTo: id, Choice: &yes})
+	if made := <-f.made; made != "Send the invoice" {
+		t.Fatal(made)
+	}
+	f.idle("2")
+	// In the group nobody opened it, so it stays closed there, also for Bob.
+	f.chat.write(t, Incoming{ID: "3", Chat: team, From: bob, Text: "@kami send it", ToMe: true})
+	f.expect("-5", "refused")
+	// The owner stops the area.
+	f.accounts.Store(&[]Account{books})
+	if wide, err := f.service.Channel(f.channel("2").ID); err != nil || len(wide.Grants.Connectors) != 0 {
+		t.Fatal(wide.Grants, err)
+	}
+	f.accounts.Store(&[]Account{books, invoices})
+	view, err := f.service.Overview()
+	if err != nil || len(view.Areas) != 1 || view.Areas[0] != invoices {
+		t.Fatal(view.Areas, err)
+	}
+	if text := granted(Grants{Connectors: []string{invoices.ID, "books"}}, true); !strings.Contains(text, "the area invoices of the business") || !strings.Contains(text, "the connected account books") {
+		t.Fatal(text)
+	}
+}

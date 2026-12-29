@@ -1046,7 +1046,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		Path: filepath.Join(dshHome, "channels", "channels.sqlite"), Credentials: credentialStore, Attachments: inputattachments.Store{Files: files, Images: images},
 		Open: channelAgents.Open, Forget: channelAgents.Forget, ReadFile: readChannelFile,
 		NotifyMain: notifyMain(native, func() string { return account.Snapshot().MainSessionID }), Approvals: desk.Service, CheckTopic: checkTopic, Business: business,
-		Origin: mainOrigin, Accounts: ruleAccounts(connectorService.List), Zone: hostLocation,
+		Origin: mainOrigin, Accounts: firm.openable(ruleAccounts(connectorService.List)), Zone: hostLocation,
 	})
 	if err != nil {
 		return fmt.Errorf("open channels: %w", err)
@@ -1079,14 +1079,14 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	}
 	channelAgents.tools = func(ch channels.Channel, workspace string) []agent.Tool {
 		if ch.Owner {
-			return connectorService.Tools(ownScope(ch, workspace))
+			return append(connectorService.Tools(ownScope(ch, workspace)), companyTool{desk: firm, scope: func(context.Context) connectors.Scope { return ownScope(ch, workspace) }, author: "Kami"})
 		}
 		scope, err := shared(ch, workspace)
 		if err != nil {
 			slog.Error("read what a channel may use", "error", err)
 			return nil
 		}
-		return connectorService.Tools(scope)
+		return append(connectorService.Tools(scope), firm.toolsFor(scope, func() (connectors.Scope, error) { return shared(ch, workspace) }, workspace)...)
 	}
 	channelAgents.calendar = func(ch channels.Channel) memory.Calendar { return connectorService.Calendar(channelScope(ch, "")) }
 	channelAgents.extensions = func(ch channels.Channel) assembly.NativeExtensionScope {

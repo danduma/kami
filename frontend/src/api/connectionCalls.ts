@@ -53,7 +53,11 @@ export type ChannelRule = {
   id: string; person: string; sentence: string; decides: boolean; lastDay?: string
   members: { connection: string; sender: string; name: string }[]; accounts: { id: string; name: string; account?: string }[]
 }
-export type Channels = { services: ChannelService[]; connections: ChannelConnection[]; channels: Channel[]; business?: boolean; rules?: ChannelRule[] }
+export type Channels = { services: ChannelService[]; connections: ChannelConnection[]; channels: Channel[]; business?: boolean; rules?: ChannelRule[]
+  /** The parts of the business that can be opened to a chat, like an account. */
+  areas?: Openable[] }
+/** What the owner can open to a chat with other people. */
+export type Openable = { id: string; name: string; account?: string }
 /** One line about a rule: whom it is about, what it opens and who decides. */
 export function ruleText(rule: ChannelRule, t: (key: string, values?: Record<string, string>) => string, language: string) {
   return [

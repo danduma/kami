@@ -92,7 +92,7 @@ type ownerArgs struct {
 
 // rulesHelp is for the owner's chats with the Kami of a business.
 const rulesHelp = `
-propose_rule: the user says what somebody in the team may do, such as "Bob can fully control accounting". They get a card to confirm it, and it holds only after that, so do not say that it holds yet. sentence is what they said, in their words, with its limits and dates. person is the name. people are the ids of that person's chat accounts, from people in list; if several people fit, ask first, and leave it out if the person has not written yet. accounts are the ids of the connected accounts that belong to the area, from accounts in list; leave them out if the person may only ask. decides is true if the person may also approve what cannot be undone, as in "fully control", and false if the user wants to be asked, as in "but check with me before paying". until is the last day, if there is one. rule replaces an earlier rule.
+propose_rule: the user says what somebody in the team may do, such as "Bob can fully control accounting". They get a card to confirm it, and it holds only after that, so do not say that it holds yet. sentence is what they said, in their words, with its limits and dates. person is the name. people are the ids of that person's chat accounts, from people in list; if several people fit, ask first, and leave it out if the person has not written yet. accounts are the ids of the connected accounts that belong to the area, from accounts in list; leave them out if the person may only ask. An area of the business, such as area:money, is there like an account: for "accounting" name area:money and area:invoices, and also the connected account where that area lives if it is outside Kami. decides is true if the person may also approve what cannot be undone, as in "fully control", and false if the user wants to be asked, as in "but check with me before paying". until is the last day, if there is one. rule replaces an earlier rule.
 end_rule: end a rule at once, when the user says that it no longer holds.`
 
 func (t ownerTool) Spec() agent.ToolSpec {
@@ -206,6 +206,7 @@ func (t ownerTool) Execute(_ context.Context, raw json.RawMessage) (string, erro
 	for i := range view.Connections {
 		view.Connections[i].PairCode = ""
 	}
+	view.Areas = nil // They are among the accounts below.
 	if !t.service.Business() {
 		return marshal(view), nil
 	}

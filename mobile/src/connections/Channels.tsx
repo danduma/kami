@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Text, View } from 'react-native'
-import { accountGrant, channelCalls, connectionCalls, memoryGrant, pairing, replyLabels, ruleText, type Channel, type ChannelConnection, type ChannelMessage, type ChannelRule, type ChannelService, type Channels as Data, type Connection } from '../../../frontend/src/api/connectionCalls'
+import { accountGrant, channelCalls, connectionCalls, memoryGrant, pairing, replyLabels, ruleText, type Channel, type ChannelConnection, type ChannelMessage, type ChannelRule, type ChannelService, type Channels as Data, type Openable } from '../../../frontend/src/api/connectionCalls'
 import type { Controller } from '../api'
 import { Choice } from '../extensions/Choice'
 import { Fold, TextAction, Toggle } from '../extensions/shared'
@@ -15,7 +15,7 @@ export function Channels({ api }: { api: Controller }) {
   const { t } = useLocale(), calls = useMemo(() => channelCalls(sender(api)), [api])
   const { data, failed, reload } = usePolled(useCallback(async (signal: AbortSignal) => {
     const [channels, accounts] = await Promise.all([calls.list(signal), connectionCalls(sender(api)).list(signal).catch(() => undefined)])
-    return { channels, accounts: accounts?.connections ?? [] }
+    return { channels, accounts: [...(accounts?.connections ?? []), ...(channels.areas ?? [])] as Openable[] }
   }, [api, calls]))
   const [open, setOpen] = useState<string>(), toggle = (id: string) => setOpen(open === id ? undefined : id)
   return <SheetScroll>
@@ -86,7 +86,7 @@ function Bot({ calls, data, connection, open, onToggle, reload }: { calls: Calls
   </Card>
 }
 
-function Chat({ calls, channel, business, accounts, open, onToggle, reload }: { calls: Calls; channel: Channel; business?: boolean; accounts: Connection[]; open: boolean; onToggle: () => void; reload: () => void }) {
+function Chat({ calls, channel, business, accounts, open, onToggle, reload }: { calls: Calls; channel: Channel; business?: boolean; accounts: Openable[]; open: boolean; onToggle: () => void; reload: () => void }) {
   const { t } = useLocale(), { busy, error, change } = useChange(reload)
   const [instructions, setInstructions] = useState(channel.instructions), [touched, setTouched] = useState(false)
   // Kami may save the owner's answer from a chat while this page is open.

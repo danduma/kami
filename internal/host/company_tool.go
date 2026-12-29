@@ -242,10 +242,8 @@ func describe(database *shared.Database, collection string) (any, error) {
 
 func (d *companyDesk) write(ctx context.Context, database *shared.Database, origin approvals.Origin, author shared.Author, changes []shared.Mutation) (any, error) {
 	deletions := 0
+	changes = withIDs(changes)
 	for i := range changes {
-		if changes[i].ChangeID == "" {
-			changes[i].ChangeID = uuid.NewString()
-		}
 		if changes[i].Operation == "delete" {
 			deletions++
 		}
@@ -262,6 +260,16 @@ func (d *companyDesk) write(ctx context.Context, database *shared.Database, orig
 		saved = append(saved, listedRecord{result.Record.ID, result.Record.Value})
 	}
 	return map[string]any{"saved": saved}, nil
+}
+
+// withIDs makes changes that can be repeated.
+func withIDs(changes []shared.Mutation) []shared.Mutation {
+	for i := range changes {
+		if changes[i].ChangeID == "" {
+			changes[i].ChangeID = uuid.NewString()
+		}
+	}
+	return changes
 }
 
 // deletedNames says what would go, for the card.

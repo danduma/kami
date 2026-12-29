@@ -1,6 +1,7 @@
 package channels
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -28,6 +29,9 @@ type Account struct {
 	Account  string `json:"account,omitempty"`
 	ReadOnly bool   `json:"readOnly,omitempty"`
 }
+
+// areaPrefix begins the id of a part of the business, which is opened like an account.
+const areaPrefix = "area:"
 
 func (a Account) label() string {
 	if a.Account == "" || a.Account == a.Name {
@@ -126,7 +130,9 @@ func (s *Service) opened(connection, sender string) (map[string]bool, error) {
 	}
 	for _, r := range rules {
 		for _, a := range r.Accounts {
-			if slices.ContainsFunc(current, func(now Account) bool { return now.ID == a.ID && now.Account == a.Account }) {
+			if slices.ContainsFunc(current, func(now Account) bool {
+				return now.ID == a.ID && (now.Account == a.Account || strings.HasPrefix(a.ID, areaPrefix)) // Its account is the name of the business.
+			}) {
 				out[a.ID] = r.Decides
 			}
 		}
@@ -270,7 +276,7 @@ func (s *Service) MayDecide(r approvals.Request) error {
 	if err != nil {
 		return err
 	}
-	if !opened[r.Connection] {
+	if !opened[cmp.Or(r.Shared.Area, r.Connection)] {
 		return refused
 	}
 	return nil

@@ -162,6 +162,10 @@ func granted(g Grants, business bool) string {
 	connectors := slices.Clone(g.Connectors)
 	slices.Sort(connectors)
 	for _, name := range connectors {
+		if area, ok := strings.CutPrefix(name, areaPrefix); ok {
+			names = append(names, "the area "+area+" of the business (with the tool company)")
+			continue
+		}
 		names = append(names, "the connected account "+name)
 	}
 	return strings.Join(names, ", ")
