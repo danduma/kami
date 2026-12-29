@@ -1,0 +1,10 @@
+.chosen { background: var(--kami-accent-soft) }
+.messages { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px }
+.messages > li { max-width: 86%; align-self: flex-start }
+.messages p { margin: 0; padding: 11px 14px; border-radius: 16px 16px 16px 5px; background: var(--kami-surface); white-space: pre-line }
+.messages small { display: block; padding: 4px 4px 0; color: var(--kami-muted) }
+.messages > li[data-from=us] { align-self: flex-end }
+.messages > li[data-from=us] p { border-radius: 16px 16px 5px 16px; background: var(--kami-accent-soft) }
+.messages > li[data-from=us] small { text-align: right }
+.messages > li[data-from=note] { align-self: stretch; max-width: none }
+.messages > li[data-from=note] p { border: 1px dashed var(--kami-line); border-radius: 12px; background: none }

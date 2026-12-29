@@ -10,7 +10,7 @@ export function money(amount?: Amount | null, options: { whole?: boolean; sign?:
   if (!amount) return '–'
   const { currency } = amount, places = digits(currency)
   try {
-    return new Intl.NumberFormat(language(), { style: 'currency', currency, ...(options.whole && { maximumFractionDigits: 0, minimumFractionDigits: 0 }), ...(options.sign && { signDisplay: 'exceptZero' }) }).format(amount.amount / 10 ** places)
+    return new Intl.NumberFormat(language(), { style: 'currency', currency, ...(options.whole && { maximumFractionDigits: 0, minimumFractionDigits: 0 }), ...(options.sign && { signDisplay: 'exceptZero' }) }).format(amount.amount / 10 ** places).replace('-', '−')
   } catch { return `${(amount.amount / 100).toFixed(2)} ${currency}` }
 }
 /** What somebody typed, in cents. Both 1.234,56 and 1,234.56 are understood. */
@@ -35,14 +35,15 @@ export const addDays = (day: string, count: number) => { const at = dateOf(day);
 const dateOf = (day: string) => new Date(day.length > 10 ? day : day + 'T12:00:00')
 export const daysUntil = (day: string) => Math.round((dateOf(day.slice(0, 10)).getTime() - dateOf(today()).getTime()) / 86400000)
 
-/** A day in words: today, tomorrow, or its date. The year stands there only when it is another one. */
-export function day(value?: string | null, style: 'short' | 'long' = 'short') {
+/** A day in words: today, tomorrow, or its date. `within` is for the middle of a sentence, and `date` is always the date.
+ *  The year stands there only when it is far away. */
+export function day(value?: string | null, style: 'short' | 'within' | 'date' | 'long' = 'short') {
   if (!value) return '–'
   const at = dateOf(value)
   if (Number.isNaN(at.getTime())) return value
   const away = daysUntil(value.length > 10 ? dayOf(at) : value)
-  if (style === 'short' && Math.abs(away) <= 1) { const text = new Intl.RelativeTimeFormat(language(), { numeric: 'auto' }).format(away, 'day'); return text[0].toUpperCase() + text.slice(1) }
-  return new Intl.DateTimeFormat(language(), style === 'long' ? { dateStyle: 'long' } : { day: 'numeric', month: 'short', ...(at.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }).format(at)
+  if ((style === 'short' || style === 'within') && Math.abs(away) <= 1) { const text = new Intl.RelativeTimeFormat(language(), { numeric: 'auto' }).format(away, 'day'); return style === 'within' ? text : text[0].toUpperCase() + text.slice(1) }
+  return new Intl.DateTimeFormat(language(), style === 'long' ? { dateStyle: 'long' } : { day: 'numeric', month: 'short', ...(at.getFullYear() !== new Date().getFullYear() && Math.abs(away) > 180 && { year: 'numeric' }) }).format(at)
 }
 export const time = (value?: string | null) => !value ? '–' : new Intl.DateTimeFormat(language(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(value))
 export const month = (value: string, style: 'long' | 'short' = 'long') => new Intl.DateTimeFormat(language(), { month: style, ...(style === 'long' && { year: 'numeric' }) }).format(new Date(value.slice(0, 7) + '-15T12:00:00'))

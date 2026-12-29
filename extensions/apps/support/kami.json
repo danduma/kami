@@ -1,0 +1,11 @@
+{
+  "name": "Support",
+  "icon": "message",
+  "accent": "#c9503f",
+  "shared": { "company": {
+    "read": ["areas", "business", "papers", "items"],
+    "write": ["cases", "parties"],
+    "run": ["case.send", "area.set"]
+  } },
+  "widget": { "height": 380, "example": { "example": true } }
+}

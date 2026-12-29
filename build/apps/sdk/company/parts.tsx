@@ -36,6 +36,8 @@ export function Chips<T extends string>({ label, options, value, onChange, wrap 
 export const Note = ({ tone, action, children }: { tone?: Tone; action?: ReactNode; children: ReactNode }) => <div className="b-note" data-tone={tone}><span>{children}</span>{action}</div>
 export const Plain = ({ onPress, children, disabled }: { onPress: () => void; children: ReactNode; disabled?: boolean }) => <button type="button" className="b-plain" disabled={disabled} onClick={onPress}>{children}</button>
 export const Line = ({ title, children }: { title: ReactNode; children?: ReactNode }) => <div className="b-line"><h2>{title}</h2>{children}</div>
+/** A section whose title has a button beside it. */
+export const Part = ({ title, action, children }: { title: ReactNode; action?: ReactNode; children: ReactNode }) => <section className="k-section"><Line title={title}>{action}</Line>{children}</section>
 export const Facts = ({ rows }: { rows: [ReactNode, ReactNode][] }) => <dl className="b-facts">{rows.filter(([, value]) => value !== undefined && value !== null && value !== '' && value !== false).map(([label, value], n) => <React.Fragment key={n}><dt>{label}</dt><dd>{value}</dd></React.Fragment>)}</dl>
 
 /** What was read, or that it is being read, or why it could not be. */

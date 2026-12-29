@@ -17,7 +17,7 @@ export function Papers({ where, q = '', orderBy, chosen, open, empty }: { where:
 }
 export function PaperRow({ paper, name, chosen, onPress }: { paper: Paper; name?: string; chosen?: boolean; onPress?: () => void }) {
   const [text, tone] = stateOf(paper), dated = paper.state === 'open' || paper.state === 'part' ? paper.due : paper.issued
-  return <Row className={chosen ? 'chosen' : undefined} title={name || paper.partyName || paper.title || t('No name yet')} note={[['quote', 'order', 'credit', 'receipt', 'contract'].includes(paper.kind) && t(kinds[paper.kind]), paper.number, dated && (dated === paper.due ? t(paper.kind === 'quote' ? 'until {day}' : 'due {day}', { day: day(dated) }) : day(dated))].filter(Boolean).join(' · ')}
+  return <Row className={chosen ? 'chosen' : undefined} title={name || paper.partyName || paper.title || t('No name yet')} note={[['quote', 'order', 'credit', 'receipt', 'contract'].includes(paper.kind) && t(kinds[paper.kind]), paper.number, dated && (dated === paper.due ? t(paper.kind === 'quote' ? 'until {day}' : 'due {day}', { day: day(dated, 'within') }) : day(dated))].filter(Boolean).join(' · ')}
     after={<End amount={paper.gross}><Pill tone={tone}>{text}</Pill></End>} onPress={onPress} />
 }
 

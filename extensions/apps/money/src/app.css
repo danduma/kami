@@ -1,0 +1,12 @@
+.chosen { background: var(--kami-accent-soft) }
+.sum { display: flex; flex-direction: column; gap: 2px }
+.sum > strong { font-size: 2.125rem; line-height: 1.15; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums }
+.changes { display: flex; flex-wrap: wrap; gap: 7px }
+.changes > button { min-height: 32px; border: 0; font: inherit; font-size: .875rem; font-weight: 550; cursor: pointer }
+.ask { display: flex; flex-direction: column; gap: 16px; padding: 18px; border-radius: 18px; background: var(--kami-surface) }
+.ask > .b-chips { margin: 0 }
+.ask > .b-chips > button { background: var(--kami-canvas) }
+.ask > .b-chips > button[data-first] { border-color: transparent; color: var(--kami-button-text); background: var(--kami-button) }
+.open { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px }
+.three { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)) }
+.three strong { font-size: 1.1875rem }

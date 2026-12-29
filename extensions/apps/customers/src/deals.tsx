@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { app, type AppRecord } from '@kami/apps'
 import { Button, Buttons, Empty, Field, List, Row, Section, Sheet } from '@kami/apps/ui'
-import { away, Chips, company, day, daysUntil, Elsewhere, End, Facts, foreign, Line, money, Note, Pill, RecordFacts, RecordSheet, run, t, today, useAct, useLive, useNames, useRecord, useRecords, useWide, Wait, Wrong } from '@kami/apps/company'
+import { away, Chips, company, day, daysUntil, Elsewhere, End, Facts, foreign, Line, money, Note, Pill, RecordFacts, RecordSheet, run, t, today, useAct, useLive, useNames, useRecord, useRecords, useWide, Wait, Wrong, nothing } from '@kami/apps/company'
 import { stageName, stages, stageTone, type Deal, type Paper, type Party } from './types'
 
 const deals = () => company.collection<Deal>('deals')
@@ -12,7 +12,7 @@ export async function moveDeal(id: string, deal: Deal, stage: string) {
   if (stage === 'lost') {
     const why = await app.ui.prompt({ title: t('Why was it lost?'), text: t('One or two words are enough. They help later.'), confirm: t('Save') })
     if (why === null) return
-    await deals().patch(id, { stage, closedOn: today(), lostWhy: why || undefined })
+    await deals().patch(id, { stage, closedOn: today(), lostWhy: why || nothing })
     return
   }
   await deals().patch(id, { stage, closedOn: (stage === 'won' ? today() : null) as string })

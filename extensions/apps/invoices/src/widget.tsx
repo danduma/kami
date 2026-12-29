@@ -21,7 +21,7 @@ function One({ id, paper, still }: { id: string; paper: Paper; still: boolean })
   return <>
     <Head paper={paper} />
     {!!lines.length && <div className="k-muted">{lines.slice(0, 3).map((line, n) => <div key={n}>{[line.quantity, line.unit, line.text].filter(Boolean).join(' ')}</div>)}{lines.length > 3 && t('and {count} more', { count: lines.length - 3 })}</div>}
-    {paper.due && !draft && <div className="k-muted">{t('due {day}', { day: day(paper.due) })}</div>}
+    {paper.due && !draft && <div className="k-muted">{t('due {day}', { day: day(paper.due, 'within') })}</div>}
     <Wrong>{error}</Wrong>
     <Buttons>
       {!incoming(paper) && draft && <Button kind="main" disabled={busy || still || !lines.length} onPress={() => void act(async () => { if (await app.ui.confirm({ title: t('Give it a number?'), text: t('After this it stays as it is. Something wrong is then taken back with a credit note.'), confirm: t('Give it a number') })) await run('paper.issue', { id }) })}>{t('Finish')}</Button>}

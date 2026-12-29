@@ -26,7 +26,7 @@ function Issued({ id, record, open }: { id: string; record: AppRecord<Paper>; op
   return <>
     <Head paper={paper} />
     {other && <Note tone="accent" action={other.link ? <Button className="b-small" onPress={() => void app.ui.open(other.link!)}>{t('Open')}</Button> : undefined}>{t('This record lives in another program.')}</Note>}
-    {late > 0 && !other && <Note tone="warn" action={<Button className="b-small" onPress={() => setSending('remind')}>{t('Remind them')}</Button>}>{paper.reminders?.length ? t('Reminded {count} times, last on {day}.', { count: paper.reminders.length, day: day(paper.reminders[paper.reminders.length - 1].on) }) : t('Due {days} days ago. No reminder has been sent.', { days: late })}</Note>}
+    {late > 0 && !other && <Note tone="warn" action={<Button className="b-small" onPress={() => setSending('remind')}>{t('Remind them')}</Button>}>{paper.reminders?.length ? t('Reminded {count} times, last on {day}.', { count: paper.reminders.length, day: day(paper.reminders[paper.reminders.length - 1].on, 'within') }) : t('Due {days} days ago. No reminder has been sent.', { days: late })}</Note>}
     {!other && <Buttons>
       {paper.state !== 'cancelled' && <Button kind={paper.sentAt ? undefined : 'main'} onPress={() => setSending('send')}>{paper.sentAt ? t('Send again') : t('Send')}</Button>}
       {owed && <Button onPress={() => setPaying(true)}>{t('It is paid')}</Button>}

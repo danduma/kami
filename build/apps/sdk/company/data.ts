@@ -62,6 +62,9 @@ export function useAct() {
 /** Runs a command of the business. */
 export const run = <T = unknown>(command: string, input: unknown = {}) => company.run<T>(command, input)
 
+/** Empties a field in a patch. A field that is only undefined stays as it is. */
+export const nothing = null as unknown as undefined
+
 export type Business = { name?: string; country?: string; currency?: string; language?: string; taxRate?: number; smallBusiness?: boolean; paymentDays?: number; [key: string]: unknown }
 export const useBusiness = () => useRecord<Business>('business', 'main').value?.value
 export const useCurrency = () => useBusiness()?.currency || 'EUR'
