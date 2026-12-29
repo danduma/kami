@@ -53,6 +53,7 @@ type projection struct {
 	Dispose    []nativeCopy `json:"dispose,omitempty"`
 	Forgetting bool         `json:"forgetting,omitempty"`
 	Handover   bool         `json:"handover,omitempty"`
+	Retired    bool         `json:"retired,omitempty"` // the handover follows a quiet time, not forgetting
 }
 type noticeState struct {
 	Notice   Notice `json:"notice"`
@@ -100,6 +101,7 @@ func (s *session) record(kind string, event *driver.Event, sync bool) error {
 		return err
 	}
 	_, err = f.Write(append(row, '\n'))
+	s.journalSize += int64(len(row) + 1)
 	if err == nil && sync {
 		err = f.Sync()
 	}
@@ -114,6 +116,9 @@ func (s *session) record(kind string, event *driver.Event, sync bool) error {
 		case s.noticeWake <- struct{}{}:
 		default:
 		}
+	}
+	if err == nil {
+		s.grown()
 	}
 	return err
 }
@@ -143,6 +148,7 @@ func (e *Engine) load(id string) (*session, error) {
 			return nil, err
 		}
 	}
+	s.journalSize = int64(end)
 	for _, line := range bytes.Split(data[:end], []byte{'\n'}) {
 		if len(line) == 0 {
 			continue

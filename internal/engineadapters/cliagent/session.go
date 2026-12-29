@@ -49,6 +49,9 @@ type session struct {
 	atTool      bool       // the turn has come to a tool, so another request would follow
 	disposing   sync.Mutex // taken before mu
 	nextDispose time.Time
+
+	// The bytes of the journal, and of it when it was last compacted; see prune.go.
+	journalSize, compactedSize int64
 }
 
 var _ enginebridge.Session = (*session)(nil)
@@ -388,6 +391,7 @@ func (s *session) release() { s.engine.release(s.ticket); s.ticket = nil }
 func (s *session) loop() {
 	defer close(s.done)
 	s.mu.Lock()
+	s.retire()
 	s.disposeLater()
 	s.mu.Unlock()
 	timer := clock.NewTimer(time.Minute)
@@ -440,6 +444,7 @@ func (s *session) loop() {
 		case <-timer.C:
 			s.mu.Lock()
 			s.quiet()
+			s.retire()
 			s.disposeLater()
 			s.mu.Unlock()
 			timer.Reset(time.Minute)
@@ -573,8 +578,12 @@ func (s *session) drive() {
 			break
 		}
 		if s.data.Handover && !s.turnLive {
-			s.data.Handover = false
-			s.handover(r, afterForgetting)
+			reason := afterForgetting
+			if s.data.Retired {
+				reason = afterRetiring
+			}
+			s.data.Handover, s.data.Retired = false, false
+			s.handover(r, reason)
 			if err := s.save("forgotten.handover", true); err != nil {
 				return
 			}

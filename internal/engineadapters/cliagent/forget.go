@@ -237,6 +237,7 @@ func (s *session) rewrite(kind string) error {
 		return err
 	}
 	s.rewrites++
+	s.journalSize, s.compactedSize = int64(len(row)+1), int64(len(row)+1)
 	return localstate.WritePrivate(filepath.Join(s.folder(), "journal.jsonl"), append(row, '\n'))
 }
 
@@ -299,7 +300,7 @@ func (s *session) detach() bool {
 	if primary == nil && background > 0 {
 		s.backgroundStopped("Background commands stopped, because their task goes on in a new conversation.")
 	}
-	s.data.Forgetting = false
+	s.data.Forgetting, s.data.Retired = false, false
 	if s.detached != nil {
 		close(s.detached)
 		s.detached = nil

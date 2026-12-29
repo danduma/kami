@@ -164,6 +164,17 @@ so a fact further on is found too.
 If that fails, Kami tries again every 15 minutes and after a restart. Files in the task's
 folder and attachments stay.
 
+### Pruning
+
+The CLI's copy is longer than Kami's record, and keeping both doubles what a task takes up.
+After a task has been quiet for a week, with nothing running or waiting for an answer, Kami
+gives up the CLI's conversation in the same way. The next message begins a new conversation
+with Kami's record: what was asked, what was answered and what the tools did.
+
+Kami's record is a journal of events. Each of its rows also has the whole state of the task,
+so that a crash loses nothing. When a journal has grown by 4 MB, Kami writes it again, with
+the events and only the last whole state.
+
 ### Signing in
 
 Kami starts the CLI's own sign-in and shows the link. An attempt lives in the Host, so an

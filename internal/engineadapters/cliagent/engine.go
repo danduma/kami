@@ -102,6 +102,8 @@ type Engine struct {
 	wg        sync.WaitGroup
 	closeOnce sync.Once
 	closeErr  error
+
+	compactAfter int64 // see prune.go
 }
 type ticket struct {
 	session   *session
@@ -136,7 +138,7 @@ func Open(ctx context.Context, o Options) (*Engine, error) {
 	if err := durablefs.EnsureDirectory(o.Root); err != nil {
 		return nil, err
 	}
-	e := &Engine{Options: o, sessions: map[string]*session{}, pool: map[string]*process{}}
+	e := &Engine{Options: o, sessions: map[string]*session{}, pool: map[string]*process{}, compactAfter: compactAfter}
 	e.life, e.end = context.WithCancel(context.Background())
 	entries, err := os.ReadDir(o.Root)
 	if err != nil {
