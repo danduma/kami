@@ -10,7 +10,7 @@ import { ApiError, type Controller, type Schedule } from '../api'
 import { appIcon } from '../appIcons'
 import { MenuRow } from '../apps/AppHistory'
 import { useLocale } from '../locale'
-import { danger, Hint, ink, s, Sheet, SheetScroll, Switch } from '../ui'
+import { danger, Hint, ink, s, Sheet, SheetScroll, Switch, glass } from '../ui'
 
 export type TopicGo = { chat: (id: string) => void; goals: (topic: string) => void; tasks: (topic: string) => void; app: (id: string) => void }
 
@@ -64,6 +64,6 @@ function TaskSwitch({ api, task, reload }: { api: Controller; task: Schedule; re
 }
 
 const styles = StyleSheet.create({
-  task: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, backgroundColor: '#fff' },
+  task: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, backgroundColor: glass },
   title: { color: ink, fontSize: 16, lineHeight: 22, fontWeight: '500' },
 })

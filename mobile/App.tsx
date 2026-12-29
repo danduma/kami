@@ -81,7 +81,7 @@ import { signInNote } from './src/agents/signInNote'
 import { sender } from './src/connections/shared'
 import { BackgroundWork } from './src/backgroundWork'
 import { trackBackgroundWork, turnNotifier } from './src/turnNotifier'
-import { accent, Ambient, Button, edge, Field, Hint, ink, muted, Panel, s, Sheet, useReducedMotion } from './src/ui'
+import { accent, Ambient, Button, edge, Field, glass, Hint, ink, muted, Panel, s, Sheet, useReducedMotion } from './src/ui'
 import { accountKindApi, kindHelp, kindLabels, type AccountKind } from '../frontend/src/accounts/kind'
 import { Choices } from './src/board/Personality'
 
@@ -690,7 +690,7 @@ const styles = StyleSheet.create({
   connect: { flexGrow: 1, paddingHorizontal: 20, width: '100%', maxWidth: 480, alignSelf: 'center' },
   // Kami stands on the top edge of the card.
   greeter: { alignSelf: 'center', marginBottom: -24, zIndex: 1 },
-  connectCard: { gap: 16, paddingHorizontal: 22, paddingTop: 30, paddingBottom: 12, borderRadius: 28, borderWidth: 0, backgroundColor: '#fff' },
+  connectCard: { gap: 16, paddingHorizontal: 22, paddingTop: 30, paddingBottom: 12, borderRadius: 28, borderWidth: 0, backgroundColor: glass },
   manualForm: { gap: 16 },
   connectHeading: { color: ink, fontSize: 26, lineHeight: 33, fontWeight: '700', letterSpacing: -0.4, textAlign: 'center' },
   server: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 8, rowGap: 4, minHeight: 32 },

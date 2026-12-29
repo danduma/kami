@@ -7,7 +7,7 @@ import { updateAvailable, installLabel, marketMatches, marketText, packageSize, 
 import { useAppMarket } from '../../frontend/src/apps/useAppMarket'
 import { Bell } from './agents/Bell'
 import { useLocale } from './locale'
-import { Hint, ink, line, muted } from './ui'
+import { fieldLook, Hint, ink, line, muted } from './ui'
 
 const icons = { wallet: Wallet, calendar: CalendarCheck, map: Map, gamepad: Gamepad2, layers: Layers2, book: BookOpen }
 function MarketIcon({ entry }: { entry: MarketEntry }) {
@@ -91,7 +91,7 @@ const s = StyleSheet.create({
   menuSpace: { width: 44 }, toolbarTitle: { flex: 1, color: ink, fontSize: 20, lineHeight: 28, fontWeight: '500', letterSpacing: -.4 },
   icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: 20, paddingTop: 10 },
-  search: { minHeight: 46, borderRadius: 16, backgroundColor: '#eff0f2', paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  search: { ...fieldLook, minHeight: 46, borderRadius: 16, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', gap: 10 },
   input: { flex: 1, minWidth: 0, color: ink, fontSize: 16, paddingVertical: 12 }, list: { marginTop: 18 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 78, gap: 8, paddingVertical: 12 },
   identity: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14 },

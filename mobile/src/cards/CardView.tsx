@@ -12,6 +12,7 @@ import { useLocale } from '../locale'
 import { CardBoundary } from '../../../frontend/src/chat/cards/CardBoundary'
 import { ScheduleEditor } from '../ScheduleEditor'
 import { accent, Button, edge, Hint, ink, muted, s, Sheet } from '../ui'
+import { surfaces } from '../theme'
 import { FinishedPost } from './PostCard'
 
 type Shown = { callId: string; card: ChatCard; api: Controller }
@@ -128,14 +129,14 @@ function ScheduledTask({ card, api }: { card: ScheduleCard; api: Controller }) {
 
 const styles = StyleSheet.create({
   card: { ...chatCardSurface, width: 420, maxWidth: '100%', alignSelf: 'flex-start', padding: 14, gap: 12 },
-  icon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff' },
+  icon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: surfaces.onBubble },
   fill: { flex: 1, minWidth: 0 },
   title: { color: ink, fontSize: 16, lineHeight: 22, fontWeight: '600' },
   label: { color: ink, fontSize: 15, lineHeight: 21, fontWeight: '500' },
-  option: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: edge, backgroundColor: '#ffffff' },
+  option: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: edge, backgroundColor: surfaces.onBubble },
   selected: { borderColor: accent },
   day: { gap: 10 },
   nextDay: { paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: muted },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 4 },
-  action: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, borderRadius: 14, backgroundColor: '#ffffff' },
+  action: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, borderRadius: 14, backgroundColor: surfaces.onBubble },
 })

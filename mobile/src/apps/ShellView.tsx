@@ -7,7 +7,7 @@ import { changeText } from '../../../frontend/src/apps/changeText'
 import { shellText } from '../../../frontend/src/apps/shellText'
 import { useLocale } from '../locale'
 import { useBlockWorkspaceGestures } from '../WorkspaceGestures'
-import { Button, IconButton, ink, line, muted, quiet, s } from '../ui'
+import { Button, IconButton, ink, line, muted, quiet, s, glass } from '../ui'
 
 const icons: Record<AppButtonIcon, typeof Plus> = { add: Plus, calendar: CalendarDays, check: Check, edit: Pencil, filter: Filter, more: Ellipsis, refresh: RefreshCw, search: Search, settings: Settings, share: Share2 }
 export const useShell = (shell: AppShell) => useSyncExternalStore(shell.subscribe, shell.get)
@@ -100,13 +100,13 @@ const styles = StyleSheet.create({
   launch: { alignItems: 'center', justifyContent: 'center', gap: 6, padding: 24, backgroundColor: '#fff' },
   launchTitle: { color: ink, fontSize: 19, fontWeight: '600', textAlign: 'center' },
   notices: { position: 'absolute', left: 14, right: 14, bottom: 14, gap: 8 },
-  notice: { gap: 8, padding: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: '#e9eaec', backgroundColor: '#fff' },
+  notice: { gap: 8, padding: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: line, backgroundColor: glass },
   under: { padding: 12, borderRadius: 0, borderWidth: 0, borderTopWidth: StyleSheet.hairlineWidth, borderColor: line },
   text: { color: ink, fontSize: 15, lineHeight: 21 },
   note: { color: muted, fontSize: 15, lineHeight: 22 },
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 },
   layer: { alignItems: 'center', justifyContent: 'center', padding: 18, backgroundColor: 'rgba(0,0,0,0.28)' },
-  dialog: { width: '100%', maxWidth: 420, maxHeight: '100%', flexShrink: 1, padding: 20, borderRadius: 22, backgroundColor: '#fff' },
+  dialog: { width: '100%', maxWidth: 420, maxHeight: '100%', flexShrink: 1, padding: 20, borderRadius: 22, backgroundColor: glass },
   asks: { color: muted, fontSize: 13 },
   title: { color: ink, fontSize: 18, lineHeight: 25, fontWeight: '600' },
 })

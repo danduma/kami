@@ -1,5 +1,13 @@
-// Derives the dark theme from the light one by turning lightness around and
-// keeping the hue. White stays just above black so cards remain visible.
+// What lies on what, by name. Both themes need clear steps here: white on white with a line
+// around it works on paper, but turned around it is black on black. A field is sunk into its
+// card and has an outline of at least 3:1, so that it looks like a place to type.
+export const SURFACES = {
+  light: { sheet: '#f7f7f8', card: '#ffffff', cardLine: '#e9eaec', line: '#e9eaec', wash: '#eff0f2', control: '#e6e8eb', onBubble: '#ffffff', field: '#ffffff', fieldLine: '#8c9198' },
+  dark: { sheet: '#1b1c1f', card: '#292b30', cardLine: '#292b30', line: '#3f4249', wash: '#35383f', control: '#3d4047', onBubble: '#3d4047', field: '#111214', fieldLine: '#7a7f88' },
+}
+
+// Derives every other colour of the dark theme from the light one by turning lightness
+// around and keeping the hue. White is the page itself, just above black.
 function parse(color: string): [number, number, number, number] | undefined {
   if (color === 'white') return [255, 255, 255, 1]
   if (color === 'black') return [0, 0, 0, 1]
@@ -14,9 +22,9 @@ function parse(color: string): [number, number, number, number] | undefined {
 }
 
 function darkLightness(l: number) {
-  if (l >= .985) return .075 // Cards and pages
-  if (l >= .955) return .095 // Quiet surfaces
-  if (l >= .8) return .12 + (.955 - l) * .85 // Buttons, bubbles and lines
+  if (l >= .985) return .075 // Pages
+  if (l >= .955) return .14 // Quiet surfaces
+  if (l >= .8) return .15 + (.955 - l) * .85 // Bubbles, badges and lines
   return Math.min(.95, 1.02 - l * .75)
 }
 

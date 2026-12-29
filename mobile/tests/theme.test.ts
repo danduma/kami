@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { darkColor } from '../src/darkColor.ts'
+import { darkColor, SURFACES } from '../src/darkColor.ts'
 
 const require = createRequire(import.meta.url)
 const luminance = (color: string) => {
@@ -10,7 +10,9 @@ const luminance = (color: string) => {
   const [r, g, b] = channels.map(value => { const x = value / 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4 })
   return .2126 * r + .7152 * g + .0722 * b
 }
-const contrast = (a: string, b: string) => { const [x, y] = [luminance(darkColor(a)), luminance(darkColor(b))].sort((p, q) => q - p); return (x + .05) / (y + .05) }
+const rgb = (hex: string) => 'rgb(' + [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16)).join(',') + ')'
+const between = (a: string, b: string) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) }
+const contrast = (a: string, b: string) => between(darkColor(a), darkColor(b))
 
 test('dark text stays readable on the surfaces it is used on', () => {
   for (const surface of ['#fff', '#fafafa', '#f7f7f8', '#f1f2f3', '#e9ebeb', '#cce4fc']) {
@@ -19,6 +21,19 @@ test('dark text stays readable on the surfaces it is used on', () => {
     assert.ok(contrast('#a54343', surface) >= 4.5, 'error on ' + surface)
   }
   assert.ok(contrast('#fff', '#222427') >= 7, 'primary button label')
+})
+
+test('fields stand out from what they lie on, and words can be read on every surface', () => {
+  for (const [name, at] of Object.entries(SURFACES)) {
+    const words = (color: string) => name === 'dark' ? darkColor(color) : rgb(color)
+    for (const below of [at.sheet, at.card, at.field, at.onBubble]) if (below !== at.onBubble || name === 'light') assert.ok(between(rgb(at.fieldLine), rgb(below)) >= 2.95, name + ' field on ' + below)
+    for (const surface of [at.sheet, at.card, at.wash, at.control, at.field, at.onBubble]) {
+      assert.ok(between(words('#17191c'), rgb(surface)) >= 7, name + ' ink on ' + surface)
+      assert.ok(between(words('#70747a'), rgb(surface)) >= 3.8, name + ' muted on ' + surface)
+    }
+  }
+  const { sheet, card, control } = SURFACES.dark
+  assert.ok(between(rgb(card), rgb(sheet)) >= 1.15 && between(rgb(control), rgb(card)) >= 1.3, 'each layer is a clear step lighter')
 })
 
 test('transparency is kept and other values pass through', () => {

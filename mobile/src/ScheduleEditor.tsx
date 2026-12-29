@@ -7,7 +7,7 @@ import { useLocale, type Language } from './locale'
 import { weekdayLabels, intervalLabel } from '../../frontend/src/i18n/format'
 import { automaticTaskTitle, initialScheduleForm, scheduleSubmission, ScheduleFormError, type ScheduleField, type ScheduleForm, type SimpleScheduleKind } from '../../frontend/src/tasks/scheduleForm'
 import { scheduleProblem } from '../../frontend/src/tasks/schedules'
-import { Button, Field, Hint, SheetScroll, accent, edge, glass, ink, muted, s, wash } from './ui'
+import { Button, Field, Hint, SheetScroll, accent, edge, glass, ink, muted, s, wash, fieldLook } from './ui'
 
 export const timingLabels: Record<ScheduleKind, string> = {
   at: '指定时间', after: '延时一次', every: '固定间隔', daily: '每天', weekly: '每周', cron: 'Cron', rrule: 'RRULE', news: 'When something new comes in',
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
   choice: { minHeight: 38, borderWidth: 1, borderColor: edge, borderRadius: 13, backgroundColor: glass, justifyContent: 'center', paddingHorizontal: 11 },
   selected: { backgroundColor: wash, borderColor: 'transparent' },
   dateRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  dateButton: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 48, paddingHorizontal: 12, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: edge, backgroundColor: glass },
+  dateButton: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 48, paddingHorizontal: 12, borderRadius: 14, ...fieldLook },
   dateText: { color: ink, fontSize: 15 }, picker: { backgroundColor: glass, borderRadius: 16, overflow: 'hidden', paddingBottom: 8 },
   more: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   summary: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingVertical: 10 },

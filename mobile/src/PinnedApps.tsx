@@ -4,7 +4,7 @@ import type { AppRow } from '../../frontend/src/apps/bridge'
 import { placeText } from '../../frontend/src/apps/placeText'
 import { AppIcon } from './appIcons'
 import { useLocale } from './locale'
-import { edge, ink, muted, useReducedMotion } from './ui'
+import { edge, ink, muted, useReducedMotion, glass } from './ui'
 import { SideScroll } from './WorkspaceGestures'
 
 export const pinnedHeight = 64
@@ -35,7 +35,7 @@ export function PinnedApps({ apps, top, folded, onOpen }: { apps: AppRow[]; top:
 const styles = StyleSheet.create({
   row: { position: 'absolute', left: 0, right: 0 },
   apps: { gap: 8, paddingHorizontal: 16, paddingVertical: 7 },
-  app: { flexDirection: 'row', alignItems: 'center', gap: 9, height: 50, maxWidth: 210, paddingLeft: 7, paddingRight: 14, borderRadius: 16, borderWidth: 1, borderColor: edge, backgroundColor: '#fff' },
+  app: { flexDirection: 'row', alignItems: 'center', gap: 9, height: 50, maxWidth: 210, paddingLeft: 7, paddingRight: 14, borderRadius: 16, borderWidth: 1, borderColor: edge, backgroundColor: glass },
   text: { flexShrink: 1 },
   name: { color: ink, fontSize: 14, lineHeight: 19, fontWeight: '500' },
   tile: { color: muted, fontSize: 12, lineHeight: 16 },

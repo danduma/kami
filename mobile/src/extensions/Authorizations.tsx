@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { Check, ExternalLink, KeyRound } from 'lucide-react-native'
 import type { AuthorizationEntry, AuthorizationPrompt, MCPServer } from '../../../frontend/src/api/extensions'
 import { authorizationLabel, authorizationURL, useAuthorization } from '../../../frontend/src/extensions/useAuthorization'
 import { useLocale } from '../locale'
-import { accent, Button, edge, Field, Hint, ink, muted, Panel, s, success } from '../ui'
+import { accent, Button, edge, Field, fieldLook, Hint, ink, muted, Panel, s, success } from '../ui'
 import { authorizationAPI, mcpAuthorizationAPI } from './api'
 import * as Clipboard from 'expo-clipboard'
 import { pasteCallbackHint, useLoopbackAuthorization } from '../../../frontend/src/extensions/useLoopbackAuthorization'
@@ -51,7 +51,7 @@ export function AuthorizationProgress({ state, model = false, connection = false
       {local.prompt && <Panel style={a.panel}><Text style={a.message}>{t('Complete authorization in your browser. Kami will receive the result automatically.')}</Text><Button primary label={t(local.phase === 'submitting' ? 'Submitting authorization…' : local.phase === 'waiting' ? 'Open the browser again' : 'Continue in browser')} busy={local.phase === 'submitting'} disabled={state.busy || local.phase === 'submitting' || local.phase === 'failed'} onPress={() => { if (local.phase === 'waiting' && local.authorizationUrl) void Linking.openURL(local.authorizationUrl).catch(() => {}); else void local.begin() }} />
         {local.phase === 'waiting' && <View style={a.status}><ActivityIndicator color={accent} size="small" /><Text style={[s.meta, { flex: 1 }]}>{t('Waiting for browser authorization…')}</Text></View>}
         {local.prompt.kind === 'text' && local.prompt.loopback && <Text style={s.meta}>{t(pasteCallbackHint, { address: new URL(local.prompt.loopback.redirectUri).host })}</Text>}
-        <Button label={t('Paste address')} disabled={state.busy || local.phase === 'submitting' || local.phase === 'failed'} onPress={() => { void Clipboard.getStringAsync().then(local.submit, () => local.submit('')) }} /></Panel>}
+        <AddressField key={local.prompt.id} start={local.prompt.kind === 'text' ? local.prompt.loopback?.redirectUri : undefined} disabled={state.busy || local.phase === 'submitting' || local.phase === 'failed'} onSubmit={local.submit} /></Panel>}
       <Hint error>{local.error ? t(local.error) : undefined}</Hint>
       {attempt.prompts.filter(prompt => prompt.id !== local.prompt?.id).map(prompt => <Question key={prompt.id} prompt={prompt} busy={state.busy} onAnswer={(answer, decline) => { void state.answer(prompt.id, answer, decline) }} />)}
       {attempt.status === 'running' && !attempt.prompts.length && <View style={a.status}><ActivityIndicator color={accent} size="small" /><Text style={[s.meta, { flex: 1 }]}>{t('Waiting for authorization to finish…')}</Text></View>}
@@ -61,6 +61,18 @@ export function AuthorizationProgress({ state, model = false, connection = false
       {attempt.status === 'running' && <Hint>{t(connection ? 'Closing this panel keeps authorization running. Choose Sign in to return to it.' : model ? 'Closing this panel keeps authorization running. Return from model settings.' : 'Closing this panel keeps the authorization running. You can return to it from this plugin.')}</Hint>}
 
  </>
+}
+/** Where the address of the last page goes. It holds a sign-in code, so it stays in this field only until it is sent. */
+function AddressField({ start, disabled, onSubmit }: { start?: string; disabled: boolean; onSubmit: (value: string) => Promise<boolean> }) {
+  const { t } = useLocale(), [address, setAddress] = useState('')
+  const send = async (value: string) => { setAddress(value); if (await onSubmit(value)) setAddress('') }
+  const paste = () => Clipboard.getStringAsync().then(send, () => send(''))
+  return <View style={a.address}>
+    <TextInput accessibilityLabel={t('Address')} placeholder={start && new URL(start).origin + '/…'} placeholderTextColor={muted} value={address} onChangeText={setAddress} editable={!disabled} maxLength={16384}
+      autoCapitalize="none" autoCorrect={false} autoComplete="off" keyboardType="url" returnKeyType="go" onSubmitEditing={() => { if (address.trim()) void send(address) }} style={a.addressText} />
+    <Pressable accessibilityRole="button" accessibilityLabel={t(address ? 'Continue' : 'Paste address')} disabled={disabled} onPress={() => { void (address ? send(address) : paste()) }} style={({ pressed }) => [a.addressAction, pressed && s.pressed, disabled && s.disabled]}>
+      <Text style={s.buttonLabel}>{t(address ? 'Continue' : 'Paste')}</Text></Pressable>
+  </View>
 }
 function Account({ entry, busy, onStart, onCancel, onView, onDisconnect }: { entry: AuthorizationEntry; busy: boolean; onStart: (method: string) => void; onCancel: () => void; onView: () => void; onDisconnect: () => void }) {
   const { t } = useLocale(), [method, setMethod] = useState(entry.methods[0]?.id ?? '')
@@ -108,6 +120,9 @@ const a = StyleSheet.create({
   status: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 5 },
   message: { color: ink, fontSize: 15, lineHeight: 23 },
   code: { color: ink, fontFamily: 'monospace', fontSize: 19, letterSpacing: 1.2, borderWidth: 1, borderColor: edge, borderRadius: 12, padding: 14, backgroundColor: '#ffffffa6', alignSelf: 'flex-start' },
+  address: { ...fieldLook, flexDirection: 'row', alignItems: 'center', minHeight: 48, borderRadius: 14 },
+  addressText: { flex: 1, minWidth: 0, minHeight: 46, paddingVertical: 0, paddingLeft: 14, color: ink, fontSize: 16 },
+  addressAction: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 14 },
   link: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }, linkText: { color: accent, fontSize: 14 },
   question: { color: ink, fontSize: 15, fontWeight: '500', lineHeight: 23 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 15, paddingVertical: 17, borderRadius: 13, borderWidth: 1, borderColor: edge, backgroundColor: '#ffffffa0' },

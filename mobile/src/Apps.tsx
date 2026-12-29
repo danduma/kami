@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react'
 import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Pin, Search, Store } from 'lucide-react-native'
-import { Button, Hint, IconButton, ink, muted, s } from './ui'
+import { Button, Hint, IconButton, ink, muted, s, fieldLook } from './ui'
 import { useLocale } from './locale'
 import type { AppRow } from '../../frontend/src/apps/bridge'
 import { useTopics } from '../../frontend/src/topics/useTopics'
@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#fff' },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   heading: { color: ink, fontSize: 28, lineHeight: 36, fontWeight: '600', letterSpacing: -.5 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, paddingHorizontal: 14, borderRadius: 16, backgroundColor: '#f5f5f6' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, paddingHorizontal: 14, borderRadius: 16, ...fieldLook },
   query: { flex: 1, minHeight: 46, paddingVertical: 0, color: ink, fontSize: 16 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -8 },
   app: { alignItems: 'center', gap: 5, paddingHorizontal: 6, paddingVertical: 13, borderRadius: 18 },

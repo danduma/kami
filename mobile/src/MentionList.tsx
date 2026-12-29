@@ -6,7 +6,7 @@ import { placeText } from '../../frontend/src/apps/placeText'
 import { insertMention, mentionable, mentionAt, mentionChoices, type Mention } from '../../frontend/src/chat/mentions'
 import { appIcon } from './appIcons'
 import { useLocale } from './locale'
-import { edge, ink, muted } from './ui'
+import { edge, ink, muted, glass } from './ui'
 
 type Selection = { start: number; end: number }
 
@@ -54,7 +54,7 @@ export function MentionList({ mentions: { choices, choose } }: { mentions: Retur
 }
 
 const styles = StyleSheet.create({
-  list: { maxHeight: 210, flexGrow: 0, borderRadius: 20, borderWidth: 1, borderColor: edge, backgroundColor: '#fff' },
+  list: { maxHeight: 210, flexGrow: 0, borderRadius: 20, borderWidth: 1, borderColor: edge, backgroundColor: glass },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, paddingHorizontal: 12, borderRadius: 15 },
   name: { flex: 1, color: ink, fontSize: 16, lineHeight: 22 },
   kind: { color: muted, fontSize: 12 },

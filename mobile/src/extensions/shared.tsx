@@ -5,6 +5,7 @@ import { extensionOperations } from '../../../frontend/src/extensions/operations
 import type { TranscriptCache } from '../../../frontend/src/chat/transcriptCache'
 import { ApiError, type Controller } from '../api'
 import { useLocale } from '../locale'
+import { surfaces } from '../theme'
 import { accent, Button, danger, edge, Field, glass, Hint, IconButton, ink, muted, Panel, s, success } from '../ui'
 
 export type ScreenProps = { api: Controller; cache: TranscriptCache; active?: boolean }
@@ -77,5 +78,5 @@ export const x = StyleSheet.create({
   fact: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 5 }, textAction: { minHeight: 44, paddingHorizontal: 6, justifyContent: 'center' }, actionText: { color: accent, fontSize: 14, fontWeight: '500' },
   empty: { alignItems: 'center', gap: 14, paddingVertical: 42, paddingHorizontal: 8 }, actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 4 },
   toggle: { width: 43, height: 27, padding: 3, borderRadius: 16, backgroundColor: '#d9dce5' }, thumb: { width: 21, height: 21, borderRadius: 12, backgroundColor: '#fff' },
-  list: { backgroundColor: glass, borderRadius: 22, paddingHorizontal: 16, borderWidth: 1, borderColor: edge },
+  list: { backgroundColor: glass, borderRadius: 22, paddingHorizontal: 16, borderWidth: 1, borderColor: surfaces.cardLine },
 })

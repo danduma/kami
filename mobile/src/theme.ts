@@ -2,7 +2,7 @@ import { Appearance } from 'react-native'
 import { File, Paths } from 'expo-file-system'
 import { reloadAppAsync } from 'expo'
 import { ACCENTS, accentOf, type Accent } from '../../frontend/src/bots/accent'
-import { darkColor } from './darkColor'
+import { darkColor, SURFACES } from './darkColor'
 
 export type ThemeChoice = 'system' | 'light' | 'dark'
 const preference = new File(Paths.document, 'theme.txt')
@@ -19,6 +19,9 @@ function saved(): ThemeChoice {
 export const themeChoice = saved()
 if (themeChoice !== 'system') Appearance.setColorScheme(themeChoice)
 export const dark = themeChoice === 'dark' || themeChoice === 'system' && Appearance.getColorScheme() === 'dark'
+
+/** Cards, buttons and fields. Everything else is turned around by tone. */
+export const surfaces = SURFACES[dark ? 'dark' : 'light']
 
 /** babel-theme-colors wraps every colour literal in the app with this. */
 export const tone = (color: string) => dark ? darkColor(color) : color

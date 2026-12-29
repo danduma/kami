@@ -3,7 +3,7 @@ import { Pressable, Text, TextInput, View } from 'react-native'
 import { useAppCache } from '../../../frontend/src/apps/cacheContext'
 import { appGrants, saveAppGrants, listAppConnectors, appGrantsCopy, type AppGrants, type AppGrantsView, type ConnectorSummary } from '../../../frontend/src/apps/grants'
 import { useLocale } from '../locale'
-import { Hint, Switch } from '../ui'
+import { Hint, s, Switch } from '../ui'
 
 export function AppPermissions({ id }: { id: string }) {
   const cache = useAppCache(), { language } = useLocale(), copy = appGrantsCopy(language)
@@ -55,7 +55,7 @@ export function AppPermissions({ id }: { id: string }) {
           <Text selectable style={{ flex: 1 }}>{address}</Text>
           {button(copy.remove, () => { void save({ networkOrigins: view.networkOrigins.filter(value => value !== address) }) }, false, copy.remove + ': ' + address)}
         </View>)}
-        <TextInput accessibilityLabel={copy.addedNetwork} placeholder={copy.originPlaceholder} value={origin} onChangeText={setOrigin} editable={!busy} autoCapitalize="none" autoCorrect={false} keyboardType="url" style={{ borderWidth: 1, borderColor: '#c9c9ce', borderRadius: 8, padding: 10, minHeight: 44, color: '#252525' }} />
+        <TextInput accessibilityLabel={copy.addedNetwork} placeholder={copy.originPlaceholder} value={origin} onChangeText={setOrigin} editable={!busy} autoCapitalize="none" autoCorrect={false} keyboardType="url" style={s.field} />
         {button(copy.add, () => { void save({ networkOrigins: [...view.networkOrigins, origin.trim()] }).then(saved => { if (saved) setOrigin('') }) }, !origin.trim())}
         <Text style={{ fontWeight: '500' }}>{copy.connections}</Text>
         {connectors.map(connection => <View key={connection.id}>

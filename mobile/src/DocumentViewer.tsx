@@ -16,7 +16,7 @@ import { shareDownload, type RemoteFile } from './library'
 import { useLocale } from './locale'
 import { MarkdownText } from './MarkdownText'
 import { accentPaint, dark } from './theme'
-import { Button, edge, Hint, IconButton, ink, muted, s, useReducedMotion } from './ui'
+import { Button, edge, Hint, IconButton, ink, muted, s, useReducedMotion, glass } from './ui'
 
 const awake = () => AppState.currentState === 'active'
 // The names of the editor's own style sheet. The theme turns them around where it is dark.
@@ -146,7 +146,7 @@ function Shown({ api, item, image }: { api: Controller; item: OpenedDocument; im
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%', maxWidth: 420, minHeight: 68, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: edge, backgroundColor: '#fff' },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%', maxWidth: 420, minHeight: 68, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: edge, backgroundColor: glass },
   cardTitle: { color: ink, fontSize: 16, lineHeight: 21, fontWeight: '600' }, detail: { color: muted, fontSize: 14, lineHeight: 19 },
   open: { minWidth: 62, height: 38, paddingHorizontal: 15, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f1f1f4' }, openText: { color: ink, fontSize: 15, fontWeight: '600' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 56, paddingHorizontal: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: edge },

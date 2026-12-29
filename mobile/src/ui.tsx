@@ -7,16 +7,18 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { X } from 'lucide-react-native'
 import { useBlockWorkspaceGestures } from './WorkspaceGestures'
 import { ACCENTS } from '../../frontend/src/bots/accent'
-import { accentPaint, dark } from './theme'
+import { accentPaint, dark, surfaces } from './theme'
 
 export const ink = '#17191c'
 export const muted = '#70747a'
 export const quiet = '#81858a'
-export const line = '#e9eaec'
-export const edge = '#e9eaec'
-export const glass = '#ffffff'
+export const line = surfaces.line
+export const edge = surfaces.line
+export const glass = surfaces.card
 export const accent = accentPaint?.accent ?? '#222427'
-export const wash = '#eff0f2'
+export const wash = surfaces.wash
+/** The ground and outline of everything that is typed into. */
+export const fieldLook = { backgroundColor: surfaces.field, borderWidth: 1, borderColor: surfaces.fieldLine }
 export const accentSoft = accentPaint?.soft ?? wash
 export const danger = '#a54343'
 export const success = '#3e6a52'
@@ -142,7 +144,7 @@ export function Sheet({ title, children, onClose, onBack, drawer = false, raised
         <Pressable accessibilityRole="button" accessibilityLabel={t('收起') + ' ' + title} style={StyleSheet.absoluteFill} onPress={requestDismiss} />
       </Animated.View>
       <Animated.View accessibilityViewIsModal style={[s.sheet, drawer ? [s.drawer, { paddingTop: inset.top + 12, paddingBottom: inset.bottom + 12 }] : raised ? [s.raised, { marginBottom: Math.max(inset.bottom, 8) + raised }] : { paddingBottom: Math.max(16, inset.bottom), marginTop: inset.top + 18 }, { transform }, !!raised && { opacity: motion }]}>
-        <LinearGradient pointerEvents="none" colors={surfaceColors ?? ['#f7f7f8', '#f7f7f8', '#f7f7f8']} locations={[0, 0.68, 1]}
+        <LinearGradient pointerEvents="none" colors={surfaceColors ?? [surfaces.sheet, surfaces.sheet, surfaces.sheet]} locations={[0, 0.68, 1]}
           style={[StyleSheet.absoluteFill, s.sheetTint, drawer && s.drawerTint, !!raised && s.raisedTint]} />
         {!drawer && <View style={s.handle} />}
         <View style={s.sheetHead}>{!hideTitle && <Text accessibilityRole="header" style={s.sheetTitle}>{title}</Text>}<View style={[s.row, hideTitle && { marginLeft: 'auto' }]}>{headerAction}<IconButton label={t('关闭')} onPress={requestDismiss}><X color={muted} size={20} /></IconButton></View></View>
@@ -174,21 +176,21 @@ export function Panel({ children, style }: { children: ReactNode; style?: StyleP
 
 export const s = StyleSheet.create({
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
-  button: { minHeight: 46, paddingHorizontal: 16, gap: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: '#f1f2f3' },
+  button: { minHeight: 46, paddingHorizontal: 16, gap: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: surfaces.control },
   primary: { backgroundColor: accent },
-  soft: { backgroundColor: '#f1f2f3', borderColor: '#eceef0', borderWidth: 1, borderRadius: 24 },
+  soft: { borderRadius: 24 },
   buttonLabel: { color: ink, fontSize: 15, fontWeight: '600' },
   pressed: { opacity: 0.72 },
   disabled: { opacity: 0.45 },
   fieldWrap: { gap: 6 },
   caption: { color: muted, fontSize: 13, fontWeight: '600' },
   meta: { color: muted, fontSize: 13, lineHeight: 18 },
-  field: { minHeight: 48, borderRadius: 14, borderWidth: 1, borderColor: edge, backgroundColor: '#fff', color: ink, fontSize: 16, paddingHorizontal: 13, paddingVertical: 10 },
+  field: { ...fieldLook, minHeight: 48, borderRadius: 14, color: ink, fontSize: 16, paddingHorizontal: 13, paddingVertical: 10 },
   multiline: { minHeight: 82, textAlignVertical: 'top' },
   overlay: { flex: 1, justifyContent: 'flex-end' },
   left: { alignItems: 'flex-start' },
   backdrop: { backgroundColor: 'rgba(23,25,28,0.18)' },
-  sheet: { maxHeight: '86%', backgroundColor: '#f7f7f8', borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: '#ffffff', paddingHorizontal: 16, gap: 5 },
+  sheet: { maxHeight: '86%', backgroundColor: surfaces.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: dark ? surfaces.wash : '#ffffff', paddingHorizontal: 16, gap: 5 },
   sheetTint: { borderTopLeftRadius: 28, borderTopRightRadius: 28 },
   drawerTint: { borderTopLeftRadius: 0, borderTopRightRadius: 27, borderBottomRightRadius: 27 },
   raisedTint: { borderRadius: 25 },
@@ -200,7 +202,7 @@ export const s = StyleSheet.create({
   sheetTitle: { color: ink, fontWeight: '600', fontSize: 20, flexShrink: 1 },
   sheetBody: { gap: 12, paddingTop: 2, paddingBottom: 10 },
   hint: { fontSize: 14, color: muted, lineHeight: 20 },
-  panel: { backgroundColor: glass, borderColor: edge, borderWidth: StyleSheet.hairlineWidth, borderRadius: 20, padding: 16, gap: 12 },
+  panel: { backgroundColor: glass, borderColor: surfaces.cardLine, borderWidth: StyleSheet.hairlineWidth, borderRadius: 20, padding: 16, gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { color: ink, fontSize: 34, fontWeight: '700', letterSpacing: -1 },
   body: { color: ink, fontSize: 16, lineHeight: 24 },

@@ -17,7 +17,7 @@ import { InstallButton, PluginCard, usePlugins } from '../extensions/PluginCard'
 import { confirmChange, Fold, TextAction, Toggle, Toolbar } from '../extensions/shared'
 import { useLocale } from '../locale'
 import { Logo } from '../Logo'
-import { Button, Field, Hint, IconButton, ink, muted, s, Sheet, SheetScroll } from '../ui'
+import { Button, Field, fieldLook, Hint, IconButton, ink, muted, s, Sheet, SheetScroll } from '../ui'
 import { Publish } from './Publish'
 import { Card, Link, Remove, sender, SetupGuide, Steps, Trust, useChange, usePolled } from './shared'
 
@@ -76,7 +76,7 @@ export function Connections({ api, cache, onClose }: { api: Controller; cache: T
   </Sheet>
 }
 const c = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, paddingHorizontal: 14, borderRadius: 16, backgroundColor: '#f1f2f3' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, paddingHorizontal: 14, borderRadius: 16, ...fieldLook },
   query: { flex: 1, minHeight: 46, paddingVertical: 0, color: ink, fontSize: 16 },
 })
 

@@ -6,7 +6,7 @@ import { folders, heardFrom, hitLine, isPrivate } from '../../../frontend/src/me
 import type { MemoryManager, NoteDraft } from '../../../frontend/src/memory/MemoryManager'
 import { useLocale } from '../locale'
 import { MarkdownText } from '../MarkdownText'
-import { Button, Field, Hint, IconButton, ink, muted, quiet, s, Sheet, SheetScroll, wash } from '../ui'
+import { Button, Field, Hint, IconButton, ink, muted, quiet, s, Sheet, SheetScroll, wash, glass, fieldLook } from '../ui'
 
 /** What Kami remembers: the notes, and in their place the open one. An edit that is not saved stays when the sheet is closed. */
 export function MemorySheet({ manager, close }: { manager: MemoryManager; close: () => void }) {
@@ -100,7 +100,7 @@ function Notice({ children }: { children: string }) {
 }
 
 const styles = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, paddingHorizontal: 14, marginBottom: 6, borderRadius: 23, backgroundColor: wash },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, paddingHorizontal: 14, marginBottom: 6, borderRadius: 23, ...fieldLook },
   words: { flex: 1, alignSelf: 'stretch', color: ink, fontSize: 16, paddingVertical: 0 },
   notes: { paddingBottom: 16 },
   folder: { paddingTop: 16, paddingBottom: 4, paddingHorizontal: 8 },
@@ -108,5 +108,5 @@ const styles = StyleSheet.create({
   title: { color: ink, fontSize: 16, lineHeight: 22 },
   back: { minHeight: 44, alignSelf: 'flex-start', paddingRight: 12 },
   notice: { color: ink, fontSize: 14, lineHeight: 21, padding: 13, borderRadius: 13, backgroundColor: wash },
-  newer: { paddingHorizontal: 13, paddingVertical: 10, borderRadius: 14, backgroundColor: '#fff' },
+  newer: { paddingHorizontal: 13, paddingVertical: 10, borderRadius: 14, backgroundColor: glass },
 })

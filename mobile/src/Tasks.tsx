@@ -10,7 +10,7 @@ import { byTopic } from '../../frontend/src/topics/filter'
 import type { Topic } from '../../frontend/src/topics/topic'
 import { TopicFilter } from './topics/TopicFilter'
 import { ScheduleEditor, WeekdayLabels, scheduleError, targetLabels, timingLabels } from './ScheduleEditor'
-import { accent, Button, Hint, IconButton, ink, muted, Panel, s, success, Sheet, SheetScroll, TintIcon, Switch, type PageChrome } from './ui'
+import { accent, Button, Hint, IconButton, ink, muted, Panel, s, success, Sheet, SheetScroll, TintIcon, Switch, type PageChrome, glass } from './ui'
 
 const labels = { active: '启用中', paused: '已暂停', ended: '已结束' }
 const colors = { active: '#f0f1f2', paused: '#f0f1f2', ended: '#edf3ef' }
@@ -313,7 +313,7 @@ const styles = StyleSheet.create({
   detailTitle: { fontSize: 21, fontWeight: '600', letterSpacing: -0.5, color: ink },
   detailCard: {
     flexDirection: 'row', paddingVertical: 14, paddingHorizontal: 16, gap: 14, borderRadius: 16,
-    backgroundColor: '#fff', borderColor: '#e2e3e6', borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: glass, borderColor: '#e2e3e6', borderWidth: StyleSheet.hairlineWidth,
   },
   detailCardIcon: { marginTop: 2 },
   ask: { alignSelf: 'center' },

@@ -71,7 +71,7 @@ async function panel(context: test.TestContext) {
     if (name.endsWith('/cacheContext')) return { useAppCache: () => cache }
     if (name.endsWith('/grants')) return shared
     if (name === '../locale') return { useLocale: () => ({ language }) }
-    if (name === '../ui') return { Hint: 'Hint' }
+    if (name === '../ui') return { Hint: 'Hint', s: {} }
     return frontendRequire(name)
   }, exports)
   function render() {

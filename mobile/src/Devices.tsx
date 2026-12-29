@@ -4,7 +4,7 @@ import { Laptop, MonitorSmartphone, RefreshCw, Smartphone, Tablet } from 'lucide
 import { Controller } from './api'
 import { clientDisplayName, clientIdentityKey, clientLastSeen, type ClientDevice } from '../../frontend/src/clients/identity'
 import { useLocale } from './locale'
-import { edge, Hint, IconButton, ink, muted, SheetScroll, type PageChrome } from './ui'
+import { edge, Hint, IconButton, ink, muted, SheetScroll, type PageChrome, glass } from './ui'
 
 export function Devices({ api, active, ...chrome }: PageChrome & { api: Controller; active: boolean }) {
  const { t, language } = useLocale()
@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 0 },
  heading: { color: ink, fontSize: 21, lineHeight: 28, fontWeight: '600', letterSpacing: -.35 },
  section: { gap: 10 }, label: { color: muted, fontSize: 13, lineHeight: 20, paddingHorizontal: 3 },
- group: { backgroundColor: '#fff', borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, borderColor: '#e0e2e5', paddingHorizontal: 18, overflow: 'hidden' },
+ group: { backgroundColor: glass, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, borderColor: '#e0e2e5', paddingHorizontal: 18, overflow: 'hidden' },
  device: { flexDirection: 'row', alignItems: 'center', minHeight: 86, paddingVertical: 20, gap: 12 },
  icon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#f4f5f6', alignItems: 'center', justifyContent: 'center' }, copy: { flex: 1, minWidth: 0, gap: 5 },
  name: { color: ink, fontSize: 16, lineHeight: 22, fontWeight: '500', letterSpacing: -.15 },

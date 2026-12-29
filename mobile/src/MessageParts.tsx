@@ -15,7 +15,7 @@ import { chatCardSurface } from './chatAppearance'
 import { BubbleGlow, glowColour } from './motion'
 import { useLocale } from './locale'
 import { updatedText } from './topics/updatedText'
-import { edge, Hint, IconButton, ink, muted, s, Sheet, SheetScroll, useReducedMotion, userBubble } from './ui'
+import { edge, Hint, IconButton, ink, muted, s, Sheet, SheetScroll, useReducedMotion, userBubble, glass } from './ui'
 
 /** The earlier message that one answers. In the message box it can be removed. */
 export function Quote({ quote, onRemove }: { quote: MessageQuote; onRemove?: () => void }) {
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
   updated: { alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 12 },
   updatedText: { color: muted, fontSize: 14, textDecorationLine: 'underline' },
   author: { color: ink, fontSize: 13, fontWeight: '600' },
-  reaction: { minWidth: 36, height: 28, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, borderRadius: 14, borderWidth: 1, borderColor: edge, backgroundColor: '#fff' },
+  reaction: { minWidth: 36, height: 28, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, borderRadius: 14, borderWidth: 1, borderColor: edge, backgroundColor: glass },
   emoji: { fontSize: 15 },
   landing: { position: 'absolute', right: 12, bottom: -15, alignItems: 'center', justifyContent: 'center' },
   landed: { minWidth: 34, height: 26, paddingHorizontal: 6 },

@@ -11,7 +11,7 @@ import { followLook } from './appIcon'
 import { useLocale } from './locale'
 import { accentText, ACCENTS, type Accent } from '../../frontend/src/bots/accent'
 import { applyAccent, dark } from './theme'
-import { Hint, ink, line, muted, s, standardBubble as standard, useReducedMotion, Switch } from './ui'
+import { Hint, ink, line, muted, s, standardBubble as standard, useReducedMotion, Switch, fieldLook } from './ui'
 
 // The bot that was shown last, and a copy for each account.
 const preference = new File(Paths.document, 'chief.txt'), copyFile = (account: string) => new File(Paths.document, 'chief-' + sha256(account) + '.txt')
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28, gap: 12 },
   label: { fontSize: 13, color: muted },
   reset: { fontSize: 13, color: ink, textDecorationLine: 'underline' },
-  name: { minHeight: 46, paddingHorizontal: 14, borderWidth: 1, borderColor: line, borderRadius: 12, backgroundColor: '#fff', color: ink, fontSize: 16 },
+  name: { minHeight: 46, paddingHorizontal: 14, ...fieldLook, borderRadius: 12, color: ink, fontSize: 16 },
   hint: { color: muted, fontSize: 13, lineHeight: 20 },
   stage: { alignItems: 'center', padding: 14, borderRadius: 24, gap: 12 },
   states: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

@@ -7,7 +7,7 @@ import { calledName, surprise, tidyName } from '../../frontend/src/bots/looks'
 import { PAINT, asksForApp, crew, goals, mannerOf, manners, mannerText, starterShapes, steps } from '../../frontend/src/onboarding/steps'
 import { Bit, Shapes, Swatches, useChief } from './Bit'
 import { useLocale } from './locale'
-import { IconButton, ink, muted, useReducedMotion } from './ui'
+import { IconButton, ink, muted, useReducedMotion, fieldLook } from './ui'
 
 /** Bounces its content in after `delay` ms. */
 function Pop({ delay = 0, style, children }: { delay?: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
   card: { gap: 3, paddingVertical: 11, paddingHorizontal: 16, borderWidth: 2, borderBottomWidth: 4, borderColor: '#dcdee1', borderRadius: 16, backgroundColor: '#fff' },
   cardTitle: { color: ink, fontSize: 15, fontWeight: '600' },
   choice: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingHorizontal: 14, borderWidth: 2, borderBottomWidth: 4, borderColor: '#dcdee1', borderRadius: 16, backgroundColor: '#fff' },
-  name: { width: '100%', maxWidth: 340, minHeight: 60, paddingHorizontal: 18, borderWidth: 2, borderBottomWidth: 4, borderColor: '#dcdee1', borderRadius: 16, backgroundColor: '#fff', color: ink, fontSize: 21, fontWeight: '600', textAlign: 'center' },
+  name: { width: '100%', maxWidth: 340, minHeight: 60, paddingHorizontal: 18, ...fieldLook, borderWidth: 2, borderBottomWidth: 4, borderRadius: 16, color: ink, fontSize: 21, fontWeight: '600', textAlign: 'center' },
   sample: { width: '100%', maxWidth: 420, minHeight: 84, justifyContent: 'center', borderBottomRightRadius: 4, backgroundColor: PAINT.main, borderColor: PAINT.edge },
   manners: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 10 },
   footer: { flexDirection: 'row', gap: 12, paddingTop: 14, paddingHorizontal: 20, borderTopWidth: 2, borderColor: '#e9eaec' },

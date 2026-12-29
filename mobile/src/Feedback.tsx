@@ -5,7 +5,7 @@ import { plainText } from '../../frontend/src/chat/plainText'
 import { useFeedback, useFeedbackList } from '../../frontend/src/chat/useFeedback'
 import type { Controller } from './api'
 import { useLocale } from './locale'
-import { Button, edge, Field, Hint, ink, Panel, s, Sheet, SheetScroll } from './ui'
+import { Button, edge, Field, Hint, ink, Panel, s, Sheet, SheetScroll, glass } from './ui'
 
 const useCalls = (api: Controller) => useMemo(() => feedbackApi((path, init) => api.request(path, init)), [api])
 
@@ -42,7 +42,7 @@ export function FeedbackList({ api }: { api: Controller }) {
 }
 
 const styles = StyleSheet.create({
-  choice: { minHeight: 50, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: edge, backgroundColor: '#fff' },
+  choice: { minHeight: 50, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: edge, backgroundColor: glass },
   chosen: { borderColor: ink, borderWidth: 2 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: edge },
   remove: { minHeight: 48, justifyContent: 'center' },

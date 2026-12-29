@@ -9,7 +9,7 @@ import { useTaskLog } from '../../../frontend/src/agents/useAgents'
 import type { AgentLogEntry, AgentTask } from '../../../frontend/src/api/agentCalls'
 import { useLocale } from '../locale'
 import { MarkdownText } from '../MarkdownText'
-import { danger, IconButton, ink, line, muted, s, Sheet, success } from '../ui'
+import { danger, IconButton, ink, line, muted, s, Sheet, success, glass } from '../ui'
 import { activityIcons, Turning } from './activityIcons'
 
 /** Everything that an agent said and did, with what its commands printed. */
@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 }, about: { marginBottom: 6 }, list: { flexGrow: 0, flexShrink: 1 }, entries: { gap: 12, paddingVertical: 10 },
   note: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 },
   more: { minHeight: 44, alignItems: 'center', justifyContent: 'center' }, moreText: { color: muted, fontSize: 14, fontWeight: '500' },
-  tool: { overflow: 'hidden', borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: line, backgroundColor: '#fff' },
+  tool: { overflow: 'hidden', borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: line, backgroundColor: glass },
   head: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, paddingLeft: 12 }, title: { flexShrink: 1, color: ink, fontSize: 14, fontWeight: '500' },
   code: { color: ink, fontFamily: mono, fontSize: 12, lineHeight: 18 }, quiet: { color: muted }, block: { paddingHorizontal: 12, paddingBottom: 10 },
   parted: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line, paddingTop: 9 }, file: { paddingHorizontal: 12, fontWeight: '600' },
