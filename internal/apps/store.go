@@ -16,6 +16,7 @@ import (
 	"kami/internal/approvals"
 	"kami/internal/credentials"
 	"kami/internal/durablefs"
+	"kami/internal/shared"
 	_ "modernc.org/sqlite"
 )
 
@@ -82,6 +83,9 @@ type Store struct {
 	// check_runtime.mjs printed. Without it nothing is checked. Set it before the first
 	// publication.
 	Look func(context.Context, LookProcess) ([]byte, error)
+
+	// Shared has the databases that many Apps use. Without it there are none.
+	Shared *shared.Store
 
 	keys       *credentials.Store
 	desk       *approvals.Service

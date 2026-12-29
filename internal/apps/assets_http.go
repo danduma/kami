@@ -68,6 +68,11 @@ func (s *Store) mediaRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /v1/apps/{id}/assets/{assetId}", func(w http.ResponseWriter, r *http.Request) {
 		a, e := s.Asset(r.Context(), r.PathValue("id"), r.PathValue("assetId"))
+		if errors.Is(e, ErrNotFound) {
+			if _, file, err := s.sharedFile(r.Context(), r.PathValue("id"), r.PathValue("assetId")); err == nil {
+				a, e = Asset{ID: file.File, AppID: r.PathValue("id"), Name: file.Name, MIME: file.Mime, Bytes: file.Bytes, Status: "ready", HasThumbnail: strings.HasPrefix(file.Mime, "image/")}, nil
+			}
+		}
 		respond(w, a, e)
 	})
 	mux.HandleFunc("POST /v1/apps/{id}/assets/{assetId}/retry", func(w http.ResponseWriter, r *http.Request) {
@@ -78,6 +83,13 @@ func (s *Store) mediaRoutes(mux *http.ServeMux) {
 }
 func (s *Store) serveAsset(w http.ResponseWriter, r *http.Request) {
 	a, e := s.Asset(r.Context(), r.PathValue("id"), r.PathValue("assetId"))
+	if errors.Is(e, ErrNotFound) {
+		if database, file, err := s.sharedFile(r.Context(), r.PathValue("id"), r.PathValue("assetId")); err == nil {
+			isolateDocument(w, file.Mime)
+			database.ServeFile(w, r, file.File)
+			return
+		}
+	}
 	if e != nil {
 		assetError(w, e)
 		return

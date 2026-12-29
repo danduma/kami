@@ -3,179 +3,36 @@ package apps
 import (
 	"archive/zip"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
-	"kami/harness/clock"
-	"net/url"
+	"kami/internal/records"
 	"os"
 	"path/filepath"
-	"strings"
-	"time"
 )
 
-const MaxRecordQueryRows = 1000
-const RecordQueryTimeout = 5 * time.Second
-
-type RecordQueryResult struct {
-	Columns   []string `json:"columns"`
-	Rows      [][]any  `json:"rows"`
-	Truncated bool     `json:"truncated"`
-}
+type RecordQueryResult = records.QueryResult
 
 // QueryRecords runs a single read-only statement against this App's database.
 // records(collection,id,value,deleted,position,updated_at) is the public SQL
 // shape. Use json_extract(value,'$.field') for user fields and deleted=0 for
 // live records. Bind values through args. The result never exceeds 1,000 rows.
 func (s *Store) QueryRecords(ctx context.Context, id, query string, args ...any) (RecordQueryResult, error) {
-	result := RecordQueryResult{Rows: [][]any{}}
-	if !oneRecordQuery(query) {
-		return result, ErrInvalid
+	if !records.OneQuery(query) {
+		return RecordQueryResult{Rows: [][]any{}}, ErrInvalid
 	}
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	timer := clock.NewTimer(RecordQueryTimeout)
-	defer timer.Stop()
-	go func() {
-		select {
-		case <-timer.C:
-			cancel()
-		case <-ctx.Done():
-		}
-	}()
 	s.filesMu.RLock()
 	defer s.filesMu.RUnlock()
-	// Ensure an empty App has a database too, then reopen with SQLite's own
-	// read-only file mode. The grammar check below only limits the statement
-	// count and excludes ATTACH; it does not attempt to recognize every SQL write.
+	// An empty App has a database too.
 	initialized, err := s.openRecords(ctx, id)
 	if err != nil {
-		return result, err
+		return RecordQueryResult{Rows: [][]any{}}, err
 	}
 	if err := initialized.Close(); err != nil {
-		return result, err
+		return RecordQueryResult{Rows: [][]any{}}, err
 	}
-	u := url.URL{Scheme: "file", Path: s.recordsPath(id)}
-	q := u.Query()
-	q.Set("mode", "ro")
-	q.Add("_pragma", "query_only(1)")
-	q.Add("_pragma", "busy_timeout(5000)")
-	u.RawQuery = q.Encode()
-	db, err := sql.Open("sqlite", u.String())
-	if err != nil {
-		return result, err
-	}
-	defer db.Close()
-	db.SetMaxOpenConns(1)
-	rows, err := db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return result, err
-	}
-	defer rows.Close()
-	result.Columns, err = rows.Columns()
-	if err != nil {
-		return result, err
-	}
-	for rows.Next() {
-		if len(result.Rows) == MaxRecordQueryRows {
-			result.Truncated = true
-			break
-		}
-		values := make([]any, len(result.Columns))
-		dest := make([]any, len(values))
-		for i := range values {
-			dest[i] = &values[i]
-		}
-		if err := rows.Scan(dest...); err != nil {
-			return result, err
-		}
-		for i, v := range values {
-			if raw, ok := v.([]byte); ok {
-				values[i] = string(raw)
-			}
-		}
-		result.Rows = append(result.Rows, values)
-	}
-	if err := rows.Err(); err != nil {
-		return result, err
-	}
-	return result, ctx.Err()
-}
-
-// SQLite accepts semicolons inside quoted names, strings and comments. Scan
-// those constructs so normal queries work without admitting a second statement.
-func oneRecordQuery(query string) bool {
-	first := ""
-	ended := false
-	for i := 0; i < len(query); {
-		c := query[i]
-		if c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f' {
-			i++
-			continue
-		}
-		if c == '-' && i+1 < len(query) && query[i+1] == '-' {
-			i += 2
-			for i < len(query) && query[i] != '\n' {
-				i++
-			}
-			continue
-		}
-		if c == '/' && i+1 < len(query) && query[i+1] == '*' {
-			end := strings.Index(query[i+2:], "*/")
-			if end < 0 {
-				return false
-			}
-			i += end + 4
-			continue
-		}
-		if ended {
-			return false
-		}
-		if first == "" {
-			start := i
-			for i < len(query) && ((query[i] >= 'a' && query[i] <= 'z') || (query[i] >= 'A' && query[i] <= 'Z')) {
-				i++
-			}
-			first = strings.ToUpper(query[start:i])
-			if first != "SELECT" && first != "WITH" && first != "EXPLAIN" && first != "VALUES" {
-				return false
-			}
-			continue
-		}
-		if c == ';' {
-			ended = true
-			i++
-			continue
-		}
-		if c == '\'' || c == '"' || c == '`' || c == '[' {
-			end := c
-			if c == '[' {
-				end = ']'
-			}
-			i++
-			closed := false
-			for i < len(query) {
-				if query[i] == end {
-					i++
-					if end != ']' && i < len(query) && query[i] == end {
-						i++
-						continue
-					}
-					closed = true
-					break
-				}
-				i++
-			}
-			if !closed {
-				return false
-			}
-			continue
-		}
-		i++
-	}
-	return first != ""
+	return records.Query(ctx, s.recordsPath(id), query, args...)
 }
 
 // ExportRecords writes one ZIP with source/, records.sqlite, uploads/ and

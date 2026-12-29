@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { appGrants, saveAppGrants, listAppConnectors, appGrantsCopy, type AppGrantsView } from '../src/apps/grants.ts'
+import { appGrants, saveAppGrants, listAppConnectors, appGrantsCopy, sharedWith, type AppGrantsView } from '../src/apps/grants.ts'
 import { appLinks, appLinksCopy, removeAppLink, saveAppLink } from '../src/apps/links.ts'
 import { handleAppMessage, type AppRequest } from '../src/apps/bridge.ts'
 
@@ -50,6 +50,12 @@ test('links between apps are for the owner, in all nine locales', async () => {
     const copy = appLinksCopy(language), english = appLinksCopy('en')
     for (const [name, value] of Object.entries(copy)) assert.ok(value && value !== english[name as keyof typeof english], language + ' ' + name)
   }
+})
+
+test('the owner allows a database as the app asks for it', () => {
+  const view: AppGrantsView = { ...initial, declaredShared: { company: { read: ['parties'], write: ['touches'] } }, shared: { home: { read: ['things'] } } }
+  assert.deepEqual(sharedWith(view, 'company', true), { home: { read: ['things'] }, company: { read: ['parties'], write: ['touches'] } })
+  assert.deepEqual(sharedWith(view, 'home', false), {})
 })
 
 test('app pages cannot read or edit owner grants or list connected accounts', async () => {

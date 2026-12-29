@@ -127,6 +127,7 @@ export class AppSources {
     let added = false
     for (const change of changes) {
       const at = answer.records.findIndex(row => row.id === change.id)
+      if (change.operation === 'delete') { if (at >= 0) answer.records.splice(at, 1); continue }
       if (at >= 0) answer.records[at] = merge(answer.records[at], change)
       else if (change.operation === 'put' && !query.get('q') && !Number(query.get('offset')) && fits(change.value ?? {}, filter)) {
         answer.records.push(waiting(change)); added = true

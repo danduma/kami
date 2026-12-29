@@ -117,6 +117,9 @@ func (s *Store) Assets(ctx context.Context, id string, offset int) (AssetPage, e
 func (s *Store) assetFile(appID, id, variant string) string {
 	return filepath.Join(s.assetRoot, appID, id, variant)
 }
+func (s *Store) openAsset(a Asset) (*os.File, error) {
+	return os.Open(s.assetFile(a.AppID, a.ID, "original"))
+}
 func (s *Store) ImportAsset(ctx context.Context, id, name string, r io.Reader) (Asset, error) {
 	_, e := s.Get(ctx, id)
 	if e != nil {

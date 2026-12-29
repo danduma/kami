@@ -12,7 +12,7 @@ const silence = 45_000
 const suspicious = 20_000
 
 /** Follows what the stream says about apps, and when it could have missed something. */
-export type AppEvents = { connection(live: boolean): void; changed(data: unknown): void; approvalsChanged?(): void }
+export type AppEvents = { connection(live: boolean): void; changed(data: unknown): void; approvalsChanged?(): void; sharedChanged?(data: unknown): void }
 
 /** Follows what the stream says about the coding agents, the harnesses of chats and their questions. */
 export type AgentEvents = { connection(live: boolean): void; received(type: string, data: unknown): void }
@@ -83,6 +83,7 @@ export class HostConnection {
         if (!controller.signal.aborted && kind === 'host') {
           if ((data as HostEvent).type === 'plugin.event') this.pluginEvent?.((data as HostEvent).data)
           else if ((data as HostEvent).type === 'apps.changed') this.apps?.changed((data as HostEvent).data)
+          else if ((data as HostEvent).type === 'shared.changed') this.apps?.sharedChanged?.((data as HostEvent).data)
           else if (agentEvent((data as HostEvent).type)) this.agents?.received((data as HostEvent).type, (data as HostEvent).data)
           else {
             if ((data as HostEvent).type === 'waiting.changed') this.apps?.approvalsChanged?.()

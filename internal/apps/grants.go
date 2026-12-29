@@ -19,6 +19,8 @@ type Grants struct {
 	NetworkOrigins        []string `json:"networkOrigins"` // Exact origins, also in the home network.
 	Connections           []string `json:"connections"`    // IDs of connected accounts. One can be gone by now.
 	AllowConnectionWrites bool     `json:"allowConnectionWrites"`
+	// Shared is what the App may use of the databases that many Apps share.
+	Shared SharedNeeds `json:"shared,omitempty"`
 }
 
 // GrantsView adds what the owner needs to know to decide.
@@ -26,24 +28,29 @@ type GrantsView struct {
 	Market          bool     `json:"market"`
 	DeclaredNetwork []string `json:"declaredNetwork"` // From kami.json; allowed without a grant.
 	HasJobs         bool     `json:"hasJobs"`
+	// DeclaredShared is what kami.json asks for of shared databases.
+	DeclaredShared SharedNeeds `json:"declaredShared,omitempty"`
 	Grants
 }
 
 // Grants returns what the owner allowed an App, which is nothing until it is saved.
 func (s *Store) Grants(ctx context.Context, id string) (Grants, error) {
 	grants := Grants{NetworkOrigins: []string{}, Connections: []string{}}
-	var origins, connections string
-	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(g.allow_ask,0),COALESCE(g.allow_jobs,0),COALESCE(g.network_origins,'[]'),COALESCE(g.connections,'[]'),COALESCE(g.allow_connection_writes,0)
+	var origins, connections, sharedData string
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(g.allow_ask,0),COALESCE(g.allow_jobs,0),COALESCE(g.network_origins,'[]'),COALESCE(g.connections,'[]'),COALESCE(g.allow_connection_writes,0),COALESCE(g.shared,'{}')
  FROM apps a LEFT JOIN app_grants g ON g.app_id=a.id WHERE a.id=?`, id).
-		Scan(&grants.AllowAsk, &grants.AllowJobs, &origins, &connections, &grants.AllowConnectionWrites)
+		Scan(&grants.AllowAsk, &grants.AllowJobs, &origins, &connections, &grants.AllowConnectionWrites, &sharedData)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Grants{}, ErrNotFound
 	}
 	if err != nil {
 		return Grants{}, err
 	}
-	if err := errors.Join(json.Unmarshal([]byte(origins), &grants.NetworkOrigins), json.Unmarshal([]byte(connections), &grants.Connections)); err != nil {
+	if err := errors.Join(json.Unmarshal([]byte(origins), &grants.NetworkOrigins), json.Unmarshal([]byte(connections), &grants.Connections), json.Unmarshal([]byte(sharedData), &grants.Shared)); err != nil {
 		return Grants{}, err
+	}
+	if len(grants.Shared) == 0 {
+		grants.Shared = nil
 	}
 	return grants, nil
 }
@@ -66,7 +73,11 @@ func (s *Store) GrantsView(ctx context.Context, id string) (GrantsView, error) {
 	if declared == nil {
 		declared = []string{}
 	}
-	return GrantsView{Market: app.Market, DeclaredNetwork: declared, HasJobs: s.hasJobs(id), Grants: grants}, nil
+	needs, err := s.SharedNeeds(ctx, id)
+	if err != nil {
+		slog.Warn("read the shared data of an App for its permissions", "app", id, "error", err)
+	}
+	return GrantsView{Market: app.Market, DeclaredNetwork: declared, HasJobs: s.hasJobs(id), DeclaredShared: needs, Grants: grants}, nil
 }
 
 // hasJobs reports whether the live build's kami.json lists jobs.
@@ -108,13 +119,20 @@ func (s *Store) SaveGrants(ctx context.Context, id string, grants Grants) (Grant
 	if err != nil {
 		return GrantsView{}, err
 	}
+	if grants.Shared == nil {
+		grants.Shared = SharedNeeds{}
+	}
+	savedShared, err := json.Marshal(grants.Shared)
+	if err != nil {
+		return GrantsView{}, err
+	}
 	// A client that leaves now could otherwise get its choice saved without a word to
 	// OnGrantsChanged, and a job that was just forbidden would go on.
-	result, err := s.db.ExecContext(context.WithoutCancel(ctx), `INSERT INTO app_grants(app_id,allow_ask,allow_jobs,network_origins,connections,allow_connection_writes)
- SELECT id,?,?,?,?,? FROM apps WHERE id=?
+	result, err := s.db.ExecContext(context.WithoutCancel(ctx), `INSERT INTO app_grants(app_id,allow_ask,allow_jobs,network_origins,connections,allow_connection_writes,shared)
+ SELECT id,?,?,?,?,?,? FROM apps WHERE id=?
  ON CONFLICT(app_id) DO UPDATE SET allow_ask=excluded.allow_ask,allow_jobs=excluded.allow_jobs,network_origins=excluded.network_origins,
- connections=excluded.connections,allow_connection_writes=excluded.allow_connection_writes`,
-		grants.AllowAsk, grants.AllowJobs, string(savedOrigins), string(savedConnections), grants.AllowConnectionWrites, id)
+ connections=excluded.connections,allow_connection_writes=excluded.allow_connection_writes,shared=excluded.shared`,
+		grants.AllowAsk, grants.AllowJobs, string(savedOrigins), string(savedConnections), grants.AllowConnectionWrites, string(savedShared), id)
 	if err != nil {
 		return GrantsView{}, err
 	}

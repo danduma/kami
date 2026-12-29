@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 import { useAppCache } from '../../../frontend/src/apps/cacheContext'
-import { appGrants, saveAppGrants, listAppConnectors, appGrantsCopy, type AppGrants, type AppGrantsView, type ConnectorSummary } from '../../../frontend/src/apps/grants'
+import { appGrants, saveAppGrants, listAppConnectors, appGrantsCopy, sharedNames, sharedWith, type AppGrants, type AppGrantsView, type ConnectorSummary } from '../../../frontend/src/apps/grants'
 import { appLinks, appLinksCopy, removeAppLink, saveAppLink, type AppLink, type AppLinks } from '../../../frontend/src/apps/links'
 import { useLocale } from '../locale'
 import { Hint, s, Switch } from '../ui'
@@ -86,6 +86,12 @@ export function AppPermissions({ id, market }: { id: string; market?: boolean })
         </View>)}
         {!connectors.length && <Hint>{copy.noConnections}</Hint>}
         {toggle(copy.allowConnectionWrites, view.allowConnectionWrites, value => { void save({ allowConnectionWrites: value }) }, !view.connections.length)}
+        {!!Object.keys(view.declaredShared ?? {}).length && <Text style={{ fontWeight: '500' }}>{copy.shared}</Text>}
+        {Object.entries(view.declaredShared ?? {}).map(([name, needs]) => <View key={name}>
+          {toggle(name, !!view.shared?.[name], on => { void save({ shared: sharedWith(view, name, on) }) })}
+          <Hint>{sharedNames(needs.read, needs.write)}</Hint>
+          {!!needs.write?.length && <Hint>{copy.mayChange + ': ' + needs.write.join(', ')}</Hint>}
+        </View>)}
       </>}
       {error && <View accessibilityRole="alert"><Hint error>{copy.failed}</Hint></View>}
     </View>}

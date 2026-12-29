@@ -51,7 +51,7 @@ export const isRecordMethod = (message: unknown) => /^(records|source)\./.test(S
 export async function handleAppMessage(raw: unknown, id: string, request: AppRequest, readOnly = false, media?: { transport: AppMediaTransport; signal: AbortSignal; progress: (p: MediaProgress) => void }, shell?: AppShell) {
   const m = raw as { channel?: string; id?: string; method?: string; args?: Record<string, unknown> } | null
   if (!m || m.channel !== 'kami-app' || typeof m.id !== 'string' || m.id.length > 64) return
-  const reply: { channel: string; id: string; value?: unknown; error?: string; code?: string } = {
+  const reply: { channel: string; id: string; value?: unknown; error?: string; code?: string; reason?: string; field?: string } = {
     channel: 'kami-app-result',
     id: m.id
   }
@@ -149,7 +149,10 @@ export async function handleAppMessage(raw: unknown, id: string, request: AppReq
       return reply
     }
     reply.code = readOnly ? 'read_only' : recordErrorCode(error)
-    reply.error = readOnly ? 'Preview is read-only. Publish before saving.' : reply.code
+    // What does not fit is told in words that the page can show.
+    const { reason, field } = (error as { details?: { reason?: unknown; field?: unknown } } | null)?.details ?? {}
+    if (typeof reason === 'string') { reply.reason = reason; if (typeof field === 'string') reply.field = field }
+    reply.error = readOnly ? 'Preview is read-only. Publish before saving.' : reply.reason ?? reply.code
   }
   return reply
 }

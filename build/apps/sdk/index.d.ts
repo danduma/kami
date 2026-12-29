@@ -31,6 +31,38 @@ export interface LinkedApp {
  /** Asks the owner for the link, with the other app's title. Call it when the owner taps something, not when the app starts. */
  connect(options:{app:string;collections:string[];write?:boolean}):Promise<{link:unknown}|{pending:true;approval:unknown}>
 }
+/** An amount is whole cents with a currency: {amount: 1250, currency: 'EUR'} is 12.50. */
+export type Amount = {amount:number;currency:string}
+/** A file kept in a shared database. AppFile, AppImage and `app.assets` take it like an upload. */
+export type SharedFile = {file:string;name:string;mime?:string;bytes?:number}
+/** where: a value, or {eq,ne,gt,gte,lt,lte,in,has,set}. `has` looks into a list, `set` asks whether there is anything. */
+export type SharedOptions = RecordOptions & {q?:string}
+export type SharedPage<T extends RecordValue = RecordValue> = {records:AppRecord<T>[];total:number}
+export type SharedField = {name:string;title?:string;about?:string;kind:'text'|'number'|'amount'|'date'|'time'|'yesno'|'choice'|'link'|'file'|'group';many?:boolean;choices?:{id:string;title?:string}[];to?:string;fields?:SharedField[];needed?:boolean;search?:boolean;sort?:boolean;hidden?:boolean;place?:'list'|'form'|'more';own?:boolean}
+export type SharedDefinition = {collection:string;title?:string;about?:string;fields:SharedField[];commands?:string[];locked?:string;open?:string[]}
+export interface SharedCollection<T extends RecordValue = RecordValue> extends Collection<T> {
+ list(options?:SharedOptions):Promise<AppRecord<T>[]>
+ /** Also says how many there are in all. */
+ page(options?:SharedOptions):Promise<SharedPage<T>>
+ watchPage(options:SharedOptions,listener:(page:SharedPage<T>)=>void,onError?:(error:Error)=>void):()=>void
+ /** Finds the beginnings of all words, in the fields that are searched. */
+ search(text:string,options?:SharedOptions):Promise<AppRecord<T>[]>
+ /** Adds up an amount or a number on the Host. Different currencies stay apart. Without a field it only counts. */
+ sum(field?:string,options?:SharedOptions&{by?:string|string[]}):Promise<{by?:Record<string,unknown>;currency?:string;sum:number;count:number}[]>
+ history(id:string):Promise<{position:number;operation:string;command?:string;value:T;author:{kind:string;name?:string;chat?:string};at:string}[]>
+}
+/** A database that belongs to the owner and that many apps use. kami.json names what the app needs: "shared":{"company":{"read":["parties"],"write":["touches"],"run":["report"]}}. An error has `code`, and `reason` with `field` when a value does not fit. */
+export interface SharedDatabase {
+ collection<T extends RecordValue = RecordValue>(name:string):SharedCollection<T>
+ write(changes:RecordChange[]):Promise<AppRecord[]>
+ definitions():Promise<{collections:SharedDefinition[];commands:{name:string;about:string;input:string}[]}>
+ /** Commands do what an ordinary change may not. They need a connection. Give the same `once` when you try again. */
+ run<T=unknown>(command:string,input?:unknown,options?:{once?:string}):Promise<T>
+ /** Moves an upload of `app.assets.pick` into the database, where it stays without this app. Save the answer in a file field. */
+ keep(asset:AssetReference|string):Promise<SharedFile>
+ /** Reads again whenever anything in the database changes. */
+ watch<T>(read:()=>Promise<T>,listener:(value:T)=>void,onError?:(error:Error)=>void):()=>void
+}
 export type FetchOptions = RequestInit & {key?:string}
 export type FetchPending = {pending:true;approval:unknown}
 export type AppEnvironment = {
@@ -85,11 +117,12 @@ export interface AppSDK {
  records: Records
  db: Records
  linked(name:string):LinkedApp
+ shared(name:string):SharedDatabase
  newId():string
  subscribe(listener:(state:{sequence:string;dataUpdatedAt:string})=>void):()=>void
- assets:{pick(options?:{kind?:'image'|'video'|'file'}):Promise<AssetReference|null>;url(ref:AssetReference|string,variant?:'original'|'thumbnail'|'playback'):string;get(ref:AssetReference|string):Promise<Upload>;retry(ref:AssetReference|string):Promise<Upload>;open(ref:AssetReference|string):Promise<void>;download(ref:AssetReference|string):Promise<void>}
+ assets:{pick(options?:{kind?:'image'|'video'|'file'}):Promise<AssetReference|null>;url(ref:AssetReference|SharedFile|string,variant?:'original'|'thumbnail'|'playback'):string;get(ref:AssetReference|SharedFile|string):Promise<Upload>;retry(ref:AssetReference|SharedFile|string):Promise<Upload>;open(ref:AssetReference|SharedFile|string):Promise<void>;download(ref:AssetReference|SharedFile|string):Promise<void>}
 }
 export const app:AppSDK
-export function AppImage(props:{asset:AssetReference|string;alt?:string;style?:CSSProperties;[key:string]:unknown}):ReactNode
-export function AppVideo(props:{asset:AssetReference|string;style?:CSSProperties;[key:string]:unknown}):ReactNode
-export function AppFile(props:{asset:AssetReference|string;children?:ReactNode;[key:string]:unknown}):ReactNode
+export function AppImage(props:{asset:AssetReference|SharedFile|string;alt?:string;style?:CSSProperties;[key:string]:unknown}):ReactNode
+export function AppVideo(props:{asset:AssetReference|SharedFile|string;style?:CSSProperties;[key:string]:unknown}):ReactNode
+export function AppFile(props:{asset:AssetReference|SharedFile|string;children?:ReactNode;[key:string]:unknown}):ReactNode

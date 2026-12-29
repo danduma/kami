@@ -24,7 +24,7 @@ const call = (method, path, body) => new Promise((resolve, reject) => {
       try { value = JSON.parse(text) } catch { value = undefined }
       if (response.statusCode < 400) return resolve(value)
       const code = value?.error ?? text.trim()
-      reject(Object.assign(new Error(`${method} ${path}: ${code}`), { code, status: response.statusCode }))
+      reject(Object.assign(new Error(`${method} ${path}: ${value?.reason ? [value.collection, value.field, value.reason].filter(Boolean).join(': ') : code}`), { code, status: response.statusCode, reason: value?.reason, field: value?.field }))
     })
   })
   sent.on('error', reject)
@@ -121,9 +121,29 @@ const linked = name => {
   return { collection, write, connect: options => call('POST', `${base}/connect`, options) }
 }
 
+const shared = name => {
+  const base = `/app/shared/${part(name)}`, { collection, write, query } = elsewhere(base)
+  return {
+    write,
+    collection: name => {
+      const page = options => call('GET', `${base}/records/${part(name)}${query(options)}`)
+      return {
+        ...collection(name), page,
+        search: async (q, options) => (await page({ limit: 50, ...options, q })).records,
+        delete: async id => (await write([{ operation: 'delete', collection: name, id }]))[0],
+        history: async id => (await call('GET', `${base}/history/${part(name)}/${part(id)}`)).history,
+        sum: async (field, { by, ...options } = {}) => (await call('GET', `${base}/sum/${part(name)}${query({ ...options, field, by: by && [by].flat().join(',') })}`)).groups,
+      }
+    },
+    definitions: () => call('GET', `${base}/definitions`),
+    run: async (command, input = {}, { once = randomUUID() } = {}) => (await call('POST', `${base}/commands/${part(command)}`, { once, input })).output,
+  }
+}
+
 globalThis.kami = {
   newId: randomUUID,
   linked,
+  shared,
   records,
   db: records,
   async fetch(input, { key, ...init } = {}) {

@@ -119,3 +119,33 @@ test('a page asks for a link and cannot reach anything else through it', async (
   assert.equal(preview?.code, 'read_only')
   assert.equal(host.paths.length, before)
 })
+
+test('a page uses a shared database: pages, sums, commands, and why something does not fit', async () => {
+  const calls: string[] = [], changed: unknown[] = []
+  const network: AppRequest = async <T>(path: string, options?: RequestInit) => {
+    calls.push([options?.method ?? 'GET', decodeURIComponent(path.replace('/v1/apps/budget', '')), options?.body && Object.keys(JSON.parse(String(options.body))).join()].filter(Boolean).join(' '))
+    if (path.includes('/commands/')) return { output: { number: '001' } } as T
+    if (path.includes('/sum/')) return { groups: [{ currency: 'EUR', sum: 5, count: 1 }] } as T
+    if (options?.method === 'POST') throw Object.assign(Error('bad'), { status: 400, details: { error: 'shared_record_invalid', field: 'price', reason: 'expects whole cents' } })
+    return { records: [{ collection: 'things', id: 'a', value: { name: 'Tea' }, deleted: false, position: 1, updatedAt: '' }], total: 7 } as T
+  }
+  const cache = new AppCache(network, { read: async () => undefined, write: async () => {}, remove: async () => {} })
+  let receive: (e: any) => void = () => {}
+  const parent: any = {}, window: any = { parent, addEventListener: (_: string, fn: any) => { receive = fn } }
+  parent.postMessage = (message: any) => { void handleAppMessage(message, 'budget', cache.pageRequest('budget')).then(reply => receive({ source: parent, data: JSON.parse(JSON.stringify(reply)) })) }
+  vm.runInNewContext(runtime, { window, crypto, Uint8Array, setTimeout, clearTimeout })
+  cache.sources('budget').watch(source => receive({ source: parent, data: { channel: 'kami-app-source-changed', source } }))
+  const home = window.kami.shared('home'), things = home.collection('things')
+  assert.equal((await things.page({ where: { price: { gt: 1 } }, limit: 1 })).total, 7)
+  assert.equal((await things.search('te'))[0].id, 'a')
+  assert.equal((await things.sum('price', { by: ['state', 'month'] }))[0].sum, 5)
+  assert.equal((await home.run('issue', { id: 'a' })).number, '001')
+  await assert.rejects(things.put({ price: 1 }), (error: any) => error.code === 'shared_record_invalid' && error.field === 'price' && error.message === 'expects whole cents')
+  assert.deepEqual(calls, ['GET /shared/home/records/things?where={"price":{"gt":1}}&limit=1', 'GET /shared/home/records/things?limit=50&q=te',
+    'GET /shared/home/sum/things?field=price&by=state,month', 'POST /shared/home/commands/issue once,input', 'POST /shared/home/records changes'])
+  const stop = things.watchPage({}, (page: any) => changed.push(page.total))
+  await until(() => changed.length === 1)
+  cache.sharedChanged({ name: 'office', position: 3 }); cache.sharedChanged({ name: 'home', position: 4 })
+  await until(() => changed.length === 2)
+  stop()
+})

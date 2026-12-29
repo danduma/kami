@@ -2,7 +2,7 @@
 const app=window.kami, config=window.__kamiMedia||{};
 const labels=config.labels||{}, text=(key)=>labels[key]||key;
 const keyOf=ref=>{
- let value=typeof ref==='string'?ref:ref?.assetId;
+ let value=typeof ref==='string'?ref:ref?.assetId??ref?.file;
  if(!value)return '';
  const match=/\/assets\/([0-9a-f-]{36})\/content/.exec(value);
  return match?match[1]:value;

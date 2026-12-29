@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AppRequest } from './bridge'
-import { appGrants, appGrantsCopy, listAppConnectors, saveAppGrants, type AppGrants, type AppGrantsView, type ConnectorSummary } from './grants'
+import { appGrants, appGrantsCopy, listAppConnectors, saveAppGrants, sharedNames, sharedWith, type AppGrants, type AppGrantsView, type ConnectorSummary } from './grants'
 import { appLinks, appLinksCopy, removeAppLink, saveAppLink, type AppLink, type AppLinks } from './links'
 import './permissions.css'
 
@@ -59,6 +59,8 @@ function PermissionControls({ id, language, request, busy, setBusy }: { id: stri
       {connectors.map(connector => <label key={connector.id} className="app-permission-check"><input type="checkbox" checked={view.connections.includes(connector.id)} onChange={event => void save({ connections: event.target.checked ? [...view.connections, connector.id] : view.connections.filter(value => value !== connector.id) })} /><span>{connector.name}<small>{[connector.service, connector.account].filter(Boolean).join(' · ')}</small></span></label>)}
       {connectors.length === 0 && <p className="app-permission-note">{copy.noConnections}</p>}
       <label className="app-permission-check"><input type="checkbox" checked={view.allowConnectionWrites} disabled={view.connections.length === 0} onChange={event => void save({ allowConnectionWrites: event.target.checked })} /><span>{copy.allowConnectionWrites}</span></label>
+      {Object.keys(view.declaredShared ?? {}).length > 0 && <h4>{copy.shared}</h4>}
+      {Object.entries(view.declaredShared ?? {}).map(([name, needs]) => <label key={name} className="app-permission-check"><input type="checkbox" checked={!!view.shared?.[name]} onChange={event => void save({ shared: sharedWith(view, name, event.target.checked) })} /><span>{name}<small>{sharedNames(needs.read, needs.write)}</small>{!!needs.write?.length && <small>{copy.mayChange}: {needs.write.join(', ')}</small>}</span></label>)}
     </fieldset>}
     {error && <p role="alert">{copy.failed}</p>}
   </div>

@@ -10,7 +10,7 @@ const bridgeJS = `(()=>{
 const pending=new Map(),watching=new Set();
 const recordWatchers=new Set(),sourceWatchers=new Map();
 const newId=()=>{const b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;const h=[...b].map(v=>v.toString(16).padStart(2,'0')).join('');return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)};
-const receive=e=>{const m=e.data;if(window.parent!==window&&e.source!==window.parent)return;if(!m)return;if(m.channel==='kami-app-records-changed'){for(const tell of [...recordWatchers])tell();return}if(m.channel==='kami-app-source-changed'){for(const [tell,source] of [...sourceWatchers])if(!m.source||m.source===source)tell();return}if(m.channel==='kami-app-changed'){for(const tell of [...watching])try{tell(m.value)}catch(error){setTimeout(()=>{throw error})}return}if(m.channel!=='kami-app-result')return;const p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Object.assign(new Error(m.error),{code:m.code})):p.resolve(m.value)};
+const receive=e=>{const m=e.data;if(window.parent!==window&&e.source!==window.parent)return;if(!m)return;if(m.channel==='kami-app-records-changed'){for(const tell of [...recordWatchers])tell();return}if(m.channel==='kami-app-source-changed'){for(const [tell,source] of [...sourceWatchers])if(!m.source||m.source===source)tell();return}if(m.channel==='kami-app-changed'){for(const tell of [...watching])try{tell(m.value)}catch(error){setTimeout(()=>{throw error})}return}if(m.channel!=='kami-app-result')return;const p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Object.assign(new Error(m.error),{code:m.code,reason:m.reason,field:m.field})):p.resolve(m.value)};
 window.addEventListener('message',receive);
 window.kamiReceive=m=>receive({data:m,source:window.parent});
 function call(method,args,timeout=20000){return new Promise((resolve,reject)=>{
@@ -67,8 +67,28 @@ const elsewhere=(kind,name)=>{
  return {source,read,save,collection,send:(path,body)=>call('source.send',{source,path,body},120000)};
 };
 const linked=name=>{const {collection,save,send}=elsewhere('linked',name);return {collection,write:save,connect:options=>send(['connect'],options)}};
+const shared=name=>{
+ const {collection,read,save,send}=elsewhere('shared',name),key='shared/'+name;
+ return {
+  collection:name=>{
+   const base=collection(name),page=options=>read(['records',name],options);
+   return {...base,page,
+    watchPage:(options,listener,onError)=>watch(()=>page(options),listener,onError,key),
+    search:async(q,options={})=>(await page({limit:50,...options,q})).records,
+    delete:async id=>(await save([{operation:'delete',collection:name,id}]))[0],
+    history:async id=>(await read(['history',name,id])).history,
+    sum:async(field,{by,...options}={})=>(await read(['sum',name],{...options,field,by:by&&[].concat(by).join(',')})).groups,
+   };
+  },
+  write:save,
+  definitions:()=>read(['definitions']),
+  run:async(command,input={},{once=newId()}={})=>(await send(['commands',command],{once,input})).output,
+  keep:asset=>send(['keep'],{assetId:asset.assetId||asset}),
+  watch:(read,listener,onError)=>watch(read,listener,onError,key)
+ };
+};
 window.kami={
- linked,
+ linked,shared,
  __call:call,
  newId,
  records,db:records,
