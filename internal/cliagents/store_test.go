@@ -137,6 +137,7 @@ func TestStoreSurvivesACrash(t *testing.T) {
 	store, path := openStore(t)
 	saved := map[string]bool{}
 	for round := range 12 {
+		before := len(names(t, store))
 		command := exec.Command(os.Args[0], fmt.Sprintf("round%d", round), "0")
 		command.Env = append(os.Environ(), writerVariable+"="+path)
 		var output strings.Builder
@@ -144,7 +145,9 @@ func TestStoreSurvivesACrash(t *testing.T) {
 		if err := command.Start(); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(time.Duration(60+round*7) * time.Millisecond)
+		// On a busy computer the program alone can take longer to start than any fixed time.
+		eventually(t, "the first save of a writer", func() bool { return len(names(t, store)) > before })
+		time.Sleep(time.Duration(round*7) * time.Millisecond)
 		_ = command.Process.Kill()
 		_ = command.Wait()
 		lines := strings.SplitAfter(output.String(), "\n")
