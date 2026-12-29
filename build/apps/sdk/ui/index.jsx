@@ -2,6 +2,7 @@ import React from 'react'
 import './style.js'
 import { Count, still, Swap, TabMark, useGlidingList } from './motion.jsx'
 export { BarChart, LineChart } from './charts.jsx'
+export { Select } from './select.jsx'
 export { Count }
 const { useEffect, useId, useRef, useState } = React
 const names = (...values) => values.filter(Boolean).join(' ')
@@ -39,11 +40,6 @@ function Labelled({ label, note, error, children }) {
 export function Field({ label, note, error, multiline, onChange, ...props }) {
   const Tag = multiline ? 'textarea' : 'input'
   return <Labelled label={label} note={note} error={error}>{extra => <Tag {...extra} {...props} onChange={event => onChange?.(event.target.value)} />}</Labelled>
-}
-export function Select({ label, note, error, options, onChange, ...props }) {
-  return <Labelled label={label} note={note} error={error}>{extra => <select {...extra} {...props} onChange={event => onChange?.(event.target.value)}>
-    {options.map(option => typeof option === 'string' ? <option key={option}>{option}</option> : <option key={option.value} value={option.value}>{option.label}</option>)}
-  </select>}</Labelled>
 }
 export function Toggle({ label, note, checked, onChange, ...props }) {
   return <label className="k-row"><span className="k-row-text"><span>{label}</span>{note && <span>{note}</span>}</span>

@@ -1,0 +1,5 @@
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: start }
+.stack { display: flex; flex-direction: column; gap: 24px }
+.nothing { padding: 18px; border: 1px dashed var(--kami-line); border-radius: 14px; color: var(--kami-muted); text-align: center }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -10px }
+.chosen { background: var(--kami-accent-soft) }

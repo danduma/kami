@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactElement, ReactNode, SelectHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactElement, ReactNode } from 'react'
 type Box = HTMLAttributes<HTMLElement>
 type Labelled = {label:ReactNode;note?:ReactNode;error?:ReactNode}
 export function Page(props:Omit<Box,'title'>&{title?:ReactNode}):ReactElement
@@ -9,7 +9,7 @@ export function Row(props:{title:ReactNode;note?:ReactNode;before?:ReactNode;aft
 export function Button(props:ButtonHTMLAttributes<HTMLButtonElement>&{kind?:'main'|'danger';onPress?:()=>void}):ReactElement
 export function Buttons(props:Box):ReactElement
 export function Field(props:Omit<InputHTMLAttributes<HTMLInputElement>,'onChange'>&Labelled&{multiline?:boolean;onChange?:(value:string)=>void}):ReactElement
-export function Select(props:Omit<SelectHTMLAttributes<HTMLSelectElement>,'onChange'>&Labelled&{options:(string|{value:string;label:string})[];onChange?:(value:string)=>void}):ReactElement
+export function Select(props:Partial<Labelled>&{options:(string|{value:string;label:string})[];value?:string;onChange?:(value:string)=>void;placeholder?:string;disabled?:boolean;className?:string;'aria-label'?:string}):ReactElement
 export function Toggle(props:{label:ReactNode;note?:ReactNode;checked:boolean;disabled?:boolean;onChange?:(checked:boolean)=>void}):ReactElement
 /** A round box to tick off. For the `before` of a Row without onPress. */
 export function Tick(props:{label:string;checked:boolean;disabled?:boolean;onChange?:(checked:boolean)=>void}):ReactElement

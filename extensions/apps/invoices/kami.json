@@ -1,0 +1,11 @@
+{
+  "name": "Invoices",
+  "icon": "receipt",
+  "accent": "#0a7f5c",
+  "shared": { "company": {
+    "read": ["areas", "categories", "accounts", "movements"],
+    "write": ["parties", "items", "papers", "commitments", "business"],
+    "run": ["paper.save", "paper.issue", "paper.cancel", "paper.answer", "paper.turn", "paper.receive", "paper.discard", "paper.pay", "paper.page", "paper.files", "paper.letter", "paper.send", "paper.sent", "paper.repeat", "paper.file", "report", "country", "area.set"]
+  } },
+  "widget": { "height": 240, "example": { "example": true } }
+}

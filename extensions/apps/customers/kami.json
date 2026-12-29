@@ -1,0 +1,11 @@
+{
+  "name": "Customers",
+  "icon": "people",
+  "accent": "#3b6fd4",
+  "shared": { "company": {
+    "read": ["papers", "cases", "items", "areas", "business", "categories"],
+    "write": ["parties", "deals", "touches"],
+    "run": ["party.join", "party.twins", "party.split", "paper.save"]
+  } },
+  "widget": { "height": 220, "example": { "example": true } }
+}

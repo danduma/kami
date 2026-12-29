@@ -10,6 +10,10 @@
     "./ui": {
       "types": "./ui/index.d.ts",
       "default": "./ui/index.jsx"
+    },
+    "./company": {
+      "types": "./company/index.tsx",
+      "default": "./company/index.tsx"
     }
   },
   "peerDependencies": {

@@ -27,7 +27,16 @@ const css = `
 :where(.k-buttons){display:flex;flex-wrap:wrap;gap:10px}
 :where(.k-field){display:flex;flex-direction:column;gap:6px;min-width:0}
 :where(.k-field>span){font-size:.875rem;font-weight:550}
-:where(.k-field>input,.k-field>textarea,.k-field>select){width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--kami-line);border-radius:11px;font:inherit;font-size:max(16px,1rem);color:var(--kami-ink);background:var(--kami-canvas)}
+:where(.k-field>input,.k-field>textarea,.k-field>.k-select){width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--kami-line);border-radius:11px;font:inherit;font-size:max(16px,1rem);color:var(--kami-ink);background:var(--kami-canvas)}
+:where(.k-select){display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;cursor:pointer}
+:where(.k-select:disabled){opacity:.45;cursor:default}
+:where(.k-select>span){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:where(.k-select>span[data-empty]){color:var(--kami-muted)}
+:where(.k-select>svg){flex:none;width:20px;height:20px;fill:none;stroke:var(--kami-muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:where(.k-options){position:fixed;inset:auto;z-index:10;box-sizing:border-box;max-width:calc(100vw - 16px);margin:0;padding:5px;border:1px solid var(--kami-line);border-radius:13px;color:var(--kami-ink);background:var(--kami-canvas);box-shadow:0 8px 28px rgb(0 0 0/.18);overflow:auto;outline:0;overscroll-behavior:contain}
+:where(.k-options>div){padding:10px 12px;border-radius:9px;cursor:pointer}
+:where(.k-options>div[data-at]){background:var(--kami-raised)}
+:where(.k-options>div[aria-selected=true]){font-weight:600}
 :where(.k-field>textarea){min-height:96px;resize:vertical}
 :where(.k-field>[aria-invalid=true]){border-color:var(--kami-danger)}
 :where(.k-field>.k-field-error){color:var(--kami-danger)}
@@ -83,6 +92,7 @@ const css = `
 :where(html[data-kami-opens] .k-page>:nth-child(3)){animation-delay:.08s}
 :where(html[data-kami-opens] .k-page>:nth-child(n+4)){animation-delay:.12s}
 :where(html[data-kami-opens] .k-problem,html[data-kami-opens] .k-tip){animation:k-fade .2s}
+:where(.k-options){animation:k-fade .12s}
 /* What is there in a moment needs no word about waiting. */
 :where(.k-empty[role=status]){animation:k-fade .3s .25s backwards}
 :where(.k-sheet[open]){animation:k-sheet .36s var(--kami-ease)}
