@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { app, type SharedFile } from '@kami/apps'
 import { BarChart, Button, Buttons, Empty, Field, List, Row, Section, Sheet, Stat, Stats } from '@kami/apps/ui'
 import { Chips, company, day, End, Facts, money, MoneyField, month, Note, Pill, run, t, takeFile, today, useAct, useCurrency, useLive, useRecords, Wait, Wrong } from '@kami/apps/company'
+import { Ledger } from './books'
 import { whole, type Profit, type Question } from './types'
 
 type Checked = { month: string; closed: boolean; balances: { account: string; name: string; books: { amount: number; currency: string }; bank?: { amount: number; currency: string }; difference?: { amount: number; currency: string } }[]; questions: number; missingReceipts?: Question[] | null; unsureBills?: string[]; drafts?: number; stops?: string[] }
@@ -11,7 +12,7 @@ type Amounts = { amount: number; currency: string }
 const last = (on: string) => { const at = new Date(on.slice(0, 7) + '-15T12:00:00'); at.setMonth(at.getMonth() + 1, 0); return at.toLocaleDateString('sv') }
 
 /** What stayed of the money, by month. Each month can be opened. */
-export function Months({ open, chosen }: { open: (month: string) => void; chosen?: string }) {
+export function Months({ open, chosen, books, page }: { open: (month: string) => void; chosen?: string; books: (page: string) => void; page?: string }) {
   const now = today(), years = [now.slice(0, 4), String(Number(now.slice(0, 4)) - 1)], [year, setYear] = useState(years[0]), currency = useCurrency()
   const live = useLive(() => company.run<Profit>('report', { name: 'months', from: year + '-01-01', to: year === years[0] ? last(now) : year + '-12-31' }), ['months', year]), closed = new Set(useRecords<{ month: string; state: string }>('periods', { where: { state: 'closed' }, limit: 200 }).value?.records.map(one => one.value.month))
   return <>
@@ -25,6 +26,7 @@ export function Months({ open, chosen }: { open: (month: string) => void; chosen
         <List>{[...shown].reverse().map(one => <Row key={one.month} className={one.month === chosen ? 'chosen' : undefined} title={month(one.month)} note={closed.has(one.month) ? t('Closed') : one.month === now.slice(0, 7) ? t('Still running') : t('Open')} after={<End amount={{ amount: one.profit, currency }} />} onPress={() => open(one.month)} />)}</List>
       </>
     }}</Wait>
+    <Ledger open={books} chosen={page} />
   </>
 }
 

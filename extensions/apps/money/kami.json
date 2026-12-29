@@ -3,9 +3,9 @@
   "icon": "bank",
   "accent": "#b97100",
   "shared": { "company": {
-    "read": ["areas", "papers", "parties", "periods", "rules"],
+    "read": ["areas", "chart", "papers", "parties", "periods", "rules"],
     "write": ["accounts", "movements", "categories", "commitments", "business"],
-    "run": ["movement.file", "movement.add", "movement.remove", "movement.sort", "movement.answer", "movement.match", "movement.unmatch", "movement.transfer", "movement.rate", "period.check", "period.close", "period.open", "period.folder", "report", "forecast", "area.set"]
+    "run": ["movement.file", "movement.add", "movement.remove", "movement.sort", "movement.answer", "movement.match", "movement.unmatch", "movement.transfer", "movement.rate", "period.check", "period.close", "period.open", "period.folder", "ledger.start", "ledger.rate", "ledger.export", "books", "report", "forecast", "area.set"]
   } },
   "widget": { "height": 340, "example": { "example": true } }
 }
