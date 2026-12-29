@@ -20,8 +20,8 @@ type Options = {
   pause?: number; grace?: number
 }
 
-/** For the reads of any page: long enough for an update of the server. Then the page may say that something is wrong. */
-export const pagePatience = { patience: 45_000, tries: 2 }
+/** For the reads of any page. An update takes about a minute, and a restart of Docker some more. Then the page may say that something is wrong. */
+export const pagePatience = { patience: 180_000, tries: 2 }
 export const isRead = (options?: { method?: string }) => !options?.method || options.method === 'GET'
 
 /** Resolves when the server is back, when the time is over, or when nobody waits any more. */
@@ -60,7 +60,7 @@ export async function whenBack<T>(read: (signal: AbortSignal) => Promise<T>, con
         if (time > 0) await back(connection, time, signal)
         if (connection.connecting) throw error
       } else if (++failed >= tries) throw error
-      else await rest(pause * 2 ** (failed - 1), signal)
+      else await rest(Math.min(pause * 2 ** (failed - 1), 5000), signal)
       if (signal?.aborted) throw error
     } finally { stop(); clearTimeout(late); signal?.removeEventListener('abort', leave) }
   }

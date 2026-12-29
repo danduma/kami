@@ -84,7 +84,7 @@ function QuickChat({ userId, appAccess, shell, call, shown, onTalk }: { userId: 
     if (main) return
     let active = true
     setProblem('')
-    void whenBack(() => openAccount(userId, language), noStream, { tries: 7 }).then(({ mainSessionId }) => { if (active) setMain(mainSessionId) }, error => { if (active) setProblem(accountStartError(error)) })
+    void whenBack(() => openAccount(userId, language), noStream, { tries: 20 }).then(({ mainSessionId }) => { if (active) setMain(mainSessionId) }, error => { if (active) setProblem(accountStartError(error)) })
     return () => { active = false }
   }, [userId, main, attempt])
   useEffect(() => {

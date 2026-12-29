@@ -334,7 +334,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
     if (hostReady) return
     let active = true
     // The computer may still be starting its server, or updating it.
-    void whenBack(() => openAccount(userId, initialLocale.current), noStream, { tries: 7 }).then(({ mainSessionId }) => {
+    void whenBack(() => openAccount(userId, initialLocale.current), noStream, { tries: 20 }).then(({ mainSessionId }) => {
       void saveNewKind(userId, appRequest).catch(() => {}) // Tried again when the account is next opened.
       if (active) {
         setMainSessionId(mainSessionId)
