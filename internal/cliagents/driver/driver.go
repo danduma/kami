@@ -195,6 +195,7 @@ type Model struct {
 	ID          string   `json:"id"`
 	Name        string   `json:"name"`
 	Description string   `json:"description,omitempty"`
+	Resolved    string   `json:"resolved,omitempty"` // the exact model that an alias such as opus means now
 	Efforts     []string `json:"efforts,omitempty"`
 	Default     bool     `json:"default,omitempty"`
 }

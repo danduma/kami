@@ -30,10 +30,15 @@ func DescribeAgents(all []AccountStatus, channel bool, now time.Time) string {
 		var models []string
 		for _, model := range status.Models {
 			if len(models) == describedModels {
-				models = append(models, "…")
+				models = append(models, "… (agents_status lists all)")
 				break
 			}
-			models = append(models, model.ID)
+			name := model.ID
+			if model.Resolved != "" && model.Resolved != model.ID {
+				// Without it, "opus" reads as if the newest version were missing.
+				name += " (now " + model.Resolved + ")"
+			}
+			models = append(models, name)
 		}
 		if len(models) > 0 {
 			out.WriteString(" Models: " + strings.Join(models, ", ") + ".")

@@ -542,7 +542,7 @@ func TestClaudeModelsAndQuota(t *testing.T) {
 	}
 	steps := strings.Split(string(recording), "\n")
 	models, err := driver.Claude{}.Models(t.Context(), clifixture.Environment(t, scripted(t, steps[1:3]...)))
-	if err != nil || len(models) < 3 || !models[0].Default || models[0].ID != "default" || models[1].Default || models[1].Name != "Opus" || !slices.Contains(models[1].Efforts, "xhigh") {
+	if err != nil || len(models) < 3 || !models[0].Default || models[0].ID != "default" || models[1].Default || models[1].Name != "Opus 5.6" || models[1].Resolved != "claude-opus-5-6" || models[0].Name != "Default (recommended)" || !slices.Contains(models[1].Efforts, "xhigh") {
 		t.Errorf("%+v %v", models, err)
 	}
 	answer := func(response string) driver.Environment {

@@ -124,7 +124,7 @@ func subagentParameters(designed []string) string {
 			"prompt":               text("The whole task: goal, facts, files, limits and what to report"),
 			"agent":                map[string]any{"type": "string", "enum": []string{"codex", "claude", "agy", "opencode"}},
 			"account":              text("Id or name of an account"),
-			"model":                text("A model that agents_status lists"),
+			"model":                text("A model that agents_status lists, by its id, its name or the version in resolved. An alias such as opus is the version that its resolved names."),
 			"effort":               text("An effort that agents_status lists for the model"),
 			"cwd":                  text("Working folder; without it, this chat's folder"),
 			"also_write":           map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "More folders that the agent may change. It can change only cwd otherwise."},

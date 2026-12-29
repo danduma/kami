@@ -16,9 +16,9 @@ var pickTime = time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 // The lists are as the CLIs gave them on 2026-12-25, shortened.
 var pickModels = map[CLI][]driver.Model{
 	Codex: {{ID: "gpt-6.1-sol", Name: "GPT-6.1-Sol", Default: true}, {ID: "gpt-6.1-astra", Name: "GPT-6.1-Astra"}},
-	Claude: {{ID: "default", Name: "Default (recommended)", Description: "Use the default model (currently Opus 5.6) · $4/$20 per Mtok", Default: true},
-		{ID: "opus", Name: "Opus", Description: "Opus 5.6 · For complex work and everyday tasks"},
-		{ID: "sonnet", Name: "Sonnet", Description: "Sonnet 5.6 · Cheaper than Opus"}},
+	Claude: {{ID: "default", Name: "Default (recommended)", Description: "Use the default model (currently Opus 5.6) · $4/$20 per Mtok", Resolved: "claude-opus-5-6", Default: true},
+		{ID: "opus", Name: "Opus", Description: "Opus 5.6 · For complex work and everyday tasks", Resolved: "claude-opus-5-6"},
+		{ID: "sonnet", Name: "Sonnet", Description: "Sonnet 5.6 · Cheaper than Opus", Resolved: "claude-sonnet-5-6"}},
 	Agy:      {{ID: "gemini-4-neon", Name: "Gemini 4 Neon", Default: true}, {ID: "claude-sonnet-5-6", Name: "Claude Sonnet 5.6"}},
 	OpenCode: {{ID: "openai/gpt-6.1-sol", Name: "GPT-6.1 Sol", Default: true}},
 }
@@ -101,6 +101,9 @@ func TestPick(t *testing.T) {
 		"a model by its name":               {all{claude, codex}, Request{Model: "GPT-6.1-Astra"}, "codex1 gpt-6.1-astra"},
 		"a model without its service":       {all{full, key}, Request{Model: "gpt-6.1-sol"}, "key1 openai/gpt-6.1-sol"},
 		"a version of a Claude model":       {all{codex, claude}, Request{Model: "claude-opus-5-6"}, "claude1 claude-opus-5-6"},
+		"a version as people write it":      {all{codex, claude}, Request{Model: "Opus 5.6"}, "claude1 claude-opus-5-6"},
+		"a version with Claude in front":    {all{codex, claude}, Request{Model: "Claude Opus 5.6"}, "claude1 claude-opus-5-6"},
+		"a version that nobody has":         {all{codex, claude}, Request{Model: "Opus 9"}, driver.ModelUnavailable},
 		"a model of nobody":                 {all{codex, claude}, Request{Model: "x"}, driver.ModelUnavailable},
 		"a model that the account has not":  {all{codex, claude}, Request{Account: "codex1", Model: "opus"}, driver.ModelUnavailable},
 		"a model, before the list was read": {all{unread, claude}, Request{Model: "opus"}, "claude1 opus"},

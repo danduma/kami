@@ -50,7 +50,7 @@ func (Claude) Models(ctx context.Context, env Environment) ([]Model, error) {
 	}
 	models := make([]Model, 0, len(answer.Models))
 	for _, m := range answer.Models {
-		models = append(models, Model{ID: m.Value, Name: m.DisplayName, Description: m.Description, Efforts: m.SupportedEffortLevels, Default: m.Value == "default"})
+		models = append(models, Model{ID: m.Value, Name: m.name(), Description: m.Description, Resolved: m.ResolvedModel, Efforts: m.SupportedEffortLevels, Default: m.Value == "default"})
 	}
 	if len(models) == 0 {
 		return nil, fail(ProtocolError, "Claude Code named no models", nil)
@@ -59,8 +59,17 @@ func (Claude) Models(ctx context.Context, env Environment) ([]Model, error) {
 }
 
 type claudeModel struct {
-	Value, DisplayName, Description string
-	SupportedEffortLevels           []string
+	Value, DisplayName, Description, ResolvedModel string
+	SupportedEffortLevels                          []string
+}
+
+// name has the version in it. For some accounts Claude Code calls a model only "Opus",
+// and its description begins with "Opus 5.6 · ".
+func (m claudeModel) name() string {
+	if full, _, _ := strings.Cut(m.Description, " · "); strings.HasPrefix(full, m.DisplayName+" ") {
+		return full
+	}
+	return m.DisplayName
 }
 
 func (Claude) Quota(ctx context.Context, env Environment) (Quota, error) {

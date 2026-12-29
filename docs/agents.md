@@ -212,6 +212,10 @@ when somebody asks and the answer is older than a minute; during a run the CLI's
 events update it. Models are read after signing in, after an update, once a day, and when
 a run says that its model is not available.
 
+Claude Code lists the newest model of a family by an alias, such as `opus`, and names the
+exact one in `resolvedModel`. Kami keeps that as `resolved` and tells the chat of both, so
+"Opus 5.6" is found as `opus`. No model name is built into Kami.
+
 The format of `agy usage --json` is not documented by its maker. Kami reads the form that
 has been seen so far. In any other form the quota counts as unknown.
 

@@ -296,6 +296,16 @@ func offered(s AccountStatus, asked string) (driver.Model, bool) {
 			return s.Models[at], true
 		}
 	}
+	if s.Account.CLI == Claude {
+		// People say "Claude Opus 5.6" for claude-opus-5-6, which the list calls opus.
+		version := versionWords(asked)
+		for _, m := range s.Models {
+			if m.Resolved != "" && slices.Equal(versionWords(m.Resolved), version) {
+				m.ID = m.Resolved
+				return m, true
+			}
+		}
+	}
 	// Claude Code lists only short names, such as opus, but takes those of all versions.
 	return driver.Model{ID: asked}, s.Account.CLI == Claude && strings.HasPrefix(name, "claude-")
 }
@@ -390,6 +400,11 @@ func modelWords(cli CLI, model driver.Model) []string {
 
 func wordsOf(text string) []string {
 	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+}
+
+// versionWords are the family and version of a Claude model.
+func versionWords(text string) []string {
+	return slices.DeleteFunc(wordsOf(text), func(word string) bool { return word == "claude" })
 }
 
 func within(some, all []string) bool {

@@ -15,7 +15,7 @@ func TestDescribeAgentsNamesWhoCanWorkAndKeepsStill(t *testing.T) {
 
 	const want = "Agents you can use\n\n" +
 		"- Codex \"WORK\", account work: for big changes. Models: gpt-6.1-sol, gpt-6.1-astra.\n" +
-		"- Claude Code \"HOME\", account home. Models: default, opus, sonnet. It is used up until 2026-12-25 14:00 UTC.\n"
+		"- Claude Code \"HOME\", account home. Models: default (now claude-opus-5-6), opus (now claude-opus-5-6), sonnet (now claude-sonnet-5-6). It is used up until 2026-12-25 14:00 UTC.\n"
 	if text := DescribeAgents(all, false, pickTime); text != want {
 		t.Fatalf("got\n%s\nwant\n%s", text, want)
 	}

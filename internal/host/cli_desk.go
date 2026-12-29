@@ -87,9 +87,11 @@ type agentAccountView struct {
 }
 
 type agentModel struct {
-	ID      string   `json:"id"`
-	Efforts []string `json:"efforts,omitempty"`
-	Default bool     `json:"default,omitempty"`
+	ID       string   `json:"id"`
+	Name     string   `json:"name,omitempty"`
+	Resolved string   `json:"resolved,omitempty"` // which version an alias such as opus is now
+	Efforts  []string `json:"efforts,omitempty"`
+	Default  bool     `json:"default,omitempty"`
 }
 
 // agentSignInTip is a sign-in that the owner has to finish.
@@ -152,7 +154,7 @@ func (d taskDesk) Status(ctx context.Context) (any, error) {
 		view := agentAccountView{ID: s.Account.ID, Agent: s.Account.CLI, Name: s.Account.Name, Note: s.Account.Note, Enabled: s.Account.Enabled,
 			SignedIn: s.SignedIn, Channels: s.Account.ForChannels, APIKeys: s.Account.Source == cliagents.KamiSettings, Quota: s.Quota, Problem: s.QuotaError}
 		for _, model := range s.Models {
-			view.Models = append(view.Models, agentModel{model.ID, model.Efforts, model.Default})
+			view.Models = append(view.Models, agentModel{model.ID, model.Name, model.Resolved, model.Efforts, model.Default})
 		}
 		if s.SignIn != nil && s.SignIn.State != cliagents.SignInDone {
 			tip := signInTip(*s.SignIn)
