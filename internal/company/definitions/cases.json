@@ -1,0 +1,32 @@
+{
+  "collection": "cases",
+  "title": "Questions and complaints",
+  "about": "What customers ask or complain about.",
+  "fields": [
+    {"name": "title", "title": "Title", "kind": "text", "needed": true, "search": true, "place": "list"},
+    {"name": "kind", "title": "Kind", "kind": "choice", "choices": [{"id": "question", "title": "Question"}, {"id": "complaint", "title": "Complaint"}, {"id": "return", "title": "Return"}, {"id": "request", "title": "Request"}, {"id": "other", "title": "Other"}], "place": "list"},
+    {"name": "state", "title": "State", "kind": "choice", "choices": [{"id": "new", "title": "New"}, {"id": "working", "title": "Working"}, {"id": "waiting", "title": "Waiting for them"}, {"id": "solved", "title": "Solved"}], "needed": true, "sort": true, "place": "list"},
+    {"name": "urgency", "title": "Urgency", "kind": "choice", "choices": [{"id": "low", "title": "Low"}, {"id": "normal", "title": "Normal"}, {"id": "high", "title": "High"}], "place": "list"},
+    {"name": "party", "title": "Party", "kind": "link", "to": "parties", "sort": true, "place": "list"},
+    {"name": "sender", "title": "Sender", "kind": "text", "search": true},
+    {"name": "channel", "title": "Came by", "kind": "text"},
+    {"name": "account", "title": "Account", "kind": "text", "hidden": true},
+    {"name": "conversation", "title": "Conversation", "kind": "text", "hidden": true, "sort": true},
+    {"name": "link", "title": "Link", "kind": "text"},
+    {"name": "receivedAt", "title": "Came in", "kind": "time", "sort": true, "place": "list"},
+    {"name": "due", "title": "Answer until", "kind": "time", "sort": true, "place": "list"},
+    {"name": "answeredAt", "title": "Answered at", "kind": "time"},
+    {"name": "solvedAt", "title": "Solved at", "kind": "time", "sort": true},
+    {"name": "messages", "title": "Messages", "kind": "group", "fields": [{"name": "at", "title": "At", "kind": "time"}, {"name": "from", "title": "From", "kind": "choice", "choices": [{"id": "them", "title": "Them"}, {"id": "us", "title": "Us"}, {"id": "note", "title": "Note"}]}, {"name": "by", "title": "By", "kind": "text"}, {"name": "text", "title": "Text", "kind": "text"}], "many": true},
+    {"name": "draft", "title": "Answer to send", "kind": "text"},
+    {"name": "paper", "title": "Paper", "kind": "link", "to": "papers"},
+    {"name": "items", "title": "Items", "kind": "link", "to": "items", "many": true},
+    {"name": "cause", "title": "What caused it", "kind": "text", "search": true},
+    {"name": "outcome", "title": "How it ended", "kind": "text", "search": true},
+    {"name": "cost", "title": "What it cost", "kind": "amount"},
+    {"name": "responsible", "title": "Who takes care", "kind": "text"},
+    {"name": "rating", "title": "Rating", "kind": "number"},
+    {"name": "tags", "title": "Tags", "kind": "text", "many": true, "search": true},
+    {"name": "note", "title": "Note", "kind": "text", "search": true}
+  ]
+}

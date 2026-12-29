@@ -1,0 +1,13 @@
+{
+  "collection": "rules",
+  "title": "Learned rules",
+  "about": "How bank lines are sorted. They come from the owner's answers.",
+  "fields": [
+    {"name": "contains", "title": "When it contains", "kind": "text", "needed": true, "search": true, "place": "list"},
+    {"name": "sign", "title": "Sign", "kind": "choice", "choices": [{"id": "in", "title": "In"}, {"id": "out", "title": "Out"}]},
+    {"name": "category", "title": "Category", "kind": "link", "to": "categories", "place": "list"},
+    {"name": "party", "title": "Party", "kind": "link", "to": "parties"},
+    {"name": "used", "title": "Used", "kind": "number"},
+    {"name": "note", "title": "Note", "kind": "text"}
+  ]
+}

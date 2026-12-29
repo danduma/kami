@@ -1,0 +1,19 @@
+{
+  "collection": "touches",
+  "title": "History",
+  "about": "What was said and done with a customer: mail, call, meeting, order, complaint.",
+  "fields": [
+    {"name": "kind", "title": "Kind", "kind": "choice", "choices": [{"id": "note", "title": "Note"}, {"id": "mail", "title": "Mail"}, {"id": "call", "title": "Call"}, {"id": "meeting", "title": "Meeting"}, {"id": "message", "title": "Message"}, {"id": "visit", "title": "Visit"}, {"id": "order", "title": "Order"}, {"id": "payment", "title": "Payment"}, {"id": "complaint", "title": "Complaint"}], "needed": true, "place": "list"},
+    {"name": "at", "title": "When", "kind": "time", "needed": true, "sort": true, "place": "list"},
+    {"name": "party", "title": "Party", "kind": "link", "to": "parties", "sort": true, "place": "list"},
+    {"name": "title", "title": "Title", "kind": "text", "search": true, "place": "list"},
+    {"name": "text", "title": "Text", "kind": "text", "search": true, "place": "list"},
+    {"name": "direction", "title": "Direction", "kind": "choice", "choices": [{"id": "in", "title": "From them"}, {"id": "out", "title": "To them"}]},
+    {"name": "deal", "title": "Deal", "kind": "link", "to": "deals"},
+    {"name": "paper", "title": "Paper", "kind": "link", "to": "papers"},
+    {"name": "case", "title": "Case", "kind": "link", "to": "cases"},
+    {"name": "by", "title": "Who", "kind": "text"},
+    {"name": "link", "title": "Link", "kind": "text"},
+    {"name": "message", "title": "Id of the message", "kind": "text", "hidden": true}
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "collection": "campaigns",
+  "title": "Campaigns",
+  "about": "What is told to whom, when, and what came of it.",
+  "fields": [
+    {"name": "name", "title": "Name", "kind": "text", "needed": true, "search": true, "place": "list"},
+    {"name": "state", "title": "State", "kind": "choice", "choices": [{"id": "idea", "title": "Idea"}, {"id": "planned", "title": "Planned"}, {"id": "running", "title": "Running"}, {"id": "done", "title": "Done"}], "needed": true, "sort": true, "place": "list"},
+    {"name": "channels", "title": "Channels", "kind": "choice", "choices": [{"id": "posts", "title": "Posts"}, {"id": "newsletter", "title": "Newsletter"}, {"id": "ads", "title": "Ads"}, {"id": "event", "title": "Event"}, {"id": "press", "title": "Press"}, {"id": "website", "title": "Website"}, {"id": "other", "title": "Other"}], "many": true, "place": "list"},
+    {"name": "starts", "title": "Starts", "kind": "date", "sort": true, "place": "list"},
+    {"name": "ends", "title": "Ends", "kind": "date", "sort": true},
+    {"name": "goal", "title": "Goal", "kind": "text"},
+    {"name": "audience", "title": "For whom", "kind": "text"},
+    {"name": "message", "title": "What it says", "kind": "text", "search": true},
+    {"name": "budget", "title": "Budget", "kind": "amount"},
+    {"name": "spent", "title": "Spent", "kind": "amount"},
+    {"name": "posts", "title": "Posts", "kind": "text", "many": true, "hidden": true},
+    {"name": "link", "title": "Link", "kind": "text"},
+    {"name": "reached", "title": "Reached", "kind": "number"},
+    {"name": "answers", "title": "Answers", "kind": "number"},
+    {"name": "customers", "title": "New customers", "kind": "number"},
+    {"name": "learned", "title": "What we learned", "kind": "text", "search": true},
+    {"name": "files", "title": "Files", "kind": "file", "many": true},
+    {"name": "responsible", "title": "Who takes care", "kind": "text"},
+    {"name": "note", "title": "Note", "kind": "text", "search": true}
+  ]
+}

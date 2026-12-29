@@ -1,0 +1,25 @@
+{
+  "collection": "items",
+  "title": "Products and services",
+  "about": "What is sold or bought.",
+  "fields": [
+    {"name": "name", "title": "Name", "kind": "text", "needed": true, "search": true, "sort": true, "place": "list"},
+    {"name": "number", "title": "Number (SKU)", "kind": "text", "search": true, "place": "list"},
+    {"name": "kind", "title": "Kind", "kind": "choice", "choices": [{"id": "service", "title": "Service"}, {"id": "product", "title": "Product"}]},
+    {"name": "about", "title": "Description", "kind": "text", "search": true},
+    {"name": "unit", "title": "Unit, such as hour or piece", "kind": "text"},
+    {"name": "price", "title": "Price without tax", "kind": "amount", "sort": true, "place": "list"},
+    {"name": "cost", "title": "Cost", "kind": "amount", "place": "more"},
+    {"name": "tax", "title": "Tax %", "kind": "number"},
+    {"name": "taxKind", "title": "Tax kind", "kind": "choice", "choices": [{"id": "standard", "title": "Standard"}, {"id": "reduced", "title": "Reduced"}, {"id": "super-reduced", "title": "Super-reduced"}, {"id": "zero", "title": "Zero"}, {"id": "exempt", "title": "Exempt"}, {"id": "none", "title": "No tax"}], "place": "more"},
+    {"name": "category", "title": "Category", "kind": "text", "search": true},
+    {"name": "counted", "title": "Keep count of stock", "kind": "yesno", "place": "more"},
+    {"name": "stock", "title": "Stock", "kind": "number", "place": "more"},
+    {"name": "reorderAt", "title": "Order again at", "kind": "number", "place": "more"},
+    {"name": "supplier", "title": "Supplier", "kind": "link", "to": "parties", "place": "more"},
+    {"name": "barcode", "title": "Barcode", "kind": "text", "search": true, "place": "more"},
+    {"name": "photo", "title": "Photo", "kind": "file", "place": "more"},
+    {"name": "tags", "title": "Tags", "kind": "text", "many": true, "search": true},
+    {"name": "archived", "title": "Archived", "kind": "yesno", "place": "more"}
+  ]
+}

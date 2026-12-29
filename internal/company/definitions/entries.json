@@ -1,0 +1,15 @@
+{
+  "collection": "entries",
+  "title": "Ledger",
+  "about": "Double entries, made by ledger.make from papers and bank lines.",
+  "commands": [
+    "*"
+  ],
+  "fields": [
+    {"name": "day", "title": "Date", "kind": "date", "needed": true, "sort": true, "place": "list"},
+    {"name": "text", "title": "Text", "kind": "text", "search": true, "place": "list"},
+    {"name": "lines", "title": "Lines", "kind": "group", "fields": [{"name": "account", "title": "Account", "kind": "text", "needed": true}, {"name": "amount", "title": "Amount", "kind": "amount", "needed": true}], "many": true},
+    {"name": "source", "title": "Source", "kind": "text", "sort": true},
+    {"name": "month", "title": "Month", "kind": "text", "sort": true}
+  ]
+}

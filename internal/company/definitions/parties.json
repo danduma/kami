@@ -1,0 +1,42 @@
+{
+  "collection": "parties",
+  "title": "Customers and contacts",
+  "about": "People and firms: customers, suppliers, leads, the team, authorities.",
+  "commands": [
+    "joinedInto",
+    "joined"
+  ],
+  "fields": [
+    {"name": "name", "title": "Name", "kind": "text", "needed": true, "search": true, "sort": true, "place": "list"},
+    {"name": "kind", "title": "Kind", "kind": "choice", "choices": [{"id": "person", "title": "Person"}, {"id": "firm", "title": "Firm"}, {"id": "authority", "title": "Authority"}]},
+    {"name": "roles", "title": "Roles", "kind": "choice", "choices": [{"id": "customer", "title": "Customer"}, {"id": "supplier", "title": "Supplier"}, {"id": "lead", "title": "Lead"}, {"id": "team", "title": "Team"}, {"id": "partner", "title": "Partner"}, {"id": "authority", "title": "Authority"}], "many": true, "place": "list"},
+    {"name": "email", "title": "Mail", "kind": "text", "many": true, "search": true, "place": "list"},
+    {"name": "phone", "title": "Phone", "kind": "text", "many": true, "search": true},
+    {"name": "firm", "title": "Works at", "kind": "link", "to": "parties"},
+    {"name": "jobTitle", "title": "Job title", "kind": "text"},
+    {"name": "website", "title": "Website", "kind": "text", "search": true},
+    {"name": "address", "title": "Address", "kind": "group", "fields": [{"name": "street", "title": "Street", "kind": "text"}, {"name": "more", "title": "Address line 2", "kind": "text"}, {"name": "postcode", "title": "Postcode", "kind": "text"}, {"name": "city", "title": "City", "kind": "text"}, {"name": "region", "title": "Region", "kind": "text"}, {"name": "country", "title": "Country (two letters)", "kind": "text"}], "search": true},
+    {"name": "addresses", "title": "More addresses", "kind": "group", "fields": [{"name": "label", "title": "Label", "kind": "text"}, {"name": "street", "title": "Street", "kind": "text"}, {"name": "more", "title": "Address line 2", "kind": "text"}, {"name": "postcode", "title": "Postcode", "kind": "text"}, {"name": "city", "title": "City", "kind": "text"}, {"name": "region", "title": "Region", "kind": "text"}, {"name": "country", "title": "Country (two letters)", "kind": "text"}], "many": true, "place": "more"},
+    {"name": "legalName", "title": "Legal name", "kind": "text", "search": true, "place": "more"},
+    {"name": "taxId", "title": "Tax number (VAT)", "kind": "text", "search": true, "place": "more"},
+    {"name": "companyNumber", "title": "Register number", "kind": "text", "place": "more"},
+    {"name": "language", "title": "Language", "kind": "text", "place": "more"},
+    {"name": "currency", "title": "Currency", "kind": "text", "place": "more"},
+    {"name": "paymentDays", "title": "Days to pay", "kind": "number", "place": "more"},
+    {"name": "creditLimit", "title": "Credit limit", "kind": "amount", "place": "more"},
+    {"name": "discount", "title": "Discount %", "kind": "number", "place": "more"},
+    {"name": "iban", "title": "IBAN", "kind": "text", "search": true, "place": "more"},
+    {"name": "tags", "title": "Tags", "kind": "text", "many": true, "search": true, "place": "list"},
+    {"name": "responsible", "title": "Who takes care", "kind": "text"},
+    {"name": "source", "title": "How they found us", "kind": "text"},
+    {"name": "birthday", "title": "Birthday", "kind": "date", "place": "more"},
+    {"name": "news", "title": "News by mail", "kind": "choice", "choices": [{"id": "yes", "title": "Agreed"}, {"id": "no", "title": "Declined"}], "place": "more"},
+    {"name": "newsAt", "title": "Agreed or declined on", "kind": "time", "place": "more"},
+    {"name": "newsHow", "title": "How they agreed", "kind": "text", "place": "more"},
+    {"name": "reach", "title": "Preferred way to reach them", "kind": "text", "place": "more"},
+    {"name": "note", "title": "Note", "kind": "text", "search": true},
+    {"name": "archived", "title": "Archived", "kind": "yesno", "place": "more"},
+    {"name": "joinedInto", "title": "Joined into", "kind": "link", "to": "parties", "hidden": true},
+    {"name": "joined", "title": "Joined", "kind": "group", "hidden": true}
+  ]
+}

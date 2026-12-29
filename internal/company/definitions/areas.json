@@ -1,0 +1,24 @@
+{
+  "collection": "areas",
+  "title": "Areas",
+  "about": "What was set up, by the id of the area: customers, invoices, money, support, marketing, company, stock, people, projects.",
+  "commands": [
+    "home",
+    "connection",
+    "connectionName",
+    "link"
+  ],
+  "fields": [
+    {"name": "name", "title": "Name", "kind": "text", "needed": true},
+    {"name": "state", "title": "State", "kind": "choice", "choices": [{"id": "on", "title": "On"}, {"id": "off", "title": "Off"}], "needed": true},
+    {"name": "home", "title": "Home", "kind": "choice", "choices": [{"id": "kami", "title": "In Kami"}, {"id": "outside", "title": "Outside"}], "needed": true},
+    {"name": "connection", "title": "Connected account (its id)", "kind": "text"},
+    {"name": "connectionName", "title": "Where it lives", "kind": "text"},
+    {"name": "link", "title": "Link", "kind": "text"},
+    {"name": "how", "title": "How it works", "kind": "text"},
+    {"name": "topic", "title": "Topic", "kind": "text"},
+    {"name": "people", "title": "Who works on it", "kind": "group", "fields": [{"name": "name", "title": "Name", "kind": "text", "needed": true}, {"name": "party", "title": "Party", "kind": "link", "to": "parties"}, {"name": "does", "title": "What they do", "kind": "text"}], "many": true},
+    {"name": "settings", "title": "Settings", "kind": "group"},
+    {"name": "since", "title": "Since", "kind": "date"}
+  ]
+}

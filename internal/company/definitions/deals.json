@@ -1,0 +1,24 @@
+{
+  "collection": "deals",
+  "title": "Deals",
+  "about": "Chances to sell something.",
+  "fields": [
+    {"name": "title", "title": "Title", "kind": "text", "needed": true, "search": true, "place": "list"},
+    {"name": "party", "title": "Customer", "kind": "link", "to": "parties", "place": "list", "sort": true},
+    {"name": "stage", "title": "Stage", "kind": "choice", "choices": [{"id": "new", "title": "New"}, {"id": "talking", "title": "Talking"}, {"id": "offer", "title": "Offer sent"}, {"id": "won", "title": "Won"}, {"id": "lost", "title": "Lost"}], "needed": true, "place": "list", "sort": true},
+    {"name": "worth", "title": "Worth", "kind": "amount", "place": "list", "sort": true},
+    {"name": "chance", "title": "Chance %", "kind": "number"},
+    {"name": "closes", "title": "Expected on", "kind": "date", "sort": true},
+    {"name": "nextStep", "title": "Next step", "kind": "text", "place": "list"},
+    {"name": "nextOn", "title": "Next step on", "kind": "date", "sort": true, "place": "list"},
+    {"name": "lines", "title": "What it is about", "kind": "group", "fields": [{"name": "item", "title": "Item", "kind": "link", "to": "items"}, {"name": "text", "title": "Text", "kind": "text", "needed": true}, {"name": "quantity", "title": "Quantity", "kind": "number"}, {"name": "unit", "title": "Unit", "kind": "text"}, {"name": "price", "title": "Price for one, without tax", "kind": "amount"}, {"name": "discount", "title": "Discount %", "kind": "number"}, {"name": "tax", "title": "Tax %", "kind": "number"}, {"name": "taxKind", "title": "Tax kind", "kind": "choice", "choices": [{"id": "standard", "title": "Standard"}, {"id": "reduced", "title": "Reduced"}, {"id": "super-reduced", "title": "Super-reduced"}, {"id": "zero", "title": "Zero"}, {"id": "exempt", "title": "Exempt"}, {"id": "reverse-charge", "title": "Reverse charge"}, {"id": "export", "title": "Export"}, {"id": "none", "title": "No tax"}]}, {"name": "net", "title": "Total without tax", "kind": "amount"}], "many": true, "place": "more"},
+    {"name": "quote", "title": "Quote", "kind": "link", "to": "papers", "place": "more"},
+    {"name": "source", "title": "Source", "kind": "text", "place": "more"},
+    {"name": "responsible", "title": "Who takes care", "kind": "text"},
+    {"name": "closedOn", "title": "Closed on", "kind": "date", "place": "more"},
+    {"name": "lostWhy", "title": "Why it was lost", "kind": "text", "place": "more"},
+    {"name": "rank", "title": "Rank", "kind": "number", "hidden": true},
+    {"name": "tags", "title": "Tags", "kind": "text", "many": true, "search": true, "place": "more"},
+    {"name": "note", "title": "Note", "kind": "text", "search": true}
+  ]
+}

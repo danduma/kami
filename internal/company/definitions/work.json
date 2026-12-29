@@ -1,0 +1,21 @@
+{
+  "collection": "work",
+  "title": "Projects, jobs and hours",
+  "about": "Projects, jobs, bookings, hours and absences.",
+  "fields": [
+    {"name": "name", "title": "Name", "kind": "text", "needed": true, "search": true, "place": "list"},
+    {"name": "kind", "title": "Kind", "kind": "choice", "choices": [{"id": "project", "title": "Project"}, {"id": "job", "title": "Job"}, {"id": "booking", "title": "Booking"}, {"id": "hours", "title": "Hours"}, {"id": "absence", "title": "Absence"}], "needed": true, "sort": true, "place": "list"},
+    {"name": "state", "title": "State", "kind": "choice", "choices": [{"id": "planned", "title": "Planned"}, {"id": "running", "title": "Running"}, {"id": "done", "title": "Done"}, {"id": "cancelled", "title": "Cancelled"}], "sort": true, "place": "list"},
+    {"name": "party", "title": "Customer", "kind": "link", "to": "parties", "sort": true},
+    {"name": "person", "title": "Who", "kind": "link", "to": "parties"},
+    {"name": "starts", "title": "Starts", "kind": "time", "sort": true, "place": "list"},
+    {"name": "ends", "title": "Ends", "kind": "time", "sort": true},
+    {"name": "hours", "title": "Hours", "kind": "number"},
+    {"name": "price", "title": "Price", "kind": "amount"},
+    {"name": "item", "title": "Item", "kind": "link", "to": "items"},
+    {"name": "of", "title": "Part of", "kind": "link", "to": "work"},
+    {"name": "paper", "title": "Invoiced with", "kind": "link", "to": "papers"},
+    {"name": "where", "title": "Where", "kind": "text"},
+    {"name": "note", "title": "Note", "kind": "text", "search": true}
+  ]
+}

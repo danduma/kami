@@ -1,0 +1,14 @@
+{
+  "collection": "categories",
+  "title": "Categories",
+  "about": "What money was for, in plain words.",
+  "fields": [
+    {"name": "name", "title": "Name", "kind": "text", "needed": true, "search": true, "sort": true, "place": "list"},
+    {"name": "kind", "title": "Kind", "kind": "choice", "choices": [{"id": "income", "title": "Income"}, {"id": "cost", "title": "Cost"}, {"id": "tax", "title": "Tax"}, {"id": "wages", "title": "Wages"}, {"id": "loan", "title": "Loan"}, {"id": "own", "title": "Own money"}, {"id": "transfer", "title": "Transfer"}], "needed": true, "place": "list"},
+    {"name": "number", "title": "Account number for the accountant", "kind": "text", "place": "list"},
+    {"name": "taxRate", "title": "Usual tax %", "kind": "number"},
+    {"name": "receipt", "title": "Needs a receipt", "kind": "yesno"},
+    {"name": "about", "title": "About", "kind": "text"},
+    {"name": "archived", "title": "Archived", "kind": "yesno"}
+  ]
+}

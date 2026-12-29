@@ -1,0 +1,18 @@
+{
+  "collection": "periods",
+  "title": "Months",
+  "about": "Months that were closed. period.close writes them.",
+  "commands": [
+    "*"
+  ],
+  "fields": [
+    {"name": "month", "title": "Month", "kind": "text", "needed": true, "sort": true, "place": "list"},
+    {"name": "state", "title": "State", "kind": "choice", "choices": [{"id": "closed", "title": "Closed"}, {"id": "open", "title": "Open"}], "place": "list"},
+    {"name": "balances", "title": "Balances", "kind": "group", "many": true},
+    {"name": "difference", "title": "Difference", "kind": "amount"},
+    {"name": "reason", "title": "Reason", "kind": "text"},
+    {"name": "closedAt", "title": "Closed at", "kind": "time"},
+    {"name": "closedBy", "title": "Closed by", "kind": "text"},
+    {"name": "folder", "title": "Folder", "kind": "file"}
+  ]
+}

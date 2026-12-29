@@ -1,0 +1,21 @@
+{
+  "collection": "commitments",
+  "title": "What repeats",
+  "about": "Rent, wages, subscriptions, loans, tax dates, and invoices that repeat.",
+  "fields": [
+    {"name": "name", "title": "Name", "kind": "text", "needed": true, "search": true, "place": "list"},
+    {"name": "kind", "title": "Kind", "kind": "choice", "choices": [{"id": "rent", "title": "Rent"}, {"id": "wages", "title": "Wages"}, {"id": "subscription", "title": "Subscription"}, {"id": "loan", "title": "Loan"}, {"id": "tax", "title": "Tax"}, {"id": "insurance", "title": "Insurance"}, {"id": "income", "title": "Income"}, {"id": "invoice", "title": "Invoice"}, {"id": "other", "title": "Other"}], "place": "list"},
+    {"name": "flow", "title": "Flow", "kind": "choice", "choices": [{"id": "out", "title": "Out"}, {"id": "in", "title": "In"}], "needed": true},
+    {"name": "amount", "title": "Amount", "kind": "amount", "needed": true, "place": "list"},
+    {"name": "every", "title": "Every", "kind": "choice", "choices": [{"id": "once", "title": "Once"}, {"id": "week", "title": "Week"}, {"id": "month", "title": "Month"}, {"id": "quarter", "title": "Quarter"}, {"id": "year", "title": "Year"}], "needed": true, "place": "list"},
+    {"name": "next", "title": "Next on", "kind": "date", "needed": true, "sort": true, "place": "list"},
+    {"name": "until", "title": "Until", "kind": "date"},
+    {"name": "party", "title": "Party", "kind": "link", "to": "parties"},
+    {"name": "account", "title": "Account", "kind": "link", "to": "accounts"},
+    {"name": "category", "title": "Category", "kind": "link", "to": "categories"},
+    {"name": "template", "title": "Paper that is made again", "kind": "link", "to": "papers"},
+    {"name": "estimate", "title": "Only an estimate", "kind": "yesno"},
+    {"name": "ended", "title": "Ended", "kind": "yesno"},
+    {"name": "note", "title": "Note", "kind": "text"}
+  ]
+}
