@@ -106,6 +106,9 @@ fi
 docker pull "${runtime_info#*$'\n'}"
 echo "Prepared $directory"
 printf 'Start with:\n  cd %q\n  docker compose up -d\nThen open http://localhost:8080\n' "$directory"
+if [[ "$(uname -s)" == Darwin ]]; then
+  echo 'After this Mac restarts, Kami is off until somebody signs in and starts it. To have it come back by itself: https://github.com/kamiagent/kami/blob/main/docs/manual/install.md#after-a-restart'
+fi
 # Only a word about it: an installation can also begin small, and Docker's disk can grow later.
 free="$(docker run --rm --pull=never --entrypoint df "$controller_image" -Pk / 2>/dev/null | awk 'NR == 2 { print int($4 / 1048576) }' || true)"
 if [[ -n "$free" ]]; then

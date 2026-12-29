@@ -26,6 +26,8 @@ docker compose up -d
 
 Open [localhost:8080](http://localhost:8080), create your account, and give Kami a model: your ChatGPT plan, an API key, or a model on your own computer. [First steps](docs/manual/first-steps.md)
 
+**On a Mac mini that stays on by itself:** after a restart or a power cut, Kami is off until somebody signs in and starts it. [How to have it come back by itself](docs/manual/install.md#after-a-restart)
+
 ## What it does
 
 <table>

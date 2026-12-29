@@ -11,6 +11,10 @@ Try asking Kami first. It can look at its own state and logs.
 - **An error from the provider:** check whether your plan is used up or your key has no credit, and try another model in the chat's options.
 - **"Host unavailable":** check that Docker is running, then reload the page. If that does not help, run `docker compose up -d` in the `kami` folder.
 
+## Kami is off after the computer restarted
+
+Sign in to that computer, start Docker, run `docker compose up -d` in the `kami` folder and open Kami. A Mac can also [do this by itself](install.md#let-the-mac-do-it).
+
 ## The page does not open
 
 Open [http://localhost:8080](http://localhost:8080) on the computer that runs Kami. If nothing appears, run `docker compose ps` in the `kami` folder. The `controller` line should say `healthy`. `docker compose logs controller` shows what went wrong.

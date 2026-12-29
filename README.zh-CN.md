@@ -26,6 +26,8 @@ docker compose up -d
 
 打开 [localhost:8080](http://localhost:8080)，创建账号，再给 Kami 选一个模型：你的 ChatGPT 套餐、API Key，或你自己电脑上的模型。[第一步](docs/manual/first-steps.md)
 
+**如果装在无人看管的 Mac mini 上**：重启或断电后，要有人登录并启动 Kami，它才会恢复运行。[如何让它自动恢复](docs/manual/install.md#after-a-restart)
+
 ## 它能做什么
 
 <table>
