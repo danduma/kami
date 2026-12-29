@@ -9,3 +9,4 @@
 .day-again { display: flex; flex-wrap: wrap; gap: 8px; } .day-again button { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 260px; height: 32px; padding: 0 12px; border-radius: 9px; background: var(--accent-soft); font-size: 13px; } .day-again button:hover { background: var(--accent-soft-hover, color-mix(in srgb,var(--accent) 16%,var(--canvas))); }
 .day-again svg { flex: none; color: var(--accent); } .day-again span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .day-start .waiting-body > * { max-width: 520px; }
+.day-needs button { max-width: 100%; }

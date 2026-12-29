@@ -1,7 +1,7 @@
 // What Kami, apps and people may do now. Each row is changed where it belongs, so this only names the call.
 import { saveFetchPermission } from '../apps/fetchPermissions.ts'
 import { saveAppGrants, type AppGrants } from '../apps/grants.ts'
-import { reviewText } from '../agents/review.ts'
+import { messagesText, reviewText } from '../agents/review.ts'
 import { eventText } from '../chat/cards/event.ts'
 import { channelCalls, connectionCalls, type ConnectionAccess } from '../api/connectionCalls.ts'
 
@@ -46,7 +46,7 @@ export function permissionWords(row: Permission, all: Permission[], t: T, langua
   if (row.kind === 'server') return [t('Asks before every change')]
   if (row.kind === 'site') return [row.address!]
   if (row.anywhere) return [...(row.account && row.account !== row.title ? [row.account] : []), row.anywhere === 'events' ? eventText(language, 'may') : reviewText(language, 'mayAct', row.always)]
-  if (row.kind === 'task') return [reviewText(language, row.message ? 'mayMessage' : 'mayAct', row.always)]
+  if (row.kind === 'task') return [row.message ? messagesText(language, 'mayMessage', row.always) : reviewText(language, 'mayAct', row.always)]
   if (row.kind === 'person') return [row.sentence ?? '', row.until ? t('Until {date}', { date: new Date(row.until).toLocaleDateString(language, { dateStyle: 'medium' }) }) : ''].filter(Boolean)
   const { connections = [], networkOrigins = [] } = row.grants ?? {}
   const accounts = connections.map(id => all.find(other => other.kind === 'account' && other.id === id)?.title ?? id)

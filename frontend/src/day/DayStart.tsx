@@ -17,6 +17,8 @@ import { useLocale } from '../locale'
 import { WaitingRows } from '../panel/WaitingRows'
 import { useTopics } from '../topics/useTopics'
 import { calendarAt, pickUp, restOfDay, type CalendarEntry } from './day'
+import { needText, needsTitle } from './needs'
+import { useNeeds } from './useNeeds'
 import './day.css'
 
 export type DayProps = {
@@ -46,6 +48,7 @@ export function DayStart({ greeting, userId, mainChat, waiting, activity, cache,
     return () => { abort.abort(); clearInterval(timer); document.removeEventListener('visibilitychange', look) }
   }, [userId])
 
+  const needs = useNeeds((path, init) => request(path, init, userId), apps, now)
   const today = useMemo(() => restOfDay(entries, list.schedules, now), [entries, list.schedules, now])
   const again = useMemo(() => pickUp([
     ...topics.rows.filter(row => row.sessionId !== mainChat && !row.isMain).map(row => ({ key: row.sessionId, kind: 'chat' as const, at: Date.parse(row.lastMessageAt ?? row.createdAt), title: chatTitle(row.sessionId), icon: row.topicChat ? <Hash size={14} /> : <MessageSquare size={14} />, open: () => onChat(row.sessionId) })),
@@ -53,11 +56,12 @@ export function DayStart({ greeting, userId, mainChat, waiting, activity, cache,
     ...apps.filter(app => app.published).map(app => ({ key: app.id, kind: 'app' as const, at: Date.parse(app.updatedAt), title: app.title, icon: <AppIcon app={app} size={14} />, open: () => onApp(app.id) })),
   ].filter(row => row.title)), [topics, topics.rows, documents, apps, mainChat, chatTitle, onChat, onApp])
 
-  const needs = !read ? '' : items.length > 1 ? deskText(language, 'manyNeed', { count: items.length }) : deskText(language, items.length ? 'oneNeeds' : 'noneNeeds')
+  const waits = !read ? '' : items.length > 1 ? deskText(language, 'manyNeed', { count: items.length }) : deskText(language, items.length ? 'oneNeeds' : 'noneNeeds')
   return <section className="day-start" aria-label={t('Today')}>
     <p className="day-date"><span>{new Date(now).toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'long' })}</span></p>
-    <header><HarnessAvatar className="day-face" size={56} /><div><h2>{greeting}</h2><p>{needs}{running > 0 && ' ' + deskText(language, running > 1 ? 'manyRun' : 'oneRuns', { count: running })}</p></div></header>
+    <header><HarnessAvatar className="day-face" size={56} /><div><h2>{greeting}</h2><p>{waits}{running > 0 && ' ' + deskText(language, running > 1 ? 'manyRun' : 'oneRuns', { count: running })}</p></div></header>
     <WaitingRows list={waiting} userId={userId} chatTitle={chatTitle} onSignIn={onSignIn} onChat={onChat} />
+    {needs.length > 0 && <><h3>{needsTitle(language)}</h3><div className="day-again day-needs">{needs.map(({ need, app }) => <button type="button" key={need.what} onClick={() => onApp(app.id)}><AppIcon app={app} size={14} /><span>{needText(language, need)}</span></button>)}</div></>}
     {today.length > 0 && <><h3>{t('Today')}</h3><ul className="day-rows">{today.slice(0, shownRows).map(row => {
       const inside = <>{row.kind === 'task' ? <CalendarClock size={15} aria-hidden="true" /> : <CalendarDays size={15} aria-hidden="true" />}<time>{row.at === undefined ? deskText(language, 'wholeDay') : row.at <= now ? deskText(language, 'now') : clock(row.at, language)}</time><span>{row.title || t('Scheduled task')}</span></>
       return <li key={row.key}>{row.kind === 'task' ? <button type="button" onClick={onTasks} title={t('Scheduled task')}>{inside}</button> : <div>{inside}</div>}</li>

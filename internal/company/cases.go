@@ -56,6 +56,7 @@ func (s *Service) sendCase(ctx context.Context, d *shared.Database, author share
 			return err
 		}
 		l = Letter{To: in.To, Text: strings.TrimSpace(cmp.Or(in.Text, c.Draft)), Files: []shared.File{}, Connection: cmp.Or(in.Connection, c.Account), Subject: in.Subject, About: LetterAbout{Case: in.ID, Solve: in.Solve}}
+		l.Saved = l.To == ""
 		if l.To == "" && strings.Contains(c.Sender, "@") {
 			l.To = c.Sender
 		}

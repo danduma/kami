@@ -85,3 +85,4 @@
   .rail-files { display: flex !important; }
   .board { padding: 18px 18px 40px; }
 }
+.board-needs { display: grid; gap: 2px; margin: 0 -10px 22px; } .board-needs button { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 10px; border-radius: 10px; font-size: 15px; text-align: left; } .board-needs button:hover { background: var(--surface-2); } .board-needs svg { flex: none; color: var(--accent); }

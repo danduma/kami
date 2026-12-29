@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Text, View } from 'react-native'
 import { MailCheck, Pencil } from 'lucide-react-native'
 import { canAlways, canSend, draftFields, draftProblem, draftText, editableFields, editedDraft, hasEdits, keepDraft, type DraftText, type SavedDraft } from '../../../frontend/src/chat/cards/draft'
-import { reviewText } from '../../../frontend/src/agents/review'
+import { messagesText, reviewText } from '../../../frontend/src/agents/review'
 import type { Controller } from '../api'
 import { useLocale } from '../locale'
 import { accent, Button, Field, Hint, line, s } from '../ui'
@@ -49,7 +49,7 @@ export function DraftBody({ draft, api, answered }: { draft: SavedDraft; api: Co
         <Text selectable style={s.body}>{text.body}</Text>
       </View>}
     {draft.attachments?.map((name, index) => <Text key={index} style={s.meta}>📎 {name}</Text>)}
-    <Hint>{always ? reviewText(language, 'coversMessages', draft.always) : t('Nothing is sent until you press Send.')}</Hint>
+    <Hint>{always ? messagesText(language, 'coversMessages', draft.always) : t('Nothing is sent until you press Send.')}</Hint>
     {!!error && <Hint error>{t(error)}</Hint>}
     <View style={[s.row, { justifyContent: 'flex-end', flexWrap: 'wrap' }]}>
       {editing

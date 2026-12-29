@@ -5,6 +5,10 @@ import { goalMessage, ideaSections, postMessage, validDue, type BoardPage, type 
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker'
 import { byTopic } from '../../../frontend/src/topics/filter'
 import { useTopics } from '../../../frontend/src/topics/useTopics'
+import { useKnownApps } from '../../../frontend/src/apps/placesContext'
+import { needText, needsTitle } from '../../../frontend/src/day/needs'
+import { useNeeds } from '../../../frontend/src/day/useNeeds'
+import { AppIcon } from '../appIcons'
 import { Bell } from '../agents/Bell'
 import { TopicChips } from '../AppTopic'
 import { TopicFilter } from '../topics/TopicFilter'
@@ -20,7 +24,7 @@ type Props = {
   ask: (text: string, send?: boolean, topic?: string) => void
   /** The topic whose goals are shown. */
   topic?: string; onTopic: (slug?: string) => void
-  onTasks: () => void
+  onTasks: () => void; onApp: (id: string) => void
 }
 
 /** The buttons beside the menu, and the name of the page under them. */
@@ -40,7 +44,7 @@ export function PlansTop({ value, topInset, onChange }: { value: 'goals' | 'task
   </View>
 }
 
-export function BoardScreen({ api, page, active, topInset, bottomInset, ask, topic, onTopic, onTasks }: Props) {
+export function BoardScreen({ api, page, active, topInset, bottomInset, ask, topic, onTopic, onTasks, onApp }: Props) {
   const { t } = useLocale()
   const state = useBoard(api, active)
   const { board, error, off } = state
@@ -59,9 +63,19 @@ export function BoardScreen({ api, page, active, topInset, bottomInset, ask, top
   return <View style={{ flex: 1, backgroundColor: '#fff' }}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.page, { paddingBottom: bottomInset + 20 }]} refreshControl={refresher}>
       {top}
-      {!board ? !error && <ActivityIndicator color={muted} /> : today ? <><Ideas state={state} ask={ask} /><Feed state={state} ask={ask} /></>
+      {!board ? !error && <ActivityIndicator color={muted} /> : today ? <><Business api={api} active={active} onApp={onApp} /><Ideas state={state} ask={ask} /><Feed state={state} ask={ask} /></>
         : <Goals state={state} ask={ask} topic={topic} onTopic={onTopic} />}
     </ScrollView>
+  </View>
+}
+
+/** What waits for the owner in their business. Nothing on a quiet day, and without a business. */
+function Business({ api, active, onApp }: Pick<Props, 'api' | 'active' | 'onApp'>) {
+  const { language } = useLocale(), needs = useNeeds((path, init) => api.request(path, init), useKnownApps(), active)
+  return needs.length > 0 && <View style={{ gap: 4 }}>
+    <Text accessibilityRole="header" style={styles.section}>{needsTitle(language)}</Text>
+    {needs.map(({ need, app }) => <Pressable key={need.what} accessibilityRole="button" onPress={() => onApp(app.id)} style={({ pressed }) => [s.row, { minHeight: 48, gap: 12 }, pressed && s.pressed]}>
+      <AppIcon app={app} box={34} size={18} /><Text style={[s.body, { flex: 1 }]}>{needText(language, need)}</Text></Pressable>)}
   </View>
 }
 

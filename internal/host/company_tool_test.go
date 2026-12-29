@@ -316,3 +316,85 @@ func writeTemp(t *testing.T, name, text string) string {
 	}
 	return path
 }
+
+// A reminder waits once however often the task runs. When the owner allows it always, the next
+// ones to anybody go out by themselves, but only those that Kami wrote.
+func TestRemindersMayGoOutByThemselves(t *testing.T) {
+	f := newCompanyFixture(t)
+	f.desk.Print = func(context.Context, string) ([]byte, error) { return []byte("%PDF"), nil }
+	f.connectMail()
+	f.call(`{"operation":"write","changes":[{"operation":"put","collection":"business","id":"main","value":{"name":"Tinta Print","country":"DE","currency":"EUR","language":"de","taxRate":19,"paymentDays":14}},{"operation":"put","collection":"parties","id":"korn","value":{"name":"Bakery Korn","email":["office@korn.test"]}},{"operation":"put","collection":"parties","id":"mill","value":{"name":"Mill","email":["mill@mill.test"]}}]}`)
+	late := func(party string) string {
+		t.Helper()
+		made := struct{ ID string }{}
+		if err := json.Unmarshal([]byte(f.call(`{"operation":"run","command":"paper.save","input":{"kind":"invoice","party":"`+party+`","lines":[{"text":"Menus","price":{"amount":2000,"currency":"EUR"}}]}}`)), &made); err != nil {
+			t.Fatal(err)
+		}
+		database, err := f.desk.Open(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		issue := `{"id":"` + made.ID + `","date":"` + time.Now().AddDate(0, 0, -30).Format(time.DateOnly) + `"}`
+		if _, err := database.Run(t.Context(), shared.Author{Kind: "owner"}, "", "paper.issue", json.RawMessage(issue)); err != nil {
+			t.Fatal(err)
+		}
+		return made.ID
+	}
+	f.tool.scope = func(context.Context) connectors.Scope {
+		return connectors.Scope{All: true, Unattended: true, Origin: approvals.Origin{Chat: f.main, TaskIDs: []string{"late-invoices"}}}
+	}
+	remind := func(id, more string) string {
+		t.Helper()
+		return f.call(`{"operation":"run","command":"paper.send","input":{"id":"` + id + `","reminder":true` + more + `}}`)
+	}
+	one := func() approvals.Request {
+		t.Helper()
+		waiting, err := f.asks.WaitingHeld()
+		if err != nil || len(waiting) != 1 {
+			t.Fatal(waiting, err)
+		}
+		return waiting[0]
+	}
+	korn := late("korn")
+	remind(korn, "")
+	first := one()
+	if out := remind(korn, ""); !strings.Contains(out, "already") || one().Hash != first.Hash {
+		t.Fatal(out)
+	}
+	if out := remind(korn, `,"text":"Dear Korn, please pay."`); !strings.Contains(out, "took the place") || !strings.Contains(one().Detail, "Dear Korn") {
+		t.Fatal(out)
+	}
+	if lasting, ok := f.asks.Lasting(one()); !ok || lasting.Name == connectors.Reminders {
+		t.Fatal("words that Kami did not choose itself", lasting, ok)
+	}
+	remind(korn, "")
+	r := one()
+	if lasting, ok := f.asks.Lasting(r); !ok || lasting.Name != connectors.Reminders || !lasting.Message {
+		t.Fatal(lasting, ok)
+	}
+	if _, err := f.asks.AnswerAlways(r.ID, r.Hash, nil); err != nil {
+		t.Fatal(err)
+	}
+	if done := <-f.reports; done.State != approvals.Done {
+		t.Fatalf("%+v", done)
+	}
+	mill := late("mill")
+	if out := remind(mill, ""); !strings.Contains(out, "allows this every time") {
+		t.Fatal(out)
+	}
+	if done := <-f.reports; done.State != approvals.Done || done.AnsweredBy != approvals.ByStanding || len(f.web.made()) != 2 {
+		t.Fatalf("%+v %v", done, f.web.made())
+	}
+	// A second one on the same day, or with other words, asks.
+	remind(mill, "")
+	r = one()
+	if _, err := f.asks.Answer(r.ID, r.Hash, false); err != nil {
+		t.Fatal(err)
+	}
+	<-f.reports
+	remind(late("korn"), `,"to":"else@else.test"`)
+	one()
+	if len(f.web.made()) != 2 {
+		t.Fatal(f.web.made())
+	}
+}

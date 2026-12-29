@@ -45,6 +45,11 @@ type Letter struct {
 	Thread     string        `json:"thread,omitempty"`
 	ReplyTo    string        `json:"replyTo,omitempty"`
 	About      LetterAbout   `json:"about"`
+	// Repeats: Kami chose all of it, and the last reminder is a week ago. Then a reminder may go
+	// out by itself, if the owner allowed that.
+	Repeats bool `json:"-"`
+	// Saved says that it goes to the address that is kept with the customer or the case.
+	Saved bool `json:"-"`
 }
 
 // LetterAbout is what is noted once the mail went out.
@@ -52,8 +57,13 @@ type LetterAbout struct {
 	Paper    string `json:"paper,omitempty"`
 	Case     string `json:"case,omitempty"`
 	Reminder bool   `json:"reminder,omitempty"`
-	Solve    bool   `json:"solve,omitempty"`
+	// Level of the reminder, so that two of the same never go out.
+	Level int  `json:"level,omitempty"`
+	Solve bool `json:"solve,omitempty"`
 }
+
+// remindAgain is how many days a customer has after a reminder.
+const remindAgain = 7
 
 type letterInput struct {
 	ID         string `json:"id"`
@@ -87,6 +97,9 @@ func (s *Service) write(ctx context.Context, tx *shared.Tx, in letterInput) (Let
 	if err := s.sendable(p, in.Reminder); err != nil {
 		return l, err
 	}
+	if in.Reminder {
+		l.About.Level = len(p.Reminders) + 1
+	}
 	b, err := business(ctx, tx)
 	if err != nil {
 		return l, err
@@ -98,7 +111,9 @@ func (s *Service) write(ctx context.Context, tx *shared.Tx, in letterInput) (Let
 			return l, err
 		}
 		if l.To == "" && len(who.Email) > 0 {
-			l.To = who.Email[0]
+			l.To, l.Saved = who.Email[0], true
+			l.Repeats = in.Reminder && in.Subject == "" && in.Text == "" && p.Due != "" && daysBetween(p.Due, s.today()) > 0 &&
+				(len(p.Reminders) == 0 || daysBetween(p.Reminders[len(p.Reminders)-1].On, s.today()) >= remindAgain)
 		}
 	}
 	all, err := letterTexts()
@@ -217,6 +232,9 @@ func (s *Service) Ready(ctx context.Context, raw json.RawMessage) error {
 		p, err := paper(ctx, tx, about.Paper)
 		if err != nil {
 			return err
+		}
+		if n := len(p.Reminders); about.Level > 0 && n >= about.Level {
+			return shared.Refuse("another reminder of %s went out on %s", p.Number, p.Reminders[n-1].On)
 		}
 		return s.sendable(p, about.Reminder)
 	})

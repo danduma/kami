@@ -276,6 +276,9 @@ func (s *Service) lasting(r approvals.Request) (approvals.Lasting, bool) {
 			}
 		}
 		slices.Sort(people)
+		if d.held.Repeats != "" {
+			return approvals.Lasting{What: approvals.Same("letters", r.Connection, d.held.Account, d.held.Repeats), Name: d.held.Repeats, Message: true}, true
+		}
 		// The owner has not seen the files of the next message, so one with files is asked for. A
 		// Letter has only files that the Host made and attached itself, and is allowed apart.
 		what := "message"

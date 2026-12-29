@@ -36,8 +36,11 @@ type heldRequest struct {
 	// allow such requests for good.
 	Event *cards.Event `json:"event,omitempty"`
 	Lasts bool         `json:"lasts,omitempty"`
-	// About is what a Letter belongs to.
-	About json.RawMessage `json:"about,omitempty"`
+	// About is what a Letter belongs to, Repeats its sort, and Written tells whether it is still
+	// as it was written.
+	About   json.RawMessage `json:"about,omitempty"`
+	Repeats string          `json:"repeats,omitempty"`
+	Written string          `json:"written,omitempty"`
 }
 
 type heldTool struct {
@@ -63,7 +66,7 @@ func (s Scope) origin(c Connection) approvals.Origin {
 	origin.Connection = c.ID
 	if origin.Shared != nil {
 		shared := *origin.Shared
-		shared.OwnerDecides = !s.Changes[c.ID] || c.Access == ReadOnly
+		shared.OwnerDecides = shared.Area == "" && !s.Changes[c.ID] || shared.Area != "" && shared.OwnerDecides || c.Access == ReadOnly
 		origin.Shared = &shared
 	}
 	return origin

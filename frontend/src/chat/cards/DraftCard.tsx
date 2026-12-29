@@ -3,7 +3,7 @@ import { MailCheck, Paperclip, Pencil } from 'lucide-react'
 import { answerDraft, saveDraft } from '../../api/controller'
 import { useLocale } from '../../locale'
 import { canAlways, canSend, draftFields, draftProblem, draftText, editableFields, editedDraft, hasEdits, keepDraft, type DraftText, type SavedDraft } from './draft'
-import { reviewText } from '../../agents/review'
+import { messagesText, reviewText } from '../../agents/review'
 import { CardFrame } from './CardView'
 
 const labels = { to: 'To', cc: 'Cc', bcc: 'Bcc', subject: 'Subject', body: 'Message' } as const
@@ -53,7 +53,7 @@ export function DraftBody({ draft, userId }: { draft: SavedDraft; userId: string
       <p>{text.body}</p>
     </div>}
     {!!draft.attachments?.length && <div>{draft.attachments.map((name, index) => <small key={index}><Paperclip size={12} aria-hidden="true" /> {name}</small>)}</div>}
-    <small>{always ? reviewText(language, 'coversMessages', draft.always) : t('Nothing is sent until you press Send.')}</small>
+    <small>{always ? messagesText(language, 'coversMessages', draft.always) : t('Nothing is sent until you press Send.')}</small>
     {error && <div role="alert" className="feedback">{t(error)}</div>}
     <div className="chat-card-actions">
       {editing

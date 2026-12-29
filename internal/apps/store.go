@@ -46,6 +46,8 @@ type App struct {
 	Chat string `json:"chat"`
 	// Market tells an App that came from the market from the owner's own. See Grants.
 	Market bool `json:"market,omitempty"`
+	// Shipped is the name of an App that comes with Kami. It is filled in for the list of Apps.
+	Shipped string `json:"shipped,omitempty"`
 	// Presentation is filled in for the list of Apps.
 	Presentation *Presentation `json:"presentation,omitempty"`
 	// Warning is filled in for whoever has just published a build.
@@ -209,7 +211,12 @@ func (s *Store) List(ctx context.Context) ([]App, error) {
 	if err != nil {
 		return nil, err
 	}
+	ready, err := s.shipped(ctx)
+	if err != nil {
+		return nil, err
+	}
 	for i := range result {
+		result[i].Shipped = ready[result[i].ID]
 		if err := s.describeRecordPosition(ctx, &result[i]); err != nil {
 			slog.Error("read an App's record position", "app", result[i].ID, "error", err)
 		}

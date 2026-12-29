@@ -12,6 +12,8 @@ export type AppRow = {
   projectPath: string
   published: boolean
   market?: boolean
+  /** The name of an app that comes with Kami, such as money. */
+  shipped?: string
   pinned: boolean
   updatedAt: string
   /** The published build, which its files are loaded from. A draft has none. */

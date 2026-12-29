@@ -3,6 +3,7 @@ package connectors
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	"kami/internal/approvals"
 	"kami/internal/cards"
 	"kami/thirdparty/accounts"
 )
@@ -30,9 +32,16 @@ type Letter struct {
 	// Thread is the conversation in Gmail that this answers, and ReplyTo the Message-ID of the mail in it.
 	Thread  string
 	ReplyTo string
-	// About is what the mail belongs to. Letters gets it before and after sending.
+	// About is what the mail belongs to. Letters gets it before and after sending. Two letters
+	// about the same never wait at once.
 	About json.RawMessage
+	// Repeats names a sort of letter that the owner can allow for good as a whole, whoever gets
+	// it, because Kami's own code chose its words, its files and its address. Clients know the word.
+	Repeats string
 }
+
+// Reminders are the letters about late invoices.
+const Reminders = "kami:reminders"
 
 type LetterFile struct {
 	Name string
@@ -50,6 +59,9 @@ type Letters interface {
 
 // ErrNoMail says that no connected account can send a mail.
 var ErrNoMail = errors.New("no connected account can send mail. Google and Microsoft can, once they are connected")
+
+// ErrManyMail says that the account has to be named.
+var ErrManyMail = errors.New("say from which account in connection")
 
 // UseLetters comes before the approvals start.
 func (s *Service) UseLetters(letters Letters) { s.options.Letters = letters }
@@ -80,7 +92,7 @@ func (s *Service) mailer(scope Scope, id string) (Connection, error) {
 		for _, c := range can {
 			names = append(names, c.ID+" ("+c.Account+")")
 		}
-		return Connection{}, fmt.Errorf("say from which account in connection: %s", strings.Join(names, ", "))
+		return Connection{}, fmt.Errorf("%w: %s", ErrManyMail, strings.Join(names, ", "))
 	}
 	return can[0], nil
 }
@@ -140,7 +152,52 @@ func (s *Service) Send(ctx context.Context, scope Scope, letter Letter) (string,
 		names = append(names, file.Name)
 	}
 	detail := fmt.Sprintf("To: %s\nSubject: %s\nFiles: %s\n\n%s", letter.To, letter.Subject, strings.Join(names, ", "), letter.Text)
-	return s.hold(scope, c, requestKind, letter.Reason, detail, heldRequest{Account: c.Account, Request: in, About: letter.About})
+	held := heldRequest{Account: c.Account, Request: in, About: letter.About, Repeats: letter.Repeats, Written: letter.fingerprint()}
+	if said, waits, err := s.waits(scope, c, letter, detail, held); err != nil || waits {
+		return said, err
+	}
+	return s.hold(scope, c, requestKind, letter.Reason, detail, held)
+}
+
+func (l Letter) fingerprint() string {
+	data, _ := json.Marshal([]any{l.To, l.Subject, l.Text, l.Files, l.Thread})
+	return fmt.Sprintf("%x", sha256.Sum256(data))
+}
+
+// waits finds the letter about the same that the owner has not answered yet. One that is as it
+// was written then stays, with what the owner changed on it, and another one takes its place.
+func (s *Service) waits(scope Scope, c Connection, letter Letter, detail string, held heldRequest) (string, bool, error) {
+	if letter.About == nil {
+		return "", false, nil
+	}
+	waiting, err := s.options.Approvals.WaitingHeld()
+	if err != nil {
+		return "", false, err
+	}
+	origin := scope.origin(c)
+	for _, r := range waiting {
+		var other heldRequest
+		if r.Kind != requestKind || r.Connection != c.ID || !sameAsker(r.Shared, origin.Shared) || json.Unmarshal(r.Payload, &other) != nil || !bytes.Equal(other.About, letter.About) || other.Account != c.Account {
+			continue
+		}
+		if other.Written == held.Written {
+			return "This mail waits for the owner already, so nothing was added", true, nil
+		}
+		card := r.Card
+		card.Detail, card.Reason = detail, clip(strings.TrimSpace(letter.Reason), 500)
+		if card.Payload, err = json.Marshal(held); err != nil {
+			return "", false, err
+		}
+		if r, err = s.options.Approvals.Revise(r.ID, r.Hash, card); err != nil {
+			return "", false, err
+		}
+		return r.WaitText() + ". It took the place of the mail that was waiting", true, nil
+	}
+	return "", false, nil
+}
+
+func sameAsker(a, b *approvals.Shared) bool {
+	return a == nil && b == nil || a != nil && b != nil && a.Channel == b.Channel && a.Sender == b.Sender && a.OwnerDecides == b.OwnerDecides
 }
 
 const (

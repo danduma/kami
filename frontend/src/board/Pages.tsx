@@ -9,6 +9,11 @@ import { useBoardState, type BoardPageState } from './useBoardState'
 import { byTopic } from '../topics/filter'
 import { TopicFilter } from '../topics/TopicFilter'
 import { useTopics } from '../topics/useTopics'
+import { request } from '../api/controller'
+import { AppIcon } from '../apps/AppIcon'
+import { useKnownApps } from '../apps/placesContext'
+import { needText, needsTitle } from '../day/needs'
+import { useNeeds } from '../day/useNeeds'
 
 /** With `topic` it is asked in the chat of that topic. */
 type Ask = (text: string, send?: boolean, topic?: string) => void
@@ -18,7 +23,7 @@ export type BoardClient = { calls: BoardCalls; proactive: ProactiveSwitch; media
 const awake = () => !document.hidden
 type PageProps = { state: BoardPageState & { board: Board }; ask: Ask }
 
-export function BoardView({ client, page, tabs, ask, topic, onTopic }: { client: BoardClient; page: BoardPage; /** Leads to the other half of the page. */ tabs?: ReactNode; ask: Ask; topic?: string; onTopic: (slug?: string) => void }) {
+export function BoardView({ client, page, tabs, ask, topic, onTopic, onApp }: { client: BoardClient; onApp?: (id: string) => void; page: BoardPage; /** Leads to the other half of the page. */ tabs?: ReactNode; ask: Ask; topic?: string; onTopic: (slug?: string) => void }) {
   const { t } = useLocale()
   const state = useBoardState(client.calls, client.proactive, awake)
   const { board, error, off } = state
@@ -32,9 +37,15 @@ export function BoardView({ client, page, tabs, ask, topic, onTopic }: { client:
     {tabs}
     {error && <p className="feedback" role="alert">{t(error)}</p>}
     {written && off && <div className="board-notice"><p>{t('Kami writes this page while proactive assistance is on.')}</p><button type="button" className="primary-button" onClick={() => void state.turnOn()}>{t('Turn on')}</button></div>}
-    {!loaded ? !error && <LoaderCircle className="spinner board-loading" /> : page === 'feed' ? <><Ideas state={loaded} ask={ask} /><Feed state={loaded} ask={ask} /></>
+    {!loaded ? !error && <LoaderCircle className="spinner board-loading" /> : page === 'feed' ? <>{onApp && <Business onApp={onApp} />}<Ideas state={loaded} ask={ask} /><Feed state={loaded} ask={ask} /></>
       : page === 'goals' ? <Goals state={loaded} ask={ask} topic={topic} onTopic={onTopic} /> : <Library source={client.media} media={loaded.board.media} />}
   </div>
+}
+
+/** What waits for the owner in their business. Nothing on a quiet day, and without a business. */
+function Business({ onApp }: { onApp: (id: string) => void }) {
+  const { language } = useLocale(), needs = useNeeds(request, useKnownApps())
+  return needs.length > 0 && <><h2>{needsTitle(language)}</h2><div className="board-needs">{needs.map(({ need, app }) => <button type="button" key={need.what} onClick={() => onApp(app.id)}><AppIcon app={app} size={16} /><span>{needText(language, need)}</span></button>)}</div></>
 }
 
 function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {

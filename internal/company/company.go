@@ -71,7 +71,7 @@ func New(store *shared.Store) *Service {
 }
 
 func (s *Service) commands() []shared.Command {
-	return slices.Concat(partyCommands(), s.areaCommands(), s.paperCommands(), s.movementCommands(), s.periodCommands(), s.reportCommands(), s.fileCommands(), s.letterCommands(), s.mapCommands())
+	return slices.Concat(partyCommands(), s.areaCommands(), s.paperCommands(), s.movementCommands(), s.periodCommands(), s.reportCommands(), s.fileCommands(), s.letterCommands(), s.mapCommands(), s.needCommands())
 }
 
 func (s *Service) Exists() bool { return s.Shared.Has(Name) }

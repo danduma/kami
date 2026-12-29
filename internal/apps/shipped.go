@@ -113,6 +113,24 @@ func (s *Store) ShippedID(ctx context.Context, name string) (string, error) {
 	return id, err
 }
 
+// shipped has the name of each App that comes with Kami, by its ID.
+func (s *Store) shipped(ctx context.Context) (map[string]string, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT app_id,name FROM shipped_apps")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	names := map[string]string{}
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		names[id] = name
+	}
+	return names, rows.Err()
+}
+
 func digestFiles(files fs.FS) (string, error) {
 	sum := sha256.New()
 	err := fs.WalkDir(files, ".", func(path string, entry fs.DirEntry, err error) error {

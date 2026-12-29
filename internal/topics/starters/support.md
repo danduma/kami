@@ -27,8 +27,8 @@ tasks:
   at: "11:00"
   ask_first: true
   instructions: |
-    Look for cases that are not solved and are due by tomorrow, or that nobody answered for a day. Show the owner at
-    most five, the most urgent first, each with its draft. Stay silent if there are none.
+    Run the command needs of the tool company and take its cases: those somebody has to answer by the next working
+    day. Show the owner at most five, the most urgent first, each with its draft. Stay silent if there are none.
 
     Needs approval first: sending an answer.
 - title: What goes wrong
