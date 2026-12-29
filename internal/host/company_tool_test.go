@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,8 +26,20 @@ type companyFixture struct {
 	asks    *approvals.Service
 	reports chan approvals.Request
 	tool    companyTool
-	web     *todoist // Every account that a test connects.
+	web     *todoist // Every account that a test connects, without serve.
+	serve   func(*http.Request) (*http.Response, error)
 	keys    *credentials.Store
+}
+
+type servedAccounts struct{ f *companyFixture }
+
+func servedBy(f *companyFixture) http.RoundTripper { return servedAccounts{f} }
+
+func (s servedAccounts) RoundTrip(r *http.Request) (*http.Response, error) {
+	if s.f.serve != nil {
+		return s.f.serve(r)
+	}
+	return s.f.web.RoundTrip(r)
 }
 
 func newCompanyFixture(t *testing.T) *companyFixture {
@@ -50,7 +63,7 @@ func newCompanyFixture(t *testing.T) *companyFixture {
 	}
 	t.Cleanup(func() { _ = f.keys.Close() })
 	f.web = &todoist{}
-	accounts, err := connectors.Open(t.Context(), connectors.Options{Path: filepath.Join(f.root, "connectors.sqlite"), Credentials: f.keys, Authorization: authorization.New(f.keys), Transport: f.web, Approvals: f.asks})
+	accounts, err := connectors.Open(t.Context(), connectors.Options{Path: filepath.Join(f.root, "connectors.sqlite"), Credentials: f.keys, Authorization: authorization.New(f.keys), Transport: servedBy(f), Approvals: f.asks})
 	if err != nil {
 		t.Fatal(err)
 	}

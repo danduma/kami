@@ -13,6 +13,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"kami/harness/clock"
@@ -24,7 +25,7 @@ const Name = "company"
 
 // version of the definitions. Raise it with any change below definitions/, and add what
 // changes the records to update.
-const version = 3
+const version = 4
 
 //go:embed definitions/*.json
 var definitions embed.FS
@@ -58,6 +59,11 @@ type Service struct {
 	// Send puts a mail with a paper before the owner, and says that it waits. Without it nothing
 	// is sent.
 	Send func(ctx context.Context, d *shared.Database, author shared.Author, l Letter) (string, error)
+	// Read gives the records of a connected account that changed after a mark, the oldest change first.
+	// Without it nothing comes from other programs.
+	Read func(ctx context.Context, connection, collection string, after int64, most int) ([]Outside, error)
+	// copying lets one program at a time write its records.
+	copying sync.Mutex
 	// Zone is the owner's time zone. A day in the books is a day there.
 	Zone func() *time.Location
 	at   func() time.Time // A fixed time, in tests.
@@ -172,22 +178,22 @@ func business(ctx context.Context, tx *shared.Tx) (Business, error) {
 
 // Party is what the commands read of a person or firm.
 type Party struct {
-	ID          string    `json:"-"`
-	Name        string    `json:"name"`
-	Kind        string    `json:"kind"`
-	Roles       []string  `json:"roles"`
-	Email       []string  `json:"email"`
-	Phone       []string  `json:"phone"`
-	LegalName   string    `json:"legalName"`
-	Address     *Address  `json:"address"`
-	TaxID       string    `json:"taxId"`
-	Language    string    `json:"language"`
-	Currency    string    `json:"currency"`
-	PaymentDays int       `json:"paymentDays"`
-	IBAN        string    `json:"iban"`
-	Archived    bool      `json:"archived"`
-	JoinedInto  string    `json:"joinedInto"`
-	From        *struct{} `json:"from"`
+	ID          string   `json:"-"`
+	Name        string   `json:"name"`
+	Kind        string   `json:"kind"`
+	Roles       []string `json:"roles"`
+	Email       []string `json:"email"`
+	Phone       []string `json:"phone"`
+	LegalName   string   `json:"legalName"`
+	Address     *Address `json:"address"`
+	TaxID       string   `json:"taxId"`
+	Language    string   `json:"language"`
+	Currency    string   `json:"currency"`
+	PaymentDays int      `json:"paymentDays"`
+	IBAN        string   `json:"iban"`
+	Archived    bool     `json:"archived"`
+	JoinedInto  string   `json:"joinedInto"`
+	From        *Origin  `json:"from"`
 }
 
 func party(ctx context.Context, tx *shared.Tx, id string) (Party, error) {

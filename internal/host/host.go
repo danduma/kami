@@ -1341,6 +1341,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	if err := channelService.Start(); err != nil {
 		return fmt.Errorf("start channels: %w", err)
 	}
+	go firm.followPrograms(runCtx)
 	appStore.UseApprovals(desk.Service, mainOrigin)
 	if err := desk.Start(); err != nil {
 		return fmt.Errorf("start approvals: %w", err)

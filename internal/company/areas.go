@@ -58,6 +58,10 @@ func (s *Service) areaCommands() []shared.Command {
 	return []shared.Command{
 		command("area.set", "Sets an area up, or changes where it lives. home is kami or outside; outside needs the id and the name of the connected account.",
 			`{"id":"customers","name":"Customers","home":"kami","connection":"","connectionName":"","link":"","how":"From your mail"}`, false, s.setArea),
+		command("area.compare", "Before an area changes its home: puts what Kami has beside what a connected account has, with counts, sums and the names of what only one of them has.",
+			`{"id":"customers","connection":"hubspot"}`, true, s.compare),
+		command("area.feed", "Bank lines and balances of a connected account come into Money by themselves, such as those of Stripe or an accounting program. A connected bank does so without this. off stops it.",
+			`{"connection":"stripe","name":"Stripe","off":false}`, false, s.feed),
 		command("area.off", "Stops an area. Its records stay.", `{"id":"customers"}`, false, func(ctx context.Context, tx *shared.Tx, in struct{ ID string }) (any, error) {
 			if _, err := tx.Get(ctx, "areas", in.ID); err != nil {
 				return nil, shared.Refuse("the area %q was not set up", in.ID)
@@ -93,8 +97,18 @@ func (s *Service) setArea(ctx context.Context, tx *shared.Tx, in struct{ ID, Nam
 	if in.Topic != "" {
 		set["topic"] = in.Topic
 	}
-	if _, err := tx.Get(ctx, "areas", in.ID); err != nil {
+	if r, err := tx.Get(ctx, "areas", in.ID); err != nil {
 		set["since"] = s.today()
+	} else {
+		var before Home
+		if err := r.Read(&before); err != nil {
+			return nil, err
+		}
+		if before.Home == "outside" && before.Connection != in.Connection {
+			if err := s.leave(ctx, tx, area, before.Connection); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if (in.ID == "money" || in.ID == "invoices") && in.Home == "kami" {
 		if err := seedCategories(ctx, tx); err != nil {

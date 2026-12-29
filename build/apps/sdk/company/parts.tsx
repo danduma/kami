@@ -61,9 +61,9 @@ export function Elsewhere({ area }: { area: string }) {
   if (home?.home !== 'outside') return null
   return <Note tone="accent" action={home.link ? <Button className="b-small" onPress={() => void app.ui.open(home.link!)}>{t('Open {name}', { name: home.connectionName ?? '' })}</Button> : undefined}>{t('These records live in {name}. Change them there, or ask Kami to.', { name: home.connectionName ?? '' })}</Note>
 }
-export type From = { connection: string; id: string; link?: string; read?: string }
-/** A record that belongs to another program is only read here. */
-export const foreign = (record?: AppRecord | null) => (record?.value as { from?: From } | undefined)?.from
+export type From = { connection: string; id: string; link?: string; read?: string; left?: string }
+/** A record that belongs to another program is only read here. One that moved to Kami only came from there. */
+export const foreign = (record?: AppRecord | null) => { const from = (record?.value as { from?: From } | undefined)?.from; return from?.left ? undefined : from }
 
 /** Says something to Kami in the chat of this app, or shows how. */
 export async function tellKami(text: string) {

@@ -469,7 +469,7 @@ func (s *Service) answerMovement(ctx context.Context, tx *shared.Tx, in struct {
 		if in.Category != "" {
 			m.State, m.Category = "clear", in.Category
 			if len(m.Matches) == 1 && m.Matches[0].Amount.Amount == abs(m.Amount.Amount) { // It was only asked what the paper is for.
-				if p, err := paper(ctx, tx, m.Matches[0].Paper); err == nil && p.Category == "" && p.From == nil {
+				if p, err := paper(ctx, tx, m.Matches[0].Paper); err == nil && p.Category == "" && !p.From.outside() {
 					if _, err := tx.Put(ctx, "papers", p.ID, map[string]any{"category": in.Category}); err != nil {
 						return nil, err
 					}

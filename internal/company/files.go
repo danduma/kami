@@ -91,7 +91,7 @@ func (s *Service) Files(ctx context.Context, d *shared.Database, id string) (Mad
 		return Made{}, err
 	}
 	made := Made{File: p.File, EInvoice: p.EInvoice}
-	if !ours(p.Kind) || p.From != nil {
+	if !ours(p.Kind) || p.From.outside() {
 		return made, nil // It came with its file.
 	}
 	if p.Issued == "" {

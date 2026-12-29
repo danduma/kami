@@ -1,0 +1,16 @@
+{
+  "collection": "copies",
+  "title": "What comes from other programs",
+  "about": "When the records of a connected account were last read, by the id of the account.",
+  "commands": [
+    "*"
+  ],
+  "fields": [
+    {"name": "name", "title": "Name", "kind": "text", "needed": true},
+    {"name": "at", "title": "Read at", "kind": "time"},
+    {"name": "how", "title": "What comes in", "kind": "group"},
+    {"name": "marks", "title": "Read until", "kind": "group", "hidden": true},
+    {"name": "late", "title": "Bank lines of closed months", "kind": "number"},
+    {"name": "problem", "title": "Problem", "kind": "text"}
+  ]
+}

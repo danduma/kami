@@ -236,3 +236,28 @@ func TestAQuarterOfThePrintShop(t *testing.T) {
 		t.Fatalf("a quarter in which too little happened: %d paid, %d reminders, %d quiet days, %d stopped", len(paid), late, quiet, stopped)
 	}
 }
+
+// Old records of a program that cannot be read look as if nothing happened there.
+func TestAProgramThatCannotBeReadIsSaid(t *testing.T) {
+	s, d := shop(t, "2027-01-04")
+	give := func(problem string) {
+		t.Helper()
+		s.Read = func(context.Context, string, string, int64, int) ([]Outside, error) { return nil, nil }
+		if _, err := s.Mirror(t.Context(), Program{Connection: "crm", Name: "HubSpot", Problem: problem}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	give("HubSpot does not accept this sign-in")
+	if got := needsOf(t, d); got != "" {
+		t.Fatal("nobody uses it:", got)
+	}
+	run(t, d, "area.set", `{"id":"customers","home":"outside","connection":"crm","connectionName":"HubSpot"}`)
+	give("HubSpot does not accept this sign-in")
+	if got := needsOf(t, d); got != "programs 1 <nil>" {
+		t.Fatal(got)
+	}
+	give("")
+	if got := needsOf(t, d); got != "" {
+		t.Fatal(got)
+	}
+}

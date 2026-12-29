@@ -62,8 +62,36 @@ var (
 	fieldName      = regexp.MustCompile(`^[a-z][A-Za-z0-9_]{0,39}$`)
 	currencyCode   = regexp.MustCompile(`^[A-Z]{3}$`)
 	reserved       = []string{"records", "changes", "definitions", "runs", "files", "search", "meta", "sqlite_master", "sqlite_schema", "sqlite_sequence"}
-	reservedFields = []string{"id", "extra", "from", "value", "updated_at"} // Every record can have extra and from.
+	reservedFields = []string{"id", "extra", "from", "known", "value", "updated_at"} // Every record can have extra, from and known.
 )
+
+// from says where a record is right that came from another program: the connected account, its
+// number there, and the fields that are that program's. left is the day since when it is not any more.
+// known are the numbers in other programs of a record that is right here.
+var origins = map[string]Field{
+	"from": {Name: "from", Kind: "group", Fields: []Field{{Name: "connection", Kind: "text", Needed: true}, {Name: "id", Kind: "text", Needed: true}, {Name: "link", Kind: "text"}, {Name: "read", Kind: "text"},
+		{Name: "fields", Kind: "text", Many: true}, {Name: "left", Kind: "date"}}},
+	"known": {Name: "known", Kind: "group", Many: true, Fields: []Field{{Name: "connection", Kind: "text", Needed: true}, {Name: "id", Kind: "text", Needed: true}}},
+}
+
+// Fit sorts what another program says into what the fields here take and why the rest does not fit.
+func (d Definition) Fit(value map[string]json.RawMessage) (fits map[string]json.RawMessage, rest map[string]string) {
+	fits, rest = map[string]json.RawMessage{}, map[string]string{}
+	for name, v := range value {
+		f, known := d.field(name)
+		if isNull(v) {
+			continue
+		}
+		if !known {
+			rest[name] = "is no field here"
+		} else if why := f.fits(v); why != "" {
+			rest[name] = why
+		} else {
+			fits[name] = v
+		}
+	}
+	return fits, rest
+}
 
 func (d Definition) field(name string) (Field, bool) {
 	at := slices.IndexFunc(d.Fields, func(f Field) bool { return f.Name == name })

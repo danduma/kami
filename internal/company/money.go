@@ -2,7 +2,8 @@ package company
 
 import (
 	"fmt"
-	"strings"
+
+	"kami/internal/currency"
 )
 
 // Amount is whole cents of a currency, or whole yen: the smallest unit there is.
@@ -11,19 +12,8 @@ type Amount struct {
 	Currency string `json:"currency"`
 }
 
-// Digits after the point. Most currencies have two.
-func digits(currency string) int {
-	switch strings.ToUpper(currency) {
-	case "JPY", "KRW", "VND", "CLP", "ISK", "XAF", "XOF", "XPF", "PYG", "UGX", "RWF", "KMF", "GNF", "DJF", "BIF", "VUV":
-		return 0
-	case "BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND":
-		return 3
-	}
-	return 2
-}
-
 func (a Amount) String() string {
-	d, n, sign := digits(a.Currency), a.Amount, ""
+	d, n, sign := currency.Digits(a.Currency), a.Amount, ""
 	if n < 0 {
 		n, sign = -n, "-"
 	}

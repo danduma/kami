@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { app } from '@kami/apps'
 import { Button, Empty, List, Row, Section, Sheet, Stat, Stats } from '@kami/apps/ui'
-import { company, money, Note, Pill, Plain, RecordSheet, Round, say, t, tellKami, today, useCurrency, useLive, useRecords, Wait, type Area, type Drawing } from '@kami/apps/company'
+import { company, money, Note, Pill, Plain, RecordSheet, Round, say, t, tellKami, time, today, useCurrency, useLive, useRecords, Wait, type Area, type Drawing } from '@kami/apps/company'
 import { Boxes, MeasureView } from './box'
 import { childrenOf, valueOf, type Known, type Measured } from './types'
 
@@ -38,7 +38,18 @@ export function Places() {
     <List>{known.map(([id, name, about, icon]) => { const area = records.find(one => one.id === id)?.value, on = area?.state === 'on'
       return <Row key={id} before={<Round icon={icon} />} title={on && area.name !== name ? area.name : t(name)} note={t(about)} after={<Pill tone={on ? area.home === 'outside' ? 'accent' : 'good' : 'plain'}>{on ? area.home === 'outside' ? area.connectionName : 'Kami' : t('Not set up')}</Pill>} onPress={() => on && area.home === 'outside' && area.link ? void app.ui.open(area.link) : void tellKami(on ? t('Move {area} of my business to another program.', { area: t(name) }) : t('Set up {area} for my business.', { area: t(name) }))} /> })}</List>
     <span className="k-muted">{t('Each part lives in one place. Kami can keep it itself or use the program you have, such as HubSpot or Stripe.')}</span>
+    <Programs />
     <div><Plain onPress={() => setBusiness(true)}>{t('Name, address and numbers of the business')}</Plain></div>
     <RecordSheet collection="business" id="main" open={business} title={t('Your business')} onClose={() => setBusiness(false)} />
   </>}</Wait>
+}
+
+type Copy = { name: string; at?: string; how?: Record<string, string>; late?: number; problem?: string }
+/** The programs whose records come in, and since when they are here. */
+function Programs() {
+  const records = useRecords<Copy>('copies', { limit: 50 }).value?.records.filter(one => Object.keys(one.value.how ?? {}).length)
+  if (!records?.length) return null
+  return <Section title={t('Programs that Kami reads')}><List>{records.map(({ id, value }) => <Row key={id} before={<Round icon="box" />} title={value.name}
+    note={[value.problem, value.at && t('Last read {time}', { time: time(value.at) }), value.late && t('{count} bank lines came late for a month that is closed', { count: value.late })].filter(Boolean).join(' · ')}
+    after={value.problem ? <Pill tone="warn">{t('Not read')}</Pill> : <Pill tone="good">{t('Up to date')}</Pill>} />)}</List></Section>
 }

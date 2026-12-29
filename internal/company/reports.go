@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"kami/internal/currency"
 	"kami/internal/shared"
 )
 
@@ -407,7 +408,7 @@ func (p Paper) in(currency string) Paper { p.Currency = currency; return p }
 
 // exchange changes cents of one currency into those of another.
 func exchange(cents int64, from, to string, rate float64) int64 {
-	return int64(math.Round(float64(cents) * rate * math.Pow10(digits(to)-digits(from))))
+	return int64(math.Round(float64(cents) * rate * math.Pow10(currency.Digits(to)-currency.Digits(from))))
 }
 
 func (s *Service) profit(ctx context.Context, tx *shared.Tx, in reportInput) (Profit, error) {

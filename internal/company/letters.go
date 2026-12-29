@@ -175,7 +175,7 @@ func (s *Service) sendable(p Paper, reminder bool) error {
 	switch {
 	case !ours(p.Kind):
 		return shared.Refuse("this came in and is not sent")
-	case p.From != nil:
+	case p.From.outside():
 		return p.own()
 	case p.Issued == "":
 		return shared.Refuse("issue it first, with paper.issue")

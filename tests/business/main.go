@@ -219,5 +219,21 @@ func (s *shop) fill() error {
 	put("campaigns", "spring", fields{"name": "Menus for the spring", "state": "running", "channels": []string{"posts", "newsletter"}, "starts": day(-6), "ends": day(20), "goal": "Ten cafés order new menus", "audience": "Cafés within 20 km", "message": "New menus in five days", "budget": euro(15000), "spent": euro(4200), "answers": 3})
 	put("campaigns", "fair", fields{"name": "Print fair", "state": "planned", "channels": []string{"event"}, "starts": day(32), "ends": day(34), "budget": euro(80000)})
 	put("campaigns", "winter", fields{"name": "Winter calendars", "state": "done", "channels": []string{"posts"}, "starts": day(-90), "ends": day(-50), "budget": euro(10000), "spent": euro(9100), "reached": 5200, "answers": 21, "customers": 4, "learned": "The photo of the finished calendar worked, the discount did not."})
-	return failed
+	run("area.set", fields{"id": "stock", "home": "outside", "connection": "shopify", "connectionName": "Shopify", "link": "https://admin.shopify.test"})
+	if failed != nil {
+		return failed
+	}
+	// The products come from a shop that is connected, and a bank wants the owner to sign in again.
+	s.service.Read = func(_ context.Context, connection, collection string, after int64, _ int) ([]company.Outside, error) {
+		if connection != "shopify" || collection != "items" || after > 0 {
+			return nil, nil
+		}
+		return []company.Outside{{ID: "p1", Collection: "items", Title: "Poster, A2", Link: "https://admin.shopify.test/products/p1", Changed: clock.Now().UnixNano(), Value: map[string]json.RawMessage{"name": json.RawMessage(`"Poster, A2"`), "stock": json.RawMessage(`40`)}}}, nil
+	}
+	for _, program := range []company.Program{{Connection: "shopify", Name: "Shopify"}, {Connection: "bank", Name: "Harbor Bank", Bank: true, Problem: "Harbor Bank wants you to sign in again"}} {
+		if _, err := s.service.Mirror(context.Background(), program); err != nil {
+			return err
+		}
+	}
+	return nil
 }

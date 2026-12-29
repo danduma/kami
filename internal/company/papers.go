@@ -124,7 +124,14 @@ type Origin struct {
 	ID         string `json:"id"`
 	Link       string `json:"link,omitempty"`
 	Read       string `json:"read,omitempty"`
+	// Fields are those that the program is right about.
+	Fields []string `json:"fields,omitempty"`
+	// Left is the day since when the record is Kami's own.
+	Left string `json:"left,omitempty"`
 }
+
+// outside says whether a record is right in another program, and only shown here.
+func (o *Origin) outside() bool { return o != nil && o.Left == "" }
 
 // ours are the papers that this business writes. The others come in.
 func ours(kind string) bool {
@@ -145,7 +152,7 @@ func paper(ctx context.Context, tx *shared.Tx, id string) (Paper, error) {
 
 // own refuses papers whose home is an outside system.
 func (p Paper) own() error {
-	if p.From != nil {
+	if p.From.outside() {
 		return shared.Refuse("%s lives in an outside system. Change it there, with the actions of its connected account", cmp.Or(p.Number, "this paper"))
 	}
 	return nil
@@ -755,7 +762,7 @@ func (s *Service) turnPaper(ctx context.Context, tx *shared.Tx, in struct{ ID, I
 	if err := s.fill(ctx, tx, &next); err != nil {
 		return nil, err
 	}
-	if p.Issued != "" && p.From == nil {
+	if p.Issued != "" && !p.From.outside() {
 		if _, err := tx.Put(ctx, "papers", p.ID, map[string]any{"state": map[string]string{"quote": "accepted", "order": "done"}[p.Kind]}); err != nil {
 			return nil, err
 		}

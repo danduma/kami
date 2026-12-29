@@ -11,7 +11,7 @@ import (
 
 // Need is what waits for the owner in one part of the business.
 type Need struct {
-	// What is cases, bills, late, lines or cash.
+	// What is cases, bills, late, lines, cash or programs.
 	What  string `json:"what"`
 	App   string `json:"app"`
 	Count int    `json:"count"`
@@ -29,7 +29,7 @@ const (
 )
 
 func (s *Service) needCommands() []shared.Command {
-	return []shared.Command{command("needs", "What waits for the owner now, the most urgent first: cases (customers to answer by the next working day), bills (due within three days), late (invoices without money and without a reminder for a week), lines (bank lines with a question) and cash (a week soon that goes below the limit). Empty on a quiet day.",
+	return []shared.Command{command("needs", "What waits for the owner now, the most urgent first: cases (customers to answer by the next working day), bills (due within three days), late (invoices without money and without a reminder for a week), lines (bank lines with a question) cash (a week soon that goes below the limit) and programs (a connected program that could not be read, so its records are old). Empty on a quiet day.",
 		`{}`, true, s.needs)}
 }
 
@@ -72,7 +72,7 @@ func (s *Service) needs(ctx context.Context, tx *shared.Tx, _ struct{}) (any, er
 		}
 		var bills, late []due
 		for _, p := range papers {
-			if p.cents(p.Open) == 0 || p.Due == "" || p.From != nil {
+			if p.cents(p.Open) == 0 || p.Due == "" || p.From.outside() {
 				continue
 			}
 			days := daysBetween(p.Due, s.today())
@@ -109,6 +109,29 @@ func (s *Service) needs(ctx context.Context, tx *shared.Tx, _ struct{}) (any, er
 			all = append(all, Need{What: "cash", App: "money", Count: 1, First: f.Below})
 		}
 	}
+	copies, err := tx.All(ctx, "copies", map[string]any{"problem": map[string]any{"set": true}})
+	if err != nil {
+		return nil, err
+	}
+	var broken []due
+	for _, r := range copies {
+		var c copyState
+		if err := r.Read(&c); err != nil {
+			return nil, err
+		}
+		if len(c.How) == 0 { // Nothing comes from there any more.
+			continue
+		}
+		on := ""
+		if at, err := time.Parse(time.RFC3339, c.At); err == nil {
+			on = at.In(s.now().Location()).Format(time.DateOnly)
+		}
+		if on == s.today() { // It was read today, and will be again.
+			continue
+		}
+		broken = append(broken, due{r.ID, on})
+	}
+	add("programs", "company", broken)
 	return map[string]any{"needs": all}, nil
 }
 

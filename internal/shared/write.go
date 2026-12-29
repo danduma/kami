@@ -250,6 +250,29 @@ func (tx *Tx) Get(ctx context.Context, collection, id string) (Record, error) {
 	return r, err
 }
 
+// Origins gives the ids here of what came from a connected account, by its number there.
+func (tx *Tx) Origins(ctx context.Context, collection, connection string) (map[string]string, error) {
+	rows, err := tx.sql.QueryContext(ctx, `SELECT json_extract(value,'$.from.id'),id,0 FROM records WHERE collection=?1 AND deleted=0 AND json_extract(value,'$.from.connection')=?2 AND json_extract(value,'$.from.left') IS NULL
+		UNION ALL SELECT json_extract(k.value,'$.id'),r.id,1 FROM records r, json_each(r.value,'$.known') k WHERE r.collection=?1 AND r.deleted=0 AND json_extract(k.value,'$.connection')=?2 ORDER BY 3 DESC`, collection, connection)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	found := map[string]string{}
+	for rows.Next() {
+		var number, id string
+		var known int
+		if err := rows.Scan(&number, &id, &known); err != nil {
+			return nil, err
+		}
+		found[number] = id
+	}
+	return found, rows.Err()
+}
+
+// Definition is the one of a collection, with the owner's fields.
+func (tx *Tx) Definition(name string) (Definition, bool) { return tx.definition(name) }
+
 // Put is for commands: it changes the fields that v names, also of a record that is locked.
 func (tx *Tx) Put(ctx context.Context, collection, id string, v any) (Record, error) {
 	raw, err := json.Marshal(v)
@@ -335,9 +358,11 @@ func (tx *Tx) apply(ctx context.Context, m Mutation) (Result, error) {
 		}
 		r = Record{Collection: m.Collection, ID: m.ID, Value: json.RawMessage(`{}`)}
 	}
-	if r.Deleted {
-		return Result{ChangeID: m.ChangeID, Record: r}, nil // Deletion wins.
+	if r.Deleted && !(tx.trusted && tx.author.Kind == "plugin" && m.Operation == "put") {
+		return Result{ChangeID: m.ChangeID, Record: r}, nil // Deletion wins, unless another program has it again.
 	}
+	back := r.Deleted
+	r.Deleted = false
 	var value map[string]json.RawMessage
 	if err := json.Unmarshal(r.Value, &value); err != nil {
 		return Result{}, err
@@ -353,7 +378,7 @@ func (tx *Tx) apply(ctx context.Context, m Mutation) (Result, error) {
 		if err := definition.merge(m, value, fields); err != nil {
 			return Result{}, err
 		}
-		if !isNew && same(value, r.Value) {
+		if !isNew && !back && same(value, r.Value) {
 			return Result{ChangeID: m.ChangeID, Record: r}, nil // Nothing is different, so there is nothing to keep.
 		}
 	}
@@ -412,6 +437,9 @@ func (d Definition) guards(m Mutation, value, fields map[string]json.RawMessage)
 			return locked(name, "only a command changes this")
 		}
 	}
+	if err := foreign(m, value, fields); err != nil {
+		return err
+	}
 	if d.Locked == "" || isNull(value[d.Locked]) {
 		return nil
 	}
@@ -421,6 +449,29 @@ func (d Definition) guards(m Mutation, value, fields map[string]json.RawMessage)
 	for name, v := range fields {
 		if !slices.Contains(d.Open, name) && string(v) != string(value[name]) {
 			return locked(name, "this is fixed since it was issued")
+		}
+	}
+	return nil
+}
+
+// foreign keeps what another program says as it is there. Everything else can be added here.
+func foreign(m Mutation, value, fields map[string]json.RawMessage) error {
+	var from struct {
+		Fields []string `json:"fields"`
+		Left   string   `json:"left"`
+	}
+	if json.Unmarshal(value["from"], &from) != nil || len(from.Fields) == 0 || from.Left != "" {
+		return nil
+	}
+	locked := func(field string) error {
+		return &Invalid{Code: ErrLocked, Collection: m.Collection, ID: m.ID, Field: field, Reason: "this comes from another program and is changed there, with the actions of its connected account"}
+	}
+	if m.Operation == "delete" {
+		return locked("")
+	}
+	for name, v := range fields {
+		if (name == "from" || slices.Contains(from.Fields, name)) && string(v) != string(value[name]) && !(isNull(v) && isNull(value[name])) {
+			return locked(name)
 		}
 	}
 	return nil
@@ -454,8 +505,8 @@ func (d Definition) merge(m Mutation, value, fields map[string]json.RawMessage) 
 			continue
 		}
 		f, known := d.field(name)
-		if name == "from" {
-			f, known = Field{Name: "from", Kind: "group", Fields: []Field{{Name: "connection", Kind: "text", Needed: true}, {Name: "id", Kind: "text", Needed: true}, {Name: "link", Kind: "text"}, {Name: "read", Kind: "text"}}}, true
+		if origin, is := origins[name]; is {
+			f, known = origin, true
 		}
 		if !known {
 			set(extra, name, v)

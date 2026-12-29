@@ -304,6 +304,14 @@ func (s *Service) importMovements(ctx context.Context, tx *shared.Tx, in importI
 			if err != nil {
 				return nil, err
 			}
+			if first == "" { // The lines came before the balance.
+				if there, err = movements(ctx, tx, map[string]any{"account": in.Account}); err != nil {
+					return nil, err
+				}
+				if len(there) > 0 {
+					first = min(there[0].Day, in.Balance.On)
+				}
+			}
 			a.Opening, a.OpenedOn = &Amount{in.Balance.Amount - sum, a.Currency}, cmp.Or(first, in.Balance.On)
 			if _, err := tx.Put(ctx, "accounts", a.ID, map[string]any{"opening": a.Opening, "openedOn": a.OpenedOn}); err != nil {
 				return nil, err

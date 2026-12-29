@@ -3,7 +3,7 @@
   "icon": "building",
   "accent": "#5b6470",
   "shared": { "company": {
-    "read": ["parties", "items", "deals", "touches", "papers", "accounts", "movements", "categories", "commitments", "periods", "cases", "campaigns", "work", "areas"],
+    "read": ["parties", "items", "deals", "touches", "papers", "accounts", "movements", "categories", "commitments", "periods", "cases", "campaigns", "work", "areas", "copies"],
     "write": ["boxes", "business"],
     "run": ["map", "map.records", "box.measure", "report", "area.set", "area.off"]
   } },

@@ -6,7 +6,8 @@
     "home",
     "connection",
     "connectionName",
-    "link"
+    "link",
+    "feeds"
   ],
   "fields": [
     {"name": "name", "title": "Name", "kind": "text", "needed": true},
@@ -15,6 +16,7 @@
     {"name": "connection", "title": "Connected account (its id)", "kind": "text"},
     {"name": "connectionName", "title": "Where it lives", "kind": "text"},
     {"name": "link", "title": "Link", "kind": "text"},
+    {"name": "feeds", "title": "Where its bank lines come from", "kind": "group", "fields": [{"name": "connection", "title": "Connected account (its id)", "kind": "text", "needed": true}, {"name": "name", "title": "Name", "kind": "text"}], "many": true},
     {"name": "how", "title": "How it works", "kind": "text"},
     {"name": "topic", "title": "Topic", "kind": "text"},
     {"name": "people", "title": "Who works on it", "kind": "group", "fields": [{"name": "name", "title": "Name", "kind": "text", "needed": true}, {"name": "party", "title": "Party", "kind": "link", "to": "parties"}, {"name": "does", "title": "What they do", "kind": "text"}], "many": true},

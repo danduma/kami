@@ -426,7 +426,9 @@ func (b *book) keep(ctx context.Context, tx *shared.Tx, value map[string]any, ro
 		return r.ID, "new", nil
 	}
 	is, set := b.byID[id], map[string]any{}
-	if is["from"] != nil {
+	var from Origin
+	raw, _ := json.Marshal(is["from"])
+	if json.Unmarshal(raw, &from) == nil && from.Connection != "" && from.Left == "" {
 		return id, "known", nil // It is right in an outside system.
 	}
 	for name, v := range value {

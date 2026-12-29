@@ -49,6 +49,7 @@ type companyDesk struct {
 	accounts *connectors.Service
 	mainChat func() string
 	publish  func(name string, data any)
+	looking  chan func() // Asks for a look at the records of the connected accounts.
 }
 
 // scopeKey keeps in the context of a command what the session that runs it may do.
@@ -103,9 +104,9 @@ func (d *companyDesk) send(ctx context.Context, database *shared.Database, autho
 // openCompany makes the shared databases. Nothing is in them until it is needed.
 func openCompany(home string, appStore *apps.Store, native *hostruntime.NativeHost) *companyDesk {
 	store := shared.New(filepath.Join(home, "shared"))
-	store.OnChange(func(change shared.Change) { native.PublishHostEvent("shared.changed", change) })
 	appStore.Shared = store
-	d := &companyDesk{Service: company.New(store), apps: appStore, ready: os.DirFS(readyApps), publish: native.PublishHostEvent}
+	d := &companyDesk{Service: company.New(store), apps: appStore, ready: os.DirFS(readyApps), publish: native.PublishHostEvent, looking: make(chan func(), 1)}
+	store.OnChange(func(change shared.Change) { native.PublishHostEvent("shared.changed", change); d.heardOf(change) })
 	d.Zone, d.Print = hostLocation, printPage
 	return d
 }
@@ -116,6 +117,7 @@ func (d *companyDesk) connect(requests *approvals.Service, planned *scheduled.Ta
 	if accounts != nil {
 		accounts.UseLetters(d.Service)
 		d.Send = d.send
+		d.useAccounts(accounts)
 	}
 	requests.Register(companySetupKind, held(func(ctx context.Context, r approvals.Request, plan setupPlan) (string, error) {
 		return d.carryOut(ctx, plan)

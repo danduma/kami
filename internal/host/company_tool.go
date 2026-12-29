@@ -66,7 +66,7 @@ query: one read-only SQL statement. Each collection is a view with its fields as
 write: changes [{"operation":"put","collection":"parties","value":{…}}]. put makes a record or changes the named fields, patch needs an id, null takes a field out. Never write totals, numbers or states of papers and bank lines: commands do that. Look for an existing customer before you add one.
 run: a command, such as paper.save, paper.issue, movement.file, report, forecast or map. describe lists them with an example of the input. Code adds up all money: never calculate an amount yourself, ask report or query for it. Some wait for the user's button.
 define: adds the user's own fields or a collection: {"collection":"items","fields":[{"name":"paperWeight","title":"Paper weight","kind":"number"}]}. Look first whether a field for it exists. The Apps show new fields by themselves.
-setup: sets areas up: business (name, country, currency, …) and areas [{"id":"customers","how":"I found 38 in your mail"}]. home is kami, or outside with connection and connectionName when a connected account has the records already. One area is set up at once. Several make one card for the user, with how as the line beside each. tasks says whether the scheduled tasks of the areas are made too; they are when a card asks.
+setup: sets areas up: business (name, country, currency, …) and areas [{"id":"customers","how":"I found 38 in your mail"}]. home is kami, or outside with connection and connectionName when a connected account has the records already: those of accountsWithRecords in the overview are copied by themselves, and area.compare shows both sides first. One area is set up at once. Several make one card for the user, with how as the line beside each. tasks says whether the scheduled tasks of the areas are made too; they are when a card asks.
 history: who changed a record, and what it was before.
 keep_file: puts the file at path into the database and returns what a file field needs. movement.file reads a kept bank statement, paper.file a bill, party.file contacts. take_file: writes the kept file to path, for sending or reading it.
 Amounts are {"amount": whole cents, "currency": "EUR"}: 12.50 is 1250. Dates are 2027-01-31.`
@@ -389,10 +389,17 @@ func (d *companyDesk) overview(ctx context.Context, name string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	programs, err := d.programs()
+	if err != nil {
+		return nil, err
+	}
 	for _, area := range company.Areas {
 		view := map[string]any{"id": area.ID, "title": area.Title, "does": area.Does, "state": "not set up"}
 		if home, on := homes[area.ID]; on {
 			view["state"], view["home"] = "on", home
+			if home.Home == "outside" && !slices.ContainsFunc(programs, func(p aProgram) bool { return p.ID == home.Connection }) {
+				view["note"] = "This account gives Kami no records, or is not connected any more. What Kami has of it stays as it was."
+			}
 			if id, err := d.apps.ShippedID(ctx, area.App); area.App != "" && err == nil && id != "" {
 				view["app"] = id
 			}
@@ -403,7 +410,7 @@ func (d *companyDesk) overview(ctx context.Context, name string) (any, error) {
 	if r, err := database.Get(ctx, "business", "main"); err == nil {
 		business = r.Value
 	}
-	return map[string]any{"exists": true, "business": business, "areas": areas, "records": counts, "today": d.Today()}, nil
+	return map[string]any{"exists": true, "business": business, "areas": areas, "records": counts, "accountsWithRecords": programs, "today": d.Today()}, nil
 }
 
 // reach gives the real path of a file, inside the folder of the agent if it has one.
