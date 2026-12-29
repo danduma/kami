@@ -276,9 +276,14 @@ func (s *Service) lasting(r approvals.Request) (approvals.Lasting, bool) {
 			}
 		}
 		slices.Sort(people)
-		// The owner has not seen the files of the next message, so one with files is asked for.
-		return approvals.Lasting{What: approvals.Same("message", r.Connection, d.draft.Account, slices.Compact(people)), Name: strings.Join(names, ", "), Message: true},
-			len(people) > 0 && len(d.draft.Attachments) == 0
+		// The owner has not seen the files of the next message, so one with files is asked for. A
+		// Letter has only files that the Host made and attached itself, and is allowed apart.
+		what := "message"
+		if d.held.About != nil {
+			what = "letter"
+		}
+		return approvals.Lasting{What: approvals.Same(what, r.Connection, d.draft.Account, slices.Compact(people)), Name: strings.Join(names, ", "), Message: true},
+			len(people) > 0 && (len(d.draft.Attachments) == 0 || d.held.About != nil)
 	}
 	var held heldAction
 	if r.Kind != actionKind || json.Unmarshal(r.Payload, &held) != nil || held.Repeats == "" {

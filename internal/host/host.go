@@ -590,7 +590,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		return err
 	}
 	desk.taskTitles = planned.Titles
-	firm.connect(desk.Service, planned, topicService)
+	firm.connect(desk.Service, planned, topicService, connectorService, func() string { return mainOrigin().Chat })
 
 	// Goals and channels take the same topics as schedules do.
 	checkTopic := func(slug string) error { _, err := topicService.Active(slug); return err }

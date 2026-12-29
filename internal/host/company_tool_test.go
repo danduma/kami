@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -12,7 +13,9 @@ import (
 
 	"kami/internal/approvals"
 	"kami/internal/apps"
+	"kami/internal/authorization"
 	"kami/internal/connectors"
+	"kami/internal/credentials"
 	"kami/internal/shared"
 )
 
@@ -22,6 +25,8 @@ type companyFixture struct {
 	asks    *approvals.Service
 	reports chan approvals.Request
 	tool    companyTool
+	web     *todoist // Every account that a test connects.
+	keys    *credentials.Store
 }
 
 func newCompanyFixture(t *testing.T) *companyFixture {
@@ -40,7 +45,17 @@ func newCompanyFixture(t *testing.T) *companyFixture {
 		"customers/kami.json":       {Data: []byte(`{"name":"Customers","shared":{"company":{"write":["parties"]}}}`)},
 		"customers/page/index.html": {Data: []byte(`<!doctype html><p>Customers`)},
 	}
-	f.desk.connect(f.asks, scheduledFor(t, f.root, f.topics), f.topics)
+	if f.keys, err = credentials.Open(filepath.Join(f.root, "credentials.yaml"), credentials.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = f.keys.Close() })
+	f.web = &todoist{}
+	accounts, err := connectors.Open(t.Context(), connectors.Options{Path: filepath.Join(f.root, "connectors.sqlite"), Credentials: f.keys, Authorization: authorization.New(f.keys), Transport: f.web, Approvals: f.asks})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = accounts.Close() })
+	f.desk.connect(f.asks, scheduledFor(t, f.root, f.topics), f.topics, accounts, func() string { return f.main })
 	if err := f.asks.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -207,6 +222,62 @@ func TestManyDeletionsWaitForTheOwner(t *testing.T) {
 	f.allow()
 	if page, _ := database.List(t.Context(), "parties", shared.ListOptions{}); page.Total != 0 {
 		t.Fatal("nothing was deleted", page.Total)
+	}
+}
+
+// connectMail adds a signed-in Google account, as the sign-in leaves it.
+func (f *companyFixture) connectMail() {
+	f.Helper()
+	db, err := sql.Open("sqlite", filepath.Join(f.root, "connectors.sqlite"))
+	if err != nil {
+		f.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`INSERT INTO connections(id,data) VALUES('google','{"id":"google","service":"google","method":"app","name":"Google","account":"me@tinta.test","access":"ask"}')`); err != nil {
+		f.Fatal(err)
+	}
+	if _, err := f.keys.ModifyRecord(f.Context(), "connector/google", func(*credentials.Record) (*credentials.Record, error) {
+		return &credentials.Record{Kind: "grant", Payload: json.RawMessage(`{"access":"synthetic","refresh":"synthetic","write":true}`)}, nil
+	}); err != nil {
+		f.Fatal(err)
+	}
+}
+
+// An invoice goes from the App to a mail card in the main chat, and the button sends it and
+// notes it on the invoice.
+func TestAnInvoiceIsMailedFromTheCard(t *testing.T) {
+	f := newCompanyFixture(t)
+	f.desk.Print = func(context.Context, string) ([]byte, error) { return []byte("%PDF"), nil }
+	f.call(`{"operation":"write","changes":[{"operation":"put","collection":"business","id":"main","value":{"name":"Tinta Print","country":"DE","currency":"EUR","language":"de","taxRate":19}},{"operation":"put","collection":"parties","id":"korn","value":{"name":"Bakery Korn","email":["office@korn.test"]}}]}`)
+	made := struct{ ID string }{}
+	if err := json.Unmarshal([]byte(f.call(`{"operation":"run","command":"paper.save","input":{"kind":"invoice","party":"korn","lines":[{"text":"Menus","price":{"amount":2000,"currency":"EUR"}}]}}`)), &made); err != nil {
+		t.Fatal(err)
+	}
+	database, err := f.desk.Open(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := shared.Author{Kind: "owner", Name: "Invoices"}
+	input := json.RawMessage(`{"id":"` + made.ID + `"}`)
+	if _, err := database.Run(t.Context(), app, "", "paper.issue", input); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.Run(t.Context(), app, "", "paper.send", input); err == nil || !strings.Contains(err.Error(), "no connected account can send mail") {
+		t.Fatal(err)
+	}
+	f.connectMail()
+	if _, err := database.Run(t.Context(), app, "", "paper.send", input); err != nil {
+		t.Fatal(err)
+	}
+	if waiting, err := f.asks.WaitingIn(f.main); err != nil || len(waiting) != 1 || len(f.web.made()) != 0 {
+		t.Fatal(waiting, err, f.web.made())
+	}
+	f.allow()
+	if sent := f.web.made(); len(sent) != 1 || !strings.HasSuffix(sent[0], "/messages/send") {
+		t.Fatal(sent)
+	}
+	if out := f.call(`{"operation":"query","query":"SELECT p.sentTo, t.kind FROM papers p JOIN touches t ON t.paper=p.id"}`); !strings.Contains(out, `["office@korn.test","mail"]`) {
+		t.Fatal(out)
 	}
 }
 

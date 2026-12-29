@@ -151,6 +151,8 @@ type Options struct {
 	RemovePlugin func(id string) error
 	// Publication collects what goes out when the owner publishes a plugin of theirs.
 	Publication func(ctx context.Context, id, publisher string, private []publication.Private) (publication.Publication, error)
+	// Letters knows what the mails of Kami's own code are about. See UseLetters.
+	Letters Letters
 	// Web replaces the public Internet in tests, for the previews of links.
 	Web http.RoundTripper
 }

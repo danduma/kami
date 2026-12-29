@@ -310,7 +310,7 @@ func (d *companyDesk) run(ctx context.Context, database *shared.Database, scope 
 	if title != "" {
 		return d.ask(companyRunKind, scope.Origin, title, a.Reason, detail, heldRun{database.Name, a.Command, a.Input, author})
 	}
-	output, err := database.Run(ctx, author, a.Once, a.Command, a.Input)
+	output, err := database.Run(context.WithValue(ctx, scopeKey{}, scope), author, a.Once, a.Command, a.Input)
 	return output, err
 }
 

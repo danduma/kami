@@ -55,6 +55,9 @@ type Service struct {
 	Shared *shared.Store
 	// Print makes a PDF of a page. Without it papers have none.
 	Print func(ctx context.Context, html string) ([]byte, error)
+	// Send puts a mail with a paper before the owner, and says that it waits. Without it nothing
+	// is sent.
+	Send func(ctx context.Context, d *shared.Database, author shared.Author, l Letter) (string, error)
 	// Zone is the owner's time zone. A day in the books is a day there.
 	Zone func() *time.Location
 	at   func() time.Time // A fixed time, in tests.
@@ -68,7 +71,7 @@ func New(store *shared.Store) *Service {
 }
 
 func (s *Service) commands() []shared.Command {
-	return slices.Concat(partyCommands(), s.areaCommands(), s.paperCommands(), s.movementCommands(), s.periodCommands(), s.reportCommands(), s.fileCommands())
+	return slices.Concat(partyCommands(), s.areaCommands(), s.paperCommands(), s.movementCommands(), s.periodCommands(), s.reportCommands(), s.fileCommands(), s.letterCommands())
 }
 
 func (s *Service) Exists() bool { return s.Shared.Has(Name) }

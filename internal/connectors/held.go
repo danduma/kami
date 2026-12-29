@@ -36,6 +36,8 @@ type heldRequest struct {
 	// allow such requests for good.
 	Event *cards.Event `json:"event,omitempty"`
 	Lasts bool         `json:"lasts,omitempty"`
+	// About is what a Letter belongs to.
+	About json.RawMessage `json:"about,omitempty"`
 }
 
 type heldTool struct {
@@ -163,6 +165,11 @@ func (s *Service) sendHeld(ctx context.Context, r approvals.Request) (string, er
 			return "", notMade(err)
 		}
 	}
+	if held.About != nil && s.options.Letters != nil {
+		if err := s.options.Letters.Ready(ctx, held.About); err != nil {
+			return "", notMade(err)
+		}
+	}
 	out, err := client.Do(ctx, held.Request)
 	if err != nil {
 		var rejected *accounts.Rejected
@@ -175,6 +182,16 @@ func (s *Service) sendHeld(ctx context.Context, r approvals.Request) (string, er
 	if err := settled(c.Service, held.Request.URL, out.Status, out.Body); err != nil {
 		text, _ := describe(out, "", "", maxAnswer)
 		return "", fmt.Errorf("%w\n%s", err, clip(text, maxOutcome))
+	}
+	if held.About != nil && s.options.Letters != nil {
+		to := ""
+		if d, ok := readDraft(r); ok {
+			to = d.draft.To
+		}
+		if err := s.options.Letters.Sent(context.WithoutCancel(ctx), held.About, to); err != nil {
+			return "The mail was sent, but that could not be noted: " + err.Error(), nil
+		}
+		return "The mail was sent, and that is noted.", nil
 	}
 	text, err := describe(out, held.Workspace, held.SaveAs, maxAnswer/4)
 	if err != nil {

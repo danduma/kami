@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{.Lang}}"><head><meta charset="utf-8"><title>{{.Heading}} {{.Number}}</title>
+<html lang="{{.Lang}}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><title>{{.Heading}} {{.Number}}</title>
 <style>
 @page{size:{{if or (eq .Seller.Country "US") (eq .Seller.Country "CA") (eq .Seller.Country "MX")}}letter{{else}}A4{{end}};margin:18mm 18mm 16mm}
 *{box-sizing:border-box}

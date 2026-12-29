@@ -20,6 +20,7 @@ import (
 	"kami/internal/approvals"
 	"kami/internal/apps"
 	"kami/internal/company"
+	"kami/internal/connectors"
 	"kami/internal/hostruntime"
 	"kami/internal/scheduled"
 	"kami/internal/shared"
@@ -45,7 +46,41 @@ type companyDesk struct {
 	requests *approvals.Service
 	planned  *scheduled.Tasks
 	topics   *topics.Service
+	accounts *connectors.Service
+	mainChat func() string
 	publish  func(name string, data any)
+}
+
+// scopeKey keeps in the context of a command what the session that runs it may do.
+type scopeKey struct{}
+
+// send puts a mail with a paper before the owner: in the chat that asked, or in the main chat
+// when an App did.
+func (d *companyDesk) send(ctx context.Context, database *shared.Database, author shared.Author, l company.Letter) (string, error) {
+	scope, asked := ctx.Value(scopeKey{}).(connectors.Scope)
+	if !asked {
+		scope = connectors.Scope{All: true, Unattended: true, Origin: approvals.Origin{Chat: author.Chat}}
+		if scope.Origin.Chat == "" {
+			scope.Origin.Chat = d.mainChat()
+		}
+	}
+	about, err := json.Marshal(l.About)
+	if err != nil {
+		return "", err
+	}
+	letter := connectors.Letter{Connection: l.Connection, To: l.To, Subject: l.Subject, Text: l.Text, Reason: l.Subject, About: about}
+	for _, file := range l.Files {
+		data, _, err := database.ReadFile(ctx, file.File)
+		if err != nil {
+			return "", err
+		}
+		letter.Files = append(letter.Files, connectors.LetterFile{Name: file.Name, Mime: file.Mime, Data: data})
+	}
+	said, err := d.accounts.Send(ctx, scope, letter)
+	if errors.Is(err, connectors.ErrNoMail) {
+		return "", shared.Refuse("%s. The files can be taken from the paper meanwhile", err)
+	}
+	return said, err
 }
 
 // openCompany makes the shared databases. Nothing is in them until it is needed.
@@ -54,13 +89,17 @@ func openCompany(home string, appStore *apps.Store, native *hostruntime.NativeHo
 	store.OnChange(func(change shared.Change) { native.PublishHostEvent("shared.changed", change) })
 	appStore.Shared = store
 	d := &companyDesk{Service: company.New(store), apps: appStore, ready: os.DirFS(readyApps), publish: native.PublishHostEvent}
-	d.Zone = hostLocation
+	d.Zone, d.Print = hostLocation, printPage
 	return d
 }
 
 // connect adds what is opened later than the databases, and carries out what the cards allow.
-func (d *companyDesk) connect(requests *approvals.Service, planned *scheduled.Tasks, places *topics.Service) {
-	d.requests, d.planned, d.topics = requests, planned, places
+func (d *companyDesk) connect(requests *approvals.Service, planned *scheduled.Tasks, places *topics.Service, accounts *connectors.Service, mainChat func() string) {
+	d.requests, d.planned, d.topics, d.accounts, d.mainChat = requests, planned, places, accounts, mainChat
+	if accounts != nil {
+		accounts.UseLetters(d.Service)
+		d.Send = d.send
+	}
 	requests.Register(companySetupKind, held(func(ctx context.Context, r approvals.Request, plan setupPlan) (string, error) {
 		return d.carryOut(ctx, plan)
 	}))
