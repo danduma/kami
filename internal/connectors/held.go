@@ -173,10 +173,10 @@ func (s *Service) sendHeld(ctx context.Context, r approvals.Request) (string, er
 		return "", err
 	}
 	if err := settled(c.Service, held.Request.URL, out.Status, out.Body); err != nil {
-		text, _ := describe(out, "", "")
+		text, _ := describe(out, "", "", maxAnswer)
 		return "", fmt.Errorf("%w\n%s", err, clip(text, maxOutcome))
 	}
-	text, err := describe(out, held.Workspace, held.SaveAs)
+	text, err := describe(out, held.Workspace, held.SaveAs, maxAnswer/4)
 	if err != nil {
 		return "The change was made, but the answer could not be saved: " + err.Error(), nil
 	}

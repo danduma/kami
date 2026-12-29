@@ -54,6 +54,17 @@ type Scope struct {
 	Origin approvals.Origin
 	// Workspace is where files are saved and read. Empty means nowhere.
 	Workspace string
+	// Brief shortens what an answer of a service puts into the conversation. It is for the
+	// session that runs a chat, whose conversation lasts, unlike that of an agent.
+	Brief bool
+}
+
+// most is how many characters of an answer the agent gets.
+func (s Scope) most() int {
+	if s.Brief {
+		return maxAnswer / 4
+	}
+	return maxAnswer
 }
 
 // refuses tells whether a session can change nothing in a connection, and cannot ask for it
@@ -222,11 +233,17 @@ func (t searchTool) Spec() agent.ToolSpec {
 			about = append(about, c.ID+" ("+strings.TrimSpace(c.Name+" "+c.Account)+"): "+strings.Join(sources, ", "))
 		}
 	}
-	older := ""
-	if len(withAPI(list)) > 0 {
-		older = ", or connected_api for what is older, newer or not covered here"
+	older, open := "", []string{}
+	for _, c := range withAPI(list) {
+		service, _ := accounts.Find(c.Service)
+		open = append(open, strings.TrimSpace(c.ID+" ("+service.About)+"; "+t.scope.access(c)+")")
 	}
-	return agent.ToolSpec{Name: "connected_search", Description: "Search a local copy of the owner's connected accounts, refreshed every five minutes for mail and calendar and every half hour for the rest. Finds words in titles, people and text; quote a phrase to keep it together. Without a query it lists the newest. Follow up with connected_read for the full text" + older + ".\nSearchable: " + strings.Join(about, "; "),
+	changes := ""
+	if len(open) > 0 {
+		older = ", or connected_api for what is older, newer or not covered here"
+		changes = "\nThese accounts are more than a copy to search. With connected_api you work in them, such as to add an event, a file or a playlist: " + strings.Join(open, ", ")
+	}
+	return agent.ToolSpec{Name: "connected_search", Description: "Search a local copy of the owner's connected accounts, refreshed every five minutes for mail and calendar and every half hour or less often for the rest. Finds words in titles, people and text; quote a phrase to keep it together. Without a query it lists the newest. Follow up with connected_read for the full text" + older + ".\nSearchable: " + strings.Join(about, "; ") + changes,
 		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"query":{"type":"string"},"connection":{"type":"string","description":"Search only this connection"},"source":{"type":"string","description":"Search only this source, such as mail or files"},"after":{"type":"string","description":"Earliest date, YYYY-MM-DD"},"before":{"type":"string","description":"First date to leave out, YYYY-MM-DD"},"limit":{"type":"integer","minimum":1,"maximum":50}}}`)}
 }
 
@@ -372,8 +389,9 @@ type apiArgs struct {
 
 func (t apiTool) Spec() agent.ToolSpec {
 	list, _ := t.service.reach(t.scope)
-	about := []string{}
+	about, ids := []string{}, []string{}
 	for _, c := range withAPI(list) {
+		ids = append(ids, c.ID)
 		service, _ := accounts.Find(c.Service)
 		access := t.scope.access(c)
 		if c.Method == website {
@@ -392,7 +410,7 @@ func (t apiTool) Spec() agent.ToolSpec {
 	if t.scope.Workspace != "" {
 		files = " save_as stores the answer as a file in your working directory, and body_file sends one."
 	}
-	return agent.ToolSpec{Name: "connected_api", Description: "Call the web API of one of the owner's connected accounts. Kami adds the sign-in; never ask for tokens. Ask for few fields and small pages. When a change needs the user's approval, Kami asks them itself, so just make the call and say why in reason. If the answer is that it waits for the owner, do not repeat the call." + files + "\nConnections:\n" + strings.Join(about, "\n"),
+	return agent.ToolSpec{Name: "connected_api", Description: "Look up and change things in the owner's connected accounts through their web APIs: " + strings.Join(ids, ", ") + ". Kami adds the sign-in; never ask for tokens. Ask for few fields and small pages. When a change needs the user's approval, Kami asks them itself, so just make the call and say why in reason. If the answer is that it waits for the owner, do not repeat the call." + files + "\nConnections:\n" + strings.Join(about, "\n"),
 		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["connection","method","url"],"properties":{"connection":{"type":"string"},"method":{"type":"string","enum":["GET","HEAD","POST","PUT","PATCH","DELETE"]},"url":{"type":"string","description":"Full https address"},"query":{"type":"object","additionalProperties":{"type":"string"}},"headers":{"type":"object","additionalProperties":{"type":"string"},"description":"Only headers the call needs, such as Content-Type or Prefer"},"body":{"description":"JSON, or a string that is sent as it is"},"body_file":{"type":"string"},"save_as":{"type":"string"},"reason":{"type":"string","description":"For a change: what it does, in one sentence the user will read"}}}`)}
 }
 
@@ -511,11 +529,11 @@ func (t apiTool) Execute(ctx context.Context, raw json.RawMessage) (string, erro
 	if change && settled(c.Service, in.URL, out.Status, out.Body) == nil {
 		t.made(c, a.Reason, in.Method+" "+hostOf(in.URL), requestDetail(a, in))
 	}
-	return describe(out, t.scope.Workspace, a.SaveAs)
+	return describe(out, t.scope.Workspace, a.SaveAs, t.scope.most())
 }
 
 // describe writes an answer for the agent, and saves it when saveAs names a file.
-func describe(out accounts.Response, workspace, saveAs string) (string, error) {
+func describe(out accounts.Response, workspace, saveAs string, most int) (string, error) {
 	head := fmt.Sprintf("HTTP %d %s\n", out.Status, http.StatusText(out.Status))
 	for _, name := range []string{"Link", "Retry-After", "X-Next-Page", "Location"} {
 		if value := out.Header.Get(name); value != "" {
@@ -536,8 +554,8 @@ func describe(out accounts.Response, workspace, saveAs string) (string, error) {
 		return head + fmt.Sprintf("The answer is a file of %d bytes (%s). Use save_as to keep it, or connected_search and connected_read for its text.", len(out.Body), kind), nil
 	}
 	text := []rune(strings.ToValidUTF8(string(out.Body), ""))
-	if len(text) > maxAnswer {
-		return head + string(text[:maxAnswer]) + fmt.Sprintf("\n[cut off; %d characters in all. Ask for fewer fields or a smaller page.]", len(text)), nil
+	if len(text) > most {
+		return head + string(text[:most]) + fmt.Sprintf("\n[cut off; %d characters in all. Ask for fewer fields or a smaller page.]", len(text)), nil
 	}
 	return head + string(text), nil
 }

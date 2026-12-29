@@ -120,7 +120,9 @@ func TestKamiDeveloperFollowsUpdatesUntilTheOwnerChangesIt(t *testing.T) {
 	}
 }
 
-func TestKamiOrchestratesThroughCLIs(t *testing.T) {
+// Kami does what takes a few calls and hands over what is long. The skills for Apps and
+// plugins always have a CLI agent build.
+func TestKamiChoosesBetweenDoingAndHandingOver(t *testing.T) {
 	builder, err := appBuilderFiles.ReadFile("skills/app-builder/SKILL.md")
 	if err != nil {
 		t.Fatal(err)
@@ -130,17 +132,17 @@ func TestKamiOrchestratesThroughCLIs(t *testing.T) {
 		"developer": string(kamiDeveloper), "builder": string(builder),
 	} {
 		if !strings.Contains(text, "subagent") || !strings.Contains(text, "CLI") {
-			t.Errorf("%s does not delegate to CLI agents", name)
-		}
-		for _, old := range []string{"Do the work yourself", "Do small things yourself", "do it yourself", "do the work yourself", "records yourself"} {
-			if strings.Contains(text, old) {
-				t.Errorf("%s still tells Kami to execute work: %s", name, old)
-			}
+			t.Errorf("%s does not say how work goes to CLI agents", name)
 		}
 	}
-	for _, want := range []string{"orchestrator", "even for small tasks", "OpenCode", "agents_status"} {
+	for _, want := range []string{"**Do it yourself**", "**Hand it over**", "**Finish the thing itself.**", "**Keep this conversation light.**", "OpenCode", "agents_status"} {
 		if !strings.Contains(kamiPrompt, want) {
 			t.Errorf("missing routing instruction %q", want)
+		}
+	}
+	for _, old := range []string{"You are the orchestrator", "even for small tasks", "Never take over execution yourself"} {
+		if strings.Contains(kamiPrompt, old) {
+			t.Errorf("the prompt still has every task handed over: %q", old)
 		}
 	}
 }

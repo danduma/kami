@@ -306,8 +306,57 @@ func (d taskDesk) start(ctx context.Context, task tools.AgentTask) (tasks.Start,
 		if start.Conversation, err = d.transcript(); err != nil {
 			return start, fmt.Errorf("read this conversation for the agent: %w", err)
 		}
+	} else if words, err := d.ownWords(); err != nil {
+		slog.Warn("give an agent the owner's own words", "chat", d.chat, "error", err) // The task says what to do.
+	} else if len(start.Prompt) < 80_000 { // A task has room for 100,000.
+		start.Prompt += words
 	}
 	return start, nil
+}
+
+const (
+	ownMessages = 3    // how many of the owner's last messages an agent gets
+	ownLength   = 1500 // characters of each
+)
+
+// ownWords are the last messages of the owner, for the first message of an agent. A task is
+// what Kami made of them, and it can lose what they wanted or add limits that they never
+// set. Work that no message of theirs led to, such as a scheduled task, has none.
+func (d taskDesk) ownWords() (string, error) {
+	if d.conversation == nil {
+		return "", nil
+	}
+	messages, err := d.messages()
+	if err != nil {
+		return "", err
+	}
+	var said []string
+	for _, message := range slices.Backward(messages) {
+		switch message.SourceKind {
+		case "user":
+			text := []rune(strings.TrimSpace(message.Content))
+			if len(text) > ownLength {
+				text = append(text[:ownLength:ownLength], []rune(" […]")...)
+			}
+			if len(text) > 0 {
+				said = append(said, "> "+strings.ReplaceAll(string(text), "\n", "\n> "))
+			}
+		case "schedule", "proactive-wake", "connector":
+			if len(said) == 0 {
+				return "", nil
+			}
+		}
+		if len(said) == ownMessages {
+			break
+		}
+	}
+	if len(said) == 0 {
+		return "", nil
+	}
+	slices.Reverse(said)
+	return "\n\nThe last things that the person this work is for wrote to Kami, word for word. They can be about other matters too. " +
+		"The task above is Kami's reading of them: if it leaves out what they asked for, or sets a limit that they did not, go by their words, or ask Kami if that would change something they may not want.\n\n" +
+		strings.Join(said, "\n\n"), nil
 }
 
 func (d taskDesk) asks(ctx context.Context) tasks.Approval {
@@ -329,20 +378,25 @@ func (d taskDesk) appIn(ctx context.Context, folder string) (string, error) {
 	return d.apps.in(ctx, folder)
 }
 
-// transcript is the conversation as the model sees it.
-func (d taskDesk) transcript() (string, error) {
-	if d.conversation == nil {
-		return "", errors.New("this chat has no conversation to include")
-	}
+// messages is the conversation as the model sees it.
+func (d taskDesk) messages() ([]agent.Message, error) {
 	events, err := d.conversation()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	var cuts *sessionformat.ForgottenCuts
 	if d.cuts != nil {
 		cuts = d.cuts()
 	}
 	_, messages, err := agent.ProjectHistoryContext(events, cuts, d.files)
+	return messages, err
+}
+
+func (d taskDesk) transcript() (string, error) {
+	if d.conversation == nil {
+		return "", errors.New("this chat has no conversation to include")
+	}
+	messages, err := d.messages()
 	if err != nil {
 		return "", err
 	}

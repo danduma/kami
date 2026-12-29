@@ -181,8 +181,18 @@ changing the model.
 
 ## Agents doing the work
 
-Kami orchestrates the conversation. It answers questions, assigns even small execution
-tasks to CLI agents, checks their results and reports back. The first available CLI in
+Changed on 29 December 2026: before, Kami handed over even small tasks, which cost minutes
+and lost part of what the owner had said. Now Kami, whether its native runtime or a CLI runs
+the chat, does a task itself when it can see the whole way and it takes a few calls, such as
+making a playlist or adding an event. It hands over what takes many steps, would fill the
+conversation, can go on side by side, or suits an agent better. What the owner asks for is
+made where they will use it, and a document is no replacement for it.
+
+An agent gets the task and the owner's last three messages word for word, so that a wrong
+reading by Kami does not decide the result. To keep a chat light, what a connected account
+answers there is cut at 10,000 characters; an agent gets 40,000.
+
+Kami checks the results of its agents and reports back. The first available CLI in
 the owner's order takes the task unless a particular one is needed. OpenCode can work
 with a connected subscription or the providers in model settings. If no CLI is ready,
 Kami helps connect one. The bots represent Codex, Claude Code, `agy` and OpenCode.
@@ -193,7 +203,7 @@ You  ->  Kami, in a chat  ->  Task  ->  Orchestrator, a CLI
                                           '-- helper, a CLI --'  message each other
 ```
 
-- **One orchestrator per task.** Kami starts it with the request and the topic's
+- **One orchestrator per task that is handed over.** Kami starts it with the request and the topic's
   notes. It plans, does the work, and checks the result before Kami reports it.
 - **It works alone by default.** It starts helpers only for parts that can really run
   at the same time or need a different CLI. Most tasks are one agent.
@@ -231,6 +241,9 @@ the task when Kami starts it.
   varies from task to task. See [Bot avatars](bot-avatars.md#looks-for-jobs).
 - **Kami looks like Kami.** Only in the main chat does it take other shapes while it works. In
   topics, side chats and app chats it keeps the look and name the owner gave it.
+- **One line for each request.** An agent that gets more work, such as the lasting one of an app,
+  shows it on a new line where that was asked for. The line before is over and keeps what was
+  done until then. Lists of running work still have one row for the agent.
 - **You do not talk to task bots.** To redirect one, tell Kami in the same
   conversation; Kami passes it to the orchestrator mid-task.
 - **The orchestrator reports to Kami**, and Kami answers in the place where you asked. Changes to

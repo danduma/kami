@@ -665,7 +665,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		}
 		var runtime *hostruntime.NativeRuntime
 		scope := func(ctx context.Context) connectors.Scope {
-			scope := connectors.Scope{All: personal, ReadOnly: !personal, Unattended: unattended, Workspace: workspace}
+			scope := connectors.Scope{All: personal, ReadOnly: !personal, Unattended: unattended, Workspace: workspace, Brief: true}
 			switch {
 			case personal && unattended:
 				scope.Origin = mainOrigin()

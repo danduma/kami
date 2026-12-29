@@ -91,7 +91,7 @@ func (s *cliToolSource) scope(ctx context.Context, task cliagent.ToolSession) (c
 	} else if options.Chat != "" {
 		// The session runs the chat itself: the owner is there, and what it asks to
 		// approve belongs to the chat, as for the native runtime.
-		scope.Unattended = false
+		scope.Unattended, scope.Brief = false, true
 		scope.Origin = approvals.Origin{Chat: options.Chat}
 		if s.chatTurn != nil {
 			if turn := s.chatTurn(options.Chat); turn != 0 {
