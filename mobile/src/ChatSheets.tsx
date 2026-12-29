@@ -78,10 +78,11 @@ export function ModelSheet({ api, chat, choice, close, choose, settingsOpen }: {
           </Pressable>
         })}
       </View>)}
-      {!harness && effort && selected.modelId && <EffortSlider label="Effort" value={effort} disabled={busy} options={efforts.map(value => ({ value, label: t(effortNames[value]) }))}
-        onChange={value => setDraftModel({ ...selected, modelId: selected.modelId!, reasoningEffort: value as ReasoningEffort })} />}
-      <Hint error>{t(error)}</Hint>
     </SheetScroll>
+    {/* The effort stays in view beside Apply while the list of models scrolls. */}
+    {!harness && effort && selected.modelId && <View style={styles.effort}><EffortSlider label="Effort" value={effort} disabled={busy} options={efforts.map(value => ({ value, label: t(effortNames[value]) }))}
+      onChange={value => setDraftModel({ ...selected, modelId: selected.modelId!, reasoningEffort: value as ReasoningEffort })} /></View>}
+    <Hint error>{t(error)}</Hint>
     <View style={styles.actions}>
       <IconButton label={t('打开模型设置')} disabled={busy} onPress={() => afterClose(settingsOpen)}><Settings2 color={muted} size={20} /></IconButton>
       <View style={{ flex: 1 }}><Button label={t('Cancel')} disabled={busy} onPress={() => afterClose(() => {})} /></View>
@@ -94,6 +95,7 @@ const styles = StyleSheet.create({
   search: { minHeight: 42, fontSize: 15, paddingVertical: 8 },
   model: { minHeight: 42, paddingHorizontal: 12, borderRadius: 12, gap: 8 },
   modelName: { flex: 1, color: ink, fontSize: 15, lineHeight: 20 },
+  effort: { paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: edge },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8 },
 })
 
