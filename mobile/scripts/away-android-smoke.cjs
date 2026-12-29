@@ -65,7 +65,7 @@ async function main() {
     for (const permission of ['POST_NOTIFICATIONS', 'BLUETOOTH_CONNECT']) await adb('shell', 'pm', 'grant', app, 'android.permission.' + permission).catch(() => {})
     await adb('reverse', 'tcp:' + gate.port, 'tcp:' + gate.port)
     await open(); await tap('Manual')
-    for (const [label, text] of [['Server address', 'http://127.0.0.1:' + gate.port], ['Account', 'marlo'], ['Password', 'fixture-password']]) {
+    for (const [label, text] of [['Server address', 'http://127.0.0.1:' + gate.port], ['Account', 'desktop-fixture'], ['Password', 'fixture-password']]) {
       await tap(label, n => n.class === 'android.widget.EditText'); await adb('shell', 'input', 'text', text)
       if (/mInputShown=true/.test(await adb('shell', 'dumpsys', 'input_method'))) { await adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); await wait(300) }
     }
