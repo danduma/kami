@@ -44,8 +44,9 @@ export function useGlidingList(ref) {
     }
   })
   // Text that wraps in a new width moves the rows too. That is no change of the list.
+  // The list can be gone already when the last size arrives.
   useEffect(() => {
-    const sizes = new ResizeObserver(() => { before.current = places() })
+    const sizes = new ResizeObserver(() => { if (ref.current) before.current = places() })
     sizes.observe(ref.current)
     return () => sizes.disconnect()
   }, [])

@@ -54,7 +54,7 @@ function Chart({ label, labels, series, format = plain, zero, legend, draw }) {
       <svg role="img" aria-label={label} tabIndex={0} height={height} onPointerMove={point} onPointerDown={point} onPointerLeave={() => setAt(undefined)} onBlur={() => setAt(undefined)} onKeyDown={keys}>
         {width > 0 && <>
           {ticks.map(tick => <g key={tick}><line className="k-chart-grid" x1={left} x2={width} y1={y(tick)} y2={y(tick)} /><text x={left - 8} y={y(tick) + 4} textAnchor="end">{format(tick)}</text></g>)}
-          {labels.map((text, n) => n % every === 0 && <text key={n} x={x(n)} y={height - 6} textAnchor="middle">{text}</text>)}
+          {labels.map((text, n) => n % every === 0 && <text key={n} x={x(n) > width - 26 ? width : x(n)} y={height - 6} textAnchor={x(n) > width - 26 ? 'end' : 'middle'}>{text}</text>)}
           {draw({ drawn, x, y, slot, at: shown, base: y(Math.max(0, ticks[0])) })}
         </>}
       </svg>
