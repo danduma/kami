@@ -39,7 +39,7 @@ export function AppWidget({ app: id, input, chat, place, flush = false, onSaving
   const { t, language } = useLocale(), cache = useAppCache(), { view, error } = useCachedApp(id), local = useLocalBuild(id)
   const deleted = cache.isDeleted(id), named = useRef('')
   if (view) named.current = view.app.title // A deleted app keeps its name here.
-  const title = named.current || t('App'), Icon = appIcon(view?.app.type)
+  const title = named.current || t('App'), Icon = appIcon(view?.app.type, view?.presentation?.icon)
   const shell = useMemo(() => new AppShell(), []), state = useShell(shell)
   const root = useRef<ComponentRef<typeof View>>(null), page = useRef<ComponentRef<typeof View>>(null)
   const { near } = useVideoVisibility(root)

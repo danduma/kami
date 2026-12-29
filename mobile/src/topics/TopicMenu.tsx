@@ -33,7 +33,7 @@ export function TopicSheet({ api, topic, chat, go, close }: { api: Controller; t
     <View>
       {chat !== topic.sessionId && <MenuRow icon={MessageCircle} label={t('Chat of the topic')} onPress={() => afterClose(() => go.chat(topic.sessionId))} />}
       <MenuRow icon={GoalIcon} label={t('Goals') + count(goals)} onPress={() => afterClose(() => go.goals(topic.slug))} />
-      {apps.map(app => <MenuRow key={app.id} icon={appIcon(app.type)} label={app.title + (app.tile ? ' · ' + app.tile : '')} onPress={() => afterClose(() => go.app(app.id))} />)}
+      {apps.map(app => <MenuRow key={app.id} icon={appIcon(app.type, app.presentation?.icon)} label={app.title + (app.tile ? ' · ' + app.tile : '')} onPress={() => afterClose(() => go.app(app.id))} />)}
       <MenuRow icon={CalendarDays} label={t('Scheduled tasks') + count(tasks?.length)} onPress={() => afterClose(() => go.tasks(topic.slug))} />
     </View>
     {tasks && (tasks.length ? tasks.map(task => <TaskSwitch key={task.record.id} api={api} task={task} reload={loadTasks} />) : <Hint>{t('No scheduled tasks yet. Tell Kami what to do here without being asked each time.')}</Hint>)}

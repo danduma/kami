@@ -46,7 +46,7 @@ function AppPicture({ app, onOpen }: Props) {
   const cache = useAppCache(), entry = useCachedApp(app.id), view = entry.view
   const root = useRef<ComponentRef<typeof View>>(null), visibility = useVideoVisibility(root)
   const [width, setWidth] = useState(288)
-  const Icon = appIcon(view?.app.type), title = view?.app.title ?? t('App')
+  const Icon = appIcon(view?.app.type, view?.presentation?.icon), title = view?.app.title ?? t('App')
   const making = useMaking(view?.app), made = useRef(false), state = making && t(making === 'making' ? 'Being made' : 'Not ready yet')
   if (making) made.current = true
   return <Pressable ref={root} collapsable={false} accessibilityRole="button" accessibilityLabel={t('Open app: {title}', { title }) + (state ? '. ' + state : '')} onPress={() => onOpen(app.id)}

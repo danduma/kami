@@ -1,7 +1,7 @@
 import type { AppRow, AppType } from '../apps/bridge.ts'
 import type { Topic } from '../topics/topic.ts'
 
-export type Mention = { kind: 'app' | 'topic'; id: string; name: string; type?: AppType }
+export type Mention = { kind: 'app' | 'topic'; id: string; name: string; type?: AppType; icon?: string }
 
 // The Host reads tags in the same way: an @ at the start or after anything that is not part of a word.
 const tag = /(?:^|[^\p{L}\p{Nd}\p{M}_@-])@([^@\n]{0,60})$/u
@@ -14,7 +14,7 @@ export function mentionAt(text: string, caret: number) {
 
 export function mentionable(apps: AppRow[], topics: Topic[]): Mention[] {
   return [
-    ...apps.filter(app => app.title.trim()).map(app => ({ kind: 'app' as const, id: app.id, name: app.title, type: app.type })),
+    ...apps.filter(app => app.title.trim()).map(app => ({ kind: 'app' as const, id: app.id, name: app.title, type: app.type, ...(app.presentation?.icon && { icon: app.presentation.icon }) })),
     ...topics.filter(topic => !topic.archived).map(topic => ({ kind: 'topic' as const, id: topic.slug, name: topic.title })),
   ]
 }

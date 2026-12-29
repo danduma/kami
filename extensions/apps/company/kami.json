@@ -1,6 +1,6 @@
 {
   "name": "Company",
-  "icon": "home",
+  "icon": "building",
   "accent": "#5b6470",
   "shared": { "company": {
     "read": ["parties", "items", "deals", "touches", "papers", "accounts", "movements", "categories", "commitments", "periods", "cases", "campaigns", "work", "areas"],

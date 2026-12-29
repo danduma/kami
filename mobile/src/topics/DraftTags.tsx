@@ -20,7 +20,7 @@ export function DraftTags({ text }: { text: string }) {
   const tags = useMemo(() => text.includes('@') ? [...new Map(mentionParts(text, all).flatMap(part => typeof part === 'string' ? [] : [[part.kind + ':' + part.id, part] as const])).values()] : [], [text, all])
   if (!tags.length) return null
   return <View testID="draft-tags" accessibilityLabel={placeText(language, 'tag')} style={styles.tags}>{tags.map(tag => {
-    const Icon = tag.kind === 'app' ? appIcon(tag.type) : Hash
+    const Icon = tag.kind === 'app' ? appIcon(tag.type, tag.icon) : Hash
     return <View key={tag.kind + ':' + tag.id} style={styles.tag}><Icon size={13} color={ink} /><Text numberOfLines={1} style={styles.name}>{tag.name}</Text></View>
   })}</View>
 }

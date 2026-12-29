@@ -43,7 +43,7 @@ export function MentionList({ mentions: { choices, choose } }: { mentions: Retur
   if (!choices.length) return null
   return <ScrollView testID="mention-list" keyboardShouldPersistTaps="always" nestedScrollEnabled accessibilityLabel={placeText(language, 'tag')} style={styles.list} contentContainerStyle={{ padding: 5 }}>
     {choices.map(item => {
-      const Icon = item.kind === 'app' ? appIcon(item.type) : Hash
+      const Icon = item.kind === 'app' ? appIcon(item.type, item.icon) : Hash
       return <Pressable key={item.kind + ':' + item.id} accessibilityRole="button" accessibilityLabel={item.name + ', ' + placeText(language, item.kind)} onPress={() => choose(item)} style={({ pressed }) => [styles.item, pressed && { backgroundColor: '#f1f1f1' }]}>
         <Icon size={19} color={ink} strokeWidth={1.7} />
         <Text numberOfLines={1} style={styles.name}>{item.name}</Text>

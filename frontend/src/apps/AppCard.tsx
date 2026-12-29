@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react'
-import { BookOpen, Briefcase, ChessKnight, HeartPulse, Layers2, LayoutDashboard, Map, ShoppingCart, Wallet } from 'lucide-react'
+import { icons } from './AppIcon'
 import { appIconName } from './icons'
 import type { AppPresentation } from './bridge'
 import { useCachedApp, useAppCache } from './cacheContext'
@@ -9,7 +9,6 @@ import { WidgetContext } from './widgetHost'
 import { useMaking } from './useMaking'
 import './app-card.css'
 
-const icons = { book: BookOpen, cart: ShoppingCart, dashboard: LayoutDashboard, layers: Layers2, map: Map, chess: ChessKnight, briefcase: Briefcase, wallet: Wallet, heart: HeartPulse }
 type Props = {
   app: AppPresentation
   /** Names this card among all. */
@@ -44,7 +43,7 @@ function AppPicture({ app, onOpen, t }: Props) {
   const making = useMaking(entry.view?.app), made = useRef(false)
   if (making) made.current = true // Seen as it was made, the app comes in with a little motion.
   const view = entry.view, state = making && t(making === 'making' ? 'Being made' : 'Not ready yet'), title = view?.app.title ?? t('App')
-  const Icon = icons[appIconName(view?.app.type)]
+  const Icon = icons[appIconName(view?.app.type, view?.presentation?.icon)]
   return <button type="button" className="chat-app-card" data-making={making} onClick={() => onOpen(app.id)} aria-label={t('Open app: {title}', { title }) + (state ? '. ' + state : '')}>
     <span ref={preview} className="chat-app-preview" aria-hidden="true" inert>
       {making ? <AppSketch /> : view?.html && near ? <span className={'chat-app-document' + (made.current ? ' made' : '')} style={{ transform: `scale(${width / 390})` }}>
