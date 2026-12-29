@@ -43,6 +43,9 @@ services:
   redis:
     image: redis:8-alpine
     pull_policy: never
+    # Back by itself after a crash of Docker or a restart of the computer. The controller has no such line on
+    # purpose: the keeper starts it again, and counts how often it ends.
+    restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always"]
     ports:
       - "127.0.0.1:6379:6379"
