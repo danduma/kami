@@ -24,8 +24,35 @@ class Refused extends Error {
   }
 }
 
+// Most currencies have two digits after the point.
+const none = ['JPY', 'KRW', 'VND', 'CLP', 'ISK', 'XAF', 'XOF', 'XPF', 'PYG', 'UGX', 'RWF', 'KMF', 'GNF', 'DJF', 'BIF', 'VUV'], three = ['BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND']
+/** The digits of an amount as a whole number of the unit that is `more` places smaller than a cent. */
+const whole = (value, currency, more = 0) => {
+  const text = typeof value === 'number' ? value.toFixed(8) : String(value).trim(), code = String(currency).toUpperCase()
+  const parts = text.match(/^([-+]?)(\d+)(?:\.(\d*))?$/)
+  if (!parts || code.length !== 3) throw new Error(`"${value}" in the currency "${currency}" is no amount`)
+  const digits = (none.includes(code) ? 0 : three.includes(code) ? 3 : 2) + more, after = (parts[3] ?? '').padEnd(digits + 1, '0')
+  const amount = Number(parts[2] + after.slice(0, digits)) + (after[digits] >= '5' ? 1 : 0)
+  return { amount: parts[1] === '-' && amount ? -amount : amount, currency: code, exact: !/[1-9]/.test(after.slice(digits)) }
+}
+const missing = (value, currency) => value === undefined || value === null || value === '' || !currency
+
 const kami = {
   Refused,
+  /** An amount as Kami keeps it, in whole cents: kami.cents("12.50", "EUR") is {amount: 1250, currency: "EUR"}. Nothing is undefined. */
+  cents(value, currency) {
+    if (missing(value, currency)) return undefined
+    const { amount, currency: code } = whole(value, currency)
+    return { amount, currency: code }
+  },
+  /** The price of one piece in a line, {price, per}. 0.0125 EUR is 1.25 EUR for 100. */
+  price(value, currency) {
+    if (missing(value, currency)) return {}
+    for (const more of [0, 1, 2, 3, 4]) {
+      const { amount, currency: code, exact } = whole(value, currency, more)
+      if (exact || more === 4) return { price: { amount, currency: code }, ...more && { per: 10 ** more } }
+    }
+  },
   /** Makes a request with the owner's sign-in and returns {status, header, body}. */
   // An address that begins with / is one on the server in the field "site".
   fetch: (url, options = {}) => ask('fetch', { url, ...options }),
