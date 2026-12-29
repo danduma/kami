@@ -50,15 +50,16 @@ func (s *Service) room(ctx context.Context) *protocol.Room {
 func withRoom(ctx context.Context, folder string, do func(context.Context) error) error {
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
+	look, pace := freeSpace, lookForRoom // It may look once more after this has returned.
 	go func() {
 		for {
-			if free, err := freeSpace(folder); err == nil && free < least {
+			if free, err := look(folder); err == nil && free < least {
 				stop(errFull)
 			}
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(lookForRoom):
+			case <-time.After(pace):
 			}
 		}
 	}()
