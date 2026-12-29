@@ -1120,7 +1120,7 @@
   "Delete app?": "앱을 삭제할까요?",
   "Could not delete app. Please retry.": "앱을 삭제할 수 없습니다. 다시 시도하세요.",
   "This will permanently delete this app, its saved data, project files and uploaded files. This cannot be undone.": "이 앱과 저장된 데이터, 프로젝트 파일, 업로드한 파일이 영구적으로 삭제됩니다. 되돌릴 수 없습니다.",
-  "No text reply.": "텍스트 답변이 없습니다.",
+  "Kami finished without an answer.": "Kami가 답변 없이 마쳤습니다.",
   "members": "명의 멤버",
   "Identity": "정체성",
   "Preparing": "준비 중",

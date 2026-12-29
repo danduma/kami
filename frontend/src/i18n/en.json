@@ -1120,7 +1120,7 @@
   "Delete app?": "Delete app?",
   "Could not delete app. Please retry.": "Could not delete app. Please retry.",
   "This will permanently delete this app, its saved data, project files and uploaded files. This cannot be undone.": "This will permanently delete this app, its saved data, project files and uploaded files. This cannot be undone.",
-  "No text reply.": "No text reply.",
+  "Kami finished without an answer.": "Kami finished without an answer.",
   "members": "members",
   "Identity": "Identity",
   "Preparing": "Preparing",

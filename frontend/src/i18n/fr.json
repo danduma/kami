@@ -1120,7 +1120,7 @@
   "Delete app?": "Supprimer l’app ?",
   "Could not delete app. Please retry.": "Impossible de supprimer l’app. Réessayez.",
   "This will permanently delete this app, its saved data, project files and uploaded files. This cannot be undone.": "Cette app, ses données enregistrées, les fichiers du projet et les fichiers importés seront définitivement supprimés. Cette action est irréversible.",
-  "No text reply.": "Aucune réponse textuelle.",
+  "Kami finished without an answer.": "Kami a terminé sans donner de réponse.",
   "members": "membres",
   "Identity": "Identité",
   "Preparing": "Préparation",

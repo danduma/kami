@@ -1120,7 +1120,7 @@
   "Delete app?": "App löschen?",
   "Could not delete app. Please retry.": "Die App konnte nicht gelöscht werden. Bitte erneut versuchen.",
   "This will permanently delete this app, its saved data, project files and uploaded files. This cannot be undone.": "Diese App, ihre gespeicherten Daten, Projektdateien und hochgeladenen Dateien werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
-  "No text reply.": "Keine Textantwort.",
+  "Kami finished without an answer.": "Kami war fertig, ohne zu antworten.",
   "members": "Mitglieder",
   "Identity": "Identität",
   "Preparing": "Wird vorbereitet",

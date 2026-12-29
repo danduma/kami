@@ -180,15 +180,16 @@ test('user attachments retain mixed upload order before text; assistant interlea
 })
 
 
-test('completed empty replies show a neutral notice in live events and history', () => {
+test('a message that got no answer at all shows a notice, in live events and history', () => {
   for (const blocks of [[], [{ id: 'blank', type: 'text', text: ' \n' }]]) {
     const events = [
       { seq: 1, type: 'turn/start', data: { turn: 1 } },
-      { seq: 2, type: 'assistant/message', data: { turn: 1, step: 1, message: { id: 'card', blocks: [
+      { seq: 2, type: 'user/message', data: { ...textMessage('mine', 'Add the dinner'), source: 'user' } },
+      { seq: 3, type: 'assistant/message', data: { turn: 1, step: 1, message: { id: 'card', blocks: [
         { id: 'show', type: 'tool', name: 'show_app', callId: 'show-call' },
       ] } } },
-      { seq: 3, type: 'assistant/message', data: { turn: 1, step: 2, message: { id: 'empty', blocks } } },
-      { seq: 4, type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+      { seq: 4, type: 'assistant/message', data: { turn: 1, step: 2, message: { id: 'empty', blocks } } },
+      { seq: 5, type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
     ]
     const beforeEnd = events.slice(0, -1).reduce(applySessionEvent, emptyTranscript())
     assert.equal(beforeEnd.messages.some(message => message.role === 'notice'), false)
@@ -196,11 +197,28 @@ test('completed empty replies show a neutral notice in live events and history',
     const live = events.reduce((state, event) => applyStreamEvent(state, 'session', event), emptyTranscript())
     assert.deepEqual(live, history)
     assert.equal(history.activeTurn, null)
-    assert.deepEqual(history.messages.filter(message => message.role === 'notice').map(messageText), ['No text reply.'])
+    assert.deepEqual(history.messages.filter(message => message.role === 'notice').map(messageText), ['Kami finished without an answer.'])
     assert.equal(applySessionEvent(history, events.at(-1)!), history)
     const failed = [...events.slice(0, -1), { ...events.at(-1)!, data: { turn: 1, reason: { kind: 'error' } } }]
       .reduce(applySessionEvent, emptyTranscript())
     assert.deepEqual(failed.messages.filter(message => message.role === 'notice'), [])
+  }
+})
+
+test('a turn that ends without a word is no missing answer when the owner has one, or asked nothing', () => {
+  const ask = { type: 'user/message', data: { ...textMessage('mine', 'Add the dinner'), source: 'user' } }
+  const says = (step: number, id: string, blocks: unknown[], more = {}) => ({ type: 'assistant/message', data: { turn: 1, step, message: { id, blocks, ...more } } })
+  const tool = says(1, 'tool', [{ id: 'show', type: 'tool', name: 'show_card', callId: 'call' }])
+  const cases: Record<string, { type: string; data: unknown }[]> = {
+    'it said what it started': [ask, says(1, 'said', [{ id: 'a', type: 'text', text: 'I’ll add the three events.' }, { id: 'b', type: 'tool', name: 'send_message', callId: 'call' }]), says(2, 'empty', [])],
+    'an agent reported': [says(1, 'empty', [])],
+    'an agent reported, and a tool ran': [tool, says(2, 'empty', [])],
+    'only an emoji': [ask, says(1, 'emoji', [{ id: 'a', type: 'text', text: '' }], { reacted: true })],
+    'a card': [ask, tool, { type: 'tool/result', data: { callId: 'call', status: 'succeeded', card: { version: 1, component: 'Text', text: 'Done' } } }, says(2, 'empty', [])],
+  }
+  for (const [name, middle] of Object.entries(cases)) {
+    const events = [{ type: 'turn/start', data: { turn: 1 } }, ...middle, { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } }].map((event, seq) => ({ ...event, seq }))
+    assert.deepEqual(events.reduce(applySessionEvent, emptyTranscript()).messages.filter(message => message.role === 'notice'), [], name)
   }
 })
 

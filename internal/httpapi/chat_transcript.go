@@ -107,6 +107,8 @@ type chatMessage struct {
 	Blocks []chatBlock `json:"blocks"`
 	// ReplyTo is the earlier message that the owner answers with this one.
 	ReplyTo *sessionformat.MessageQuote `json:"replyTo,omitempty"`
+	// Reacted: this answer put an emoji on the owner's message, which can be all of it.
+	Reacted bool `json:"reacted,omitempty"`
 }
 
 type chatQueueItem struct {
@@ -138,7 +140,9 @@ func projectChatMessage(raw json.RawMessage, assistant bool) (chatMessage, strin
 			if !started && strings.TrimSpace(block.Text) != "" {
 				// The reaction is in the marks of the message it is on.
 				started = true
-				_, block.Text = sessionformat.SplitReaction(block.Text)
+				var emoji string
+				emoji, block.Text = sessionformat.SplitReaction(block.Text)
+				message.Reacted = emoji != ""
 			}
 			message.Blocks = append(message.Blocks, chatBlock{Type: "text", Text: block.Text})
 		case "image", "file":

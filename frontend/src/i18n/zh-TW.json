@@ -1120,7 +1120,7 @@
   "Delete app?": "刪除應用程式？",
   "Could not delete app. Please retry.": "無法刪除應用程式，請重試。",
   "This will permanently delete this app, its saved data, project files and uploaded files. This cannot be undone.": "將永久刪除此應用程式及其儲存的資料、專案檔案和上傳的檔案。此操作無法復原。",
-  "No text reply.": "沒有文字回覆。",
+  "Kami finished without an answer.": "Kami 已結束，但沒有給出回答。",
   "members": "位成員",
   "Identity": "身分",
   "Preparing": "準備中",

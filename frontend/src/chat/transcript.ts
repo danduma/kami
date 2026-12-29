@@ -84,7 +84,7 @@ export function messageBlocksForDisplay(message: Message): Block[] {
     ...message.blocks.filter(block => block.type !== 'image' && block.type !== 'file')]
 }
 
-type MessageData = { id: string; blocks: Block[]; replyTo?: MessageQuote }
+type MessageData = { id: string; blocks: Block[]; replyTo?: MessageQuote; /** It put an emoji on the owner's message, which can be all of the answer. */ reacted?: boolean }
 export type Message = MessageData & { role: 'user' | 'assistant' | 'notice'; turn?: number; step?: number; streaming?: boolean }
 export type QueueItem = MessageData & { placement: 'queued' | 'steering' }
 export type Question = {
@@ -262,7 +262,7 @@ export function applySessionEvent(previous: Transcript, event: SessionEvent): Tr
       if (state.draft && state.draft.turn === turn && state.draft.step === step && event.seq > state.draft.startedAfterSeq) {
         state = { ...state, draft: null }
       }
-      state = { ...state, emptyReplyTurn: message.blocks.every(block => block.type === 'text' && !block.text.trim()) ? turn : undefined }
+      state = { ...state, emptyReplyTurn: !message.reacted && message.blocks.every(block => block.type === 'text' && !block.text.trim()) ? turn : undefined }
       return appendMessage(state, 'assistant', message, turn, step)
     }
     case 'tool/call': {
@@ -288,9 +288,13 @@ export function applySessionEvent(previous: Transcript, event: SessionEvent): Tr
         draft: state.draft && state.draft.turn === turn && event.seq > state.draft.startedAfterSeq ? null : state.draft,
       }
 
-      const showedCard = () => state.messages.some(message => message.turn === turn && message.blocks.some(block => block.type === 'tool' && state.toolResults[block.callId]?.card))
-      if (reason?.kind === 'completed' && emptyReply && !showedCard()) {
-        return appendMessage(state, 'notice', textMessage('turn-end/' + event.seq, 'No text reply.', 'notice'))
+      // Kami often ends without a word: after it said what it started, or when an agent reported and
+      // there is nothing to add. Only a message of the owner that got no answer at all is worth a line.
+      const mine = state.messages.filter(message => message.turn === turn)
+      const answered = () => mine.some(message => message.role === 'assistant' && message.blocks.some(block =>
+        block.type === 'text' ? !!block.text.trim() : block.type === 'tool' ? !!(state.toolResults[block.callId]?.card || state.toolResults[block.callId]?.app) : true))
+      if (reason?.kind === 'completed' && emptyReply && mine.some(message => message.role === 'user') && !answered()) {
+        return appendMessage(state, 'notice', textMessage('turn-end/' + event.seq, 'Kami finished without an answer.', 'notice'))
       }
       return state
     }
