@@ -1,5 +1,5 @@
 import { modelName } from '../../frontend/src/settings/modelName'
-import { Appear, Arrivals, Fade, Grow, LiveContext } from './motion'
+import { Appear, Arrivals, Fade, Grow, LiveContext, useFloat } from './motion'
 import { AccountsContext } from './Accounts'
 import { ChatComposer, ChatRouteState, DraftAttachments, AttachmentToolbarSheet, composerStyles, RouteQuestionCards } from './ChatComposer'
 import { chatHarness, routeName } from '../../frontend/src/agents/routes'
@@ -386,7 +386,7 @@ function FloatingLogo({ active, state, main, named, topic, onTopic }: { active: 
   // With several accounts the chat says whose it is.
   const { current, others } = useContext(AccountsContext), account = others.length ? current : undefined
   const reduced = useReducedMotion()
-  const offset = useRef(new Animated.Value(0)).current
+  const offset = useFloat(active, FLOAT)
   const pulse = useRef(new Animated.Value(1)).current
   const busy = state === 'thinking' || state === 'working'
   useEffect(() => {
@@ -398,16 +398,6 @@ function FloatingLogo({ active, state, main, named, topic, onTopic }: { active: 
     animation.start()
     return () => animation.stop()
   }, [busy, active, reduced, pulse])
-  useEffect(() => {
-    if (!active || reduced) { offset.setValue(0); return }
-    const settings = { duration: 1450, easing: Easing.inOut(Easing.sin), useNativeDriver: true }
-    const animation = Animated.loop(Animated.sequence([
-      Animated.timing(offset, { ...settings, toValue: -FLOAT }),
-      Animated.timing(offset, { ...settings, toValue: FLOAT }),
-    ]))
-    animation.start()
-    return () => animation.stop()
-  }, [active, offset, reduced])
   const label = topic ?? called, doing = state === 'idle' || state === 'done' ? '' : t(stateNames[state]) + '…'
   // The mark before the name keeps its place, so that the name does not move when Kami starts to work.
   const plate = <>

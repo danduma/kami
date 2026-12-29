@@ -68,6 +68,28 @@ export function useSpring(on: boolean) {
   return value
 }
 
+// One whole wave, which ends where it begins, also in its speed.
+const wave = Array.from({ length: 33 }, (_, at) => at / 32), sway = { inputRange: wave, outputRange: wave.map(at => -Math.sin(at * 2 * Math.PI)) }
+/** A distance for something that floats up and down by `reach` while `on`. It swings in from rest, and comes to rest without a jump. */
+export function useFloat(on: boolean, reach: number) {
+  const reduced = useReducedMotion(), floats = on && !reduced
+  const float = useRef<{ time: Animated.Value; size: Animated.Value; offset: ReturnType<typeof Animated.multiply>; round?: Animated.CompositeAnimation }>(undefined)
+  if (!float.current) { const time = new Animated.Value(0), size = new Animated.Value(0); float.current = { time, size, offset: Animated.multiply(time.interpolate(sway), size) } }
+  const now = float.current
+  useEffect(() => {
+    if (floats && !now.round) {
+      now.time.setValue(0)
+      // A loop starts each round at its first value again, so only a whole wave may be in it.
+      now.round = Animated.loop(Animated.timing(now.time, { toValue: 1, duration: 2900, easing: Easing.linear, useNativeDriver: true })); now.round.start()
+    }
+    const settle = Animated.timing(now.size, { toValue: floats ? reach : 0, duration: 450, easing: Easing.inOut(Easing.quad), useNativeDriver: true })
+    settle.start(({ finished }) => { if (finished && !floats) { now.round?.stop(); now.round = undefined } })
+    return () => settle.stop()
+  }, [floats, reach, now])
+  useEffect(() => () => { now.round?.stop(); now.round = undefined }, [now])
+  return now.offset
+}
+
 /** Closes over its content, with the `gap` below it, and then leaves the chat. What starts folded is never drawn. */
 export function Fold({ folded, gap, style, children }: { folded: boolean; gap: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const reduced = useReducedMotion(), [gone, setGone] = useState(folded), [height, setHeight] = useState<number>()
