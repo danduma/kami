@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -211,12 +212,13 @@ func (d *Driver) Ensure(ctx context.Context, s runtime.Spec) (runtime.Instance, 
 	if endpointHost == "" {
 		endpointHost = "127.0.0.1"
 	}
+	cpus, memory := d.room(ctx)
 	// Chromium uses multiple processes and threads for each named browser.
 	args := []string{
 		"run", "--pull=never", "--detach", "--init", "--name", name,
 		"--add-host", "host.docker.internal:host-gateway",
 		"--publish", net.JoinHostPort(endpointHost, "") + ":8080",
-		"--pids-limit", "1024", "--memory", "8192m", "--cpus", "4",
+		"--pids-limit", "1024", "--memory", memory, "--cpus", cpus,
 		"--shm-size", "512m", "--workdir", "/root/harness",
 		"--mount", "type=volume,source=" + DataVolumeName(s.DeploymentID) + ",target=/root/harness",
 	}
@@ -242,6 +244,23 @@ func (d *Driver) Ensure(ctx context.Context, s runtime.Spec) (runtime.Instance, 
 		return current, err
 	}
 	return d.Inspect(ctx, runtime.ResourceRef{Provider: "docker", ID: name})
+}
+
+// room is what a Host may use: 4 CPUs and 8 GiB, or less if Docker has less. Docker refuses more CPUs
+// than it has. On a small virtual machine a Host without a fitting limit takes Redis down with it.
+func (d *Driver) room(ctx context.Context) (cpus, memory string) {
+	const most, spare = 8192, 512 // MiB
+	count, size := 4, int64(most)
+	raw, err := d.Client.Run(ctx, nil, "info", "--format", "{{.NCPU}} {{.MemTotal}}")
+	var has int
+	var total int64
+	if _, scan := fmt.Sscan(string(raw), &has, &total); err == nil && scan == nil && has > 0 {
+		count = min(count, has)
+		if total >>= 20; total > 2*spare {
+			size = min(size, total-spare)
+		}
+	}
+	return strconv.Itoa(count), strconv.FormatInt(size, 10) + "m"
 }
 
 func (d *Driver) Stop(ctx context.Context, r runtime.ResourceRef) error {

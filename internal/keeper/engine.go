@@ -298,6 +298,11 @@ func (e *Engine) create(ctx context.Context, recipe Recipe, image string, change
 		if change != nil {
 			change(body)
 		}
+		var has struct{ NCPU int64 }
+		if err := e.call(ctx, http.MethodGet, "/info", nil, nil, &has); err != nil {
+			return err
+		}
+		fewerCPUs(body, has.NCPU)
 		if err := e.call(ctx, http.MethodPost, "/containers/create", url.Values{"name": {recipe.Name}}, body, nil); err != nil {
 			return err
 		}
@@ -312,6 +317,14 @@ func (e *Engine) create(ctx context.Context, recipe Recipe, image string, change
 		return errors.Join(kept, err)
 	}
 	return nil
+}
+
+// fewerCPUs fits a saved limit to a Docker that has become smaller since, which would refuse it.
+func fewerCPUs(create object, has int64) {
+	host, _ := create["HostConfig"].(object)
+	if limit, _ := host["NanoCpus"].(float64); has > 0 && limit > float64(has)*1e9 {
+		host["NanoCpus"] = has * 1e9
+	}
 }
 
 // samePorts asks for the ports that Docker had chosen itself.

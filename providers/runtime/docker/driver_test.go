@@ -54,9 +54,9 @@ func TestAStoppedHostStartsInANewContainer(t *testing.T) {
 		engine engine
 		want   string
 	}{
-		"stopped":                   {engine{exists: true, image: true}, "container image rm run container"},
+		"stopped":                   {engine{exists: true, image: true}, "container image rm info run container"},
 		"running":                   {engine{exists: true, running: true, image: true}, "container"},
-		"new":                       {engine{image: true}, "container run container"},
+		"new":                       {engine{image: true}, "container info run container"},
 		"stopped without its image": {engine{exists: true}, "container image start container"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -91,6 +91,18 @@ func TestTheRecoveryServiceNeedsANewerDocker(t *testing.T) {
 		err := driver.UseKeeper(t.Context(), "/doors", "controller")
 		if (err == nil) != usable || (driver.KeeperVolume != "") != usable {
 			t.Errorf("%q: %v, volume %q", version, err, driver.KeeperVolume)
+		}
+	}
+}
+
+// Docker refuses a container with more CPUs than it has, and Kami would not start.
+func TestAHostAsksForNoMoreThanDockerHas(t *testing.T) {
+	for info, want := range map[string]string{
+		"10 34359738368": "4 8192m", "2 3038785536": "2 2386m", "1 1073741824": "1 8192m", "": "4 8192m",
+	} {
+		cpus, memory := (&Driver{Client: answers{"info": info}}).room(t.Context())
+		if got := cpus + " " + memory; got != want {
+			t.Errorf("%q: %s, want %s", info, got, want)
 		}
 	}
 }
