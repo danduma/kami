@@ -1,11 +1,14 @@
 package apps
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -25,14 +28,92 @@ func (s *Store) SharedNeeds(ctx context.Context, id string) (SharedNeeds, error)
 	if err != nil || raw == nil {
 		return nil, err
 	}
+	return sharedIn(raw)
+}
+
+func sharedIn(manifest []byte) (SharedNeeds, error) {
 	var content struct {
 		Shared SharedNeeds `json:"shared"`
 	}
-	if err := json.Unmarshal(raw, &content); err != nil {
+	if err := json.Unmarshal(manifest, &content); err != nil {
 		return nil, fmt.Errorf("%w: kami.json: %v", ErrInvalid, err)
 	}
 	return content.Shared, nil
 }
+
+// checkedNeeds are what a build that is looked at may read. One from the market has nothing
+// yet: its calls wait, as they do until the owner has allowed them.
+func (s *Store) checkedNeeds(v App, manifest []byte) SharedNeeds {
+	if v.Market || s.Shared == nil || manifest == nil {
+		return nil
+	}
+	needs, err := sharedIn(manifest)
+	if err != nil {
+		return nil // The build is refused elsewhere for that.
+	}
+	return needs
+}
+
+// readShared answers a page that is looked at from the real shared database, so that its
+// picture has something on it. Whatever could change a record waits instead.
+func (p *checkedPage) readShared(ctx context.Context, method string, args json.RawMessage) (status int, answer map[string]any, read bool) {
+	var a struct {
+		Source  []string                   `json:"source"`
+		Path    []string                   `json:"path"`
+		Options map[string]json.RawMessage `json:"options"`
+		Body    json.RawMessage            `json:"body"`
+	}
+	if method != "source.read" && method != "source.send" || json.Unmarshal(args, &a) != nil || len(a.Source) != 2 || a.Source[0] != "shared" || len(a.Path) == 0 {
+		return 0, nil, false
+	}
+	name := a.Source[1]
+	access, named := p.needs[name]
+	if !named {
+		return 0, nil, false
+	}
+	access.Author = shared.Author{Kind: "app", Name: p.app.Title, App: p.app.ID}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "/", nil)
+	if err != nil {
+		return 0, nil, false
+	}
+	if method == "source.send" {
+		database, err := p.store.Shared.Get(ctx, name)
+		if err != nil || len(a.Path) != 2 || a.Path[0] != "commands" || !slices.ContainsFunc(database.Commands(), func(c shared.Command) bool { return c.Reads && c.Name == a.Path[1] }) {
+			return 0, nil, false
+		}
+		request.Method, request.Body = http.MethodPost, io.NopCloser(bytes.NewReader(a.Body))
+	}
+	query := url.Values{}
+	for key, value := range a.Options {
+		text := string(value)
+		if text == "null" {
+			continue
+		}
+		var plain string
+		if json.Unmarshal(value, &plain) == nil {
+			text = plain
+		}
+		query.Set(key, text)
+	}
+	request.URL.RawQuery = query.Encode()
+	said := &heard{header: http.Header{}, status: http.StatusOK}
+	p.store.Shared.Serve(said, request, name, strings.Join(a.Path, "/"), access)
+	if json.Unmarshal(said.body.Bytes(), &answer) != nil {
+		return 0, nil, false
+	}
+	return said.status, answer, true
+}
+
+// heard keeps an answer instead of sending it.
+type heard struct {
+	header http.Header
+	status int
+	body   bytes.Buffer
+}
+
+func (h *heard) Header() http.Header         { return h.header }
+func (h *heard) WriteHeader(status int)      { h.status = status }
+func (h *heard) Write(b []byte) (int, error) { return h.body.Write(b) }
 
 func (s *Store) sharedAccess(ctx context.Context, id, name string, job bool) (shared.Access, error) {
 	app, err := s.Get(ctx, id)

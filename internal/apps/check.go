@@ -106,7 +106,7 @@ func (s *Store) checkStaged(ctx context.Context, v App, build, source string) (A
 		// A waiting deletion would stop everyone who reads any App until the browser is done.
 		s.filesMu.RUnlock()
 		defer s.filesMu.RLock()
-		return s.check(ctx, v, data, widgetIn(manifest), open)
+		return s.check(ctx, v, data, manifest, open)
 	}()
 	now, gone := s.Get(ctx, v.ID)
 	if gone != nil {
@@ -155,7 +155,7 @@ func (s *Store) checkFolder(ctx context.Context, v App, folder, project string) 
 			break
 		}
 	}
-	_, err = s.check(ctx, v, data, widgetIn(manifest), func(name string) (*os.File, File, error) {
+	_, err = s.check(ctx, v, data, manifest, func(name string) (*os.File, File, error) {
 		f, info, err := openRegular(root, filepath.FromSlash(name))
 		if err != nil {
 			return nil, File{}, err
@@ -187,22 +187,22 @@ type lookResult struct {
 
 // check looks a second time before it blames a build that was only slow, and when the
 // browser failed.
-func (s *Store) check(ctx context.Context, v App, data recordSnapshot, widget *Widget, open openBuild) ([]lookResult, error) {
-	looks, err := s.checkOnce(ctx, v, data, widget, open)
+func (s *Store) check(ctx context.Context, v App, data recordSnapshot, manifest []byte, open openBuild) ([]lookResult, error) {
+	looks, err := s.checkOnce(ctx, v, data, manifest, open)
 	var refused *RefusedBuild
 	slow := errors.As(err, &refused) && refused.slow
 	if !slow && !errors.Is(err, ErrNotChecked) {
 		return looks, err
 	}
 	slog.Info("check a build again", "app", v.ID, "error", err)
-	again, second := s.checkOnce(ctx, v, data, widget, open)
+	again, second := s.checkOnce(ctx, v, data, manifest, open)
 	if slow && errors.Is(second, ErrNotChecked) {
 		return looks, err // The page may be what stopped the browser.
 	}
 	return again, second
 }
 
-func (s *Store) checkOnce(ctx context.Context, v App, data recordSnapshot, widget *Widget, open openBuild) ([]lookResult, error) {
+func (s *Store) checkOnce(ctx context.Context, v App, data recordSnapshot, manifest []byte, open openBuild) ([]lookResult, error) {
 	temporary, err := os.MkdirTemp("", "kami-check-")
 	if err != nil {
 		return nil, err
@@ -213,7 +213,7 @@ func (s *Store) checkOnce(ctx context.Context, v App, data recordSnapshot, widge
 		return nil, err
 	}
 	defer copied.close()
-	page := &checkedPage{store: s, copied: copied.Store, app: v, widget: widget, open: open, missing: map[string]bool{}}
+	page := &checkedPage{store: s, copied: copied.Store, app: v, widget: widgetIn(manifest), needs: s.checkedNeeds(v, manifest), open: open, missing: map[string]bool{}}
 	address, stop, err := page.serve()
 	if err != nil {
 		return nil, errors.Join(ErrNotChecked, err)
@@ -361,6 +361,7 @@ type checkedPage struct {
 	store, copied *Store
 	app           App
 	widget        *Widget
+	needs         SharedNeeds // What the build may read in shared databases.
 	open          openBuild
 
 	mu      sync.Mutex
@@ -406,6 +407,14 @@ func (p *checkedPage) handler() http.Handler {
 		}
 		if err := decodeLimit(w, r, &call, MaxRecordsBytes); err != nil {
 			respond(w, nil, err)
+			return
+		}
+		if status, answer, read := p.readShared(r.Context(), call.Method, call.Args); read {
+			reply := map[string]any{"value": answer}
+			if status != http.StatusOK {
+				reply = map[string]any{"error": answer["error"], "code": answer["error"], "reason": answer["reason"]}
+			}
+			respond(w, reply, nil)
 			return
 		}
 		value, waits, err := p.answer(r.Context(), call.Method, call.Args)

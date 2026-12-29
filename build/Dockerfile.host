@@ -34,6 +34,18 @@ COPY build/speech/package.json build/speech/package-lock.json build/speech/recog
 RUN cpu="$(echo "$TARGETARCH" | sed 's/^amd64$/x64/')" \
     && npm --cafile=/tmp/bootstrap-ca.crt --prefix /opt/speech ci --os=linux --cpu="$cpu" --libc=glibc --ignore-scripts --no-audit --no-fund
 COPY extensions/sdk/package.json extensions/sdk/index.mjs extensions/sdk/index.d.ts extensions/sdk/LICENSE extensions/sdk/README.md /opt/sdk/
+# The Apps of a business are ready in the image. They are built with the packages of the build
+# machine, which may be another kind than the target; see extensions/apps/README.md.
+FROM node-build AS ready-apps
+WORKDIR /opt/apps
+COPY build/apps/package.json build/apps/package-lock.json ./
+RUN --mount=type=secret,id=build_ca,required=false \
+    if [ -s /run/secrets/build_ca ]; then cat /run/secrets/build_ca >> /tmp/bootstrap-ca.crt; fi; \
+    npm --cafile=/tmp/bootstrap-ca.crt ci --ignore-scripts --no-audit --no-fund
+COPY build/apps/sdk/ ./sdk/
+COPY build/apps/ready.mjs ./
+COPY extensions/apps/ /apps/
+RUN node ready.mjs /apps /ready
 # RTK condenses command output for agents; build/dependencies.lock.yaml pins it.
 # Only the stage for the target's architecture is built.
 FROM scratch AS rtk-amd64
@@ -101,6 +113,7 @@ FROM ${COMPUTER} AS host
 # Plugin runtime dependencies are shared; business modules load only after activation.
 COPY --from=cordis /opt/cordis/ /kami/cordis/
 COPY --from=cordis /opt/apps/ /kami/apps/
+COPY --from=ready-apps /ready/ /kami/apps/ready/
 COPY --from=cordis /opt/speech/ /kami/speech/
 COPY --from=cordis /opt/sdk/ /kami/sdk/
 COPY --from=design-references /awesome-design-md/README.md /awesome-design-md/LICENSE /kami/design/awesome-design-md/

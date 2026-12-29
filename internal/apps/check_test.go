@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"kami/internal/shared"
 	"kami/internal/testsupport/browser"
 )
 
@@ -299,6 +300,38 @@ same((await kami.assets.get(` + string(photoID) + `)).id,` + string(photoID) + `
 	record, recordErr := s.GetRecord(t.Context(), app.ID, "trips", "1")
 	if err != nil || recordErr != nil || after != before || string(record.Value) != `{"city":"Lisbon","days":3}` {
 		t.Fatal(before, after, string(record.Value), err, recordErr)
+	}
+}
+
+// A page over a shared database is looked at with what is in it, and changes nothing there.
+func TestTheCheckReadsSharedDataAndChangesNothing(t *testing.T) {
+	s := checkedStore(t)
+	d := withShared(t, s)
+	s.Shared.Register("home", shared.Command{Name: "names", Reads: true, Run: func(ctx context.Context, tx *shared.Tx, _ json.RawMessage) (any, error) {
+		all, err := tx.All(ctx, "things", nil)
+		return len(all), err
+	}})
+	if _, err := d.Write(t.Context(), shared.Author{Kind: "owner"}, []shared.Mutation{{ChangeID: "a", Operation: "put", Collection: "things", ID: "tea", Value: json.RawMessage(`{"name":"Green tea"}`)}}); err != nil {
+		t.Fatal(err)
+	}
+	app, err := s.Create(t.Context(), "Cupboard", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(app.ProjectPath, "kami.json"), []byte(`{"shared":{"home":{"read":["things"],"write":["things"],"run":["count","names"]}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	writeBuild(t, app, map[string]string{"index.html": workingPage, "app.css": "", "app.js": `
+const home=kami.shared('home'), same=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(JSON.stringify(a)+' is not '+JSON.stringify(b))}
+same((await home.collection('things').list({where:{name:'Green tea'},limit:5})).map(one=>one.value.name),['Green tea'])
+same((await home.collection('things').get('tea')).value.name,'Green tea'); same(await home.run('names',{}),1)
+await home.collection('secrets').list().then(()=>{throw new Error('read')},error=>same(error.code,'shared_not_allowed'))
+void home.collection('things').put({name:'Never'}); void home.run('count',{})`})
+	if _, err := s.PublishFiles(t.Context(), app.ID, app.ProjectPath, "dist"); err != nil {
+		t.Fatal(err)
+	}
+	if page, err := d.List(t.Context(), "things", shared.ListOptions{}); err != nil || page.Total != 1 {
+		t.Fatal(page.Total, err)
 	}
 }
 
