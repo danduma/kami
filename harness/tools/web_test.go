@@ -54,6 +54,29 @@ func TestWebFetchTool(t *testing.T) {
 	}
 }
 
+func TestWebFetchSaysWhenThePageDidNotCome(t *testing.T) {
+	const hint = "Open it with agent-browser"
+	long := strings.Repeat("<p>Words that somebody can read.</p>", 40)
+	for name, c := range map[string]struct {
+		status        int
+		kind, content string
+		turnedAway    bool
+	}{
+		"refused":              {403, "html", "<h1>Access denied</h1>" + long, true},
+		"too many":             {429, "text", "slow down", true},
+		"drawn by a script":    {200, "html", `<title>Hotels</title><div id="root"></div><script src="/a.js"></script>`, true},
+		"article with scripts": {200, "html", long + `<script src="/a.js"></script>`, false},
+		"short page":           {200, "html", "<p>Hello</p>", false},
+		"not found":            {404, "html", "<p>No such page</p>", false},
+	} {
+		tool := WebFetch{Fetcher: &fakeWebFetcher{result: web.FetchResult{URL: "https://a.example", StatusCode: c.status, Body: web.FetchBody{Kind: c.kind, Content: c.content}}}}
+		output, _, err := tool.ExecutePresented(t.Context(), json.RawMessage(`{"url":"https://a.example"}`))
+		if err != nil || strings.Contains(output, hint) != c.turnedAway {
+			t.Errorf("%s: %q, %v", name, output, err)
+		}
+	}
+}
+
 func TestWebFetchBoundsWholeOutputAndExplainsTruncation(t *testing.T) {
 	const footer = "\n\n(Content truncated. Fetch a more specific URL or section for the full text.)"
 	for _, page := range []web.FetchResult{

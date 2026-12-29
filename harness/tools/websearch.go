@@ -115,28 +115,25 @@ func (t WebSearch) ExecuteValue(ctx context.Context, raw json.RawMessage) (web.S
 	return result, nil
 }
 
+// searchBatch keeps what the other queries found when one fails, and says which did. It
+// fails only when all of them do.
 func searchBatch(ctx context.Context, queries []string, search func(context.Context, string) (web.SearchResult, error)) (web.SearchResult, error) {
-	batchCtx, cancel := context.WithCancelCause(ctx)
-	defer cancel(nil)
-	results := make([]web.SearchResult, len(queries))
+	results, failures := make([]web.SearchResult, len(queries)), make([]error, len(queries))
 	var workers sync.WaitGroup
-	var failure sync.Once
-	var firstError error
 	for index, query := range queries {
-		workers.Go(func() {
-			result, err := search(batchCtx, query)
-			if err != nil {
-				failure.Do(func() {
-					firstError = err
-					cancel(err)
-				})
-			}
-			results[index] = result
-		})
+		workers.Go(func() { results[index], failures[index] = search(ctx, query) })
 	}
 	workers.Wait()
-	if firstError != nil {
-		return web.SearchResult{}, firstError
+	failed := 0
+	for index, err := range failures {
+		if err != nil {
+			note := "This search failed: " + err.Error()
+			results[index] = web.SearchResult{Content: &note}
+			failed++
+		}
+	}
+	if failed == len(queries) {
+		return web.SearchResult{}, failures[0]
 	}
 	return mergeSearchResults(queries, results), nil
 }

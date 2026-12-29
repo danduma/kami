@@ -99,28 +99,22 @@ func TestWebSearchOnlyLabelsMergedQueryAnswers(t *testing.T) {
 	}
 }
 
-type cancellingBatchSearcher struct {
-	settled chan struct{}
+type partlyFailingSearcher struct{}
+
+func (partlyFailingSearcher) Search(_ context.Context, request web.SearchRequest) (web.SearchResult, error) {
+	if strings.HasPrefix(request.Query, "fail") {
+		return web.SearchResult{}, errors.New("provider failed")
+	}
+	return web.SearchResult{Sources: []web.SearchSource{{URL: "https://found.example/"}}}, nil
 }
 
-func (s cancellingBatchSearcher) Search(ctx context.Context, request web.SearchRequest) (web.SearchResult, error) {
-	if request.Query == "slow" {
-		defer close(s.settled)
-		<-ctx.Done()
-		return web.SearchResult{}, ctx.Err()
+func TestWebSearchKeepsWhatOtherQueriesFound(t *testing.T) {
+	tool := WebSearch{Searcher: partlyFailingSearcher{}}
+	output, err := tool.Execute(context.Background(), json.RawMessage(`{"queries":["fail one","good"]}`))
+	if err != nil || !strings.Contains(output, "https://found.example/") || !strings.Contains(output, "### fail one\n\nThis search failed: provider failed") {
+		t.Fatalf("one failed query: %q, %v", output, err)
 	}
-	return web.SearchResult{}, errors.New("provider failed")
-}
-
-func TestWebSearchCancelsAndWaitsForSiblingAfterFailure(t *testing.T) {
-	searcher := cancellingBatchSearcher{settled: make(chan struct{})}
-	_, err := (WebSearch{Searcher: searcher}).Execute(context.Background(), json.RawMessage(`{"queries":["slow","fail"]}`))
-	if err == nil || !strings.Contains(err.Error(), "provider failed") {
-		t.Fatalf("provider failure was lost: %v", err)
-	}
-	select {
-	case <-searcher.settled:
-	default:
-		t.Fatal("search returned before its cancelled sibling settled")
+	if _, err := tool.Execute(context.Background(), json.RawMessage(`{"queries":["fail one","fail two"]}`)); err == nil || err.Error() != "provider failed" {
+		t.Fatalf("all queries failed: %v", err)
 	}
 }

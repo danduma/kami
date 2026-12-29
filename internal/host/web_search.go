@@ -5,19 +5,27 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"sync"
 
 	"kami/internal/providersettings"
 	webproviders "kami/providers/web"
+	"kami/providers/web/keenable"
 	"kami/web"
 )
+
+// keylessSearch answers without a key. It searches when no service is set up, and when the
+// chosen one fails: an agent that cannot search gives up on what it was asked to find.
+const keylessSearch = keenable.ID
 
 type hostWebSearch struct {
 	mu             sync.RWMutex
 	provider       web.SearchProvider
 	selection      providersettings.Selection
 	defaultFactory web.Factory
+	// keyless makes the service for keylessSearch. Tests put a stand-in here.
+	keyless func() (web.SearchProvider, error)
 }
 
 func (s *hostWebSearch) configured() bool {
@@ -31,8 +39,27 @@ func (s *hostWebSearch) Search(ctx context.Context, request web.SearchRequest) (
 	provider := s.provider
 	s.mu.RUnlock()
 	if provider == nil {
-		return web.SearchResult{}, &web.Error{Code: "WEB_SEARCH_NOT_CONFIGURED",
-			Message: "Web search is not configured. Add a search API key in Web search settings."}
+		return s.searchKeyless(ctx, request)
+	}
+	result, err := provider.Search(ctx, request)
+	if err == nil || ctx.Err() != nil || provider.Name() == keylessSearch {
+		return result, err
+	}
+	slog.Warn("web search failed, trying the one without a key", "provider", provider.Name(), "error", err)
+	if other, failed := s.searchKeyless(ctx, request); failed == nil {
+		return other, nil
+	}
+	return result, err // What the owner can repair is the service that they chose.
+}
+
+func (s *hostWebSearch) searchKeyless(ctx context.Context, request web.SearchRequest) (web.SearchResult, error) {
+	open := s.keyless
+	if open == nil {
+		open = func() (web.SearchProvider, error) { return webproviders.New(keylessSearch, web.Options{}) }
+	}
+	provider, err := open()
+	if err != nil {
+		return web.SearchResult{}, err
 	}
 	return provider.Search(ctx, request)
 }

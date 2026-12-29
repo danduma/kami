@@ -101,6 +101,8 @@ In **Settings → AI → Web search**, set up a service, save its API key, then 
 **Save and use**. Saving does not make a search request. The same account catalog
 supplies both clients; no extra environment variables or model names are needed.
 The default provider remains DeepSeek until another saved provider is selected.
+Without a key for the selected provider, and when a search with it fails, the Host
+searches with Keenable's keyless endpoint (`internal/host/web_search.go`).
 
 Tavily calls `POST https://api.tavily.com/search` with Bearer authentication,
 `search_depth: basic`, `topic: general`, publication dates enabled and at most

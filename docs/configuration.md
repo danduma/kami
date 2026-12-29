@@ -92,8 +92,8 @@ their own accounts and models; see [agents](agents.md).
 The Host uses a 1,000,000-token context budget.
 
 In **Settings → AI → Web search**, save a key for DeepSeek, Zhipu, Doubao, Tavily, Brave, Firecrawl or SpecStream,
-then choose **Use provider** on your preferred service. Keenable needs no key. Chat and page fetching
-work without a search key. For image generation, install and enable **Gemini API CLI**
+then choose **Use provider** on your preferred service. Without a key, Kami searches with Keenable. Chat and page fetching
+work without a search key too. For image generation, install and enable **Gemini API CLI**
 under **Settings → Accounts → Connectors** and configure its API key in **Accounts and authorization**.
 The built-in image-generation tool and settings UI are currently disabled; their
 implementations and saved settings remain available for future integration.

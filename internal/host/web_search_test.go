@@ -1,10 +1,14 @@
 package host
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"kami/web"
 )
 
 func TestWebSearchSettingsSwitchLiveProviders(t *testing.T) {
@@ -54,5 +58,40 @@ func TestWebSearchSettingsInstallKeyOptionalProviderWithoutKey(t *testing.T) {
 	apply(`{"provider":"tavily","apiKey":""}`, 204)
 	if host.configured() {
 		t.Fatal("a provider that needs a key was installed without one")
+	}
+}
+
+type searchStub struct {
+	name string
+	err  error
+}
+
+func (s searchStub) Name() string { return s.name }
+
+func (s searchStub) Search(context.Context, web.SearchRequest) (web.SearchResult, error) {
+	return web.SearchResult{Sources: []web.SearchSource{{URL: "https://" + s.name + ".example/"}}}, s.err
+}
+
+// An agent that cannot search gives up, so search works without any setup and outlives the
+// service that the owner chose.
+func TestWebSearchAlwaysHasAServiceToAsk(t *testing.T) {
+	chosen, keyless := errors.New("quota used up"), errors.New("unreachable")
+	for name, c := range map[string]struct {
+		provider web.SearchProvider
+		keyless  error
+		from     string
+		err      error
+	}{
+		"nothing set up":     {nil, nil, "keenable", nil},
+		"chosen one works":   {searchStub{"brave", nil}, nil, "brave", nil},
+		"chosen one fails":   {searchStub{"brave", chosen}, nil, "keenable", nil},
+		"both fail":          {searchStub{"brave", chosen}, keyless, "", chosen},
+		"keyless one chosen": {searchStub{"keenable", chosen}, nil, "", chosen},
+	} {
+		search := hostWebSearch{provider: c.provider, keyless: func() (web.SearchProvider, error) { return searchStub{"keenable", c.keyless}, nil }}
+		result, err := search.Search(t.Context(), web.SearchRequest{Query: "hotel"})
+		if !errors.Is(err, c.err) || err == nil && result.Sources[0].URL != "https://"+c.from+".example/" {
+			t.Errorf("%s: %+v, %v", name, result, err)
+		}
 	}
 }

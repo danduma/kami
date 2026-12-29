@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"strings"
 	"time"
 	"unicode/utf16"
@@ -50,7 +51,7 @@ func (t WebFetch) Execute(ctx context.Context, raw json.RawMessage) (string, err
 		return "", err
 	}
 	text, _, err := webmarkdown.Render(ctx, value, webOutputMaxChars)
-	return text, err
+	return text + turnedAway(value, text), err
 }
 
 func (t WebFetch) ExecutePresented(ctx context.Context, raw json.RawMessage) (string, json.RawMessage, error) {
@@ -67,7 +68,25 @@ func (t WebFetch) ExecutePresented(ctx context.Context, raw json.RawMessage) (st
 		StatusCode int    `json:"statusCode"`
 		Truncated  bool   `json:"truncated"`
 	}{value.URL, value.StatusCode, truncated})
-	return retainWebText(ctx, t.SpillWorkdir, "web_fetch", text), meta, err
+	return retainWebText(ctx, t.SpillWorkdir, "web_fetch", text) + turnedAway(value, text), meta, err
+}
+
+// titleOnly is about as much text as is left of a page whose content a script would bring.
+const titleOnly = 120
+
+// turnedAway tells an agent what to do about a page that did not come. Without it, agents
+// report such a page as if the site had nothing.
+func turnedAway(page web.FetchResult, text string) string {
+	const instead = " Open it with agent-browser if you have it, or find the same information elsewhere.)"
+	switch page.StatusCode {
+	case http.StatusAccepted, http.StatusUnauthorized, http.StatusForbidden, http.StatusTooManyRequests, http.StatusServiceUnavailable:
+		return "\n\n(The site turned this plain request away, so this says nothing about what is there." + instead
+	}
+	_, content, _ := strings.Cut(text, webTrustNotice)
+	if page.Body.Kind == "html" && strings.Contains(page.Body.Content, "<script") && utf16Length(strings.TrimSpace(content)) < titleOnly {
+		return "\n\n(There is hardly any text here. The page probably needs a real browser." + instead
+	}
+	return ""
 }
 
 func (t WebFetch) ExecuteValue(ctx context.Context, raw json.RawMessage) (web.FetchResult, error) {
