@@ -251,7 +251,7 @@ const passage = async page => {
 const shots = {
   day: { at: '/chat/' + main, wide: true, prepare: yesterday, before: page => page.locator('.day-start').waitFor() },
   'at-work': { at: '/chat/' + main, wide: true, store: panelOpen }, passage: { at: '/chat/' + main, wide: true, before: passage },
-  quick: { at: '/quick', wide: true, size: { width: 680, height: 118 }, shell: true, before: async page => { await page.locator('textarea').fill('What does it cost?') } },
+  quick: { at: '/quick', wide: true, size: { width: 560, height: 48 }, shell: true, clear: true, before: async page => { await page.locator('textarea').fill('What does it cost?') } },
   chat: { at: '/chat/' + main },
   topic: { at: '/chat/' + travel, before: page => button(page, /Topic: Travel/).click() },
   draft: { at: '/chat/' + draftChat }, post: { at: '/chat/' + postChat, size: { width: 1200, height: 960 }, before: page => page.locator('.post-previews:not(.post-previews-waiting)').waitFor() }, 'app-in-chat': { at: '/chat/' + habitsChat, before: page => page.locator('.app-widget iframe').contentFrame().getByText('2 of 5').waitFor() }, rule: { at: '/chat/' + ruleChat }, lesson: { at: '/chat/' + mailChat, learn: true, before: page => page.locator('[data-request=lesson-1]').evaluate(card => card.scrollIntoView()) }, agents: { at: '/chat/' + agentChat, before: page => page.locator('.agent-line-main').first().click() },
@@ -276,7 +276,7 @@ const shots = {
   try {
     // One after the other, because a newcomer sees another start page.
     const all = Object.entries(shots).flatMap(([name, shot]) => shot.phone || shot.wide ? [[name, shot]] : [[name, shot], [name + '-phone', { ...shot, phone: true }]])
-    for (const [name, { at, before, phone, fresh, learn, prepare, store = {}, size, shell }] of all) {
+    for (const [name, { at, before, phone, fresh, learn, prepare, store = {}, size, shell, clear }] of all) {
       if (only && only !== name) continue
       introduced = !fresh; learning = !!learn
       const context = await browser.newContext({ locale: 'en-GB', timezoneId: 'Europe/London', viewport: phone ? { width: 390, height: 780 } : size ?? { width: 1200, height: 760 }, deviceScaleFactor: 2, hasTouch: !!phone, reducedMotion: 'reduce' })
@@ -289,7 +289,7 @@ const shots = {
       try {
         await prepare?.(page); await page.goto(origin + at); await page.waitForTimeout(700)
         await before?.(page, phone); await page.waitForTimeout(450)
-        await page.screenshot({ path: path.join(out, name + '.png') })
+        await page.screenshot({ path: path.join(out, name + '.png'), omitBackground: !!clear })
       } catch (error) { problems.push(name + ': ' + error.message.split('\n')[0]); await page.screenshot({ path: path.join(out, name + '.png') }).catch(() => {}) }
       await context.close()
     }
