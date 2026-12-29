@@ -205,6 +205,9 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	if err := seedThemeSkill(dshHome); err != nil {
 		return fmt.Errorf("initialize chat-themes: %w", err)
 	}
+	if err := seedWebSkill(dshHome, where.agentsHome); err != nil {
+		return fmt.Errorf("initialize finding-on-the-web: %w", err)
+	}
 	if err := seedAgentGuide(dshHome); err != nil {
 		return fmt.Errorf("initialize choosing-agents: %w", err)
 	}

@@ -5,11 +5,13 @@ description: Web search, a browser that you can watch and take over, and plugins
 
 ## Search the web
 
-Choose a service under **Settings → AI → Web search** and press **Use provider**. Keenable works without a key. The others, such as Brave, Tavily and Firecrawl, need one from their site. [All services](../providers.md#search)
+Search works from the start, through Keenable, which needs no key. To use another service, such as Brave, Tavily or Firecrawl, choose it under **Settings → AI → Web search**, enter the key from its site and press **Use provider**. If it fails, Kami searches with Keenable instead. [All services](../providers.md#search)
 
 ## Use websites
 
 Kami has a browser of its own. It can open pages, fill in forms and take pictures of what it sees. While it works, a card in the chat shows the page and says what happens on it, such as "Pressing “Search”". What Kami types is never named. This works for the coding agents too that Kami sends out. Press **Open browser** to watch on the full screen.
+
+When a website turns Kami away, it goes on elsewhere until it has what you asked for. Some sites, such as Trip.com and Skyscanner, want to see a person first. If one of them matters, Kami asks you to take over for a moment.
 
 ### Take over the browser
 

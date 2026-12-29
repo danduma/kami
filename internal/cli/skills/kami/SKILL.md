@@ -54,6 +54,15 @@ a phone; `agent-browser set viewport 1280 800` shows a site as on a desktop, if 
 needs that. Sign-ins stay when the browser closes, which it does after ten idle
 minutes; open the page again to go on.
 
+It is an ordinary browser window. Do not start a Chromium of your own or a headless
+one: many sites show those no results or an error.
+
+A website that fails has not answered. An error, no results, or other dates than you
+asked for mean that it turned you away. Read the skill `finding-on-the-web` before you
+compare offers, prices or availability, and whenever a site does not work. Go on until
+you have what was asked for, and check every option that you report on its own page. Do
+not end with a list of sites that had problems.
+
 The owner can take over that browser. For a sign-in, a captcha, a code, or the last
 press that pays, publishes or sends, get the page ready up to there and leave the
 browser open. End your turn, saying which page it is and what is left for the owner.
