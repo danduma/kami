@@ -61,6 +61,11 @@ func TestTopicsHTTPRealNotesAndChats(t *testing.T) {
 	if _, err := chats.store.ReadHeader(t.Context(), topic.SessionID); err != nil {
 		t.Fatal(err)
 	}
+	// The answer was lost, so the phone asks again.
+	var again topics.Topic
+	if err := json.Unmarshal(call("POST", "/v1/topics", `{"title":"travel"}`, 201).Body.Bytes(), &again); err != nil || again != topic {
+		t.Fatal(again, err)
+	}
 	call("PATCH", "/v1/topics/"+topic.Slug, `{"title":"Journeys"}`, 200)
 	updated, err := service.Get(topic.Slug)
 	if err != nil || updated.Title != "Journeys" {
@@ -94,7 +99,13 @@ func TestTopicsHTTPRealNotesAndChats(t *testing.T) {
 	if err := json.Unmarshal(out.Body.Bytes(), &promoted); err != nil || promoted.SessionID != side || promoted.Title != "Trains" {
 		t.Fatal(promoted, err)
 	}
+	if err := json.Unmarshal(call("POST", "/v1/topics", `{"title":"Trains","sessionId":"`+side+`"}`, 201).Body.Bytes(), &again); err != nil || again != promoted {
+		t.Fatal(again, err)
+	}
 	call("POST", "/v1/topics", `{"title":"Again","sessionId":"`+side+`"}`, 409)
+	if out := call("PATCH", "/v1/topics/"+promoted.Slug, `{"title":"Journeys"}`, 409); !strings.Contains(out.Body.String(), "topic_name_taken") {
+		t.Fatal(out.Body)
+	}
 	call("POST", "/v1/topics", `{"title":"Missing","sessionId":"`+uuid.NewString()+`"}`, 404)
 	call("POST", "/v1/topics", `{"title":"Invalid","sessionId":"trains"}`, 400)
 	call("PATCH", "/v1/sessions/"+side, `{"topic":""}`, 409)

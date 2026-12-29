@@ -1594,6 +1594,7 @@
   "Unread messages: {count}": "Unread messages: {count}",
   "New messages": "New messages",
   "Topic actions": "Topic actions",
+  "Another topic has this name. It may be archived.": "Another topic has this name. It may be archived.",
   "Could not save the topic. Try again.": "Could not save the topic. Try again.",
   "Could not save the order. Try again.": "Could not save the order. Try again.",
   "Could not move the chat. Try again.": "Could not move the chat. Try again.",

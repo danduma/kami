@@ -42,7 +42,7 @@ type topicToolArgs struct {
 	Starter string `json:"starter"`
 }
 
-const topicToolText = `List, create or rename the owner's topics. A topic is an ordinary personal chat with its own lasting notes and chats. List returns active topics with immutable slugs and chat IDs. Create one when the owner asks. When a subject keeps returning in the main chat, offer a topic and create it if the owner wants it. Rename changes its name while keeping its slug, notes and chat.
+const topicToolText = `List, create or rename the owner's topics. A topic is an ordinary personal chat with its own lasting notes and chats. List returns active topics with immutable slugs and chat IDs. Create one when the owner asks. Each name is used once: create with the name of a topic that exists returns that topic, and brings it back if it was archived. When a subject keeps returning in the main chat, offer a topic and create it if the owner wants it. Rename changes its name while keeping its slug, notes and chat.
 Save lasting facts in the memory tool under their subject, including facts learned in the main chat: place topics/<slug>. In a topic or one of its chats, use that topic's folder for facts about it. Facts about another subject go in that subject's folder; global preferences go in me. Use the listed slug rather than deriving it from the title. @ followed by a topic name brings its notes and rules into the current chat.`
 
 var topicActions = []string{"list", "create", "rename"}

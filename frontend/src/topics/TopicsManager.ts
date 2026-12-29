@@ -1,10 +1,11 @@
 import type { SessionRow } from '../api/controller.ts'
+import type { Repeatable } from '../api/repeatable.ts'
 import { appPath } from '../apps/bridge.ts'
 import type { PlacesView } from '../apps/places.ts'
 import { topicsPath, type Topic } from './topic.ts'
 import { arranged, placedAfter, type Order } from './order.ts'
 
-type Request = <T>(path: string, options?: RequestInit) => Promise<T>
+type Request = <T>(path: string, options?: Repeatable) => Promise<T>
 type Events = { connecting: boolean; onRead?: (chat: string, data: unknown) => void; subscribe(key: string, listener: () => void): () => void }
 type ChatRead = Pick<SessionRow, 'unread' | 'lastMessageAt'>
 type Page = { sessions: SessionRow[]; nextCursor?: string }
@@ -13,6 +14,8 @@ type News<T> = Map<string, { at: number; row?: T }>
 
 const firstPage = 30, nextPage = 100
 const json = (method: string, body: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+/** The Host has one topic of each name, so a change of a topic may be asked again when its answer was lost. */
+const again = (method: string, body: unknown): Repeatable => ({ ...json(method, body), again: true })
 const topicPath = (slug: string) => '/v1/topics/' + encodeURIComponent(slug)
 const chatPath = (id: string) => '/v1/sessions/' + encodeURIComponent(id)
 // The Host orders its pages the same way, so times that are equal do not shuffle the list.
@@ -248,8 +251,8 @@ export class TopicsManager implements PlacesView {
     this.refresh()
     return topic
   }
-  /** Makes a topic, with a new chat or from one that is there. */
-  async create(title: string, sessionId?: string) { return this.keep(await this.request<Topic>('/v1/topics', json('POST', { title, sessionId }))) }
+  /** Makes a topic, with a new chat or from one that is there. With a name that is in use, it is that topic. */
+  async create(title: string, sessionId?: string) { return this.keep(await this.request<Topic>('/v1/topics', again('POST', { title, sessionId }))) }
   /** The topic where apps are made. The owner may have put it away or deleted it: it is brought back, or made again. */
   async development() {
     const known = developmentOf(this.topics)
@@ -259,8 +262,8 @@ export class TopicsManager implements PlacesView {
     if (!found) return this.create('Development')
     return found.archived ? this.archive(found.slug, false) : found
   }
-  async rename(slug: string, title: string) { return this.keep(await this.request<Topic>(topicPath(slug), json('PATCH', { title }))) }
-  async archive(slug: string, archived: boolean) { return this.keep(await this.request<Topic>(topicPath(slug), json('PATCH', { archived }))) }
+  async rename(slug: string, title: string) { return this.keep(await this.request<Topic>(topicPath(slug), again('PATCH', { title }))) }
+  async archive(slug: string, archived: boolean) { return this.keep(await this.request<Topic>(topicPath(slug), again('PATCH', { archived }))) }
   /** Puts a chat into a topic, or with '' out of its topic. The chat of an app goes where the app goes. */
   async move(chat: string, topic: string) {
     const app = this.rows.find(row => row.sessionId === chat)?.app

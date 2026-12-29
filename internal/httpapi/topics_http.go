@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -16,6 +17,10 @@ import (
 func topicError(w http.ResponseWriter, err error) {
 	if errors.Is(err, os.ErrNotExist) {
 		writeSessionJSON(w, 404, map[string]string{"error": "topic_or_chat_not_found"})
+		return
+	}
+	if errors.Is(err, topics.ErrNameTaken) {
+		writeSessionJSON(w, 409, map[string]string{"error": "topic_name_taken"})
 		return
 	}
 	writeSessionJSON(w, 503, map[string]string{"error": "topics_unavailable"})
@@ -91,6 +96,8 @@ func serveTopics(w http.ResponseWriter, r *http.Request, host *hostruntime.Nativ
 			writeSessionJSON(w, 400, map[string]string{"error": "topic_title_required"})
 			return
 		}
+		// Once begun, it is finished even if the phone loses its connection.
+		ctx := context.WithoutCancel(r.Context())
 		var topic topics.Topic
 		var err error
 		if input.SessionID != "" {
@@ -98,12 +105,17 @@ func serveTopics(w http.ResponseWriter, r *http.Request, host *hostruntime.Nativ
 				writeSessionJSON(w, 400, map[string]string{"error": "invalid_session_id"})
 				return
 			}
+			// The same request again, because its answer was lost.
+			if made, ok := primarySessionTopic(service, input.SessionID); ok && topics.SameName(made.Title, input.Title) {
+				writeSessionJSON(w, 201, made)
+				return
+			}
 			if !canMoveTopicChat(w, r, host, options, input.SessionID) {
 				return
 			}
-			topic, err = service.FromChat(r.Context(), input.Title, input.SessionID)
+			topic, err = service.FromChat(ctx, input.Title, input.SessionID)
 		} else {
-			topic, err = service.Create(r.Context(), input.Title)
+			topic, err = service.Create(ctx, input.Title)
 		}
 		if err != nil {
 			topicError(w, err)
@@ -139,7 +151,7 @@ func serveTopics(w http.ResponseWriter, r *http.Request, host *hostruntime.Nativ
 			return
 		}
 		if input.Title != nil {
-			topic, err = service.Rename(r.Context(), slug, *input.Title)
+			topic, err = service.Rename(context.WithoutCancel(r.Context()), slug, *input.Title)
 		}
 		if err == nil && input.Archived != nil {
 			topic, err = service.Archive(r.Context(), slug, *input.Archived)

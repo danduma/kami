@@ -13,7 +13,8 @@ import { approvalAnswer, type SavedApproval } from '../chat/cards/approval.ts'
 import type { WaitingPage } from '../agents/waiting.ts'
 import { draftAnswer, draftSave, type DraftText, type SavedDraft } from '../chat/cards/draft.ts'
 import { postPath, type PostCalls, type SavedPost } from '../chat/cards/post.ts'
-import { isRead, pagePatience, whenBack, type Connection } from '../chat/whenBack.ts'
+import { whenBack, type Connection } from '../chat/whenBack.ts'
+import { patienceFor, type Repeatable } from './repeatable.ts'
 import { sendQuery, type ChatMarks } from '../chat/marks.ts'
 import type { Outcome } from '../chat/opened'
 import type { Timing } from '../chat/timing'
@@ -101,9 +102,10 @@ export function followServer(userId: string, connection: Connection) {
   return () => { if (followed === own) followed = undefined }
 }
 
-export function request<T>(path: string, options?: RequestInit, userId?: string): Promise<T> {
-  if (!followed || followed.userId !== userId || !isRead(options)) return requestNow<T>(path, options, userId)
-  return whenBack(signal => requestNow<T>(path, { ...options, signal }, userId), followed.connection, { ...pagePatience, signal: options?.signal })
+export function request<T>(path: string, options?: Repeatable, userId?: string): Promise<T> {
+  const patience = patienceFor(options)
+  if (!followed || followed.userId !== userId || !patience) return requestNow<T>(path, options, userId)
+  return whenBack(signal => requestNow<T>(path, { ...options, signal }, userId), followed.connection, { ...patience, signal: options?.signal })
 }
 /** Fails at once, for what has a stored copy to show. */
 export async function requestNow<T>(path: string, options?: RequestInit, userId?: string): Promise<T> {

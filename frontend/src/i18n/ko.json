@@ -1594,6 +1594,7 @@
   "Unread messages: {count}": "읽지 않은 메시지: {count}",
   "New messages": "새 메시지",
   "Topic actions": "주제 작업",
+  "Another topic has this name. It may be archived.": "같은 이름의 주제가 이미 있습니다. 보관된 주제일 수 있습니다.",
   "Could not save the topic. Try again.": "주제를 저장할 수 없습니다. 다시 시도하세요.",
   "Could not save the order. Try again.": "순서를 저장할 수 없습니다. 다시 시도하세요.",
   "Could not move the chat. Try again.": "채팅을 이동할 수 없습니다. 다시 시도하세요.",

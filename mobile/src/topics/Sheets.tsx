@@ -11,18 +11,18 @@ import { Button, Field, Hint, ink, s, Sheet, SheetScroll } from '../ui'
 export type Doing = { kind: 'chat' | 'rename' | 'move' | 'make-topic'; row: SessionRow } | { kind: 'topic' | 'rename-topic'; topic: Topic } | { kind: 'new-topic' }
 
 /** Asks for one name, and stays open with the reason when it cannot be saved. */
-export function NameSheet({ title, label, initial = '', problem, save, close }: { title: string; label: string; initial?: string; problem: string; save: (name: string) => Promise<(() => void) | void>; close: () => void }) {
+export function NameSheet({ title, label, initial = '', problem, save, close }: { title: string; label: string; initial?: string; problem: string | ((error: unknown) => string); save: (name: string) => Promise<(() => void) | void>; close: () => void }) {
   const { t } = useLocale()
-  const [name, setName] = useState(initial), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false)
+  const [name, setName] = useState(initial), [busy, setBusy] = useState(false), [failed, setFailed] = useState('')
   return <Sheet title={t(title)} onClose={close} beforeDismiss={dismiss => { if (!busy) dismiss() }}>{afterClose => {
     const submit = () => {
       if (!name.trim() || busy) return
-      setBusy(true); setFailed(false)
-      save(name.trim()).then(next => afterClose(() => next?.()), () => { setFailed(true); setBusy(false) })
+      setBusy(true); setFailed('')
+      save(name.trim()).then(next => afterClose(() => next?.()), error => { setFailed(typeof problem === 'string' ? problem : problem(error)); setBusy(false) })
     }
     return <SheetScroll>
       <Field label={t(label)} autoCapitalize="sentences" value={name} onChangeText={setName} maxLength={160} autoFocus editable={!busy} returnKeyType="done" onSubmitEditing={submit} />
-      <Hint error>{failed ? t(problem) : ''}</Hint>
+      <Hint error>{t(failed)}</Hint>
       <Button label={t('Save')} primary busy={busy} disabled={!name.trim()} onPress={submit} />
     </SheetScroll>
   }}</Sheet>

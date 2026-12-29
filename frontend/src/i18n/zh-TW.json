@@ -1594,6 +1594,7 @@
   "Unread messages: {count}": "未讀訊息：{count}",
   "New messages": "有新訊息",
   "Topic actions": "話題操作",
+  "Another topic has this name. It may be archived.": "已有同名的話題，可能已封存。",
   "Could not save the topic. Try again.": "無法儲存話題，請重試。",
   "Could not save the order. Try again.": "無法儲存順序，請重試。",
   "Could not move the chat. Try again.": "無法移動對話，請重試。",

@@ -1594,6 +1594,7 @@
   "Unread messages: {count}": "未読メッセージ：{count}",
   "New messages": "新しいメッセージ",
   "Topic actions": "トピックの操作",
+  "Another topic has this name. It may be archived.": "同じ名前のトピックがすでにあります。アーカイブされている可能性があります。",
   "Could not save the topic. Try again.": "トピックを保存できませんでした。もう一度お試しください。",
   "Could not save the order. Try again.": "並び順を保存できませんでした。もう一度お試しください。",
   "Could not move the chat. Try again.": "チャットを移動できませんでした。もう一度お試しください。",

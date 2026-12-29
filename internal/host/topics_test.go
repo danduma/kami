@@ -298,7 +298,7 @@ func TestLongTopicTitleIsTheSameInOpenAndClosedChats(t *testing.T) {
 		}
 		return all
 	}
-	long := strings.Repeat("Nachtzüge durch Europa ", 6) + "2027"
+	long := strings.Repeat("Nachtzüge durch Europa ", 6)
 	closed, err := service.Create(t.Context(), "Closed")
 	if err != nil {
 		t.Fatal(err)
@@ -312,7 +312,7 @@ func TestLongTopicTitleIsTheSameInOpenAndClosedChats(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, topic := range []topics.Topic{closed, open} {
-		if renamed, err := service.Rename(t.Context(), topic.Slug, long); err != nil || renamed.Title != long {
+		if renamed, err := service.Rename(t.Context(), topic.Slug, long+topic.Title); err != nil || renamed.Title != long+topic.Title {
 			t.Fatal(renamed, err)
 		}
 	}
@@ -324,14 +324,14 @@ func TestLongTopicTitleIsTheSameInOpenAndClosedChats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := titles(events); !reflect.DeepEqual(got, []string{"Open", long}) {
+	if got := titles(events); !reflect.DeepEqual(got, []string{"Open", long + "Open"}) {
 		t.Fatalf("open chat titles: %q", got)
 	}
 	artifact, err := store(closed.SessionID).ReadArtifact(t.Context(), closed.SessionID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := titles(artifact.Events); !reflect.DeepEqual(got, []string{"Closed", long}) {
+	if got := titles(artifact.Events); !reflect.DeepEqual(got, []string{"Closed", long + "Closed"}) {
 		t.Fatalf("closed chat titles: %q", got)
 	}
 }

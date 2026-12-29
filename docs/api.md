@@ -64,9 +64,9 @@ Serve a custom browser UI from the same origin as the Controller API, or use the
 | GET /v1/sessions?limit=&cursor= | Page through unarchived top-level sessions, newest first by creation time, with an optional derived title. Chats of archived topics are left out. `unread` counts Kami's messages that no device has read |
 | GET /v1/sessions?latest=true | Return only the newest unarchived top-level session by creation time, or an empty list |
 | GET /v1/topics?archived=true | List topics with the `unread` count of their lasting chat; archived ones only with `archived=true` |
-| POST /v1/topics | Create a topic from `{"title":"…"}`; add `sessionId` to turn that chat into the topic |
+| POST /v1/topics | Create a topic from `{"title":"…"}`; add `sessionId` to turn that chat into the topic. No two topics have the same name: with a name in use, the answer is that topic, brought back if it was archived, so the request may be repeated. With `sessionId` it is then `409 topic_name_taken` |
 | GET /v1/topics/{slug} | One topic |
-| PATCH /v1/topics/{slug} | Rename with `{"title":"…"}`, or archive or restore with `{"archived":true}` or `false`. The slug never changes |
+| PATCH /v1/topics/{slug} | Rename with `{"title":"…"}`, or archive or restore with `{"archived":true}` or `false`. The slug never changes. A name of another topic gives `409 topic_name_taken` |
 | DELETE /v1/topics/{slug} | Archive: the topic and its chats leave the lists, the notes and messages stay |
 | PATCH /v1/sessions/{id} | Move a chat into a topic with `{"topic":"slug"}`, or out of it with an empty string |
 | GET /v1/sessions/{id} | Active session state |

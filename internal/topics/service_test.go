@@ -123,17 +123,60 @@ func TestCreateRenameArchive(t *testing.T) {
 		t.Fatalf("restored = %v, %v", ok, err)
 	}
 }
-func TestDuplicateTitlesKeepDistinctNotesAndChats(t *testing.T) {
-	s, _ := fixture(t)
-	a := mustCreate(t, s, "Travel")
-	b := mustCreate(t, s, "Travel")
-	if a.Slug == b.Slug || a.SessionID == b.SessionID {
-		t.Fatalf("duplicates overwrite: %+v %+v", a, b)
-	}
-	for _, topic := range []Topic{a, b} {
-		if _, err := s.folder.Read(topic.Path); err != nil {
-			t.Fatal(err)
+func TestANameBelongsToOneTopic(t *testing.T) {
+	s, chats := fixture(t)
+	ctx := context.Background()
+	music := mustCreate(t, s, "Night Music")
+	for _, again := range []string{"Night Music", " night  music "} {
+		if topic := mustCreate(t, s, again); topic != music {
+			t.Fatalf("%q made %+v beside %+v", again, topic, music)
 		}
+	}
+	if _, err := s.Archive(ctx, music.Slug, true); err != nil {
+		t.Fatal(err)
+	}
+	if topic := mustCreate(t, s, "Night music"); topic != music {
+		t.Fatalf("the archived topic did not come back: %+v", topic)
+	}
+	// Also when the name is taken by a rename, whose slug is another one.
+	travel := mustCreate(t, s, "Travel")
+	if _, err := s.Rename(ctx, travel.Slug, "Trips"); err != nil {
+		t.Fatal(err)
+	}
+	if topic := mustCreate(t, s, "trips"); topic.Slug != travel.Slug {
+		t.Fatalf("made %+v", topic)
+	}
+	side := uuid.NewString()
+	if err := chats.EnsureTopicChat(ctx, side, "Side chat", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.FromChat(ctx, "trips", side); !errors.Is(err, ErrNameTaken) {
+		t.Fatalf("a chat became a second topic: %v", err)
+	}
+	if _, err := s.Rename(ctx, travel.Slug, "Night Music"); !errors.Is(err, ErrNameTaken) {
+		t.Fatalf("a rename made a second one: %v", err)
+	}
+	if topic, err := s.Rename(ctx, travel.Slug, "TRIPS"); err != nil || topic.Title != "TRIPS" {
+		t.Fatalf("own name in other letters: %+v, %v", topic, err)
+	}
+	if all, err := s.List(true); err != nil || len(all) != 2 {
+		t.Fatalf("topics = %+v, %v", all, err)
+	}
+}
+func TestCreateAgainFinishesAnInterruptedTopic(t *testing.T) {
+	s, chats := fixture(t)
+	if err := os.WriteFile(chats.store.Root, []byte("blocked"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.Create(context.Background(), "Music")
+	if err == nil {
+		t.Fatal("expected filesystem failure")
+	}
+	if err := os.Remove(chats.store.Root); err != nil {
+		t.Fatal(err)
+	}
+	if topic := mustCreate(t, s, "Music"); topic != first || chats.title(t, topic.SessionID) != "Music" {
+		t.Fatalf("made %+v, then %+v", first, topic)
 	}
 }
 func TestFromChatPreservesJournal(t *testing.T) {
@@ -372,13 +415,12 @@ func TestTagPrefersCurrentTitleOverAnotherTopicsOldSlug(t *testing.T) {
 	check("@work", work.Slug)
 	check("@Clients", clients.Slug)
 	check("@"+work.Slug, work.Slug)
-	// Two topics called Work: the one made with that name keeps the tag.
+	// Edited notes can call three topics Work: the one made with that name keeps the tag.
 	other := mustCreate(t, s, "Archive")
-	if _, err := s.Rename(ctx, clients.Slug, "Work"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.Rename(ctx, other.Slug, "Work"); err != nil {
-		t.Fatal(err)
+	for _, topic := range []Topic{clients, other} {
+		if _, _, err := s.folder.Save(ctx, memory.Note{Path: topic.Path, Title: "Work"}, memory.Source{By: "owner"}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	check("@Work", clients.Slug)
 }

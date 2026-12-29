@@ -15,19 +15,19 @@ function SmallDialog({ title, busy, close, children }: { title: string; busy: bo
 }
 
 /** Asks for one name, and stays open with the reason when it cannot be saved. */
-export function NameDialog({ title, label, initial = '', problem, save, close }: { title: string; label: string; initial?: string; problem: string; save: (name: string) => Promise<unknown>; close: () => void }) {
+export function NameDialog({ title, label, initial = '', problem, save, close }: { title: string; label: string; initial?: string; problem: string | ((error: unknown) => string); save: (name: string) => Promise<unknown>; close: () => void }) {
   const { t } = useLocale(), input = useRef<HTMLInputElement>(null)
-  const [name, setName] = useState(initial), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false)
+  const [name, setName] = useState(initial), [busy, setBusy] = useState(false), [failed, setFailed] = useState('')
   useEffect(() => { input.current?.focus(); input.current?.select() }, [])
   return <SmallDialog title={t(title)} busy={busy} close={close}><form onSubmit={event => {
     event.preventDefault()
     if (!name.trim() || busy) return
-    setBusy(true); setFailed(false)
-    save(name.trim()).then(close, () => { setFailed(true); setBusy(false) })
+    setBusy(true); setFailed('')
+    save(name.trim()).then(close, error => { setFailed(typeof problem === 'string' ? problem : problem(error)); setBusy(false) })
   }}>
     <label htmlFor="chat-title">{t(label)}</label>
     <input id="chat-title" ref={input} value={name} maxLength={160} disabled={busy} autoComplete="off" onChange={event => setName(event.target.value)} />
-    {failed && <p role="alert">{t(problem)}</p>}
+    {failed && <p role="alert">{t(failed)}</p>}
     <div className="dialog-actions"><button type="button" disabled={busy} onClick={close}>{t('Cancel')}</button><button type="submit" disabled={busy || !name.trim()}>{t(busy ? 'Saving…' : 'Save')}</button></div>
   </form></SmallDialog>
 }

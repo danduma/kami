@@ -1594,6 +1594,7 @@
   "Unread messages: {count}": "Messages non lus : {count}",
   "New messages": "Nouveaux messages",
   "Topic actions": "Actions du sujet",
+  "Another topic has this name. It may be archived.": "Un autre sujet porte déjà ce nom. Il est peut-être archivé.",
   "Could not save the topic. Try again.": "Impossible d’enregistrer le sujet. Réessayez.",
   "Could not save the order. Try again.": "Impossible d’enregistrer l’ordre. Réessayez.",
   "Could not move the chat. Try again.": "Impossible de déplacer la discussion. Réessayez.",

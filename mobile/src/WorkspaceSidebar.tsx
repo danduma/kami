@@ -5,7 +5,7 @@ import { LayoutGrid, MessageCircle, Plus, Settings2 } from 'lucide-react-native'
 import { ApiError, type Controller, problem, type SessionRow } from './api'
 import type { WaitingList } from '../../frontend/src/agents/waiting'
 import type { TranscriptCache } from '../../frontend/src/chat/transcriptCache'
-import type { Topic } from '../../frontend/src/topics/topic'
+import { topicProblem, type Topic } from '../../frontend/src/topics/topic'
 import { useTopics } from '../../frontend/src/topics/useTopics'
 import { Button, Hint } from './ui'
 import { useChief } from './Bit'
@@ -142,11 +142,11 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
     {doing?.kind === 'rename' && <NameSheet title="Rename chat" label="Chat title" initial={doing.row.title} problem="Could not rename chat. Try again." close={done}
       save={async title => { topics.titled(doing.row.sessionId, (await api.rename(doing.row.sessionId, title)).title) }} />}
     {doing?.kind === 'move' && <MoveSheet topics={others(doing.row)} move={slug => topics.move(doing.row.sessionId, slug)} close={done} />}
-    {doing?.kind === 'make-topic' && <NameSheet title="Make this a topic" label="Topic name" initial={doing.row.title} problem="Could not save the topic. Try again." close={done}
+    {doing?.kind === 'make-topic' && <NameSheet title="Make this a topic" label="Topic name" initial={doing.row.title} problem={topicProblem} close={done}
       save={async title => { await topics.create(title, doing.row.sessionId) }} />}
-    {doing?.kind === 'rename-topic' && <NameSheet title="Rename topic" label="Topic name" initial={doing.topic.title} problem="Could not save the topic. Try again." close={done}
+    {doing?.kind === 'rename-topic' && <NameSheet title="Rename topic" label="Topic name" initial={doing.topic.title} problem={topicProblem} close={done}
       save={async title => { await topics.rename(doing.topic.slug, title) }} />}
-    {doing?.kind === 'new-topic' && <NameSheet title="New topic" label="Topic name" problem="Could not save the topic. Try again." close={done}
+    {doing?.kind === 'new-topic' && <NameSheet title="New topic" label="Topic name" problem={topicProblem} close={done}
       save={async title => { const { sessionId } = await topics.create(title); return () => choose(sessionId) }} />}
   </>
 }

@@ -1594,6 +1594,7 @@
   "Unread messages: {count}": "Mensagens não lidas: {count}",
   "New messages": "Novas mensagens",
   "Topic actions": "Ações do tópico",
+  "Another topic has this name. It may be archived.": "Outro tópico já tem este nome. Ele pode estar arquivado.",
   "Could not save the topic. Try again.": "Não foi possível salvar o tópico. Tente novamente.",
   "Could not save the order. Try again.": "Não foi possível salvar a ordem. Tente novamente.",
   "Could not move the chat. Try again.": "Não foi possível mover a conversa. Tente novamente.",

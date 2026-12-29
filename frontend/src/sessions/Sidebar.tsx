@@ -7,7 +7,7 @@ import { useLocale } from '../locale'
 import { Archive, FolderInput, Hash, Layers2, LogOut, MessageSquare, Pencil, Pin, Plus, Trash2, X } from 'lucide-react'
 import type { SessionRow } from '../api/controller'
 import type { TranscriptCache } from '../chat/transcriptCache'
-import type { Topic } from '../topics/topic'
+import { topicProblem, type Topic } from '../topics/topic'
 import { ChatRow, type Asks, type OpenMenu } from '../topics/ChatRow'
 import { MoveDialog, NameDialog } from '../topics/NameDialog'
 import { TopicsList } from '../topics/TopicsList'
@@ -173,9 +173,9 @@ export function Sidebar(props: Props) {
       )}
       {doing?.kind === 'rename' && <NameDialog title="Rename chat" label="Chat title" initial={rowTitle(doing.row)} problem="Could not rename chat. Try again." save={title => props.onRename(doing.row, title)} close={finish} />}
       {doing?.kind === 'move' && <MoveDialog topics={others(doing.row)} move={slug => topics.move(doing.row.sessionId, slug)} close={finish} />}
-      {doing?.kind === 'make-topic' && <NameDialog title="Make this a topic" label="Topic name" initial={doing.row.title} problem="Could not save the topic. Try again." save={title => topics.create(title, doing.row.sessionId)} close={finish} />}
-      {doing?.kind === 'rename-topic' && <NameDialog title="Rename topic" label="Topic name" initial={doing.topic.title} problem="Could not save the topic. Try again." save={title => topics.rename(doing.topic.slug, title)} close={finish} />}
-      {doing?.kind === 'new-topic' && <NameDialog title="New topic" label="Topic name" problem="Could not save the topic. Try again." save={async title => { props.onChoose((await topics.create(title)).sessionId) }} close={finish} />}
+      {doing?.kind === 'make-topic' && <NameDialog title="Make this a topic" label="Topic name" initial={doing.row.title} problem={topicProblem} save={title => topics.create(title, doing.row.sessionId)} close={finish} />}
+      {doing?.kind === 'rename-topic' && <NameDialog title="Rename topic" label="Topic name" initial={doing.topic.title} problem={topicProblem} save={title => topics.rename(doing.topic.slug, title)} close={finish} />}
+      {doing?.kind === 'new-topic' && <NameDialog title="New topic" label="Topic name" problem={topicProblem} save={async title => { props.onChoose((await topics.create(title)).sessionId) }} close={finish} />}
       {doing?.kind === 'delete' && <DeleteDialog title={rowTitle(doing.row)} remove={() => props.onDelete(doing.row)} close={finish} />}
     </>
   )

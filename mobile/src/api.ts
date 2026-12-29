@@ -13,7 +13,8 @@ import type { WaitingPage } from '../../frontend/src/agents/waiting'
 import { approvalAnswer, type SavedApproval } from '../../frontend/src/chat/cards/approval'
 import { draftAnswer, draftSave, type DraftText, type SavedDraft } from '../../frontend/src/chat/cards/draft'
 import { postPath, type PostCalls, type SavedPost } from '../../frontend/src/chat/cards/post'
-import { isRead, pagePatience, whenBack, type Connection } from '../../frontend/src/chat/whenBack'
+import { whenBack, type Connection } from '../../frontend/src/chat/whenBack'
+import { patienceFor, type Repeatable } from '../../frontend/src/api/repeatable'
 import { sendQuery } from '../../frontend/src/chat/marks'
 import type { Outcome } from '../../frontend/src/chat/opened'
 import type { Timing } from '../../frontend/src/chat/timing'
@@ -162,17 +163,18 @@ export class Controller {
     return response
   }
 
-  /** The live stream, once there is one. While it is away, reads wait for the server. */
+  /** The live stream, once there is one. While it is away, reads and what may be repeated wait for the server. */
   server?: Connection
-  request<T>(path: string, init?: RequestInit, timeout = requestDeadline()): Promise<T> {
-    if (!this.server || !isRead(init)) return this.requestNow(path, init, timeout)
+  request<T>(path: string, init?: Repeatable, timeout = requestDeadline()): Promise<T> {
+    const patience = patienceFor(init)
+    if (!this.server || !patience) return this.requestNow(path, init, timeout)
     return whenBack(async signal => {
       const deadline = new AbortController(), leave = () => deadline.abort()
       signal.addEventListener('abort', leave)
       const timer = init?.signal ? undefined : setTimeout(leave, timeout)
       try { return await this.requestNow<T>(path, { ...init, signal: deadline.signal }) }
       finally { clearTimeout(timer); signal.removeEventListener('abort', leave) }
-    }, this.server, { ...pagePatience, signal: init?.signal })
+    }, this.server, { ...patience, signal: init?.signal })
   }
   /** Fails at once, for what has a stored copy to show. */
   async requestNow<T>(path: string, init?: RequestInit, timeout = requestDeadline()): Promise<T> {

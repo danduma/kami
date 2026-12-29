@@ -294,10 +294,48 @@ func (s *Service) Find(name string) (Topic, error) {
 	return Topic{}, errors.Join(fmt.Errorf("there is no topic %q; the topics are: %s", name, strings.Join(titles, ", ")), err)
 }
 
+// ErrNameTaken says that another topic, perhaps an archived one, has the name.
+var ErrNameTaken = errors.New("another topic has this name")
+
+// SameName tells whether the owner would read two names as one.
+func SameName(a, b string) bool {
+	plain := func(name string) string { return norm.NFC.String(strings.Join(strings.Fields(name), " ")) }
+	return strings.EqualFold(plain(a), plain(b))
+}
+
+// named finds the topic with a name. Notes edited by hand can still share one; then a
+// topic that is not archived comes first.
+func (s *Service) named(title string) (Topic, bool, error) {
+	topics, err := s.list(true)
+	if err != nil {
+		return Topic{}, false, err
+	}
+	topics = slices.DeleteFunc(topics, func(topic Topic) bool { return !SameName(topic.Title, title) })
+	if len(topics) == 0 {
+		return Topic{}, false, nil
+	}
+	return topics[max(0, slices.IndexFunc(topics, func(topic Topic) bool { return !topic.Archived }))], true, nil
+}
+
+// Create gives the topic with this name, and makes it if there is none. So it can be asked
+// again when the answer was lost. An archived topic is brought back with its notes and chats.
 func (s *Service) Create(ctx context.Context, title string) (Topic, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.create(ctx, title, "", "")
+	topic, found, err := s.named(title)
+	if err != nil {
+		return Topic{}, err
+	}
+	if !found {
+		return s.create(ctx, title, "", "")
+	}
+	if topic.Archived {
+		if topic, err = s.archive(ctx, topic.Slug, false); err != nil {
+			return Topic{}, err
+		}
+	}
+	// The first try may have ended before the chat was there.
+	return topic, s.ensureChat(ctx, topic)
 }
 
 // FromChat turns the existing personal session into the topic's primary chat.
@@ -316,6 +354,11 @@ func (s *Service) FromChat(ctx context.Context, title, sessionID string) (Topic,
 		if topic.SessionID == sessionID {
 			return Topic{}, errors.New("chat is already a topic")
 		}
+	}
+	if _, taken, err := s.named(title); err != nil {
+		return Topic{}, err
+	} else if taken {
+		return Topic{}, ErrNameTaken
 	}
 	return s.create(ctx, title, sessionID, "")
 }
@@ -374,6 +417,13 @@ func (s *Service) Rename(ctx context.Context, slug, title string) (Topic, error)
 	if err != nil {
 		return Topic{}, err
 	}
+	if !SameName(topic.Title, title) {
+		if _, taken, err := s.named(title); err != nil {
+			return Topic{}, err
+		} else if taken {
+			return Topic{}, ErrNameTaken
+		}
+	}
 	note, err := s.folder.Read(topic.Path)
 	if err != nil {
 		return Topic{}, err
@@ -392,6 +442,9 @@ func (s *Service) Rename(ctx context.Context, slug, title string) (Topic, error)
 func (s *Service) Archive(ctx context.Context, slug string, archived bool) (Topic, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.archive(ctx, slug, archived)
+}
+func (s *Service) archive(ctx context.Context, slug string, archived bool) (Topic, error) {
 	topic, err := s.get(slug)
 	if err != nil {
 		return Topic{}, err
