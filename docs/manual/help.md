@@ -13,7 +13,7 @@ Try asking Kami first. It can look at its own state and logs.
 
 ## Kami is off after the computer restarted
 
-Sign in to that computer, start Docker, run `docker compose up -d` in the `kami` folder and open Kami. A Mac can also [do this by itself](install.md#let-the-mac-do-it).
+Sign in to that computer and start Docker. Kami comes back with it, unless you had stopped it. If it doesn't, run `docker compose up -d` in the `kami` folder and open Kami. A Mac can also [do this by itself](install.md#let-the-mac-do-it).
 
 ## The page does not open
 

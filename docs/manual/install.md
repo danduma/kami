@@ -26,17 +26,17 @@ Then open [http://localhost:8080](http://localhost:8080) and [create your accoun
 
 The first line makes a folder called `kami` and downloads Kami. The last one starts it.
 
-After the computer restarts, Kami does not come back by itself. Run `docker compose up -d` in the `kami` folder again and open Kami, or [let a Mac do it](#let-the-mac-do-it).
+After the computer restarts, Kami comes back with its tasks and bots as soon as Docker runs. A Mac can [start Docker without you](#let-the-mac-do-it).
 
 ## After a restart
 
 :::caution[For a Mac mini, or any Mac that stays on by itself]
-A Mac restarts now and then: after a power cut, for an update, or when something hangs. **Kami is then off until somebody signs in to that Mac and starts it.** Tasks, reminders and bots wait too. You can't do this from your phone, so decide now which of the two ways below you want.
+A Mac restarts now and then: after a power cut, for an update, or when something hangs. **Kami is then off until somebody signs in to that Mac and Docker runs.** Tasks, reminders and bots wait too. You can't do this from your phone, so decide now which of the two ways below you want.
 :::
 
 | | Sign in yourself | Let the Mac do it |
 | --- | --- | --- |
-| After a restart | Somebody signs in at the Mac, then starts Kami | Kami comes back within a few minutes |
+| After a restart | Somebody signs in at the Mac | Kami comes back within a few minutes |
 | The disk | Stays locked with FileVault | FileVault is off |
 | If the Mac is stolen | Your data can't be read without your password | **Anyone who has the Mac can read your chats, files and keys** |
 | Good for | A Mac that you use or can get to | A Mac in a safe place that you can't always get to |
@@ -45,9 +45,7 @@ macOS can't sign in by itself while FileVault is on. That is why you can't have 
 
 ### Sign in yourself
 
-1. Sign in to the Mac and start Docker.
-2. Run `docker compose up -d` in the `kami` folder.
-3. Open Kami. This also starts your tasks and bots.
+Sign in to the Mac and start Docker. Kami, your tasks and your bots start with it. Docker Desktop can start by itself when you sign in: turn on **Settings → General → Start Docker Desktop when you sign in to your computer**.
 
 Not at the Mac? With Apple silicon, macOS 26 or later and **Remote Login** on, you can [unlock the disk over SSH](https://support.apple.com/guide/deployment/dep82064ec40) from another computer. After that, sign in with Screen Sharing. Turn on both under **System Settings → General → Sharing** and try them before you need them.
 
@@ -59,33 +57,9 @@ Do this on the Mac that runs Kami, in the Mac account that you installed it with
 2. **Sign in automatically:** **System Settings → Users & Groups → Automatically log in as**, and choose your account. If you can't choose it, FileVault is still on, or the account uses your Apple Account password. [More from Apple](https://support.apple.com/en-us/102316)
 3. **Come back after a power cut:** in **System Settings → Energy**, let the Mac start up after a power failure, and turn on **Prevent automatic sleeping when the display is off**.
 4. **Start Docker:** in Docker Desktop, turn on **Settings → General → Start Docker Desktop when you sign in to your computer**.
-5. **Start Kami:** paste this into Terminal in the `kami` folder. At each sign-in, the Mac then waits for Docker and starts Kami with its tasks and bots.
+5. **Try it:** restart the Mac and don't touch it. After a few minutes, open Kami on your phone.
 
-   ```sh
-   mkdir -p ~/Library/LaunchAgents
-   cat > ~/Library/LaunchAgents/com.heykami.start.plist <<EOF
-   <?xml version="1.0" encoding="UTF-8"?>
-   <plist version="1.0">
-   <dict>
-     <key>Label</key><string>com.heykami.start</string>
-     <key>RunAtLoad</key><true/>
-     <key>WorkingDirectory</key><string>$PWD</string>
-     <key>EnvironmentVariables</key>
-     <dict><key>PATH</key><string>$HOME/.docker/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string></dict>
-     <key>ProgramArguments</key>
-     <array>
-       <string>/bin/sh</string>
-       <string>-c</string>
-       <string>until docker info; do sleep 5; done; docker compose up -d; docker ps -aq --filter label=io.kami.component=host | xargs docker start</string>
-     </array>
-   </dict>
-   </plist>
-   EOF
-   ```
-
-6. **Try it:** restart the Mac and don't touch it. After a few minutes, open Kami on your phone.
-
-A Kami that you stopped with **Stop Host** also starts again at the next sign-in. To undo step 5, run `rm ~/Library/LaunchAgents/com.heykami.start.plist`. To lock the disk again, turn FileVault back on, which also ends the automatic sign-in.
+A Kami that you stopped with **Stop Host** stays off after a restart. To lock the disk again, turn FileVault back on, which also ends the automatic sign-in.
 
 ## Room on the disk
 

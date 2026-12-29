@@ -109,6 +109,8 @@ page of its own at `http://127.0.0.1:8081`.
 - **What was written after a switch stays** when it goes back. Only if the older version cannot read the data
   does it take the copy from before the switch. The data of that moment is copied as well, so nothing is lost.
 - After a crash or a power cut it finishes the step that it was at.
+- When Docker or the computer starts again, it starts the Hosts and the Controller that ran before. What the owner
+  had stopped stays off.
 
 ### When Kami does not open
 
