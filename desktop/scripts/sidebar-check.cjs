@@ -34,7 +34,7 @@ async function verifySidebar(page) {
   await page.keyboard.press('Escape'); await page.mouse.up(); await page.waitForTimeout(300)
   assert.ok(Math.abs((await metrics()).sidebar - start.sidebar) < 2)
   await separator.dblclick(); await page.waitForTimeout(350)
-  assert.equal(Math.round((await metrics()).sidebar), 264)
+  assert.equal(Math.round((await metrics()).sidebar), 304)
   assert.equal(await page.evaluate(() => document.body.classList.contains('sidebar-resizing')), false)
 }
 module.exports = { verifySidebar }

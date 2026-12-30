@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Hash } from 'lucide-react'
+import { TopicIcon } from '../topics/TopicIcon'
 import { Select } from '../layout/Select'
 import { appPath, type AppRequest, type AppRow } from './bridge'
 import { usePlaces } from './placesContext'
@@ -18,7 +18,7 @@ export function AppTopic({ app, language, request, t }: { app: AppRow; language:
     finally { setBusy(false) }
   }
   return <div className="app-topic">
-    <Hash size={16} aria-hidden="true" /><Select label={placeText(language, 'topic')} value={current} placeholder={places.title(current)} disabled={busy}
+    <TopicIcon size={16} aria-hidden="true" /><Select label={placeText(language, 'topic')} value={current} placeholder={places.title(current)} disabled={busy}
       options={[{ value: '', label: placeText(language, 'noTopic') }, ...topics.map(topic => ({ value: topic.slug, label: topic.title }))]} onChange={topic => void choose(topic)} />
     {error && <p role="alert">{error}</p>}
   </div>

@@ -31,8 +31,9 @@ export function SidebarResizeHandle({ active, label, preferenceKey, rootSelector
     const node = handle.current!, root = node.closest<HTMLElement>(rootSelector)!
     update.current = () => {
       const maximum = maximumWidth(root)
-      const current = window.innerWidth <= 760 ? defaultSidebarWidth : clampSidebarWidth(preferred.current, maximum)
-      root.style.setProperty(property, current + 'px')
+      // A small screen has a width of its own, in the styles.
+      const small = window.innerWidth <= 760, current = small ? defaultSidebarWidth : clampSidebarWidth(preferred.current, maximum)
+      if (small) root.style.removeProperty(property); else root.style.setProperty(property, current + 'px')
       setWidth(current); setMaximum(maximum)
     }
     end.current = (cancel = false) => {

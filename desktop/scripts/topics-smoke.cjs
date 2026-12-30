@@ -115,7 +115,7 @@ async function journey(browser, program, work, width, shots) {
   page.setDefaultTimeout(8_000)
   page.on('pageerror', error => problems.push(String(error)))
   // This Host runs without the image, where the coding agents and plugins are.
-  const absent = /\/v1\/(agents(\/tasks)?|host\/plugins\/(prepare|streams\/request))$/
+  const absent = /\/v1\/(agents(\/tasks)?|host\/plugins\/(prepare|streams\/request)|shared\/company\/commands\/needs)$/
   page.on('console', message => { if (message.type() === 'error' && !absent.test(message.location().url)) problems.push(message.text() + ' ' + message.location().url) })
   await context.route(url => url.origin !== origin, route => { problems.push('outside request ' + route.request().url()); return route.abort() })
   await page.addInitScript(() => localStorage.setItem('kami.web-account', JSON.stringify({ userId: 'owner', appAccess: 'x' })))
@@ -133,7 +133,7 @@ async function journey(browser, program, work, width, shots) {
   /** A number on a phone, and a dot with it as its name on a wide screen. */
   const unread = async title => { const mark = row(title).locator('.unread-mark > [aria-hidden], .row-dot:not(.waiting)'); return await mark.count() ? Number((await mark.getAttribute('aria-label') ?? await mark.textContent()).replace(/\D/g, '')) : 0 }
   const go = async title => { await chats(); await row(title).locator('.chat-link').click(); await field.waitFor() }
-  const act = async (title, action) => { await chats(); await button('Actions for ' + title, row(title)).click(); await page.getByRole('menuitem', { name: action, exact: true }).click() }
+  const act = async (title, action) => { await chats(); await row(title).hover(); await button('Actions for ' + title, row(title)).click(); await page.getByRole('menuitem', { name: action, exact: true }).click() }
   const name = async value => { await dialog.locator('input').fill(value); await button('Save', dialog).click(); await dialog.waitFor({ state: 'detached' }) }
   const say = async text => { await field.fill(text); await button('Send message').click(); await page.getByText('You wrote: ' + text).waitFor() }
   const inView = async (item, what) => { await item.waitFor(); await settled(() => item.evaluate(node => { const box = node.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight }), what) }
@@ -145,7 +145,7 @@ async function journey(browser, program, work, width, shots) {
     await page.goto(origin); await button('Skip').click(); await chats()
     await row('Work').waitFor()
     assert.deepEqual(await sidebar.locator('h3').allInnerTexts(), ['Topics', 'Side chats'])
-    assert.equal(await sidebar.locator('.chat-row').first().locator(phone ? '.main-chat-mark' : '.main-chat-avatar').count(), 1, 'the main chat is first')
+    assert.equal(await sidebar.locator('.chat-row').first().locator('.main-chat-avatar').count(), 1, 'the main chat is first')
     await act('Travel', 'Rename topic'); await name('Old trips'); await row('Old trips').waitFor()
     await act('Old trips', 'Archive topic'); await row('Old trips').waitFor({ state: 'detached' })
 
@@ -171,7 +171,7 @@ async function journey(browser, program, work, width, shots) {
     await host.idle()
 
     // One more chat inside it, which stays in the topic.
-    await chats(); await button('New chat in Travel', sidebar).click(); await settled(() => slugAt() !== '/chat/' + travel.sessionId, 'another chat is open')
+    if (phone) await act('Travel', 'New chat'); else { await chats(); await button('New chat in Travel', sidebar).click() } await settled(() => slugAt() !== '/chat/' + travel.sessionId, 'another chat is open')
     await say('Which hotel is near the river?')
     const hotels = slugAt().split('/').at(-1), inside = sidebar.getByRole('group', { name: 'Chats in Travel' })
     await chats(); await inside.locator('.chat-link[title="Hotels near the river"]').waitFor(); await fits('the list of chats'); await shot('sidebar')
@@ -192,7 +192,7 @@ async function journey(browser, program, work, width, shots) {
     await host.api('PUT', '/v1/settings/proactive', { enabled: true })
     await page.getByText('Your Friday flight is cancelled.').waitFor(); await host.idle()
     await chats(); await settled(async () => await unread('Travel') > 0, 'the topic has something new')
-    assert.equal(await unread('Kami'), 0, 'the chat on the screen has nothing new')
+    await settled(async () => await unread('Kami') === 0, 'the chat on the screen has nothing new')
     if (!phone) { await page.locator('#chat-sidebar .sidebar-toggle').click(); await page.locator('.rail-links').getByLabel('New messages').waitFor(); await chats() }
     await shot('unread')
     const before = await unread('Travel')
@@ -256,7 +256,7 @@ async function journey(browser, program, work, width, shots) {
     await settled(async () => (await host.api('GET', '/v1/sessions')).sessions.find(item => item.sessionId === bike).unread === 0, 'a reply on the screen is read')
     await chats(); const side = sidebar.locator('section[aria-labelledby="side-heading"]')
     await side.locator('.chat-link[title="Hotels near the river"]').waitFor()
-    const chatMenu = async (where, action) => { await button('Actions for Hotels near the river', where).click(); await page.getByRole('menuitem', { name: action, exact: true }).click() }
+    const chatMenu = async (where, action) => { await where.locator('.chat-link').hover(); await button('Actions for Hotels near the river', where).click(); await page.getByRole('menuitem', { name: action, exact: true }).click() }
     await chatMenu(side, 'Move to a topic'); await button('Travel', dialog).click(); await dialog.waitFor({ state: 'detached' })
     await settled(async () => await inside.locator('.chat-link').count() === 2 && await side.locator('.chat-link').count() === 0, 'both chats are in the topic')
     await chatMenu(inside.locator('.chat-row').first(), 'Move out of the topic'); await side.locator('.chat-link').waitFor()
@@ -290,6 +290,6 @@ if (require.main === module) (async () => {
     browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
     // Both at once, each with a Host of its own. One that fails lets the other finish and clean up.
     const runs = await Promise.allSettled([1280, 390].map(async width => { await journey(browser, program, work, width, shots); console.log('PASS topics at ' + width) }))
-    for (const run of runs) if (run.status === 'rejected') throw run.reason
+    for (const run of runs) if (run.status === 'rejected') { console.error(run.reason); process.exitCode = 1 }
   } finally { await browser?.close(); await fs.rm(work, { recursive: true, force: true }) }
 })().catch(error => { console.error(error); process.exitCode = 1 })

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { CornerDownLeft, FileText, Hash, MessageSquare, Search, Settings2, SquarePen } from 'lucide-react'
+import { CornerDownLeft, FileText, MessageSquare, Search, Settings2, SquarePen } from 'lucide-react'
+import { TopicIcon } from '../topics/TopicIcon'
 import { HarnessAvatar } from '../HarnessAvatar'
 import { request } from '../api/controller'
 import { AppIcon } from '../apps/AppIcon'
@@ -40,7 +41,7 @@ export default function Palette({ userId, mainChat, close, onChat, onPlace, onAp
   const all = useMemo(() => {
     const chats = deskText(language, 'chats'), rows: Entry[] = [
       { key: 'main', group: chats, title: called, also: t('Main chat'), icon: <HarnessAvatar className="" size={18} />, run: () => onChat(mainChat) },
-      ...topics.active().map(topic => ({ key: 'topic/' + topic.slug, group: chats, title: topic.title, also: t('Topics'), icon: <Hash size={16} />, run: () => onChat(topic.sessionId) })),
+      ...topics.active().map(topic => ({ key: 'topic/' + topic.slug, group: chats, title: topic.title, also: t('Topics'), icon: <TopicIcon size={16} />, run: () => onChat(topic.sessionId) })),
       ...topics.rows.filter(row => row.sessionId !== mainChat && !row.isMain && !row.topicChat && row.title).map(row => ({ key: row.sessionId, group: chats, title: row.title!, also: row.topic && topics.title(row.topic), icon: <MessageSquare size={16} />, run: () => onChat(row.sessionId) })),
     ]
     const go: Entry[] = places.filter(place => place.id !== 'chats').map(({ id, label, Icon }) => ({ key: 'place/' + id, group: deskText(language, 'goTo'), title: t(label), icon: <Icon size={16} />, run: () => onPlace(id) }))

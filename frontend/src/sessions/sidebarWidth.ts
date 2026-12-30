@@ -1,4 +1,4 @@
-export const defaultSidebarWidth = 264
+export const defaultSidebarWidth = 304
 export function sidebarBounds(viewport: number, filesOpen: boolean) {
   return { min: 220, max: Math.max(220, Math.min(480, viewport - (filesOpen && viewport >= 1200 ? 320 : 0) - 480)) }
 }

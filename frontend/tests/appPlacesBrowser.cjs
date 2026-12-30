@@ -112,7 +112,7 @@ async function main_() {
     for (const [elsewhere, topic, wanted] of [['main', 'travel', ['Budget']], ['Travel', '', []]]) {
       await visit('Something else'); await page.waitForTimeout(300)
       assert.deepEqual(await pinned(page).allInnerTexts(), wanted.length ? [] : ['Budget'])
-      if (elsewhere === 'main') { await page.locator('.chat-row:has(.main-chat-mark, .main-chat-avatar) .chat-link').click(); await pinned(page).filter({ hasText: 'Weather' }).waitFor() } else await visit(elsewhere)
+      if (elsewhere === 'main') { await page.locator('.chat-row:has(.main-chat-avatar) .chat-link').click(); await pinned(page).filter({ hasText: 'Weather' }).waitFor() } else await visit(elsewhere)
       placed[plain] = topic
       tell({ sessionId: plain, type: 'sessions.changed', data: { sessionId: plain, topic } })
       await page.waitForTimeout(300)

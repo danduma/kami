@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, Text } from 'react-native'
-import { Archive, FolderInput, Hash, LogOut, Pencil } from 'lucide-react-native'
+import { Archive, FolderInput, LogOut, MessageCirclePlus, Pencil } from 'lucide-react-native'
+import { TopicIcon } from './TopicIcon'
 import type { Topic } from '../../../frontend/src/topics/topic'
 import type { SessionRow } from '../api'
 import { MenuRow } from '../apps/AppHistory'
@@ -36,7 +37,7 @@ export function MoveSheet({ topics, move, close }: { topics: Topic[]; move: (top
     {topics.map(topic => <Pressable key={topic.slug} accessibilityRole="button" disabled={busy} onPress={() => {
       setBusy(true); setFailed(false)
       move(topic.slug).then(() => afterClose(() => {}), () => { setFailed(true); setBusy(false) })
-    }} style={({ pressed }) => [s.row, styles.choice, (pressed || busy) && s.pressed]}><Hash size={19} color={ink} /><Text numberOfLines={1} style={[s.body, { flex: 1 }]}>{topic.title}</Text></Pressable>)}
+    }} style={({ pressed }) => [s.row, styles.choice, (pressed || busy) && s.pressed]}><TopicIcon size={19} color={ink} /><Text numberOfLines={1} style={[s.body, { flex: 1 }]}>{topic.title}</Text></Pressable>)}
   </SheetScroll>}</Sheet>
 }
 
@@ -49,14 +50,15 @@ export function ChatSheet({ title, row, movable, next, moveOut, archive, close }
     {!row.app && <MenuRow icon={Pencil} label={t('Rename chat')} onPress={() => afterClose(() => next({ kind: 'rename', row }))} />}
     {movable && <MenuRow icon={FolderInput} label={t('Move to a topic')} onPress={() => afterClose(() => next({ kind: 'move', row }))} />}
     {row.topic ? <MenuRow icon={LogOut} label={t('Move out of the topic')} onPress={() => afterClose(moveOut)} />
-      : !row.app && <MenuRow icon={Hash} label={t('Make this a topic')} onPress={() => afterClose(() => next({ kind: 'make-topic', row }))} />}
+      : !row.app && <MenuRow icon={TopicIcon} label={t('Make this a topic')} onPress={() => afterClose(() => next({ kind: 'make-topic', row }))} />}
     {!row.app && <MenuRow icon={Archive} label={t('Archive chat')} onPress={() => afterClose(archive)} />}
   </SheetScroll>}</Sheet>
 }
 
-export function TopicActionsSheet({ topic, next, archive, close }: { topic: Topic; next: (doing: Doing) => void; archive: () => void; close: () => void }) {
+export function TopicActionsSheet({ topic, next, newChat, archive, close }: { topic: Topic; next: (doing: Doing) => void; newChat: () => void; archive: () => void; close: () => void }) {
   const { t } = useLocale()
   return <Sheet title={topic.title} onClose={close}>{afterClose => <SheetScroll>
+    <MenuRow icon={MessageCirclePlus} label={t('New chat')} onPress={() => afterClose(newChat)} />
     <MenuRow icon={Pencil} label={t('Rename topic')} onPress={() => afterClose(() => next({ kind: 'rename-topic', topic }))} />
     <MenuRow icon={Archive} label={t('Archive topic')} onPress={() => afterClose(archive)} />
   </SheetScroll>}</Sheet>

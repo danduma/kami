@@ -12,7 +12,7 @@ type Drop = { topic: (slug: string, after?: string) => void; chat: (id: string, 
 /** What is dragged now: the rows in it, how far the others make way, and the title of another topic that it would go to. */
 type Drag = { held: Entry[]; top: number; by: Animated.Value; aside: Animated.Value; ways: Map<string, Animated.Value>; goal?: string }
 
-const edge = 56, indent = 32
+const edge = 56, indent = 34
 const nameOf = (kind: Kind, id: string) => kind + '/' + id
 
 /** Knows the rows of the list, and moves them while one is dragged. */

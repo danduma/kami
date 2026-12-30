@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, ArrowUpRight, CalendarClock, CalendarDays, CheckCheck, Clock3, FolderOpen, Hash, Inbox, MessageSquare, Pause, Pencil, Play, RefreshCw, Repeat2, Send, Trash2, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, CalendarClock, CalendarDays, CheckCheck, Clock3, FolderOpen, Inbox, MessageSquare, Pause, Pencil, Play, RefreshCw, Repeat2, Send, Trash2, type LucideIcon } from 'lucide-react'
+import { TopicIcon } from '../topics/TopicIcon'
 import { APIError, deleteSchedule, editSchedule, getTopics, request, runSchedule } from '../api/controller'
 import { useLocale } from '../locale'
 import type { TranscriptCache } from '../chat/transcriptCache'
@@ -94,7 +95,7 @@ export function Tasks({ userId, cache, tabs, topic, onTopic, onChat }: { userId:
             <TaskFact Icon={Clock3} label={t('Next run')} value={task.status === 'active' ? scheduleTime(task.record.scheduledAt, language, task.record.timeZone) : '—'} note={task.record.timeZone} />
             <TaskFact Icon={Repeat2} label={t('Schedule')} value={scheduleRule(task, language, t)} note={task.record.expression || task.record.rrule} />
           </>}
-          {task.topic ? <TaskFact Icon={Hash} label={t('Topic')} value={topicTitle(task) ?? ''} /> : <TaskFact Icon={MessageSquare} label={t('Delivery target')} value={t(task.target?.kind === 'new' ? 'New conversation each time' : task.target?.kind === 'new_once' ? 'Create a conversation once' : 'Existing conversation')} />}
+          {task.topic ? <TaskFact Icon={TopicIcon} label={t('Topic')} value={topicTitle(task) ?? ''} /> : <TaskFact Icon={MessageSquare} label={t('Delivery target')} value={t(task.target?.kind === 'new' ? 'New conversation each time' : task.target?.kind === 'new_once' ? 'Create a conversation once' : 'Existing conversation')} />}
           {!news && <TaskFact Icon={Send} label={t('Last delivery')} value={scheduleTime(task.lastDelivery?.deliveredAt, language, task.record.timeZone)} />}
           {task.target?.create?.cwd && <TaskFact Icon={FolderOpen} label={t('Working directory')} value={task.target.create.cwd} />}
         </dl>

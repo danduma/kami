@@ -106,6 +106,7 @@ function fakeHost() {
     if (at === '/v1/sessions') return { sessions: [{ sessionId: other, title: 'Garden', createdAt: '2026-12-25T10:00:00Z' }] }
     if (at === '/v1/board/settings') return Object.assign(assistant, body)
     if (at === '/v1/topics') return { topics: [] }
+    if (at === '/v1/themes') return { themes: [], chats: {} }
     if (at === '/v1/activity') return { entries: [] }
     if (at === '/v1/permissions') return { permissions: [], typedYes: false }
     if (at === '/v1/memory') return { notes: [] }

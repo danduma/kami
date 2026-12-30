@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { Hash } from 'lucide-react-native'
+import { TopicIcon } from './TopicIcon'
 import { useKnownApps, usePlaces } from '../../../frontend/src/apps/placesContext'
 import { placeText } from '../../../frontend/src/apps/placeText'
 import { mentionable, mentionParts } from '../../../frontend/src/chat/mentions'
@@ -20,7 +20,7 @@ export function DraftTags({ text }: { text: string }) {
   const tags = useMemo(() => text.includes('@') ? [...new Map(mentionParts(text, all).flatMap(part => typeof part === 'string' ? [] : [[part.kind + ':' + part.id, part] as const])).values()] : [], [text, all])
   if (!tags.length) return null
   return <View testID="draft-tags" accessibilityLabel={placeText(language, 'tag')} style={styles.tags}>{tags.map(tag => {
-    const Icon = tag.kind === 'app' ? appIcon(tag.type, tag.icon) : Hash
+    const Icon = tag.kind === 'app' ? appIcon(tag.type, tag.icon) : TopicIcon
     return <View key={tag.kind + ':' + tag.id} style={styles.tag}><Icon size={13} color={ink} /><Text numberOfLines={1} style={styles.name}>{tag.name}</Text></View>
   })}</View>
 }

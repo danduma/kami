@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { ActivityIndicator, Keyboard, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { CalendarDays, Check, EllipsisVertical, Hash, MessageCircle, Plus, RefreshCw, Sparkles, ThumbsDown, ThumbsUp, X } from 'lucide-react-native'
+import { CalendarDays, Check, EllipsisVertical, MessageCircle, Plus, RefreshCw, Sparkles, ThumbsDown, ThumbsUp, X } from 'lucide-react-native'
+import { TopicIcon } from '../topics/TopicIcon'
 import { goalMessage, ideaSections, postMessage, validDue, type BoardPage, type Goal, type GoalInput, type Post } from '../../../frontend/src/board/board'
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker'
 import { byTopic } from '../../../frontend/src/topics/filter'
@@ -151,7 +152,7 @@ function Goals({ state: { board, calls, change, load }, ask, topic, onTopic }: {
     <Pressable accessibilityRole="button" accessibilityHint={t('Work on this in chat')} onPress={() => ask(goalMessage(goal), true, goal.topic)} style={({ pressed }) => [{ flex: 1, gap: 3 }, pressed && s.pressed]}>
       <Text style={[styles.itemTitle, goal.done && { color: muted, textDecorationLine: 'line-through' }]}>{goal.title}</Text>
       {!!(goal.progress || goal.detail) && <Text numberOfLines={goal.done ? 1 : 3} style={styles.detail}>{goal.progress || goal.detail}</Text>}
-      {!!goal.topic && <View style={[s.row, { gap: 5 }]}><Hash size={13} color={muted} /><Text numberOfLines={1} style={[s.meta, { flexShrink: 1 }]}>{topics.title(goal.topic)}</Text></View>}
+      {!!goal.topic && <View style={[s.row, { gap: 5 }]}><TopicIcon size={13} color={muted} /><Text numberOfLines={1} style={[s.meta, { flexShrink: 1 }]}>{topics.title(goal.topic)}</Text></View>}
       {!!goal.due && !goal.done && <View style={[s.row, { gap: 5 }]}><CalendarDays size={14} color={muted} /><Text style={s.meta}>{t('Due {date}', { date: date(goal.due) })}</Text></View>}
     </Pressable>
     <IconButton label={t('Edit goal') + ': ' + goal.title} onPress={() => setMenu(goal)}><EllipsisVertical size={19} color={muted} /></IconButton>

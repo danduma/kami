@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Hash } from 'lucide-react'
+import { TopicIcon } from './TopicIcon'
 import { useLocale } from '../locale'
 import type { Topic } from './topic'
 
@@ -39,7 +39,7 @@ export function MoveDialog({ topics, move, close }: { topics: Topic[]; move: (to
     <ul className="topic-choices">{topics.map(topic => <li key={topic.slug}><button type="button" disabled={busy} onClick={() => {
       setBusy(true); setFailed(false)
       move(topic.slug).then(close, () => { setFailed(true); setBusy(false) })
-    }}><Hash size={16} aria-hidden="true" /><span>{topic.title}</span></button></li>)}</ul>
+    }}><TopicIcon size={16} aria-hidden="true" /><span>{topic.title}</span></button></li>)}</ul>
     {failed && <p role="alert">{t('Could not move the chat. Try again.')}</p>}
     <div className="dialog-actions"><button type="button" disabled={busy} onClick={close}>{t('Cancel')}</button></div>
   </SmallDialog>

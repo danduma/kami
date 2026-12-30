@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Hash } from 'lucide-react'
+import { TopicIcon } from './TopicIcon'
 import { AppIcon } from '../apps/AppIcon'
 import { useKnownApps, usePlaces } from '../apps/placesContext'
 import { placeText } from '../apps/placeText'
@@ -7,7 +7,7 @@ import { mentionable, mentionParts, type Mention } from '../chat/mentions'
 import { useLocale } from '../locale'
 import './topics.css'
 
-const Icon = ({ item, size }: { item: Mention; size: number }) => item.kind === 'app' ? <AppIcon app={{ type: item.type ?? 'other' }} size={size} /> : <Hash size={size} aria-hidden="true" />
+const Icon = ({ item, size }: { item: Mention; size: number }) => item.kind === 'app' ? <AppIcon app={{ type: item.type ?? 'other' }} size={size} /> : <TopicIcon size={size} aria-hidden="true" />
 function useParts(text: string) {
   const apps = useKnownApps(), places = usePlaces()
   return useMemo(() => text.includes('@') ? mentionParts(text, mentionable(apps, places.topics)) : [text], [text, apps, places.topics])

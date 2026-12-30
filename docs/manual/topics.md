@@ -9,7 +9,7 @@ A topic is a part of your life with a chat of its own: Travel, Work, a move, a c
 
 A topic holds:
 
-- **One lasting chat**, plus as many chats about specific things as you like. Press **+** beside the topic for a new one.
+- **One lasting chat**, plus as many chats about specific things as you like. Press **+** beside the topic for a new one, or choose **New chat** in its menu.
 - **Notes and rules** that all of its chats share.
 - **Goals, scheduled tasks and apps** that belong to it. Press the topic's name above the chat to see them.
 
@@ -27,7 +27,7 @@ On the phone, hold your finger on a topic or chat until it lifts, then move it. 
 
 The order is the same on all of your devices. A new chat still comes on top.
 
-Press the arrow before a topic to show or hide its chats. The phone keeps the list as you left it.
+Press the folder of a topic to show or hide its chats. An open folder has its chats below it. The phone keeps the list as you left it.
 
 You don't have to sort things yourself. If you mention a flight in Work, Kami keeps it under Travel.
 

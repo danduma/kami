@@ -33,7 +33,8 @@ import { VideoViewport, notifyVideoViewport } from './VideoViewport'
 import { useLocale } from './locale'
 import { useContext, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react'
 import { ActivityIndicator, Animated, AppState, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent } from 'react-native'
-import { ArrowUp, ChevronDown, Hash, MessageCircleQuestion, Mic, Phone, Plus, ShieldAlert, Square, X } from 'lucide-react-native'
+import { ArrowUp, ChevronDown, MessageCircleQuestion, Mic, Phone, Plus, ShieldAlert, Square, X } from 'lucide-react-native'
+import { TopicIcon } from './topics/TopicIcon'
 import type { AppRow } from '../../frontend/src/apps/bridge'
 import { attemptMessage, emptyTranscript, groupAssistantReplies, messageResults, messageText, textMessage, visibleQueue, type Message } from '../../frontend/src/chat/transcript'
 import type { TranscriptCache } from '../../frontend/src/chat/transcriptCache'
@@ -407,7 +408,7 @@ function FloatingLogo({ active, state, main, named, topic, onTopic }: { active: 
   const label = topic ?? called, doing = state === 'idle' || state === 'done' ? '' : t(stateNames[state]) + '…'
   // The mark before the name keeps its place, so that the name does not move when Kami starts to work.
   const plate = <>
-    {(busy || !!topic) && <View style={styles.brandMark}>{busy ? <Animated.View style={[styles.workingDot, { opacity: pulse }]} /> : <Hash size={13} color={ink} />}</View>}
+    {(busy || !!topic) && <View style={styles.brandMark}>{busy ? <Animated.View style={[styles.workingDot, { opacity: pulse }]} /> : <TopicIcon size={13} color={ink} />}</View>}
     <Text numberOfLines={1} style={[styles.brandName, { flexShrink: 1 }]}>{label}</Text>
     {account && <Text numberOfLines={1} style={[styles.brandName, { flexShrink: 1, color: muted }]}>{' · ' + account}</Text>}
   </>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { CalendarDays, EllipsisVertical, Hash, LoaderCircle, MessageCircle, Plus, RefreshCw, Sparkles, ThumbsDown, ThumbsUp, X } from 'lucide-react'
+import { CalendarDays, EllipsisVertical, LoaderCircle, MessageCircle, Plus, RefreshCw, Sparkles, ThumbsDown, ThumbsUp, X } from 'lucide-react'
+import { TopicIcon } from '../topics/TopicIcon'
 import { MarkdownText } from '../chat/MarkdownText'
 import { useLocale } from '../locale'
 import { Select } from '../layout/Select'
@@ -115,7 +116,7 @@ function Goals({ state: { board, calls, change, load }, ask, topic, onTopic }: P
     <input type="checkbox" checked={goal.done} aria-label={goal.title} onChange={() => toggle(goal)} />
     <button type="button" className="board-goal-text" title={t('Work on this in chat')} onClick={() => ask(goalMessage(goal), true, goal.topic)}><strong>{goal.title}</strong>
       {(goal.progress || goal.detail) && <small>{goal.progress || goal.detail}</small>}
-      {goal.topic && <small className="goal-topic"><Hash size={12} aria-hidden="true" />{topics.title(goal.topic)}</small>}
+      {goal.topic && <small className="goal-topic"><TopicIcon size={12} aria-hidden="true" />{topics.title(goal.topic)}</small>}
       {goal.due && !goal.done && <small className="board-due"><CalendarDays size={13} /> {t('Due {date}', { date: new Date(goal.due + 'T12:00:00').toLocaleDateString(language, { day: 'numeric', month: 'short' }) })}</small>}</button>
     <div className="board-menu-anchor"><button type="button" className="icon-button" aria-label={t('Edit goal') + ': ' + goal.title} aria-expanded={menu === goal.id} onClick={() => setMenu(menu === goal.id ? '' : goal.id)}><EllipsisVertical size={17} /></button>
       {menu === goal.id && <div className="board-menu" role="menu">

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { CalendarClock, CalendarDays, FileText, Hash, MessageSquare } from 'lucide-react'
+import { CalendarClock, CalendarDays, FileText, MessageSquare } from 'lucide-react'
+import { TopicIcon } from '../topics/TopicIcon'
 import { HarnessAvatar } from '../HarnessAvatar'
 import { useAgents, useTasks } from '../agents/useAgents'
 import type { WaitingItem, WaitingList } from '../agents/waiting'
@@ -51,7 +52,7 @@ export function DayStart({ greeting, userId, mainChat, waiting, activity, cache,
   const needs = useNeeds((path, init) => request(path, init, userId), apps, now)
   const today = useMemo(() => restOfDay(entries, list.schedules, now), [entries, list.schedules, now])
   const again = useMemo(() => pickUp([
-    ...topics.rows.filter(row => row.sessionId !== mainChat && !row.isMain).map(row => ({ key: row.sessionId, kind: 'chat' as const, at: Date.parse(row.lastMessageAt ?? row.createdAt), title: chatTitle(row.sessionId), icon: row.topicChat ? <Hash size={14} /> : <MessageSquare size={14} />, open: () => onChat(row.sessionId) })),
+    ...topics.rows.filter(row => row.sessionId !== mainChat && !row.isMain).map(row => ({ key: row.sessionId, kind: 'chat' as const, at: Date.parse(row.lastMessageAt ?? row.createdAt), title: chatTitle(row.sessionId), icon: row.topicChat ? <TopicIcon size={14} /> : <MessageSquare size={14} />, open: () => onChat(row.sessionId) })),
     ...documents.filter(item => previewOf(item)).map(item => ({ key: item.id, kind: 'document' as const, at: item.updatedAt, title: documentTitle(item.name), icon: <FileText size={14} />, open: () => openDocument(item) })),
     ...apps.filter(app => app.published).map(app => ({ key: app.id, kind: 'app' as const, at: Date.parse(app.updatedAt), title: app.title, icon: <AppIcon app={app} size={14} />, open: () => onApp(app.id) })),
   ].filter(row => row.title)), [topics, topics.rows, documents, apps, mainChat, chatTitle, onChat, onApp])

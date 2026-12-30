@@ -1,5 +1,5 @@
 .apps-workspace { display: flex; flex: 1; min-height: 0; overflow: hidden; background: var(--canvas); color: var(--ink); }
-.apps-catalog { width: var(--sidebar-width, 264px); flex: none; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--surface); }
+.apps-catalog { width: var(--sidebar-width, 304px); flex: none; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--surface); }
 .apps-heading { height: 68px; flex: none; padding: 0 18px 0 22px; display: flex; align-items: center; justify-content: space-between; }
 .apps-heading h2 { margin: 0; font-size: 14px; font-weight: 550; letter-spacing: -.2px; }
 .apps-search { display: flex; align-items: center; gap: 8px; min-height: 34px; margin: 0 14px 15px; padding: 0 10px; border: 1px solid var(--field-line); border-radius: 8px; color: var(--quiet); background: var(--field); }

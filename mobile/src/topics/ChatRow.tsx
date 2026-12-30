@@ -14,24 +14,25 @@ export function UnreadMark({ count }: { count: number }) {
 }
 
 /** One line in the list of chats. A finger that is held on it drags it, or opens its menu when it lets go at once. */
-export function ChatRow({ line, title, note, when, icon: Icon, selected, asking, unread, disabled, inside, before, after, menu, onPress }: {
-  /** With it the row can be dragged. */ line?: { kind: 'topic' | 'chat'; id: string }; title: string; note?: string; /** The last message in it. */ when?: string; icon: LucideIcon; selected: boolean; asking?: Asking; unread: number; disabled?: boolean
+export function ChatRow({ line, title, note, when, icon: Icon, face, selected, asking, unread, disabled, inside, before, after, menu, onPress }: {
+  /** With it the row can be dragged. */ line?: { kind: 'topic' | 'chat'; id: string }; title: string; note?: string; /** The last message in it. */ when?: string; icon?: LucideIcon; /** A picture in the place of the icon. */ face?: ReactNode; selected: boolean; asking?: Asking; unread: number; disabled?: boolean
   /** Stands under its topic. */
-  inside?: boolean; before?: ReactNode; after?: ReactNode
+  inside?: boolean; /** A button in the place of the icon. */ before?: ReactNode; after?: ReactNode
   menu?: { label: string; open: () => void }; onPress: () => void
 }) {
   const { t, language } = useLocale(), time = when && rowTime(when, language), drag = useLift(line?.kind ?? 'chat', line?.id ?? ''), moves = line && drag
   const label = [title, note, time, asking && t(asking === 'approval' ? 'Approval needed' : 'Answer needed'), unread > 0 && t('Unread messages: {count}', { count: unread })].filter(Boolean).join(', ')
   return <View style={[rowStyles.line, inside && rowStyles.inside, selected && rowStyles.selected]}>
+    {inside && <View style={rowStyles.guide} />}
     {before}
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected, disabled }} disabled={disabled} onPress={onPress} onLongPress={moves ? moves.lift : menu?.open} delayLongPress={moves ? 300 : undefined}
       accessibilityActions={[...menu ? [{ name: 'longpress', label: menu.label }] : [], ...moves ? [{ name: 'up', label: t('Move up') }, { name: 'down', label: t('Move down') }] : []]}
       onAccessibilityAction={({ nativeEvent: { actionName } }) => { if (actionName === 'longpress') menu?.open(); else moves?.step(actionName === 'up' ? -1 : 1) }}
       style={({ pressed }) => [rowStyles.row, !!before && { paddingLeft: 0 }, pressed && rowStyles.pressed]}>
-      <Icon size={inside ? 19 : 22} color="#202020" strokeWidth={1.7} />
+      {face ?? (Icon && <Icon size={inside ? 18 : 22} color={inside ? '#777' : '#202020'} strokeWidth={1.7} />)}
       <View style={rowStyles.copy}><Text numberOfLines={1} style={[rowStyles.label, inside && { fontSize: 16 }, unread > 0 && { fontWeight: '600' }]}>{title}</Text>
         {!!note && <Text numberOfLines={1} style={rowStyles.note}>{note}</Text>}</View>
-      {!!time && <Text testID="row-time" maxFontSizeMultiplier={1.3} style={rowStyles.time}>{time}</Text>}
+      {!!time && !unread && <Text testID="row-time" maxFontSizeMultiplier={1.3} style={rowStyles.time}>{time}</Text>}
       <UnreadMark count={unread} />
       {!!asking && <View style={rowStyles.attention} />}
     </Pressable>
@@ -41,7 +42,9 @@ export function ChatRow({ line, title, note, when, icon: Icon, selected, asking,
 
 export const rowStyles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', minHeight: 44, borderRadius: 23, marginHorizontal: -9 },
-  inside: { marginLeft: 23 },
+  // Its icon begins where the name of the topic does, and a line comes down from the folder.
+  inside: { marginLeft: 25 },
+  guide: { position: 'absolute', left: -9.5, top: 0, bottom: 0, width: 1, backgroundColor: '#d4d4d8' },
   selected: { backgroundColor: '#f0f0f2' },
   row: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, borderRadius: 23 },
   pressed: { backgroundColor: '#e6e6e6' },

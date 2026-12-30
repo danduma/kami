@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { CalendarDays, ChartNoAxesColumnIncreasing, ChevronRight, Clock3, FileText, FolderOpen, Hash, Inbox, MessageSquare, Plus, Send, type LucideIcon } from 'lucide-react-native'
+import { CalendarDays, ChartNoAxesColumnIncreasing, ChevronRight, Clock3, FileText, FolderOpen, Inbox, MessageSquare, Plus, Send, type LucideIcon } from 'lucide-react-native'
+import { TopicIcon } from './topics/TopicIcon'
 import { Controller, problem, type Schedule, type ScheduleState } from './api'
 import { useLocale, type Language } from './locale'
 import { intervalLabel } from '../../frontend/src/i18n/format'
@@ -215,7 +216,7 @@ export function Tasks({ api, cache, active, openChat, topic: wanted, onTopic, he
           {news ? <DetailCard icon={Inbox} label={t('执行时间')} value={ruleSummary(task, language, t)} /> : <DetailCard icon={Clock3} label={t(task.status === 'active' ? '下次运行' : '触发规则')}
             value={task.status === 'active' ? time(language, task.record.scheduledAt) : ruleSummary(task, language, t)}
             note={[task.status === 'active' && ruleSummary(task, language, t), task.record.timeZone].filter(Boolean).join(' · ')} />}
-          {topic ? <DetailCard icon={Hash} label={t('Topic')} value={topic} note={task.record.prompt} />
+          {topic ? <DetailCard icon={TopicIcon} label={t('Topic')} value={topic} note={task.record.prompt} />
             : <DetailCard icon={MessageSquare} label={t('投递目标')} value={target + (needsSession ? ' · ' + t('首次投递时创建') : '')} note={task.record.prompt} />}
           {!!task.target?.create?.cwd && <DetailCard icon={FolderOpen} label={t('工作目录')} value={task.target.create.cwd} />}
           {!news && <DetailCard icon={Send} label={t('上次投递')} value={task.lastDelivery ? time(language, task.lastDelivery.deliveredAt) : '—'} />}

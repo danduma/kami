@@ -80,7 +80,7 @@ async function run() {
     await tap('workspace-menu-button'); await find(/^side chats$/i); await wait(400); shot('list')
     const list = nodes()
     for (const gone of ['App market', 'Library', 'Chess Training', 'workspace-apps-toggle']) assert.equal(named(list, gone).length, 0, gone + ' is not in the list of chats')
-    assert.ok(named(list, 'New chat in Travel').length, 'a topic has its own button for a new chat')
+    assert.equal(named(list, 'New chat in Travel').length, 0, 'only a topic that is open has a button for a new chat')
     assert.ok(named(list, 'Family Dashboard').length, 'the chat of an app stands with the side chats while the app has no topic')
     await back(); checks.push('The list has chats, those of apps too, and topics only, and Back closes it')
 

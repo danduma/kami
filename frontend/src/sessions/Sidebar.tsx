@@ -4,7 +4,8 @@ import { SidebarResize } from './SidebarResize'
 import { useChief } from '../bots/chief'
 import { HarnessAvatar } from '../HarnessAvatar'
 import { useLocale } from '../locale'
-import { Archive, FolderInput, Hash, Layers2, LogOut, MessageSquare, Pencil, Pin, Plus, Trash2, X } from 'lucide-react'
+import { Archive, FolderInput, Layers2, LogOut, MessageSquare, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { TopicIcon } from '../topics/TopicIcon'
 import type { SessionRow } from '../api/controller'
 import type { TranscriptCache } from '../chat/transcriptCache'
 import { topicProblem, type Topic } from '../topics/topic'
@@ -116,7 +117,7 @@ export function Sidebar(props: Props) {
       {!row.app && menuItem('Rename chat', <Pencil size={16} />, start('rename'))}
       {others(row).length > 0 && menuItem('Move to a topic', <FolderInput size={16} />, start('move'))}
       {row.topic ? menuItem('Move out of the topic', <LogOut size={16} />, () => void attempt(() => topics.move(row.sessionId, ''), 'Could not move the chat. Try again.'))
-        : !row.app && menuItem('Make this a topic', <Hash size={16} />, start('make-topic'))}
+        : !row.app && menuItem('Make this a topic', <TopicIcon size={16} />, start('make-topic'))}
       {!row.app && menuItem('Delete chat', <Trash2 size={16} />, start('delete'), true)}
     </>
   }
@@ -137,8 +138,7 @@ export function Sidebar(props: Props) {
         <div ref={list} className="session-list">
           {error && <p className="sidebar-feedback" role="alert">{t(error)} <button type="button" className="text-button" onClick={props.needsModel ? props.onSettings : () => { topics.refresh(); props.onRetry() }}>{props.needsModel ? t('Open model settings') : t('Retry')}</button></p>}
           {problem && <p className="sidebar-feedback" role="alert">{t(problem)}</p>}
-          {props.mainChat && <ChatRow id={props.mainChat} title={called} working={working(props.mainChat)} icon={wide ? <HarnessAvatar className="main-chat-avatar" size={20} /> : <MessageSquare size={16} strokeWidth={1.65} />} selected={props.mainChat === props.selected} asking={asks(props.mainChat)} unread={topics.unread(props.mainChat)} when={topics.lastMessageAt(props.mainChat)} onChoose={props.onChoose}
-            mark={<span className="main-chat-mark" role="img" aria-label={t('Main chat')} title={t('Main chat')}><Pin size={14} strokeWidth={1.6} aria-hidden="true" /></span>} />}
+          {props.mainChat && <ChatRow id={props.mainChat} title={called} working={working(props.mainChat)} icon={<HarnessAvatar className="main-chat-avatar" size={20} />} selected={props.mainChat === props.selected} asking={asks(props.mainChat)} unread={topics.unread(props.mainChat)} when={topics.lastMessageAt(props.mainChat)} onChoose={props.onChoose} />}
           {topics.loaded && <>
             <TopicsList selected={props.selected} landed={landed} asks={asks} working={working} creating={props.creating} chatRow={chatRow} topicMenu={topic => menuOf({ topic })} onChoose={props.onChoose}
               onNewTopic={() => setDoing({ kind: 'new-topic', anchor: document.activeElement as HTMLElement })} onNewChat={props.onCreate}
@@ -166,6 +166,7 @@ export function Sidebar(props: Props) {
             }
           }}>
           {menu.topic ? <>
+            {menuItem('New chat', <Plus size={16} />, () => props.onCreate(menu.topic.slug))}
             {menuItem('Rename topic', <Pencil size={16} />, () => setDoing({ kind: 'rename-topic', topic: menu.topic, anchor: menu.anchor }))}
             {menuItem('Archive topic', <Archive size={16} />, () => void attempt(() => props.onArchive(menu.topic), 'Could not save the topic. Try again.'))}
           </> : chatMenu(menu.row, menu.anchor)}

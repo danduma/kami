@@ -449,7 +449,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   const appOnScreen = !!appId && tab === 'chat'
   const [gestureBlocks, setGestureBlocks] = useState(0)
   const blockWorkspaceGestures = useCallback((change: number) => setGestureBlocks(value => Math.max(0, value + change)), [])
-  const sidebarWidth = Math.max(250, Math.min(width * .8, 370))
+  const sidebarWidth = Math.max(250, Math.min(width * .86, 400))
   const swipes = tab === 'chat' && gestureBlocks === 0
   const { visible: navigationVisible, isOpen: navigationOpen, motion: navigationMotion, open: openNavigation, close: closeNavigation, keepSwipe, panHandlers } = useWorkspaceDrawer(sidebarWidth, swipes, reduced,
     // An app has its own use for every swipe, and the other pages for all but those from the edge.

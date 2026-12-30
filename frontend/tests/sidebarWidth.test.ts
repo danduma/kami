@@ -9,5 +9,5 @@ test('sidebar leaves room for chat and an open docked file panel', () => {
   assert.equal(sidebarBounds(768, false).max, 288)
   assert.equal(clampSidebarWidth(900, 324), 324)
   assert.equal(clampSidebarWidth(-100, 480), 220)
-  assert.equal(clampSidebarWidth(NaN, 480), 264)
+  assert.equal(clampSidebarWidth(NaN, 480), 304)
 })

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { Hash } from 'lucide-react'
+import { TopicIcon } from '../topics/TopicIcon'
 import { AppIcon } from '../apps/AppIcon'
 import { useKnownApps, usePlaces } from '../apps/placesContext'
 import { placeText } from '../apps/placeText'
@@ -62,7 +62,7 @@ export function MentionList({ mentions: { choices, selected, choose } }: { menti
     {choices.map((item, index) => <li key={item.kind + ':' + item.id} id={'mention-' + index} role="option" aria-selected={index === selected}
       ref={node => { if (index === selected) node?.scrollIntoView({ block: 'nearest' }) }}
       onMouseDown={event => event.preventDefault() /* The message box keeps the focus. */} onClick={() => choose(item)}>
-      {item.kind === 'app' ? <AppIcon app={{ type: item.type ?? 'other' }} size={17} /> : <Hash size={17} aria-hidden="true" />}
+      {item.kind === 'app' ? <AppIcon app={{ type: item.type ?? 'other' }} size={17} /> : <TopicIcon size={17} aria-hidden="true" />}
       <span>{item.name}</span><small>{placeText(language, item.kind)}</small>
     </li>)}
   </ul>

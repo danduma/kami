@@ -14,10 +14,10 @@ export function UnreadMark({ count }: { count: number }) {
 }
 
 /** One line in the list of chats. With `menu` it has a menu, also on a right click and from the keyboard. */
-export function ChatRow({ id, line, title, icon, note, when, working, selected, asking, unread, mark, before, action, menu, onChoose }: {
+export function ChatRow({ id, line, title, icon, note, when, working, selected, asking, unread, before, action, menu, onChoose }: {
   id: string; /** With it the row can be dragged. */ line?: { kind: 'topic' | 'chat'; id: string }; title: string; icon?: ReactNode; note?: string; selected: boolean; asking?: 'approval' | 'question' | null; unread: number
   /** The last thing that happened in it, shown where the row is one line high. */ when?: string; /** Kami is answering there. */ working?: boolean
-  mark?: ReactNode; before?: ReactNode; /** A button beside the menu. */ action?: ReactNode; menu?: OpenMenu; onChoose: (id: string) => void
+  /** Stands in the place of the icon. */ before?: ReactNode; /** A button beside the menu. */ action?: ReactNode; menu?: OpenMenu; onChoose: (id: string) => void
 }) {
   const { t, language } = useLocale(), wide = useWide(), asks = asking && t(asking === 'approval' ? 'Approval needed' : 'Answer needed')
   return <div className={'chat-row' + (selected ? ' selected' : '') + (unread ? ' is-unread' : '')} data-line={line?.kind} data-line-id={line?.id} onContextMenu={menu && (event => {
@@ -37,7 +37,7 @@ export function ChatRow({ id, line, title, icon, note, when, working, selected, 
         {asks && !wide && <small className="session-attention"><span aria-hidden="true" />{asks}</small>}
         {note && !wide && <small>{note}</small>}
       </span>
-      {!wide ? <><UnreadMark count={unread} />{mark}</> : asks ? <i className="row-dot waiting" role="img" aria-label={asks} title={asks} />
+      {!wide ? <UnreadMark count={unread} /> : asks ? <i className="row-dot waiting" role="img" aria-label={asks} title={asks} />
         : working ? <LoaderCircle className="row-working spinner" size={13} role="img" aria-label={t('Working')} />
         : unread ? <i className="row-dot" role="img" aria-label={t('Unread messages: {count}', { count: unread })} /> : when ? <time className="row-time" dateTime={when}>{rowTime(when, language)}</time> : null}
     </button>

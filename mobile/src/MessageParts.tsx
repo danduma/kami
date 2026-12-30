@@ -2,7 +2,8 @@ import { useContext, useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
 import * as Haptics from 'expo-haptics'
-import { ArrowUpRight, Copy, Hash, Info, MessageSquareHeart, PencilLine, Reply, X } from 'lucide-react-native'
+import { ArrowUpRight, Copy, Info, MessageSquareHeart, PencilLine, Reply, X } from 'lucide-react-native'
+import { TopicIcon } from './topics/TopicIcon'
 import Svg, { Path } from 'react-native-svg'
 import { copiedText, quickReactions, type ChatMark, type MessageLink as Link, type MessageQuote } from '../../frontend/src/chat/marks'
 import { CardContext } from '../../frontend/src/chat/cards/useCards'
@@ -35,7 +36,7 @@ export function Quote({ quote, onRemove }: { quote: MessageQuote; onRemove?: () 
 const curve = 'M0 0V12H13A12 12 0 0 1 1 0Z'
 const Curve = ({ colour }: { colour: string }) => <Svg width={13} height={12}><Path d={curve} fill={colour} /></Svg>
 
-const LinkWords = ({ link }: { link: Link }) => <>{!!link.topic && <Hash size={12} color={topicColour} strokeWidth={2.2} />}<Text numberOfLines={1} style={styles.linkText}>{link.title}</Text><ArrowUpRight size={14} color={topicColour} strokeWidth={2.2} /></>
+const LinkWords = ({ link }: { link: Link }) => <>{!!link.topic && <TopicIcon size={12} color={topicColour} strokeWidth={2.2} />}<Text numberOfLines={1} style={styles.linkText}>{link.title}</Text><ArrowUpRight size={14} color={topicColour} strokeWidth={2.2} /></>
 
 /** Keeps a bubble wide enough for the tab on it, also when it says only a word. */
 export const LinkRoom = ({ link }: { link: Link }) => <View style={[styles.linkWords, styles.linkRoom]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><LinkWords link={link} /></View>

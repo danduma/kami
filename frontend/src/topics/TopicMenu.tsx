@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CalendarClock, Goal as GoalIcon, Hash, MessageSquare } from 'lucide-react'
+import { CalendarClock, Goal as GoalIcon, MessageSquare } from 'lucide-react'
+import { TopicIcon } from './TopicIcon'
 import { HeaderMenu } from '../agents/HeaderMenus'
 import { APIError, editSchedule, request } from '../api/controller'
 import { AppIcon } from '../apps/AppIcon'
@@ -16,7 +17,7 @@ type Go = { chat: (id: string) => void; goals: (topic: string) => void; tasks: (
 /** Stands in the header of a topic's chats, and opens what belongs to the topic. */
 export function TopicMenu({ userId, topic, chat, go }: { userId: string; topic: Topic; chat: string; go: Go }) {
   const { t } = useLocale()
-  return <HeaderMenu icon={<><Hash size={17} /><span className="topic-menu-name">{topic.title}</span></>} label={t('Topic: {name}', { name: topic.title })} title={topic.title} count={0}>{close =>
+  return <HeaderMenu icon={<><TopicIcon size={17} /><span className="topic-menu-name">{topic.title}</span></>} label={t('Topic: {name}', { name: topic.title })} title={topic.title} count={0}>{close =>
     <TopicPanel userId={userId} topic={topic} chat={chat} go={go} close={close} />}</HeaderMenu>
 }
 

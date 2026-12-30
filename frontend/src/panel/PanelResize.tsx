@@ -16,7 +16,7 @@ export function PanelResize({ kind }: { kind: 'work' | 'part' }) {
     wanted.current = savedWanted(kind, read(key))
     fit.current = () => {
       // The columns may still be on their way, so the room is what the sidebar will leave.
-      const style = getComputedStyle(root), side = root.classList.contains('app-sidebar-open') ? parseFloat(style.getPropertyValue('--sidebar-width')) || 264 : parseFloat(style.getPropertyValue('--rail-width')) || 56
+      const style = getComputedStyle(root), side = root.classList.contains('app-sidebar-open') ? parseFloat(style.getPropertyValue('--sidebar-width')) || 304 : parseFloat(style.getPropertyValue('--rail-width')) || 56
       room.current = root.clientWidth - side
       const next = panelWidth(kind, room.current, wanted.current)
       root.style.setProperty('--panel-width', next + 'px'); setWidth(next)

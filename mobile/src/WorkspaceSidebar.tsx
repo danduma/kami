@@ -8,7 +8,7 @@ import type { TranscriptCache } from '../../frontend/src/chat/transcriptCache'
 import { topicProblem, type Topic } from '../../frontend/src/topics/topic'
 import { useTopics } from '../../frontend/src/topics/useTopics'
 import { Button, Hint } from './ui'
-import { useChief } from './Bit'
+import { ChiefBit, useChief } from './Bit'
 import { useLocale } from './locale'
 import { ChatRow } from './topics/ChatRow'
 import { DragLine, DragList, useDragging } from './topics/dragging'
@@ -120,7 +120,7 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
         showsVerticalScrollIndicator keyboardShouldPersistTaps="handled" directionalLockEnabled scrollEventThrottle={16} {...handlers}
         onScroll={event => { list.scrolled(event); const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent; if (contentSize.height - layoutMeasurement.height - contentOffset.y < 200) more() }}>
        <DragList list={list}>
-        <View onLayout={placed(api.mainSessionId)}><ChatRow title={called} icon={MessageCircle} selected={highlighted === api.mainSessionId} asking={asks(api.mainSessionId)} unread={topics.unread(api.mainSessionId)} when={topics.lastMessageAt(api.mainSessionId)} disabled={creating}
+        <View onLayout={placed(api.mainSessionId)}><ChatRow title={called} face={<ChiefBit size={28} style={styles.face} />} selected={highlighted === api.mainSessionId} asking={asks(api.mainSessionId)} unread={topics.unread(api.mainSessionId)} when={topics.lastMessageAt(api.mainSessionId)} disabled={creating}
           onPress={() => choose(api.mainSessionId)} /></View>
         {!topics.loaded && !topics.failed && <Text style={styles.empty}>{t('Loading…')}</Text>}
         {topics.loaded && <TopicsList account={api.profile.server + '/' + api.profile.account} selected={highlighted} open={selectedChat} landed={landed} asks={asks} disabled={creating} chatRow={chatRow} placed={placed} onChoose={choose}
@@ -138,7 +138,7 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
     </View>
     {doing?.kind === 'chat' && <ChatSheet title={rowTitle(doing.row)} row={doing.row} movable={others(doing.row).length > 0} next={setDoing} close={done} archive={() => askArchive(doing.row)}
       moveOut={() => void attempt(() => topics.move(doing.row.sessionId, ''), 'Could not move the chat. Try again.')} />}
-    {doing?.kind === 'topic' && <TopicActionsSheet topic={doing.topic} next={setDoing} close={done} archive={() => void attempt(() => archiveTopic(doing.topic), 'Could not save the topic. Try again.')} />}
+    {doing?.kind === 'topic' && <TopicActionsSheet topic={doing.topic} next={setDoing} close={done} newChat={() => void createChat(doing.topic.slug)} archive={() => void attempt(() => archiveTopic(doing.topic), 'Could not save the topic. Try again.')} />}
     {doing?.kind === 'rename' && <NameSheet title="Rename chat" label="Chat title" initial={doing.row.title} problem="Could not rename chat. Try again." close={done}
       save={async title => { topics.titled(doing.row.sessionId, (await api.rename(doing.row.sessionId, title)).title) }} />}
     {doing?.kind === 'move' && <MoveSheet topics={others(doing.row)} move={slug => topics.move(doing.row.sessionId, slug)} close={done} />}
@@ -151,7 +151,7 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
   </>
 }
 const styles = StyleSheet.create({
-  scroll: { flex: 1, minHeight:0, marginHorizontal:-9 },
+  face: { marginHorizontal: -3 }, scroll: { flex: 1, minHeight:0, marginHorizontal:-9 },
   content: { flex:1, paddingHorizontal: 18, minHeight:0 }, accountRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, marginRight: -10 }, corner: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }, account: { flex: 1, fontSize: 24, lineHeight: 31, fontWeight: '600', color: '#171717', letterSpacing: -.5 },
   pressed: { backgroundColor: '#e6e6e6', transform: [{ scale: .988 }] },
   more: { minHeight: 40, justifyContent: 'center' }, note: { fontSize: 12, color: '#777' }, empty: { color: '#888', fontSize: 14, lineHeight: 22, paddingVertical: 10 },

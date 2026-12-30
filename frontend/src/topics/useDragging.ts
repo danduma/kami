@@ -7,7 +7,7 @@ type Drop = { topic: (slug: string, after?: string) => void; chat: (id: string, 
 type Placed = Line & { node: HTMLElement }
 type Drag = { node: HTMLElement; lines: Placed[]; from: number; to: number; own: string; start: number; y: number }
 
-const threshold = 5, hold = 300, edge = 44, gap = 3, indent = 29
+const threshold = 5, hold = 300, edge = 44, gap = 3, indent = 25
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const lineOf = (node: HTMLElement): Pick<Line, 'kind' | 'id'> => ({ kind: node.dataset.line as Line['kind'], id: node.dataset.lineId ?? '' })
 
