@@ -53,9 +53,9 @@ in. It belongs to the main chat or a topic. That is what "a marketing team" or "
   that app's chat, with its Undo, wherever it was asked for. In the chat where you asked, Kami
   answers in one line with a link to the app's chat.
 - **Side chats are a group of their own.** "New chat" outside a topic makes one: an empty
-  conversation with the same Kami and the same memory. Kami files it under an active topic
-  when the subject is clear. The owner can move it into a topic, make it a topic or move it
-  back to Side chats to keep it there.
+  conversation with the same Kami and the same memory. Kami checks for a matching active topic
+  only on the first message. After that, the chat stays where it is until the owner moves it
+  or makes it a topic.
 - **No chat disappears by itself.** Side chats and chats in a topic stay in the list until the
   owner deletes them. The newest come first, and a long list loads more as you scroll.
 - **What is said in the wrong place still lands right.** A flight mentioned in

@@ -608,9 +608,9 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	if err != nil {
 		return err
 	}
-	filing := &chatFiling{chats: appChats, topics: topicService, forgotten: forgotten, judge: models.judge, pending: make(chan string, 128)}
+	filing := &chatFiling{chats: appChats, topics: topicService, forgotten: forgotten, judge: models.judge, pending: make(chan newChat, 16)}
 	if sim == nil {
-		appChats.created = filing.enqueue
+		appStore.NewChat = filing.appCreated
 	}
 	history, err := sessionsearch.Open(ctx, where.searchIndex, c.Host.AccountID, sessionsearch.Source{
 		List: native.List, Snapshot: historySnapshot(native), Title: native.ReadTitle, Forgotten: forgotten.Cuts,
@@ -808,6 +808,10 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				if topic, ok := primaryTopic(topicService, sid); ok {
 					return topic.Title, nil
 				}
+				// The title service only schedules the first human message, never a replay.
+				if sim == nil && !unattended {
+					filing.enqueue(newChat{id: sid})
+				}
 				if route.Provider == routeProvider {
 					return models.routedTitle(ctx, text)
 				}
@@ -820,9 +824,6 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 					background.observeLearningTurn(sid, topic, events)
 					if !unattended {
 						background.checker.observe(sid, events)
-						if sim == nil && topic == "" && !native.IsMainSession(sid) {
-							filing.enqueue(sid)
-						}
 					}
 				}
 				if personal {

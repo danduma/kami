@@ -13,7 +13,7 @@ A topic holds:
 - **Notes and rules** that all of its chats share.
 - **Goals, scheduled tasks and apps** that belong to it. Press the topic's name above the chat to see them.
 
-Kami files a side chat or app under an existing topic when the subject is clear. A greeting can stay in Side chats until you say more. Move a chat back to Side chats to keep it there.
+Kami checks for a matching topic once, when you send the first message or create an app. If the subject is unclear, the chat stays in Side chats until you move it.
 
 ## Make one
 

@@ -36,7 +36,7 @@ func TestSideChatFiling(t *testing.T) {
 	}}
 	check := func(id, want string) {
 		t.Helper()
-		if err := filing.file(ctx, id); err != nil {
+		if err := filing.file(ctx, newChat{id: id}); err != nil {
 			t.Fatal(err)
 		}
 		if got, err := f.topics.ChatTopic(id); err != nil || got != want {
@@ -45,10 +45,16 @@ func TestSideChatFiling(t *testing.T) {
 	}
 	say("Hello")
 	check(chat, "")
+	say("Find train tickets")
 	check(chat, "")
 	if calls != 1 {
-		t.Fatal(calls)
+		t.Fatal("a follow-up restarted filing")
 	}
+	chat = uuid.NewString()
+	if err := f.fixed.ensure(ctx, chat, "Tickets", defaultSessionWorkspace(f.root, chat)); err != nil {
+		t.Fatal(err)
+	}
+	events = nil
 	say("Find train tickets")
 	check(chat, "travel")
 	if err := f.topics.MoveChat(ctx, chat, ""); err != nil {
@@ -59,13 +65,16 @@ func TestSideChatFiling(t *testing.T) {
 	if calls != 2 {
 		t.Fatal(calls)
 	}
-	app := f.app("Flight tracker", "")
-	check(app.Chat, "travel")
-	if _, err := f.store.SetTopic(ctx, app.ID, ""); err != nil {
+	filing.judge = func(context.Context, string, string, string) (string, error) {
+		say("Actually, something else")
+		return "travel", nil
+	}
+	events = events[:1]
+	other := uuid.NewString()
+	if err := f.fixed.ensure(ctx, other, "Tickets", defaultSessionWorkspace(f.root, other)); err != nil {
 		t.Fatal(err)
 	}
-	check(app.Chat, "")
-	check(f.app("Flight tracker 2", "work").Chat, "work")
+	check(other, "")
 }
 
 func TestFilingRespectsMoveWhileWaiting(t *testing.T) {
@@ -74,7 +83,7 @@ func TestFilingRespectsMoveWhileWaiting(t *testing.T) {
 	if err := f.topics.MoveChat(t.Context(), id, "work"); err != nil {
 		t.Fatal(err)
 	}
-	if moved, err := f.topics.FileChat(id, "rev", "travel"); err != nil || moved {
+	if moved, err := f.topics.FileChat(id, "travel"); err != nil || moved {
 		t.Fatal(moved, err)
 	}
 	if got, err := f.topics.ChatTopic(id); err != nil || got != "work" {
@@ -82,20 +91,33 @@ func TestFilingRespectsMoveWhileWaiting(t *testing.T) {
 	}
 }
 
-func TestFilingExistingAndNewApps(t *testing.T) {
+func TestOnlyNewAppsAreFiled(t *testing.T) {
 	f := newAppChatFixture(t)
-	first := f.app("Rail journeys", "")
-	filing := chatFiling{chats: f.chats, topics: f.topics, pending: make(chan string, 4), judge: func(context.Context, string, string, string) (string, error) { return "travel", nil }}
-	f.chats.created = filing.enqueue
-	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan struct{})
-	go func() { defer close(done); filing.run(ctx) }()
-	defer func() { cancel(); <-done }()
-	filed := func(chat string) {
-		eventually(t, "app in Travel", func() bool { slug, err := f.topics.ChatTopic(chat); return err == nil && slug == "travel" })
+	ctx := t.Context()
+	old := f.app("Rail journeys", "")
+	filing := chatFiling{chats: f.chats, topics: f.topics, pending: make(chan newChat, 4), judge: func(context.Context, string, string, string) (string, error) { return "travel", nil }}
+	f.store.NewChat = filing.appCreated
+	old.Title = "Train routes"
+	if _, err := f.store.Update(ctx, old); err != nil {
+		t.Fatal(err)
 	}
-	filed(first.Chat)
-	filed(f.app("Plane tickets", "").Chat)
+	if err := f.store.MakeChat(ctx, old); err != nil {
+		t.Fatal(err)
+	}
+	f.app("Business trips", "work")
+	if len(filing.pending) != 0 {
+		t.Fatal("rename, repair or an explicit placement triggered filing")
+	}
+	first := f.app("Plane tickets", "")
+	if len(filing.pending) != 1 {
+		t.Fatal("expected one new chat")
+	}
+	if err := filing.file(ctx, <-filing.pending); err != nil {
+		t.Fatal(err)
+	}
+	if slug, err := f.topics.ChatTopic(first.Chat); err != nil || slug != "travel" {
+		t.Fatal(slug, err)
+	}
 	if _, err := f.store.SetTopic(ctx, first.ID, ""); err != nil {
 		t.Fatal(err)
 	}

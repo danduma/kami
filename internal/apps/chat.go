@@ -48,11 +48,13 @@ func (s *Store) ids(ctx context.Context) (ids []string, err error) {
 
 // makeChat needs changeMu and appMu free. The App is saved and works without its chat, which the
 // Host makes again when it is first needed.
-func (s *Store) makeChat(ctx context.Context, app App) {
+func (s *Store) makeChat(ctx context.Context, app App, created bool) {
 	if s.MakeChat == nil {
 		return
 	}
 	if err := s.MakeChat(ctx, app); err != nil {
 		slog.Error("make the chat of an App", "app", app.ID, "error", err)
+	} else if created && s.NewChat != nil {
+		s.NewChat(app)
 	}
 }

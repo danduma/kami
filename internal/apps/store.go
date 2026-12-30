@@ -68,6 +68,8 @@ type Store struct {
 	// MakeChat makes the chat of an App, or gives it the App's new title. It can be repeated.
 	// DropChat removes the chat of a deleted App; one that is gone already is no error.
 	MakeChat func(context.Context, App) error
+	// NewChat runs only after creating an app, never on rename or repair.
+	NewChat  func(App)
 	DropChat func(ctx context.Context, id string) error
 	// Moved hears that the owner or Kami put an App in a topic, or in none.
 	Moved func(App)
@@ -244,7 +246,7 @@ func (s *Store) CreateIn(ctx context.Context, title, appType, topic string) (App
 	v := App{ID: uuid.NewString(), Title: title, Type: normalizeType(appType), Pinned: true, UpdatedAt: now(), Topic: topic}
 	v, err := s.create(ctx, v, false)
 	if err == nil {
-		s.makeChat(ctx, v)
+		s.makeChat(ctx, v, true)
 	}
 	return v, err
 }
@@ -287,7 +289,7 @@ func (s *Store) Update(ctx context.Context, v App) (App, error) {
 	}
 	v, err = s.update(ctx, v)
 	if err == nil && v.Title != before.Title {
-		s.makeChat(ctx, v)
+		s.makeChat(ctx, v, false)
 	}
 	return v, err
 }

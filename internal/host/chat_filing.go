@@ -2,14 +2,13 @@ package host
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 	"time"
 
+	"kami/harness/clock"
 	sessionformat "kami/harness/session"
 	"kami/internal/apps"
 	"kami/internal/topics"
@@ -22,64 +21,78 @@ type chatFiling struct {
 	topics    *topics.Service
 	forgotten *sessionformat.ForgottenStore
 	judge     func(context.Context, string, string, string) (string, error)
-	pending   chan string
+	pending   chan newChat
 }
 
-// Never hold up a turn or app creation. A restart also catches missed chats.
-func (f *chatFiling) enqueue(id string) {
+type newChat struct {
+	id, appID, appTitle string
+	deadline            time.Time
+}
+
+func (f *chatFiling) appCreated(app apps.App) {
+	if app.Topic == "" {
+		f.enqueue(newChat{id: app.Chat, appID: app.ID, appTitle: app.Title})
+	}
+}
+
+// A missed or slow decision leaves the chat where it started.
+func (f *chatFiling) enqueue(chat newChat) {
+	chat.deadline = clock.Now().Add(10 * time.Second)
 	select {
-	case f.pending <- id:
+	case f.pending <- chat:
 	default:
 	}
 }
 
 func (f *chatFiling) run(ctx context.Context) {
-	for cursor := ""; ctx.Err() == nil; {
-		page, err := f.chats.native.List(ctx, cursor, 100)
-		if err != nil {
-			if ctx.Err() == nil {
-				slog.Warn("list side chats", "error", err)
-			}
-			break
-		}
-		for _, h := range page.Sessions {
-			if ctx.Err() != nil {
-				return
-			}
-			// Give a new chat a turn even when there is a long backlog.
-			select {
-			case id := <-f.pending:
-				f.consider(ctx, id)
-			default:
-			}
-			f.consider(ctx, h.ID)
-		}
-		if page.NextCursor == "" || page.NextCursor == cursor {
-			break
-		}
-		cursor = page.NextCursor
-	}
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case id := <-f.pending:
-			f.consider(ctx, id)
+		case chat := <-f.pending:
+			attempt, cancel := context.WithDeadline(ctx, chat.deadline)
+			if err := f.file(attempt, chat); err != nil && attempt.Err() == nil && !errors.Is(err, context.Canceled) {
+				slog.Warn("file a new chat", "session", chat.id, "error", err)
+			}
+			cancel()
 		}
 	}
 }
 
-func (f *chatFiling) consider(ctx context.Context, id string) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	if err := f.file(ctx, id); err != nil && ctx.Err() == nil && !errors.Is(err, context.Canceled) {
-		slog.Warn("file a side chat", "session", id, "error", err)
+// A follow-up while the decision is pending ends the opportunity to file.
+func (f *chatFiling) subject(ctx context.Context, chat newChat) (string, error) {
+	if chat.appTitle != "" {
+		app, err := f.chats.store.Get(ctx, chat.appID)
+		if err != nil || app.Title != chat.appTitle {
+			return "", err
+		}
+		if chosen, err := f.chats.store.TopicChosen(ctx, app.ID); err != nil || chosen {
+			return "", err
+		}
+		return app.Title, nil
 	}
+	a, err := f.chats.native.SessionArtifact(ctx, chat.id)
+	if err != nil {
+		return "", err
+	}
+	var first string
+	seen := false
+	for _, event := range sessionformat.ModelEvents(a.Events, f.forgotten.Cuts(chat.id)) {
+		if m, ok := wordsOfOwner(event); ok {
+			if seen {
+				return "", nil
+			}
+			seen = true
+			first = cut(m.text, 500)
+		}
+	}
+	return first, nil
 }
 
-func (f *chatFiling) file(ctx context.Context, id string) error {
+func (f *chatFiling) file(ctx context.Context, chat newChat) error {
+	id := chat.id
 	n := f.chats.native
-	if n.IsMainSession(id) {
+	if ctx.Err() != nil || n.IsMainSession(id) {
 		return nil
 	}
 	if slug, err := f.topics.ChatTopic(id); err != nil || slug != "" {
@@ -88,14 +101,9 @@ func (f *chatFiling) file(ctx context.Context, id string) error {
 	if err := movableTopicChat(ctx, f.chats.chats.root, n, id); err != nil {
 		return err
 	}
-	app, err := f.chats.store.ByChat(ctx, id)
-	if err != nil && !errors.Is(err, apps.ErrNotFound) {
+	subject, err := f.subject(ctx, chat)
+	if err != nil || subject == "" {
 		return err
-	}
-	if app.ID != "" {
-		if chosen, err := f.chats.store.TopicChosen(ctx, app.ID); err != nil || chosen {
-			return err
-		}
 	}
 	all, err := f.topics.List(false)
 	if err != nil || len(all) == 0 {
@@ -105,40 +113,8 @@ func (f *chatFiling) file(ctx context.Context, id string) error {
 	for _, t := range all {
 		choices[t.Slug] = t.Title
 	}
-	input := struct {
-		Topics   map[string]string
-		Title    string   `json:",omitempty"`
-		App      string   `json:",omitempty"`
-		Messages []string `json:",omitempty"`
-	}{Topics: choices, App: app.Title}
-	if app.ID == "" {
-		a, err := n.SessionArtifact(ctx, id)
-		if err != nil {
-			return err
-		}
-		cuts := f.forgotten.Cuts(id)
-		if cuts == nil {
-			input.Title = cut(n.ReadTitle(id), 150)
-		}
-		events := sessionformat.ModelEvents(a.Events, cuts)
-		for _, event := range events {
-			if m, ok := wordsOfOwner(event); ok && m.text != "" {
-				input.Messages = append(input.Messages, cut(m.text, 500))
-				if len(input.Messages) > 4 {
-					input.Messages = append(input.Messages[:1], input.Messages[2:]...)
-				}
-			}
-		}
-		if len(input.Messages) == 0 {
-			return nil
-		}
-	}
-	data, err := json.Marshal(input)
+	data, err := json.Marshal(map[string]any{"topics": choices, "subject": subject, "app": chat.appTitle != ""})
 	if err != nil {
-		return err
-	}
-	revision := fmt.Sprintf("%x", sha256.Sum256(data))
-	if needed, err := f.topics.NeedsTopic(id, revision); err != nil || !needed {
 		return err
 	}
 	answer, err := f.judge(ctx, id, filingPrompt, string(data))
@@ -146,18 +122,22 @@ func (f *chatFiling) file(ctx context.Context, id string) error {
 		return err
 	}
 	slug := strings.TrimSpace(answer)
-	if slug == "-" {
-		slug = ""
-	} else if _, ok := choices[slug]; !ok {
+	if _, ok := choices[slug]; !ok {
 		return nil
+	}
+	if current, err := f.subject(ctx, chat); err != nil || current != subject {
+		return err
 	}
 	if err := movableTopicChat(ctx, f.chats.chats.root, n, id); err != nil {
 		return err
 	}
-	if app.ID != "" && slug != "" {
-		return f.chats.store.FileApp(ctx, app.ID, slug)
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
-	moved, err := f.topics.FileChat(id, revision, slug)
+	if chat.appTitle != "" {
+		return f.chats.store.FileApp(ctx, chat.appID, slug)
+	}
+	moved, err := f.topics.FileChat(id, slug)
 	if moved {
 		n.PublishSessionEvent(id, "sessions.changed", map[string]string{"sessionId": id, "topic": slug})
 	}

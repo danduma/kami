@@ -75,7 +75,7 @@ func (s *Store) install(ctx context.Context, title, kind, project, app string, m
 		err = record(result)
 	}
 	if err == nil {
-		s.makeChat(ctx, result)
+		s.makeChat(ctx, result, true)
 	}
 	return result, err
 }

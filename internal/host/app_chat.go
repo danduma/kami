@@ -28,11 +28,10 @@ import (
 // The chat works in the App's project, so it has the AGENTS.md of the project like any
 // other chat has that of its folder.
 type appChats struct {
-	created func(string)
-	store   *apps.Store
-	native  *hostruntime.NativeHost
-	chats   topicChats
-	agents  func() *hostCLIAgents // nil, or returns nil, without CLI agents
+	store  *apps.Store
+	native *hostruntime.NativeHost
+	chats  topicChats
+	agents func() *hostCLIAgents // nil, or returns nil, without CLI agents
 }
 
 // openAppChats lets every App have its chat, also those that an earlier Host could not give one.
@@ -43,9 +42,6 @@ func openAppChats(ctx context.Context, store *apps.Store, native *hostruntime.Na
 			return err
 		}
 		c.listed(app)
-		if app.Topic == "" && c.created != nil {
-			c.created(app.Chat)
-		}
 		return nil
 	}
 	store.Moved = c.listed
