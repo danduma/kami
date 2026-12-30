@@ -75,10 +75,18 @@ paths:
       in: query
       description: Return notices after this sequence. Omit it to learn the latest one only.
       schema: {type: integer, format: int64}
+    - name: wait
+      in: query
+      description: Seconds to wait for a notice after this sequence
+      schema: {type: integer, minimum: 0, maximum: 25}
+    - name: replies
+      in: query
+      description: With 1 the answers to the user's own messages are included, marked reply
+      schema: {type: string, enum: ['1']}
     get:
-      summary: Read messages that the assistant sent on its own
+      summary: Read what a device announces
       responses:
-        '200': {description: 'notices, latest and the name the user gave the assistant. A notice about a chat message has its messageId and its place in the chat as messageSeq'}
+        '200': {description: 'notices, latest and the name the user gave the assistant. A notice about a chat message has its messageId and its place in the chat as messageSeq. replies are the answers that the assistant offers. question has the callId of a question, and its id if one answer settles it. signIn has the kind and id of what has to be signed in to'}
   /v1/board/reminder:
     parameters:
     - $ref: '#/components/parameters/AccountName'

@@ -831,12 +831,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 					did.scheduled(context.WithoutCancel(runCtx), sid, events)
 					desk.withdrawStopped(sid, events)
 					conversations.turnEnded(sid, events)
-					if text := unpromptedReply(events); text != "" {
-						id, seq := announcedMessage(events)
-						if err := pages.AddMessageNotice(sid, id, seq, text); err != nil {
-							slog.Warn("record phone notice", "error", err)
-						}
-					}
+					announceTurn(runtime, pages, events)
 				}
 			},
 		}

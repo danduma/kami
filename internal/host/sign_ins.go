@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"kami/internal/accountsettings"
+	"kami/internal/board"
 	"kami/internal/cliagents"
 	"kami/internal/connectors"
 	"kami/internal/localstate"
@@ -173,7 +174,7 @@ func (d *approvalDesk) announceSignIns() error {
 			if s.installed {
 				text = s.Name + " is installed. Sign in now."
 			}
-			if err := d.pages.AddNotice(d.mainChat(), text); err != nil {
+			if err := d.pages.Announce(board.Notice{SessionID: d.mainChat(), Text: text, SignIn: &board.NoticeSignIn{Kind: s.Kind, ID: s.ID}}); err != nil {
 				return err
 			}
 			after = append(after, s.key())

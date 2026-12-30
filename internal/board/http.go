@@ -10,9 +10,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const Path = "/v1/board"
+
+const maxWait = 25 // seconds
 
 // Handler serves the pages. Refresh asks the background Agent for a run now.
 type Handler struct {
@@ -78,7 +81,13 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			after = 1<<62 - 1 // First contact: learn the position only.
 		}
+		if seconds, err := strconv.Atoi(r.URL.Query().Get("wait")); err == nil && seconds > 0 {
+			h.Store.AwaitNotice(r.Context(), after, time.Duration(min(seconds, maxWait))*time.Second)
+		}
 		rows, latest := h.Store.NoticesAfter(after)
+		if r.URL.Query().Get("replies") != "1" { // An older app would announce every answer.
+			rows = slices.DeleteFunc(rows, func(n Notice) bool { return n.Reply })
+		}
 		reply(w, 200, map[string]any{"notices": rows, "latest": latest, "name": h.Store.CalledName()})
 	case "GET reminder":
 		due := false

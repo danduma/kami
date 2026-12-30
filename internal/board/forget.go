@@ -9,7 +9,8 @@ import (
 
 // The model reads the goals, ideas, posts and the owner's own descriptions, so what
 // has to be forgotten goes from them too. The name that the owner gave Kami stays, like
-// the name of a topic. Pictures and notices are only shown to the owner.
+// the name of a topic. Pictures are only shown to the owner. A notice repeats what a chat
+// says, so it goes with that and is not listed.
 
 // PreviewForget tells what ForgetApproved would remove, and changes nothing.
 func (s *Store) PreviewForget(phrases memory.Phrases) []memory.NoteCut {
@@ -20,11 +21,15 @@ func (s *Store) PreviewForget(phrases memory.Phrases) []memory.NoteCut {
 // ForgetApproved removes the phrases from the pages. If there is more to remove than
 // these cuts, nothing is changed and the error is memory.ErrChanged.
 func (s *Store) ForgetApproved(phrases memory.Phrases, cuts []memory.NoteCut) (gone []memory.NoteCut, err error) {
-	if len(s.PreviewForget(phrases)) == 0 {
+	noted := func(notice Notice) bool {
+		return phrases.In(notice.Text) || slices.ContainsFunc(notice.Replies, phrases.In)
+	}
+	if state := s.Snapshot(); len(state.forget(phrases)) == 0 && !slices.ContainsFunc(state.Notices, noted) {
 		return nil, nil // Nothing to write.
 	}
 	err = s.change(func(state *State) error {
 		s.forgets++
+		state.Notices = slices.DeleteFunc(state.Notices, noted)
 		if gone = state.forget(phrases); !memory.Approved(gone, cuts) {
 			return memory.ErrChanged
 		}

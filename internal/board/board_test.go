@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func open(t *testing.T) (*Store, string) {
@@ -175,12 +176,30 @@ func TestNoticesStartFromNowAndAreNotRepeated(t *testing.T) {
 	if len(first.Notices) != 0 || first.Latest != 1 {
 		t.Fatalf("first contact: %+v", first)
 	}
-	_ = store.AddMessageNotice("s", "answer", 212, "new")
+	_ = store.Announce(Notice{SessionID: "s", MessageID: "answer", MessageSeq: 212, Text: "new"})
 	if next := get("?after=1"); len(next.Notices) != 1 || next.Notices[0].Text != "new" || next.Notices[0].MessageID != "answer" || next.Notices[0].MessageSeq != 212 || next.Latest != 2 {
 		t.Fatalf("next: %+v", next)
 	}
 	if again := get("?after=2"); len(again.Notices) != 0 {
 		t.Fatalf("repeated: %+v", again)
+	}
+	_ = store.Announce(Notice{SessionID: "s", Text: "answer", Reply: true, Replies: []string{"Yes"}})
+	if old := get("?after=2"); len(old.Notices) != 0 || old.Latest != 3 {
+		t.Fatalf("an older app announces every answer: %+v", old)
+	}
+	if next := get("?after=2&replies=1"); len(next.Notices) != 1 || !next.Notices[0].Reply || next.Notices[0].Replies[0] != "Yes" {
+		t.Fatalf("answer: %+v", next)
+	}
+	added := make(chan error, 1)
+	go func() { time.Sleep(20 * time.Millisecond); added <- store.AddNotice("s", "later") }()
+	if waited := get("?after=3&wait=25"); len(waited.Notices) != 1 || waited.Notices[0].Text != "later" || <-added != nil {
+		t.Fatalf("waited: %+v", waited)
+	}
+	for range 2 * maxReplies {
+		_ = store.Announce(Notice{SessionID: "s", Text: "answer", Reply: true})
+	}
+	if kept := get("?after=1&replies=1"); len(kept.Notices) != 2+maxReplies || kept.Notices[0].Text != "new" {
+		t.Fatalf("answers took the place of messages: %d", len(kept.Notices))
 	}
 }
 

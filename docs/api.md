@@ -822,8 +822,14 @@ note can be emptied but not deleted. Deleting a note leaves the chats as they ar
 `GET /v1/sessions/{id}/recall?turn=` tells what entered a reply: `result.notes`, chosen
 before it, and `read`, which Kami looked up while it answered.
 
-`GET /v1/board/notices?after=<seq>` lists messages that the assistant sent on its
-own. Without `after` it returns only the latest sequence. Fetching a notice does not
+`GET /v1/board/notices?after=<seq>` lists what a device announces: messages that the assistant
+sent on its own, questions, approvals and sign-ins, each with the `text` to show. Without `after`
+it returns only the latest sequence. `wait=<seconds>`, at most 25, holds the answer back until
+there is a new one. `replies=1` adds the answers to the user's own messages, marked `reply`, for
+the device where the user waits for one. `replies` in a notice are the answers that the assistant
+offers. A choice goes to `POST /v1/sessions/{id}/messages?from=card`, or, if the notice has a
+`question` with an `id`, to `POST /v1/sessions/{id}/questions/{callId}/answer`. Without that `id`
+the question can only be answered in the chat. Fetching a notice does not
 mean that the user has seen it. A client says that with `PUT
 /v1/sessions/{id}/messages/{messageId}/outcome` and `opened`, once the message was on the
 screen, or `dismissed`, when its notification was swiped away. Kami learns from this which

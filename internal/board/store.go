@@ -4,6 +4,7 @@ package board
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -30,6 +31,7 @@ const (
 	maxPosts   = 150
 	maxMedia   = 500
 	maxNotices = 100
+	maxReplies = 30 // of these, answers to the owner, which few devices wait for
 )
 
 var Categories = []string{"health", "relationships", "finance", "career", "interests", "productivity", "other"}
@@ -96,6 +98,26 @@ type Notice struct {
 	MessageSeq uint64 `json:"messageSeq,omitempty"`
 	Text       string `json:"text"`
 	CreatedAt  int64  `json:"createdAt"`
+	// Reply says that it answers a message of the owner. Only a device that waits for it shows it.
+	Reply bool `json:"reply,omitempty"`
+	// Replies are the answers that Kami offers. A notification can have them as buttons.
+	Replies []string `json:"replies,omitempty"`
+	// Question is set if the text is a question that waits in the chat.
+	Question *NoticeQuestion `json:"question,omitempty"`
+	// SignIn is what has to be signed in to, if it is about that.
+	SignIn *NoticeSignIn `json:"signIn,omitempty"`
+}
+
+// NoticeQuestion tells where an answer goes. Without an ID the question has parts, or takes
+// several answers, so it can be answered only in the chat.
+type NoticeQuestion struct {
+	CallID string `json:"callId"`
+	ID     string `json:"id,omitempty"`
+}
+
+type NoticeSignIn struct {
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
 }
 
 type State struct {
@@ -168,6 +190,8 @@ type Store struct {
 	mu    sync.Mutex
 	state State
 	now   func() time.Time
+	// noticed closes with the next notice. It is nil while nobody waits for one.
+	noticed chan struct{}
 	// forgets counts what the owner has had forgotten since the start.
 	forgets int
 	// CheckTopic says why a goal cannot be put in a topic. Set it before the first change.
@@ -235,6 +259,10 @@ func (s *Store) change(edit func(*State) error) error {
 	}
 	if err := localstate.WritePrivate(s.path, data); err != nil {
 		return fmt.Errorf("%w: %w", ErrStorage, err)
+	}
+	if next.NoticeSeq != s.state.NoticeSeq && s.noticed != nil {
+		close(s.noticed)
+		s.noticed = nil
 	}
 	s.state = next
 	return nil
@@ -507,18 +535,17 @@ func (s *Store) AddMedia(media Media) error {
 }
 
 func (s *Store) AddNotice(sessionID, text string) error {
-	return s.AddMessageNotice(sessionID, "", 0, text)
+	return s.Announce(Notice{SessionID: sessionID, Text: text})
 }
 
-// AddMessageNotice announces a message of the chat, so that the phone can say
-// which one the owner has dismissed.
-func (s *Store) AddMessageNotice(sessionID, messageID string, messageSeq uint64, text string) error {
-	text = clean(plainText(text), 500)
-	if text == "" {
+// Announce adds a notice, unless it says nothing.
+func (s *Store) Announce(notice Notice) error {
+	if notice.Text = clean(plainText(notice.Text), 500); notice.Text == "" {
 		return nil
 	}
 	return s.change(func(state *State) error {
-		state.addNotice(Notice{SessionID: sessionID, MessageID: messageID, MessageSeq: messageSeq, Text: text, CreatedAt: s.now().UnixMilli()})
+		notice.CreatedAt = s.now().UnixMilli()
+		state.addNotice(notice)
 		return nil
 	})
 }
@@ -527,6 +554,14 @@ func (state *State) addNotice(notice Notice) {
 	state.NoticeSeq++
 	notice.Seq = state.NoticeSeq
 	state.Notices = append(state.Notices, notice)
+	replies := 0
+	for i := len(state.Notices) - 1; i >= 0; i-- {
+		if state.Notices[i].Reply {
+			if replies++; replies > maxReplies {
+				state.Notices = slices.Delete(state.Notices, i, i+1)
+			}
+		}
+	}
 	state.Notices = state.Notices[max(0, len(state.Notices)-maxNotices):]
 }
 
@@ -554,4 +589,29 @@ func (s *Store) NoticesAfter(seq int64) ([]Notice, int64) {
 		}
 	}
 	return rows, s.state.NoticeSeq
+}
+
+// AwaitNotice returns when there is a notice after seq, or when the time is over.
+func (s *Store) AwaitNotice(ctx context.Context, seq int64, wait time.Duration) {
+	timer := clock.NewTimer(wait)
+	defer timer.Stop()
+	for {
+		s.mu.Lock()
+		if s.state.NoticeSeq > seq {
+			s.mu.Unlock()
+			return
+		}
+		if s.noticed == nil {
+			s.noticed = make(chan struct{})
+		}
+		noticed := s.noticed
+		s.mu.Unlock()
+		select {
+		case <-noticed:
+		case <-timer.C:
+			return
+		case <-ctx.Done():
+			return
+		}
+	}
 }

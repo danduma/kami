@@ -384,25 +384,42 @@ func announceQuestions(runtime *hostruntime.NativeRuntime, pages *board.Store) {
 		if before != nil {
 			before(ctx, events)
 		}
-		for _, text := range askedQuestions(events) {
-			if err := pages.AddNotice(chat, text); err != nil {
+		for _, notice := range askedQuestions(chat, events) {
+			if err := pages.Announce(notice); err != nil {
 				slog.Warn("record phone notice", "error", err)
 			}
 		}
 	}
 }
 
-func askedQuestions(events []sessionformat.Event) []string {
-	var out []string
+// askedQuestions gives a notice for each call that asks the owner. A single question can be
+// answered on the notification.
+func askedQuestions(chat string, events []sessionformat.Event) []board.Notice {
+	var out []board.Notice
 	for _, event := range events {
-		var call struct{ Name, Arguments string }
+		var call struct{ CallID, Name, Arguments string }
 		if event.Type != "tool/call" || json.Unmarshal(event.Data, &call) != nil || call.Name != "ask_user_question" {
 			continue
 		}
-		var asked struct{ Questions []struct{ Question string } }
-		if json.Unmarshal([]byte(call.Arguments), &asked) == nil && len(asked.Questions) > 0 {
-			out = append(out, asked.Questions[0].Question)
+		var asked struct {
+			Questions []struct {
+				ID, Question string
+				Options      []struct{ Label string }
+				MultiSelect  bool `json:"multi_select"`
+			}
 		}
+		if json.Unmarshal([]byte(call.Arguments), &asked) != nil || len(asked.Questions) == 0 {
+			continue
+		}
+		first := asked.Questions[0]
+		notice := board.Notice{SessionID: chat, Text: first.Question, Question: &board.NoticeQuestion{CallID: call.CallID}}
+		if len(asked.Questions) == 1 && !first.MultiSelect {
+			notice.Question.ID = first.ID
+			for _, option := range first.Options {
+				notice.Replies = append(notice.Replies, option.Label)
+			}
+		}
+		out = append(out, notice)
 	}
 	return out
 }

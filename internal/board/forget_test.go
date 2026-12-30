@@ -56,3 +56,29 @@ func TestForgetTakesOnlyWhatWasApproved(t *testing.T) {
 		t.Fatal("nothing is left, which is fine", gone, err)
 	}
 }
+
+func TestForgetTakesTheNoticesThatRepeatIt(t *testing.T) {
+	store, path := open(t)
+	for _, notice := range []Notice{
+		{SessionID: "main", Text: "The class is at Rua Augusta 7.", Reply: true},
+		{SessionID: "main", Text: "Where shall we meet?", Replies: []string{"At Rua Augusta 7", "At home"}},
+		{SessionID: "main", Text: "The bridge is open."},
+	} {
+		if err := store.Announce(notice); err != nil {
+			t.Fatal(err)
+		}
+	}
+	phrases, err := memory.NewPhrases([]string{"Rua Augusta 7"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gone, err := store.ForgetApproved(phrases, nil); err != nil || len(gone) != 0 {
+		t.Fatal(gone, err)
+	}
+	if rows, latest := store.NoticesAfter(0); len(rows) != 1 || rows[0].Text != "The bridge is open." || latest != 3 {
+		t.Fatal(rows, latest)
+	}
+	if data, err := os.ReadFile(path); err != nil || strings.Contains(strings.ToLower(string(data)), "augusta") {
+		t.Fatal(string(data), err)
+	}
+}

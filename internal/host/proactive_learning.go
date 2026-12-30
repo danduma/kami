@@ -94,7 +94,7 @@ func (b *backgroundService) recordOwnerOutcome(ctx context.Context, sessionID, m
 	})
 }
 
-// announcedMessage names the message whose text unpromptedReply gives, and its place in the chat.
+// announcedMessage names the message whose text announcement gives, and its place in the chat.
 func announcedMessage(events []sessionformat.Event) (string, uint64) {
 	for i := len(events) - 1; i >= 0; i-- {
 		if events[i].Type == "assistant/message" && visibleLearningMessage(events[i]) {

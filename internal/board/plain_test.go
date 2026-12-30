@@ -17,7 +17,7 @@ func TestANoticeHasNoMarkdown(t *testing.T) {
 		}
 	}
 	store, _ := open(t)
-	_ = store.AddMessageNotice("s", "answer", 2, strings.Repeat("a", 495)+" **important**")
+	_ = store.Announce(Notice{SessionID: "s", Text: strings.Repeat("a", 495) + " **important**"})
 	rows, _ := store.NoticesAfter(0)
 	if strings.Contains(rows[0].Text, "*") || !strings.HasSuffix(rows[0].Text, "…") {
 		t.Fatalf("cut inside a mark: %q", rows[0].Text)

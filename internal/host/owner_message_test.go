@@ -52,9 +52,9 @@ func newMessageDesk(t *testing.T) *messageDesk {
 			runtime.TurnCommitted = func(events []sessionformat.Event) {
 				d.b.observeTurn(events)
 				d.b.observeLearningTurn(id, "", events)
-				if text := unpromptedReply(events); text != "" {
+				if notice, news := announcement(id, events, nil); news && !notice.Reply {
 					d.mu.Lock()
-					d.notices = append(d.notices, id+" "+text)
+					d.notices = append(d.notices, id+" "+notice.Text)
 					d.mu.Unlock()
 				}
 			}
