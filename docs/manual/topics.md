@@ -13,6 +13,8 @@ A topic holds:
 - **Notes and rules** that all of its chats share.
 - **Goals, scheduled tasks and apps** that belong to it. Press the topic's name above the chat to see them.
 
+Kami files a side chat or app under an existing topic when the subject is clear. A greeting can stay in Side chats until you say more. Move a chat back to Side chats to keep it there.
+
 ## Make one
 
 Press **+** beside **Topics** and give it a name, or tell Kami. A side chat can become a topic, or move into one, from its **…** menu. Each topic has its own name: if you add one that is already there, Kami opens it, and brings it back if it was archived. Topics can't hold other topics. When you are done with one, archive it: its scheduled tasks rest, and you can bring it back.

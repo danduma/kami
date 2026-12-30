@@ -25,7 +25,27 @@ func (s *Store) SetTopic(ctx context.Context, id, slug string) (App, error) {
 	if err := s.checkTopic(slug); err != nil {
 		return App{}, err
 	}
-	app, err := s.setPlace(ctx, id, "topic", slug, func(app App) string { return app.Topic })
+	return s.putTopic(ctx, id, slug, false)
+}
+
+// TopicChosen includes the owner's decision to leave an app in Side chats.
+func (s *Store) TopicChosen(ctx context.Context, id string) (bool, error) {
+	var chosen bool
+	err := s.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM app_places WHERE app_id=? AND (topic_set=1 OR topic<>''))", id).Scan(&chosen)
+	return chosen, err
+}
+
+// FileApp never overrides a manual move, including one back to Side chats.
+func (s *Store) FileApp(ctx context.Context, id, slug string) error {
+	if err := s.checkTopic(slug); err != nil {
+		return err
+	}
+	_, err := s.putTopic(ctx, id, slug, true)
+	return err
+}
+
+func (s *Store) putTopic(ctx context.Context, id, slug string, automatic bool) (App, error) {
+	app, err := s.setPlace(ctx, id, "topic", slug, automatic)
 	if err == nil && s.Moved != nil {
 		s.Moved(app)
 	}
@@ -39,19 +59,37 @@ func (s *Store) SetTile(ctx context.Context, id, text string) (App, error) {
 	if runes := []rune(text); len(runes) > maxTile {
 		text = strings.TrimSpace(string(runes[:maxTile]))
 	}
-	return s.setPlace(ctx, id, "tile", text, func(app App) string { return app.Tile })
+	return s.setPlace(ctx, id, "tile", text, false)
 }
 
 // setPlace leaves the time of the last change alone, which orders the list of Apps.
-func (s *Store) setPlace(ctx context.Context, id, column, value string, current func(App) string) (App, error) {
+func (s *Store) setPlace(ctx context.Context, id, column, value string, automatic bool) (App, error) {
 	s.changeMu.Lock()
 	defer s.changeMu.Unlock()
 	app, err := s.Get(ctx, id)
-	if err != nil || current(app) == value {
+	if err != nil {
 		return app, err
 	}
-	if _, err := s.db.ExecContext(ctx, "INSERT INTO app_places(app_id,"+column+") VALUES(?,?) ON CONFLICT(app_id) DO UPDATE SET "+column+"=excluded."+column, id, value); err != nil {
+	current := app.Topic
+	if column == "tile" {
+		current = app.Tile
+	}
+	if current == value && column == "tile" {
 		return app, err
+	}
+	query := "INSERT INTO app_places(app_id,tile) VALUES(?,?) ON CONFLICT(app_id) DO UPDATE SET tile=excluded.tile"
+	if column == "topic" {
+		query = "INSERT INTO app_places(app_id,topic,topic_set) VALUES(?,?,1) ON CONFLICT(app_id) DO UPDATE SET topic=excluded.topic,topic_set=1"
+		if automatic {
+			query += " WHERE topic='' AND topic_set=0"
+		}
+	}
+	result, err := s.db.ExecContext(ctx, query, id, value)
+	if err != nil {
+		return app, err
+	}
+	if n, _ := result.RowsAffected(); n == 0 || current == value {
+		return app, nil
 	}
 	s.announce(id, app.Position)
 	return s.Get(ctx, id)

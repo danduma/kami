@@ -58,9 +58,10 @@ func New(folder *memory.Folder, statePath string, chats ChatStore) *Service {
 }
 
 type state struct {
-	Seeded bool              `json:"seeded"`
-	Chats  map[string]string `json:"chats,omitempty"`
-	Order  Order             `json:"order,omitzero"`
+	Reviewed map[string]string `json:"reviewed,omitempty"`
+	Seeded   bool              `json:"seeded"`
+	Chats    map[string]string `json:"chats,omitempty"`
+	Order    Order             `json:"order,omitzero"`
 }
 
 // Order is how the owner arranged the list of chats. What is not in it was never
@@ -498,12 +499,60 @@ func (s *Service) MoveChat(ctx context.Context, sessionID, slug string) error {
 	if err != nil {
 		return err
 	}
-	if slug == "" {
-		delete(saved.Chats, sessionID)
-	} else {
-		saved.Chats[sessionID] = slug
-	}
+	// An explicit move back to Side chats is a choice too.
+	saved.Chats[sessionID] = slug
+	delete(saved.Reviewed, sessionID)
 	return s.writeState(saved)
+}
+
+// NeedsTopic skips explicit placements and unchanged chats already considered.
+func (s *Service) NeedsTopic(id, revision string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	saved, err := s.readState()
+	_, placed := saved.Chats[id]
+	return !placed && saved.Reviewed[id] != revision, err
+}
+
+// FileChat rechecks the owner's choice after the model responds. An empty
+// result leaves the chat available for another look when the subject changes.
+func (s *Service) FileChat(id, revision, slug string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	saved, err := s.readState()
+	if err != nil {
+		return false, err
+	}
+	if _, placed := saved.Chats[id]; placed {
+		return false, nil
+	}
+	if slug == "" {
+		if saved.Reviewed == nil {
+			saved.Reviewed = map[string]string{}
+		}
+		saved.Reviewed[id] = revision
+		return false, s.writeState(saved)
+	}
+	all, err := s.list(true)
+	if err != nil {
+		return false, err
+	}
+	active := false
+	for _, t := range all {
+		if t.SessionID == id {
+			return false, nil
+		}
+		if t.Slug == slug && !t.Archived {
+			active = true
+		}
+	}
+	if !active || uuid.Validate(id) != nil {
+		return false, nil
+	}
+	saved.Chats[id] = slug
+	delete(saved.Reviewed, id)
+	err = s.writeState(saved)
+	return err == nil, err
 }
 
 // Order is how the owner arranged the topics and chats.

@@ -608,6 +608,10 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	if err != nil {
 		return err
 	}
+	filing := &chatFiling{chats: appChats, topics: topicService, forgotten: forgotten, judge: models.judge, pending: make(chan string, 128)}
+	if sim == nil {
+		appChats.created = filing.enqueue
+	}
 	history, err := sessionsearch.Open(ctx, where.searchIndex, c.Host.AccountID, sessionsearch.Source{
 		List: native.List, Snapshot: historySnapshot(native), Title: native.ReadTitle, Forgotten: forgotten.Cuts,
 	})
@@ -816,6 +820,9 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 					background.observeLearningTurn(sid, topic, events)
 					if !unattended {
 						background.checker.observe(sid, events)
+						if sim == nil && topic == "" && !native.IsMainSession(sid) {
+							filing.enqueue(sid)
+						}
 					}
 				}
 				if personal {
@@ -1190,6 +1197,9 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		return native.ReadTitle(id), true
 	}
 	var browsersWatched sync.WaitGroup
+	if sim == nil {
+		browsersWatched.Go(func() { filing.run(runCtx) })
+	}
 	browsersWatched.Go(func() { did.watch(runCtx, pluginStreams) })
 	browsersWatched.Go(func() {
 		givenBack(runCtx, pluginStreams, func(ctx context.Context, chat, id, text string) error {
