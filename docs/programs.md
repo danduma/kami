@@ -1,7 +1,7 @@
 # Programs beside Kami
 
 Some businesses outgrow Kami's own apps. For them Kami can install larger open-source programs on its own
-computer: with one button on the page **Plugins**, or after a card in the chat. It keeps them running, copies their
+computer: with one button on the page **Connectors**, or after a card in the chat. It keeps them running, copies their
 data every night, updates them and connects itself to them.
 
 | Program | For | Up to memory | Disk | Licence |

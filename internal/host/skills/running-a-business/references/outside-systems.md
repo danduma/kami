@@ -2,7 +2,7 @@
 
 ## Which way in
 
-1. **A plugin.** Look at the page Plugins with your tools. A connected account is the best way. HubSpot, Stripe, Xero, QuickBooks,
+1. **A plugin.** Look at the page Connectors with your tools. A connected account is the best way. HubSpot, Stripe, Xero, QuickBooks,
    Shopify and Mailchimp give Kami their records. For bank lines there are SimpleFIN and Plaid (United States and Canada) and
    Enable Banking (Europe).
 2. **An MCP server of the service.** Good for questions and single changes.

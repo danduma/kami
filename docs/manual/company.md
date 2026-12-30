@@ -42,7 +42,7 @@ Some countries only accept invoices from an approved program. Kami tells you if 
 
 Download a statement from your bank and choose the file in **Money**. Kami finds which invoice or bill each line pays, and asks about the rest. It remembers your answers.
 
-Or connect your bank on the page **Plugins**, under **Banks**. New lines then come in by themselves. Kami can read there, and cannot pay.
+Or connect your bank on the page **Connectors**, under **Banks**. New lines then come in by themselves. Kami can read there, and cannot pay.
 
 ![The cash of the next weeks, with the least that should stay](images/cash.png)
 
@@ -74,7 +74,7 @@ Kami names the place and the few things behind it. Tap a number to see them your
 
 ## Use the program you have
 
-Your customers can stay in HubSpot, your invoices in Xero or QuickBooks, your products in Shopify. Connect the program on the page **Plugins** and tell Kami:
+Your customers can stay in HubSpot, your invoices in Xero or QuickBooks, your products in Shopify. Connect the program on the page **Connectors** and tell Kami:
 
 > Our customers are in HubSpot. Use those.
 
@@ -90,7 +90,7 @@ A sales team may want a full CRM, and a shop may send news to thousands. For thi
 
 > We need a real CRM for five people.
 
-Kami shows a card with what the program takes and how much room there is. After you agree, it installs the program, connects itself to it, and copies its data every night. Under **Plugins → Programs beside Kami** you open it, find its first password, update it or remove it.
+Kami shows a card with what the program takes and how much room there is. After you agree, it installs the program, connects itself to it, and copies its data every night. Under **Connectors → Programs beside Kami** you open it, find its first password, update it or remove it.
 
 These programs need a good amount of memory. If your computer has too little, Kami says so before it begins.
 
