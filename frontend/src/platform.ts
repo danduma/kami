@@ -1,5 +1,6 @@
 import type { LoopbackReceiver } from './extensions/useLoopbackAuthorization.ts'
 import type { Language } from './i18n/languages.cjs'
+import type { Notice } from './desktop/notices.ts'
 
 /** Which pages the desktop app shows: `none` if its Kami has no changed ones, `off` if it has and the app shows its own. */
 export type Pages = 'none' | 'off' | 'on'
@@ -18,8 +19,8 @@ export type Platform = {
   changeServer?(address: string): Promise<ServerProblem | undefined>
   systemLanguage?: Language
   onLanguage?(language: Language): void
-  /** Something happened in a chat that may need the user. `named` tells several accounts apart. */
-  onAttention?(sessionId: string, kind: 'approval' | 'question' | 'completed', account: string, named: boolean): void
+  /** Shows a notice of a chat outside the window. `named` tells several accounts apart. */
+  onNotice?(notice: Omit<Notice, 'seq'>, account: string, named: boolean, name?: string): void
   oauth?: LoopbackReceiver
   /** The desktop app has a copy of the pages. A Kami that its owner changed has others, which it can show instead. */
   pages?: { look(): Promise<Pages>; show(on: boolean): Promise<void> }

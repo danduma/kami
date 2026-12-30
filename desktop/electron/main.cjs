@@ -135,17 +135,31 @@ function setupIPC() {
     void lookForChanged()
     win.webContents.reload(); quick.contents?.reload()
   })
-  const notifications = new Map()
+  const notifications = new Map(), open = new Set()
   handle('desktop:notify', value => {
     if (!Notification.isSupported() || win.isFocused()) return false
     if (!value || !/^[\da-f-]{36}$/i.test(value.sessionId) || !['approval', 'question', 'completed'].includes(value.kind)) return false
     if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(value.account)) return false
+    const said = (text, most) => typeof text === 'string' ? text.trim().slice(0, most) : ''
+    const title = (said(value.name, 60) || 'Kami') + (value.named === true ? ' · ' + value.account : ''), text = said(value.text, 600)
+    if (text) {
+      const { answer } = value, replies = Array.isArray(answer?.replies) ? answer.replies.map(reply => said(reply, 200)).filter(Boolean) : []
+      const notice = new Notification({ title, body: text, ...(answer && { hasReply: true, replyPlaceholder: nativeText(language, 'Reply'), actions: replies.map(reply => ({ type: 'button', text: reply })) }) })
+      const send = (words, chosen) => { if (words?.trim()) win?.webContents.send('desktop:command', { type: 'answer', answer: { chat: value.sessionId, account: value.account, text: words.trim(), chosen, question: answer.question, about: answer.about } }) }
+      notice.on('reply', ({ reply }) => send(reply, false))
+      notice.on('action', ({ actionIndex }) => send(replies[actionIndex], true))
+      // Without this the notification would be collected, and a click on it would do nothing.
+      open.add(notice); setTimeout(() => open.delete(notice), 24 * 3600_000).unref()
+      notice.on('click', () => command({ type: 'navigate', path: '/chat/' + value.sessionId, account: value.account }))
+      notice.show(); return true
+    }
+    // Pages from before they sent the text.
     const key = value.account + ':' + value.sessionId + ':' + value.kind
     if (Date.now() - (notifications.get(key) || 0) < 30000) return false
     if (notifications.size > 200) notifications.clear()
     notifications.set(key, Date.now())
     const texts = { approval: 'A chat needs your approval', question: 'A chat has a question', completed: 'A reply is ready' }
-    const notice = new Notification({ title: value.named === true ? 'Kami · ' + value.account : 'Kami', body: nativeText(language, texts[value.kind]) })
+    const notice = new Notification({ title, body: nativeText(language, texts[value.kind]) })
     notice.on('click', () => command({ type: 'navigate', path: '/chat/' + value.sessionId, account: value.account }))
     notice.show(); return true
   })

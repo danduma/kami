@@ -26,7 +26,8 @@ class UnseenTray extends require('node:events') {
 }
 class UnseenNotification extends require('node:events') {
   static isSupported() { return true }
-  show() { this.emit('show') }
+  constructor(options) { super(); this.options = options }
+  show() { (globalThis.unseenNotifications ??= []).push(this); this.emit('show') }
   close() { this.emit('close') }
 }
 // The properties of the module itself cannot be replaced.

@@ -1,3 +1,4 @@
+import { NoticeReader } from './desktop/notices'
 import { platform } from './platform'
 import { parseRoute, routePath, type AppRoute, type SettingsTab } from './navigation/routes'
 import { boardTitles } from './board/board'
@@ -127,11 +128,12 @@ export function App() {
   const [accounts, setAccounts] = useState(savedAccounts)
   const [adding, setAdding] = useState(false)
   const [lastName, setLastName] = useState<string>()
+  const [notices] = useState(() => new NoticeReader((user, query) => requestNow('/v1/board/notices' + query, undefined, user), (user, notice, name) => platform.onNotice?.(notice, user, savedAccounts().length > 1, name)))
   const [elsewhere] = useState(() => new OtherAccounts({
     waiting: readWaiting,
     chats: user => request('/v1/sessions?limit=100', undefined, user),
     topics: user => request('/v1/topics', undefined, user),
-  }, ({ chat, kind, account }) => platform.onAttention?.(chat, kind, account, true)))
+  }, ({ account }) => { if (platform.onNotice) void notices.look(account) }))
   const marks = useSyncExternalStore(elsewhere.subscribe, elsewhere.snapshot)
   const userId = account?.userId
   const others = accounts.map(account => account.userId).filter(name => name !== userId), followed = others.join()
@@ -145,11 +147,12 @@ export function App() {
     forgetAccount(userId); setLastName(userId); show()
   }), [userId, show])
   useEffect(() => {
-    const stop = elsewhere.follow(followed ? followed.split(',') : [])
+    const accounts = followed ? followed.split(',') : [], stop = elsewhere.follow(accounts)
+    if (platform.onNotice) for (const account of accounts) void notices.begin(account)
     const visible = () => { if (!document.hidden) void elsewhere.look() }
     document.addEventListener('visibilitychange', visible)
     return () => { document.removeEventListener('visibilitychange', visible); stop() }
-  }, [elsewhere, followed])
+  }, [elsewhere, notices, followed])
   useEffect(() => { if (!platform.desktop) document.title = userId && followed ? userId + ' · Kami' : 'Kami' }, [userId, followed])
 
   const leave = (path = '/') => window.history.replaceState(null, '', path)
@@ -185,7 +188,7 @@ export function App() {
     const complete = () => setAdding(true)
     if (settingsNavigationAllowed(complete)) complete()
   } }
-  return <ExtensionDialogs>{account && !account.paused && !adding ? <AccountChat key={account.userId} userId={account.userId} appAccess={account.appAccess} accounts={accountSwitch}
+  return <ExtensionDialogs>{account && !account.paused && !adding ? <AccountChat notices={notices} key={account.userId} userId={account.userId} appAccess={account.appAccess} accounts={accountSwitch}
     onStopped={() => { leave(); open({ ...account, paused: true }) }} onSignOut={() => signOutHere(account.userId)} />
     // The account of this tab comes first.
     : <AccountEntry key={adding ? 'adding' : lastName} saved={account ? [account, ...accounts.filter(other => other.userId !== userId)] : accounts} lastName={lastName} onBack={adding ? () => setAdding(false) : undefined} onOpen={(next, created) => {
@@ -195,7 +198,7 @@ export function App() {
     }} />}</ExtensionDialogs>
 }
 
-function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { userId: string; appAccess: string; accounts: AccountSwitch; onStopped: () => void; onSignOut: () => void }) {
+function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOut }: { notices: NoticeReader; userId: string; appAccess: string; accounts: AccountSwitch; onStopped: () => void; onSignOut: () => void }) {
   const { t, language } = useLocale()
  const appRequest = useCallback(<T,>(path: string, options?: RequestInit) => request<T>(path, options, userId), [userId])
   const [appCache] = useState(() => new AppCache((path, options) => requestNow(path, options, userId), browserAppStorage(platform.origin() + '/' + userId), new BrowserAppMedia(platform.origin() + '/' + userId, userId, appAccess, appRequest)))
@@ -213,7 +216,11 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
   const [browserEvents] = useState(() => new BrowserEvents(input => request('/v1/host/plugins/streams/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) }, userId)))
   const [transcriptCache] = useState(() => {
     const cache = new TranscriptCache((id, sid, seq, replay, time) => { void appCache.shown(id, sid, seq, replay, time).catch(() => {}) })
-    cache.onAttention = (id, kind) => platform.onAttention?.(id, kind, userId, savedAccounts().length > 1)
+    cache.onAttention = (id, _kind, reason) => {
+      // The server announces all but a command that waits for permission: that one waits only while a client follows the chat.
+      if (reason) platform.onNotice?.({ sessionId: id, text: reason, question: { callId: '' } }, userId, savedAccounts().length > 1)
+      else if (platform.onNotice) void notices.look(userId)
+    }
     return cache
   })
   const [agents] = useState(() => new AgentsManager(agentsAPI(userId), () => !document.hidden, routesAPI(userId)))
@@ -328,6 +335,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
       readHostStream(userId, cursors, signal, opened, receive, traffic), event => browserEvents.receive(event), appCache, agents)
     const unsubscribeSummaries = transcriptCache.subscribe('@summaries', () => updateSummaries(version => version + 1))
     const stopAgents = agents.start()
+    if (platform.onNotice) void notices.begin(userId)
     connection.start()
     const resume = () => connection.restart()
     const visible = () => { if (!document.hidden) connection.check() }
@@ -335,7 +343,7 @@ function AccountChat({ userId, appAccess, accounts, onStopped, onSignOut }: { us
     window.addEventListener('online', resume)
     document.addEventListener('visibilitychange', visible)
     return () => { window.removeEventListener('desktop:resume', resume); window.removeEventListener('online', resume); document.removeEventListener('visibilitychange', visible); connection.stop(); stopAgents(); unsubscribeSummaries() }
-  }, [hostReady, userId, transcriptCache, appCache, agents])
+  }, [hostReady, userId, transcriptCache, appCache, agents, notices])
 
   useEffect(() => hostReady ? followServer(userId, transcriptCache) : undefined, [hostReady, userId, transcriptCache])
   useEffect(() => hostReady ? topics.start(transcriptCache) : undefined, [hostReady, topics, transcriptCache])

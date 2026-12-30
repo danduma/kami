@@ -27,8 +27,8 @@ export class TranscriptCache {
   private onAppShown?: (id: string, sessionId: string, seq: number, replay: boolean, time?: number) => void
   constructor(onAppShown?: (id: string, sessionId: string, seq: number, replay: boolean, time?: number) => void) { this.onAppShown = onAppShown }
   connecting = true
-  /** A reply finished or a question arrived. Replayed history does not count. */
-  onAttention?: (id: string, kind: 'approval' | 'question' | 'completed') => void
+  /** A reply finished or a question arrived. Replayed history does not count. A command that asks for permission says why. */
+  onAttention?: (id: string, kind: 'approval' | 'question' | 'completed', reason?: string) => void
   /** What is unread in a chat changed, on this device or another. */
   onRead?: (id: string, data: unknown) => void
   /** A loaded chat changed, or it is gone. A client can keep a copy. */
@@ -156,7 +156,7 @@ export class TranscriptCache {
     const entry = this.chats.get(id)
     if (entry) { updateCachedTranscript(entry, type, data); this.notify(id) }
     const previous = this.summaries.get(id) ?? { generating: false, pending: null }
-    let next = previous
+    let next = previous, reason: string | undefined
     if (type === 'session.state') next = { ...next, generating: (data as { activeTurn: number | null }).activeTurn !== null }
     if (type === 'session') {
       const event = data as SessionEvent
@@ -166,11 +166,13 @@ export class TranscriptCache {
     if (type === 'questions.state') {
       const questions = (data as { questions?: Transcript['questions'] }).questions ?? []
       next = { ...next, pending: questions.some(question => question.approval) ? 'approval' : questions.length ? 'question' : null }
+      const command = questions.find(question => question.approval)?.approval
+      reason = command?.reason || command?.tool
       // The Host sends this after every save of the chat, mostly with the same questions.
       const calls = questions.map(question => question.callId).join('\n')
       if (calls !== (this.asked.get(id) ?? '')) { this.asked.set(id, calls); this.notify('@waiting') }
     }
-    if (next.pending && next.pending !== previous.pending) this.onAttention?.(id, next.pending)
+    if (next.pending && next.pending !== previous.pending) this.onAttention?.(id, next.pending, reason)
     if (next.generating !== previous.generating || next.pending !== previous.pending) {
       this.summaries.set(id, next)
       this.notify('@summaries')
