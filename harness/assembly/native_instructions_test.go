@@ -16,8 +16,18 @@ import (
 	"kami/internal/instructionrender"
 )
 
-func TestNativeWorkspaceReplacementBaselineRecordsOnlyRenderedFiles(t *testing.T) {
+// Keep the checkout's own instructions out when TMPDIR is inside the repository.
+func instructionProject(t *testing.T) string {
+	t.Helper()
 	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, ".git"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+func TestNativeWorkspaceReplacementBaselineRecordsOnlyRenderedFiles(t *testing.T) {
+	root := instructionProject(t)
 	var broad string
 	for size := 65000; size < nativeInstructionMaxBytes; size++ {
 		candidate := strings.Repeat("x", size)
@@ -101,7 +111,7 @@ func TestNativeWorkspaceInstructionsDiscoverSpecificFilesAndDeduplicate(t *testi
 }
 
 func TestNativeWorkspaceInstructionsAreBoundedAndEscapeFrame(t *testing.T) {
-	root := t.TempDir()
+	root := instructionProject(t)
 	write := func(name, value string) {
 		t.Helper()
 		if err := os.WriteFile(filepath.Join(root, name), []byte(value), 0o600); err != nil {
@@ -129,7 +139,7 @@ func TestNativeWorkspaceInstructionsAreBoundedAndEscapeFrame(t *testing.T) {
 }
 
 func TestNativeWorkspaceInstructionsDiscoverTouchedDescendantsOnly(t *testing.T) {
-	cwd := t.TempDir()
+	cwd := instructionProject(t)
 	child := filepath.Join(cwd, "src", "package")
 	if err := os.MkdirAll(child, 0o700); err != nil {
 		t.Fatal(err)
@@ -154,7 +164,7 @@ func TestNativeWorkspaceInstructionsDiscoverTouchedDescendantsOnly(t *testing.T)
 }
 
 func TestNativeInstructionReaderSkipsUnchangedContentAndPreservesUnavailableGroup(t *testing.T) {
-	cwd := t.TempDir()
+	cwd := instructionProject(t)
 	dsh, agents := filepath.Join(cwd, "no-dsh"), filepath.Join(cwd, "no-agents")
 	path := filepath.Join(cwd, "AGENTS.md")
 	if err := os.WriteFile(path, []byte("first"), 0o600); err != nil {
@@ -196,10 +206,7 @@ func TestNativeInstructionReaderSkipsUnchangedContentAndPreservesUnavailableGrou
 }
 
 func TestNativeInstructionProjectScopeDoesNotCollideWithGlobal(t *testing.T) {
-	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, ".git"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	root := instructionProject(t)
 	path := filepath.Join(root, "user-global", "AGENTS.md")
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)

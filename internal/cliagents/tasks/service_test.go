@@ -321,6 +321,8 @@ func TestTheConversationIsAFileThatCanBeForgotten(t *testing.T) {
 func TestAStartThatFailsLeavesNothing(t *testing.T) {
 	root := t.TempDir()
 	h := start(t, root, &accounts{})
+	// A temporary workspace inside a checkout must not create a worktree in it.
+	h.Home = func(bool) []string { return []string{"GIT_CEILING_DIRECTORIES=" + filepath.Dir(root)} }
 	channel := t.TempDir()
 	for name, test := range map[string]struct {
 		change func(*Start)
