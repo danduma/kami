@@ -45,7 +45,7 @@ The code gives full access to your account. It works once and runs out after fiv
 
 ## What the phone adds
 
-- **Notifications** when Kami has answered or needs you.
+- **Notifications** say what Kami said or asks, not only that there is something. Open one downwards to read more, then answer right there: with **Reply**, or with one of the answers that Kami offers. The answer to that comes as a notification too. The Mac app does the same.
 - **Your chats at once.** The app opens with the chat as you left it. If Kami cannot be reached just then, for example while it is being updated, it says **Reconnecting…** and goes on by itself.
 - **Apps without a connection.** Apps that you pinned or opened are stored on the phone. What you enter there is sent when you are back online.
 - **Photos** from the camera or library, straight into a chat.

@@ -1,0 +1,4 @@
+<resources>
+  <string name="kami_reply">回复</string>
+  <string name="kami_not_sent">未发送。请打开会话重试。</string>
+</resources>

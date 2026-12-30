@@ -80,17 +80,15 @@ async function run() {
     await find('Back'); await screenshot('phone-add')
     await tap('Create an account')
     await type('Account', 'work'); await type('Password', 'synthetic-password'); await adb('shell', 'input', 'keyevent', '4'); await wait(600)
-    await tap('Business'); await find(/^In a business account/); await screenshot('phone-kind'); await tap('Create account')
+    await tap('Create account')
     await find('workspace-menu-button'); await screenshot('phone-chat')
-    for (let tries = 0; kami.hosts.work.kind !== 'business'; tries++) { assert.ok(tries < 20, 'the kind was not saved'); await wait(250) }
-    assert.equal(kami.hosts.daily.kind, undefined)
     assert.match((await drawer())['content-desc'], /^work/); await find('Invoice notes')
     await tap('account-button'); await find('daily'); await screenshot('phone-accounts')
     console.log('two accounts are signed in')
 
     // The background check runs at once when it is new. It announces the account that is not on the screen.
     await adb('shell', 'am', 'force-stop', app)
-    notices.daily.push({ sessionId: kami.hosts.daily.id, text: 'Water the plants', messageId: 'assistant-1', messageSeq: 3 })
+    notices.daily.push({ seq: 1, sessionId: kami.hosts.daily.id, text: 'Water the plants', messageId: 'assistant-1', messageSeq: 3 })
     await adb('shell', `run-as ${app} sh -c 'rm -f no_backup/androidx.work.workdb*'`)
     await start()
     await find('workspace-menu-button')
@@ -106,8 +104,11 @@ async function run() {
       await tap('Settings')
       if (name === 'work') {
         for (let tries = 0; !(await nodes()).some(node => names(node).includes('Personal or business') && Number(node.bounds.match(/\d+/g)[3]) < 1850); tries++) { assert.ok(tries < 12); await adb('shell', 'input', 'swipe', '500', '1500', '500', '700', '300'); await wait(500) }
-        await tap('Personal or business'); await tap('Personal')
-        for (let tries = 0; kami.hosts.work.kind !== 'personal'; tries++) { assert.ok(tries < 20, 'the kind was not changed'); await wait(250) }
+        for (const kind of ['Business', 'Personal']) {
+          await tap('Personal or business'); await tap(kind)
+          for (let tries = 0; kami.hosts.work.kind !== kind.toLowerCase(); tries++) { assert.ok(tries < 20, 'the kind was not saved'); await wait(250) }
+        }
+        assert.equal(kami.hosts.daily.kind, undefined)
         await screenshot('phone-kind-settings'); await adb('shell', 'input', 'keyevent', '4'); await wait(800)
       }
       for (let tries = 0; !(await nodes()).some(node => names(node).includes('Sign out')); tries++) { assert.ok(tries < 12); await adb('shell', 'input', 'swipe', '500', '1500', '500', '500', '200'); await wait(500) }

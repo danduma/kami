@@ -4,8 +4,9 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** An account whose messages are looked up while the app is closed. `seen` is the last one it showed. */
-internal data class Account(val server: String, val name: String, val token: String, val seen: Long = -1) {
+/** An account whose messages are looked up while the app is closed. `seen` is the last one it showed,
+ *  and `waits` are the chats where the user waits on this phone for an answer. */
+internal data class Account(val server: String, val name: String, val token: String, val seen: Long = -1, val waits: Set<String> = emptySet()) {
   val id get() = "$server/$name"
 }
 
@@ -24,24 +25,28 @@ internal object Accounts {
       return listOf(Account(server, saved.getString("account", null) ?: return emptyList(), saved.getString("token", null) ?: return emptyList(), saved.getLong("seen", -1)))
     }
     val rows = JSONArray(list)
-    return (0 until rows.length()).map { rows.getJSONObject(it) }.map { Account(it.getString("server"), it.getString("name"), it.getString("token"), it.getLong("seen")) }
+    return (0 until rows.length()).map { rows.getJSONObject(it) }.map { row ->
+      val waits = row.optJSONArray("waits") ?: JSONArray()
+      Account(row.getString("server"), row.getString("name"), row.getString("token"), row.getLong("seen"), (0 until waits.length()).map { waits.getString(it) }.toSet())
+    }
   }
   fun find(context: Context, id: String?) = all(context).firstOrNull { it.id == id }
   fun current(context: Context): String? = preferences(context).getString(CURRENT, null) ?: all(context).singleOrNull()?.id
 
   @Synchronized private fun save(context: Context, accounts: List<Account>, current: String?) {
     val rows = JSONArray()
-    for (account in accounts) rows.put(JSONObject().put("server", account.server).put("name", account.name).put("token", account.token).put("seen", account.seen))
+    for (account in accounts) rows.put(JSONObject().put("server", account.server).put("name", account.name).put("token", account.token).put("seen", account.seen).put("waits", JSONArray(account.waits)))
     preferences(context).edit().clear().putString(LIST, rows.toString()).putString(CURRENT, current).apply()
   }
   /** Adds the account that opened, or takes its new token. It keeps what it has seen. */
   @Synchronized fun open(context: Context, server: String, name: String, token: String) {
     val accounts = all(context)
-    val account = Account(server, name, token)
-    save(context, accounts.filter { it.id != account.id } + account.copy(seen = accounts.firstOrNull { it.id == account.id }?.seen ?: -1), account.id)
+    val id = "$server/$name"
+    val account = accounts.firstOrNull { it.id == id }?.copy(token = token) ?: Account(server, name, token)
+    save(context, accounts.filter { it.id != id } + account, id)
   }
-  @Synchronized fun saw(context: Context, id: String, seq: Long) {
-    save(context, all(context).map { if (it.id == id) it.copy(seen = seq) else it }, current(context))
+  @Synchronized fun change(context: Context, id: String, change: (Account) -> Account) {
+    save(context, all(context).map { if (it.id == id) change(it) else it }, current(context))
   }
   /** Forgets one account and tells whether others are left. */
   @Synchronized fun remove(context: Context, id: String): Boolean {

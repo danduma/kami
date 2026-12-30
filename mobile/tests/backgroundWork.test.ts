@@ -8,16 +8,15 @@ const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve()
 function setup() {
   const log: string[] = [], listeners = new Set<() => void>()
   const chats = new Map<string, { generating: boolean; pending: 'approval' | 'question' | null }>()
-  let allowed = true
+  let allowed = true, shown = () => {}
   const work = new BackgroundWork({
     notifier: { working: () => { log.push('working'); return allowed }, show: (key, title, text) => { log.push(['show', key, title, text].join('|')) }, clear: () => { log.push('clear') }, takeOpened: () => null },
     chats: { running: () => [...chats].filter(([, item]) => item.generating).map(([id]) => id), summary: id => chats.get(id), subscribe: (_, listener) => { listeners.add(listener); return () => { listeners.delete(listener) } } },
     connection: { start: () => { log.push('start') }, stop: () => { log.push('stop') } },
-    name: () => 'Luna',
-    chatReply: id => 'answer ' + id,
-    text: { working: 'Working', ready: 'Ready', waiting: 'Waiting' },
+    name: () => 'Luna', working: 'Working',
+    notices: { expect: chats => { if (chats.length) log.push('expect ' + chats) }, look: () => { log.push('look'); return new Promise(resolve => { shown = resolve }) } },
   })
-  return { log, work, refuse: () => { allowed = false },
+  return { log, work, shown: () => shown(), refuse: () => { allowed = false },
     chat: (id: string, generating: boolean, pending: 'approval' | null = null) => { chats.set(id, { generating, pending }); listeners.forEach(listener => listener()) } }
 }
 
@@ -28,7 +27,7 @@ test('leaving with nothing running closes the connection without a notification'
 })
 
 test('a chat reply is reported once and then the connection closes', async () => {
-  const { log, work, chat } = setup()
+  const { log, work, chat, shown } = setup()
   chat('main', true)
   work.leave()
   let done = false
@@ -37,17 +36,11 @@ test('a chat reply is reported once and then the connection closes', async () =>
   assert.equal(done, false)
   chat('main', false)
   await flush()
-  assert.deepEqual(log, ['working', 'show|chat:main|Luna|answer main', 'stop'])
+  assert.deepEqual(log, ['expect main', 'working', 'look'])
+  assert.equal(done, false, 'the service stays until the answer is shown')
+  shown(); await flush()
+  assert.deepEqual(log.slice(3), ['stop'])
   assert.equal(done, true)
-})
-
-test('an approval is announced once while the turn keeps waiting', () => {
-  const { log, work, chat } = setup()
-  chat('main', true)
-  work.leave()
-  chat('main', true, 'approval')
-  chat('main', true, 'approval')
-  assert.deepEqual(log, ['working', 'show|chat:main|Luna|Waiting'])
 })
 
 test('returning to the app ends background work and clears notifications', async () => {
@@ -58,7 +51,7 @@ test('returning to the app ends background work and clears notifications', async
   work.enter()
   await finished
   chat('main', false)
-  assert.deepEqual(log, ['working', 'clear', 'start'])
+  assert.deepEqual(log, ['expect main', 'working', 'clear', 'start'])
 })
 
 test('a refused background start falls back to closing the connection', () => {
@@ -66,7 +59,7 @@ test('a refused background start falls back to closing the connection', () => {
   refuse()
   chat('main', true)
   work.leave()
-  assert.deepEqual(log, ['working', 'stop'])
+  assert.deepEqual(log, ['expect main', 'working', 'stop'])
 })
 
 test('notification text drops Markdown marks but keeps the words', () => {
@@ -75,10 +68,11 @@ test('notification text drops Markdown marks but keeps the words', () => {
 })
 
 test('a service that starts after the work ended may stop at once', async () => {
-  const { work, chat } = setup()
+  const { work, chat, shown } = setup()
   chat('main', true)
   work.leave()
   chat('main', false)
+  shown(); await flush()
   let done = false
   void work.finished().then(() => { done = true })
   await flush()
@@ -86,16 +80,16 @@ test('a service that starts after the work ended may stop at once', async () => 
 })
 
 test('a message sent just before leaving still announces its reply', async () => {
-  const { log, work, chat } = setup()
+  const { log, work, chat, shown } = setup()
   const settle = work.sending('main')
   work.leave()
   settle(true)
   chat('other', false)
-  assert.deepEqual(log, ['working'])
+  assert.deepEqual(log, ['expect main', 'working'])
   chat('main', true)
   chat('main', false)
-  await flush()
-  assert.deepEqual(log, ['working', 'show|chat:main|Luna|answer main', 'stop'])
+  shown(); await flush()
+  assert.deepEqual(log, ['expect main', 'working', 'look', 'stop'])
 })
 
 test('a send that fails or never starts a turn lets the connection close quietly', context => {
@@ -105,8 +99,8 @@ test('a send that fails or never starts a turn lets the connection close quietly
     const settle = work.sending('main')
     work.leave()
     settle(accepted)
-    if (accepted) { assert.deepEqual(log, ['working']); context.mock.timers.tick(60_000) }
-    assert.deepEqual(log, ['working', 'stop'])
+    if (accepted) { assert.deepEqual(log, ['expect main', 'working']); context.mock.timers.tick(60_000) }
+    assert.deepEqual(log, ['expect main', 'working', 'stop'])
   }
 })
 

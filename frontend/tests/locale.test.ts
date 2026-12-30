@@ -126,7 +126,7 @@ test('every text the phone asks for by its Chinese label has an English key', ()
 
 test('the Android notification for a running reply is in the chosen language', () => {
   const app = fs.readFileSync(new URL('../../mobile/App.tsx', import.meta.url), 'utf8')
-  const key = app.match(/text: \{ working: t\('([^']+)'\)/)?.[1]
+  const key = app.match(/\n\s*working: t\('([^']+)'\)/)?.[1]
   assert.ok(key)
   assert.deepEqual(Object.fromEntries(locale.languages.map(({ id }) => [id, translateMobile(id, key)])), {
     en: 'Generating…', 'zh-CN': '正在生成…', 'zh-TW': '正在生成…', es: 'Generando…', ja: '生成中…',

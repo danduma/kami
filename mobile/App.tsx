@@ -37,7 +37,6 @@ import { MemorySheet } from './src/memory/Memory'
 import { memoryApi } from '../frontend/src/memory/memory'
 import { MemoryManager } from '../frontend/src/memory/MemoryManager'
 import { boardApi, type BoardPage } from '../frontend/src/board/board'
-import { splitReplies } from '../frontend/src/chat/replies'
 import { dark } from './src/theme'
 import { AppMarket } from './src/AppMarket'
 import { Apps } from './src/Apps'
@@ -58,7 +57,6 @@ import { LanguageSheet } from './src/LanguageSheet'
 import { Me, type MePage, type Section } from './src/Me'
 import { TranscriptCache } from '../frontend/src/chat/transcriptCache'
 import { HostConnection } from '../frontend/src/chat/hostConnection'
-import { messageText } from '../frontend/src/chat/transcript'
 import { AgentsManager } from '../frontend/src/agents/AgentsManager'
 import { AgentsContext } from '../frontend/src/agents/useAgents'
 import { WaitingList, type WaitingItem } from '../frontend/src/agents/waiting'
@@ -517,12 +515,12 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
       api.hostStream(cursors, signal, opened, receive, traffic), event => browserEvents.receive(event), appCache, agents)
     const work: BackgroundWork = new BackgroundWork({
       notifier: turnNotifier, chats: transcriptCache, connection, waiting,
-      text: { working: t('Generating…'), ready: t('Reply ready'), waiting: t('助手需要你的确认'), signIn: t('Sign-in needed') },
-      name: () => several.current ? called.current + ' · ' + api.profile.account : called.current,
-      chatReply: id => {
-        const last = transcriptCache.get(id)?.transcript.messages.findLast(message => message.role === 'assistant')
-        return last ? splitReplies(messageText(last)).text : ''
+      working: t('Generating…'),
+      notices: {
+        expect: chats => turnNotifier?.expect?.(api.profile.server, api.profile.account, chats),
+        look: async () => { await turnNotifier?.look?.(api.profile.server, api.profile.account, 8) },
       },
+      name: () => several.current ? called.current + ' · ' + api.profile.account : called.current,
     })
     trackBackgroundWork(work)
     // Only messages that arrive after this point need an Android notification.

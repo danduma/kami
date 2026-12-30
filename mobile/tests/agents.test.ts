@@ -143,16 +143,19 @@ test('while a reply is made in the background, new requests and sign-ins are ann
     notifier: { working: () => true, show: (key, _title, text) => { log.push(key + '|' + text) }, clear: () => {}, takeOpened: () => null },
     chats: { running: () => ['main'], summary: () => ({ generating: true, pending: null }), subscribe: (_, listener) => { listeners.add(listener); return () => { listeners.delete(listener) } } },
     connection: { start: () => {}, stop: () => {} }, waiting: list,
-    name: () => 'Luna', chatReply: () => '', text: { working: 'Working', ready: 'Ready', waiting: 'Waiting', signIn: 'Sign-in needed' },
+    name: () => 'Luna', working: 'Working', notices: { expect: () => {}, look: async () => { log.push('look') } },
   })
   page = { approvals: [approval('seen', 'main'), approval('before', 'main')] }; await list.refresh()
   assert.deepEqual(log, [], 'the open app shows its own bell')
   work.leave()
   page = { approvals: [...page.approvals, approval('new', 'garden')], signIns: [{ kind: 'agent', id: 'one', name: 'Claude' }] }
   await list.refresh(); await list.refresh()
-  assert.deepEqual(log, ['chat:garden|Waiting', 'sign-in:agent:one|Sign-in needed: Claude'])
+  assert.deepEqual(log, ['look'], 'the server has a text for each')
   page = { approvals: [approval('second', 'garden')] }; await list.refresh()
-  assert.equal(log.length, 3, 'another request in the same chat is news')
+  assert.equal(log.length, 2, 'another request in the same chat is news')
+  const command = { sessionId: 'main', callId: 'c', turn: 1, step: 1, questions: [], approval: { tool: 'bash', reason: 'Delete the old backups?', detail: '', toolCallId: 't' } }
+  page = { approvals: [], questions: [command] }; await list.refresh()
+  assert.deepEqual(log.slice(2), ['chat:main|Delete the old backups?'], 'a command waits only while the app follows it')
   work.enter(); page = { approvals: [approval('third', 'garden')] }; await list.refresh()
   assert.equal(log.length, 3)
   work.dispose()

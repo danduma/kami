@@ -1,0 +1,4 @@
+<resources>
+  <string name="kami_reply">返信</string>
+  <string name="kami_not_sent">送信できませんでした。チャットを開いてもう一度お試しください。</string>
+</resources>

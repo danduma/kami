@@ -91,8 +91,9 @@ async function run() {
     await control('link', { id: 'attempt-1', userCode: 'WXYZ-1234' })
     await find('WXYZ-1234'); await tap('Copy code'); await find('Copied'); screenshot('sign-in')
     await tap('Open sign-in page'); await inFront(false, 'the system browser opens')
-    adb('shell', 'am', 'kill', app); await wait(1000)
-    assert.throws(() => adb('shell', 'pidof', app), 'the system has closed the app')
+    // Android closes only an app that has nothing left to do, and the first check for messages may still run.
+    const runs = () => { try { return !!adb('shell', 'pidof', app).trim() } catch { return false } }
+    for (let tries = 0; runs(); tries++) { assert.ok(tries < 15, 'the system has closed the app'); adb('shell', 'am', 'kill', app); await wait(1000) }
     open(); await find('WXYZ-1234'); screenshot('returned')
     passed('an app that the system closed returns to the attempt that is open on the Host')
     await control('signedIn', { id: 'attempt-1' }); await find('Signed in.'); await tap('Done'); await find(/Plus · Ready/); screenshot('accounts')
@@ -153,7 +154,7 @@ async function run() {
 
     await control('begin'); await wait(500); adb('shell', 'input', 'keyevent', '3'); await inFront(false, 'the phone shows its start screen')
     await control('permit'); await wait(1500)
-    adb('shell', 'cmd', 'statusbar', 'expand-notifications'); await tap('Question from the assistant')
+    adb('shell', 'cmd', 'statusbar', 'expand-notifications'); await tap(/Write outside the workspace/)
     await inFront(true, 'the notification opens the app'); await find('Allow once'); await find(/Write outside the workspace/); screenshot('notification')
     passed('a notification opens the waiting request')
 

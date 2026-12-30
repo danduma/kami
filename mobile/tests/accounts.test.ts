@@ -33,5 +33,5 @@ test('Android names accounts as the app does', () => {
   assert.equal(accountId({ server: office.server, userId: 'work' }), 'https://kami.example/work')
   const kotlin = (name: string) => readFileSync(new URL('../modules/turn-notifier/android/src/main/java/com/kami/notify/' + name, import.meta.url), 'utf8')
   assert.match(kotlin('Accounts.kt'), /val id get\(\) = "\$server\/\$name"/)
-  assert.equal(kotlin('TurnNotifierModule.kt').match(/"\$server\/\$account"/g)?.length, 2)
+  assert.equal(kotlin('TurnNotifierModule.kt').match(/"\$server\/\$account"/g)?.length, 4)
 })

@@ -20,8 +20,7 @@ test('a notification of the closed app leads to the message it announced', () =>
   assert.match(kotlin, /val key = "chat:\$session"/)
   assert.match(kotlin, /notify\(key, 1, notification\)/)
   // The message is named with its place in the chat, by which the app finds it on an older page.
-  const worker = readFileSync(new URL('../modules/turn-notifier/android/src/main/java/com/kami/notify/NoticeWorker.kt', import.meta.url), 'utf8')
-  assert.match(worker, /it\.getString\("messageId"\) \+ "#" \+ it\.getLong\("messageSeq"\)/)
+  assert.match(kotlin, /message\?\.takeIf \{ last\.optLong\("messageSeq"\) > 0 \}\?\.let \{ it \+ "#" \+ last\.getLong\("messageSeq"\) \}/)
 })
 
 test('a chat counts as read only while its end is on the screen', () => {

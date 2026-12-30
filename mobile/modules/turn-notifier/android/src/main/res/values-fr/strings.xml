@@ -1,0 +1,4 @@
+<resources>
+  <string name="kami_reply">Répondre</string>
+  <string name="kami_not_sent">Non envoyé. Ouvrez la discussion pour réessayer.</string>
+</resources>

@@ -1,0 +1,4 @@
+<resources>
+  <string name="kami_reply">回覆</string>
+  <string name="kami_not_sent">未傳送。請開啟對話重試。</string>
+</resources>

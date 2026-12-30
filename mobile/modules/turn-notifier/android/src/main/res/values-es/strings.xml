@@ -1,0 +1,4 @@
+<resources>
+  <string name="kami_reply">Responder</string>
+  <string name="kami_not_sent">No se envió. Abre el chat para volver a intentarlo.</string>
+</resources>

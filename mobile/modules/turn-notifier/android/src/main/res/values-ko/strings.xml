@@ -1,0 +1,4 @@
+<resources>
+  <string name="kami_reply">답장</string>
+  <string name="kami_not_sent">보내지 못했습니다. 채팅을 열어 다시 시도하세요.</string>
+</resources>

@@ -88,7 +88,6 @@ export const chinese: Readonly<Record<string, string>> = {
   'Account': '账号',
   'Scheduled tasks': '定时任务',
   'Sign out': '退出登录',
-  'Reply ready': '回复已完成',
   'Preparing browser and Office capabilities…': '正在准备浏览器与 Office 能力…',
   'Some plugins could not be prepared.': '部分插件未能准备完成。',
   'View plugins': '查看插件',

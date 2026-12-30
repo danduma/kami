@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import org.json.JSONObject
 
 internal object Notifications {
   const val WORK_ID = 4101
@@ -36,25 +37,53 @@ internal object Notifications {
   fun working(context: Context, title: String, text: String): Notification =
     builder(context, WORK, NotificationManager.IMPORTANCE_LOW, title, text, null, null).setOngoing(true).build()
 
-  fun reply(context: Context, key: String, title: String, text: String) {
+  fun show(context: Context, key: String, title: String, text: String) {
     val notification = builder(context, REPLIES, NotificationManager.IMPORTANCE_HIGH, title, text, Accounts.current(context), key)
       .setStyle(Notification.BigTextStyle().bigText(text)).setAutoCancel(true).build()
     manager(context).notify(key, 1, notification)
   }
 
-  /** Adds messages to the ones this chat still shows. `ids` are the chat messages they announce,
-   *  and `newest` is the one a tap leads to, as `id#seq`, if the last one is about a chat message. */
-  fun missed(context: Context, account: String, session: String, title: String, texts: List<String>, ids: List<String>, newest: String?) {
-    val key = "chat:$session"
-    val shown = manager(context).activeNotifications.firstOrNull { it.tag == key && it.id == 1 }?.notification?.extras
-    val messages = ArrayList((shown?.getStringArrayList(MESSAGES).orEmpty() + texts).takeLast(10))
-    val announced = ArrayList((shown?.getStringArrayList(IDS).orEmpty() + ids).distinct().takeLast(10))
-    val notification = builder(context, REPLIES, NotificationManager.IMPORTANCE_HIGH, title, messages.last(), account, key, newest)
+  /** Adds messages to the ones that the notification `key` still shows. `rows` come from the server. */
+  fun missed(context: Context, account: String, key: String, title: String, rows: List<JSONObject>) {
+    val shown = shown(context, key)?.extras
+    val messages = ArrayList((shown?.getStringArrayList(MESSAGES).orEmpty() + rows.map { it.getString("text") }).takeLast(10))
+    val announced = ArrayList((shown?.getStringArrayList(IDS).orEmpty() + rows.map { it.optString("messageId") }.filter { it.isNotEmpty() }).distinct().takeLast(10))
+    val last = rows.last()
+    val session = last.getString("sessionId")
+    val message = last.optString("messageId").ifEmpty { null }
+    val notification = builder(context, REPLIES, NotificationManager.IMPORTANCE_HIGH, title, messages.last(), account, key, message?.takeIf { last.optLong("messageSeq") > 0 }?.let { it + "#" + last.getLong("messageSeq") })
       .setStyle(Notification.BigTextStyle().bigText(messages.joinToString("\n\n"))).setNumber(messages.size)
       .addExtras(Bundle().apply { putStringArrayList(MESSAGES, messages); putStringArrayList(IDS, announced) })
-      .setDeleteIntent(DismissReceiver.intent(context, account, session, announced)).setAutoCancel(true).build()
+      .setDeleteIntent(DismissReceiver.intent(context, account, session, announced)).setAutoCancel(true)
+    val question = last.optJSONObject("question")
+    // A question with several parts, or a sign-in, is answered in the app.
+    if (!last.has("signIn") && (question == null || question.has("id"))) {
+      // What Kami began is quoted, so that both sides know what the answer is about.
+      val about = message.takeIf { !last.optBoolean("reply") }
+      notification.addAction(ReplyReceiver.action(context, account, session, last.optJSONArray("replies")?.strings().orEmpty(), question, about))
+    }
+    manager(context).notify(key, 1, notification.build())
+  }
+
+  /** Shows what the user answered below the message. The next one does not repeat what was answered. */
+  fun replied(context: Context, account: String, session: String, text: String) {
+    val key = "chat:$session"
+    val notification = Notification.Builder.recoverBuilder(context, shown(context, key) ?: return)
+      .setRemoteInputHistory(arrayOf(text)).setOnlyAlertOnce(true).setDeleteIntent(null).setActions(ReplyReceiver.action(context, account, session))
+      .addExtras(Bundle().apply { putStringArrayList(MESSAGES, ArrayList()); putStringArrayList(IDS, ArrayList()) }).build()
     manager(context).notify(key, 1, notification)
   }
+
+  /** Keeps the words, which are nowhere else. */
+  fun notSent(context: Context, account: String, session: String, text: String) {
+    val key = "chat:$session"
+    val problem = context.getString(R.string.kami_not_sent)
+    val notification = builder(context, REPLIES, NotificationManager.IMPORTANCE_HIGH, problem, text, account, key)
+      .setStyle(Notification.BigTextStyle().bigText(text)).setAutoCancel(true).addAction(ReplyReceiver.action(context, account, session)).build()
+    manager(context).notify(key, 1, notification)
+  }
+
+  private fun shown(context: Context, key: String) = manager(context).activeNotifications.firstOrNull { it.tag == key && it.id == 1 }?.notification
 
   /** Takes back the notifications of the account on the screen. Those of the others stay. */
   fun clearReplies(context: Context) {
