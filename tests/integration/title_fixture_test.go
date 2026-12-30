@@ -27,6 +27,8 @@ func fixtureTitleResponse(w http.ResponseWriter, r *http.Request) bool {
 	text := "Test conversation"
 	if bytes.Contains(body, []byte("Choose the emoji that a personal assistant shows")) {
 		text = "none" // The side call for the typing bubble is no Agent response either.
+	} else if bytes.Contains(body, []byte("Choose the one active topic that clearly fits")) {
+		text = "-" // Nor is the one that looks for the topic of a new chat.
 	} else if !bytes.Contains(body, []byte(prefix)) {
 		return false
 	}
