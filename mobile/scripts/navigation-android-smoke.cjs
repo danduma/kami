@@ -126,8 +126,8 @@ async function run() {
     checks.push('A request for an app begins in the Development topic')
 
     await tap('workspace-menu-button'); await tap('Settings'); await find('Assistant'); await wait(400); shot('settings')
-    for (const group of ['Accounts', 'AI', 'General']) await scrollTo(group)
-    shot('settings-end'); await press(await scrollTo('Devices')); await find('Back'); await find('This device').catch(() => {}); shot('devices')
+    for (const group of ['General', 'AI', 'Accounts']) await scrollTo(group)
+    shot('settings-end'); for (let left = 4; left; left--) { input('swipe', '500', '800', '500', '1500', '300'); await wait(200) } await press(await scrollTo('Devices')); await find('Back'); await find('This device').catch(() => {}); shot('devices')
     await back(); await find(/^(Assistant|General)$/); checks.push('Settings has five groups, and Back returns from a page inside it')
     for (let left = 4; left; left--) { input('swipe', '500', '800', '500', '1500', '300'); await wait(200) }
     await press(await scrollTo('Connectors')); await find('Search connectors'); shot('connectors')
