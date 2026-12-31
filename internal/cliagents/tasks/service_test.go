@@ -118,9 +118,11 @@ func TestMessageAndAnswerJoinTheRunningTurn(t *testing.T) {
 		t.Fatal("one question was answered twice")
 	}
 	// The message has a line of its own in the chat, where the work goes on. The answer has none.
-	if works := h.view(task.ID).Works; len(works) != 2 || works[0].State != "completed" || works[1].State != "running" && works[1].State != "waiting" {
-		t.Fatalf("works: %+v", works)
-	}
+	// It goes on there once the agent has the message.
+	eventually(t, "the work goes on in the line of the message", func() bool {
+		works := h.view(task.ID).Works
+		return len(works) == 2 && works[0].State == "completed" && (works[1].State == "running" || works[1].State == "waiting")
+	})
 	open()
 	eventually(t, "it completes", func() bool { return h.state(task.ID) == "completed" })
 }
