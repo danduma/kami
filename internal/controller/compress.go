@@ -12,11 +12,17 @@ import (
 // Below this an answer fits into one packet anyway.
 const worthCompressing = 1200
 
-// compressAnswer makes the lists and chats of a Host about four times smaller on their way to a client.
+// The lists and chats of a Host, and the files of its apps. Pictures, sound and models are small already.
+var compressed = map[string]bool{
+	"application/json": true, "application/javascript": true, "application/wasm": true, "image/svg+xml": true,
+	"text/css": true, "text/html": true, "text/javascript": true,
+}
+
+// compressAnswer makes text about four times smaller on its way to a client.
 // The Host is on the same computer as the Controller, and the client can be far away.
 func compressAnswer(r *http.Request, response *http.Response) {
 	kind, _, _ := mime.ParseMediaType(response.Header.Get("Content-Type"))
-	if r.Method != http.MethodGet || response.StatusCode != http.StatusOK || kind != "application/json" ||
+	if r.Method != http.MethodGet || response.StatusCode != http.StatusOK || !compressed[kind] ||
 		response.Header.Get("Content-Encoding") != "" || r.Header.Get("Range") != "" ||
 		(response.ContentLength >= 0 && response.ContentLength < worthCompressing) || !acceptsGzip(r) {
 		return
