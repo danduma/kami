@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
 import { PanResponder, StyleSheet, Text, View } from 'react-native'
 import { useLocale } from './locale'
-import { accent, muted, s } from './ui'
+import { accent, muted } from './palette'
+import { s } from './ui'
 import { surfaces } from './theme'
 
 export type EffortStop = { value: string; label: string }

@@ -12,7 +12,8 @@ import { useLocale } from './locale'
 import { accentText, strengthSlider, strengthStop, type Accent } from '../../frontend/src/bots/accent'
 import { EffortSlider } from './EffortSlider'
 import { applyAccent, dark, ownBubble } from './theme'
-import { Hint, ink, line, muted, s, standardBubble as standard, useReducedMotion, Switch, fieldLook } from './ui'
+import { fieldLook, ink, line, muted, standardBubble as standard } from './palette'
+import { Hint, s, useReducedMotion, Switch } from './ui'
 
 // The bot that was shown last, and a copy for each account.
 const preference = new File(Paths.document, 'chief.txt'), copyFile = (account: string) => new File(Paths.document, 'chief-' + sha256(account) + '.txt')
