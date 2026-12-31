@@ -171,6 +171,55 @@ func (i *installation) roomBeside(ctx context.Context, account string, beside ui
 	return outcome(i.helper(ctx, "room", data(volume, false), "--kind", roleHost, "--beside", strconv.FormatUint(beside, 10)))
 }
 
+// answerTime is long enough for a slow disk. A folder that hangs does so for hours.
+var answerTime = 30 * time.Second
+
+// reachable reads what the containers have of the computer's own folders. On a Mac all of them
+// hang while macOS asks on its screen whether Docker may open one, whoever caused that.
+func (i *installation) reachable(ctx context.Context, recipes []Recipe) error {
+	sources := sharedPaths(recipes)
+	if len(sources) == 0 {
+		return nil
+	}
+	mounts, command := []object{}, []string{"sh", "-c", `for p; do [ -d "$p" ] || cat "$p" >/dev/null || exit 1; done`, "sh"}
+	for index, source := range sources {
+		target := fmt.Sprintf("/shared/%d", index)
+		mounts, command = append(mounts, object{"Type": "bind", "Source": source, "Target": target, "ReadOnly": true}), append(command, target)
+	}
+	look, cancel := context.WithTimeout(ctx, answerTime)
+	defer cancel()
+	err := outcome(i.engine.aside(look, i.project+"-keeper-helper-shared", i.image, "", mounts, command...))
+	if err != nil && look.Err() != nil && ctx.Err() == nil {
+		return fmt.Errorf("Docker cannot read %s at the moment, so nothing was changed and Kami goes on. On a Mac, look at the screen of the computer that Kami runs on: macOS may be asking there whether Docker may use a folder. Answer it and try again", strings.Join(sources, " and "))
+	}
+	return err
+}
+
+// sharedPaths are the files and folders of the computer itself that containers use, without
+// Docker's socket, which is not in a shared folder.
+func sharedPaths(recipes []Recipe) []string {
+	var out []string
+	add := func(source string) {
+		if strings.HasPrefix(source, "/") && !strings.HasSuffix(source, ".sock") && !slices.Contains(out, source) {
+			out = append(out, source)
+		}
+	}
+	for _, recipe := range recipes {
+		host, _ := recipe.Create["HostConfig"].(object)
+		for _, bind := range list(host["Binds"]) {
+			source, _, _ := strings.Cut(fmt.Sprint(bind), ":")
+			add(source)
+		}
+		for _, mount := range list(host["Mounts"]) {
+			if mount, _ := mount.(object); mount["Type"] == "bind" {
+				source, _ := mount["Source"].(string)
+				add(source)
+			}
+		}
+	}
+	return out
+}
+
 func outcome(output string, err error) error {
 	var failed Failed
 	if errors.As(err, &failed) {

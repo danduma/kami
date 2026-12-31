@@ -3,10 +3,13 @@ package keeper
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -167,5 +170,48 @@ exec python3 -m http.server 8080`)
 		if (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", page, err)
 		}
+	}
+}
+
+// A pipe that nobody writes to is as silent as a shared folder while macOS waits for an answer.
+func TestDockerASharedFolderThatHangsIsNoticed(t *testing.T) {
+	engine := realEngine(t)
+	folder, err := filepath.Abs("../../work/tmp") // Docker on a Mac may not have the system's own temporary folder.
+	if err == nil {
+		err = os.MkdirAll(folder, 0o755)
+	}
+	if err == nil {
+		folder, err = os.MkdirTemp(folder, "keeper-shared-")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(folder) })
+	file, pipe := filepath.Join(folder, "settings"), filepath.Join(folder, "silent")
+	if err := errors.Join(os.WriteFile(file, []byte("KEY=secret"), 0o600), syscall.Mkfifo(pipe, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	i := &installation{engine: engine, project: "kami-keeper-test-" + uuid.NewString()[:8], image: "redis:8-alpine"}
+	using := func(paths ...string) []Recipe {
+		var binds []any
+		for _, path := range paths {
+			binds = append(binds, path+":/x:ro")
+		}
+		return []Recipe{{Create: object{"HostConfig": object{"Binds": binds}}}}
+	}
+	if err := i.reachable(t.Context(), using("/var/run/docker.sock", file, folder)); err != nil {
+		t.Fatal(err)
+	}
+	if err := i.reachable(t.Context(), using(filepath.Join(folder, "gone"))); err != nil && strings.Contains(err.Error(), "macOS") {
+		t.Fatal("a missing file was taken for a silent one:", err)
+	}
+	usual := answerTime
+	answerTime = 5 * time.Second
+	defer func() { answerTime = usual }()
+	if err := i.reachable(t.Context(), using(file, pipe)); err == nil || !strings.Contains(err.Error(), "Kami goes on") {
+		t.Fatal("not noticed:", err)
+	}
+	if left := docker(t, "", "ps", "--all", "--quiet", "--filter", "name="+i.project); left != "" {
+		t.Fatal("a container stayed:", left)
 	}
 }

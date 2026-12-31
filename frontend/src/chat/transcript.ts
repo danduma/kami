@@ -193,10 +193,13 @@ export function groupAssistantReplies(messages: Message[]): Message[] {
   })
 }
 
+/** Until 31 December 2026 a coding agent that had nothing to say left these words in the chat. */
+const filler = /^(Completed the turn\.|Tools completed:\n- [\s\S]*)$/
+
 /** A step that only used tools has nothing to show, and leaves no gap in the chat. `anchors` have something after them. */
 export function showsNothing(message: Message, results: Transcript['toolResults'], anchors?: ReadonlySet<string>) {
   return message.role === 'assistant' && !message.replyTo && !message.blocks.some(block => anchors?.has(block.id))
-    && groupDisplayBlocks(message.blocks, results).every(block => block.type === 'text' && !splitReplies(block.text).text.trim())
+    && groupDisplayBlocks(message.blocks, results).every(block => block.type === 'text' && !splitReplies(block.text).text.trim().replace(filler, ''))
 }
 
 const noResults: Transcript['toolResults'] = {}

@@ -119,3 +119,26 @@ func TestTheSameModelKeepsTheCLIOpen(t *testing.T) {
 		t.Fatal("an unchanged choice closed the CLI")
 	}
 }
+
+func TestOnlyATaskMustSaySomething(t *testing.T) {
+	silent := `{"out":{"method":"turn/completed","params":{"threadId":"fixture","turn":{"id":"turn-one","status":"completed"}}}}
+`
+	for chat, want := range map[string]string{"": "Completed the turn.", "chat-one": ""} {
+		e, _ := testEngine(t, t.TempDir(), fixture(t, anyTurn(silent)))
+		s, err := e.Create(t.Context(), enginebridge.SessionOptions{Scope: "application:one", Chat: chat, Workspace: t.TempDir()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := s.Submit(t.Context(), input("one"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st := await(t, s, r); st.Execution != "completed" {
+			t.Fatalf("%+v", st)
+		}
+		out, err := s.Result(t.Context(), r)
+		if err != nil || len(out.Content) != 1 || out.Content[0].Text != want {
+			t.Errorf("chat %q: %+v %v", chat, out, err)
+		}
+	}
+}

@@ -762,7 +762,7 @@ func (a *NativeLoop) runClaimed(ctx context.Context, releaseAdmission func()) (a
 			return "", err
 		}
 		maxTokensSeen = maxTokensSeen || response.MaxTokens
-		said, worked = said || strings.TrimSpace(response.Content) != "", worked || len(response.ToolCalls) > 0
+		said, worked = said || strings.TrimSpace(response.Content) != "", worked || response.Worked || len(response.ToolCalls) > 0
 		answer = response.Content
 		if err = a.session.Flush(ctx); err != nil {
 			a.endStreamAttempt(response.AttemptID, response.StreamCount, "", 0, false)

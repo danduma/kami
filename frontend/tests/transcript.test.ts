@@ -90,6 +90,9 @@ test('the steps behind an answer are not shown, and a message of steps only show
   assert.equal(showsNothing(steps, {}, new Set(['a'])), false) // Something stands after that step.
   assert.equal(showsNothing(steps, { a: { images: [{ id: 'i', type: 'image', attachment: { attachmentId: 'i' } }] } }), false)
   assert.equal(showsNothing({ ...steps, blocks: [tool('a'), text] }, {}), false)
+  // What a quiet coding agent used to leave behind.
+  for (const words of ['Completed the turn.', 'Tools completed:\n- Bash']) assert.equal(showsNothing({ ...steps, blocks: [{ ...text, text: words }] }, {}), true)
+  assert.equal(showsNothing({ ...steps, blocks: [{ ...text, text: 'Completed the turn. It took an hour.' }] }, {}), false)
 })
 
 test('tool images follow their calls in live and replayed chat', () => {

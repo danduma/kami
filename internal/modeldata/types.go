@@ -52,6 +52,8 @@ type AssistantMessage struct {
 	StreamRecords []any `json:"-"`
 	StreamCount   int   `json:"-"`
 	Interrupted   bool  `json:"-"`
+	// Worked is set when who answered used tools of its own, which are not in ToolCalls.
+	Worked bool `json:"-"`
 }
 
 // Provider-reported token telemetry, not Credits balance or a charge.

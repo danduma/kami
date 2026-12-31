@@ -167,7 +167,7 @@ func (c *CLIConversation) StreamChunks(ctx context.Context, messages []agent.Mes
 			return modeldata.AssistantMessage{}, err
 		}
 	}
-	text, err := c.follow(ctx, session, run, sink)
+	text, worked, err := c.follow(ctx, session, run, sink)
 	settled := state
 	settled.Run = ""
 	if err == nil {
@@ -184,7 +184,11 @@ func (c *CLIConversation) StreamChunks(ctx context.Context, messages []agent.Mes
 	if err != nil {
 		return modeldata.AssistantMessage{}, err
 	}
-	return modeldata.AssistantMessage{Content: text, OutputBlocks: []modeldata.AssistantOutputBlock{{Type: "text", Text: text}}}, nil
+	answer := modeldata.AssistantMessage{Content: text, Worked: worked}
+	if text != "" {
+		answer.OutputBlocks = []modeldata.AssistantOutputBlock{{Type: "text", Text: text}}
+	}
+	return answer, nil
 }
 
 // session resumes the saved session, or makes one whose UUID is saved before it exists.
@@ -226,11 +230,11 @@ func (c *CLIConversation) session(ctx context.Context, state *sessionmeta.Engine
 var errTurnCancelled = errors.New("the turn was stopped")
 
 // follow streams the run until it ends. Text deltas are partial; the answer is the
-// run's result, which closes the text block.
-func (c *CLIConversation) follow(ctx context.Context, session enginebridge.Session, run enginebridge.RunRef, sink agent.ModelStreamSink) (string, error) {
+// run's result, which closes the text block. It also tells whether the agent used a tool.
+func (c *CLIConversation) follow(ctx context.Context, session enginebridge.Session, run enginebridge.RunRef, sink agent.ModelStreamSink) (answer string, worked bool, err error) {
 	sub, err := session.Subscribe(ctx, run)
 	if err != nil {
-		return "", err
+		return "", worked, err
 	}
 	defer sub.Cancel()
 	blocks := &chunkBlocks{sink: sink}
@@ -239,20 +243,21 @@ func (c *CLIConversation) follow(ctx context.Context, session enginebridge.Sessi
 		select {
 		case <-ctx.Done():
 			_ = session.Cancel(context.WithoutCancel(ctx), run)
-			return "", ctx.Err()
+			return "", worked, ctx.Err()
 		case event, open := <-events:
 			if !open {
 				events = nil
 				break
 			}
+			worked = worked || event.Type == "tool.started"
 			if err := blocks.live(event); err != nil {
-				return "", err
+				return "", worked, err
 			}
 		}
 	}
 	state, err := session.Inspect(ctx, run)
 	if err != nil {
-		return "", err
+		return "", worked, err
 	}
 	if c.Ran != nil {
 		c.Ran(state)
@@ -260,19 +265,19 @@ func (c *CLIConversation) follow(ctx context.Context, session enginebridge.Sessi
 	switch state.Execution {
 	case "completed":
 	case "cancelled":
-		return "", errTurnCancelled
+		return "", worked, errTurnCancelled
 	case "failed":
 		if state.Failure != nil {
-			return "", state.Failure
+			return "", worked, state.Failure
 		}
-		return "", enginebridge.NewError("engine_unavailable", "the agent failed")
+		return "", worked, enginebridge.NewError("engine_unavailable", "the agent failed")
 	default:
 		// The subscription ended without an end, as when the engine closes.
-		return "", enginebridge.NewError("engine_unavailable", "the agent stopped before it answered")
+		return "", worked, enginebridge.NewError("engine_unavailable", "the agent stopped before it answered")
 	}
 	output, err := session.Result(ctx, run)
 	if err != nil {
-		return "", err
+		return "", worked, err
 	}
 	var text strings.Builder
 	for _, block := range output.Content {
@@ -283,7 +288,10 @@ func (c *CLIConversation) follow(ctx context.Context, session enginebridge.Sessi
 			text.WriteString(block.Text)
 		}
 	}
-	return text.String(), blocks.finish(text.String())
+	if answer = strings.TrimSpace(text.String()); answer != "" {
+		answer = text.String()
+	}
+	return answer, worked, blocks.finish(answer)
 }
 
 // chunkBlocks turns live events into the block vocabulary of the native stream. Tool use
@@ -339,11 +347,13 @@ func (b *chunkBlocks) finish(answer string) error {
 			return err
 		}
 	}
-	if err := b.open(&b.text, "text"); err != nil {
-		return err
-	}
-	if err := b.sink(agent.ModelStreamChunk{"type": "block-end", "index": *b.text, "block": agent.ModelStreamChunk{"type": "text", "text": answer}}); err != nil {
-		return err
+	if answer != "" || b.text != nil {
+		if err := b.open(&b.text, "text"); err != nil {
+			return err
+		}
+		if err := b.sink(agent.ModelStreamChunk{"type": "block-end", "index": *b.text, "block": agent.ModelStreamChunk{"type": "text", "text": answer}}); err != nil {
+			return err
+		}
 	}
 	return b.sink(agent.ModelStreamChunk{"type": "finish", "reason": agent.ModelStreamChunk{"kind": "stop"}})
 }

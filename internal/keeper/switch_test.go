@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"slices"
 	"testing"
 	"time"
 )
@@ -20,7 +21,7 @@ type computer struct {
 	held    bool
 	// broken images do not answer. An image that converts leaves the data in a newer format.
 	broken, converts map[string]bool
-	noRoom           bool
+	noRoom, silent   bool
 	actions, crashAt int
 	t                *testing.T
 }
@@ -46,6 +47,12 @@ func (c *computer) recipes(context.Context, string, Version, Version) ([]Recipe,
 func (c *computer) room(context.Context, string) error {
 	if c.noRoom {
 		return errors.New("4 GB are missing")
+	}
+	return nil
+}
+func (c *computer) reachable(context.Context, []Recipe) error {
+	if c.silent {
+		return errors.New("the folder does not answer")
 	}
 	return nil
 }
@@ -171,6 +178,31 @@ func TestAVersionIsInstalledAndKept(t *testing.T) {
 	}
 	if a := f.settled("good", 7); a.Waiting != nil || a.Kept != "good" {
 		t.Fatalf("%+v", a)
+	}
+}
+
+func TestAFolderThatDoesNotAnswerLeavesKamiRunning(t *testing.T) {
+	f := newFixture(t)
+	f.silent = true
+	if err := f.keeper().Install(t.Context(), "alice", "good"); err == nil {
+		t.Fatal("installed without the folder")
+	}
+	if err := f.keeper().Restore(t.Context(), "alice", "copy-0"); err == nil {
+		t.Fatal("restored without the folder")
+	}
+	f.settled(Factory, 7)
+	if f.actions != 0 {
+		t.Fatalf("%d things were done to a Kami that has to go on", f.actions)
+	}
+}
+
+func TestSharedPathsAreThoseOfTheComputer(t *testing.T) {
+	got := sharedPaths([]Recipe{{Create: object{"HostConfig": object{
+		"Binds":  []any{"/var/run/docker.sock:/var/run/docker.sock", "/Users/ana/kami/.env:/config/deployment.env:ro", "data:/root/harness"},
+		"Mounts": []any{object{"Type": "bind", "Source": "/Users/ana/kami/configs/default.yaml"}, object{"Type": "bind", "Source": "/Users/ana/kami/.env"}, object{"Type": "volume", "Source": "doors"}},
+	}}}, {Create: object{}}})
+	if want := []string{"/Users/ana/kami/.env", "/Users/ana/kami/configs/default.yaml"}; !slices.Equal(got, want) {
+		t.Fatalf("%q", got)
 	}
 }
 

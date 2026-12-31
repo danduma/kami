@@ -23,6 +23,7 @@ type fakeCLI struct {
 	answer   func(input string) (string, *enginebridge.Error)
 	hold     chan struct{} // when set, a turn waits for it or for Cancel
 	creates  int
+	quiet    int // so many turns only use a tool and say nothing
 }
 
 func newFakeCLI() *fakeCLI {
@@ -94,8 +95,19 @@ func (s *fakeCLISession) Submit(_ context.Context, in enginebridge.Input) (engin
 	s.inputs = append(s.inputs, text)
 	s.mu.Unlock()
 	events, hold := r.events, s.engine.hold // A test may set others for a later start.
+	quiet := s.engine.quiet > 0
+	if quiet {
+		s.engine.quiet--
+	}
 	go func() {
 		events <- enginebridge.LiveEvent{Type: "tool.started", Label: "Bash", Text: "ls"}
+		if quiet {
+			s.mu.Lock()
+			r.state = enginebridge.RunState{Admission: "accepted", Context: "applied", Execution: "completed", ResultAvailable: true}
+			s.mu.Unlock()
+			close(events)
+			return
+		}
 		events <- enginebridge.LiveEvent{Type: "text.delta", Text: "answer "}
 		if hold != nil {
 			select {
@@ -193,6 +205,40 @@ func conversationLoop(t *testing.T, engine *fakeCLI, state ConversationState, ch
 		t.Fatal(err)
 	}
 	return loop, live
+}
+
+// An agent reports, and the chat has nothing to say yet: nothing stands in it. When the owner
+// asked, the same silence is asked about once more.
+func TestAQuietTurnOfACLILeavesNoMessage(t *testing.T) {
+	engine := newFakeCLI()
+	loop, live := conversationLoop(t, engine, MetadataState{Store: &sessionmeta.Store{Root: t.TempDir()}}, uuid.NewString())
+	ctx := context.Background()
+	engine.quiet = 1
+	report := `{"id":"` + uuid.NewString() + `","role":"user","source":{"kind":"agent-message"},"content":[{"type":"text","text":"One of three searches is done."}]}`
+	if _, err := loop.AcceptMessage(ctx, []byte(report)); err != nil {
+		t.Fatal(err)
+	}
+	if ran, answer, err := loop.RunNext(ctx); !ran || answer != "" || err != nil {
+		t.Fatalf("quiet turn: %v %q %v", ran, answer, err)
+	}
+	inputs := func() (n int) {
+		for _, s := range engine.sessions {
+			n += len(s.inputs)
+		}
+		return n
+	}
+	if inputs() != 1 {
+		t.Fatalf("the agent was asked %d times", inputs())
+	}
+	for _, event := range live.DurableEvents() {
+		if event.Type == "assistant/message" && !strings.Contains(string(event.Data), `"content":[]`) {
+			t.Fatalf("something stands in the chat: %s", event.Data)
+		}
+	}
+	engine.quiet = 1
+	if answer, err := loop.RunTextTurn(ctx, "Any news?"); err != nil || !strings.HasPrefix(answer, "answer to:") || inputs() != 3 {
+		t.Fatalf("the owner got %q %v after %d inputs", answer, err, inputs())
+	}
 }
 
 func TestConversationRunsChatTurnsOnACLIWithoutNativeCredentials(t *testing.T) {

@@ -321,7 +321,8 @@ func (s *session) finish(r *run, state string, f *enginebridge.Error) {
 	notice := Notice{ID: resultNotice(r), Source: r.Source, Session: s.ref, Run: s.runRef(r), Failure: copyJSON(f)}
 	if state == "completed" {
 		text := r.Text
-		if strings.TrimSpace(text) == "" {
+		// A task has to say something. A chat may stay quiet, and Kami asks again there if somebody waits.
+		if strings.TrimSpace(text) == "" && s.data.Options.Chat == "" {
 			if len(r.Tools) > 0 {
 				text = "Tools completed:\n- " + strings.Join(r.Tools, "\n- ")
 			} else {
@@ -329,7 +330,7 @@ func (s *session) finish(r *run, state string, f *enginebridge.Error) {
 			}
 		}
 		if r.Note != "" {
-			text += "\n" + r.Note
+			text = strings.TrimSpace(text + "\n" + r.Note)
 		}
 		id := r.Turn
 		if id == "" {

@@ -17,6 +17,9 @@ type place interface {
 	recipes(ctx context.Context, account string, from, to Version) ([]Recipe, error)
 	// room fails if there is not enough space for a copy of the data. It changes nothing.
 	room(ctx context.Context, account string) error
+	// reachable fails if a folder of the computer that the containers use cannot be read now.
+	// It is asked while Kami still runs, because nothing starts again without that folder.
+	reachable(ctx context.Context, recipes []Recipe) error
 	// hold keeps the Controller from starting the account's Host until release.
 	hold(account string) error
 	release(account string) error
@@ -87,7 +90,7 @@ func (k *Keeper) Install(ctx context.Context, account, id string) error {
 	if err != nil {
 		return err
 	}
-	if err := errors.Join(k.place.tidy(account, a.copies()), k.place.room(ctx, account)); err != nil {
+	if err := errors.Join(k.place.tidy(account, a.copies()), k.place.room(ctx, account), k.place.reachable(ctx, recipes)); err != nil {
 		return err
 	}
 	step := &Step{From: from.ID, To: to.ID, Phase: phaseStopping, Started: k.now(), Recipes: recipes}
@@ -277,7 +280,7 @@ func (k *Keeper) Restore(ctx context.Context, account, name string) error {
 	if err != nil {
 		return err
 	}
-	if err := errors.Join(k.place.tidy(account, append(a.copies(), name)), k.place.room(ctx, account)); err != nil {
+	if err := errors.Join(k.place.tidy(account, append(a.copies(), name)), k.place.room(ctx, account), k.place.reachable(ctx, step.Recipes)); err != nil {
 		return err
 	}
 	step.Restore, step.Reason = true, "you chose to restore older data"
