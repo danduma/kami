@@ -48,10 +48,10 @@ Checked on 29 December 2026 with `agent-browser`. Sites change: if one fails, lo
 
 | For | Address |
 | --- | --- |
-| Booking.com | `https://www.booking.com/searchresults.html?ss=Chiang+Mai&checkin=2027-03-08&checkout=2027-04-05&group_adults=1&no_rooms=1&group_children=0&selected_currency=USD&order=price`. With a gym: `&nflt=hotelfacility%3D11`. Shows the total for the whole stay |
-| Agoda | `https://www.agoda.com/search?city=7401&checkIn=2027-03-08&checkOut=2027-04-05&rooms=1&adults=1&children=0`. With a gym: `&hotelFacility=92`. The city's number is in the address after one search there. Shows one night before taxes and fees: choose **Total price for full stay** and the currency once under **Price display**, before you compare |
+| Booking.com | `https://www.booking.com/searchresults.html?ss=Lisbon&checkin=2027-05-10&checkout=2027-05-17&group_adults=1&no_rooms=1&group_children=0&selected_currency=USD&order=price`. With a gym: `&nflt=hotelfacility%3D11`. Shows the total for the whole stay |
+| Agoda | `https://www.agoda.com/search?city=NUMBER&checkIn=2027-05-10&checkOut=2027-05-17&rooms=1&adults=1&children=0`. With a gym: `&hotelFacility=92`. The city's number is in the address after one search there. Shows one night before taxes and fees: choose **Total price for full stay** and the currency once under **Price display**, before you compare |
 | Google Hotels | `https://www.google.com/travel/search?q=hotels with gym lisbon 10 may 2027 to 17 may 2027&hl=en&curr=USD`. Look whether it took the dates |
-| Kayak, hotels | `https://www.kayak.com/hotels/Chiang-Mai/2027-03-08/2027-04-05/1adults?sort=price_a` |
+| Kayak, hotels | `https://www.kayak.com/hotels/Lisbon/2027-05-10/2027-05-17/1adults?sort=price_a` |
 | Google Flights | `https://www.google.com/travel/flights?q=Flights from BER to LIS on 2027-05-10 one way&hl=en&curr=USD` |
 | Amazon | `https://www.amazon.com/s?k=dumbbells`, or the shop of the user's country |
 
