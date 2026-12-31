@@ -48,10 +48,10 @@ Checked on 29 December 2026 with `agent-browser`. Sites change: if one fails, lo
 
 | For | Address |
 | --- | --- |
-| Booking.com | `https://www.booking.com/searchresults.html?ss=Chiang+Mai&checkin=2027-01-05&checkout=2027-02-02&group_adults=1&no_rooms=1&group_children=0&selected_currency=USD&order=price`. With a gym: `&nflt=hotelfacility%3D11`. Shows the total for the whole stay |
-| Agoda | `https://www.agoda.com/search?city=7401&checkIn=2027-01-05&checkOut=2027-02-02&rooms=1&adults=1&children=0`. With a gym: `&hotelFacility=92`. The city's number is in the address after one search there. Shows one night before taxes and fees: choose **Total price for full stay** and the currency once under **Price display**, before you compare |
+| Booking.com | `https://www.booking.com/searchresults.html?ss=Chiang+Mai&checkin=2027-03-08&checkout=2027-04-05&group_adults=1&no_rooms=1&group_children=0&selected_currency=USD&order=price`. With a gym: `&nflt=hotelfacility%3D11`. Shows the total for the whole stay |
+| Agoda | `https://www.agoda.com/search?city=7401&checkIn=2027-03-08&checkOut=2027-04-05&rooms=1&adults=1&children=0`. With a gym: `&hotelFacility=92`. The city's number is in the address after one search there. Shows one night before taxes and fees: choose **Total price for full stay** and the currency once under **Price display**, before you compare |
 | Google Hotels | `https://www.google.com/travel/search?q=hotels with gym lisbon 10 may 2027 to 17 may 2027&hl=en&curr=USD`. Look whether it took the dates |
-| Kayak, hotels | `https://www.kayak.com/hotels/Chiang-Mai/2027-01-05/2027-02-02/1adults?sort=price_a` |
+| Kayak, hotels | `https://www.kayak.com/hotels/Chiang-Mai/2027-03-08/2027-04-05/1adults?sort=price_a` |
 | Google Flights | `https://www.google.com/travel/flights?q=Flights from BER to LIS on 2027-05-10 one way&hl=en&curr=USD` |
 | Amazon | `https://www.amazon.com/s?k=dumbbells`, or the shop of the user's country |
 
@@ -66,17 +66,58 @@ The currency on a page can be that of Kami's own place, whatever the address say
 Filter and sort on the site first, so that the best ones come first, and scroll for more if the list
 goes on. Put what you find into one table: name, total with taxes, what the user asked for, address.
 
+## Look where the good offers are
+
+The first page of one site, sorted by price, shows the cheapest and not the best. Before you call a
+search done:
+
+- **Search by what matters most to the user.** If it should be central, filter by district or sort by
+  distance too. A cheap place far outside does not replace a central one.
+- **Look a little above the budget,** about 15 percent. The user may want to know what that buys.
+- **For a stay of weeks,** look at monthly prices: the site of the hotel or serviced apartment,
+  Airbnb, which takes the monthly discount off by itself, and pages in the language of the place. Such prices
+  are often a fraction of the nightly ones, and rarely can be booked at once: they need an enquiry.
+- **Compare the terms too.** The same room often has a cheap price without a refund and one that can be
+  cancelled. Note both.
+- **Try two shorter stays** if one stretch is dear or full, when the user is open to it, and say whether it helps.
+- **Use what they are entitled to:** member prices of sites where they have an account or a status. Say what it costs without.
+
+## What to find out about each option
+
+Open the page of every option that is worth naming, with the user's dates, and read recent reviews for
+their wishes: search them for "noise", "quiet", "wifi", "gym" or whatever counts. Note:
+
+- the exact name, the district, and how far it is from what the user wants to be near;
+- the total with taxes and fees for the whole time, in the user's currency, and what is not in it, such as
+  electricity, cleaning or a deposit;
+- the room or model: size, bed, desk, or whatever else counts;
+- until when it can be cancelled free of charge, when it is paid, and how many are left;
+- the score with the number of reviews, and what guests say about each wish, with the date. Old reviews and the
+  owner's photos are weak evidence: say so;
+- its catch;
+- the address that opens it with the dates, and when you looked.
+
+Write what you could not find out as unknown. Do not leave it away.
+
 ## Before you answer
 
 - **Enough to choose from.** For "find me a hotel", compare at least three sources, and bring three real
   options that meet the must-haves, if that many exist. One lead is a beginning, not a result.
-- **Each one checked.** Open the page of every option that you recommend, with the user's dates. Confirm
-  that it is free, the total with taxes and fees, and each must-have. A photo or a recent review settles
-  whether a gym is good or was removed.
+- **Each one checked.** Confirm on its own page that it is free, the total with taxes and fees, and each must-have.
 - **Totals that can be compared.** The same nights and people, taxes in, one currency.
-- **Say it as a result.** Begin with the best option, its total and a link that opens with their dates.
-  Then the others, and what is still open about each. Do not list which sites had errors: that helps
-  nobody. If something that matters is missing, say what it is and what you do next about it.
+- **Nothing dropped in silence.** Name what you looked at and left out, each with its reason in a few
+  words: over budget by how much, sold out, noisy, no pool. For one that is doubtful and not ruled out,
+  say what is doubtful: whoever decides may see it differently.
+- **Something to fall back on.** If the best one still has to confirm, name one that can be booked now and cancelled free
+  of charge, and until when.
+
+**If you work for another agent or for Kami,** report all of this for every option, also for those just
+above the budget and those that you left out. Kami joins your report with others and writes to the user,
+and it can only pass on what you give it. Put the sites that did not work in one line at the end.
+
+**If you answer the user yourself,** begin with the option that fits their wishes best, and give them what
+they need to decide, with a plan and not only a list. Do not list which sites had errors: that helps
+nobody. If something that matters is missing, say what it is and what you do next about it.
 
 If nothing meets every wish, say so with numbers: how many you saw, what the nearest ones cost, and
 which wish to loosen to get which place.

@@ -114,7 +114,7 @@ func newJourney(t *testing.T) *journey {
 	shells, source := &chatShells{}, &cliToolSource{root: j.root, presets: newHostPresetRegistry(), connectors: accounts}
 	t.Cleanup(source.Close)
 	j.agents, err = openHostCLIAgents(t.Context(), j.root, clifixture.Unconfined{}, func(bool) []string { return []string{"PATH=/usr/bin:/bin"} }, settings, j.desk.agentEvent,
-		taskChat(j.native, inputattachments.Store{}), taskHooks{Deliver: deliverTaskNews(j.native, nil), Shells: shells, Selection: source.selection,
+		taskChat(j.native, inputattachments.Store{}), taskHooks{Deliver: deliverTaskNews(j.native, nil, nil), Shells: shells, Selection: source.selection,
 			Withdraw: func(task, why string) error { return j.desk.Withdraw(approvals.Origin{Task: task}, why) }}, source.tools)
 	if err != nil || j.agents == nil {
 		t.Fatal(j.agents, err)

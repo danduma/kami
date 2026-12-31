@@ -190,7 +190,7 @@ func TestAScheduledTasksAgentAsksFirst(t *testing.T) {
 
 	approval := taskApprovals{planned: planned, requests: desk.Get, tasks: new(atomic.Pointer[tasks.Service])}
 	source := &cliToolSource{root: root, presets: newHostPresetRegistry(), connectors: accounts, approvals: approval}
-	hooks := taskHooks{Deliver: deliverTaskNews(f.native, nil), Opened: approval.tasks.Store}
+	hooks := taskHooks{Deliver: deliverTaskNews(f.native, nil, nil), Opened: approval.tasks.Store}
 	tape, finish := heldTurn(t, "start", "I asked for item 1.")
 	host := openRecordedTasks(t, f.native, root, tape, hooks)
 	chat, build := uuid.NewString(), f.native.Build

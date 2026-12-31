@@ -193,6 +193,15 @@ An agent gets the task and the owner's last three messages word for word, so tha
 reading by Kami does not decide the result. To keep a chat light, what a connected account
 answers there is cut at 10,000 characters; an agent gets 40,000.
 
+For a wide search, each CLI gets the whole question and a part of its own. Changed on 31 December
+2026: before, the chat waited in silence for the last agent, and then named a few prices and a
+document. Now it tells each result when it comes, and ends with a recommendation from which the
+owner can decide: a pick by their wishes, the catch of every option, what was left out and why,
+and a plan. Below the news of a task the Host says what else works for the chat
+(`internal/host/task_overview.go`), so that the chat knows when the whole answer is due. The
+background Agent sees the tasks of all chats from the last 12 hours, so that it does not start a
+search again that a chat has under way.
+
 Kami checks the results of its agents and reports back. The first available CLI in
 the owner's order takes the task unless a particular one is needed. OpenCode can work
 with a connected subscription or the providers in model settings. If no CLI is ready,

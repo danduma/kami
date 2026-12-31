@@ -161,20 +161,28 @@ const maxOutcome = 32 << 10
 // taskChat connects tasks with the chats that start them: attachments come from the
 // chat's own files, and questions and outcomes go back to it.
 func taskChat(native *hostruntime.NativeHost, store inputattachments.Store) cliagent.Options {
-	deliver := deliverTaskNews(native, nil)
+	deliver := deliverTaskNews(native, nil, nil)
 	return cliagent.Options{Held: func(s enginebridge.SessionRef) bool { return executor.TaskBrowserHeld(s.Handle) }, Resource: store.Open, Notify: func(ctx context.Context, n cliagent.Notice) error {
 		return deliver(ctx, tasks.Task{ID: n.Session.Handle}, n)
 	}}
 }
 
 // deliverTaskNews tells the chat that started a task, or the background Agent if it did.
-func deliverTaskNews(native *hostruntime.NativeHost, background func() *backgroundService) func(context.Context, tasks.Task, cliagent.Notice) error {
+// beside gives what else works for that chat, and may be nil.
+func deliverTaskNews(native *hostruntime.NativeHost, background func() *backgroundService, beside func(context.Context, tasks.Task) (string, error)) func(context.Context, tasks.Task, cliagent.Notice) error {
 	return func(ctx context.Context, task tasks.Task, n cliagent.Notice) error {
 		if n.Parent == "" {
 			return nil // The caller reads the result itself.
 		}
 		id := newsID(n)
 		text, quiet := taskNews(task, n)
+		if beside != nil && !quiet && n.Question == nil {
+			others, err := beside(ctx, task)
+			if err != nil {
+				slog.Warn("read what else works for a chat", "chat", n.Parent, "error", err) // The result itself matters more.
+			}
+			text += others
+		}
 		if background != nil {
 			if b := background(); b != nil && b.owns(n.Parent) {
 				if quiet {

@@ -116,7 +116,7 @@ func newAgentBench(t *testing.T, tape string) *agentBench {
 	options := taskChat(native, inputattachments.Store{})
 	options.Root, options.Backend = folders.Session(""), backend
 	b.host = &hostCLIAgents{Manager: &cliagents.Manager{Accounts: accounts}}
-	b.host.Engine, b.host.Tasks, err = openTasks(t.Context(), options, tasks.Options{Folders: folders, Programs: clifixture.Unconfined{}, Home: func(bool) []string { return nil }, Pick: backend.Pick, Publish: publish}, taskHooks{Deliver: deliverTaskNews(native, nil)})
+	b.host.Engine, b.host.Tasks, err = openTasks(t.Context(), options, tasks.Options{Folders: folders, Programs: clifixture.Unconfined{}, Home: func(bool) []string { return nil }, Pick: backend.Pick, Publish: publish}, taskHooks{Deliver: deliverTaskNews(native, nil, nil)})
 	b.must(err)
 	t.Cleanup(func() { _ = b.host.Engine.Close(context.Background()) })
 

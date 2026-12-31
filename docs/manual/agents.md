@@ -3,7 +3,7 @@ title: How bigger work gets done
 description: Kami hands long work to coding agents, shows what they do and checks the result.
 ---
 
-You talk to Kami. What takes a few steps, such as making a playlist or adding an event, it does itself. Longer work is done by agents: Claude Code, Codex, Antigravity or OpenCode. Kami picks the one that fits the work, tells it what to do, checks what comes back and reports to you. For a wide search of the internet, such as a place to stay or a comparison of products, it sends all you have at once, because each finds different things, and makes one answer of what they bring back. You can go on talking in the meantime.
+You talk to Kami. What takes a few steps, such as making a playlist or adding an event, it does itself. Longer work is done by agents: Claude Code, Codex, Antigravity or OpenCode. Kami picks the one that fits the work, tells it what to do, checks what comes back and reports to you. For a wide search of the internet, such as a place to stay or a comparison of products, it sends all you have at once, and each searches its own part. Kami tells you what each one found as soon as it is back. At the end you get a recommendation: which one it would take and why, what is wrong with each, what it left out, and what to do first. You can go on talking in the meantime.
 
 ![Two agents at work in a chat](images/agents.png)
 

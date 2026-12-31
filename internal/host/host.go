@@ -1166,7 +1166,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 		desk.agentEvent(name, data)
 	}
 	openedAgents, openErr := sim.openAgents(runCtx, root, builder, homes.environment, account, agentEvent, taskChat(native, inputattachments.Store{Files: files, Images: images}), taskHooks{
-		Deliver: self.news(appChats.news(deliverTaskNews(native, backgroundRef.Load), backgroundRef.Load)), Context: appChats.notes(topicNotes(accountMemory)),
+		Deliver: self.news(appChats.news(deliverTaskNews(native, backgroundRef.Load, besideTask(taskApproval.tasks)), backgroundRef.Load)), Context: appChats.notes(topicNotes(accountMemory)),
 		Withdraw: func(task, why string) error { return desk.Withdraw(approvals.Origin{Task: task}, why) },
 		Opened:   taskApproval.tasks.Store,
 		Shells:   shells, Selection: toolSource.selection, ChatTools: conversations.sessionTools,

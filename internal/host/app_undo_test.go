@@ -59,7 +59,7 @@ func TestTheAppsAgentReadsItsFilesAgainAfterAnUndo(t *testing.T) {
 	second := f.publish(app, "totals and dark mode")
 	tape, finish := appTape(t)
 	noTopic := func(context.Context, tasks.Task) (string, error) { return "", nil }
-	host := openRecordedTasks(t, f.native, f.root, tape, taskHooks{Deliver: f.chats.news(deliverTaskNews(f.native, nil), nil), Context: f.chats.notes(noTopic)})
+	host := openRecordedTasks(t, f.native, f.root, tape, taskHooks{Deliver: f.chats.news(deliverTaskNews(f.native, nil, nil), nil), Context: f.chats.notes(noTopic)})
 	f.chats.agents = func() *hostCLIAgents { return host }
 	ask := func(prompt string) string {
 		t.Helper()

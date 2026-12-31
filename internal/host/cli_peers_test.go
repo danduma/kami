@@ -32,7 +32,7 @@ func TestAHelperWorksWithTheAccessOfItsOrchestrator(t *testing.T) {
 	approval := taskApprovals{planned: d.planned, requests: d.desk.Get, tasks: new(atomic.Pointer[tasks.Service])}
 	source := &cliToolSource{root: d.root, presets: newHostPresetRegistry(), connectors: d.accounts, approvals: approval}
 	tape, _ := heldTurn(t, "start", "Done.")
-	host := openRecordedTasks(t, d.native, d.root, tape, taskHooks{Deliver: deliverTaskNews(d.native, nil), Opened: approval.tasks.Store})
+	host := openRecordedTasks(t, d.native, d.root, tape, taskHooks{Deliver: deliverTaskNews(d.native, nil, nil), Opened: approval.tasks.Store})
 	folder, err := os.MkdirTemp("/tmp", "kami-cli12-")
 	if err != nil {
 		t.Fatal(err)
@@ -148,7 +148,7 @@ func TestAFinishedHelpersRequestWaitsForTheOwner(t *testing.T) {
 			if err := os.WriteFile(tape, []byte(string(first)+second), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			host := openRecordedTasks(t, d.native, d.root, tape, taskHooks{Deliver: deliverTaskNews(d.native, nil), Opened: approval.tasks.Store,
+			host := openRecordedTasks(t, d.native, d.root, tape, taskHooks{Deliver: deliverTaskNews(d.native, nil, nil), Opened: approval.tasks.Store,
 				Withdraw: func(task, why string) error { return d.desk.Withdraw(approvals.Origin{Task: task}, why) }})
 			started, err := host.Tasks.Start(t.Context(), tasks.Start{Asker: chat, Workspace: t.TempDir(), Job: "Operations", Description: "Tidy the list", Prompt: "Tidy it.",
 				Approval: tasks.Approval{Notes: []string{task.Note}, AskFirst: true}})

@@ -199,7 +199,7 @@ func TestANewsTasksAgentAsksFirst(t *testing.T) {
 	task := n.news(t, "work", "Tidy up", true)
 	source := &cliToolSource{root: n.root, presets: newHostPresetRegistry(), connectors: n.accounts, approvals: n.approval, background: n.b.owns, mainOrigin: n.origin}
 	tape, finish := heldTurn(t, "start", "I asked for item 1.")
-	n.host = openRecordedTasks(t, n.native, n.root, tape, taskHooks{Deliver: deliverTaskNews(n.native, func() *backgroundService { return n.b }), Opened: n.approval.tasks.Store})
+	n.host = openRecordedTasks(t, n.native, n.root, tape, taskHooks{Deliver: deliverTaskNews(n.native, func() *backgroundService { return n.b }, nil), Opened: n.approval.tasks.Store})
 
 	n.run(t, backgroundCall("subagent", map[string]any{"description": "Tidy the list", "job": "Operations", "prompt": "Delete item 1."}))
 	var id string

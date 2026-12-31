@@ -139,7 +139,7 @@ func TestChatDelegatesFollowsUpAndReads(t *testing.T) {
 	})
 	root := t.TempDir()
 	native := newBackgroundFixture(t, root, uuid.NewString(), endpoint, false).native
-	host = openRecordedTasks(t, native, root, codexTurns(t, "The page is made.", "The page is blue."), taskHooks{Deliver: deliverTaskNews(native, nil)})
+	host = openRecordedTasks(t, native, root, codexTurns(t, "The page is made.", "The page is blue."), taskHooks{Deliver: deliverTaskNews(native, nil, nil)})
 	chat, build := uuid.NewString(), native.Build
 	native.Build = func(id string, resume bool) (*hostruntime.NativeRuntime, error) {
 		runtime, err := build(id, resume)
@@ -198,7 +198,7 @@ func TestChatDelegatesFollowsUpAndReads(t *testing.T) {
 func TestTaskOutlivesTheTurnThatStartedIt(t *testing.T) {
 	native, chat := parentChat(t)
 	root := t.TempDir()
-	host := openRecordedTasks(t, native, root, codexTurns(t, "Done all the same."), taskHooks{Deliver: deliverTaskNews(native, nil)})
+	host := openRecordedTasks(t, native, root, codexTurns(t, "Done all the same."), taskHooks{Deliver: deliverTaskNews(native, nil, nil)})
 	desk := taskDesk{host: func() *hostCLIAgents { return host }, chat: chat, workspace: t.TempDir()}
 	turn, stop := context.WithCancel(t.Context())
 	_, err := desk.Start(turn, tools.AgentTask{Description: "Sort files", Job: "Operations", Prompt: "Sort them."})
@@ -221,7 +221,7 @@ func TestBackgroundAgentHearsOfItsTask(t *testing.T) {
 	root, main := t.TempDir(), uuid.NewString()
 	f := newBackgroundFixture(t, root, main, endpoint)
 	background := func() *backgroundService { return f.b }
-	host := openRecordedTasks(t, f.native, root, codexTurns(t, "The prices fell."), taskHooks{Deliver: deliverTaskNews(f.native, background)})
+	host := openRecordedTasks(t, f.native, root, codexTurns(t, "The prices fell."), taskHooks{Deliver: deliverTaskNews(f.native, background, nil)})
 	if err := f.b.service.Configure(true, main); err != nil {
 		t.Fatal(err)
 	}

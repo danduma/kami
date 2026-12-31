@@ -194,7 +194,7 @@ func TestChangesAskedForAnywhereAreMadeInTheAppsChat(t *testing.T) {
 	var contexts []string
 	topicOf := func(_ context.Context, task tasks.Task) (string, error) { return "Topic " + task.Place.Topic, nil }
 	host := openRecordedTasks(t, f.native, f.root, tape, taskHooks{
-		Deliver: f.chats.news(deliverTaskNews(f.native, nil), nil),
+		Deliver: f.chats.news(deliverTaskNews(f.native, nil, nil), nil),
 		Context: func(ctx context.Context, task tasks.Task) (string, error) {
 			text, err := f.chats.notes(topicOf)(ctx, task)
 			f.mu.Lock()

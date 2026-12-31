@@ -216,7 +216,7 @@ func TestAWishForKamiGoesItsOwnWay(t *testing.T) {
 	asked := f.chatWith("Where am I staying in Porto?")
 	before := chatSaid(t, f.native, asked)
 	f.agents = openRecordedTasks(t, f.native, f.root, codexTurns(t, "It asks for the booking first now. NO FINDINGS"), taskHooks{
-		Deliver: f.self.news(deliverTaskNews(f.native, nil)),
+		Deliver: f.self.news(deliverTaskNews(f.native, nil, nil)),
 		Context: func(_ context.Context, task tasks.Task) (string, error) {
 			if task.Change == "" || task.ReadOnly {
 				return "", nil
