@@ -77,7 +77,7 @@ export const MarkdownText = memo(function MarkdownText({ text, mentions }: { tex
     image: node => <Text key={node.key} selectable>{'![' + (node.attributes.alt ?? '') + '](' + node.attributes.src + ')'}</Text>,
     fence: node => <CodePanel key={node.key} node={node} />,
     code_block: node => <CodePanel key={node.key} node={node} />,
-    table: (node: SourceNode, children) => <View key={node.key} style={[styles.panel, { backgroundColor: '#ffffff80' }, tint]}>
+    table: (node: SourceNode, children) => <View key={node.key} style={[styles.panel, { backgroundColor: words ? 'transparent' : '#ffffff80' }]}>
       <View style={styles.toolbar}><Text style={styles.caption}>{t('表格')}</Text><CopyButton raw={node.sourceMeta?.markdownSource || ''} kind="table" /></View>
       <SideScroll nestedScrollEnabled directionalLockEnabled showsHorizontalScrollIndicator accessibilityLabel={t('表格，可左右滚动')}>
         <PressInside><View style={{ width: columnWidths(node).reduce((a, b) => a + b, 0) }}>{children}</View></PressInside>
@@ -92,7 +92,8 @@ export const MarkdownText = memo(function MarkdownText({ text, mentions }: { tex
       return <View key={node.key} style={[styles.cell, { width: table ? columnWidths(table)[node.index] : 140 }]}>{children}</View>
     },
   }), [language, words, tint])
-  const look = useMemo(() => words ? { ...markdown, body: { ...markdown.body, color: words }, link: { ...markdown.link, color: words } } : markdown, [words])
+  const look = useMemo(() => words ? { ...markdown, body: { ...markdown.body, color: words }, text: { color: words }, link: { ...markdown.link, color: words },
+    thead: { backgroundColor: 'transparent' }, blockquote: { ...markdown.blockquote, ...tint, borderColor: words }, hr: { ...markdown.hr, backgroundColor: words } } : markdown, [words, tint])
   return <Markdown style={look} rules={rules} onLinkPress={openLink}>{nodes as unknown as ReactNode}</Markdown>
 })
 

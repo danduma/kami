@@ -2,7 +2,7 @@ import { AppCard } from './AppCard'
 import { CardView } from './cards/CardView'
 import { useLocale } from './locale'
 import { memo, useContext, useState, type ComponentRef, type ReactNode } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View, type TextProps } from 'react-native'
 import { MarkdownText } from './MarkdownText'
 import { Arrivals, BubbleGlow, Fold, Grow, Nudge, Roll } from './motion'
 import type { Arrival } from '../../frontend/src/chat/arrivals'
@@ -126,6 +126,8 @@ function MessageContent({ api, id, message, results, openImage, onOpenApp, inlin
   }
 }
 
+/** Plain words on the owner's bubble, in its colour of words. */
+export function OwnWords({ style, ...props }: TextProps) { return <Text {...props} style={[style, { color: useContext(WordsContext) }]} /> }
 /** What the owner wrote, with the topics and apps that it names marked. */
 function OwnText({ text }: { text: string }) {
   const mentions = useMentionable()

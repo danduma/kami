@@ -49,12 +49,12 @@ import { ImproveKami } from './self/ImproveKami'
 import { HostFilesSheet } from './HostFilesSheet'
 import { ImageViewer } from './ImageViewer'
 import { addAttachments, pickPhotos, readLibrary, type LibraryEntry } from './library'
-import { MessageLayout, MessageView, type Preview } from './Message'
+import { MessageLayout, MessageView, OwnWords, type Preview } from './Message'
 import { TypingBubble } from './TypingBubble'
 import { currentSign } from '../../frontend/src/chat/sign'
 import { useAwaited } from '../../frontend/src/chat/useAwaited'
 import { useOpened } from './useOpened'
-import { accent, Button, edge, floating, glass, Hint, IconButton, ink, muted, s, Sheet, SheetScroll, useReducedMotion, userBubble, warning, wash } from './ui'
+import { accent, Button, edge, floating, glass, Hint, IconButton, ink, muted, s, Sheet, SheetScroll, useReducedMotion, accentSoft, warning, wash } from './ui'
 import { ApprovalSheet, PermissionSheet, permissionNames } from './PermissionSheets'
 import type { PermissionMode } from '../../frontend/src/chat/permissions'
 import { useTranscript } from './useTranscript'
@@ -330,7 +330,7 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
           start={<IconButton label={t('工具栏')} disabled={picking || sending} style={composerStyles.toolButton} onPress={() => { Keyboard.dismiss(); show('tools') }}><Plus size={23} color={ink} /></IconButton>}>
             {generation && <IconButton label={t('停止生成')} onPress={cancel} style={composerStyles.toolButton}><Square fill={accent} size={15} color={accent} /></IconButton>}
             {/* The send button takes the place of the microphone when there is something to send. */}
-            {(!written && !sending || dictation.listening || dictation.working) && <IconButton label={t(dictation.listening ? 'Stop dictation' : 'Dictate')} accessibilityState={{ selected: dictation.listening }} disabled={sending || dictation.working} style={[composerStyles.toolButton, dictation.listening && { backgroundColor: userBubble }]}
+            {(!written && !sending || dictation.listening || dictation.working) && <IconButton label={t(dictation.listening ? 'Stop dictation' : 'Dictate')} accessibilityState={{ selected: dictation.listening }} disabled={sending || dictation.working} style={[composerStyles.toolButton, dictation.listening && { backgroundColor: accentSoft }]}
               onPress={() => { if (dictation.listening) dictation.stop(); else dictate() }}>{dictation.working ? <ActivityIndicator color={ink} /> : <Mic size={21} color={ink} />}</IconButton>}
             {/* Sending while speech is not in the box yet would lose it. */}
             {(written || sending) && <Appear as="pop"><IconButton label={t('发送消息')} disabled={sending || !written || dictation.silent || dictation.working} style={composerStyles.send} onPress={() => { const tapped = performance.now(); Keyboard.dismiss(); void send(tapped) }}>
@@ -648,9 +648,9 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
         ...waitingDrafts?.map(item => ({ key: item.id, place: item.id, node: <DraftCard key={item.hash} draft={item} api={api} /> })) ?? [],
         ...openPosts?.map(item => ({ key: item.id, place: item.id, node: <PostCard post={item} api={api} /> })) ?? []]} /></RequestPlaces></WidgetContext.Provider></WidgetFieldContext.Provider>
       <Arrivals after={chatGap} items={unseen?.files.length ? [{ key: 'unseen', node: <MessageLayout user>
-        {unseen.files.map(file => <Text key={file.id} numberOfLines={1} style={s.caption}>{file.name}</Text>)}
+        {unseen.files.map(file => <OwnWords key={file.id} numberOfLines={1} style={s.caption}>{file.name}</OwnWords>)}
         {unseen.replyTo && <Quote quote={unseen.replyTo} />}
-        {!!unseen.text && <Text style={s.body}>{unseen.text}</Text>}
+        {!!unseen.text && <OwnWords style={s.body}>{unseen.text}</OwnWords>}
       </MessageLayout> }] : []} />
       {/* The dots have a place of their own, so that nothing moves when they come and go. Below it is the room of the message box. */}
       <Grow><View style={{ height: signRoom + dock }}><Fade on={signShown} style={styles.sign}><TypingBubble label={t('{name} is writing', { name: called })} emoji={sign?.emoji} active={active && foreground && signShown} /></Fade></View></Grow>
