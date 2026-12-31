@@ -9,7 +9,7 @@ import { useChief } from '../bots/chief'
 import { FirstActions } from './FirstActions'
 import { greetedBy, isGreeting } from './welcome'
 import { useLocale } from '../locale'
-import { Hammer, Palette, Phone, X } from 'lucide-react'
+import { Hammer, Palette, X } from 'lucide-react'
 import { HarnessAvatar } from '../HarnessAvatar'
 import { useChiefState } from '../bots/useChiefState'
 import { APIError, logChatTiming, postCalls, readTranscript, saveReaction, sendMessage, stopTurn, updateQueue } from '../api/controller'
@@ -62,8 +62,8 @@ import { useReading } from '../topics/useReading'
 import { useTopics } from '../topics/useTopics'
 import { useKnownApps, usePinnedApps } from '../apps/placesContext'
 import { WidgetContext, type AppFrom } from '../apps/widgetHost'
+import { answersOf } from './answerSpeech'
 import { VoiceCall } from './VoiceCall'
-import { voiceAvailable } from './voice'
 import { useStable } from '../useStable'
 import { reconnectNoticeDelay, useDelayed, useLingering } from '../useDelayed'
 import { usePlaybackPreference } from './usePlaybackPreference'
@@ -380,8 +380,8 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
   const [calling, setCalling] = useState(false)
   const places = useMemo(() => messagePlaces(transcript.messages), [transcript.messages])
   const offers = offeredReplies(replies, places, transcript.marks, activeTurn === null && !playback.pending && !awaitingMessage && !queue.length)
-  const spoken = transcript.messages.filter(message => message.role === 'assistant').at(-1)
-  useEffect(() => { if (transcript.questions.length) setCalling(false) }, [transcript.questions.length])
+  const spoken = useMemo(() => calling ? answersOf(transcript) : [], [calling, transcript.messages, transcript.draft])
+  const call = useStable(() => { composerText.current?.stopDictation(); setCalling(true) })
   useEffect(() => {
     if (!outgoing || outgoing.session !== id || loading || hidden) return
     outgoingTaken()
@@ -393,7 +393,7 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
   const signShown = !loading && !historyError && (waiting || generating)
   const signStays = useLingering(signShown, 300)
   const sign = currentSign(transcript, unsent.at(-1)?.id ?? awaitingMessage)
-  const inView = !hidden && !drawerOpen && !filesOverlay && !calling && pageVisible
+  const inView = !hidden && !drawerOpen && !filesOverlay && pageVisible
   useLayoutEffect(() => {
     if (!id) return
     if (!inView) { timings.leave(id); return }
@@ -573,16 +573,15 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
     <ModelPicker generating={answering} userId={userId} id={id} settingsVersion={settingsVersion} onSettings={openModels} onSaving={setModelSaving} />
     {id && <PermissionPicker key={id} userId={userId} sessionId={id} streamState={permission} disabled={answering || submitting} onSaving={setPermissionSaving} />}
   </>, [answering, userId, id, settingsVersion, openModels, permission, submitting])
-  const phone = id && voiceAvailable && <button type="button" className="icon-button" aria-label={t('Talk to {name}', { name: called })} title={t('Talk to {name}', { name: called })} onClick={() => { composerText.current?.stopDictation(); setCalling(true) }}><Phone size={wide ? 17 : 18} /></button>
   const improve = id && <button type="button" className="chat-improve" onClick={() => { setOptionsOpen(false); setImproving(true) }}><Hammer size={16} />{selfText(language, 'improve')}</button>
   const themed = id && !quick && <button type="button" className="chat-improve" onClick={() => { setOptionsOpen(false); setTheming(id) }}><Palette size={16} />{themeText(language, 'title')}</button>
   const options = (!wide || improve) && <ChatOptions open={optionsOpen} setOpen={setOptionsOpen} more={wide}>{!wide && pickers}{themed}{improve}</ChatOptions>
   return (
     <main className="workspace" hidden={hidden} inert={drawerOpen || filesOverlay}>
-      <WorkspaceHeader title="New chat" name={isMain ? called : app?.title ?? (topics.titleOf(id ?? '') || (loading && !topics.loaded ? '' : undefined))} onTitle={isMain ? onKami : undefined} actions={!onClosePanel ? <>{headerActions}{wide && <>{phone}{options}</>}</> : wide && options} start={<>
+      <WorkspaceHeader title="New chat" name={isMain ? called : app?.title ?? (topics.titleOf(id ?? '') || (loading && !topics.loaded ? '' : undefined))} onTitle={isMain ? onKami : undefined} actions={!onClosePanel ? <>{headerActions}{wide && options}</> : wide && options} start={<>
         {onClosePanel && <button className="icon-button" type="button" onClick={onClosePanel} aria-label={changeText(language, 'close')} title={changeText(language, 'close')}><X size={18} /></button>}
         {topic && id && <TopicMenu key={topic.slug} userId={userId} topic={topic} chat={id} go={{ chat: showChat, goals: onGoals, tasks: onTasks, app: openApp }} />}
-        {!wide && <>{options}{phone}</>}
+        {!wide && options}
       </>} />
       {modelRequired && <ModelRequiredDialog selection={modelRequired === 'selection'} onClose={() => setModelRequired(undefined)}
         onSettings={() => { setModelRequired(undefined); onSettings() }} onChoose={() => {
@@ -592,7 +591,7 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
       {improving && id && <ImproveKami key={id} chat={id} close={() => setImproving(false)} />}
       {rating && id && <FeedbackDialog userId={userId} chat={id} message={rating} close={() => setRating(undefined)} />}
       {why && id && <WhyThis userId={userId} chat={id} turn={why.turn} close={() => setWhy(undefined)} onNote={onNote} tell={(text, tapped) => deliver(text, [], tapped, true, why.quote)} />}
-      {calling && <VoiceCall userId={userId} reply={spoken && { id: spoken.id, text: messageText(spoken) }} busy={Boolean(awaitingMessage) || activeTurn !== null || transcript.queue.length > 0} send={text => deliver(text, [])} close={() => setCalling(false)} />}
+      {calling && id && <VoiceCall userId={userId} chat={id} away={!!hidden} onOpen={() => showChat(id)} answers={spoken} question={transcript.questions[0]?.callId} busy={Boolean(awaitingMessage) || activeTurn !== null || transcript.queue.length > 0} send={text => deliver(text, [])} close={() => setCalling(false)} />}
       {!id ? (
         <div className="chat-empty">
           <HarnessAvatar className="welcome-avatar" size={128} state="idle" />
@@ -668,7 +667,7 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
             {/* The start of the day shows the same requests. */}
             {id && waitingList && onReview && !(dayAfter && atBottom && dayAfter === replies.at(-1)?.id) && <ReviewLine list={waitingList} chat={id} panel={scroll} onOpen={onReview} />}
             <Composer handle={composerText} input={composer} draftKey={draftKey} submitting={submitting} blocked={modelSaving || permissionSaving || loading || Boolean(historyError)}
-              generating={activeTurn !== null} stopping={stopping} deliver={sendDraft} stop={stopReply} onProblem={setFailure} onResize={followEnd} tools={!quick && wide && id ? pickers : undefined} near={quick?.near} connection={cache} />
+              generating={activeTurn !== null} stopping={stopping} deliver={sendDraft} stop={stopReply} onProblem={setFailure} onResize={followEnd} tools={!quick && wide && id ? pickers : undefined} near={quick?.near} connection={cache} chat={id} onTalk={quick ? undefined : call} />
           </div>
         </div>
       )}

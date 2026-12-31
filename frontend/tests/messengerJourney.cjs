@@ -225,6 +225,14 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><div classNam
       for (const { ground, words } of marked) assert.ok(ground >= 4 && words >= 4.5, name + ': ' + JSON.stringify(marked))
       if (shots) await page.screenshot({ path: path.join(shots, 'selected-' + name + '.png') })
       await box.fill('')
+      // A spoken conversation is in the message box, and the chat still ends above it.
+      await page.getByRole('button', { name: /^Talk to/ }).click()
+      const strip = page.getByRole('group', { name: /^Talk to/ }); await strip.waitFor(); await page.waitForTimeout(700)
+      const heights = await page.evaluate(() => ['.voice-strip', '.composer'].map(query => { const { top, bottom } = document.querySelector(query).getBoundingClientRect(); return { top, bottom } }))
+      assert.ok(heights[0].top >= heights[1].top && heights[0].bottom <= heights[1].bottom, 'the conversation is in the box')
+      if (shots) await page.screenshot({ path: path.join(shots, 'talk-' + name + '.png') })
+      await box.fill('Still typed'); await box.fill('')
+      await strip.getByRole('button', { name: 'End call' }).click(); await strip.waitFor({ state: 'detached' }); await page.getByRole('button', { name: /^Talk to/ }).waitFor()
     }
     // The chat goes on under the message box, and still ends above it, also while the box grows.
     for (let i = 0; i < 9; i++) add('user/message', { id: 'more' + i, source: 'user', blocks: [text('more' + i + '/0', 'Bring the red tent, the small stove and enough water for the whole weekend. '.repeat(3))] })

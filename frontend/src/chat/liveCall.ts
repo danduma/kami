@@ -1,3 +1,4 @@
+import { AnswerSpeech, type Answer } from './answerSpeech.ts'
 import { speechPath, speechProblem } from './voiceStream.ts'
 
 /** The sound of a call: the microphone goes to ChatGPT, and its voice comes back. */
@@ -6,7 +7,7 @@ export type LiveState = {
   phase: 'connecting' | 'live' | 'ended'
   muted: boolean
   caption?: { role: 'user' | 'assistant'; text: string; final: boolean }
-  /** From a request until its answer is read aloud. */
+  /** From a request until its answer is finished. */
   working: boolean
   problem?: string
   /** The call was never up, so another way to talk can take its place. */
@@ -30,8 +31,12 @@ export class LiveCall {
   private onState: (state: LiveState) => void
   private onRequest: (text: string) => void
   private retry: number
-  constructor(request: Request, onState: (state: LiveState) => void, onRequest: (text: string) => void, retry = 1000) {
+  private speech: AnswerSpeech
+  private silent = false
+  /** `rest` is what to say where a long answer is cut. */
+  constructor(request: Request, onState: (state: LiveState) => void, onRequest: (text: string) => void, rest: () => string, retry = 1000) {
     this.request = request; this.onState = onState; this.onRequest = onRequest; this.retry = retry
+    this.speech = new AnswerSpeech(text => this.speak(text), rest)
   }
 
   private set(change: Partial<LiveState>) { this.state = { ...this.state, ...change }; this.onState(this.state) }
@@ -74,15 +79,26 @@ export class LiveCall {
   private take(event: Event) {
     // The last words of the person can come when the answer to them has begun.
     const late = event.role === 'user' && event.final && this.state.caption?.role === 'assistant' && !this.state.caption.final
+    if (event.type === 'caption' && event.role === 'user') this.speech.listen(Boolean(event.final))
     if (event.type === 'caption' && event.role && !late) this.set({ caption: { role: event.role, text: (event.text ?? '').trim(), final: Boolean(event.final) } })
-    if (event.type === 'request' && event.text) { this.set({ working: true }); this.onRequest(event.text) }
+    if (event.type === 'request' && event.text) { this.speech.drop(); this.silent = true; this.set({ working: true }); this.onRequest(event.text) }
     if (event.type === 'ended') this.end(event.error ? speechProblem(event.error, callProblem) : undefined)
   }
 
-  /** Reads an answer aloud. */
+  /** What the chat says already. Only what comes after it is read aloud. */
+  begin(answers: Answer[]) { this.speech.begin(answers) }
+  /** Reads the answers of the chat aloud while they are written. */
+  answers(answers: Answer[]) { if (this.state.phase === 'live') this.speech.update(answers) }
+  /** The chat has finished what was asked for. `unspoken` is said if there was nothing to read. */
+  finished(unspoken: string) {
+    if (!this.state.working) return
+    this.set({ working: false })
+    if (this.silent && !this.speech.waiting) void this.speak(unspoken)
+  }
+  /** Says something once. */
   async speak(text: string) {
     if (this.over || !this.id) return
-    this.set({ working: false })
+    this.silent = false
     await this.request(this.path('/speech'), send('POST', { text })).catch(() => { /* The answer is in the chat. */ })
   }
   mute(muted: boolean) { this.peer?.mute(muted); this.set({ muted }) }
@@ -92,6 +108,7 @@ export class LiveCall {
   private end(problem?: string) {
     if (this.over) return
     this.life.abort()
+    this.speech.stop()
     this.peer?.close()
     this.tellHost()
     this.set({ phase: 'ended', working: false, problem, neverUp: this.state.phase === 'connecting' })

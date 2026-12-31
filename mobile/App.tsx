@@ -42,6 +42,7 @@ import { AppMarket } from './src/AppMarket'
 import { Apps } from './src/Apps'
 import { OpenApps, type OpenedFrom } from './src/apps/OpenApps'
 import type { AppFrom } from '../frontend/src/apps/widgetHost'
+import { VoiceAway } from './src/VoiceStrip'
 import { WorkspaceSidebar } from './src/WorkspaceSidebar'
 import { forgetOpenTopics } from './src/topics/openTopics'
 import { SideSwipe } from './modules/side-swipe'
@@ -650,6 +651,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} maxFontSizeMultiplier={1.15} style={[styles.tabLabel, selected === id && { color: accent }]}>{t(label)}</Text>
       </Pressable>)}
     </View></View>}
+    {session && !keyboard && !(tab === 'chat' && page === 'chat') && <VoiceAway chat={session} bottom={appOnScreen ? Math.max(inset.bottom, 12) + 8 : bottomInset + 8} onOpen={() => showChat(session)} />}
     {navigationVisible && <View style={StyleSheet.absoluteFill}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', opacity: navigationMotion.interpolate({ inputRange: [0, 1], outputRange: [0, .62] }) }]} />
       <Pressable accessibilityRole="button" accessibilityLabel={t('收起会话列表')} onPress={() => closeNavigation()} style={StyleSheet.absoluteFill} />

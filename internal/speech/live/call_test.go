@@ -111,6 +111,51 @@ func TestCallPassesOnRequestsAndReadsAnswers(t *testing.T) {
 	}
 }
 
+func TestRequestIsHandedOverOnce(t *testing.T) {
+	all, c := calls(t, nil)
+	id, _, err := all.Start(t.Context(), Start{SDP: "v=0 offer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if params, _ := c.did("thread/realtime/start"); !strings.Contains(params, `"delegationAckFiller":true`) {
+		t.Errorf("start: %.300s", params)
+	}
+	say := func(method, params string) { c.notify(method, json.RawMessage(params)) }
+	hand := func(id, text string) string {
+		return `{"threadId":"T","item":{"type":"handoff_request","handoff_id":"` + id + `","input_transcript":"` + text + `","content":"none"}}`
+	}
+	relay := func(turn, text string) string {
+		return `{"threadId":"T","turnId":"` + turn + `","item":{"type":"userMessage","content":[{"text":"<realtime_delegation><input>` + text + `</input></realtime_delegation>"}]}}`
+	}
+	person := `{"threadId":"T","role":"user","delta":"…"}`
+	done := `{"threadId":"T","role":"user","text":"…"}`
+	say("thread/realtime/transcript/delta", person)
+	say("thread/realtime/itemAdded", `{"threadId":"T","item":{"type":"message","content":[{"text":"small talk"}]}}`)
+	say("thread/realtime/itemAdded", hand("h1", "Buy milk."))
+	say("thread/realtime/itemAdded", hand("h1", "Buy milk."))
+	say("thread/realtime/transcript/done", done)
+	// The person goes on before Codex repeats the first request as a message.
+	say("thread/realtime/transcript/delta", person)
+	say("item/started", relay("U1", "Buy milk."))
+	say("thread/realtime/itemAdded", hand("h2", "And tea."))
+	say("item/started", relay("U2", "And tea."))
+	say("thread/realtime/transcript/done", done)
+	// A handoff that is only told as a message counts too, and so do the same words said again.
+	say("thread/realtime/transcript/delta", person)
+	say("item/started", relay("U3", "And tea."))
+	events, _ := all.Events(t.Context(), id, 0)
+	var asked []string
+	for _, event := range events {
+		if event.Type == "request" {
+			asked = append(asked, event.Text)
+		}
+	}
+	if strings.Join(asked, "|") != "Buy milk.|And tea.|And tea." {
+		t.Errorf("asked: %q", asked)
+	}
+	eventually(t, "Codex goes on with a request", func() bool { params, _ := c.did("turn/interrupt"); return strings.Contains(params, `"U`) })
+}
+
 func TestCallsThatFail(t *testing.T) {
 	all, _ := calls(t, failure.New(failure.Limit, "no more"))
 	if _, _, err := all.Start(t.Context(), Start{SDP: "v=0"}); failure.Code(err, "") != failure.Limit || all.Busy() {

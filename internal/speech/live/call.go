@@ -11,6 +11,7 @@ import (
 	"html"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -80,6 +81,15 @@ type call struct {
 		text      string
 		utterance int
 	}
+	handoffs []string // what ChatGPT handed over, by its own names
+	relayed  []string // requests that Codex will also tell as a message
+}
+
+// remembered is how many handoffs a call knows again.
+const remembered = 64
+
+func remember(known []string, one string) []string {
+	return append(known[max(0, len(known)+1-remembered):], one)
 }
 
 // Calls holds one call at a time: another one ends the one before.
@@ -181,8 +191,8 @@ func instructions(s Start) string {
 		"You are the voice of " + name + ", the person's personal assistant, on a call.",
 		"Speak the person's language; their app is set to " + s.Language + ". Keep everything you say short and natural.",
 		"You know nothing about the person and cannot do anything yourself. Hand every request, question, decision or piece of news to the backend, in the person's own words and with all their details. Never guess an answer.",
-		"After handing something over, say in a few words that you are on it, then wait quietly. It can take minutes.",
-		"The answer arrives as speech for you. Read all of it aloud, word for word: never shorten, reword, sum up or leave out any part, even if you have just said something like it. Then stop and wait for the person. Never hand the same request over again, even when it did not get through, and never ask for more on your own.",
+		"Hand it over at once. Say in one or two words that you heard it, without repeating the request, then wait quietly. It can take minutes.",
+		"The answer arrives as speech for you, often in several pieces while it is still being written. Read each piece aloud as soon as it comes, word for word: never shorten, reword, sum up or leave out any part, and never say an earlier piece again. Then stop and wait for the person. Never hand the same request over again, even when it did not get through, and never ask for more on your own.",
 		"Only greetings and thanks you answer yourself.",
 	}, "\n")
 }
@@ -198,7 +208,7 @@ func (c *call) run(ctx context.Context, codex Codex, folder string, s Start) err
 	c.thread, c.codex = started.Thread.ID, codex
 	c.mu.Unlock()
 	params := map[string]any{"threadId": started.Thread.ID, "outputModality": "audio", "transport": map[string]string{"type": "webrtc", "sdp": s.SDP},
-		"version": "v3", "clientManagedHandoffs": true, "includeStartupContext": false, "prompt": instructions(s)}
+		"version": "v3", "clientManagedHandoffs": true, "delegationAckFiller": true, "includeStartupContext": false, "prompt": instructions(s)}
 	if last := []rune(s.Last); len(last) > 0 {
 		params["initialItems"] = []map[string]string{{"role": "assistant", "text": string(last[max(0, len(last)-maxContext):])}}
 	}
@@ -230,7 +240,8 @@ func (c *call) notified(method string, raw json.RawMessage) {
 			Content []struct{ Text string }
 		}
 	}
-	if json.Unmarshal(raw, &p) != nil {
+	var wrong *json.UnmarshalTypeError // Items of other kinds have other shapes.
+	if err := json.Unmarshal(raw, &p); err != nil && !errors.As(err, &wrong) {
 		return
 	}
 	c.mu.Lock()
@@ -270,6 +281,27 @@ func (c *call) notified(method string, raw json.RawMessage) {
 			c.caption = Event{}
 		}
 		c.pushLocked(Event{Type: "caption", Role: p.Role, Text: strings.TrimSpace(p.Text), Final: true})
+	case "thread/realtime/itemAdded":
+		// ChatGPT hands over here first, before Codex writes the message below.
+		var added struct {
+			Item struct {
+				Type  string
+				ID    string `json:"handoff_id"`
+				Input string `json:"input_transcript"`
+			}
+		}
+		if json.Unmarshal(raw, &added) != nil || added.Item.Type != "handoff_request" {
+			return
+		}
+		text, id := strings.TrimSpace(added.Item.Input), added.Item.ID
+		if text == "" || id != "" && slices.Contains(c.handoffs, id) {
+			return
+		}
+		if id != "" {
+			c.handoffs = remember(c.handoffs, id)
+		}
+		c.relayed = remember(c.relayed, text)
+		c.requestLocked(text)
 	case "item/started":
 		if p.Item.Type != "userMessage" || len(p.Item.Content) == 0 {
 			return
@@ -284,12 +316,22 @@ func (c *call) notified(method string, raw json.RawMessage) {
 			_ = codex.Call(c.ctx, "turn/interrupt", map[string]string{"threadId": thread, "turnId": p.TurnID}, nil)
 		}()
 		text := strings.TrimSpace(html.UnescapeString(match[1]))
-		if text == "" || c.asked.text == text && c.asked.utterance == c.utterance {
+		// The message can come when the person is already saying the next thing.
+		if at := slices.Index(c.relayed, text); at >= 0 {
+			c.relayed = slices.Delete(c.relayed, at, at+1)
 			return
 		}
-		c.asked.text, c.asked.utterance = text, c.utterance
-		c.pushLocked(Event{Type: "request", Text: text})
+		c.requestLocked(text)
 	}
+}
+
+// requestLocked tells the device what the person asked for. ChatGPT can hand over the same words again by itself.
+func (c *call) requestLocked(text string) {
+	if text == "" || c.asked.text == text && c.asked.utterance == c.utterance {
+		return
+	}
+	c.asked.text, c.asked.utterance = text, c.utterance
+	c.pushLocked(Event{Type: "request", Text: text})
 }
 
 func (c *call) pushLocked(event Event) {

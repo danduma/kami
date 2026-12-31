@@ -33,7 +33,7 @@ import { VideoViewport, notifyVideoViewport } from './VideoViewport'
 import { useLocale } from './locale'
 import { useContext, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { ActivityIndicator, Animated, AppState, Easing, Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent } from 'react-native'
-import { ArrowUp, ChevronDown, MessageCircleQuestion, Mic, Phone, Plus, ShieldAlert, Square, X } from 'lucide-react-native'
+import { ArrowUp, AudioLines, ChevronDown, MessageCircleQuestion, Mic, Plus, ShieldAlert, Square, X } from 'lucide-react-native'
 import { TopicIcon } from './topics/TopicIcon'
 import type { AppRow } from '../../frontend/src/apps/bridge'
 import { chatMessages, emptyTranscript, groupAssistantReplies, messageResults, messageText, settleUnsent, unsentMessage, visibleQueue, type Message, type Unsent } from '../../frontend/src/chat/transcript'
@@ -62,7 +62,10 @@ import { useTranscript } from './useTranscript'
 import { FeedbackSheet } from './Feedback'
 import { MessageActionsSheet, Quote, useScreenReader, type MessageUpdate } from './MessageParts'
 import { messagePlaces, offeredReplies, quoteOf, toggleReaction, type MessageLink, type MessageQuote } from '../../frontend/src/chat/marks'
+import { answersOf } from '../../frontend/src/chat/answerSpeech'
+import { useOnCall } from '../../frontend/src/chat/voiceLine'
 import { VoiceCall } from './VoiceCall'
+import { VoiceStrip } from './VoiceStrip'
 import { WhyThis } from './memory/WhyThis'
 import { useChatLook } from '../../frontend/src/themes/useChatThemes'
 import { LookContext, mode, useWordGround, Wallpaper } from './themes/look'
@@ -283,7 +286,7 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
   const mentions = useMentions(draft, setDraft)
   const pinned = usePinnedApps(id, id === api.mainSessionId)
   const written = Boolean(draft.trim() || attachments.length)
-  const [calling, setCalling] = useState(false)
+  const [calling, setCalling] = useState(false), onCall = useOnCall(id ?? undefined)
   useEffect(() => setCalling(false), [id])
   const beforeDictation = useRef('')
   const dictation = useListening(language, {
@@ -306,7 +309,7 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
     <Text style={[s.meta, { flex: 1 }]}>{t('部分插件未能准备完成。')}</Text>
     <Pressable accessibilityRole="button" onPress={retryPreparation} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={s.caption}>{t('重试')}</Text></Pressable>
   </View> : null
-  const draftFiles = <DraftAttachments items={attachments} remove={id => setAttachments(previous => previous.filter(entry => entry.id !== id))} />
+  const draftFiles = <>{!!id && <VoiceStrip chat={id} />}<DraftAttachments items={attachments} remove={id => setAttachments(previous => previous.filter(entry => entry.id !== id))} /></>
   return <LookContext.Provider value={look}>
     <View style={{ flex: 1, paddingBottom: bottomInset, backgroundColor: '#fff' }}>
     {look && <Wallpaper look={look} api={api} />}
@@ -340,7 +343,8 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
           start={<IconButton label={t('工具栏')} disabled={picking} style={composerStyles.toolButton} onPress={() => { Keyboard.dismiss(); show('tools') }}><Plus size={23} color={ink} /></IconButton>}>
             {generation && <IconButton label={t('停止生成')} onPress={cancel} style={composerStyles.toolButton}><Square fill={accent} size={15} color={accent} /></IconButton>}
             {/* The send button takes the place of the microphone when there is something to send. */}
-            {(!written || dictation.listening || dictation.working) && <IconButton label={t(dictation.listening ? 'Stop dictation' : 'Dictate')} accessibilityState={{ selected: dictation.listening }} disabled={dictation.working} style={[composerStyles.toolButton, dictation.listening && { backgroundColor: accentSoft }]}
+            {!written && !sending && !onCall && !dictation.listening && !dictation.working && <IconButton label={t('Talk to {name}', { name: called })} style={composerStyles.toolButton} onPress={() => { Keyboard.dismiss(); setCalling(true) }}><AudioLines size={21} color={ink} /></IconButton>}
+            {!onCall && (!written || dictation.listening || dictation.working) && <IconButton label={t(dictation.listening ? 'Stop dictation' : 'Dictate')} accessibilityState={{ selected: dictation.listening }} disabled={dictation.working} style={[composerStyles.toolButton, dictation.listening && { backgroundColor: accentSoft }]}
               onPress={() => { if (dictation.listening) dictation.stop(); else dictate() }}>{dictation.working ? <ActivityIndicator color={ink} /> : <Mic size={21} color={ink} />}</IconButton>}
             {/* Sending while speech is not in the box yet would lose it. */}
             {(written || sending) && <Appear as="pop"><IconButton label={t('发送消息')} disabled={sending || !written || dictation.silent || dictation.working} style={composerStyles.send} onPress={() => { const tapped = performance.now(); Keyboard.dismiss(); void send(tapped) }}>
@@ -360,7 +364,6 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
         {headerStart}
         <View pointerEvents="none" style={{ flex: 1 }} />
         <View style={[floating, styles.headButtons]}>
-          {!!id && <IconButton label={t('Talk to {name}', { name: called })} onPress={() => { Keyboard.dismiss(); if (dictation.listening) dictation.cancel(); setCalling(true) }}><Phone size={21} color={ink} strokeWidth={1.75} /></IconButton>}
           <ChatMenu onImprove={() => show('improve')} onTheme={() => show('theme')} onFiles={() => show('files')} onModel={() => show('model')} onPermission={() => {
             const mode = livePermission()
             if (mode) { setPermission({ id, mode }); show('permission') }
@@ -542,13 +545,12 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     void toggleReaction(cache, id, place, emoji, next => api.react(id, place, next)).catch(() => setFailed('The reaction could not be saved. Try again.'))
   })
   const choose = useStable((text: string, tapped: number, quote?: MessageQuote) => { void sendReply(text, tapped, quote) })
-  const spoken = state.messages.findLast(item => item.role === 'assistant')
-  useEffect(() => { if (question && calling) endCall() }, [question, calling])
+  const spoken = useMemo(() => calling ? answersOf(state) : [], [calling, state.messages, state.draft])
 
   // What the person sees, for the timings only. This row is the first sign that Kami is working.
   const signShown = (awaiting || generating) && !question
   const sign = currentSign(state, unseen?.id)
-  const inView = active && foreground && !calling && !preview
+  const inView = active && foreground && !preview
   useLayoutEffect(() => {
     // In the background the app can be ended at any time, so what is measured is saved now.
     if (!inView) { timings.leave(foreground ? id : undefined); return }
@@ -690,7 +692,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     {rating && <FeedbackSheet api={api} chat={id} message={rating} close={() => setRating(undefined)} />}
     {why && <WhyThis api={api} chat={id} turn={why.turn} close={() => setWhy(undefined)} onNote={onNote} tell={(text, tapped) => say(text, tapped, true, why.quote)} />}
     {preview && <ImageViewer preview={preview} close={() => setPreview(undefined)} />}
-    {calling && active && !question && <VoiceCall api={api} main={id === api.mainSessionId} reply={spoken && { id: spoken.id, text: messageText(spoken) }} busy={awaiting || turn !== null || state.queue.length > 0} send={text => say(text)} close={endCall} />}
+    {calling && <VoiceCall api={api} chat={id} answers={spoken} question={question?.callId} busy={awaiting || turn !== null || state.queue.length > 0} send={text => say(text)} close={endCall} />}
   </>
 }
 

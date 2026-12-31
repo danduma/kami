@@ -16,7 +16,7 @@ It is the same Kami with the same memory in all of them. Nothing disappears by i
 - **Enter** sends. **Shift + Enter** starts a new line.
 - **+** adds files, up to 20 pictures and 8 other files in a message. A picture may have 50 MB and another file 32 MB. They lie in the message box until you send them, and a picture is in the chat as soon as you do.
 - **@** brings a topic or an app into the chat: "@Travel when do we land?"
-- The **microphone** writes what you say. The **phone** button starts a [call](voice.md).
+- The **microphone** writes what you say. The button with the **sound waves** starts a [spoken conversation](voice.md#a-spoken-conversation).
 
 You can write again while Kami is still busy, for example to add something or to change the direction. Kami reads the message at the next step of its work and goes on with it in mind; it does not start over. The square button stops the work.
 

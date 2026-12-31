@@ -8,13 +8,37 @@ import { allowMicrophone } from './voice'
 const page = `<!doctype html><meta charset="utf-8"><audio id="speaker" autoplay></audio><script>
 const tell = message => window.ReactNativeWebView.postMessage(JSON.stringify(message))
 let peer, microphone
+function cue(events) {
+  const sound = new AudioContext(), ear = sound.createAnalyser(), wave = new Float32Array(2048)
+  ear.fftSize = wave.length
+  sound.createMediaStreamSource(microphone).connect(ear)
+  let words = false, told = false, loud = 0
+  setInterval(() => {
+    ear.getFloatTimeDomainData(wave)
+    const now = performance.now()
+    if (wave.reduce((sum, value) => sum + value * value, 0) / wave.length > 1e-4) loud = now
+    if (!words || told || now - loud < 450 || sound.state !== 'running') return
+    told = true
+    const tone = sound.createOscillator(), volume = sound.createGain(), at = sound.currentTime
+    tone.frequency.value = 740
+    volume.gain.setValueAtTime(0, at); volume.gain.linearRampToValueAtTime(.035, at + .01); volume.gain.exponentialRampToValueAtTime(.0001, at + .09)
+    tone.connect(volume).connect(sound.destination); tone.start(at); tone.stop(at + .1)
+  }, 40)
+  events.onmessage = ({ data }) => {
+    let event
+    try { event = JSON.parse(String(data)) } catch { return }
+    if (event.type === 'input_transcript.added') words = true
+    if (event.type === 'output_transcript.added') words = false
+    if (event.type === 'turn.done' && event.turn && event.turn.role === 'user') words = told = false
+  }
+}
 async function open() {
   microphone = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
   peer = new RTCPeerConnection()
   peer.ontrack = event => { speaker.srcObject = event.streams[0] || new MediaStream([event.track]); speaker.play().catch(() => {}) }
   peer.onconnectionstatechange = () => { if (peer.connectionState === 'failed') tell({ lost: true }) }
   microphone.getTracks().forEach(track => peer.addTrack(track, microphone))
-  peer.createDataChannel('oai-events', { ordered: true })
+  cue(peer.createDataChannel('oai-events', { ordered: true }))
   await peer.setLocalDescription(await peer.createOffer())
   if (peer.iceGatheringState !== 'complete') await new Promise(resolve => {
     setTimeout(resolve, 2000)

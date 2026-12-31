@@ -12,7 +12,7 @@ function setup(answer: (path: string) => unknown = () => ({ id: 'one', sdp: 'v=0
     if (options?.method === 'POST' && path.endsWith('/calls')) return Promise.resolve().then(() => answer(path)) as Promise<T>
     if (options?.method) return Promise.resolve(undefined as T)
     return new Promise<T>((resolve, reject) => { waiting.push(events => resolve({ events } as T)); options?.signal?.addEventListener('abort', () => reject(new Error('aborted'))) })
-  }, state => states.push(state), text => asked.push(text), 1)
+  }, state => states.push(state), text => asked.push(text), () => 'The rest is in the chat.', 1)
   const settle = () => new Promise(resolve => setTimeout(resolve, 5))
   return { call, peer, sent, asked, states, heard, settle, news: async (...events: News[]) => { waiting.shift()!(events); await settle() } }
 }
@@ -29,9 +29,17 @@ test('a call hands over what is asked for, reads the answer and hangs up once', 
   assert.ok(sent.at(-1)!.endsWith('?after=2'))
   await news({ seq: 3, type: 'caption', role: 'assistant', text: 'On it' }, { seq: 4, type: 'caption', role: 'user', text: 'Buy milk.', final: true })
   assert.equal(states.at(-1)!.caption!.text, 'On it')
-  await call.speak('Done.')
+  call.answers([{ key: '1/1', text: 'Done.', over: true }])
+  assert.equal(states.at(-1)!.working, true, 'Kami can say more')
+  call.finished('The answer is in the chat.')
   assert.equal(states.at(-1)!.working, false)
+  assert.equal(sent.filter(line => line.includes('/speech ')).length, 0, 'not into the last words of the person')
+  await new Promise(resolve => setTimeout(resolve, 750))
   assert.ok(sent.includes('POST /v1/speech/calls/one/speech {"text":"Done."}'))
+  assert.equal(sent.filter(line => line.includes('/speech ')).length, 1)
+  await news({ seq: 5, type: 'request', text: 'And draw it.' })
+  call.finished('The answer is in the chat.')
+  assert.ok(sent.includes('POST /v1/speech/calls/one/speech {"text":"The answer is in the chat."}'))
   call.mute(true); assert.equal(heard.at(-1), 'muted true')
   call.hangUp(); call.hangUp(); await settle()
   assert.equal(peer.closed, 1)

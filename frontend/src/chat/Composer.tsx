@@ -1,5 +1,5 @@
 import { memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
-import { AppWindow, ArrowUp, AtSign, FileText, LoaderCircle, Mic, Plus, RotateCw, Square, X } from 'lucide-react'
+import { AppWindow, ArrowUp, AtSign, AudioLines, FileText, LoaderCircle, Mic, Plus, RotateCw, Square, X } from 'lucide-react'
 import { useChief } from '../bots/chief'
 import { useLocale } from '../locale'
 import { addMessageFiles, clipboardMessageFiles, isMessageImage } from './attachments'
@@ -15,6 +15,8 @@ import { Quote } from './MessageParts'
 import { MentionList, useMentions } from './MentionList'
 import { useListening, voiceAvailable } from './voice'
 import { joinSpeech } from './voiceStream'
+import { useOnCall } from './voiceLine'
+import { VoiceStrip } from './VoiceStrip'
 import { Waveform } from './Waveform'
 import type { Connection } from './whenBack'
 
@@ -25,17 +27,18 @@ export const messageIds = new MessageIds()
 export type ComposerHandle = { restore: (text: string) => void; suggest: (text: string, others: string[]) => void; quote: (message: MessageQuote) => void; about: (about?: About) => void; stopDictation: () => void }
 
 /** The message box owns its text, so typing and streaming do not render each other. */
-export const Composer = memo(function Composer({ handle, input: box, draftKey, blocked, submitting, generating, stopping, deliver, stop, onProblem, onResize, tools, near, connection }: {
+export const Composer = memo(function Composer({ handle, input: box, draftKey, blocked, submitting, generating, stopping, deliver, stop, onProblem, onResize, tools, near, connection, chat, onTalk }: {
   handle: Ref<ComposerHandle>; input: RefObject<HTMLTextAreaElement | null>; draftKey: string
   blocked: boolean; submitting: boolean; generating: boolean; stopping: boolean
   deliver: (text: string, files: File[], tapped: number, replyTo?: MessageQuote) => Promise<boolean>; stop: () => void
   onProblem: (message: string) => void; onResize: () => void
   /** Stand in a row of their own below the text, on a wide screen. */ tools?: ReactNode
   /** The window that the owner was in. It goes along only if they add it with the plus. */ near?: Extract<About, { kind: 'window' }>
+  /** Begins a spoken conversation in this chat. */ chat?: string; onTalk?: () => void
   /** What is known about the server. A recording is made without it, and waits for it. */ connection?: Connection
 }) {
   const { t, language } = useLocale()
-  const { called } = useChief()
+  const { called } = useChief(), onCall = useOnCall(chat)
   const [input, setInput] = useState(() => drafts.get(draftKey)?.text ?? '')
   const [files, setFiles] = useState<File[]>(() => drafts.get(draftKey)?.files ?? [])
   const [replyTo, setReplyTo] = useState(() => drafts.get(draftKey)?.replyTo)
@@ -123,6 +126,7 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
         event.currentTarget.value = ''
         box.current?.focus()
       }} />
+      {chat && <VoiceStrip chat={chat} moved={onResize} />}
       {replyTo && <Quote quote={replyTo} onRemove={() => { setReplyTo(undefined); box.current?.focus() }} />}
       {about && <AboutChip about={about} onRemove={() => { setAbout(undefined); box.current?.focus() }} />}
       {files.length > 0 && <ul className="draft-files" aria-label={t('Attachments to send')}>
@@ -174,7 +178,8 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
             {stopping ? <LoaderCircle className="spinner" size={16} /> : <Square size={15} />}
           </button>}
           {/* The send button takes the place of the microphone when there is something to send. */}
-          {voiceAvailable && (!written || dictation.listening || dictation.working) && <button type="button" className="voice-button" aria-label={t(dictation.listening ? 'Stop dictation' : 'Dictate')} title={t(dictation.listening ? 'Stop dictation' : 'Dictate')} aria-pressed={dictation.listening} disabled={dictation.working}
+          {onTalk && voiceAvailable && !written && !onCall && !dictation.listening && !dictation.working && <button type="button" className="voice-button" aria-label={t('Talk to {name}', { name: called })} title={t('Talk to {name}', { name: called })} disabled={blocked} onClick={onTalk}><AudioLines size={18} /></button>}
+          {voiceAvailable && !onCall && (!written || dictation.listening || dictation.working) && <button type="button" className="voice-button" aria-label={t(dictation.listening ? 'Stop dictation' : 'Dictate')} title={t(dictation.listening ? 'Stop dictation' : 'Dictate')} aria-pressed={dictation.listening} disabled={dictation.working}
             onClick={() => { if (dictation.listening) dictation.stop(); else dictate() }}>{dictation.working ? <LoaderCircle className="spinner" size={18} /> : <Mic size={18} />}</button>}
           {(!voiceAvailable || written || submitting) && <button className="send-button" type="submit" aria-label={t('Send message')} onClick={event => { pressed.current = event.timeStamp }}
             disabled={!written || submitting || blocked || unheard}>

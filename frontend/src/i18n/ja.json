@@ -1711,6 +1711,8 @@
   "Microphone off": "マイクオフ",
   "Mute microphone": "マイクをミュート",
   "That did not get through. Please look at the chat.": "送信できませんでした。チャットを確認してください。",
+  "The rest is in the chat.": "続きはチャットにあります。",
+  "Please look at the chat. I need your answer there.": "チャットを見てください。そこで返事が必要です。",
   "Done. The answer is in the chat.": "できました。答えはチャットにあります。",
   "You are not signed in to ChatGPT.": "ChatGPT にサインインしていません。",
   "Sign in to ChatGPT": "ChatGPT にサインイン",
