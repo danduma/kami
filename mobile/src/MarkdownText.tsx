@@ -8,6 +8,7 @@ import { keepSource, placeKeys } from './markdownSource'
 import type { Mention } from '../../frontend/src/chat/mentions'
 import { tagNodes } from './topics/mentionNodes'
 import { accent, ink, muted, WordsContext } from './messageTheme'
+import { LinedPiece, LinedText } from './textLines'
 import { PressInside, SideScroll } from './WorkspaceGestures'
 
 const mono = Platform.OS === 'ios' ? 'Menlo' : 'monospace'
@@ -33,12 +34,12 @@ function CopyButton({ raw, kind }: { raw: string; kind: 'table' | 'code' }) {
 
 function CodePanel({ node, style }: { node: SourceNode; style?: StyleProp<ViewStyle> }) {
   const { t } = useLocale()
-  return <View style={[styles.panel, style]}>
+  return <LinedPiece style={[styles.panel, style]}>
     <View style={styles.toolbar}><Text style={styles.caption}>{node.sourceInfo?.trim().split(/\s/)[0] || t('代码')}</Text><CopyButton raw={node.sourceMeta?.markdownSource ?? node.content} kind="code" /></View>
     <SideScroll nestedScrollEnabled directionalLockEnabled showsHorizontalScrollIndicator accessibilityLabel={t('代码，可左右滚动')} contentContainerStyle={styles.codeContent}>
       <PressInside><Text selectable style={styles.code}>{node.content.replace(/\n$/, '')}</Text></PressInside>
     </SideScroll>
-  </View>
+  </LinedPiece>
 }
 
 function rows(node: ASTNode): ASTNode[] { return node.type === 'tr' ? [node] : node.children.flatMap(rows) }
@@ -77,12 +78,13 @@ export const MarkdownText = memo(function MarkdownText({ text, mentions }: { tex
     image: node => <Text key={node.key} selectable>{'![' + (node.attributes.alt ?? '') + '](' + node.attributes.src + ')'}</Text>,
     fence: node => <CodePanel key={node.key} node={node} />,
     code_block: node => <CodePanel key={node.key} node={node} />,
-    table: (node: SourceNode, children) => <View key={node.key} style={[styles.panel, { backgroundColor: words ? 'transparent' : '#ffffff80' }]}>
+    table: (node: SourceNode, children) => <LinedPiece key={node.key} style={[styles.panel, { backgroundColor: words ? 'transparent' : '#ffffff80' }]}>
       <View style={styles.toolbar}><Text style={styles.caption}>{t('表格')}</Text><CopyButton raw={node.sourceMeta?.markdownSource || ''} kind="table" /></View>
       <SideScroll nestedScrollEnabled directionalLockEnabled showsHorizontalScrollIndicator accessibilityLabel={t('表格，可左右滚动')}>
         <PressInside><View style={{ width: columnWidths(node).reduce((a, b) => a + b, 0) }}>{children}</View></PressInside>
       </SideScroll>
-    </View>,
+    </LinedPiece>,
+    textgroup: (node, children, _parents, nodeStyles) => <LinedText key={node.key} style={nodeStyles.textgroup}>{children}</LinedText>,
     th: (node, children, parents) => {
       const table = parents.find(parent => parent.type === 'table')
       return <View key={node.key} style={[styles.cell, styles.headerCell, tint, { width: table ? columnWidths(table)[node.index] : 140 }]}>{children}</View>

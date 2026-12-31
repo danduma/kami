@@ -1,6 +1,6 @@
 // Everything that can come into a chat, in the real app in a browser: a message of the owner, the dots, an agent that
 // starts, works and ends, a request for approval that comes and goes, a sign-in and a longer message box. Nothing may jump:
-// what is on the screen moves in one glide. The server plays the Host; no model is used.
+// what is on the screen moves once, and swings back by a few pixels at most. The server plays the Host; no model is used.
 // Run: node frontend/tests/arrivalsJourney.cjs [folder for screenshots]
 // ARRIVALS_SLOW=6 slows the browser down so many times, and ARRIVALS_ONLY_LOOK=1 only reports.
 const assert = require('node:assert/strict')
@@ -33,10 +33,11 @@ function watch() {
   }
   next()
 }
+const swing = 8
 /** The largest jump of one thing in one frame, beyond what a glide or something that grows does in that time, and how often things turned round. */
 function judge(notes) {
   let jump = { px: 0 }, turns = 0
-  const way = new Map(), when = new Map(), turned = []
+  const way = new Map(), turned = []
   for (let index = 1; index < notes.length; index++) {
     const time = Math.max(16, notes[index].now - notes[index - 1].now), most = 2 * Math.min(time, 50) + 3
     for (const [name, top] of Object.entries(notes[index].at)) {
@@ -44,7 +45,15 @@ function judge(notes) {
       if (before === undefined) continue
       const moved = top - before
       if (Math.abs(moved) > most && Math.abs(moved) > jump.px) jump = { px: Math.round(Math.abs(moved)), name, frame: index }
-      if (Math.abs(moved) > 1.5) { if (way.has(name) && way.get(name) !== Math.sign(moved) && notes[index].now - when.get(name) < 500) { turns++; turned.push(name + ' ' + index) } way.set(name, Math.sign(moved)); when.set(name, notes[index].now) }
+      // What comes swings a few pixels too far and settles. Only a longer way back is a turn.
+      if (!moved) continue
+      const now = notes[index].now, on = way.get(name)
+      if (!on || now - on.at > 500) way.set(name, { sign: Math.sign(moved), from: before, peak: top, at: now })
+      else if ((top - on.peak) * on.sign >= 0) { on.peak = top; on.at = now }
+      else if (Math.abs(top - on.peak) > swing) {
+        if (Math.abs(on.peak - on.from) > swing) { turns++; turned.push(name + ' ' + index) }
+        way.set(name, { sign: -on.sign, from: on.peak, peak: top, at: now })
+      }
     }
   }
   return { jump, turns, below: Math.round(Math.max(...notes.map(note => note.below))) }

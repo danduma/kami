@@ -1,5 +1,5 @@
-// A streamed answer in the real app, in a browser: it rolls in smoothly, no word that is on the screen moves,
-// the chat follows its end, and a small move up stops that. Kami's emoji lands on a message. The server plays the Host; no model is used.
+// A streamed answer in the real app, in a browser: it opens on a spring, line by line and never through a line, no word
+// that is on the screen moves, the chat follows its end, and a small move up stops that. Kami's emoji lands on a message. The server plays the Host; no model is used.
 // Run: node frontend/tests/rollingJourney.cjs [folder for screenshots]
 const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
@@ -39,7 +39,7 @@ async function write(host, turn, text) {
 
 /** Notes in each frame how tall the answer is, how far the chat is from its end, and where each word that shows is. */
 function watch() {
-  const notes = window.notes = { frames: [], moved: [], reflow: 0 }, seen = new Map(), panel = document.querySelector('.transcript-scroll')
+  const notes = window.notes = { frames: [], moved: [], cut: [] }, seen = new Map(), panel = document.querySelector('.transcript-scroll')
   const tick = now => {
     if (window.notes !== notes) return
     const article = [...document.querySelectorAll('.assistant-message')].at(-1), box = article?.querySelector('.roll')
@@ -51,7 +51,11 @@ function watch() {
       for (let node; (node = walk.nextNode());) for (const { 0: word, index } of node.data.matchAll(/\S+/g)) {
         const range = document.createRange(); range.setStart(node, index); range.setEnd(node, index + word.length)
         const at = range.getBoundingClientRect(), y = Math.round(at.top - top), x = Math.round(at.left), key = place++
-        if (at.bottom - top > edge) continue
+        // How much of the word shows: its line in the mask.
+        const mid = (at.top + at.bottom) / 2 - top, mask = box.firstElementChild.style.maskImage, stops = [...mask.matchAll(/(#000|transparent|rgba?\([^)]*\))\s+([\d.]+)px(?:\s+([\d.]+)px)?/g)]
+        const line = stops.slice(1, -1).find(([, , from, to]) => mid >= from && mid < to), shows = !stops.length || mid < stops[0][2] ? 1 : line ? Number(line[1].match(/[\d.]+\)$/)?.[0].slice(0, -1) ?? 1) : 0
+        if (shows > .1 && at.bottom - top > edge + 1) notes.cut.push({ word, shows, by: at.bottom - top - edge })
+        if (at.bottom - top > edge || !shows) continue
         const old = seen.get(key)
         // A column of a table can still get wider.
         if (old && (old.word !== word || Math.abs(old.y - y) > 1 || !node.parentElement.closest('table') && Math.abs(old.x - x) > 1)) notes.moved.push([old, { word, x, y }])
@@ -63,29 +67,35 @@ function watch() {
   requestAnimationFrame(tick)
 }
 
-async function run(browser, port, host, width, shots) {
+async function run(browser, port, host, width, shots, part) {
   const context = await browser.newContext({ locale: 'en-US', viewport: { width, height: 700 } }), page = await context.newPage(), problems = []
   page.on('pageerror', error => problems.push(String(error)))
   await page.addInitScript(() => localStorage.setItem('kami.web-account', JSON.stringify({ userId: 'qa', appAccess: 'x' })))
   const shot = async name => { if (shots) await page.screenshot({ path: path.join(shots, width + '-' + name + '.png') }) }
   const finished = () => page.waitForFunction(() => !document.querySelector('.rolling, .generation-row'), undefined, { timeout: 15000 })
   try {
+    if (part === 'reading') host.say(answer) // So that there is something to read back.
     await page.goto(`http://127.0.0.1:${port}/`)
     await page.getByText('What shall we do?').waitFor(); await page.waitForTimeout(700)
+    if (part === 'answer') {
     await page.evaluate(watch)
     const written = write(host, 11, answer)
     for (let index = 0; index < 5; index++) { await page.waitForTimeout(450); await shot('rolling-' + index) }
     await written; await finished(); await shot('whole')
-    const { frames: all, moved } = await page.evaluate(() => window.notes), frames = all.slice(all.findIndex(frame => frame.rolling))
+    const { frames: all, moved, cut } = await page.evaluate(() => window.notes), frames = all.slice(all.findIndex(frame => frame.rolling))
     const steps = frames.slice(1).map((frame, index) => frame.height - frames[index].height), rolling = steps.filter(step => step > .05)
-    // By time, because a busy computer leaves frames out.
-    const fastest = Math.max(...steps.map((step, index) => 1000 * step / Math.max(16, frames[index + 1].at - frames[index].at)))
-    console.log(width, 'frames that grow', rolling.length, 'fastest', Math.round(fastest) + ' px/s', 'smallest', Math.min(...steps).toFixed(1), 'most below the end', Math.max(...frames.map(frame => frame.below)).toFixed(1), 'words that moved', moved.length)
+    // By time and over three frames, because a busy computer leaves frames out.
+    const fastest = Math.max(...frames.slice(3).map((frame, index) => 1000 * (frame.height - frames[index].height) / Math.max(48, frame.at - frames[index].at)))
+    console.log(width, 'frames that grow', rolling.length, 'fastest', Math.round(fastest) + ' px/s', 'smallest', Math.min(...steps).toFixed(1), 'most below the end', Math.max(...frames.map(frame => frame.below)).toFixed(1), 'words that moved', moved.length, 'words cut', cut.length)
     assert.deepEqual(moved, [], 'a word that shows stays where it is')
+    assert.deepEqual(cut, [], 'no line is ever cut')
     assert.ok(rolling.length > 40 && fastest < 2400, 'the answer grows in many small steps')
-    assert.ok(Math.min(...steps) > -1, 'and never shrinks')
+    let most = 0, back = 0
+    for (const { height } of frames) { most = Math.max(most, height); back = Math.max(back, most - height) }
+    console.log(width, 'swings back by', back.toFixed(1))
+    assert.ok(back > .5 && back < 8, 'it swings back a little, and never more')
     assert.ok(Math.max(...frames.map(frame => frame.below)) <= 2, 'the chat follows its end')
-
+    } else {
     // Reading back while an answer is written.
     const more = write(host, 12, answer)
     await page.waitForTimeout(1200)
@@ -109,6 +119,7 @@ async function run(browser, port, host, width, shots) {
     await page.emulateMedia({ reducedMotion: 'reduce' }); await page.evaluate(watch)
     const still = write(host, 13, 'Short and still.'); await page.getByText('Short and still.').waitFor(); await still; await finished()
     assert.ok(!(await page.evaluate(() => window.notes.frames.some(frame => frame.rolling))))
+    }
     assert.deepEqual(problems, [])
   } finally { await context.close() }
 }
@@ -121,12 +132,14 @@ async function journey() {
     const { build } = await import(pathToFileURL(path.join(await fs.realpath(path.join(root, 'node_modules')), 'vite/dist/node/index.js')))
     await build({ configFile: false, logLevel: 'error', root, build: { outDir: path.join(work, 'dist'), emptyOutDir: true, minify: false } })
     browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
-    for (const width of [1280, 390]) {
+    // Each part has a server and a page of its own, so they go side by side.
+    const runs = await Promise.allSettled([1280, 390].flatMap(width => ['answer', 'reading'].map(part => [width, part])).map(async ([width, part]) => {
       const host = fakeHost(), server = serve(host, path.join(work, 'dist'))
       servers.push(server)
       await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-      await run(browser, server.address().port, host, width, shots); console.log('rolling journey passed at ' + width)
-    }
+      await run(browser, server.address().port, host, width, shots, part); console.log('rolling journey passed at ' + width + ', ' + part)
+    }))
+    for (const { status, reason } of runs) if (status === 'rejected') throw reason
   } finally {
     await browser?.close(); servers.forEach(server => { server.closeAllConnections(); server.close() }); await fs.rm(work, { recursive: true, force: true })
   }

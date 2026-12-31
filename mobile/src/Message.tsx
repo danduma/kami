@@ -87,7 +87,7 @@ function MessageContent({ api, id, message, results, openImage, onOpenApp, inlin
   let said: ReactNode[] = [], first = '', play: Play | undefined, wide = false, folded = false, tabbed = false
   const say = (key: string, node: ReactNode) => { if (!said.length) first = key; said.push(<View key={key}>{node}</View>) }
   const flush = () => { const tab = topic && !parts.length; if (said.length) { tabbed ||= !!tab; parts.push({ key: 'said-' + first, bare: true, node: <Fold key={'said-' + first} folded={folded} gap={parts.length ? 0 : between}>
-    <Roll play={play} before={parts.length ? between : 0} wide={wide} surface={[styles.assistantBubble, kamiGround && { backgroundColor: kamiGround }, tab && styles.tabbed]} inside={styles.words} fade={kamiGround ? [kamiGround + '00', kamiGround] : bubbleFade} back={<BubbleGlow shape={tab ? { ...styles.assistantBubble, ...styles.tabbed } : styles.assistantBubble} />}>{tab && <LinkRoom link={topic.link} />}{said}</Roll></Fold> }) } said = []; play = undefined; wide = folded = false }
+    <Roll play={play} before={parts.length ? between : 0} wide={wide} surface={[styles.assistantBubble, kamiGround && { backgroundColor: kamiGround }, tab && styles.tabbed]} ground={kamiGround ?? chatCardSurface.backgroundColor as string} inside={styles.words} below={wordsBelow} back={<BubbleGlow shape={tab ? { ...styles.assistantBubble, ...styles.tabbed } : styles.assistantBubble} />}>{tab && <LinkRoom link={topic.link} />}{said}</Roll></Fold> }) } said = []; play = undefined; wide = folded = false }
   const quote = message.replyTo && <Quote key="quote" quote={message.replyTo} />
   if (quote && kami) say('quote', quote)
   else if (quote) parts.push({ key: 'quote', node: quote })
@@ -134,10 +134,7 @@ function OwnText({ text }: { text: string }) {
   return <MarkdownText text={text} mentions={text.includes('@') ? mentions : undefined} />
 }
 
-// The colour of `chatCardSurface`, clear and full.
-const bubbleFade: [string, string] = ['rgba(233,235,235,0)', '#e9ebeb']
-
-const between = 8
+const between = 8, wordsBelow = 10
 const styles = StyleSheet.create({
   notice: { alignItems: 'center', paddingVertical: 8 },
   message: { gap: 4 },
@@ -145,7 +142,7 @@ const styles = StyleSheet.create({
   apart: { gap: between },
   bubble: { maxWidth: '83%', borderRadius: 20, backgroundColor: userBubble, paddingHorizontal: 15, paddingVertical: 10 },
   assistantBubble: chatCardSurface,
-  words: { paddingHorizontal: 15, paddingVertical: 10, gap: 12 },
+  words: { paddingHorizontal: 15, paddingVertical: wordsBelow, gap: 12 },
   tabbed: { borderTopLeftRadius: 0 },
   below: { gap: 10, paddingBottom: 5 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 6 },

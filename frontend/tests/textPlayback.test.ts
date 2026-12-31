@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { settled, TextPlayback } from '../src/chat/textPlayback.ts'
-import { Glide, rollGoal } from '../src/chat/glide.ts'
+import { Glide } from '../src/chat/glide.ts'
 import { applySessionEvent, applyStreamEvent, emptyTranscript, attemptMessage, groupAssistantReplies, messageText, textMessage, type Message } from '../src/chat/transcript.ts'
 
 const assistant = (text: string, id = 'draft', step = 1): Message => ({ ...textMessage(id, text, 'assistant'), turn: 1, step })
@@ -65,10 +65,6 @@ test('the edge of a text glides, keeps moving when there is more, and stops at t
   assert.ok(steps.slice(1).every((step, index) => Math.abs(step - steps[index]) < 2), 'and without a jolt')
   const far = new Glide(0); far.step(1e5, 1 / 60)
   assert.ok(far.at <= 1600 / 60 + 1e-6)
-  assert.equal(rollGoal(27, false, 28, 0), 0, 'one line that is still written waits')
-  assert.equal(rollGoal(81, false, 28, 0), 53)
-  assert.equal(rollGoal(54, false, 28, 53), 53, 'what is shown stays')
-  assert.equal(rollGoal(81, true, 28, 53), 81)
 })
 
 test('actual reducer draft → committed message → turn/end keeps the display position and stable keys', () => {

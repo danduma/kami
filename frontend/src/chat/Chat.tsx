@@ -16,7 +16,7 @@ import { APIError, logChatTiming, postCalls, readTranscript, saveReaction, sendM
 import { MessageBubble } from './ChatContent'
 import { partOpacity } from './partOpacity'
 import { brisk, Glide } from './glide'
-import { Arrivals, MotionContext } from './Grow'
+import { Arrivals, Grow, MotionContext } from './Grow'
 import { ApprovalPanel, PermissionPicker } from './PermissionControls'
 import { QuestionPanel } from './QuestionPanel'
 import { ReviewLine } from '../agents/ReviewPanel'
@@ -479,7 +479,10 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
   const stopReply = useStable(() => { void stopGenerating() })
   const followEnd = useCallback(() => {
     const panel = scroll.current
-    if (panel && following.current) panel.scrollTop = panel.scrollHeight
+    if (!panel || !following.current) return
+    panel.scrollTop = panel.scrollHeight
+    // What the reader does next is measured from here. The chat can have moved far since the last event.
+    scrolled.current = { top: panel.scrollTop, height: panel.scrollHeight }
   }, [])
 
   const widgetHost = useMemo(() => id ? {
@@ -604,11 +607,12 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
           </div>
           <div className="transcript-scroll" ref={scroll} onScroll={event => {
             const panel = event.currentTarget
-            const { top, height } = scrolled.current, atEnd = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 88
+            const { top, height } = scrolled.current, below = panel.scrollHeight - panel.scrollTop - panel.clientHeight, atEnd = below < 88
             // An answer that grows pulls the chat to its end. A small move up is enough to stop that.
             // Something may have come below since the chat was moved to its end. Only a move up leaves it.
+            // A chat that gets shorter is moved up too, but then it is exactly at its end.
             const stays = following.current && panel.scrollTop >= top
-            following.current = stays || atEnd && !(generating && panel.scrollHeight >= height && (panel.scrollTop < top || !following.current && panel.scrollTop === top))
+            following.current = stays || atEnd && !(generating && (panel.scrollHeight >= height || below > 1) && (panel.scrollTop < top || !following.current && panel.scrollTop === top))
             scrolled.current = { top: panel.scrollTop, height: panel.scrollHeight }
             setAtBottom(following.current)
           }}>
@@ -623,7 +627,7 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
               </div>}
               <MotionContext.Provider value={motion}>
               {!quick && <Arrivals items={renderBrowsers(null)} />}
-              <WidgetContext.Provider value={widgetHost}><CardContext.Provider value={cardHost}><PostContext.Provider value={posts}>{shown.map(message => <Fragment key={message.id}><MessageBubble inlineAnchors={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? inlineAnchors : anchors} renderInline={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? renderInline : renderBrowsers} folds={agentCards.inside(message.id) ? agentCards.folds : undefined} message={message} running={activeTurn !== null && message.turn === activeTurn} place={places.get(message.id)} mark={transcript.marks?.[places.get(message.id) ?? '']} offer={offers.get(message.id)} busy={offers.has(message.id) && submitting} calls={messageCalls} onOpenApp={openApp} tools={messageResults(message, transcript.toolResults)} userId={userId} sessionId={id} />{message.role !== 'assistant' && <Arrivals items={renderBrowsers(browserAnchor(message)!)} />}{agentCards.after(message.id)}{message.id === dayAfter && /* What opens in it opens downwards. */ <div onClickCapture={() => { following.current = false }}>{dayStart?.(t(greeting()))}</div>}</Fragment>)}
+              <WidgetContext.Provider value={widgetHost}><CardContext.Provider value={cardHost}><PostContext.Provider value={posts}>{shown.map(message => <Fragment key={message.id}><MessageBubble inlineAnchors={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? inlineAnchors : anchors} renderInline={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? renderInline : renderBrowsers} folds={agentCards.inside(message.id) ? agentCards.folds : undefined} message={message} running={activeTurn !== null && message.turn === activeTurn} place={places.get(message.id)} mark={transcript.marks?.[places.get(message.id) ?? '']} offer={offers.get(message.id)} busy={offers.has(message.id) && submitting} calls={messageCalls} onOpenApp={openApp} tools={messageResults(message, transcript.toolResults)} userId={userId} sessionId={id} />{message.role !== 'assistant' && <Arrivals items={renderBrowsers(browserAnchor(message)!)} />}{agentCards.after(message.id)}{message.id === dayAfter && /* What opens in it opens downwards. */ <div onClickCapture={() => { following.current = false }}><Grow>{dayStart?.(t(greeting()))}</Grow></div>}</Fragment>)}
               {starters && <FirstActions business={business} onMail={onMail} onApp={onApp} onDraft={(prompt, others) => { composerText.current?.suggest(prompt, others); composer.current?.focus() }} />}
               {id && (!quick || talks) && <WaitingApprovalCards chat={id} userId={userId} cache={cache} drafts={held} onChange={approvalsChanged} />}
               {(!quick || talks) && <><Arrivals items={agentCards.last} />

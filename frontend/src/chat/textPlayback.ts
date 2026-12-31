@@ -4,9 +4,9 @@ import type { Block, Message } from './transcript.ts'
 type Text = { target: string; shown: number; done: boolean; stalled: boolean; grewAt: number; played: boolean }
 export type PlaybackView = { messages: Message[]; pending: boolean; pendingTurn?: number }
 
-// Text comes in phrases, on a calm beat, and each client rolls them in. After the last one the chat
+// Text comes in phrases, on a calm beat, so that each movement of the chat can come to rest before the next one. After the last one the chat
 // rests until most of that has been seen, before it shows what follows.
-const beat = 240, rest = 600, patience = 1200
+const beat = 340, rest = 600, patience = 1200
 // Markdown that is never closed must not hold back a long line.
 const longest = 400
 const marks = [/!?\[[^\]]*$/, /!?\[[^\]]*\]\([^)]*$/, /(?<![*\w])\*(?![*\s])[^*]*$/]

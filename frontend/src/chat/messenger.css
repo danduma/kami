@@ -78,9 +78,9 @@
 .message-fold .markdown-text { display: flow-root; }
 .message-fold .markdown-text > :first-child { margin-top: 0; }
 .message-fold .markdown-text > :last-child { margin-bottom: 0; }
-/* New text comes as a whole. What is written after it is uncovered from above, with a soft edge. */
+/* New text comes as a whole. What is written after it comes line by line. */
 .roll > div { transform-origin: left top; }
-.roll.rolling > div { overflow: clip; mask-image: linear-gradient(to top, transparent, #000 var(--roll-edge)); }
+.roll.rolling > div { overflow: clip; }
 /* Whatever else comes into the chat grows from its corner while the chat makes room, and closes again. */
 .grow { min-width: 0; }
 .grow-in { display: flow-root; min-width: 0; }

@@ -38,12 +38,14 @@ async function run() {
   assert.ok(serial, 'Set ROLLING_ANDROID_SERIAL to the phone for tests.')
   fs.mkdirSync(out, { recursive: true })
   const host = fakeHost(), token = 'synthetic-phone'
+  let opened
   const server = http.createServer(async (request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1'), at = url.pathname
     let text = ''; for await (const chunk of request) text += chunk
     const reply = (status, value) => response.writeHead(status, { 'Content-Type': 'application/json' }).end(status === 204 ? undefined : JSON.stringify(value))
     if (at === '/v1/session') return request.method === 'DELETE' ? reply(204) : reply(200, { userId: 'marlo', token, appAccess: '' })
     if (at === '/readyz') return reply(200, {})
+    if (at.endsWith('/transcript')) opened ??= Date.now()
     if (at === '/v1/host/stream') return host.stream(request, response, url)
     if (at === '/v1/host') return reply(200, { status: 'running' })
     if (at === '/v1/board/notices') return reply(200, { latest: 0, notices: [] })
@@ -62,8 +64,9 @@ async function run() {
     adb('shell', 'am', 'start', '-n', app + '/com.kami.mobile.KamiActivity')
     const [left, top, right, bottom] = (await find('Password', node => node.class === 'android.widget.EditText')).bounds.match(/\d+/g).map(Number)
     input('tap', (left + right) >> 1, (top + bottom) >> 1); input('text', 'synthetic'); input('keyevent', '66')
-    // Kami's picture moves all the time, so the screen can never be read for sure. Some time is enough.
-    await wait(9000)
+    // Kami's picture moves all the time, so the screen can never be read for sure. The app asks for the chat, and then needs a moment to draw it.
+    for (const end = Date.now() + 40_000; !opened; await wait(100)) assert.ok(Date.now() < end, 'the chat did not open')
+    await wait(2500)
     const record = (name, seconds) => { const camera = spawn(adbPath, ['-s', serial, 'shell', 'screenrecord', '--time-limit', String(seconds), film], { stdio: 'ignore' }); return new Promise(resolve => camera.once('exit', resolve)).then(() => { adb('pull', film, path.join(out, name)); adb('shell', 'rm', '-f', film) }) }
     const taps = () => adb('shell', 'dumpsys', 'vibrator_manager').split('\n').filter(line => line.includes(app)).at(-1), before = taps()
     const filmed = record('rolling.mp4', 9)

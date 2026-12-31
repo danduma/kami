@@ -15,7 +15,8 @@ export function Grow({ gone = false, onGone, className, children }: { gone?: boo
   now.current = { gone, onGone, motion }
   useLayoutEffect(() => {
     const outside = box.current!, content = outside.firstElementChild as HTMLElement, arrives = now.current.motion.live()
-    const glide = new Glide(arrives ? 0 : content.offsetHeight, brisk)
+    // A card can get taller while it comes. `full` is its height, without a jump.
+    const glide = new Glide(arrives ? 0 : content.offsetHeight, brisk), full = new Glide(0, brisk)
     let frame = 0, last = 0, width = content.offsetWidth, pop = arrives ? new Pop() : undefined
     const goal = () => now.current.gone ? 0 : content.offsetHeight
     const whole = () => { pop = undefined; outside.classList.remove('arriving'); content.style.transform = content.style.opacity = '' }
@@ -26,12 +27,13 @@ export function Grow({ gone = false, onGone, className, children }: { gone?: boo
       if (now.current.gone) now.current.onGone?.()
     }
     const draw = () => {
-      if (pop) { glide.jump(goal() * pop.at); content.style.transform = 'scale(' + pop.at + ')'; content.style.opacity = String(pop.seen) }
+      if (pop) { glide.jump(full.at * pop.at); content.style.transform = 'scale(' + pop.at + ')'; content.style.opacity = String(pop.seen) }
       outside.style.height = glide.at + 'px'; now.current.motion.moved()
     }
     const tick = (time: number) => {
+      if (pop) full.step(goal(), Math.max(0, time - last) / 1000)
       if (pop && !now.current.gone && pop.step(goal(), Math.max(0, time - last) / 1000)) { last = time; draw(); frame = requestAnimationFrame(tick); return }
-      if (pop) { if (!now.current.gone) glide.jump(goal()); whole() }
+      if (pop) { if (!now.current.gone) glide.jump(full.at); whole() }
       glide.pull = goal() < glide.at ? calm : brisk // As on the phone, where a chat that shrinks fast trembles.
       const more = glide.step(goal(), Math.max(0, time - last) / 1000)
       last = time
@@ -43,6 +45,7 @@ export function Grow({ gone = false, onGone, className, children }: { gone?: boo
       if (frame && !resized) return
       if (resized || !now.current.motion.live()) { stop(); return }
       if (Math.abs(goal() - glide.at) < .5) { if (now.current.gone) stop(); return }
+      if (pop) full.jump(goal())
       outside.classList.add('growing'); draw()
       last = performance.now(); frame = requestAnimationFrame(tick)
     }
