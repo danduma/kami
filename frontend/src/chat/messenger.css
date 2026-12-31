@@ -11,8 +11,16 @@
 .message-footer { display: flex; align-items: center; gap: 6px; min-height: 28px; margin-top: 4px; }
 .user-message > .message-footer { flex-direction: row-reverse; }
 .user-message:has(> .message-footer) { margin-bottom: 14px; }
-.message-reaction { display: inline-grid; place-items: center; min-width: 34px; height: 26px; padding: 0 7px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); font-size: 15px; line-height: 1; }
-.message-reaction.lands { position: relative; animation: reaction-lands 620ms cubic-bezier(.3,1.5,.5,1) both; }
+/* A small raised disc: lit from above, with a shadow close to it and a soft one below. */
+.message-reaction { --disc: var(--floating); --rim: #1919251a; --cast: #1919252e; position: relative; display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(color-mix(in srgb,var(--disc) 94%,#fff),var(--disc)); box-shadow: 0 0 0 .5px var(--rim), 0 1px 2px var(--cast), 0 4px 12px var(--cast); font-size: 16px; line-height: 1; user-select: none; }
+:root[data-theme='dark'] .message-reaction { --disc: #303137; --rim: #0006; --cast: #0000008c; box-shadow: inset 0 .5px 0 #ffffff2e, 0 0 0 .5px var(--rim), 0 1px 2px var(--cast), 0 4px 12px var(--cast); }
+/* macOS leaves room beside a small emoji, but not beside a large one. So it is drawn large, and shown at half the size. */
+.message-reaction > span { position: absolute; top: 50%; left: 50%; width: max-content; font-size: 32px; transform: translate(-50%,-50%) scale(.5); }
+/* Kami's lies over the corner of the bubble. The buttons below keep clear of it. */
+.user-message > .message-blocks:has(> .on-bubble) { position: relative; }
+.message-reaction.on-bubble { position: absolute; right: 10px; bottom: -20px; }
+.user-message:has(.on-bubble) > .message-footer { padding-right: 46px; }
+.message-reaction.lands { animation: reaction-lands 620ms cubic-bezier(.3,1.5,.5,1) both; }
 .message-reaction.lands > i { position: absolute; font-style: normal; opacity: 0; pointer-events: none; animation: reaction-spark 720ms 150ms cubic-bezier(.15,.7,.3,1); }
 @keyframes reaction-lands { from { opacity: 0; transform: translateY(8px) scale(.2) rotate(-24deg); } 45% { opacity: 1; transform: translateY(-3px) scale(1.28) rotate(9deg); } 72% { transform: scale(.94) rotate(-3deg); } to { transform: none; } }
 @keyframes reaction-spark { from { opacity: 0; transform: scale(.2); } 25% { opacity: .95; } to { opacity: 0; transform: translate(var(--x),var(--y)) scale(var(--size)); } }

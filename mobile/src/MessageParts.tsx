@@ -17,7 +17,8 @@ import { BubbleGlow, glowColour } from './motion'
 import { useKamiGround, useWordGround } from './themes/look'
 import { useLocale } from './locale'
 import { updatedText } from './topics/updatedText'
-import { edge, Hint, IconButton, ink, muted, s, Sheet, SheetScroll, useReducedMotion, accentSoft, glass } from './ui'
+import { Hint, IconButton, ink, muted, s, Sheet, SheetScroll, useReducedMotion, accentSoft } from './ui'
+import { dark, surfaces } from './theme'
 import { WordsContext } from './messageTheme'
 
 /** The earlier message that one answers. In the message box it can be removed. */
@@ -91,7 +92,7 @@ export function KamiReaction({ emoji, lands }: { emoji: string; lands: boolean }
   }, [moves, reduced])
   const along = (outputRange: number[], inputRange = [0, 1]) => time.interpolate({ inputRange, outputRange })
   return <View pointerEvents="none" accessible accessibilityRole="text" accessibilityLabel={emoji} style={styles.landing}>
-    <Animated.View style={[styles.reaction, styles.landed, { opacity: size.interpolate({ inputRange: [0, .3], outputRange: [0, 1], extrapolate: 'clamp' }),
+    <Animated.View style={[styles.reaction, { opacity: size.interpolate({ inputRange: [0, .3], outputRange: [0, 1], extrapolate: 'clamp' }),
       transform: [{ scale: size }, { rotate: size.interpolate({ inputRange: [0, 1], outputRange: ['-24deg', '0deg'] }) }] }]}><Text style={styles.emoji}>{emoji}</Text></Animated.View>
     {moves && !reduced && sparks.map((spark, index) => <Animated.Text key={index} style={[styles.spark, { opacity: along([0, .95, 0], [0, .25, 1]),
       transform: [{ translateX: along([0, spark.x * 38]) }, { translateY: along([0, spark.y * 38]) }, { scale: along([.2, spark.size]) }] }]}>{emoji}</Animated.Text>)}
@@ -142,10 +143,10 @@ const styles = StyleSheet.create({
   updated: { alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 12 },
   updatedText: { color: muted, fontSize: 14, textDecorationLine: 'underline' },
   author: { color: ink, fontSize: 13, fontWeight: '600' },
-  reaction: { minWidth: 36, height: 28, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, borderRadius: 14, borderWidth: 1, borderColor: edge, backgroundColor: glass },
-  emoji: { fontSize: 15 },
-  landing: { position: 'absolute', right: 12, bottom: -15, alignItems: 'center', justifyContent: 'center' },
-  landed: { minWidth: 34, height: 26, paddingHorizontal: 6 },
+  // A small raised disc, with a shadow close to it and a soft one below.
+  reaction: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: dark ? surfaces.wash : surfaces.card, boxShadow: dark ? 'inset 0 0.5px 0 rgba(255,255,255,0.18), 0 1px 2px rgba(0,0,0,0.5), 0 4px 12px rgba(0,0,0,0.5)' : '0 0 1px rgba(25,25,37,0.25), 0 1px 2px rgba(25,25,37,0.16), 0 4px 12px rgba(25,25,37,0.18)' },
+  emoji: { fontSize: 17, lineHeight: 22, textAlign: 'center', includeFontPadding: false },
+  landing: { position: 'absolute', right: 10, bottom: -18, alignItems: 'center', justifyContent: 'center' },
   spark: { position: 'absolute', fontSize: 17 },
   picker: { flexDirection: 'row', justifyContent: 'space-between' },
   pick: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 25 },

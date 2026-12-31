@@ -60,17 +60,17 @@ export function OfferButtons({ offer: { options, chosen }, busy, choose }: { off
       onClick={event => choose(option, event.timeStamp)}><span>{option}</span>{option === chosen && <Check size={16} aria-hidden="true" />}</button>)}</div>
 }
 
-/** The emoji that Kami puts on a message. One that has just come springs in with a few sparks, and a phone gives a tiny tap. */
-function KamiReaction({ emoji, lands }: { emoji: string; lands: boolean }) {
+/** The emoji that Kami puts on a message of the owner. It lies over the lower corner of the bubble, so that nothing moves. One that has just come springs in with a few sparks, and a phone gives a tiny tap. */
+export function KamiReaction({ emoji, lands }: { emoji: string; lands: boolean }) {
   useEffect(() => {
     if (lands && !document.hidden && matchMedia('(pointer: coarse)').matches && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(8)
   }, [emoji, lands])
-  return <span className={'message-reaction' + (lands ? ' lands' : '')}><span>{emoji}</span>
+  return <span className={'message-reaction on-bubble' + (lands ? ' lands' : '')}><span>{emoji}</span>
     {lands && sparks.map(({ x, y, size }, index) => <i key={index} aria-hidden="true" style={{ '--x': x * 34 + 'px', '--y': y * 34 + 'px', '--size': size } as CSSProperties}>{emoji}</i>)}</span>
 }
 
-/** The reactions on a message, and what can be done with it. `lands` is set when Kami's has just come. */
-export function MessageFooter({ message, place, mark, lands, calls }: { lands: boolean; message: Message; place: string; mark?: ChatMark; calls: MessageCalls }) {
+/** The owner's reaction on a message of Kami, and what can be done with a message. */
+export function MessageFooter({ message, place, mark, calls }: { message: Message; place: string; mark?: ChatMark; calls: MessageCalls }) {
   const { t } = useLocale()
   const [picking, setPicking] = useState(false)
   const [copy, setCopy] = useState<'' | 'Copied' | 'Copy failed. Try again.'>('')
@@ -79,8 +79,7 @@ export function MessageFooter({ message, place, mark, lands, calls }: { lands: b
   const assistant = message.role === 'assistant', text = copiedText(message)
   const react = (emoji: string) => { setPicking(false); calls.react(place, emoji) }
   return <div className="message-footer">
-    {assistant && mark?.user && <button type="button" className="message-reaction" aria-pressed="true" title={t('Remove reaction')} onClick={() => react(mark.user!)}>{mark.user}</button>}
-    {!assistant && mark?.kami && <KamiReaction key={mark.kami} emoji={mark.kami} lands={lands} />}
+    {assistant && mark?.user && <button type="button" className="message-reaction" aria-pressed="true" title={t('Remove reaction')} onClick={() => react(mark.user!)}><span>{mark.user}</span></button>}
     <div className="message-actions" onKeyDown={event => { if (event.key === 'Escape') setPicking(false) }}>
       {assistant && <button type="button" aria-label={t('React')} title={t('React')} aria-expanded={picking} onClick={() => setPicking(open => !open)}><SmilePlus size={15} /></button>}
       {picking && <span className="reaction-picker" role="group" aria-label={t('React')}>{quickReactions.map(emoji =>

@@ -9,7 +9,7 @@ import { MarkdownText } from './MarkdownText'
 import { Arrivals, Grow } from './Grow'
 import type { Arrival } from './arrivals'
 import { Roll } from './Roll'
-import { MessageFooter, MessageLink, OfferButtons, Quote, UpdatedLink, type MessageCalls } from './MessageParts'
+import { KamiReaction, MessageFooter, MessageLink, OfferButtons, Quote, UpdatedLink, type MessageCalls } from './MessageParts'
 import { quoteOf, type ChatMark, type OfferedReplies } from './marks'
 import { useLanding } from './reaction'
 import { splitReplies } from './replies'
@@ -27,9 +27,9 @@ import { groupDisplaySections, messageBlocksForDisplay, messageText, showsNothin
 
 type SessionAddress = { userId: string; sessionId?: string; fileBase?: string }
 
-type MessageProps = SessionAddress & { message: Message; work?: Work; inlineAnchors?: ReadonlySet<string>; renderInline?: (after: string) => Arrival<ReactNode>[]; /** Texts that fold away once they say nothing new, and whether they do now. */ folds?: ReadonlyMap<string, boolean>; tools: Transcript['toolResults']; onOpenApp: (id: string) => void }
+type MessageProps = SessionAddress & { message: Message; work?: Work; inlineAnchors?: ReadonlySet<string>; renderInline?: (after: string) => Arrival<ReactNode>[]; /** Texts that fold away once they say nothing new, and whether they do now. */ folds?: ReadonlyMap<string, boolean>; tools: Transcript['toolResults']; onOpenApp: (id: string) => void; /** Lies over the lower edge of the bubble. */ badge?: ReactNode }
 /** `place` is the saved ID of a message. One that is still arriving has none, and nothing can be put on it. */
-type BubbleProps = Omit<MessageProps, 'work'> & { /** Its turn goes on. */ running?: boolean; place?: string; mark?: ChatMark; offer?: OfferedReplies; busy?: boolean; calls: MessageCalls }
+type BubbleProps = Omit<MessageProps, 'work' | 'badge'> & { /** Its turn goes on. */ running?: boolean; place?: string; mark?: ChatMark; offer?: OfferedReplies; busy?: boolean; calls: MessageCalls }
 /** One bot answers in each chat, so messages carry no picture or name. Screen readers still hear who speaks. */
 export const MessageBubble=memo(function MessageBubble({place,mark,offer,busy,calls,running=false,...props}:BubbleProps) {
  const {t}=useLocale();const {called}=useChief();const {message}=props;const {replyTo}=message
@@ -43,16 +43,16 @@ export const MessageBubble=memo(function MessageBubble({place,mark,offer,busy,ca
  const quiet=assistant&&!!folds&&message.blocks.every(block=>block.type==='tool'||folds.get(block.id))
  const ends=<>{mark?.updated&&<UpdatedLink update={mark.updated} open={calls.update}/>}
  {offer&&<OfferButtons offer={offer} busy={busy} choose={(text,tapped)=>calls.choose(text,tapped,offer.apart&&place?quoteOf(message,place):undefined)}/>}
- {place&&!quiet&&<MessageFooter message={message} place={place} mark={mark} lands={lands} calls={calls}/>}</>
+ {place&&!quiet&&<MessageFooter message={message} place={place} mark={mark} calls={calls}/>}</>
  const body=<article className={'message '+(assistant?'assistant-message':'user-message')+(quiet?' quiet':'')} aria-label={assistant?called:undefined} data-message={message.id} data-place={place} data-turn={message.turn}>
  {replyTo&&<Quote quote={replyTo} onShow={()=>calls.show(replyTo.messageId)}/>}
  {mark?.link&&(assistant?<Grow><MessageLink link={mark.link} open={calls.open}/></Grow>:<MessageLink link={mark.link} open={calls.open}/>)}
- <MessageContent {...props} folds={folds} work={work}/>
+ <MessageContent {...props} folds={folds} work={work} badge={!assistant&&mark?.kami&&<KamiReaction key={mark.kami} emoji={mark.kami} lands={lands}/>}/>
  {assistant?<Grow className="message-end">{ends}</Grow>:ends}</article>
  // What Kami says rolls in, and makes its own room.
  return assistant?body:<Grow>{body}</Grow>
 })
-export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInline,folds,work,...address}:MessageProps){
+export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInline,folds,work,badge,...address}:MessageProps){
  const {t}=useLocale();const isAssistant=message.role==='assistant'
  const show = (block: DisplayBlock): ReactNode => {
           switch (block.type) {
@@ -83,6 +83,7 @@ export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInli
  return <div className={isAssistant?'message-blocks markdown':'message-blocks'}>
   {isAssistant ? <Arrivals items={sections.flatMap(section => [...section.blocks.map(block => ({ key: block.id, node: show(block), bare: block.type === 'text' })), ...work && section.after === work.after ? [{ key: 'work', node: <WorkLine work={work} /> }] : [], ...renderInline?.(section.after) ?? []])} />
    : sections.flatMap(section => section.blocks.map(show))}
+  {badge}
  </div>
 }
 export function AttachmentContent({file,kind,name,...address}:SessionAddress & {file:FileRef;kind:'image'|'file';name?:string}){

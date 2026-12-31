@@ -18,7 +18,6 @@
 .conversation.themed .message > .message-quote { padding-block: 5px; }
 .conversation.themed :not(.message-blocks *).agent-task { padding: 1px 12px; background: color-mix(in srgb,var(--kami-bubble) 92%,transparent); }
 .conversation.themed .day-start { padding: 16px 20px 20px; border-radius: 18px; background: color-mix(in srgb,var(--kami-bubble) 88%,transparent); }
-.conversation.themed .message-reaction { background: var(--kami-bubble); }
 .conversation.themed .quick-replies button:not([aria-pressed=true]) { background: var(--kami-bubble); }
 .conversation.themed .composer { background: var(--kami-bubble); }
 
