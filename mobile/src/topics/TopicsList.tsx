@@ -43,7 +43,7 @@ export function TopicsList({ account, selected, open: openChat, landed, asks, di
         <DragLine key={topic.slug} kind="topic" id={topic.slug} menu={menu.open} onLayout={placed(topic.sessionId)}><ChatRow topic line={line} title={topic.title} icon={unfolded ? OpenTopicIcon : TopicIcon} selected={false} {...hidden} menu={menu} after={after}
           fold={{ open: unfolded, count: chats.length + 1, here: current === topic.slug }} onPress={() => open.toggle(topic.slug)} /></DragLine>,
         <Unfold key={topic.slug + '/chats'} open={unfolded}>
-          <DragLine key="own" kind="own" id={topic.slug}><ChatRow inside title={t('{name} chat', { name: topic.title })} {...own} disabled={disabled} /></DragLine>
+          <DragLine key="own" kind="own" id={topic.slug}><ChatRow inside title={t('{name} chat', { name: topic.title })} {...own} lasting disabled={disabled} /></DragLine>
           {chats.map(row => chatRow(row, true))}
         </Unfold>,
       ]

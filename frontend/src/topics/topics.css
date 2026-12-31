@@ -14,6 +14,11 @@
 .chat-row.holds-selected { background: color-mix(in srgb, var(--accent-soft) 50%, transparent); }
 .topic-chats { margin-left: 29px; padding-left: 7px; border-left: 1px solid var(--line-strong); }
 .topic-chats .chat-link { padding: 8px 9px; }
+/* The lasting chat of a topic is no chat among others: its mark is filled, its name stronger, and a line sets it apart from those below. */
+.chat-row[data-line=own] .chat-link > svg { color: var(--accent); }
+.chat-row[data-line=own] .chat-label { font-weight: 600; }
+.topic-chats > .chat-row[data-line=own] { margin-bottom: 9px; }
+.chat-row[data-line=own]::after { content: ''; position: absolute; left: 9px; right: 9px; bottom: -5px; height: 1px; background: var(--line); pointer-events: none; }
 [data-line=topic], [data-line=chat] { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .is-dragging, .is-dragging * { cursor: grabbing !important; }
 .is-dragging :is([data-line], .sidebar-topic):not(.dragged) { transition: transform 180ms var(--ease); }

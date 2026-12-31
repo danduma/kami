@@ -27,7 +27,7 @@ On the phone, hold your finger on a topic or chat until it lifts, then move it. 
 
 The order is the same on all of your devices. A new chat still comes on top.
 
-A topic with no other chats is one line in the list, and pressing it opens the chat. Once it has more, it becomes a folder with an arrow and the number of chats in it. Pressing a folder only shows or hides what is inside. Its lasting chat comes first there: **Travel chat** in Travel. The list stays as you left it.
+A topic with no other chats is one line in the list, and pressing it opens the chat. Once it has more, it becomes a folder with an arrow and the number of chats in it. Pressing a folder only shows or hides what is inside. Its lasting chat always comes first there, with a filled mark and a line below it: **Travel chat** in Travel. It stays there as long as the topic does. The list stays as you left it.
 
 You don't have to sort things yourself. If you mention a flight in Work, Kami keeps it under Travel.
 

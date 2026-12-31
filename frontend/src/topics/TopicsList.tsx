@@ -44,7 +44,7 @@ export function TopicsList({ selected, landed, asks, working, creating, chatRow,
           fold={{ open: unfolded, inside, count: chats.length + 1, here: current === topic.slug }} onChoose={() => setOpen(slugs => unfolded ? slugs.filter(slug => slug !== topic.slug) : [...slugs, topic.slug])} />
         <div id={inside} className="topic-chats" role="group" aria-label={t('Chats in {name}', { name: topic.title })} hidden={!unfolded}>
           {unfolded && <>
-            <ChatRow id={topic.sessionId} line={{ kind: 'own', id: topic.slug }} title={t('{name} chat', { name: topic.title })} icon={<MessageSquare size={16} strokeWidth={1.65} />} selected={topic.sessionId === selected} {...own} onChoose={onChoose} />
+            <ChatRow id={topic.sessionId} line={{ kind: 'own', id: topic.slug }} title={t('{name} chat', { name: topic.title })} icon={<MessageSquare size={16} strokeWidth={1.65} fill="currentColor" />} selected={topic.sessionId === selected} {...own} onChoose={onChoose} />
             {chats.map(chatRow)}
           </>}
         </div>
