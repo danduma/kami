@@ -34,4 +34,4 @@ export function Wallpaper({ look, userId, dark }: { look: Drawn; userId: string;
 }
 
 /** The colours that a themed chat uses in place of those of the app. */
-export const lookStyle = ({ paint }: Drawn) => ({ '--bubble': paint.bubble, '--accent': paint.accent, '--focus': paint.accent, '--accent-soft': paint.soft, '--kami-bubble': paint.kami, '--canvas': paint.kami }) as CSSProperties
+export const lookStyle = ({ paint }: Drawn) => ({ '--bubble': paint.bubble, '--bubble-ink': paint.words, '--accent': paint.accent, '--focus': paint.accent, '--accent-soft': paint.soft, '--kami-bubble': paint.kami, '--canvas': paint.kami }) as CSSProperties

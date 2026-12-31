@@ -1,4 +1,4 @@
-import { Children, cloneElement, isValidElement, memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Children, cloneElement, isValidElement, memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Linking, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
 import Markdown, { MarkdownIt, parser as parse, type ASTNode, type RenderRules } from 'react-native-markdown-display'
 import * as Clipboard from 'expo-clipboard'
@@ -7,7 +7,7 @@ import { useLocale } from './locale'
 import { keepSource, placeKeys } from './markdownSource'
 import type { Mention } from '../../frontend/src/chat/mentions'
 import { tagNodes } from './topics/mentionNodes'
-import { accent, ink, muted } from './messageTheme'
+import { accent, ink, muted, WordsContext } from './messageTheme'
 import { PressInside, SideScroll } from './WorkspaceGestures'
 
 const mono = Platform.OS === 'ios' ? 'Menlo' : 'monospace'
@@ -58,11 +58,13 @@ function columnWidths(table: ASTNode) {
 
 /** `mentions` are the topics and apps to mark where the text names them. */
 export const MarkdownText = memo(function MarkdownText({ text, mentions }: { text: string; mentions?: Mention[] }) {
-  const { t, language } = useLocale()
+  const { t, language } = useLocale(), words = useContext(WordsContext)
   const nodes = useMemo(() => {
     const parsed = parseNodes(text, nodes => nodes, parser)
     return placeKeys(mentions ? tagNodes(parsed, mentions) : parsed)
   }, [text, mentions])
+  // On the owner's bubble a mark is a veil in the colour of its words.
+  const tint = useMemo(() => words ? { backgroundColor: words + '26' } : undefined, [words])
   const rules = useMemo((): RenderRules => ({
     body: (_node, children, _parents, nodeStyles) => {
       const blocks = Children.toArray(children)
@@ -71,11 +73,11 @@ export const MarkdownText = memo(function MarkdownText({ text, mentions }: { tex
           index === 0 && styles.firstBlock, index === blocks.length - 1 && styles.lastBlock] }) : child,
       )}</View>
     },
-    mention: (node, _children, _parents, _styles, inherited = {}) => <Text key={node.key} testID="mention" style={[inherited, styles.mention]}>{node.content}</Text>,
+    mention: (node, _children, _parents, _styles, inherited = {}) => <Text key={node.key} testID="mention" style={[inherited, styles.mention, tint, words ? { color: words } : undefined]}>{node.content}</Text>,
     image: node => <Text key={node.key} selectable>{'![' + (node.attributes.alt ?? '') + '](' + node.attributes.src + ')'}</Text>,
     fence: node => <CodePanel key={node.key} node={node} />,
     code_block: node => <CodePanel key={node.key} node={node} />,
-    table: (node: SourceNode, children) => <View key={node.key} style={[styles.panel, { backgroundColor: '#ffffff80' }]}>
+    table: (node: SourceNode, children) => <View key={node.key} style={[styles.panel, { backgroundColor: '#ffffff80' }, tint]}>
       <View style={styles.toolbar}><Text style={styles.caption}>{t('表格')}</Text><CopyButton raw={node.sourceMeta?.markdownSource || ''} kind="table" /></View>
       <SideScroll nestedScrollEnabled directionalLockEnabled showsHorizontalScrollIndicator accessibilityLabel={t('表格，可左右滚动')}>
         <PressInside><View style={{ width: columnWidths(node).reduce((a, b) => a + b, 0) }}>{children}</View></PressInside>
@@ -83,14 +85,15 @@ export const MarkdownText = memo(function MarkdownText({ text, mentions }: { tex
     </View>,
     th: (node, children, parents) => {
       const table = parents.find(parent => parent.type === 'table')
-      return <View key={node.key} style={[styles.cell, styles.headerCell, { width: table ? columnWidths(table)[node.index] : 140 }]}>{children}</View>
+      return <View key={node.key} style={[styles.cell, styles.headerCell, tint, { width: table ? columnWidths(table)[node.index] : 140 }]}>{children}</View>
     },
     td: (node, children, parents) => {
       const table = parents.find(parent => parent.type === 'table')
       return <View key={node.key} style={[styles.cell, { width: table ? columnWidths(table)[node.index] : 140 }]}>{children}</View>
     },
-  }), [language])
-  return <Markdown style={markdown} rules={rules} onLinkPress={openLink}>{nodes as unknown as ReactNode}</Markdown>
+  }), [language, words, tint])
+  const look = useMemo(() => words ? { ...markdown, body: { ...markdown.body, color: words }, link: { ...markdown.link, color: words } } : markdown, [words])
+  return <Markdown style={look} rules={rules} onLinkPress={openLink}>{nodes as unknown as ReactNode}</Markdown>
 })
 
 function openLink(url: string) {

@@ -93,7 +93,7 @@
 .about-chip > span { flex: 1; min-width: 0; } .about-chip strong { font-weight: 550; } .about-chip strong + span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted); overflow-wrap: anywhere; }
 .about-chip .quote-remove { width: 24px; height: 24px; }
 .composer > .about-chip { flex: 0 0 auto; max-width: 100%; margin: 2px; }
-.user-message .about-chip { margin-bottom: 7px; background: color-mix(in srgb,var(--canvas) 62%,transparent); white-space: normal; }
+.user-message .about-chip { margin-bottom: 7px; background: var(--canvas); color: var(--ink); white-space: normal; }
 .work-line > button { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 26px; padding: 2px 8px; margin-left: -8px; border-radius: 7px; color: var(--muted); font-size: 12.5px; text-align: left; }
 .work-line > button:hover { background: var(--surface-2); color: var(--ink); } .work-line > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .work-line > button > svg { flex: none; transition: transform 160ms var(--ease); } .work-line > button[aria-expanded=true] > svg { transform: rotate(90deg); }

@@ -1,7 +1,8 @@
 // The colour of the owner's own messages, and of links and marks. It has the names of Kami's colours,
 // and every one is made to be read on: words on the bubble, and the accent on the page or below its words.
 import type { Language } from '../i18n/languages.cjs'
-import type { ColourId } from './bits.ts'
+import { bubblePaint } from '../themes/paint.ts'
+import { COLOURS, type ColourId } from './bits.ts'
 
 /** Empty is the standard one of the app. */
 export type Accent = ColourId | ''
@@ -23,6 +24,13 @@ export const ACCENTS: Record<ColourId, Record<'light' | 'dark', AccentPaint>> = 
 /** What an account or a device kept. A colour that this version does not know gives the standard one. */
 export const accentOf = (saved: unknown): Accent => typeof saved === 'string' && Object.hasOwn(ACCENTS, saved) ? saved as ColourId : ''
 
+/** How strong the colour of the owner's messages is, from 0 to 100. Without a choice it is as strong as it gets. */
+export const strengthOf = (saved: unknown) => typeof saved === 'number' && saved >= 0 && saved <= 100 ? Math.round(saved) : 100
+export const strengths = [0, 25, 50, 75, 100]
+/** The ground of the owner's messages and the words on it. `standard` is the colour of an app without a choice, and its soft ground. */
+export const accentBubble = (accent: Accent, strength: number, mode: 'light' | 'dark', standard: { colour: string; soft: string }) =>
+  accent ? bubblePaint(COLOURS[accent][0], ACCENTS[accent][mode].bubble, strength) : bubblePaint(standard.colour, standard.soft, strength)
+
 // Kept here, like agents/review, so the shared dictionaries stay as they are.
 export type AccentKey = 'title' | 'standard' | 'sample' | 'covers'
 const copy: Record<Language, Record<AccentKey, string>> = {
@@ -36,4 +44,22 @@ const copy: Record<Language, Record<AccentKey, string>> = {
   de: { title: 'Akzentfarbe', standard: 'Standard', sample: 'So sehen deine Nachrichten aus.', covers: 'Für deine Nachrichten, Links und Markierungen, auf allen deinen Geräten.' },
   ko: { title: '강조 색상', standard: '기본', sample: '내 메시지는 이렇게 보입니다.', covers: '내 메시지, 링크, 표시에 쓰이며 모든 기기에서 같습니다.' },
 }
+const strengthCopy: Record<Language, [string, string[]]> = {
+  en: ['Color of your messages', ['Soft', 'Light', 'Medium', 'Strong', 'Vivid']],
+  'zh-CN': ['你的消息颜色', ['柔和', '较浅', '适中', '较深', '鲜艳']],
+  'zh-TW': ['你的訊息顏色', ['柔和', '較淺', '適中', '較深', '鮮豔']],
+  es: ['Color de tus mensajes', ['Suave', 'Claro', 'Medio', 'Fuerte', 'Vivo']],
+  ja: ['あなたのメッセージの色', ['やわらか', '淡い', '標準', '濃い', '鮮やか']],
+  'pt-BR': ['Cor das suas mensagens', ['Suave', 'Claro', 'Médio', 'Forte', 'Vivo']],
+  fr: ['Couleur de vos messages', ['Doux', 'Clair', 'Moyen', 'Fort', 'Vif']],
+  de: ['Farbe deiner Nachrichten', ['Sanft', 'Hell', 'Mittel', 'Stark', 'Kräftig']],
+  ko: ['내 메시지 색상', ['은은하게', '연하게', '보통', '진하게', '선명하게']],
+}
+/** The slider for the strength: its name, and its stops. */
+export function strengthSlider(language: Language | string) {
+  const [label, names] = strengthCopy[language as Language] ?? strengthCopy.en
+  return { label, options: strengths.map((value, at) => ({ value: String(value), label: names[at] })) }
+}
+/** The stop that is nearest to a strength. */
+export const strengthStop = (strength: number) => String(Math.round(strength / 25) * 25)
 export const accentText = (language: Language | string, key: AccentKey) => (copy[language as Language] ?? copy.en)[key]

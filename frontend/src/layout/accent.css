@@ -3,4 +3,4 @@
 .accent-choice > p { margin: 0; }
 .look-colours button[aria-checked='true'] { box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--ink); }
 .look-colours button[role='radio']:first-child { background: #7863be; }
-.accent-choice > .accent-sample { padding: 11px 16px; border-radius: 11px 11px 3px 11px; background: var(--bubble); font-size: 14px; }
+.accent-choice > .accent-sample { padding: 11px 16px; border-radius: 11px 11px 3px 11px; font-size: 14px; }

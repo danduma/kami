@@ -9,8 +9,9 @@ import { ChiefStoreContext, useChief } from '../../frontend/src/bots/chief'
 import { ChiefStore } from '../../frontend/src/bots/chiefStore'
 import { followLook } from './appIcon'
 import { useLocale } from './locale'
-import { accentText, ACCENTS, type Accent } from '../../frontend/src/bots/accent'
-import { applyAccent, dark } from './theme'
+import { accentText, strengthSlider, strengthStop, type Accent } from '../../frontend/src/bots/accent'
+import { EffortSlider } from './EffortSlider'
+import { applyAccent, dark, ownBubble } from './theme'
 import { Hint, ink, line, muted, s, standardBubble as standard, useReducedMotion, Switch, fieldLook } from './ui'
 
 // The bot that was shown last, and a copy for each account.
@@ -94,7 +95,8 @@ export function Swatches({ look, onChange, centered }: Choose) {
 }
 /** The colour of the owner's own messages, links and marks. The sample changes at once, and the app when it starts again. */
 export function AccentChoice() {
-  const { t, language } = useLocale(), { accent, save } = useChief(), title = accentText(language, 'title')
+  const { t, language } = useLocale(), { accent, accentStrength, save } = useChief(), title = accentText(language, 'title'), slider = strengthSlider(language)
+  const [moving, setMoving] = useState<string>(), { bubble, words } = ownBubble(accent, moving === undefined ? accentStrength : Number(moving))
   const swatch = (id: Accent, name: string, colour: string) => <Pressable key={id} accessibilityRole="radio" accessibilityLabel={name} accessibilityState={{ checked: accent === id }} onPress={() => save({ accent: id })}
     style={[styles.ring, accent === id && { borderColor: ink }]}><View style={[styles.swatch, { backgroundColor: colour }]} /></Pressable>
   return <View style={{ gap: 10 }}><Text style={s.caption}>{title}</Text>
@@ -102,7 +104,8 @@ export function AccentChoice() {
       {swatch('', accentText(language, 'standard'), standard)}
       {colourIds.map(id => swatch(id, t(colourNames[id]), COLOURS[id][0]))}
     </View>
-    <View style={[styles.sample, { backgroundColor: accent ? ACCENTS[accent][dark ? 'dark' : 'light'].bubble : standard }]}><Text style={s.body}>{accentText(language, 'sample')}</Text></View>
+    <EffortSlider label={slider.label} options={slider.options} value={strengthStop(accentStrength)} onMove={setMoving} onChange={value => save({ accentStrength: Number(value) })} />
+    <View style={[styles.sample, { backgroundColor: bubble }]}><Text style={[s.body, { color: words }]}>{accentText(language, 'sample')}</Text></View>
     <Hint>{accentText(language, 'covers')}</Hint>
   </View>
 }

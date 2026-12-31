@@ -3,15 +3,15 @@
 import type { AssistantSettings } from '../board/board.ts'
 import { encode, decode } from './bits.ts'
 import { CHIEF, readChief, tidyName, type Chief } from './looks.ts'
-import { accentOf, type Accent } from './accent.ts'
+import { accentOf, strengthOf, type Accent } from './accent.ts'
 
 export type ChiefCalls = { settings(): Promise<AssistantSettings>; configure(change: Partial<AssistantSettings>): Promise<unknown> }
-type Choice = Chief & { introduced: boolean; personality: string; accent: Accent }
+type Choice = Chief & { introduced: boolean; personality: string; accent: Accent; accentStrength: number }
 /** `account` tells whether the account's own choice is on screen yet. */
 export type ChiefView = Choice & { account: 'away' | 'loading' | 'ready' | 'failed' }
 type Field = keyof Choice
-const fields: Field[] = ['look', 'shifts', 'name', 'introduced', 'personality', 'accent']
-const blank = (): Choice => ({ ...readChief(null), introduced: false, personality: '', accent: '' })
+const fields: Field[] = ['look', 'shifts', 'name', 'introduced', 'personality', 'accent', 'accentStrength']
+const blank = (): Choice => ({ ...readChief(null), introduced: false, personality: '', accent: '', accentStrength: 100 })
 const plain = (choice: Choice): Required<AssistantSettings> => ({ ...choice, look: encode(choice.look) })
 
 export class ChiefStore {
@@ -22,7 +22,7 @@ export class ChiefStore {
   /** Whose choice the copy holds. Copies from before accounts kept it have no owner. */
   private owner = ''
   private unsent = new Set<Field>()
-  private edits: Record<Field, number> = { look: 0, shifts: 0, name: 0, introduced: 0, personality: 0, accent: 0 }
+  private edits: Record<Field, number> = { look: 0, shifts: 0, name: 0, introduced: 0, personality: 0, accent: 0, accentStrength: 0 }
   private calls?: ChiefCalls
   private sending?: ChiefCalls
   private reads = 0
@@ -36,7 +36,7 @@ export class ChiefStore {
       const copy = JSON.parse(saved ?? '') as Record<string, unknown> | null
       if (typeof copy?.account === 'string') this.owner = copy.account
       this.view.introduced = copy?.introduced === true
-      this.view.accent = accentOf(copy?.accent)
+      this.view.accent = accentOf(copy?.accent); this.view.accentStrength = strengthOf(copy?.accentStrength)
       if (typeof copy?.personality === 'string') this.view.personality = copy.personality
       if (Array.isArray(copy?.unsent)) this.unsent = new Set(fields.filter(field => (copy.unsent as unknown[]).includes(field)))
     } catch { /* The defaults are fine. */ }
@@ -51,8 +51,8 @@ export class ChiefStore {
     this.listeners.forEach(listener => listener())
   }
   private keep() {
-    const { look, shifts, name, introduced, personality, accent } = this.view
-    this.write(JSON.stringify({ look: encode(look), shifts, name, introduced, ...(accent && { accent }), ...(this.owner && { account: this.owner }),
+    const { look, shifts, name, introduced, personality, accent, accentStrength } = this.view
+    this.write(JSON.stringify({ look: encode(look), shifts, name, introduced, ...(accent && { accent }), ...(accentStrength !== 100 && { accentStrength }), ...(this.owner && { account: this.owner }),
       ...(this.unsent.size && { unsent: [...this.unsent] }), ...(this.unsent.has('personality') && { personality }) }), this.owner)
   }
 
@@ -91,7 +91,7 @@ export class ChiefStore {
       // A look chosen before accounts kept it belongs to the first account that signs in here.
       if (!this.owner && !saved.look && encode(this.view.look) !== encode(CHIEF)) { this.unsent.add('look'); this.unsent.add('shifts') }
       this.owner = account
-      const theirs: Choice = { look: { ...CHIEF, ...decode(saved.look) }, shifts: saved.shifts !== false, name: tidyName(saved.name ?? ''), introduced: saved.introduced === true, personality: saved.personality ?? '', accent: accentOf(saved.accent) }
+      const theirs: Choice = { look: { ...CHIEF, ...decode(saved.look) }, shifts: saved.shifts !== false, name: tidyName(saved.name ?? ''), introduced: saved.introduced === true, personality: saved.personality ?? '', accent: accentOf(saved.accent), accentStrength: strengthOf(saved.accentStrength) }
       // This read may have begun before a change made here, so such fields keep it.
       const taken = fields.filter(field => !skip.has(field) && !this.unsent.has(field) && this.edits[field] === before[field])
       this.show({ ...Object.fromEntries(taken.map(field => [field, theirs[field]])), account: 'ready' })
@@ -121,6 +121,6 @@ export class ChiefStore {
     const other = new ChiefStore(text, () => {})
     if (other.owner !== this.owner) return
     const theirs = other.snapshot()
-    this.show(Object.fromEntries((['look', 'shifts', 'name', 'introduced', 'accent'] as const).filter(field => !this.unsent.has(field)).map(field => [field, theirs[field]])))
+    this.show(Object.fromEntries((['look', 'shifts', 'name', 'introduced', 'accent', 'accentStrength'] as const).filter(field => !this.unsent.has(field)).map(field => [field, theirs[field]])))
   }
 }

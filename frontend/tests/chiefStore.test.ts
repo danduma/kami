@@ -109,6 +109,7 @@ test('an accent colour is kept with the account, and an unknown one is the stand
   phone.store.connect('ana', host.calls); await settle()
   assert.equal(phone.store.snapshot().accent, 'mint')
   assert.equal(JSON.parse(phone.disk.text!).accent, 'mint', 'the phone reads it from its copy when it starts')
+  phone.store.save({ accentStrength: 25 }); await settle(); await web.store.load(); assert.equal(web.store.snapshot().accentStrength, 25); assert.equal(JSON.parse(phone.disk.text!).accentStrength, 25)
   web.store.save({ accent: '' }); await settle(); await phone.store.load()
   assert.equal(host.account.accent, ''); assert.equal(phone.store.snapshot().accent, ''); assert.equal(JSON.parse(phone.disk.text!).accent, undefined)
   const other = device(); other.store.connect('ben', server({ accent: 'of a later version' }).calls); await settle()

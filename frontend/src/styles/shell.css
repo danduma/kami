@@ -5,7 +5,7 @@
   --ink: #202024; --muted: #74747d; --quiet: #92929d; --line: #eaeaf0; --line-strong: #d8d8e1;
   /* What is typed into has an outline of at least 3:1. A dialog is a sheet, a card is a step lighter, and a plain button lies on both. */
   --sheet: #fff; --card: #fff; --field: #fff; --field-line: #8c8c97; --control: #fff; --control-line: #d8d8e1; --control-hover: #f3f3f6;
-  --accent: #7863be; --accent-soft: #f0ebfc; --bubble: #eae3fb; --focus: #8d75d1;
+  --accent: #7863be; --accent-soft: #f0ebfc; --bubble: #eae3fb; --bubble-ink: var(--ink); --focus: #8d75d1;
   --button-ink: #202024; --button-text: #fff; --danger: #b5404d; --danger-soft: #fff0f1;
   --shadow: 0 6px 24px #1919250a, 0 1px 4px #19192506; --popover-shadow: 0 12px 48px #19192514, 0 2px 8px #19192508;
   --rail-width: 76px; --tab-bar-height: 0px; --sidebar-width: 304px; --files-width: 320px; --content-width: 840px;

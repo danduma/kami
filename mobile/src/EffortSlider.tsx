@@ -6,17 +6,18 @@ import { surfaces } from './theme'
 
 export type EffortStop = { value: string; label: string }
 
-/** The effort as a slider on one row, each level named under its stop. A drag chooses when it ends. */
-export function EffortSlider({ label, value, options, disabled = false, onChange }: { label: string; value: string; options: EffortStop[]; disabled?: boolean; onChange: (value: string) => void }) {
+/** The effort as a slider on one row, each level named under its stop. A drag chooses when it ends, and `onMove` hears where it is until then. */
+export function EffortSlider({ label, value, options, disabled = false, onMove, onChange }: { label: string; value: string; options: EffortStop[]; disabled?: boolean; onMove?: (value?: string) => void; onChange: (value: string) => void }) {
   const { t } = useLocale()
   const [width, setWidth] = useState(0), [moving, setMoving] = useState<number>()
   const count = options.length, chosen = Math.max(0, options.findIndex(option => option.value === value)), shown = moving ?? chosen
   // The handlers are made once, so they read the newest values from here.
-  const latest = useRef({ width, count, chosen, disabled, options, value, onChange, start: 0, at: 0 })
-  Object.assign(latest.current, { width, count, chosen, disabled, options, value, onChange })
+  const latest = useRef({ width, count, chosen, disabled, options, value, onMove, onChange, start: 0, at: 0 })
+  Object.assign(latest.current, { width, count, chosen, disabled, options, value, onMove, onChange })
   const responder = useMemo(() => {
     const stopAt = (x: number) => { const { width, count } = latest.current; return Math.max(0, Math.min(count - 1, Math.floor(x / Math.max(1, width) * count))) }
-    const move = (x: number) => { latest.current.at = stopAt(x); setMoving(latest.current.at) }
+    const show = (at?: number) => { const { options, onMove } = latest.current; setMoving(at); onMove?.(at === undefined ? undefined : options[at]?.value) }
+    const move = (x: number) => { latest.current.at = stopAt(x); show(latest.current.at) }
     return PanResponder.create({
       onStartShouldSetPanResponder: () => !latest.current.disabled,
       onMoveShouldSetPanResponder: () => !latest.current.disabled,
@@ -27,10 +28,10 @@ export function EffortSlider({ label, value, options, disabled = false, onChange
       onPanResponderMove: (_, gesture) => move(latest.current.start + gesture.dx),
       onPanResponderRelease: () => {
         const { options, at, value, onChange } = latest.current
-        setMoving(undefined)
+        show(undefined)
         if (options[at] && options[at].value !== value) onChange(options[at].value)
       },
-      onPanResponderTerminate: () => setMoving(undefined),
+      onPanResponderTerminate: () => show(undefined),
     })
   }, [])
   if (!count) return null

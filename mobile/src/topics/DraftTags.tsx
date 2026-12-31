@@ -6,7 +6,7 @@ import { placeText } from '../../../frontend/src/apps/placeText'
 import { mentionable, mentionParts } from '../../../frontend/src/chat/mentions'
 import { appIcon } from '../appIcons'
 import { useLocale } from '../locale'
-import { ink, userBubble } from '../ui'
+import { accentSoft, ink } from '../ui'
 
 /** The topics and apps that can be named. */
 export function useMentionable() {
@@ -27,6 +27,6 @@ export function DraftTags({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 6 },
-  tag: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%', minHeight: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: userBubble },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%', minHeight: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: accentSoft },
   name: { flexShrink: 1, color: ink, fontSize: 13 },
 })

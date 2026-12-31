@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
-import { ChiefStore, type ChiefCalls } from './chiefStore'
-import { calledName } from './looks'
+import { ChiefStore, type ChiefCalls } from './chiefStore.ts'
+import { calledName } from './looks.ts'
 
 export const ChiefStoreContext = createContext(new ChiefStore(null, () => {}))
 

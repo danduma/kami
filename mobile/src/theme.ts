@@ -1,7 +1,8 @@
 import { Appearance } from 'react-native'
 import { File, Paths } from 'expo-file-system'
 import { reloadAppAsync } from 'expo'
-import { ACCENTS, accentOf, type Accent } from '../../frontend/src/bots/accent'
+import { accentBubble, ACCENTS, accentOf, strengthOf, type Accent } from '../../frontend/src/bots/accent'
+import { COLOURS } from '../../frontend/src/bots/bits'
 import { darkColor, SURFACES } from './darkColor'
 
 export type ThemeChoice = 'system' | 'light' | 'dark'
@@ -26,15 +27,19 @@ export const surfaces = SURFACES[dark ? 'dark' : 'light']
 /** babel-theme-colors wraps every colour literal in the app with this. */
 export const tone = (color: string) => dark ? darkColor(color) : color
 
-/** The accent colour in the copy that this phone keeps of the open account. */
-function savedAccent(): Accent {
-  try { return accentOf(JSON.parse(new File(Paths.document, 'chief.txt').textSync()).accent) } catch { return '' }
+/** The accent colour in the copy that this phone keeps of the open account, and how strong it is on the owner's messages. */
+function savedAccent(): { accent: Accent; strength: number } {
+  try { const kept = JSON.parse(new File(Paths.document, 'chief.txt').textSync()); return { accent: accentOf(kept.accent), strength: strengthOf(kept.accentStrength) } } catch { return { accent: '', strength: strengthOf(undefined) } }
 }
-/** Like the theme, it holds until the app starts again. */
-export const accentChoice = savedAccent()
+/** Like the theme, both hold until the app starts again. */
+const chosen = savedAccent()
+export const accentChoice = chosen.accent
+/** The owner's messages in an accent colour, and the words on them. */
+export const ownBubble = (accent: Accent, strength: number) => accentBubble(accent, strength, dark ? 'dark' : 'light', { colour: COLOURS.sky[0], soft: ACCENTS.sky[dark ? 'dark' : 'light'].bubble })
+export const { bubble: userBubble, words: userWords } = ownBubble(chosen.accent, chosen.strength)
 export const accentPaint = accentChoice ? ACCENTS[accentChoice][dark ? 'dark' : 'light'] : undefined
-/** Starts the JavaScript app again if another colour is kept by now. */
-export function applyAccent() { if (savedAccent() !== accentChoice) void reloadAppAsync('Accent color changed') }
+/** Starts the JavaScript app again if another colour or strength is kept by now. */
+export function applyAccent() { const now = savedAccent(); if (now.accent !== chosen.accent || now.strength !== chosen.strength) void reloadAppAsync('Accent color changed') }
 
 export function chooseTheme(next: ThemeChoice) {
   if (!preference.exists) preference.create()

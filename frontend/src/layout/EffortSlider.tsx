@@ -3,12 +3,13 @@ import './effortSlider.css'
 
 export type EffortStop = { value: string; label: string }
 
-/** The effort as a slider on one row, each level named under its stop. A drag chooses when it ends. */
-export function EffortSlider({ label, value, options, disabled, onChange }: { label: string; value: string; options: EffortStop[]; disabled?: boolean; onChange: (value: string) => void }) {
+/** The effort as a slider on one row, each level named under its stop. A drag chooses when it ends, and `onMove` hears where it is until then. */
+export function EffortSlider({ label, value, options, disabled, onMove, onChange }: { label: string; value: string; options: EffortStop[]; disabled?: boolean; onMove?: (value?: string) => void; onChange: (value: string) => void }) {
   const field = useId(), area = useRef<HTMLDivElement>(null)
   const [moving, setMoving] = useState<number>()
   const count = options.length, chosen = Math.max(0, options.findIndex(option => option.value === value)), shown = moving ?? chosen
   if (!count) return null
+  function move(index?: number) { if (index === moving) return; setMoving(index); onMove?.(index === undefined ? undefined : options[index].value) }
   const within = (index: number) => Math.max(0, Math.min(count - 1, index))
   const center = (index: number) => (index + 0.5) / count * 100 + '%'
   function choose(index: number) {
@@ -28,7 +29,7 @@ export function EffortSlider({ label, value, options, disabled, onChange }: { la
   }
   function end(event: PointerEvent) {
     if (moving === undefined) return
-    setMoving(undefined)
+    move(undefined)
     if (event.type === 'pointerup') choose(moving)
   }
   return <div className="effort-slider" style={{ '--stops': count } as CSSProperties}>
@@ -40,8 +41,8 @@ export function EffortSlider({ label, value, options, disabled, onChange }: { la
         event.preventDefault()
         event.currentTarget.focus()
         event.currentTarget.setPointerCapture(event.pointerId)
-        setMoving(stopAt(event))
-      }} onPointerMove={event => { if (moving !== undefined) setMoving(stopAt(event)) }} onPointerUp={end} onPointerCancel={end}>
+        move(stopAt(event))
+      }} onPointerMove={event => { if (moving !== undefined) move(stopAt(event)) }} onPointerUp={end} onPointerCancel={end}>
       <div className="effort-slider-track" aria-hidden="true">
         <span className="effort-slider-rail" style={{ left: center(0), right: center(0) }} />
         <span className="effort-slider-fill" style={{ left: center(0), width: shown / count * 100 + '%' }} />

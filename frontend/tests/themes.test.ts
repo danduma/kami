@@ -18,7 +18,8 @@ test('words are easy to read in every colour', () => {
   for (const colour of [...own, ...themeColours.map(item => item.colour), '#ffff00', '#0000ff', '#ff0000', '#000000', '#ffffff', 'nonsense']) {
     for (const [mode, ink] of [['light', '#1f1f24'], ['dark', '#ececf0']] as const) {
       const paint = themePaint(colour, mode)
-      for (const ground of [paint.bubble, paint.kami, ...paint.ground]) assert.ok(contrast(ink, ground) >= 7, `${colour} ${mode} ${ground}`)
+      for (const strength of [0, 50, 100]) { const { bubble, words } = themePaint(colour, mode, strength); assert.ok(contrast(words, bubble) >= 4.5, `${colour} ${mode} ${strength}: ${words} on ${bubble}`) }
+      for (const ground of [paint.kami, ...paint.ground]) assert.ok(contrast(ink, ground) >= 7, `${colour} ${mode} ${ground}`)
       for (const ground of [paint.kami, paint.soft]) assert.ok(contrast(paint.accent, ground) >= 4.5, `${colour} ${mode} accent on ${ground}`)
     }
   }

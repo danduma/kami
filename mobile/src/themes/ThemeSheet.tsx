@@ -10,6 +10,7 @@ import { themeColours, useThemePicker } from '../../../frontend/src/themes/useTh
 import { themeName, themeText, type ThemeWord } from '../../../frontend/src/themes/words'
 import type { Controller } from '../api'
 import { useLocale } from '../locale'
+import { useChief } from '../Bit'
 import { accent, Button, edge, Hint, ink, muted, s, Sheet, userBubble, wash } from '../ui'
 import { mode, Wallpaper } from './look'
 
@@ -31,10 +32,10 @@ export function ThemeSheet({ api, chat, topicChat, close, onMake }: { api: Contr
 }
 
 function Looks({ api, chat, topicChat, close, onMake, say, name, colourName }: { api: Controller; chat: string; topicChat?: string; close: () => void; onMake: () => void; say: (word: ThemeWord, name?: string) => string; name: (theme: { slug: string; name: string; own?: boolean }) => string; colourName: (name: string) => string }) {
-  const picker = useThemePicker(chat, topicChat, close), { theme, colour, busy } = picker
+  const { accentStrength } = useChief(), picker = useThemePicker(chat, topicChat, close), { theme, colour, busy } = picker
   const [asked, setAsked] = useState<string>(), removing = !!theme && asked === theme.slug
   const tile = (key: string, label: string, look: ChatLook | undefined, chosen: boolean, pick: () => void) => {
-    const paint = look && themePaint(look.colour, mode)
+    const paint = look && themePaint(look.colour, mode, accentStrength)
     return <Pressable key={key} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: chosen }} onPress={pick} style={({ pressed }) => [styles.tile, pressed && s.pressed]}>
       <View style={[styles.ring, chosen && styles.chosen]}><View style={styles.sample}>
         {paint && <Wallpaper sample api={api} look={{ paint, theme: look.theme }} />}

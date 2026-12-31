@@ -6,7 +6,7 @@ export type Media = { id: string; prompt: string; width: number; height: number;
 export type CheckIns = 'fewer' | 'normal' | 'more'
 export type Board = { goals: Goal[]; ideas: Idea[]; feed: Post[]; media: Media[]; feedBrief: string; personality: string; checkIns: CheckIns; running: boolean }
 /** What the user chose for the assistant. An empty name or look is the default. */
-export type AssistantSettings = { name: string; look: string; shifts?: boolean; accent?: string; introduced: boolean; personality: string }
+export type AssistantSettings = { name: string; look: string; shifts?: boolean; accent?: string; accentStrength?: number; introduced: boolean; personality: string }
 export type GoalInput = Partial<Pick<Goal, 'title' | 'category' | 'topic' | 'detail' | 'due' | 'done'>>
 export type BoardPage = 'feed' | 'ideas' | 'goals' | 'library'
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>

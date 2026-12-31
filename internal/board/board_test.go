@@ -140,6 +140,8 @@ func TestThePersonaHasTheNameTheUserChose(t *testing.T) {
 	set(`{"look":"<svg>"}`, 400)
 	set(`{"accent":"mint"}`, 204)
 	set(`{"accent":"#fff; }"}`, 400)
+	set(`{"accentStrength":0}`, 204)
+	set(`{"accentStrength":101}`, 400)
 	if text := store.Sections()[1].Text; !strings.Contains(text, `"Lu \"na\" II"`) || strings.Contains(text, "\n") {
 		t.Fatalf("name section: %s", text)
 	}
@@ -149,7 +151,7 @@ func TestThePersonaHasTheNameTheUserChose(t *testing.T) {
 	}
 	recorder := httptest.NewRecorder()
 	Handler{Store: reopened}.ServeHTTP(recorder, httptest.NewRequest("GET", Path+"/settings", nil))
-	want := `{"name":"Lu \"na\" II","look":"bit:star.dot.sort.rose","shifts":false,"accent":"mint","introduced":true,"feedBrief":"","personality":"","checkIns":"normal"}`
+	want := `{"name":"Lu \"na\" II","look":"bit:star.dot.sort.rose","shifts":false,"accent":"mint","accentStrength":0,"introduced":true,"feedBrief":"","personality":"","checkIns":"normal"}`
 	if strings.TrimSpace(recorder.Body.String()) != want || reopened.CalledName() != `Lu "na" II` {
 		t.Fatalf("settings: %s", recorder.Body)
 	}

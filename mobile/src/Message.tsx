@@ -23,7 +23,7 @@ import { Controller } from './api'
 import { DocumentCard } from './DocumentViewer'
 import { FileTile, Images, ImageTools, type Preview } from './MessageMedia'
 export type { Preview } from './MessageMedia'
-import { edge, Hint, ink, muted, s, userBubble } from './messageTheme'
+import { edge, Hint, ink, muted, s, userBubble, userWords, WordsContext } from './messageTheme'
 import { chatCardSurface, chatGap } from './chatAppearance'
 import { LookContext, useWordGround } from './themes/look'
 
@@ -31,7 +31,7 @@ import { LookContext, useWordGround } from './themes/look'
 export function MessageLayout({ user, wide, children }: { user?: boolean; wide?: boolean; children: ReactNode }) {
   const look = useContext(LookContext)
   return <View style={[styles.message, user && { alignItems: 'flex-end' }]}>
-    <View style={[styles.content, user && [styles.bubble, styles.apart, look && { backgroundColor: look.paint.bubble }], user && wide && { width: styles.bubble.maxWidth }]}>{user && <BubbleGlow shape={styles.bubble} />}{children}</View>
+    <View style={[styles.content, user && [styles.bubble, styles.apart, look && { backgroundColor: look.paint.bubble }], user && wide && { width: styles.bubble.maxWidth }]}>{user && <BubbleGlow shape={styles.bubble} />}<WordsContext.Provider value={user ? look?.paint.words ?? userWords : undefined}>{children}</WordsContext.Provider></View>
   </View>
 }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ACCENTS } from '../src/bots/accent.ts'
+import { accentBubble, ACCENTS, strengthOf, strengths } from '../src/bots/accent.ts'
 import { colourIds } from '../src/bots/looks.ts'
 
 const light = (colour: string) => [.2126, .7152, .0722].reduce((sum, share, i) => {
@@ -17,4 +17,15 @@ test('every accent colour can be read in both themes', () => {
     assert.ok(contrast(accent, soft) >= 4.5, `${id} ${theme}: the accent on its soft ground`)
     assert.ok(contrast(ink, bubble) >= 6.5, `${id} ${theme}: words on a message`)
   }
+})
+
+test('words on the owner’s messages can be read at every strength, and at the strongest the colour is bright', () => {
+  const chroma = (colour: string) => { const parts = [1, 3, 5].map(at => parseInt(colour.slice(at, at + 2), 16)); return Math.max(...parts) - Math.min(...parts) }
+  for (const accent of ['', ...colourIds] as const) for (const mode of ['light', 'dark'] as const) {
+    const at = (strength: number) => accentBubble(accent, strength, mode, { colour: '#7863be', soft: mode === 'light' ? '#eae3fb' : '#393044' })
+    for (const strength of strengths) { const { bubble, words } = at(strength); assert.ok(contrast(bubble, words) >= 4.5, `${accent} ${mode} ${strength}: ${words} on ${bubble}`) }
+    if (accent) assert.equal(at(0).bubble, ACCENTS[accent][mode].bubble)
+    if (accent !== 'stone') assert.ok(chroma(at(100).bubble) >= 120, `${accent} ${mode}: ${at(100).bubble}`)
+  }
+  assert.deepEqual([undefined, 0, 40.4, 101, '50'].map(strengthOf), [100, 0, 40, 100, 100])
 })

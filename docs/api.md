@@ -794,7 +794,7 @@ ideas and posts have their own routes for changes. A goal can carry the slug of 
 /v1/board/media/{id}?size=thumb` returns a small copy of a picture.
 
 `GET` and `PATCH /v1/board/settings` hold what the user chose for the assistant: `name`,
-`look`, `shifts`, `accent` (the color of the user's own messages, links and marks), `personality`, `checkIns`, `feedBrief` and `introduced`. PATCH accepts any of
+`look`, `shifts`, `accent` (the color of the user's own messages, links and marks), `accentStrength` (how strong it is on those messages, from 0 to 100; without one it is at its strongest), `personality`, `checkIns`, `feedBrief` and `introduced`. PATCH accepts any of
 them. An empty name or look is the default. The name appears in the main chat's title, in
 `/v1/board/notices` and in the model's context; the app itself is always Kami.
 

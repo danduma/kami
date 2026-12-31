@@ -17,16 +17,17 @@ import { BubbleGlow, glowColour } from './motion'
 import { useKamiGround, useWordGround } from './themes/look'
 import { useLocale } from './locale'
 import { updatedText } from './topics/updatedText'
-import { edge, Hint, IconButton, ink, muted, s, Sheet, SheetScroll, useReducedMotion, userBubble, glass } from './ui'
+import { edge, Hint, IconButton, ink, muted, s, Sheet, SheetScroll, useReducedMotion, accentSoft, glass } from './ui'
+import { WordsContext } from './messageTheme'
 
 /** The earlier message that one answers. In the message box it can be removed. */
 export function Quote({ quote, onRemove }: { quote: MessageQuote; onRemove?: () => void }) {
   const { t } = useLocale()
-  const { called } = useChief()
-  return <View style={styles.quote}>
+  const { called } = useChief(), words = useContext(WordsContext), own = words ? { color: words } : undefined
+  return <View style={[styles.quote, words && { borderLeftColor: words }]}>
     <View style={{ flexShrink: 1, flexGrow: onRemove ? 1 : 0 }}>
-      <Text style={styles.author}>{quote.role === 'user' ? t('You') : called}</Text>
-      <Text numberOfLines={2} style={s.meta}>{plainText(quote.text) || t('附件')}</Text>
+      <Text style={[styles.author, own]}>{quote.role === 'user' ? t('You') : called}</Text>
+      <Text numberOfLines={2} style={[s.meta, own]}>{plainText(quote.text) || t('附件')}</Text>
     </View>
     {onRemove && <IconButton label={t('Remove quote')} onPress={onRemove}><X size={16} color={muted} /></IconButton>}
   </View>
@@ -148,6 +149,6 @@ const styles = StyleSheet.create({
   spark: { position: 'absolute', fontSize: 17 },
   picker: { flexDirection: 'row', justifyContent: 'space-between' },
   pick: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 25 },
-  picked: { backgroundColor: userBubble },
+  picked: { backgroundColor: accentSoft },
   action: { minHeight: 50 },
 })

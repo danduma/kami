@@ -138,11 +138,12 @@ type State struct {
 // Persona is who the user talks to: its name and look. The app stays Kami.
 // Empty values are the defaults.
 type Persona struct {
-	Name       string `json:"name"`
-	Look       string `json:"look"`             // Drawn by the clients, such as bit:star.dot.sort.rose.
-	Shifts     *bool  `json:"shifts,omitempty"` // Whether it takes other shapes while working.
-	Accent     string `json:"accent,omitempty"` // A color of the clients for the user's own messages, links and marks.
-	Introduced bool   `json:"introduced"`       // The user has seen or skipped the introduction.
+	Name           string `json:"name"`
+	Look           string `json:"look"`                     // Drawn by the clients, such as bit:star.dot.sort.rose.
+	Shifts         *bool  `json:"shifts,omitempty"`         // Whether it takes other shapes while working.
+	Accent         string `json:"accent,omitempty"`         // A color of the clients for the user's own messages, links and marks.
+	AccentStrength *int   `json:"accentStrength,omitempty"` // How strong it is on those messages, from 0 to 100. Without one the clients choose.
+	Introduced     bool   `json:"introduced"`               // The user has seen or skipped the introduction.
 }
 
 const defaultName = "Kami"
@@ -475,14 +476,15 @@ func (s *Store) RemovePost(id string) error {
 }
 
 type Settings struct {
-	FeedBrief   *string `json:"feedBrief,omitempty"`
-	Personality *string `json:"personality,omitempty"`
-	CheckIns    *string `json:"checkIns,omitempty"`
-	Name        *string `json:"name,omitempty"`
-	Look        *string `json:"look,omitempty"`
-	Shifts      *bool   `json:"shifts,omitempty"`
-	Accent      *string `json:"accent,omitempty"`
-	Introduced  *bool   `json:"introduced,omitempty"`
+	FeedBrief      *string `json:"feedBrief,omitempty"`
+	Personality    *string `json:"personality,omitempty"`
+	CheckIns       *string `json:"checkIns,omitempty"`
+	Name           *string `json:"name,omitempty"`
+	Look           *string `json:"look,omitempty"`
+	Shifts         *bool   `json:"shifts,omitempty"`
+	Accent         *string `json:"accent,omitempty"`
+	AccentStrength *int    `json:"accentStrength,omitempty"`
+	Introduced     *bool   `json:"introduced,omitempty"`
 }
 
 func (s *Store) Configure(settings Settings) error {
@@ -494,6 +496,9 @@ func (s *Store) Configure(settings Settings) error {
 	}
 	if settings.Accent != nil && !accentPattern.MatchString(*settings.Accent) {
 		return errors.New("accent is not valid")
+	}
+	if settings.AccentStrength != nil && (*settings.AccentStrength < 0 || *settings.AccentStrength > 100) {
+		return errors.New("accentStrength must be from 0 to 100")
 	}
 	return s.change(func(state *State) error {
 		if settings.Name != nil {
@@ -507,6 +512,9 @@ func (s *Store) Configure(settings Settings) error {
 		}
 		if settings.Accent != nil {
 			state.Accent = *settings.Accent
+		}
+		if settings.AccentStrength != nil {
+			state.AccentStrength = settings.AccentStrength
 		}
 		if settings.Introduced != nil {
 			state.Introduced = *settings.Introduced

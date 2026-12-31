@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ImagePlus, LoaderCircle, Sparkles, X } from 'lucide-react'
+import { useChief } from '../bots/chief'
 import { useLocale } from '../locale'
 import { useThemeMode } from '../layout/Theme'
 import { themePaint } from './paint'
@@ -12,11 +13,11 @@ import { themeName, themeText, type ThemeWord } from './words'
 export function ThemePicker({ userId, chat, topicChat, close, onMake }: { userId: string; chat: string; topicChat?: string; close: () => void; onMake: (text: string) => void }) {
   const { t, language } = useLocale(), mode = useThemeMode(), dark = mode === 'dark', picker = useThemePicker(chat, topicChat, close)
   const say = (word: ThemeWord, name?: string) => themeText(language, word, name), [removing, setRemoving] = useState(false)
-  const root = useRef<HTMLElement>(null), file = useRef<HTMLInputElement>(null), { theme, colour, busy } = picker
+  const { accentStrength } = useChief(), root = useRef<HTMLElement>(null), file = useRef<HTMLInputElement>(null), { theme, colour, busy } = picker
   useEffect(() => { root.current?.querySelector<HTMLElement>('[aria-checked=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); root.current?.focus({ preventScroll: true }) }, [])
   useEffect(() => setRemoving(false), [theme])
   const tile = (key: string, name: string, look: ChatLook | undefined, chosen: boolean, pick: () => void) => {
-    const paint = look && themePaint(look.colour, mode)
+    const paint = look && themePaint(look.colour, mode, accentStrength)
     return <button key={key} type="button" role="radio" aria-checked={chosen} className="theme-tile" onClick={pick}>
       <span className="theme-sample" style={paint && { '--bubble': paint.bubble, '--sample': paint.kami } as CSSProperties}>{paint && <Wallpaper look={{ paint, theme: look.theme }} userId={userId} dark={dark} />}<i /><i /></span>
       <span className="theme-name">{name}</span>

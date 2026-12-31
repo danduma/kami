@@ -24,7 +24,7 @@ export const danger = '#a54343'
 export const success = '#3e6a52'
 export const warning = '#88601f'
 export const standardBubble = dark ? ACCENTS.sky.dark.bubble : '#cce4fc'
-export const userBubble = accentPaint?.bubble ?? standardBubble
+export { userBubble, userWords } from './theme'
 export const logo = require('../assets/harness-whale.png')
 
 /** The ground of what floats over a chat. It is solid, so the words below never show through it. */

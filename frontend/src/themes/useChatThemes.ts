@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
+import { useChief } from '../bots/chief.ts'
 import { themePaint, type ThemePaint } from './paint.ts'
 import { ThemesStore, type ChatTheme } from './store.ts'
 
@@ -15,6 +16,6 @@ export function useChatThemes() {
 export type Drawn = { paint: ThemePaint; theme?: ChatTheme }
 /** What a chat is drawn with now, or nothing for the standard look. `topicChat` is the lasting chat of its topic. */
 export function useChatLook(chat: string | undefined, topicChat: string | undefined, mode: 'light' | 'dark'): Drawn | undefined {
-  const look = useChatThemes().look(chat ?? '', topicChat), colour = look?.colour, theme = look?.theme
-  return useMemo(() => colour ? { paint: themePaint(colour, mode), theme } : undefined, [colour, theme, mode])
+  const look = useChatThemes().look(chat ?? '', topicChat), colour = look?.colour, theme = look?.theme, { accentStrength } = useChief()
+  return useMemo(() => colour ? { paint: themePaint(colour, mode, accentStrength), theme } : undefined, [colour, theme, mode, accentStrength])
 }
