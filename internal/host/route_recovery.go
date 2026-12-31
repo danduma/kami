@@ -26,9 +26,9 @@ type routeRecovery struct {
 	// notice puts a warning on the owner's devices, only when no other account can take
 	// over. May be nil.
 	notice func(text string) error
-	// fixed says that chats stay on the owner's choice, so that no other account takes over.
-	// May be nil.
-	fixed func() bool
+	// fixed says that the owner chose this account and that no other may take over. May be
+	// nil.
+	fixed func(cliagents.Account) bool
 	// publish tells clients. May be nil.
 	publish func(string, any)
 	// eligible tells whether a chat has a route that can work now.
@@ -210,10 +210,14 @@ func (r *routeRecovery) warn() error {
 			}
 			continue
 		}
-		alone := r.fixed != nil && r.fixed() || !othersCan(accounts, account.ID, now)
+		needed := r.fixed != nil && r.fixed(account) || !slices.ContainsFunc(accounts, func(other cliagents.AccountStatus) bool {
+			return other.Account.ID != account.ID && canGoOn(other, now)
+		})
+		partial := map[string]bool{}
 		windows := []windowState{}
 		for _, w := range status.Quota.Windows {
 			windows = append(windows, windowState{w.Name, w.UsedPercent, w.ResetsAt})
+			partial[w.Name] = ofSomeModels(account.CLI, w)
 		}
 		if status.Quota.Blocked && len(windows) == 0 {
 			windows = append(windows, windowState{Name: "limit", UsedPercent: 100})
@@ -227,6 +231,8 @@ func (r *routeRecovery) warn() error {
 				continue
 			}
 			changed = true
+			// While the account has other models left, the owner need not know.
+			alone := needed && (!partial[w.Name] || !canGoOn(status, now))
 			label := cliagents.Choices([]cliagents.AccountStatus{status}, nil, false, r.clock())
 			name := account.Name
 			if len(label) > 0 {
@@ -243,7 +249,7 @@ func (r *routeRecovery) warn() error {
 				}
 			case "out":
 				text := fmt.Sprintf("%s has used up its %s limit.", name, w.Name)
-				if !alone {
+				if !needed {
 					text += " Kami goes on with another account."
 				}
 				if !w.ResetsAt.IsZero() {
@@ -275,15 +281,17 @@ func (r *routeRecovery) warn() error {
 	return r.saveLocked()
 }
 
-// othersCan tells whether an account besides this one can take over. One that was not read
+// ofSomeModels tells whether a window limits only some models of its account. Those of
+// Antigravity are each for a group of models.
+func ofSomeModels(cli cliagents.CLI, w driver.Window) bool { return w.Partial || cli == cliagents.Agy }
+
+// canGoOn tells whether an account has something left for any model. One that was not read
 // yet counts, since nothing speaks against it.
-func othersCan(accounts []cliagents.AccountStatus, id string, now time.Time) bool {
-	return slices.ContainsFunc(accounts, func(s cliagents.AccountStatus) bool {
-		return s.Account.ID != id && s.Account.Enabled && !s.Account.ForChannels && s.SignedIn && !s.Quota.Blocked &&
-			!slices.ContainsFunc(s.Quota.Windows, func(w driver.Window) bool {
-				return !w.Partial && level(windowState{w.Name, w.UsedPercent, w.ResetsAt}, now) == "out"
-			})
-	})
+func canGoOn(s cliagents.AccountStatus, now time.Time) bool {
+	return s.Account.Enabled && !s.Account.ForChannels && s.SignedIn && !s.Quota.Blocked &&
+		!slices.ContainsFunc(s.Quota.Windows, func(w driver.Window) bool {
+			return !ofSomeModels(s.Account.CLI, w) && level(windowState{w.Name, w.UsedPercent, w.ResetsAt}, now) == "out"
+		})
 }
 
 // tellLocked shows a warning in the settings, and on the owner's devices if it needs them.

@@ -74,13 +74,13 @@ func TestRouteRecoveryIsQuietWhileAnotherAccountCanGoOn(t *testing.T) {
 	full := driver.Quota{Known: true, CheckedAt: routesNow, Windows: []driver.Window{{Name: "weekly", UsedPercent: 100, ResetsAt: routesNow.Add(time.Hour)}}}
 	other := driver.Quota{Known: true, CheckedAt: routesNow, Windows: []driver.Window{{Name: "weekly", UsedPercent: 20, ResetsAt: routesNow.Add(time.Hour)}}}
 	var notices, events []string
-	fixed := false
+	fixed := ""
 	recovery := func() *routeRecovery {
 		return &routeRecovery{now: func() time.Time { return routesNow },
 			status: func() ([]cliagents.AccountStatus, error) {
 				return []cliagents.AccountStatus{routeAccount(cliagents.Claude, "home", full), routeAccount(cliagents.Codex, "work", other)}, nil
 			},
-			fixed:   func() bool { return fixed },
+			fixed:   func(account cliagents.Account) bool { return fixed == account.ID },
 			notice:  func(text string) error { notices = append(notices, text); return nil },
 			publish: func(name string, _ any) { events = append(events, name) }}
 	}
@@ -93,10 +93,38 @@ func TestRouteRecoveryIsQuietWhileAnotherAccountCanGoOn(t *testing.T) {
 	if err := r.check(context.Background()); err != nil || len(notices) != 1 || !strings.Contains(notices[0], "used up") || strings.Contains(notices[0], "goes on") {
 		t.Fatalf("notices %q, %v", notices, err)
 	}
+	// Another account than the owner's only choice does not matter.
+	other.Windows[0].UsedPercent, fixed, notices = 20, "work", nil
+	if err := recovery().check(context.Background()); err != nil || len(notices) != 0 {
+		t.Fatalf("not chosen: notices %q, %v", notices, err)
+	}
 	// Chats that stay on the owner's choice do not move to another account.
-	other.Windows[0].UsedPercent, fixed, notices = 20, true, nil
+	fixed = "home"
 	if err := recovery().check(context.Background()); err != nil || len(notices) != 1 {
 		t.Fatalf("fixed: notices %q, %v", notices, err)
+	}
+}
+
+func TestRouteRecoveryIsQuietWhileOneKindOfModelIsLeft(t *testing.T) {
+	window := func(name string, used float64) driver.Window {
+		return driver.Window{Name: name, UsedPercent: used, ResetsAt: routesNow.Add(time.Hour)}
+	}
+	agy := driver.Quota{Known: true, CheckedAt: routesNow, Windows: []driver.Window{window("weekly Claude and GPT models", 100), window("weekly Gemini Models", 8)}}
+	claude := driver.Quota{Known: true, CheckedAt: routesNow, Windows: []driver.Window{window("5h", 100)}, Blocked: true}
+	var notices []string
+	accounts := func() []cliagents.AccountStatus {
+		return []cliagents.AccountStatus{routeAccount(cliagents.Agy, "agy", agy), routeAccount(cliagents.Claude, "home", claude)}
+	}
+	r := &routeRecovery{now: func() time.Time { return routesNow }, status: func() ([]cliagents.AccountStatus, error) { return accounts(), nil },
+		notice: func(text string) error { notices = append(notices, text); return nil }}
+	// Claude is used up, and Antigravity still has Gemini.
+	if err := r.check(context.Background()); err != nil || len(notices) != 0 {
+		t.Fatalf("notices %q, %v", notices, err)
+	}
+	agy.Windows = []driver.Window{window("weekly Claude and GPT models", 100), window("weekly Gemini Models", 100)}
+	agy.Blocked = true
+	if err := r.check(context.Background()); err != nil || len(notices) != 1 || !strings.Contains(notices[0], "Gemini") {
+		t.Fatalf("notices %q, %v", notices, err)
 	}
 }
 

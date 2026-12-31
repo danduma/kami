@@ -3,6 +3,7 @@ package accountsettings
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 
@@ -122,6 +123,15 @@ type Routes struct {
 	// Chats are overrides by chat id. A chat without one is native, so that chats made
 	// before routes existed keep working as they did.
 	Chats map[string]Route `json:"chats,omitempty"`
+}
+
+// OnlyOn tells whether the owner chose this account of a CLI, for new chats or for one
+// chat, and wants no other to take over.
+func (r Routes) OnlyOn(cli, account string) bool {
+	chosen := func(route Route) bool {
+		return route.Engine == CLIEngine && route.CLI == cli && (route.Account == "" || route.Account == account)
+	}
+	return r.Fixed && (chosen(r.Default) || slices.ContainsFunc(slices.Collect(maps.Values(r.Chats)), chosen))
 }
 
 // IsZero lets an account without routes keep its file unchanged.
