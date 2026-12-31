@@ -13,7 +13,11 @@ export function ServerLoad({ userId, shown }: { userId: string; shown: boolean }
     let timer: ReturnType<typeof setTimeout>
     const read = async () => {
       if (!document.hidden) {
-        try { setLoad(await request<Load>(loadPath, { signal: abort.signal }, userId)) }
+        try {
+          const next = await request<Load>(loadPath, { signal: abort.signal }, userId)
+          if (!next?.memory) { setLoad(null); return }
+          setLoad(next)
+        }
         catch (error) { if (error instanceof APIError && error.status === 404) { setLoad(null); return } }
       }
       if (!abort.signal.aborted) timer = setTimeout(read, loadEvery)

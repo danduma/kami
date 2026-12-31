@@ -14,7 +14,7 @@ export function Server({ api }: { api: Controller }) {
     let timer: ReturnType<typeof setTimeout>
     const read = async () => {
       if (AppState.currentState === 'active') {
-        try { const next = await api.serverLoad(abort.signal); if (!abort.signal.aborted) setLoad(next) }
+        try { const next = await api.serverLoad(abort.signal); if (!next?.memory) return; if (!abort.signal.aborted) setLoad(next) }
         catch (error) { if (error instanceof ApiError && error.status === 404) return }
       }
       if (!abort.signal.aborted) timer = setTimeout(read, loadEvery)
