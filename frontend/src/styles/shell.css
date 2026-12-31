@@ -34,7 +34,9 @@ a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset:
 svg { flex: none; }
 .lucide { stroke-width: 1.65; }
 [hidden] { display: none !important; }
-::selection { background: var(--accent-soft); color: var(--ink); }
+/* The accent is made to be read on the page, so the page's colour can be read on it. On the owner's own bubble it would be lost. */
+::selection { background: var(--accent); color: var(--canvas); }
+.user-message .message-blocks::selection, .user-message .message-blocks ::selection { background: var(--bubble-ink); color: var(--bubble); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
 .app { --sidebar-space: 0px; --files-space: 0px; height: 100dvh; min-height: 0; display: grid; position: relative; grid-template-columns: var(--rail-width) var(--sidebar-space) minmax(0,1fr) var(--files-space); background: var(--canvas); transition: grid-template-columns 260ms var(--ease); }
 .app-sidebar-open { --sidebar-space: var(--sidebar-width); }
