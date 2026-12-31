@@ -28,6 +28,6 @@ All permissions at once are under [What Kami may do](what-kami-did.md#what-it-ma
 
 Some settings are not here because they belong to one chat, app or topic:
 
-- [Model and permissions of a chat](chats.md#chat-options): under its message box, or on the phone the slider button above it
+- [Model and permissions of a chat](chats.md#chat-options): under its message box, or on the phone the cogwheel above it
 - [Permissions of an app](apps.md#the-app-market): the app's **…** menu
 - [Scheduled tasks of a topic](topics.md#work-without-being-asked): the topic's name above its chat

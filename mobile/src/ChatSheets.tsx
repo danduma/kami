@@ -9,7 +9,7 @@ import { useRoutes } from '../../frontend/src/agents/useRoutes'
 import { ChatRouteChoice } from './ChatComposer'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Alert, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
-import { Check, Plus, Settings2, Share2, Trash2 } from 'lucide-react-native'
+import { Check, Plus, Settings, Share2, Trash2 } from 'lucide-react-native'
 import { Controller, problem, type ModelSelection, type ModelSettings } from './api'
 import type { Answer, PendingQuestion } from '../../frontend/src/chat/transcript'
 import { FileIcon } from './FileIcon'
@@ -84,7 +84,7 @@ export function ModelSheet({ api, chat, choice, close, choose, settingsOpen }: {
       onChange={value => setDraftModel({ ...selected, modelId: selected.modelId!, reasoningEffort: value as ReasoningEffort })} /></View>}
     <Hint error>{t(error)}</Hint>
     <View style={styles.actions}>
-      <IconButton label={t('打开模型设置')} disabled={busy} onPress={() => afterClose(settingsOpen)}><Settings2 color={muted} size={20} /></IconButton>
+      <IconButton label={t('打开模型设置')} disabled={busy} onPress={() => afterClose(settingsOpen)}><Settings color={muted} size={20} /></IconButton>
       <View style={{ flex: 1 }}><Button label={t('Cancel')} disabled={busy} onPress={() => afterClose(() => {})} /></View>
       <View style={{ flex: 1 }}><Button primary label={t('Apply')} busy={busy} onPress={() => { void apply(afterClose) }} /></View>
     </View>

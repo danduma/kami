@@ -1,7 +1,7 @@
 import { AccountButton } from './Accounts'
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react'
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native'
-import { LayoutGrid, MessageCircle, Plus, Settings2 } from 'lucide-react-native'
+import { LayoutGrid, MessageCircle, Plus, Settings } from 'lucide-react-native'
 import { ApiError, type Controller, problem, type SessionRow } from './api'
 import type { WaitingList } from '../../frontend/src/agents/waiting'
 import type { TranscriptCache } from '../../frontend/src/chat/transcriptCache'
@@ -112,7 +112,7 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
     <View testID="workspace-sidebar-sections" style={[styles.content, { paddingTop: topInset + 14, paddingBottom: bottomInset + 18 }]}>
       <View style={styles.accountRow}>
         <View style={{ flex: 1, minWidth: 0 }}><AccountButton style={styles.account} close={close} /></View>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('设置')} onPress={() => close(onSettings)} style={({ pressed }) => [styles.corner, pressed && styles.pressed]}><Settings2 size={22} color="#343434" strokeWidth={1.7} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('设置')} onPress={() => close(onSettings)} style={({ pressed }) => [styles.corner, pressed && styles.pressed]}><Settings size={22} color="#343434" strokeWidth={1.7} /></Pressable>
       </View>
       <Hint error>{t(error || (topics.failed ? 'Could not load chats.' : ''))}</Hint>
       {topics.failed && <Button label={t('Retry')} onPress={topics.refresh} />}

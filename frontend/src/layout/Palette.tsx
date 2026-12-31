@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { CornerDownLeft, FileText, MessageSquare, Search, Settings2, SquarePen } from 'lucide-react'
+import { CornerDownLeft, FileText, MessageSquare, Search, Settings, SquarePen } from 'lucide-react'
 import { TopicIcon } from '../topics/TopicIcon'
 import { HarnessAvatar } from '../HarnessAvatar'
 import { request } from '../api/controller'
@@ -47,7 +47,7 @@ export default function Palette({ userId, mainChat, close, onChat, onPlace, onAp
     const go: Entry[] = places.filter(place => place.id !== 'chats').map(({ id, label, Icon }) => ({ key: 'place/' + id, group: deskText(language, 'goTo'), title: t(label), icon: <Icon size={16} />, run: () => onPlace(id) }))
     const made: Entry[] = apps.filter(app => app.published).map(app => ({ key: 'app/' + app.id, group: t('Apps'), title: app.title, icon: <AppIcon app={app} size={16} />, run: () => onApp(app.id) }))
     const files: Entry[] = documents.filter(item => previewOf(item)).map(item => ({ key: 'document/' + item.id, group: t('Documents'), title: documentTitle(item.name), also: item.name + ' ' + (item.description ?? ''), icon: <FileText size={16} />, run: () => openDocument(item) }))
-    const settings: Entry[] = settingsGroups.flatMap(group => group.pages.map(page => ({ key: 'settings/' + page.id, group: t('Settings'), title: t(page.label), also: t(group.label), icon: <Settings2 size={16} />, run: () => onSettings(page.id) })))
+    const settings: Entry[] = settingsGroups.flatMap(group => group.pages.map(page => ({ key: 'settings/' + page.id, group: t('Settings'), title: t(page.label), also: t(group.label), icon: <Settings size={16} />, run: () => onSettings(page.id) })))
     return { chats: rows, rest: [...go, ...made, ...files, ...settings] }
   }, [language, t, called, mainChat, topics, topics.snapshot(), apps, documents])
 

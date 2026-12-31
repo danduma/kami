@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react'
-import { Bot, Brain, Cpu, Plug, SlidersHorizontal } from 'lucide-react'
+import { Bot, Brain, Cpu, Plug, Settings } from 'lucide-react'
 import { imageGenerationSettingsEnabled } from '../features'
 import { useLocale } from '../locale'
 import { groupOf, settingsGroups, type SettingsPage } from './groups'
 
-const icons: Record<string, typeof Bot> = { kami: Bot, memory: Brain, accounts: Plug, ai: Cpu, general: SlidersHorizontal }
+const icons: Record<string, typeof Bot> = { kami: Bot, memory: Brain, accounts: Plug, ai: Cpu, general: Settings }
 
 /** The groups of the settings, and below them the pages of the open one. */
 export function SettingsNav({ page, onOpen }: { page: SettingsPage; onOpen: (page: SettingsPage) => void }) {

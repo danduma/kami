@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FolderOpen, LogOut, Power, Settings2 } from 'lucide-react'
+import { FolderOpen, LogOut, Power, Settings } from 'lucide-react'
 import { HarnessAvatar } from '../HarnessAvatar'
 import { AccountList, type AccountSwitch } from '../accounts/AccountList'
 import { useChief } from '../bots/chief'
@@ -26,11 +26,11 @@ export function AccountDock({ named, ...props }: AccountProps & { named?: boolea
   return <div className={named ? 'rail-account account-row' : 'rail-account'} ref={dock} onKeyDown={event => { if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); dock.current?.querySelector<HTMLButtonElement>('button')?.focus() } }}>
     <button id="account-menu-toggle" className="rail-avatar" type="button" aria-label={t('Account actions')} aria-describedby={elsewhere && 'rail-account-mark'} title={props.userId} aria-expanded={open} aria-current={props.settingsOpen ? 'page' : undefined} onClick={() => setOpen(value => !value)}><span aria-hidden="true">{initial(props.userId)}</span>{named && <strong>{props.userId}</strong>}</button>
     {elsewhere && <span id="rail-account-mark" className={'account-mark ' + marks[elsewhere]} role="img" aria-label={elsewhere + ': ' + t(marks[elsewhere] === 'waiting' ? 'Waiting for you' : 'New messages')} />}
-    {named && <button type="button" className="icon-button" aria-label={t('Settings')} title={t('Settings')} onClick={then(props.onSettings)}><Settings2 size={16} /></button>}
+    {named && <button type="button" className="icon-button" aria-label={t('Settings')} title={t('Settings')} onClick={then(props.onSettings)}><Settings size={16} /></button>}
     {open && <div className="account-popover" role="group" aria-label={t('Account actions')}>
       <div className="rail-account-heading"><strong>{props.userId}</strong>{!props.ready ? <span>{t('Host unavailable')}</span> : !others.length && <span>{t('Personal workspace')}</span>}</div>
       <AccountList {...props.accounts} onSwitch={name => then(() => props.accounts.onSwitch(name))()} onAdd={then(props.accounts.onAdd)} />
-      <button type="button" onClick={then(props.onSettings)}><Settings2 size={17} />{t('Settings')}</button>
+      <button type="button" onClick={then(props.onSettings)}><Settings size={17} />{t('Settings')}</button>
       <button type="button" disabled={!props.ready} onClick={then(props.onKami)}><HarnessAvatar className="" size={20} />{kami}</button>
       <button type="button" disabled={!props.ready} onClick={then(props.onFiles)}><FolderOpen size={17} />{t('File system')}</button>
       <button type="button" onClick={props.onSignOut}><LogOut size={17} />{t('Sign out')}</button>

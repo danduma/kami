@@ -45,7 +45,7 @@ Everything you added is under **Settings → AI**: ChatGPT and API keys under **
 
 ![The Models page in Settings](images/models.png)
 
-You can pick another model for a single chat with the button under its message box, or on the phone with the slider button above the chat.
+You can pick another model for a single chat with the button under its message box, or on the phone with the cogwheel above the chat.
 
 ## Give it hands
 

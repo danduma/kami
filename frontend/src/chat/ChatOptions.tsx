@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { Ellipsis, SlidersHorizontal } from 'lucide-react'
+import { Ellipsis, Settings } from 'lucide-react'
 import { useLocale } from '../locale'
 import { deskText } from '../layout/deskText'
 
@@ -17,7 +17,7 @@ export function ChatOptions({ open, setOpen, more, children }: { /** The model a
     // The first Escape closes an open picker, which handles the key itself.
     if (event.key === 'Escape' && open && !event.defaultPrevented) { setOpen(false); trigger.current?.focus() }
   }}>
-    <button ref={trigger} type="button" className="icon-button" aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen(!open)}>{more ? <Ellipsis size={18} /> : <SlidersHorizontal size={18} />}</button>
+    <button ref={trigger} type="button" className="icon-button" aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen(!open)}>{more ? <Ellipsis size={18} /> : <Settings size={18} />}</button>
     <div className="chat-options-panel" hidden={!open}>{children}</div>
   </div>
 }
