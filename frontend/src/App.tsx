@@ -80,6 +80,10 @@ import { activityApi } from './kami/activity'
 import { ActivityManager } from './kami/ActivityManager'
 import { PermissionsManager, permissionsApi } from './kami/permissions'
 import { useStable } from './useStable'
+import { flushKept, forgetKept, kept, keptChatDisk } from './kept'
+import { KeptChats } from './chat/keptChats'
+import { RowsSkeleton } from './layout/Skeleton'
+import { lookAt } from './api/controller'
 
 const BoardView = separate(() => import('./board/Pages').then(module => module.BoardView))
 const Personality = separate(() => import('./board/Personality').then(module => module.Personality))
@@ -144,7 +148,7 @@ export function App() {
   useEffect(() => onSignedOut(user => {
     // An account that is not on the screen asks for its password when it is opened.
     if (!userId || (user ?? userId) !== userId) return
-    forgetAccount(userId); setLastName(userId); show()
+    forgetAccount(userId); forgetKept(userId); forgetThemes(userId); setLastName(userId); show()
   }), [userId, show])
   useEffect(() => {
     const accounts = followed ? followed.split(',') : [], stop = elsewhere.follow(accounts)
@@ -180,6 +184,7 @@ export function App() {
     drafts.forget(name + '/')
     void signOut(name).catch(() => {})
     forgetAccount(name)
+    forgetKept(name); forgetThemes(name)
     forgetChief(name)
     setLastName(undefined)
     show(savedAccount())
@@ -201,11 +206,11 @@ export function App() {
 function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOut }: { notices: NoticeReader; userId: string; appAccess: string; accounts: AccountSwitch; onStopped: () => void; onSignOut: () => void }) {
   const { t, language } = useLocale()
  const appRequest = useCallback(<T,>(path: string, options?: RequestInit) => request<T>(path, options, userId), [userId])
-  const [appCache] = useState(() => new AppCache((path, options) => requestNow(path, options, userId), browserAppStorage(platform.origin() + '/' + userId), new BrowserAppMedia(platform.origin() + '/' + userId, userId, appAccess, appRequest)))
-  const [topics] = useState(() => new TopicsManager(appRequest))
+  const [appCache] = useState(() => new AppCache((path, options) => requestNow(path, options, userId), browserAppStorage(platform.origin() + '/' + userId), new BrowserAppMedia(platform.origin() + '/' + userId, userId, appAccess, appRequest), kept(userId, 'apps')))
+  const [topics] = useState(() => new TopicsManager(appRequest, undefined, kept(userId, 'topics')))
   const [themes] = useState(() => new ThemesStore(appRequest, webThemes(userId)))
   const [memory] = useState(() => new MemoryManager(memoryApi(appRequest)))
-  const [activity] = useState(() => new ActivityManager(activityApi(appRequest)))
+  const [activity] = useState(() => new ActivityManager(activityApi(appRequest), kept(userId, 'activity')))
   const [permissions] = useState(() => new PermissionsManager(permissionsApi(appRequest)))
   const [kamiOpen, setKamiOpen] = useState(false), openKami = useCallback(() => setKamiOpen(true), []), closeKami = useCallback(() => setKamiOpen(false), [])
   const [review, setReview] = useState(''), closeReview = useCallback(() => setReview(''), [])
@@ -213,7 +218,7 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
   const chatsUnread = useSyncExternalStore(topics.subscribe, topics.chatsUnread), appsUnread = useSyncExternalStore(topics.subscribe, topics.appsUnread)
   const board = useMemo(() => boardClient(userId), [userId])
   if (appCache.media) appCache.media.translate = t
-  const [browserEvents] = useState(() => new BrowserEvents(input => request('/v1/host/plugins/streams/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) }, userId)))
+  const [browserEvents] = useState(() => new BrowserEvents(input => request('/v1/host/plugins/streams/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) }, userId), chat => lookAt(userId, chat)))
   const [transcriptCache] = useState(() => {
     const cache = new TranscriptCache((id, sid, seq, replay, time) => { void appCache.shown(id, sid, seq, replay, time).catch(() => {}) })
     cache.onAttention = (id, _kind, reason) => {
@@ -223,6 +228,13 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
     }
     return cache
   })
+  const [keptChats] = useState(() => new KeptChats(keptChatDisk(userId), undefined, 200_000))
+  useEffect(() => {
+    keptChats.follow(transcriptCache)
+    const leave = () => { keptChats.flush(); flushKept() }
+    window.addEventListener('pagehide', leave)
+    return () => { window.removeEventListener('pagehide', leave); keptChats.stop() }
+  }, [keptChats, transcriptCache])
   const [agents] = useState(() => new AgentsManager(agentsAPI(userId), () => !document.hidden, routesAPI(userId)))
   const [waiting] = useState(() => new WaitingList(() => readWaiting(userId)))
   const [self] = useState(() => new SelfStore(selfCalls((path, init) => appRequest(path, init && { ...init, headers: { 'Content-Type': 'application/json' } }))))
@@ -259,7 +271,10 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
   const [outgoing, setOutgoing] = useState<Outgoing>()
   const workspaceOpen = section !== 'chats'
   const [settingsVersion, setSettingsVersion] = useState(0)
-  const [hostReady, setHostReady] = useState(false)
+  // An account that was open here before shows what was there last, and asks for everything at once. Without
+  // that it first waits for the server to say that its Host runs. `opened` is that answer.
+  const [keptMain] = useState(() => kept<string>(userId, 'main')), [firstMain] = useState(() => keptMain.read() ?? '')
+  const [hostReady, setHostReady] = useState(Boolean(firstMain)), [opened, setOpened] = useState(false)
   useChiefAccount(userId, board.calls, hostReady, onPageShown)
   // Read again for each introduction, because Settings changes it too.
   useEffect(() => {
@@ -276,7 +291,7 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
     }
   }, [hostReady, appCache])
 
-  const [mainSessionId, setMainSessionId] = useState('')
+  const [mainSessionId, setMainSessionId] = useState(firstMain)
   const [preparingPlugins, setPreparingPlugins] = useState(false)
   const [prepareError, setPrepareError] = useState(false)
   const [modelRequired, setModelRequired] = useState(false)
@@ -291,7 +306,7 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
   const [stopHostError, setStopHostError] = useState('')
   const [hostAttempt, setHostAttempt] = useState(0)
   const [needsModel, setNeedsModel] = useState(false)
-  const [selected, setSelected] = useState(currentSession)
+  const [selected, setSelected] = useState(() => currentSession() ?? (firstMain || undefined))
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [filesOpen, setFilesOpen] = useState(false)
   const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 1199px)').matches)
@@ -352,27 +367,29 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
   useEffect(() => hostReady ? self.follow(transcriptCache) : undefined, [hostReady, self, transcriptCache])
 
   useEffect(() => {
-    if (hostReady) return
+    if (opened) return
     let active = true
     // The computer may still be starting its server, or updating it.
     void whenBack(() => openAccount(userId, initialLocale.current), noStream, { tries: 20 }).then(({ mainSessionId }) => {
       if (active) {
+        keptMain.write(mainSessionId)
         setMainSessionId(mainSessionId)
-        setSelected(current => current ?? mainSessionId)
-        setHostReady(true)
+        setSelected(current => !current || current === firstMain ? mainSessionId : current)
+        setHostReady(true); setOpened(true)
         setError('')
       }
     }, error => {
       if (active) {
+        setHostReady(false)
         setError(accountStartError(error))
       }
     })
     return () => { active = false }
-  }, [hostReady, hostAttempt, userId])
+  }, [opened, hostAttempt, userId, keptMain, firstMain])
 
   useEffect(() => {
-    if (hostReady) void prepare()
-  }, [hostReady, userId])
+    if (opened) void prepare()
+  }, [opened, userId])
 
   useEffect(() => {
     function pop() {
@@ -725,11 +742,11 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
           const updated = await renameSession(userId, row.sessionId, title)
           topics.titled(row.sessionId, updated.title)
         }} onArchive={archive} onClose={closeDrawer}
-        onRetry={() => { setError(''); if (!hostReady) setHostAttempt(attempt => attempt + 1) }} />
+        onRetry={() => { setError(''); if (!opened) setHostAttempt(attempt => attempt + 1) }} />
       </div>
       {workspaceOpen && <main className={'model-settings' + (section === 'tasks' ? ' tasks-workspace' : boardPage || section === 'documents' ? ' board-pane' : '')} inert={(drawerOpen || talking !== undefined) && small || filesOverlay}>
         {section !== 'apps' && <WorkspaceHeader title={boardPage ? boardTitles[boardPage] : section === 'tasks' ? 'Plans' : section === 'documents' ? 'Documents' : 'Settings'} actions={headerActions} />}
-        {!settings ? <Page name={section + '/' + (boardPage ?? '')}>{boardPage ? hostReady && <BoardView onApp={openApp} key={boardPage} client={board} page={boardPage} tabs={boardPage === 'goals' && plansTabs('goals', route.section === 'board' ? route.topic : undefined)} topic={route.section === 'board' ? route.topic : undefined} onTopic={filter} ask={(text, send, topic) => ask(text, send, topicChat(topic))} />
+        {!settings ? <Page name={section + '/' + (boardPage ?? '')}>{!hostReady && !error && section !== 'apps' && section !== 'tasks' ? <div className="board"><RowsSkeleton /></div> : boardPage ? hostReady && <BoardView onApp={openApp} key={boardPage} client={board} page={boardPage} tabs={boardPage === 'goals' && plansTabs('goals', route.section === 'board' ? route.topic : undefined)} topic={route.section === 'board' ? route.topic : undefined} onTopic={filter} ask={(text, send, topic) => ask(text, send, topicChat(topic))} />
           : section === 'apps' ? <Apps from={fromChat} waiting={waiting} onRequest={showRequest} onTalk={talkInApp} userId={userId} language={language} headerActions={headerActions} onAsk={text => void askForApp(text)} selectedId={appId} onSelect={showApps} request={appRequest} t={t} />
           : section === 'documents' ? hostReady && <DocumentsView userId={userId} chatTitle={chatTitle} onChat={id => choose(id)} ask={text => ask(text)} onConnections={() => openSettings('connections')} />
           : section === 'tasks' ? <Tasks userId={userId} cache={transcriptCache} tabs={plansTabs('tasks', route.section === 'tasks' ? route.topic : undefined)} topic={route.section === 'tasks' ? route.topic : undefined} onTopic={filter} onChat={id => choose(id)} /> : null}</Page>
@@ -742,7 +759,7 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
           </header>
           <SettingsNav page={settings} onOpen={selectSettings} />
           <div className="settings-content">
-            <Page name={settingsTab === 'phone' || settingsTab === 'changes' ? 'language' : settings}>{section === 'memory' ? hostReady && <MemoryPage manager={memory} path={route.section === 'memory' ? route.note : undefined} onOpen={showMemory} />
+            <Page name={settingsTab === 'phone' || settingsTab === 'changes' ? 'language' : settings}>{!hostReady && !error && (section === 'memory' || settingsTab === 'personality' || settingsTab === 'connections' || settingsTab === 'agents' || settingsTab === 'channels') ? <RowsSkeleton /> : section === 'memory' ? hostReady && <MemoryPage manager={memory} path={route.section === 'memory' ? route.note : undefined} onOpen={showMemory} />
               : settingsTab === 'models' ? <Models userId={userId} />
               : settingsTab === 'personality' ? hostReady && <Personality calls={board.calls} />
               : settingsTab === 'companion' ? <DesignKami t={t} onIntroduction={() => setMeeting('again')} />
@@ -773,7 +790,7 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
         onOpen={showRequest} onPlans={() => showTasks()} onLook={() => openTab('companion')} onPersonality={() => openTab('personality')} onMemory={() => showMemory()} /></Page>}
       {review && <ReviewDialog key={review} list={waiting} id={review} userId={userId} chatTitle={chatTitle} onChat={item => showRequest(item.chat, item.request)} close={closeReview} />}
       {!hostReady && !error && section === 'chats' && !settings && <Connecting />}
-      {hostReady && <Chat business={kind === 'business'} dayStart={wide ? greeting => <DayStart greeting={greeting} userId={userId} mainChat={mainSessionId} waiting={waiting} activity={activity} cache={transcriptCache} chatTitle={chatTitle} onChat={showRequest} onSignIn={openWaiting} onApp={openApp} onTasks={() => showTasks()} /> : undefined} onKami={openKami} waitingList={waiting} onReview={panelShown && panelState.active === 'work' ? undefined : openWaiting} reveal={reveal} revealTaken={revealTaken} onNewcomer={greet} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} browserEvents={browserEvents} onOpenApp={openApp} onGoals={topic => showBoard('goals', topic)} onTasks={showTasks} onNote={showMemory} onShow={showRequest} onClosePanel={talking ? () => { setAppTalk(undefined); requestAnimationFrame(() => document.querySelector<HTMLElement>('.app-actions > summary')?.focus()) } : undefined} hidden={workspaceOpen && !talking} userId={userId} cache={transcriptCache} settingsVersion={settingsVersion} onSettings={showSettings} onConnections={() => openSettings('connections')} onMail={() => openSettings('connections', true)} onApp={prompt => void askForApp(prompt)} isMain={(talking ?? selected) === mainSessionId} drawerOpen={drawerOpen && small} filesOverlay={filesOverlay} headerActions={headerActions} key={talking ?? selected ?? 'welcome'} id={talking ?? selected}
+      {hostReady && <Chat business={kind === 'business'} dayStart={wide ? greeting => <DayStart greeting={greeting} userId={userId} mainChat={mainSessionId} waiting={waiting} activity={activity} cache={transcriptCache} chatTitle={chatTitle} onChat={showRequest} onSignIn={openWaiting} onApp={openApp} onTasks={() => showTasks()} /> : undefined} onKami={openKami} waitingList={waiting} onReview={panelShown && panelState.active === 'work' ? undefined : openWaiting} reveal={reveal} revealTaken={revealTaken} onNewcomer={greet} kept={keptChats} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} browserEvents={browserEvents} onOpenApp={openApp} onGoals={topic => showBoard('goals', topic)} onTasks={showTasks} onNote={showMemory} onShow={showRequest} onClosePanel={talking ? () => { setAppTalk(undefined); requestAnimationFrame(() => document.querySelector<HTMLElement>('.app-actions > summary')?.focus()) } : undefined} hidden={workspaceOpen && !talking} userId={userId} cache={transcriptCache} settingsVersion={settingsVersion} onSettings={showSettings} onConnections={() => openSettings('connections')} onMail={() => openSettings('connections', true)} onApp={prompt => void askForApp(prompt)} isMain={(talking ?? selected) === mainSessionId} drawerOpen={drawerOpen && small} filesOverlay={filesOverlay} headerActions={headerActions} key={talking ?? selected ?? 'welcome'} id={talking ?? selected}
         onAccepted={(id, text) => { markTitle(id, text); if (appId && id === talking) appCache.expectChange(appId)
           const app = appCache.list.rows?.find(row => row.chat === id); if (app && panelState.tabs.some(tab => tab.kind === 'app' && tab.app === app.id)) appCache.expectChange(app.id) }} onUnavailable={unavailable} onTitleRefresh={topics.refresh} />}
       {hostReady && !besides && <DocumentHost userId={userId} ask={askAbout} />}

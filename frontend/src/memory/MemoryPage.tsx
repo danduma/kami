@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { RowsSkeleton } from '../layout/Skeleton'
 import { ArrowLeft, LoaderCircle, Lock, LockOpen, Pencil, Search, Trash2 } from 'lucide-react'
 import { MarkdownText } from '../chat/MarkdownText'
 import { plainText } from '../chat/plainText'
@@ -37,7 +38,7 @@ function NoteList({ manager, path, onOpen }: Props) {
     {manager.searchFailed && <p className="feedback" role="alert">{t('Could not search the notes. Try again.')}</p>}
     {manager.found ? <><p className="sr-only" role="status">{t('Notes found: {count}', { count: manager.found.length })}</p>
       {manager.found.length ? <ul>{manager.found.map(hit => row(hit, hitLine(hit)))}</ul> : <p className="memory-empty">{t('No note has these words.')}</p>}</>
-      : !manager.loaded ? !manager.failed && <LoaderCircle className="spinner memory-loading" aria-label={t('Loading…')} />
+      : !manager.loaded ? !manager.failed && <RowsSkeleton />
         : folders(manager.notes).map(folder => <section key={folder.id} aria-label={folder.topic ? folder.label : t(folder.label)}>
           <h2>{folder.topic ? folder.label : t(folder.label)}</h2><ul>{folder.notes.map(note => row(note, note.description))}</ul></section>)}
   </section>

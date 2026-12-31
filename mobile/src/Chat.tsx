@@ -91,7 +91,7 @@ import { AppChatBar } from './apps/AppHistory'
 import { chatTimingStore } from './appStorage'
 import { TextAction } from './extensions/shared'
 import { phoneTimings } from './timing'
-import type { KeptChats } from './keptChats'
+import type { KeptChats } from '../../frontend/src/chat/keptChats'
 
 /** A request, task or message to bring into view, from the bell, a link or a notification. With `seq` it is a message that can be on an older page. */
 export type Reveal = { chat: string; id: string; seq?: number }

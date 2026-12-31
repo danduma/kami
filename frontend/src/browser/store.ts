@@ -87,7 +87,9 @@ export class BrowserEvents {
   readonly request: (input: BrowserRequest) => Promise<unknown>
   /** The browsers of the chat on the screen, for what else shows them. */
   shown?: SessionBrowserState
-  constructor(request: (input: BrowserRequest) => Promise<unknown>) { this.request = request }
+  /** Says which chat is on the screen. Only its pictures are sent. */
+  readonly look?: (chat: string) => void
+  constructor(request: (input: BrowserRequest) => Promise<unknown>, look?: (chat: string) => void) { this.request = request; this.look = look }
   receive = (input: unknown) => this.listeners.forEach(listener => listener(input))
   subscribe = (listener: (input: unknown) => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
 }

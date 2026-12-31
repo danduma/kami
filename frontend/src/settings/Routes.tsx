@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { RowsSkeleton } from '../layout/Skeleton'
 import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import type { RouteChoices, RouteCost, RouteOption, RouteSpeed, RoutesView } from '../api/routeCalls'
 import { billingText, capabilities, costNames, chosenModel, modelChoices, excludedId, featureNames, healthText, moveRoute, nativeRoute, optionFor, rankedOptions, routeName, routeOf, noticeText, speedNames, toggleExcluded, vendorText } from '../agents/routes'
@@ -28,7 +29,7 @@ export function ChatHarness() {
     <p className="model-muted">{t('Kami answers chats itself, or lets a coding agent’s account answer them. Each chat can choose its own in the model picker.')}</p>
     <RouteNotices />
     {problem && <p className="account-error" role="alert">{t('Could not load the chat harnesses.')}</p>}
-    {!view && !problem && <p role="status">{t('Loading…')}</p>}
+    {!view && !problem && <RowsSkeleton rows={2} />}
     {view && <div className="model-form route-form"><fieldset disabled={busy}>
       <Select label={t('New chats use')} value={chosen?.id ?? 'native'} options={[{ value: 'native', label: t('Kami, with the chat’s model') }, ...view.options.map(option => ({ value: option.id, label: option.label }))]} onChange={id => {
         const option = view.options.find(item => item.id === id)

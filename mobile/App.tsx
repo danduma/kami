@@ -48,7 +48,7 @@ import { SideSwipe } from './modules/side-swipe'
 import { forgetChats, mobileChatDisk, mobileThemes } from './src/appStorage'
 import { ThemesStore } from '../frontend/src/themes/store'
 import { ThemesContext } from '../frontend/src/themes/useChatThemes'
-import { KeptChats } from './src/keptChats'
+import { KeptChats } from '../frontend/src/chat/keptChats'
 import { whenBack } from '../frontend/src/chat/whenBack'
 import { WorkspaceMenuButton } from './src/WorkspaceMenuButton'
 import { useWorkspaceDrawer } from './src/useWorkspaceDrawer'
@@ -376,7 +376,7 @@ function Main() {
 function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () => void; onStopped: () => void }) {
   const [appCache] = useState(() => mobileAppCache(api))
   const changeMessageIds = useRef(new MessageIds()).current
-  const [browserEvents] = useState(() => new BrowserEvents(input => api.request('/v1/host/plugins/streams/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })))
+  const [browserEvents] = useState(() => new BrowserEvents(input => api.request('/v1/host/plugins/streams/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) }), chat => api.lookAt(chat)))
   const [transcriptCache] = useState(() => api.server = new TranscriptCache((id, sid, seq, replay, time) => { void appCache.shown(id, sid, seq, replay, time).catch(() => {}) }))
   const [keptChats] = useState(() => new KeptChats(mobileChatDisk(accountId(profileAccount(api.profile)))))
   useEffect(() => { keptChats.follow(transcriptCache); return () => keptChats.stop() }, [keptChats, transcriptCache])

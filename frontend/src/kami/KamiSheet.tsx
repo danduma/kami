@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { RowsSkeleton } from '../layout/Skeleton'
 import { ArrowLeft, Brain, CalendarClock, ChevronRight, Clock3, Globe, Lightbulb, Pencil, ShieldCheck, Smile, X } from 'lucide-react'
 import { Running } from '../agents/HeaderMenus'
 import { useAgents, useTasks } from '../agents/useAgents'
@@ -145,7 +146,7 @@ function Entries({ activity, leave, onOpen, most }: Inside & { most?: number }) 
   }, [entries, most])
   return <>
     {(failed || missing.length > 0) && <p className="kami-note" role="alert">{t(failed ? 'This list could not be updated.' : 'Some of this could not be read just now.')} <button type="button" className="text-button" onClick={() => void activity.refresh()}>{t('Retry')}</button></p>}
-    {!loaded && !failed && <p className="kami-note" role="status">{t('Loading…')}</p>}
+    {!loaded && !failed && <RowsSkeleton />}
     {loaded && !entries.length && !missing.length && <p className="kami-note">{t('Nothing yet. What {name} finishes for you appears here.', { name: called })}</p>}
     {days.map(day => <section className="kami-day" key={day.key}><h4>{dayTitle(day.at, language, t)}</h4>
       <ul className="kami-list">{day.rows.map(row => <Row key={row.key} row={row} activity={activity} undo={newest.has(row.entries[0].id)} onOpen={entry => { const place = placeIn(entry); if (place) leave(() => onOpen(place.chat, place.id, place.seq)) }} />)}</ul></section>)}

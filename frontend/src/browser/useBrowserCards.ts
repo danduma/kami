@@ -11,7 +11,7 @@ export type BrowserPlacement = { key: string; after: string | null }
 export function useBrowserCards(events: BrowserEvents, active: boolean, after: string | null, scope: string) {
   const store = useMemo(() => new SessionBrowserState(scope, events.request), [scope, events])
   useEffect(() => events.subscribe(input => store.receive(input)), [events, store])
-  useEffect(() => { if (!active) return; events.shown = store; return () => { if (events.shown === store) events.shown = undefined } }, [active, events, store])
+  useEffect(() => { if (!active) return; events.shown = store; events.look?.(scope); return () => { if (events.shown === store) { events.shown = undefined; events.look?.('') } } }, [active, events, store, scope])
   const [cards, setCards] = useState<BrowserPlacement[]>([])
   const anchor = useRef(after)
   anchor.current = after

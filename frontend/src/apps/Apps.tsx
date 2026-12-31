@@ -1,4 +1,5 @@
 import type { WaitingList } from '../agents/waiting'
+import { RowsSkeleton } from '../layout/Skeleton'
 import { AppVersions, UndoChange } from './AppHistory'
 import { changeText } from './changeText'
 import { undoChange, useAsked } from './useChange'
@@ -138,7 +139,7 @@ export function Apps({ userId, language, waiting, onRequest, onTalk, request, on
             const rect = event.currentTarget.getBoundingClientRect()
             setRowMenu(current => current?.row.id === row.id ? undefined : { row, left: Math.min(rect.left, window.innerWidth - 204), top: Math.min(rect.bottom + 6, window.innerHeight - 220) })
           }}><Ellipsis size={18} /></button></div>)}
-        {loading && !rows.length && <p className="apps-list-note">{t('Loading…')}</p>}
+        {loading && !rows.length && <RowsSkeleton rows={6} />}
         {!loading && !visible.length && <p className="apps-list-note">{topic && !query.trim() ? placeText(language, 'empty') : t(rows.length ? 'No matching apps.' : 'No apps yet.')}</p>}
         {error && <p className="apps-list-note feedback" role="alert">{t(error)} <button type="button" onClick={reload}>{t('Retry')}</button></p>}
       </div>

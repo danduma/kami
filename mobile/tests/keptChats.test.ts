@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { KeptChats, keptText, keptTranscript, type ChatDisk } from '../src/keptChats.ts'
+import { KeptChats, keptText, keptTranscript, type ChatDisk } from '../../frontend/src/chat/keptChats.ts'
 import { TranscriptCache } from '../../frontend/src/chat/transcriptCache.ts'
 import { emptyTranscript, messageText, textMessage } from '../../frontend/src/chat/transcript.ts'
 

@@ -11,6 +11,8 @@ import type { ActivityManager } from '../kami/ActivityManager'
 import { deskText } from '../layout/deskText'
 import { useLocale } from '../locale'
 import { WaitingRows } from './WaitingRows'
+import { RowsSkeleton } from '../layout/Skeleton'
+import { ServerLoad } from './ServerLoad'
 
 type Props = {
   waiting: WaitingList; activity: ActivityManager; cache: TranscriptCache; userId: string; chatTitle: (id: string) => string; /** Whether it can be seen, and should be kept up to date. */ shown: boolean
@@ -28,7 +30,7 @@ export function AtWork({ waiting, activity, cache, userId, chatTitle, shown, onC
       {!items.length && !error && read > 0 && <p className="waiting-note">{t('Nothing is waiting for you.')}</p>}
     </Part>
     <Part title={deskText(language, 'activeTasks')} count={running.length}>
-      {running.length ? <ul className="work-rows">{running.map(row => <Working key={row.id} id={row.id} place={chatTitle(row.chats[0] ?? '')} onOpen={row.chats[0] ? () => onChat(row.chats[0], row.id) : undefined} />)}</ul> : tasks.loaded && <p className="waiting-note">{deskText(language, 'nothingRuns')}</p>}
+      {running.length ? <ul className="work-rows">{running.map(row => <Working key={row.id} id={row.id} place={chatTitle(row.chats[0] ?? '')} onOpen={row.chats[0] ? () => onChat(row.chats[0], row.id) : undefined} />)}</ul> : !tasks.loaded && !tasks.problem ? <RowsSkeleton rows={2} /> : tasks.loaded && <p className="waiting-note">{deskText(language, 'nothingRuns')}</p>}
     </Part>
     {today && <Part title={dayTitle(today.at, language, t) === t('Today') ? deskText(language, 'justDone') : dayTitle(today.at, language, t)} more={{ label: t('Show everything'), open: onAll }}>
       <ul className="work-rows">{today.rows.slice(0, 4).map(row => {
@@ -37,8 +39,9 @@ export function AtWork({ waiting, activity, cache, userId, chatTitle, shown, onC
       })}</ul></Part>}
     <Part title={t('Coming up')} more={{ label: t('Plans'), open: onPlans }}>
       {next.length ? <ul className="work-rows">{next.map(({ record, sessionId, target }) => <li key={record.id}><button type="button" onClick={onPlans}><CalendarClock size={16} aria-hidden="true" /><span><strong>{record.title || t('Scheduled task')}</strong>
-        <small>{[new Date(record.scheduledAt).toLocaleString(language, { weekday: 'short', hour: 'numeric', minute: '2-digit' }), chatTitle(target?.sessionId ?? sessionId ?? '')].filter(Boolean).join(' · ')}</small></span></button></li>)}</ul> : list.loaded && <p className="waiting-note">{deskText(language, 'nothingPlanned')}</p>}
+        <small>{[new Date(record.scheduledAt).toLocaleString(language, { weekday: 'short', hour: 'numeric', minute: '2-digit' }), chatTitle(target?.sessionId ?? sessionId ?? '')].filter(Boolean).join(' · ')}</small></span></button></li>)}</ul> : list.planned ? <p className="waiting-note">{deskText(language, 'nothingPlanned')}</p> : !list.failed && <RowsSkeleton rows={2} />}
     </Part>
+    <ServerLoad userId={userId} shown={shown} />
   </div>
 }
 function Part({ title, count, more, children }: { title: string; count?: number; more?: { label: string; open: () => void }; children: ReactNode }) {

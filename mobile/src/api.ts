@@ -15,6 +15,7 @@ import { draftAnswer, draftSave, type DraftText, type SavedDraft } from '../../f
 import { postPath, type PostCalls, type SavedPost } from '../../frontend/src/chat/cards/post'
 import { whenBack, type Connection } from '../../frontend/src/chat/whenBack'
 import { patienceFor, type Repeatable } from '../../frontend/src/api/repeatable'
+import { messageId } from '../../frontend/src/chat/drafts'
 import { sendQuery } from '../../frontend/src/chat/marks'
 import type { Outcome } from '../../frontend/src/chat/opened'
 import type { Timing } from '../../frontend/src/chat/timing'
@@ -22,6 +23,7 @@ import type { LibraryEntry } from './library'
 import type { Session } from './session'
 import { certificateProblem, type Reply } from './signIn/address'
 import { SignInProblem } from './signIn/strings'
+import { loadPath, type ServerLoad } from '../../frontend/src/kami/load'
 import type { ProactiveStatus } from '../../frontend/src/settings/proactiveState'
 
 export type { ModelEndpoint, ModelSelection, ModelSettings, ProviderPage, ProviderSettings, SessionEvent, SessionRow }
@@ -223,8 +225,29 @@ export class Controller {
   transcript(id: string, before: number | null, signal?: AbortSignal) {
     return this.requestNow<TranscriptPage>(session(id) + '/transcript?limit=20' + (before === null ? '' : '&before=' + before), { signal })
   }
+  /** This phone among the clients that are connected. */
+  private readonly streamClient = messageId()
+  private looksAt = ''
+  private toldChat = ''
+  private streaming = 0
+  private telling?: ReturnType<typeof setTimeout>
+  /** Says which chat is on the screen, so that the server sends the pictures of its browsers and no others. */
+  lookAt(chat: string) {
+    this.looksAt = chat
+    clearTimeout(this.telling)
+    // From one chat to the next there is a moment without any.
+    this.telling = setTimeout(() => this.tellChat(), 50)
+  }
+  private tellChat() {
+    if (!this.streaming || this.looksAt === this.toldChat) return
+    const chat = this.toldChat = this.looksAt
+    // An older server does not know this and sends them all.
+    void this.requestNow('/v1/host/stream/view', json('PUT', { client: this.streamClient, chat })).catch(() => {})
+  }
+  serverLoad(signal: AbortSignal) { return this.requestNow<ServerLoad>(loadPath, { signal }) }
   async hostStream(cursors: Record<string, number | null>, signal: AbortSignal, onOpen: () => void, onEvent: (type: string, data: unknown) => void, onTraffic?: () => void) {
-    const response = await this.response('/v1/host/stream?cursors=' + part(JSON.stringify(cursors)),
+    const chat = this.toldChat = this.looksAt
+    const response = await this.response('/v1/host/stream?cursors=' + part(JSON.stringify(cursors)) + '&client=' + this.streamClient + '&chat=' + part(chat),
       { headers: { Accept: 'text/event-stream', [clientIdentityHeader]: encodeClientIdentity(await mobileClientIdentity()) }, signal })
     if (!response.body) throw new Error('服务器没有返回事件流。')
     const reader = response.body.getReader()
@@ -234,7 +257,9 @@ export class Controller {
         if (event.event) onEvent(event.event, JSON.parse(event.data))
       },
     })
+    this.streaming++
     try {
+      this.tellChat()
       onOpen()
       for (;;) {
         const { value, done } = await reader.read()
@@ -243,6 +268,7 @@ export class Controller {
         parser.feed(decoder.decode(value, { stream: true }))
       }
     } finally {
+      this.streaming--
       await reader.cancel().catch(() => {})
       reader.releaseLock()
     }

@@ -1,35 +1,46 @@
+import type { Kept } from '../kept.ts'
 import type { Schedule } from '../tasks/schedules.ts'
 import type { Activity, ActivityCalls, ActivityKind, ActivityPage } from './activity.ts'
 
 export type ActivityList = {
   entries: Activity[]; next?: string; missing: ActivityKind[]
   loaded: boolean; failed: boolean; /** Older entries are on their way, or could not be read. */ older: '' | 'loading' | 'failed'
-  schedules: Schedule[]
+  schedules: Schedule[]; /** The schedules were read, now or the last time. */ planned: boolean
 }
+export type KeptActivity = Pick<ActivityList, 'entries' | 'schedules'>
 type Events = { subscribe(key: string, listener: () => void): () => void }
 const newer = (a: Activity, b: Activity) => b.at - a.at || (b.id > a.id ? 1 : b.id < a.id ? -1 : 0)
 
 /** What Kami did, for as long as the account is open. It is read while its sheet is shown, and the
  *  last list stays until a newer one is here. */
 export class ActivityManager {
-  private list: ActivityList = { entries: [], missing: [], loaded: false, failed: false, older: '', schedules: [] }
+  private list: ActivityList = { entries: [], missing: [], loaded: false, failed: false, older: '', schedules: [], planned: false }
   private readonly listeners = new Set<() => void>()
   private readonly details = new Map<string, string>()
   private reads = 0
   private planned = 0
+  /** The reads that are shown. */
+  private shown = { page: 0, plan: 0 }
   private calls: ActivityCalls
-  constructor(calls: ActivityCalls) { this.calls = calls }
+  private readonly kept?: Kept<KeptActivity>
+  /** With `kept` it begins with what was there last. */
+  constructor(calls: ActivityCalls, kept?: Kept<KeptActivity>) {
+    this.calls = calls; this.kept = kept
+    const copy = kept?.read()
+    if (Array.isArray(copy?.entries) && Array.isArray(copy.schedules)) this.list = { ...this.list, ...copy, loaded: true, planned: true }
+  }
 
   get = () => this.list
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   private show(next: Partial<ActivityList>) { this.list = { ...this.list, ...next }; this.listeners.forEach(listener => listener()) }
+  private keep() { if (this.list.loaded && this.list.planned) this.kept?.write({ entries: this.list.entries.slice(0, 30), schedules: this.list.schedules }) }
 
-  /** Reads the newest page. Only the latest answer counts. */
+  /** Reads the newest page. An answer counts unless a newer one is here, so that a slow line shows something while more happens. */
   refresh = async () => {
     const read = ++this.reads
     try {
       const page = await this.calls.page()
-      if (read === this.reads) this.show({ ...this.joined(page), missing: page.missing ?? [], loaded: true, failed: false })
+      if (read > this.shown.page) { this.shown.page = read; this.show({ ...this.joined(page), missing: page.missing ?? [], loaded: true, failed: false }); this.keep() }
     } catch { if (read === this.reads) this.show({ failed: true }) }
   }
   /** Puts the newest page over the list. An entry that came again, such as a task that ran once more, is there once. */
@@ -57,7 +68,7 @@ export class ActivityManager {
   }
   private plan = async () => {
     const read = ++this.planned
-    try { const schedules = await this.calls.schedules(); if (read === this.planned) this.show({ schedules }) } catch { /* The page Plans says what is wrong. */ }
+    try { const schedules = await this.calls.schedules(); if (read > this.shown.plan) { this.shown.plan = read; this.show({ schedules, planned: true }); this.keep() } } catch { /* The page Plans says what is wrong. */ }
   }
   /** The text of a request or a change. It never changes once it is over. */
   detail = async (id: string) => {
@@ -79,6 +90,6 @@ export class ActivityManager {
       tasks?.subscribe('tasks', () => { const now = working(); if (now !== before) { before = now; read() } }),
     ]
     read(); void this.plan()
-    return () => { stops.forEach(stop => stop?.()); this.reads++; this.planned++ }
+    return () => { stops.forEach(stop => stop?.()); this.shown = { page: ++this.reads, plan: ++this.planned } }
   }
 }

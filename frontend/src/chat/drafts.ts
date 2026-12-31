@@ -107,7 +107,7 @@ export class MessageIds {
 
 // Phones and self-hosted pages without HTTPS lack crypto.randomUUID. The ID
 // only separates messages of one chat; it is not a secret.
-function messageId() {
+export function messageId() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, digit => {
     const value = Math.floor(Math.random() * 16)
     return (digit === 'x' ? value : value & 3 | 8).toString(16)

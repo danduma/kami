@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { RowsSkeleton } from '../layout/Skeleton'
 import { CalendarDays, EllipsisVertical, LoaderCircle, MessageCircle, Plus, RefreshCw, Sparkles, ThumbsDown, ThumbsUp, X } from 'lucide-react'
 import { TopicIcon } from '../topics/TopicIcon'
 import { MarkdownText } from '../chat/MarkdownText'
@@ -38,7 +39,7 @@ export function BoardView({ client, page, tabs, ask, topic, onTopic, onApp }: { 
     {tabs}
     {error && <p className="feedback" role="alert">{t(error)}</p>}
     {written && off && <div className="board-notice"><p>{t('Kami writes this page while proactive assistance is on.')}</p><button type="button" className="primary-button" onClick={() => void state.turnOn()}>{t('Turn on')}</button></div>}
-    {!loaded ? !error && <LoaderCircle className="spinner board-loading" /> : page === 'feed' ? <>{onApp && <Business onApp={onApp} />}<Ideas state={loaded} ask={ask} /><Feed state={loaded} ask={ask} /></>
+    {!loaded ? !error && <RowsSkeleton /> : page === 'feed' ? <>{onApp && <Business onApp={onApp} />}<Ideas state={loaded} ask={ask} /><Feed state={loaded} ask={ask} /></>
       : page === 'goals' ? <Goals state={loaded} ask={ask} topic={topic} onTopic={onTopic} /> : <Library source={client.media} media={loaded.board.media} />}
   </div>
 }

@@ -55,7 +55,7 @@ export function PermissionPicker({ userId, sessionId, streamState, disabled, onS
 
   return <div className="model-picker permission-picker" ref={root}>
     <button className="model-picker-trigger permission-trigger" type="button" aria-label={t('Chat permission')}
-      aria-expanded={open} aria-controls={menuID} disabled={busy || disabled || !mode} onClick={() => setOpen(value => !value)}>
+      aria-expanded={open} aria-controls={menuID} disabled={busy || disabled} onClick={() => setOpen(value => !value)}>
       <Shield size={16} /><span>{t(permissionLabel(mode) ?? 'Permissions')}</span><ChevronDown size={13} />
     </button>
     {open && <div className="model-picker-menu permission-menu" id={menuID}>

@@ -12,6 +12,7 @@ import { topicProblem, type Topic } from '../topics/topic'
 import { ChatRow, type Asks, type OpenMenu } from '../topics/ChatRow'
 import { MoveDialog, NameDialog } from '../topics/NameDialog'
 import { TopicsList } from '../topics/TopicsList'
+import { ChatListSkeleton } from '../layout/Skeleton'
 import { useDragging } from '../topics/useDragging'
 import { useTopics } from '../topics/useTopics'
 import '../topics/topics.css'
@@ -139,6 +140,7 @@ export function Sidebar(props: Props) {
           {error && <p className="sidebar-feedback" role="alert">{t(error)} <button type="button" className="text-button" onClick={props.needsModel ? props.onSettings : () => { topics.refresh(); props.onRetry() }}>{props.needsModel ? t('Open model settings') : t('Retry')}</button></p>}
           {problem && <p className="sidebar-feedback" role="alert">{t(problem)}</p>}
           {props.mainChat && <ChatRow id={props.mainChat} title={called} working={working(props.mainChat)} icon={<HarnessAvatar className="main-chat-avatar" size={20} />} selected={props.mainChat === props.selected} asking={asks(props.mainChat)} unread={topics.unread(props.mainChat)} when={topics.lastMessageAt(props.mainChat)} onChoose={props.onChoose} />}
+          {!topics.loaded && !error && <ChatListSkeleton main={Boolean(props.mainChat)} />}
           {topics.loaded && <>
             <TopicsList selected={props.selected} landed={landed} asks={asks} working={working} creating={props.creating} chatRow={chatRow} topicMenu={topic => menuOf({ topic })} onChoose={props.onChoose}
               onNewTopic={() => setDoing({ kind: 'new-topic', anchor: document.activeElement as HTMLElement })} onNewChat={props.onCreate}

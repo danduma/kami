@@ -185,6 +185,7 @@ function answer(method, url) {
   if (at === '/v1/waiting') return { approvals: learning ? [lesson] : approvals, signIns: [], questions: [] }
   if (at === '/v1/host/schedules') return { tasks }
   if (at === '/v1/memory') return { notes: notes.map(note => ({ ...note, changedAt: now - 3_600_000 })) }
+  if (at === '/v1/host/load') return { state: 'ok', memory: { used: 2.1 * 2 ** 30, total: 5.3 * 2 ** 30 }, disk: { used: 11.4 * 2 ** 30, total: 40 * 2 ** 30 }, cpu: .23, cores: 4, work: [{ kind: 'browser', count: 2, memory: 1.1 * 2 ** 30 }, { kind: 'agent', count: 2, memory: .6 * 2 ** 30 }, { kind: 'kami', count: 3, memory: .3 * 2 ** 30 }] }
   if (at === '/v1/activity') return { entries: did }
   if (at.startsWith('/v1/activity/')) return did.find(entry => entry.id === decodeURIComponent(at.slice(13))) ?? [404, {}]
   if (at === '/v1/permissions') return permissions

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { RowsSkeleton } from '../layout/Skeleton'
 import { ExternalLink } from 'lucide-react'
 import { accountGrant, channelsAPI, connectionsAPI, memoryGrant, pairing, replyLabels, ruleText, type Channel, type ChannelConnection, type ChannelMessage, type ChannelRule, type Channels as Data, type ChannelService, type Openable } from '../api/connections'
 import { useLocale } from '../locale'
@@ -21,7 +22,7 @@ export function Channels({ userId }: { userId: string }) {
       <p className="model-muted">{t('Let Kami take part in group chats on your behalf. When someone adds it to a group, it asks you privately what you want it to do there. Until you answer, it stays out of the conversation.')}</p>
     </div>
     {failed && <p className="account-error" role="alert">{t('Could not load channels.')}</p>}
-    {!data && !failed && <p role="status">{t('Loading channels…')}</p>}
+    {!data && !failed && <RowsSkeleton rows={4} label="Loading channels…" />}
     {data && <>
       {data.channels.connections.length > 0 && <ul className="provider-list" aria-label={t('Connected bots')}>
         {data.channels.connections.map(connection => <Bot key={connection.id} user={userId} data={data.channels} accounts={data.accounts} connection={connection} open={open} onToggle={toggle} reload={reload} />)}

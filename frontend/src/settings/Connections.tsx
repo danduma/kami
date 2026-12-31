@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { RowsSkeleton } from '../layout/Skeleton'
 import { Check, ChevronDown, ExternalLink, Plus, RefreshCw, Search, Trash2, Upload } from 'lucide-react'
 import { accessLabels, connectionsAPI, methodLabels, type Connection, type ConnectionAccess, type ConnectionField, type ConnectionInput, type ConnectionMethod, type Connections as Data, type ConnectionService } from '../api/connections'
 import { authorizationAPI, mcpAuthorizationAPI } from '../api/extensions'
@@ -121,7 +122,7 @@ export function Connections({ userId, cache, mail = false, onAll }: { userId: st
       {!(plugins.touched && view) && <ExtensionFeedback error={plugins.error} notice="" />}
       {view?.catalogError && <p className="account-error" role="alert">{t('The list of plugins could not be loaded.')} <button type="button" className="text-button" onClick={plugins.refresh}>{t('Retry')}</button></p>}
     </>}
-    {!data && !failed && <p role="status">{t('Loading connections…')}</p>}
+    {!data && !failed && <RowsSkeleton rows={4} label="Loading connections…" />}
     {ready && (connected.length > 0 || !mail && installed.length > 0) && <ul className="provider-list" aria-label={t('Your connectors')}>
       {connected.map(connection => <Account key={connection.id} user={userId} data={data!} connection={connection} expanded={open === connection.id}
         onToggle={() => setOpen(open === connection.id ? undefined : connection.id)} reload={reload} signingIn={authorization.busy}

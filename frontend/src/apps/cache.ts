@@ -5,6 +5,7 @@ import { marketPath, type MarketView } from './market.ts'
 import type { AppLook } from './environment.ts'
 import { appPath, type AppRequest, type AppRow } from './bridge.ts'
 import { undoBuild } from './change.ts'
+import type { Kept } from '../kept.ts'
 import type { SavedApproval } from '../chat/cards/approval.ts'
 
 export type AppView = { app: AppRow; html: string; presentation?: AppLook }
@@ -59,7 +60,12 @@ export class AppCache {
   private network: AppRequest
   private storage: AppStorage
   readonly media?: AppMediaTransport
-  constructor(network: AppRequest, storage: AppStorage, media?: AppMediaTransport) { this.network = network; this.storage = storage; this.media = media }
+  private readonly kept?: Kept<AppRow[]>
+  constructor(network: AppRequest, storage: AppStorage, media?: AppMediaTransport, kept?: Kept<AppRow[]>) {
+    this.network = network; this.storage = storage; this.media = media; this.kept = kept
+    const rows = kept?.read()
+    if (Array.isArray(rows)) this.list = { rows, error: false }
+  }
   isDeleted(id: string) { return this.deleted.has(id) }
   /** Deletes an app. One that holds data stays until the owner allows it: then this gives the
    *  request that waits, and `apps.changed` tells when the app is gone. */
@@ -125,6 +131,7 @@ export class AppCache {
     this.listeners.get(id)?.forEach(fn => fn())
   }
   private setList(list: AppList) {
+    if (list.rows && list.rows !== this.list.rows) this.kept?.write(list.rows)
     this.list = list
     this.listeners.get('@apps')?.forEach(fn => fn())
   }

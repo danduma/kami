@@ -24,6 +24,7 @@ import { useLocale } from '../locale'
 import { Logo } from '../Logo'
 import { Button, danger, Hint, IconButton, ink, muted, s, Sheet } from '../ui'
 import { PermissionsPage } from './Permissions'
+import { Server } from './Server'
 
 type Props = {
   api: Controller; activity: ActivityManager; permissions: PermissionsManager; memory: MemoryManager; cache: TranscriptCache; browser: BrowserEvents
@@ -89,6 +90,7 @@ function Home(props: Inside & { turn: (page: Page) => void }) {
       <Line icon={<Smile size={21} color={muted} />} title={t('Personality')} text={manner ? t(manner.label) : t('In your own words')} onPress={() => leave(props.onPersonality)} />
       <Line icon={<Brain size={21} color={muted} />} title={t('Memory')} text={changed ? t('Changed {time}', { time: new Date(changed).toLocaleString(language, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : ''} onPress={() => leave(props.onMemory)} />
     </View>
+    <Server api={api} />
   </>
 }
 const never = () => () => {}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { RowsSkeleton } from '../layout/Skeleton'
 import { Download, ExternalLink, LoaderCircle, MessageCircle } from 'lucide-react'
 import { fetchDocument, request } from '../api/controller'
 import { FileIcon } from '../files/FileIcon'
@@ -44,7 +45,7 @@ export function DocumentsView({ userId, chatTitle, onChat, ask, onConnections }:
     {!place && <TopicFilter topic={topic} onTopic={setTopic} />}
     {troubled.map(row => <p key={row.id} className="feedback" role="status">{t('{name} could not be updated.', { name: names.get(row.id)! })} <button type="button" className="text-button" onClick={onConnections}>{t('Connections')}</button></p>)}
     {error && <p className="feedback" role="alert">{t(error)} <button type="button" className="text-button" onClick={() => void load()}>{t('Retry')}</button></p>}
-    {!documents ? !error && <LoaderCircle className="spinner board-loading" /> : <>
+    {!documents ? !error && <RowsSkeleton rows={7} /> : <>
       {!rows.length && <p className="board-empty">{t(place ? location?.updating ? 'Updating…' : 'No files here yet.' : topic ? 'No documents in this topic yet.' : 'Nothing here yet. Files that Kami makes for you appear here.')}</p>}
       <ul className="board-list">{rows.map(item => <li key={item.id} className="document-row">
         {item.location ? <ConnectedFile item={item} place={names.get(item.location) ?? ''} /> : <button type="button" className="document-open" disabled={busy === item.id} title={item.path} onClick={() => previewOf(item) ? openDocument(item) : void download(item)}>

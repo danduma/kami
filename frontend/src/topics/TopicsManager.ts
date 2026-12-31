@@ -1,6 +1,7 @@
 import type { SessionRow } from '../api/controller.ts'
 import type { Repeatable } from '../api/repeatable.ts'
 import { appPath } from '../apps/bridge.ts'
+import type { Kept } from '../kept.ts'
 import type { PlacesView } from '../apps/places.ts'
 import { topicsPath, type Topic } from './topic.ts'
 import { arranged, placedAfter, type Order } from './order.ts'
@@ -8,11 +9,13 @@ import { arranged, placedAfter, type Order } from './order.ts'
 type Request = <T>(path: string, options?: Repeatable) => Promise<T>
 type Events = { connecting: boolean; onRead?: (chat: string, data: unknown) => void; subscribe(key: string, listener: () => void): () => void }
 type ChatRead = Pick<SessionRow, 'unread' | 'lastMessageAt'>
+/** The lists as they were last, to begin with. */
+export type KeptTopics = { topics: Topic[]; rows: SessionRow[]; order: Order }
 type Page = { sessions: SessionRow[]; nextCursor?: string }
 /** Something learned while a list was on its way. The list is older, so this wins. `row` is absent for a chat that is gone. */
 type News<T> = Map<string, { at: number; row?: T }>
 
-const firstPage = 30, nextPage = 100
+const firstPage = 30, nextPage = 100, keptRows = 300
 const json = (method: string, body: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 /** The Host has one topic of each name, so a change of a topic may be asked again when its answer was lost. */
 const again = (method: string, body: unknown): Repeatable => ({ ...json(method, body), again: true })
@@ -27,8 +30,10 @@ export class TopicsManager implements PlacesView {
   rows: SessionRow[] = []
   /** The lists could not be read. What was known is still shown. */
   failed = false
-  /** Both lists have been read at least once. */
+  /** Both lists have been read at least once, or are there from the last time. */
   loaded = false
+  /** They are from the last time, and the Host has not answered yet. */
+  private old = false
   private topicsKnown = false
   private order: Order = {}
   // The order of the Host counts again once it has all that was arranged here.
@@ -58,12 +63,26 @@ export class TopicsManager implements PlacesView {
   private readonly listeners = new Set<() => void>()
   private readonly request: Request
   private readonly pause: number
+  private readonly kept?: Kept<KeptTopics>
   /** `pause` is how long it waits for more events before it reads again, and before it counts a chat as read. */
-  constructor(request: Request, pause = 200) { this.request = request; this.pause = pause }
+  constructor(request: Request, pause = 200, kept?: Kept<KeptTopics>) {
+    this.request = request; this.pause = pause; this.kept = kept
+    const copy = kept?.read()
+    if (!Array.isArray(copy?.topics) || !Array.isArray(copy.rows)) return
+    this.topics = copy.topics; this.rows = copy.rows; this.order = copy.order ?? {}
+    this.loaded = this.old = this.topicsKnown = true
+    for (const row of [...copy.topics, ...copy.rows]) this.readStates.set(row.sessionId, { unread: row.unread, lastMessageAt: row.lastMessageAt })
+  }
 
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   snapshot = () => this.version
-  private changed() { this.version++; for (const listener of this.listeners) listener() }
+  private changed() {
+    this.version++
+    for (const listener of this.listeners) listener()
+    if (!this.kept || !this.loaded || this.old) return
+    const now = <T extends { sessionId: string }>(row: T): T => ({ ...row, ...this.readStates.get(row.sessionId) })
+    this.kept.write({ topics: this.topics.map(now), rows: this.rows.slice(0, keptRows).map(now), order: this.order })
+  }
 
   private sortTopics() { this.topics = arranged(this.topics, this.order.topics, topic => topic.slug) }
   active() { return this.topics.filter(topic => !topic.archived) }
@@ -72,7 +91,7 @@ export class TopicsManager implements PlacesView {
   /** The chat's topic, '' for none, and undefined until it is known. */
   topicOf(chat: string) {
     const row = this.rows.find(row => row.sessionId === chat)
-    return this.topicOfChat(chat)?.slug ?? row?.topic ?? (row || this.loaded && !this.cursor ? '' : undefined)
+    return this.topicOfChat(chat)?.slug ?? row?.topic ?? (row || this.loaded && !this.old && !this.cursor ? '' : undefined)
   }
   titleOf(chat: string) { return this.topicOfChat(chat)?.title ?? this.rows.find(row => row.sessionId === chat)?.title ?? '' }
   get hasMore() { return Boolean(this.cursor) }
@@ -108,7 +127,13 @@ export class TopicsManager implements PlacesView {
     const soon = () => { clearTimeout(this.timer); this.timer = setTimeout(this.refresh, this.pause) }
     const stops = ['@sessions', '@topics', '@moved'].map(key => events.subscribe(key, soon))
     // What changed while the stream was away is unknown, and an answer from before says nothing about it.
-    stops.push(events.subscribe('@connection', () => { if (!events.connecting) { this.reading?.abort(); this.reading = undefined; this.refresh() } }))
+    // The first time nothing was lost: the list that is on its way is shown, and read once more after that.
+    let lost = false
+    stops.push(events.subscribe('@connection', () => {
+      if (events.connecting) { lost = true; return }
+      if (lost) { this.reading?.abort(); this.reading = undefined }
+      this.refresh()
+    }))
     events.onRead = this.heard
     this.refresh()
     return () => {
@@ -149,7 +174,7 @@ export class TopicsManager implements PlacesView {
     } finally { if (this.reading === reader) this.reading = undefined }
   }
   private page(cursor: string, signal: AbortSignal) {
-    return this.request<Page>('/v1/sessions?limit=' + (cursor ? nextPage + '&cursor=' + encodeURIComponent(cursor) : firstPage), { signal })
+    return this.request<Page>('/v1/sessions?limit=' + (cursor ? nextPage + '&cursor=' + encodeURIComponent(cursor) : this.rows.length > firstPage ? nextPage : firstPage), { signal })
   }
   private async readAll(signal: AbortSignal) {
     const since = this.tick, before = this.rows.length
@@ -180,7 +205,7 @@ export class TopicsManager implements PlacesView {
     this.failed = false
     if (topics.status === 'rejected') throw topics.reason
     if (chats.status === 'rejected') throw chats.reason
-    this.loaded = this.topicsKnown
+    this.loaded = this.topicsKnown; this.old = false
     this.changed()
   }
   private async readMore(signal: AbortSignal) {

@@ -1,0 +1,24 @@
+/* What will stand here, before it is known. It comes with a short delay, so that a quick answer shows no grey at all. */
+.skeleton { animation: skeleton-in 200ms 120ms both; }
+.skeleton p { margin: 0; }
+.bone { display: block; flex: none; max-width: 100%; background: linear-gradient(100deg, var(--surface-2) 35%, var(--surface-hover) 50%, var(--surface-2) 65%) 0 0 / 300% 100%; animation: skeleton-shine 1.6s linear infinite; }
+.skeleton-row { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 9px; }
+.skeleton-heading { padding: 20px 9px 9px; }
+.skeleton-chat { padding-top: 6px; }
+.skeleton-chat .skeleton-mine { display: flex; justify-content: flex-end; margin: 0 0 30px; }
+.skeleton-chat .skeleton-text { display: grid; gap: 14px; margin: 0 0 34px; }
+/* As high as the message box that comes, with its row of buttons. */
+.composer.connecting { min-height: 88px; }
+/* The messages of a chat stand at its end. */
+.transcript:has(> .skeleton-chat) { min-height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+.skeleton-rows p { display: flex; align-items: center; gap: 12px; min-height: 58px; }
+.skeleton-rows p > span:last-child { flex: 1; display: grid; gap: 9px; }
+.model-settings-panel .skeleton-rows, .board .skeleton-rows { max-width: 720px; }
+.day-bones { display: grid; gap: 0; } .day-bones p { display: flex; align-items: center; gap: 10px; min-height: 38px; margin: 0; padding: 0 12px; } .day-bones p + p { border-top: 1px solid var(--line); }
+.day-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.day-start > header p > .bone { margin-top: 5px; }
+.model-picker-trigger .bone { display: inline-block; vertical-align: -1px; }
+.picker-bones { display: grid; gap: 16px; padding: 12px 9px; }
+@keyframes skeleton-in { from { opacity: 0; } }
+@keyframes skeleton-shine { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .bone { animation: none !important; background: var(--surface-2); } }

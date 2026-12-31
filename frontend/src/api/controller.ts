@@ -373,6 +373,23 @@ export async function fetchDocument(userId: string, id: string, signal?: AbortSi
   return (await requireSuccess(await fetch(documentContent(id), { headers: { 'X-User-ID': userId }, signal }), userId)).blob()
 }
 
+/** This window among those that are connected. A page without HTTPS cannot make a name, and gets the pictures of every browser. */
+const streamClient = globalThis.crypto?.randomUUID?.()
+let looksAt = '', toldChat = '', streaming = false, telling: ReturnType<typeof setTimeout> | undefined
+/** Says which chat is on the screen, so that the server sends the pictures of its browsers and no others. */
+export function lookAt(userId: string, chat: string) {
+  looksAt = chat
+  clearTimeout(telling)
+  // From one chat to the next there is a moment without any.
+  if (streaming) telling = setTimeout(() => tellChat(userId), 50)
+}
+function tellChat(userId: string) {
+  if (!streamClient || !streaming || looksAt === toldChat) return
+  const chat = toldChat = looksAt
+  // An older server does not know this and sends them all.
+  void requestNow('/v1/host/stream/view', write('PUT', { client: streamClient, chat }), userId).catch(() => {})
+}
+
 export async function readHostStream(
   userId: string,
   cursors: Record<string, number | null>,
@@ -381,7 +398,8 @@ export async function readHostStream(
   onEvent: (event: string, data: unknown) => void,
   onTraffic?: () => void,
 ) {
-  const query = new URLSearchParams({ cursors: JSON.stringify(cursors) })
+  const query = new URLSearchParams({ cursors: JSON.stringify(cursors), ...(streamClient && { client: streamClient, chat: looksAt }) })
+  toldChat = looksAt
   const response = await fetch('/v1/host/stream?' + query, {
     headers: controllerHeaders({ Accept: 'text/event-stream', ...platform.streamHeaders() }, userId),
     signal,
@@ -393,6 +411,8 @@ export async function readHostStream(
     .pipeThrough(new EventSourceParserStream({ onComment: onTraffic }))
     .getReader()
   try {
+    streaming = true
+    tellChat(userId)
     onOpen()
     for (;;) {
       const { done, value } = await reader.read()
@@ -402,6 +422,7 @@ export async function readHostStream(
       onEvent(value.event, JSON.parse(value.data))
     }
   } finally {
+    if (!signal.aborted) streaming = false
     await reader.cancel().catch(() => {})
     reader.releaseLock()
   }

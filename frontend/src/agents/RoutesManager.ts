@@ -28,6 +28,8 @@ export class RoutesManager {
   private calls: RouteCalls
   private visible: () => boolean
   private started = false
+  private connected = false
+  private lost = false
 
   constructor(calls: RouteCalls, visible: () => boolean = () => true) { this.calls = calls; this.visible = visible }
 
@@ -69,9 +71,13 @@ export class RoutesManager {
 
   /** The Host's stream has opened or was lost. What changed meanwhile is unknown, so all is read again. */
   connection(live: boolean) {
+    if (!live) this.lost ||= this.connected
+    this.connected = live
     if (!live || !this.started) return
     // A read that began on the lost connection may never end.
-    for (const chat of this.watched.keys()) { this.reading.get(chat)?.call.abort(); this.reading.delete(chat); void this.read(chat) }
+    const { lost } = this
+    this.lost = false
+    for (const chat of this.watched.keys()) { if (lost) { this.reading.get(chat)?.call.abort(); this.reading.delete(chat) } void this.read(chat) }
   }
 
   /** An event of the Host about routes, chat questions or agents. */

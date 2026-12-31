@@ -1,4 +1,5 @@
 import { Check, ChevronDown, ExternalLink } from 'lucide-react'
+import { RowsSkeleton } from '../layout/Skeleton'
 import { platform } from '../platform'
 import { useLocale } from '../locale'
 import { useEffect, useState } from 'react'
@@ -102,7 +103,7 @@ export function ToolProviders({ userId, page }: { userId: string; page: Provider
     {notice && <p className="provider-notice" role="status">{t(notice.message, { name: notice.name })}</p>}
     {!settings && (error
       ? <button type="button" className="model-secondary" onClick={() => { setError(''); setLoadAttempt(attempt => attempt + 1) }}>{t('Retry')}</button>
-      : <p role="status">{t('Loading provider settings…')}</p>)}
+      : <RowsSkeleton rows={4} label="Loading provider settings…" />)}
     {settings && <>
       <p className="provider-current">
         {retry ? <>{t('Waiting for the Host to apply the saved change.')}</> : activeReady ? <>{t('In use')} <strong>{active.name}</strong></> : <>{t('No provider is in use. Save a key and choose a provider.')}</>}

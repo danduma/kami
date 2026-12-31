@@ -116,6 +116,8 @@ export class AgentsManager {
   private moving = 0
   private saving: Promise<unknown> = Promise.resolve()
   private started = false
+  private connected = false
+  private lost = false
   private calls: AgentCalls
   private visible: () => boolean
   private snapshots: Reader
@@ -174,8 +176,14 @@ export class AgentsManager {
   /** The Host's stream has opened or was lost. What changed meanwhile is unknown. */
   connection(live: boolean) {
     this.routes?.connection(live)
+    if (!live) this.lost ||= this.connected
+    this.connected = live
     if (!live || !this.started) return
-    void this.snapshots.restart(); void this.lists.restart()
+    // At the start nothing was lost. What is on its way is shown, and read once more after that.
+    const { lost } = this
+    this.lost = false
+    if (!lost) void this.refresh()
+    else { void this.snapshots.restart(); void this.lists.restart() }
     for (const { reader } of this.open.values()) void reader.restart()
   }
   /** An event of the Host whose name begins with agent, or is about the routes and questions of chats. */

@@ -141,6 +141,7 @@ test('a watched chat is read, follows route events and is read again on reconnec
   let heard = 0
   manager.subscribe('routes/c1', () => heard++)
   const stop = manager.watch('c1')
+  manager.connection(true)
   await tick()
   assert.equal(manager.view('c1')?.chat?.active, 'native:')
   // A switch during a turn shows at once, before the Host is asked again.
@@ -160,7 +161,7 @@ test('a watched chat is read, follows route events and is read again on reconnec
   manager.received('chat.route.waiting', { chat: 'c1', reasons: ['all used up'], resetsAt: '2026-12-27T15:00:00Z' })
   assert.deepEqual(manager.waiting('c1'), { reasons: ['all used up'], resetsAt: '2026-12-27T15:00:00Z' })
   const reads = state.reads.length
-  manager.connection(true)
+  manager.connection(false); manager.connection(true)
   await tick()
   assert.ok(state.reads.length > reads)
   again()

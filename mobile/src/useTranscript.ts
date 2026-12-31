@@ -3,7 +3,7 @@ import { emptyTranscript } from '../../frontend/src/chat/transcript'
 import { prependTranscriptPage, type TranscriptCache } from '../../frontend/src/chat/transcriptCache'
 import { whenBack } from '../../frontend/src/chat/whenBack'
 import { ApiError, Controller, problem } from './api'
-import type { KeptChats } from './keptChats'
+import type { KeptChats } from '../../frontend/src/chat/keptChats'
 
 export function useTranscript(api: Controller, id: string, cache: TranscriptCache, kept: KeptChats) {
   const cached = id ? cache.get(id) : undefined

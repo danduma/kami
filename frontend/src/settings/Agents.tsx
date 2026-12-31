@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { RowsSkeleton } from '../layout/Skeleton'
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react'
 import { APIError } from '../api/controller'
 import type { AgentCLI, AgentQuota } from '../api/agentCalls'
@@ -38,7 +39,7 @@ export function Agents({ focus }: { focus?: { id: string } }) {
       <p className="model-muted">{t('For bigger work, Kami gives tasks to these coding agents. It tries their accounts in the order of their numbers.')}</p>
     </div>{own.length > 0 && <button type="button" className="account-submit" onClick={() => setStep(addStep(manager))}><Plus size={16} aria-hidden="true" /> {t('Add account')}</button>}</div>
     {problem && <p className="account-error" role="alert">{t(problem === 'unavailable' ? 'This Host cannot run agents.' : 'Could not load the agents.')} <button type="button" className="text-button" onClick={() => { void manager.refresh() }}>{t('Retry')}</button></p>}
-    {!loaded && !problem && <p role="status">{t('Loading agents…')}</p>}
+    {!loaded && !problem && <RowsSkeleton rows={4} label="Loading agents…" />}
     {loaded && !own.length && <section className="agent-empty">
       <p>{keysReady ? t('OpenCode is ready with your API key') : t('Kami needs at least one agent to do bigger work')}</p>
       <CLIChoices busy={begin.busy} onChoose={cli => begin.choose(cli)} />

@@ -1,13 +1,13 @@
-import { messageResults, type Transcript } from '../../frontend/src/chat/transcript.ts'
-import type { TranscriptCache } from '../../frontend/src/chat/transcriptCache.ts'
+import { messageResults, type Transcript } from './transcript.ts'
+import type { TranscriptCache } from './transcriptCache.ts'
 
 /** Read at once, so that a chat is there when the app draws for the first time. */
 export type ChatDisk = { read(id: string): string | null; write(id: string, text: string): void; remove(id: string): void }
 
-const lastMessages = 20, largest = 1_000_000
+const lastMessages = 20, most = 1_000_000
 
 /** The end of a chat as text. What waits for an answer or goes on right now is left out: only the server knows whether it still does. */
-export function keptText(transcript: Transcript): string | undefined {
+export function keptText(transcript: Transcript, largest = most): string | undefined {
   for (let count = lastMessages; count; count >>= 1) {
     const messages = transcript.messages.slice(-count)
     const toolResults = Object.assign({}, ...messages.map(message => messageResults(message, transcript.toolResults))) as Transcript['toolResults']
@@ -25,14 +25,15 @@ export function keptTranscript(text: string | null): Transcript | undefined {
   } catch { return undefined }
 }
 
-/** The last state of each chat on this phone. It is shown until the server has answered, also while the server cannot be reached. */
+/** The last state of each chat on this device. It is shown until the server has answered, also while the server cannot be reached. */
 export class KeptChats {
   private readonly waiting = new Map<string, ReturnType<typeof setTimeout>>()
   private readonly written = new Map<string, Transcript['messages']>()
   private readonly disk: ChatDisk
   private readonly pause: number
   private cache?: TranscriptCache
-  constructor(disk: ChatDisk, pause = 1500) { this.disk = disk; this.pause = pause }
+  private readonly largest: number
+  constructor(disk: ChatDisk, pause = 1500, largest = most) { this.disk = disk; this.pause = pause; this.largest = largest }
 
   read(id: string) { try { return keptTranscript(this.disk.read(id)) } catch { return undefined } }
   follow(cache: TranscriptCache) {
@@ -56,9 +57,9 @@ export class KeptChats {
     const transcript = this.cache?.get(id)?.transcript
     if (!transcript) return
     try {
-      const text = keptText(transcript)
+      const text = keptText(transcript, this.largest)
       if (text) this.disk.write(id, text); else this.disk.remove(id)
       this.written.set(id, transcript.messages)
-    } catch { /* A full phone. The chat then comes from the server. */ }
+    } catch { /* The device is full. The chat then comes from the server. */ }
   }
 }

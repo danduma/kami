@@ -24,8 +24,21 @@ The button at the top right opens the side panel. **At work** shows:
 - what waits for you, with a button to answer it
 - active tasks, with what each agent is doing right now
 - what just finished and what is scheduled next
+- how busy the [server](#how-busy-the-server-is) is
 
 ![The side panel with what waits, what runs and what comes next](images/at-work.png)
+
+## How busy the server is
+
+At the bottom of **At work**, **Server** shows how much memory, processor and storage the computer uses that Kami runs on, and what takes the memory: browsers, agents or Kami itself. On the phone, it is at the end of the page that opens when you press Kami's picture.
+
+- **Runs smoothly**: there is enough of everything.
+- **Busy**: answers may take a little longer.
+- **Memory is full**: everything is slower until a task finishes. Stop a task that you don't need, or give the server more memory.
+
+## When the connection is slow
+
+Your chats open as they were the last time, and Kami brings them up to date as soon as the server answers. Where nothing is known yet, grey shapes show what is coming. Signing out removes these copies from the device.
 
 ## Kami from anywhere
 

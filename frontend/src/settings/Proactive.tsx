@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { RowsSkeleton } from '../layout/Skeleton'
 import { Clock3, RefreshCw, Sparkles } from 'lucide-react'
 import { APIError, getProactiveSettings, saveProactiveSettings, settingsApplyFailed } from '../api/controller'
 import { ModelRequiredDialog } from '../chat/ModelRequiredDialog'
@@ -56,7 +57,7 @@ export function Proactive({ userId, onModels }: { userId: string; onModels: () =
       <p className="model-muted">{t('Follows your conversations and external events, advances useful work, maintains apps and other content, and shares important updates in your main chat.')}</p>
     </div>
     {error && <p className="account-error" role="alert">{t(error)}</p>}
-    {!status ? !error && <p role="status">{t('Loading proactive settings…')}</p> : <>
+    {!status ? !error && <RowsSkeleton rows={4} label="Loading proactive settings…" /> : <>
       <div className="model-card proactive-control">
         <Sparkles size={21} strokeWidth={1.6} aria-hidden="true" />
         <div className="proactive-control-copy"><h3>{t('Enable proactive assistance')}</h3></div>

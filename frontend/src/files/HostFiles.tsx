@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { RowsSkeleton } from '../layout/Skeleton'
 import { useLocale } from '../locale'
 import { ChevronDown, ChevronRight, Clipboard, File, Folder, RefreshCw, X } from 'lucide-react'
 import { APIError, listHostFiles, type HostFile } from '../api/controller'
@@ -174,7 +175,7 @@ export function HostFiles({ userId, open, overlay, onClose }: Props) {
           </li>
         })}
       </ul>}
-      {listing.loading && <p className="host-files-state" role="status">{t('Loading…')}</p>}
+      {listing.loading && <RowsSkeleton rows={4} />}
       {listing.error && <p className="host-files-state" role="alert">{t(listing.error)}
         <button type="button" className="text-button" onClick={() => { void load(path) }}>{t('Retry')}</button>
       </p>}

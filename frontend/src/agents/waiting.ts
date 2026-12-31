@@ -35,6 +35,8 @@ export class WaitingList {
   private load: () => Promise<WaitingPage>
   private server?: Connection
   private reading?: AbortController
+  /** Older answers no longer count. */
+  private since = 0
   constructor(load: () => Promise<WaitingPage>) { this.load = load }
   get = () => this.snapshot
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
@@ -45,10 +47,12 @@ export class WaitingList {
   refresh = async () => {
     const read = ++this.read
     let next = { ...this.snapshot, error: true, read }
-    this.reading?.abort()
+    // The first answer is shown also when more happened meanwhile. A slow line would keep the list empty.
+    if (this.snapshot.read) this.reading?.abort()
     const { signal } = this.reading = new AbortController()
-    try { next = { items: itemsOf(await (this.server ? whenBack(this.load, this.server, { signal }) : this.load())), error: false, read } } catch { /* Keeps the list and says so. */ }
-    if (read !== this.read) return
+    let failed = false
+    try { next = { items: itemsOf(await (this.server ? whenBack(this.load, this.server, { signal }) : this.load())), error: false, read } } catch { failed = true /* Keeps the list and says so. */ }
+    if (failed || signal.aborted ? read !== this.read : read <= Math.max(this.since, this.snapshot.read)) return
     this.snapshot = next
     this.listeners.forEach(listener => listener())
   }
@@ -58,6 +62,6 @@ export class WaitingList {
     this.server = events
     const stop = events.subscribe('@waiting', () => { void this.refresh() })
     void this.refresh()
-    return () => { stop(); this.read++; this.reading?.abort() }
+    return () => { stop(); this.since = ++this.read; this.reading?.abort() }
   }
 }

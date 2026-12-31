@@ -4,7 +4,7 @@ import { HarnessAvatar } from '../HarnessAvatar'
 import { AgentsManager } from '../agents/AgentsManager'
 import { AgentsContext } from '../agents/useAgents'
 import { noStream, whenBack } from '../chat/whenBack'
-import { accountStartError, APIError, createSession, openAccount, followServer, readHostStream, request, requestNow } from '../api/controller'
+import { accountStartError, APIError, createSession, openAccount, followServer, lookAt, readHostStream, request, requestNow } from '../api/controller'
 import { agentsAPI } from '../api/agents'
 import { routesAPI } from '../api/routes'
 import { BrowserAppMedia } from '../apps/browserMedia'
@@ -74,7 +74,7 @@ function QuickChat({ userId, appAccess, shell, call, shown, onTalk }: { userId: 
   if (apps.media) apps.media.translate = t
   const [topics] = useState(() => new TopicsManager(ask)), [agents] = useState(() => new AgentsManager(agentsAPI(userId), () => !document.hidden, routesAPI(userId)))
   const [self] = useState(() => new SelfStore(selfCalls((path, init) => ask(path, init && { ...init, headers: { 'Content-Type': 'application/json' } }))))
-  const [browser] = useState(() => new BrowserEvents(input => ask('/v1/host/plugins/streams/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })))
+  const [browser] = useState(() => new BrowserEvents(input => ask('/v1/host/plugins/streams/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) }), chat => lookAt(userId, chat)))
   // The window of Kami itself tells about news.
   const [cache] = useState(() => new TranscriptCache((id, chat, seq, replay, time) => { void apps.shown(id, chat, seq, replay, time).catch(() => {}) }))
   const board = useMemo(() => boardClient(userId), [userId])

@@ -1,7 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system'
 import { sha256 } from 'js-sha256'
 import type { AppStorage, StoredApp } from '../../frontend/src/apps/cache'
-import type { ChatDisk } from './keptChats'
+import type { ChatDisk } from '../../frontend/src/chat/keptChats'
 import type { KeptThemes } from '../../frontend/src/themes/store'
 import { mobileRecordStorage, mobileSourceStorage } from './apps/records'
 

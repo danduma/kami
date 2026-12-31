@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { RowsSkeleton } from '../layout/Skeleton'
 import { ArrowLeft, ArrowUpRight, CalendarClock, CalendarDays, CheckCheck, Clock3, FolderOpen, Inbox, MessageSquare, Pause, Pencil, Play, RefreshCw, Repeat2, Send, Trash2, type LucideIcon } from 'lucide-react'
 import { TopicIcon } from '../topics/TopicIcon'
 import { APIError, deleteSchedule, editSchedule, getTopics, request, runSchedule } from '../api/controller'
@@ -82,7 +83,7 @@ export function Tasks({ userId, cache, tabs, topic, onTopic, onChat }: { userId:
       {value === 'upcoming' ? <CalendarClock size={16} /> : <CheckCheck size={16} />}{t(value === 'upcoming' ? 'Upcoming' : 'Completed')}<span>{tasks.filter(task => scheduleGroup(task) === value).length}</span>
     </button>)}</div>
     {error && <p className="feedback" role="alert">{t(error)}</p>}
-    {!tasks.length && busy ? <div className="page-empty"><CalendarClock size={30} /><p>{t('Loading tasks…')}</p></div> : !shown.length ? <div className="page-empty"><CalendarDays size={32} strokeWidth={1.3} /><h2>{t(tab === 'upcoming' ? 'No upcoming tasks' : 'No completed tasks')}</h2><p>{t(topic ? 'Nothing is planned in this topic.' : 'Ask your agent to schedule something in a conversation.')}</p></div> : <div className="tasks-body">
+    {!tasks.length && busy ? <RowsSkeleton label="Loading tasks…" /> : !shown.length ? <div className="page-empty"><CalendarDays size={32} strokeWidth={1.3} /><h2>{t(tab === 'upcoming' ? 'No upcoming tasks' : 'No completed tasks')}</h2><p>{t(topic ? 'Nothing is planned in this topic.' : 'Ask your agent to schedule something in a conversation.')}</p></div> : <div className="tasks-body">
       <div className="task-list" role="group" aria-label={t(tab === 'upcoming' ? 'Upcoming' : 'Completed')}>{shown.map(item => { const Icon = taskIcon(item); return <button type="button" key={item.record.id} className={'task-row' + (item === task ? ' selected' : '')} onClick={() => select(item.record.id)}>
         <span className="task-row-icon"><Icon size={18} strokeWidth={1.65} /></span><span className="task-row-copy"><strong>{item.record.title}</strong><span>{item.problem ? t('This task cannot run.') : scheduleRule(item, language, t)}</span><small>{[topicTitle(item), item.status === 'active' && item.record.scheduledAt ? scheduleTime(item.record.scheduledAt, language, item.record.timeZone) : t(status[item.status])].filter(Boolean).join(' · ')}</small></span><ArrowUpRight size={15} />
       </button> })}</div>

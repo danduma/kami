@@ -72,6 +72,8 @@ import { useWide } from '../layout/wide'
 import { useDayPlace } from '../day/useDayPlace'
 import { attemptMessage, emptyTranscript, groupAssistantReplies, messageResults, messageText, textMessage, visibleQueue, type Message } from './transcript'
 import { whenBack } from './whenBack'
+import type { KeptChats } from './keptChats'
+import { ChatSkeleton } from '../layout/Skeleton'
 import { prependTranscriptPage, type TranscriptCache } from './transcriptCache'
 
 function greeting() {
@@ -117,6 +119,8 @@ type ChatProps = {
   outgoingTaken: () => void
   browserEvents: BrowserEvents
   hidden?: boolean
+  /** The last state of the chats on this device. */
+  kept?: KeptChats
   userId: string
   cache: TranscriptCache
   id?: string
@@ -148,13 +152,16 @@ type ChatProps = {
   headerActions?: ReactNode
 }
 
-/** Stands in the place of the chat while the window waits for its server. A normal start is over before it shows. */
+/** Stands in the place of the chat while the window waits for its server. */
 export function Connecting() {
   const { t } = useLocale(), shown = useDelayed(true, reconnectNoticeDelay)
-  return <main className="workspace"><div className="chat-empty">{shown && <div><HarnessAvatar className="welcome-avatar" size={128} state="idle" /><p className="chat-status" role="status" style={{ textAlign: 'center' }}>{t('Reconnecting…')}</p></div>}</div></main>
+  return <main className="workspace"><WorkspaceHeader title="New chat" name="" /><div className="conversation">
+    <div className="transcript-scroll"><div className="transcript"><ChatSkeleton /></div></div>
+    <div className="chat-input">{shown && <p className="chat-status reconnecting" role="status">{t('Reconnecting…')}</p>}<div className="composer connecting" aria-hidden="true"><textarea rows={1} disabled tabIndex={-1} /></div></div>
+  </div></main>
 }
 
-export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, filesOverlay, settingsVersion, onSettings, onConnections, onMail, onApp, business = false, isMain, onKami, waitingList, onReview, quick, dayStart, onNewcomer, onAccepted, onUnavailable, onTitleRefresh, headerActions, onOpenApp, onGoals, onTasks, onNote, outgoing, outgoingTaken, reveal, revealTaken, onClosePanel, onShow }: ChatProps) {
+export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpen, filesOverlay, settingsVersion, onSettings, onConnections, onMail, onApp, business = false, isMain, onKami, waitingList, onReview, quick, dayStart, onNewcomer, onAccepted, onUnavailable, onTitleRefresh, headerActions, onOpenApp, onGoals, onTasks, onNote, outgoing, outgoingTaken, reveal, revealTaken, onClosePanel, onShow }: ChatProps) {
   const { t, language } = useLocale(), wide = useWide()
   const openApp = useStable(onOpenApp)
   const pinned = usePinnedApps(id ?? '', isMain)
@@ -166,7 +173,9 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   const [theming, setTheming] = useState(''), closeTheming = useCallback(() => setTheming(''), [])
   const timings = useMemo(() => browserTimings(platform.storage + '-chat-timings', timing => logChatTiming(userId, timing)), [userId])
   const cached = id ? cache.get(id) : undefined
-  const [transcript, setTranscript] = useState(() => cached?.transcript ?? emptyTranscript())
+  // What this device last showed stands there until the server has answered.
+  const [copy] = useState(() => id && !cached && !quick ? kept?.read(id) : undefined), [old, setOld] = useState(Boolean(copy))
+  const [transcript, setTranscript] = useState(() => cached?.transcript ?? copy ?? emptyTranscript())
   const [pending, setPending] = useState<Message[]>([])
   const [failure, setFailure] = useTransientFeedback(id)
   const [why, setWhy] = useState<{ turn: number; quote: MessageQuote }>()
@@ -221,7 +230,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
     const update = () => {
       if (cache.isUnavailable(sessionId)) { missing.current(sessionId); return }
       const entry = cache.get(sessionId)
-      if (entry) { setTranscript(entry.transcript); setBefore(entry.before) }
+      if (entry) { setOld(false); setTranscript(entry.transcript); setBefore(entry.before) }
     }
     const unsubscribe = cache.subscribe(sessionId, update)
     const connection = () => setConnecting(cache.connecting)
@@ -275,7 +284,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   const welcome = t("Hi, I'm {name}, and it's lovely to meet you!", { name: called })
   const reminder = t("Whenever you're ready, just say hello. Tell me about a goal, or ask me to remember something or make you a small app.")
   const replies = isMain && before === null ? greetedBy(grouped, called, reminded ? reminder : welcome) : grouped
-  const dayAfter = useDayPlace(Boolean(dayStart) && isMain && !hidden && !loading && !historyError && !connecting && !newcomer && transcript.messages.length > 1, transcript.ownerAt, replies.at(-1)?.id)
+  const dayAfter = useDayPlace(Boolean(dayStart) && isMain && !hidden && (!loading || old) && !historyError && !newcomer && transcript.messages.length > 1, transcript.ownerAt, replies.at(-1)?.id, !loading)
   const { cards, store: browsers, dismiss: dismissBrowser, anchors } = browserCards
   const renderBrowsers = useCallback((after: string | null) => cards.filter(card => card.after === after).map(card => ({ key: card.key, node: <BrowserCard store={browsers} browserKey={card.key} onClose={() => dismissBrowser(card.key)} t={t} /> })), [cards, browsers, dismissBrowser, t])
   const agentCards = useAgentCards(id ?? '', replies, transcript.toolResults, activeTurn, transcript.messages, playback.pending)
@@ -566,7 +575,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
   const options = (!wide || improve) && <ChatOptions open={optionsOpen} setOpen={setOptionsOpen} more={wide}>{!wide && pickers}{themed}{improve}</ChatOptions>
   return (
     <main className="workspace" hidden={hidden} inert={drawerOpen || filesOverlay}>
-      <WorkspaceHeader title="New chat" name={isMain ? called : app?.title ?? (topics.titleOf(id ?? '') || undefined)} onTitle={isMain ? onKami : undefined} actions={!onClosePanel ? <>{headerActions}{wide && <>{phone}{options}</>}</> : wide && options} start={<>
+      <WorkspaceHeader title="New chat" name={isMain ? called : app?.title ?? (topics.titleOf(id ?? '') || (loading && !topics.loaded ? '' : undefined))} onTitle={isMain ? onKami : undefined} actions={!onClosePanel ? <>{headerActions}{wide && <>{phone}{options}</>}</> : wide && options} start={<>
         {onClosePanel && <button className="icon-button" type="button" onClick={onClosePanel} aria-label={changeText(language, 'close')} title={changeText(language, 'close')}><X size={18} /></button>}
         {topic && id && <TopicMenu key={topic.slug} userId={userId} topic={topic} chat={id} go={{ chat: showChat, goals: onGoals, tasks: onTasks, app: openApp }} />}
         {!wide && <>{options}{phone}</>}
@@ -604,7 +613,7 @@ export function Chat({ browserEvents, hidden, userId, cache, id, drawerOpen, fil
             setAtBottom(following.current)
           }}>
             <div className="transcript" ref={thread} aria-label={t('Conversation')}>
-              {loading && !quick && !reconnecting && <p className="chat-status" role="status">{t('Loading chat…')}</p>}
+              {loading && !quick && !old && <ChatSkeleton />}
               {historyError && <div className="chat-status" role="alert">{t(historyError)} <button type="button" className="text-button" onClick={() => setLoadAttempt(attempt => attempt + 1)}>{t('Retry')}</button></div>}
               {!quick && before !== null && <div className="history-actions">
                 <button type="button" className="text-button" onClick={() => { void loadOlder() }} disabled={loadingOlder}>

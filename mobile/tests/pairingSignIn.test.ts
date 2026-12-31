@@ -13,6 +13,7 @@ import { readPairing } from '../src/signIn/pairing.ts'
 import { sessions } from './sessions.ts'
 import * as strings from '../src/signIn/strings.ts'
 import { patienceFor } from '../../frontend/src/api/repeatable.ts'
+import { messageId } from '../../frontend/src/chat/drafts.ts'
 
 const frontendRequire = createRequire(new URL('../../frontend/package.json', import.meta.url))
 const React: typeof ReactTypes = frontendRequire('react')
@@ -41,7 +42,7 @@ function evaluate(code: string, result: string, bindings: Values) {
 const zone = { appHeader: 'X-Client-App', timeZoneHeader: 'X-Client-Time-Zone', timeZone: () => 'Asia/Shanghai' }
 // The app's own request code, over real HTTP.
 const api = evaluate(declared('src/api.ts', 'ApiError', 'normalizeProfile', 'normalizeServer', 'askServer', 'json', 'Controller'), '{ ApiError, normalizeProfile, normalizeServer, askServer, Controller }', {
-  fetch, certificateProblem, SignInProblem: strings.SignInProblem, Platform: { OS: 'android' }, requestDeadline: () => 5000, patienceFor, ...zone,
+  fetch, certificateProblem, SignInProblem: strings.SignInProblem, Platform: { OS: 'android' }, requestDeadline: () => 5000, patienceFor, messageId, ...zone,
 })
 type Request = { method?: string; path?: string; headers: IncomingHttpHeaders; body: string }
 async function server(context: TestContext, redeem: { status: number; body: unknown }) {
@@ -91,7 +92,7 @@ test('a code signs in, and its session is saved and opened like any other', asyn
 test('the manual form signs in to an existing account, and a bare public address uses HTTPS', async () => {
   const requests: Values[] = [], state: Values = {}, opened: Values[] = []
   const { Controller, ...rest } = evaluate(declared('src/api.ts', 'ApiError', 'normalizeProfile', 'normalizeServer', 'askServer', 'json', 'Controller'), '{ ApiError, normalizeProfile, normalizeServer, askServer, Controller }', {
-    certificateProblem, SignInProblem: strings.SignInProblem, Platform: { OS: 'android' }, requestDeadline: () => 5000, patienceFor, ...zone,
+    certificateProblem, SignInProblem: strings.SignInProblem, Platform: { OS: 'android' }, requestDeadline: () => 5000, patienceFor, messageId, ...zone,
     fetch: async (url: string, init: Values) => { requests.push({ url, method: init.method, body: init.body }); return Response.json(session) },
   })
   const connect = evaluate(declared('App.tsx', 'connectionError', 'failed', 'keep', 'connect'), 'connect', {

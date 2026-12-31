@@ -1,4 +1,5 @@
 import { ChatGPTConnection } from './ChatGPTConnection'
+import { RowsSkeleton } from '../layout/Skeleton'
 import { saveChatGPT } from './modelOAuth'
 import { request } from '../api/controller'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -60,7 +61,7 @@ export function Models({ userId }: { userId: string }) {
       <p className="model-muted">{t('Supports OpenAI Responses and Anthropic Messages compatible endpoints.')}</p>
       {error && <p role="alert" className="account-error">{t(error)}</p>}
       {notice && <p role="status">{t(notice)}</p>}
-      {!settings && !error && <p role="status">{t('Loading model settings…')}</p>}
+      {!settings && !error && <RowsSkeleton rows={4} label="Loading model settings…" />}
       {settings && <>
         {!Object.keys(settings.endpoints).length && <p className="model-muted">{t('Add an endpoint to start chatting.')}</p>}
         {Object.entries(settings.endpoints).map(([id, endpoint]) =>
