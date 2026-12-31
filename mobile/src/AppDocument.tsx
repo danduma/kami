@@ -62,7 +62,7 @@ function PreviewDocument({ id, build = '', html, request, readOnly = false, look
       style={{ flex: 1, backgroundColor: bareCanvas }} />
     {recordStatus}
     {upload && !readOnly && <View style={[s.panel, { position: 'absolute', bottom: 16, left: 16, right: 16 }]}>
-      <Text>{t('Uploading…')}{upload.total ? ' ' + Math.min(100, Math.round(upload.loaded * 100 / upload.total)) + '%' : ''}</Text>
+      <Text style={s.body}>{t('Uploading…')}{upload.total ? ' ' + Math.min(100, Math.round(upload.loaded * 100 / upload.total)) + '%' : ''}</Text>
       <Button label={t('取消')} onPress={() => transfers.current.forEach(controller => controller.abort())} />
     </View>}
   </>

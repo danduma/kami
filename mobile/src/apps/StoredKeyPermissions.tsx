@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import { useAppCache } from '../../../frontend/src/apps/cacheContext'
 import { fetchPermissions, saveFetchPermission, fetchPermissionCopy, type FetchPermission } from '../../../frontend/src/apps/fetchPermissions'
+import { KeyRound } from 'lucide-react-native'
 import { useLocale } from '../locale'
-import { Hint, Switch } from '../ui'
+import { MenuRow } from './AppHistory'
+import { Hint, s, Switch } from '../ui'
 import { StoredKeyForm } from './StoredKeyForm'
 
 export function FetchPermissions({ id }: { id: string }) {
@@ -24,9 +26,10 @@ export function FetchPermissions({ id }: { id: string }) {
     finally { setBusy(false) }
   }
   return <View>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(value => !value)} style={{ padding: 14, minHeight: 52 }}><Text style={{ fontSize: 16 }}>{copy[0]}</Text></Pressable>
+    <MenuRow label={copy[0]} icon={KeyRound} expanded={open} onPress={() => setOpen(value => !value)} />
     {open && <View style={{ padding: 14 }}>
-      {rows?.map(row => <View key={row.address} style={{ marginBottom: 12 }}><Text>{row.address}</Text><Text>{copy[1]}</Text><Switch accessibilityLabel={row.address + ': ' + copy[1]} value={row.allowChanges} disabled={busy} onValueChange={() => void save(row)} /></View>)}
+      {rows?.map(row => <View key={row.address} style={{ marginBottom: 12 }}><Text style={s.body}>{row.address}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}><Text style={[s.meta, { flex: 1 }]}>{copy[1]}</Text><Switch accessibilityLabel={row.address + ': ' + copy[1]} value={row.allowChanges} disabled={busy} onValueChange={() => void save(row)} /></View></View>)}
       {rows?.length === 0 && <Hint>{copy[3]}</Hint>}
       {error && <Hint error>{copy[2]}</Hint>}
       <StoredKeyForm id={id} onChange={value => { setRows(value); setError(false) }} />

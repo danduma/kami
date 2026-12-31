@@ -3,7 +3,9 @@ import { Pressable, Text, TextInput, View } from 'react-native'
 import { useAppCache } from '../../../frontend/src/apps/cacheContext'
 import { appGrants, saveAppGrants, listAppConnectors, appGrantsCopy, sharedNames, sharedWith, type AppGrants, type AppGrantsView, type ConnectorSummary } from '../../../frontend/src/apps/grants'
 import { appLinks, appLinksCopy, removeAppLink, saveAppLink, type AppLink, type AppLinks } from '../../../frontend/src/apps/links'
+import { ShieldCheck } from 'lucide-react-native'
 import { useLocale } from '../locale'
+import { MenuRow } from './AppHistory'
 import { Hint, s, Switch } from '../ui'
 
 export function AppPermissions({ id, market }: { id: string; market?: boolean }) {
@@ -34,9 +36,9 @@ export function AppPermissions({ id, market }: { id: string; market?: boolean })
   }
   function linkRows(title: string, list: AppLink[], name: (link: AppLink) => string) {
     return !!list.length && <>
-      <Text style={{ fontWeight: '500' }}>{title}</Text>
+      <Text style={[s.body, { fontWeight: '500' }]}>{title}</Text>
       {list.map(link => <View key={link.app + link.name}>
-        {link.gone ? <Text>{name(link)}</Text> : toggle(name(link), link.on, on => { void changeLink(saveAppLink(cache.request, { ...link, on })) })}
+        {link.gone ? <Text style={s.body}>{name(link)}</Text> : toggle(name(link), link.on, on => { void changeLink(saveAppLink(cache.request, { ...link, on })) })}
         <Hint>{link.gone ? linkCopy.gone : link.collections.join(', ')}</Hint>
         {!link.gone && link.on && toggle(linkCopy.write, link.write, write => { void changeLink(saveAppLink(cache.request, { ...link, write })) })}
         {button(copy.remove, () => { void changeLink(removeAppLink(cache.request, link)) }, false, copy.remove + ': ' + name(link))}
@@ -45,7 +47,7 @@ export function AppPermissions({ id, market }: { id: string; market?: boolean })
   }
   function toggle(label: string, value: boolean, change: (value: boolean) => void, disabled = false) {
     return <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-      <Text style={{ flex: 1 }}>{label}</Text>
+      <Text style={[s.body, { flex: 1 }]}>{label}</Text>
       <Switch accessibilityLabel={label} value={value} disabled={busy || disabled} onValueChange={change} />
     </View>
   }
@@ -55,7 +57,7 @@ export function AppPermissions({ id, market }: { id: string; market?: boolean })
     </Pressable>
   }
   return <View>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} disabled={busy} onPress={() => setOpen(value => !value)} style={{ padding: 14, minHeight: 52 }}><Text style={{ fontSize: 16 }}>{copy.title}</Text></Pressable>
+    <MenuRow label={copy.title} icon={ShieldCheck} disabled={busy} expanded={open} onPress={() => setOpen(value => !value)} />
     {open && <View style={{ padding: 14, gap: 12 }}>
       {!links && !error && <Hint>{copy.loading}</Hint>}
       {links && <>
@@ -67,26 +69,26 @@ export function AppPermissions({ id, market }: { id: string; market?: boolean })
         {toggle(copy.allowAsk, view.allowAsk, value => { void save({ allowAsk: value }) })}
         {toggle(copy.allowJobs, view.allowJobs, value => { void save({ allowJobs: value }) })}
         {!view.hasJobs && <Hint>{copy.noJobs}</Hint>}
-        <Text style={{ fontWeight: '500' }}>{copy.network}</Text>
+        <Text style={[s.body, { fontWeight: '500' }]}>{copy.network}</Text>
         {!!view.declaredNetwork.length && <>
           <Hint>{copy.declaredNetwork}</Hint>
-          {view.declaredNetwork.map(address => <Text key={address} selectable>{address}</Text>)}
+          {view.declaredNetwork.map(address => <Text key={address} selectable style={s.body}>{address}</Text>)}
         </>}
         <Hint>{copy.addedNetwork}</Hint>
         {view.networkOrigins.map(address => <View key={address} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Text selectable style={{ flex: 1 }}>{address}</Text>
+          <Text selectable style={[s.body, { flex: 1 }]}>{address}</Text>
           {button(copy.remove, () => { void save({ networkOrigins: view.networkOrigins.filter(value => value !== address) }) }, false, copy.remove + ': ' + address)}
         </View>)}
         <TextInput accessibilityLabel={copy.addedNetwork} placeholder={copy.originPlaceholder} value={origin} onChangeText={setOrigin} editable={!busy} autoCapitalize="none" autoCorrect={false} keyboardType="url" style={s.field} />
         {button(copy.add, () => { void save({ networkOrigins: [...view.networkOrigins, origin.trim()] }).then(saved => { if (saved) setOrigin('') }) }, !origin.trim())}
-        <Text style={{ fontWeight: '500' }}>{copy.connections}</Text>
+        <Text style={[s.body, { fontWeight: '500' }]}>{copy.connections}</Text>
         {connectors.map(connection => <View key={connection.id}>
           {toggle(connection.name, view.connections.includes(connection.id), value => { void save({ connections: value ? [...view.connections, connection.id] : view.connections.filter(id => id !== connection.id) }) })}
           <Hint>{[connection.service, connection.account].filter(Boolean).join(' · ')}</Hint>
         </View>)}
         {!connectors.length && <Hint>{copy.noConnections}</Hint>}
         {toggle(copy.allowConnectionWrites, view.allowConnectionWrites, value => { void save({ allowConnectionWrites: value }) }, !view.connections.length)}
-        {!!Object.keys(view.declaredShared ?? {}).length && <Text style={{ fontWeight: '500' }}>{copy.shared}</Text>}
+        {!!Object.keys(view.declaredShared ?? {}).length && <Text style={[s.body, { fontWeight: '500' }]}>{copy.shared}</Text>}
         {Object.entries(view.declaredShared ?? {}).map(([name, needs]) => <View key={name}>
           {toggle(name, !!view.shared?.[name], on => { void save({ shared: sharedWith(view, name, on) }) })}
           <Hint>{sharedNames(needs.read, needs.write)}</Hint>

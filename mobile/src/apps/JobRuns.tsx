@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import { useAppCache } from '../../../frontend/src/apps/cacheContext'
 import { appJobs, jobsCopy, jobSummary, type AppJob } from '../../../frontend/src/apps/jobs'
+import { CalendarClock } from 'lucide-react-native'
 import { useLocale } from '../locale'
-import { Hint } from '../ui'
+import { MenuRow } from './AppHistory'
+import { Hint, s } from '../ui'
 
 export function JobRuns({ id }: { id: string }) {
   const cache = useAppCache(), { language } = useLocale(), copy = jobsCopy(language)
@@ -16,12 +18,12 @@ export function JobRuns({ id }: { id: string }) {
     return () => { live = false }
   }, [open, cache, id])
   return <View>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(value => !value)} style={{ padding: 14, minHeight: 52 }}><Text style={{ fontSize: 16 }}>{copy.title}</Text></Pressable>
+    <MenuRow label={copy.title} icon={CalendarClock} expanded={open} onPress={() => setOpen(value => !value)} />
     {open && <View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 12 }}>
       {jobs?.map(job => {
         const shown = jobSummary(job, language)
         return <View key={job.name}>
-          <Text style={{ fontWeight: '500' }}>{job.name}</Text>
+          <Text style={[s.body, { fontWeight: '500' }]}>{job.name}</Text>
           {shown.times.map(line => <Hint key={line}>{line}</Hint>)}
           <Hint error>{shown.error}</Hint>
         </View>

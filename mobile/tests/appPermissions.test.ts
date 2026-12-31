@@ -74,6 +74,8 @@ async function panel(context: test.TestContext) {
     if (name.endsWith('/links')) return links
     if (name === '../locale') return { useLocale: () => ({ language }) }
     if (name === '../ui') return { Hint: 'Hint', s: {} }
+    if (name === './AppHistory') return { MenuRow: 'MenuRow' }
+    if (name === 'lucide-react-native') return { ShieldCheck: 'ShieldCheck' }
     return frontendRequire(name)
   }, exports)
   function render() {
@@ -101,7 +103,7 @@ async function panel(context: test.TestContext) {
   context.after(() => effects.forEach(effect => effect.cleanup?.()))
   render()
   return { calls, shared, nodes, find, settle, current: () => current,
-    open: async () => { nodes().find(node => node.props.accessibilityRole === 'button')!.props.onPress(); render(); await settle() },
+    open: async () => { nodes().find(node => node.type === 'MenuRow')!.props.onPress(); render(); await settle() },
     copy: () => shared.appGrantsCopy(language), language: (value: string) => { language = value; dirty = true },
     failLoad: (value = true) => { failLoad = value }, failSave: () => { failSave = true }, noConnectors: () => { connectorsUnavailable = true },
     holdSave: () => { release = () => {} }, releaseSave: () => { release?.(); release = undefined },
@@ -194,7 +196,7 @@ test('mobile permissions use the shared copy in all nine languages', async conte
   for (const language of ['en', 'zh-CN', 'zh-TW', 'es', 'ja', 'pt-BR', 'fr', 'de', 'ko']) {
     p.language(language)
     const c = p.copy()
-    assert.ok(p.nodes().some(node => node.props.children === c.title))
+    assert.ok(p.nodes().some(node => node.props.label === c.title))
     assert.equal(p.find(c.allowAsk).props.value, false)
     assert.equal(p.nodes().find(node => node.type === 'TextInput')!.props.placeholder, c.originPlaceholder)
   }

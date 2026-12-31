@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { View } from 'react-native'
 import { useAppCache } from '../../../frontend/src/apps/cacheContext'
 import { modelUse, modelUseCopy, modelUseLines, type ModelUseReport } from '../../../frontend/src/apps/askUsage'
+import { Gauge } from 'lucide-react-native'
 import { useLocale } from '../locale'
+import { MenuRow } from './AppHistory'
 import { Hint } from '../ui'
 
 export function ModelUse({ id }: { id: string }) {
@@ -16,7 +18,7 @@ export function ModelUse({ id }: { id: string }) {
     return () => { live = false }
   }, [open, cache, id])
   return <View>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(value => !value)} style={{ padding: 14, minHeight: 52 }}><Text style={{ fontSize: 16 }}>{copy.title}</Text></Pressable>
+    <MenuRow label={copy.title} icon={Gauge} expanded={open} onPress={() => setOpen(value => !value)} />
     {open && <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}>
       {report && modelUseLines(report, language).map(line => <Hint key={line}>{line}</Hint>)}
       {error && <Hint error>{copy.failed}</Hint>}
