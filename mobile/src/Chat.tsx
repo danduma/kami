@@ -31,12 +31,12 @@ import { stateNames } from '../../frontend/src/bots/looks'
 import { useChiefState } from '../../frontend/src/bots/useChiefState'
 import { VideoViewport, notifyVideoViewport } from './VideoViewport'
 import { useLocale } from './locale'
-import { useContext, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react'
-import { ActivityIndicator, Animated, AppState, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent } from 'react-native'
+import { useContext, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { ActivityIndicator, Animated, AppState, Easing, Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent } from 'react-native'
 import { ArrowUp, ChevronDown, MessageCircleQuestion, Mic, Phone, Plus, ShieldAlert, Square, X } from 'lucide-react-native'
 import { TopicIcon } from './topics/TopicIcon'
 import type { AppRow } from '../../frontend/src/apps/bridge'
-import { attemptMessage, emptyTranscript, groupAssistantReplies, messageResults, messageText, textMessage, visibleQueue, type Message } from '../../frontend/src/chat/transcript'
+import { attemptMessage, emptyTranscript, groupAssistantReplies, messageResults, messageText, settleUnsent, unsentMessage, visibleQueue, type Message, type Unsent } from '../../frontend/src/chat/transcript'
 import type { TranscriptCache } from '../../frontend/src/chat/transcriptCache'
 import { ApiError, Controller, problem, type ModelSelection, type ModelSettings } from './api'
 import { activeEffort, effortNames } from '../../frontend/src/settings/effort'
@@ -48,8 +48,9 @@ import { AskedLine } from './self/AskedLine'
 import { ImproveKami } from './self/ImproveKami'
 import { HostFilesSheet } from './HostFilesSheet'
 import { ImageViewer } from './ImageViewer'
-import { addAttachments, pickPhotos, readLibrary, type LibraryEntry } from './library'
-import { MessageLayout, MessageView, OwnWords, type Preview } from './Message'
+import { addAttachments, pickFiles, pickPhotos, sentStore, wholeLibrary, type LibraryEntry } from './library'
+import { keepSent, keepSentIn, withOwnCopies } from '../../frontend/src/chat/sentFiles'
+import { MessageView, type Preview } from './Message'
 import { TypingBubble } from './TypingBubble'
 import { currentSign } from '../../frontend/src/chat/sign'
 import { useAwaited } from '../../frontend/src/chat/useAwaited'
@@ -122,8 +123,9 @@ type Props = {
 // Unsent text and attachments stay with their chat until the app closes.
 const drafts = new Drafts<{ text: string; files: LibraryEntry[]; replyTo?: MessageQuote }>()
 occupiedWhile(() => drafts.any())
+keepSentIn(sentStore)
 const messageIds = new MessageIds()
-type Overlay = 'improve' | 'theme' | 'topic' | 'files' | 'model' | 'permission' | 'tools' | 'image' | 'file' | ''
+type Overlay = 'improve' | 'theme' | 'topic' | 'files' | 'model' | 'permission' | 'tools' | 'file' | ''
 
 export function Chat({ browserEvents, api, cache, kept, id, active, preparation, retryPreparation, resolving, lookupError, retryLookup, selectSession, onUnavailable, openModelSettings, openConnections, bottomInset, onOpenApp, onShow, onGoals, onTasks, onNote, outgoing, outgoingTaken, onNewcomer, reveal, revealTaken, headerStart }: Props) {
   const { t, language } = useLocale()
@@ -223,10 +225,10 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
     }
   }
   function add(items: LibraryEntry[]) { setAttachments(addAttachments(attachments, items)) }
-  async function photos() {
+  async function attach(pick: () => Promise<LibraryEntry[]>) {
     setNotice('')
     setPicking(true)
-    try { const items = await pickPhotos(); if (scopedId.current === id) add(items) }
+    try { const items = await pick(); if (scopedId.current === id) add(items) }
     catch (e) { setNotice(e instanceof Error ? e.message : '无法添加图片。') }
     finally { setPicking(false) }
   }
@@ -243,11 +245,14 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
     const settle = trackSend(id)
     const messageId = messageIds.next(draftKey, content, files, replyTo?.messageId)
     if (tapped !== undefined) timings.tap(id, messageId, tapped, cache.get(id)?.transcript ?? emptyTranscript(), files.length > 0)
-    if (isIdle()) setPending({ id: messageId, session: id, text: content, files, replyTo })
+    const own = files.map(({ uri, name, kind }) => ({ uri, name, image: kind === 'image' }))
+    keepSent(messageId, own)
+    setPending({ ...unsentMessage(messageId, content, replyTo, !isIdle()), session: id })
     try {
       const { messageId: accepted } = await api.send(id, content, files, messageId, fromCard, replyTo?.messageId)
       settle(true)
       // An older Host chooses its own IDs.
+      if (accepted !== messageId) keepSent(accepted, own)
       if (accepted !== messageId) setPending(current => current?.id === messageId ? { ...current, id: accepted } : current)
       void askForNotifications()
       return true
@@ -301,6 +306,7 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
     <Text style={[s.meta, { flex: 1 }]}>{t('部分插件未能准备完成。')}</Text>
     <Pressable accessibilityRole="button" onPress={retryPreparation} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={s.caption}>{t('重试')}</Text></Pressable>
   </View> : null
+  const draftFiles = <DraftAttachments items={attachments} remove={id => setAttachments(previous => previous.filter(entry => entry.id !== id))} />
   return <LookContext.Provider value={look}>
     <View style={{ flex: 1, paddingBottom: bottomInset, backgroundColor: '#fff' }}>
     {look && <Wallpaper look={look} api={api} />}
@@ -314,12 +320,11 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
         {notice.includes('默认模型') && <Button label={t('打开模型设置')} onPress={openModelSettings} />}
       </View>}
     </View> : <Conversation reveal={reveal?.chat === id ? reveal : undefined} revealTaken={revealTaken} onNewcomer={onNewcomer} browserEvents={browserEvents} onOpenApp={onOpenApp} onShow={onShow} onNote={onNote} key={id} api={api} cache={cache} kept={kept} id={id} topInset={headerHeight} pinned={pinned} lead={preparationNotice} active={active && !overlay} onUnavailable={onUnavailable} timings={timings} openConnections={openConnections} quote={setReplyTo} say={(text, tapped, fromCard, about) => deliver(text, [], tapped, fromCard, about)} fill={text => setDraft(current => joinText(current, text))} calling={calling} endCall={() => setCalling(false)}
-      pending={pending?.session === id ? pending : undefined} sending={sending} onActivityChange={reportActivity}
+      pending={pending?.session === id ? pending : undefined} setPending={setPending} sending={sending} onActivityChange={reportActivity}
       renderComposer={({ fresh, generation, cancel, questionButton, review }) => <View pointerEvents="box-none" style={composerStyles.shell}>
         {questionButton}
         {!!id && <RouteQuestionCards chat={id} />}
         {!!id && <ChatRouteState chat={id} />}
-        <DraftAttachments items={attachments} remove={id => setAttachments(previous => previous.filter(entry => entry.id !== id))} />
         {id === api.mainSessionId && fresh && <View pointerEvents="box-none" style={{ flexDirection: 'row', justifyContent: 'center', gap: 24, marginBottom: 10 }}>
           <Pressable onPress={openModelSettings}><Text style={[s.caption, { color: accent }]}>{t('配置模型')}</Text></Pressable>
           <Pressable onPress={openConnections}><Text style={[s.caption, { color: accent }]}>{t('Connectors')}</Text></Pressable>
@@ -329,10 +334,10 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
         <DraftTags text={draft} />
         {!!answersWith && <AnswersWith name={answersWith} onPress={() => { Keyboard.dismiss(); show('model') }} />}
         <View>{!!id && <AskedLine chat={id} onOpen={onShow} />}{review}
-        {dictation.levels ? <DictationBar levels={dictation.levels} working={dictation.working} text={draft} sending={sending} stop={dictation.stop}
+        {dictation.levels ? <DictationBar above={draftFiles} levels={dictation.levels} working={dictation.working} text={draft} sending={sending} stop={dictation.stop}
           cancel={() => { dictation.cancel(); setDraft(beforeDictation.current) }} send={() => { sendWhenHeard.current = true; dictation.stop() }} />
-        : <ChatComposer {...mentions.field} accessibilityLabel={t('消息')} placeholder={t(dictation.working ? 'Transcribing…' : dictation.listening ? 'Listening…' : 'Message {name}', { name: called })} value={draft} onChangeText={setDraft}
-          start={<IconButton label={t('工具栏')} disabled={picking || sending} style={composerStyles.toolButton} onPress={() => { Keyboard.dismiss(); show('tools') }}><Plus size={23} color={ink} /></IconButton>}>
+        : <ChatComposer above={draftFiles} {...mentions.field} accessibilityLabel={t('消息')} placeholder={t(dictation.working ? 'Transcribing…' : dictation.listening ? 'Listening…' : 'Message {name}', { name: called })} value={draft} onChangeText={setDraft}
+          start={<IconButton label={t('工具栏')} disabled={picking} style={composerStyles.toolButton} onPress={() => { Keyboard.dismiss(); show('tools') }}><Plus size={23} color={ink} /></IconButton>}>
             {generation && <IconButton label={t('停止生成')} onPress={cancel} style={composerStyles.toolButton}><Square fill={accent} size={15} color={accent} /></IconButton>}
             {/* The send button takes the place of the microphone when there is something to send. */}
             {(!written && !sending || dictation.listening || dictation.working) && <IconButton label={t(dictation.listening ? 'Stop dictation' : 'Dictate')} accessibilityState={{ selected: dictation.listening }} disabled={sending || dictation.working} style={[composerStyles.toolButton, dictation.listening && { backgroundColor: accentSoft }]}
@@ -378,11 +383,11 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
     </SheetScroll>}</Sheet>}
     {overlay === 'files' && <HostFilesSheet api={api} close={() => show('')} />}
     {overlay === 'model' && <ModelSheet api={api} chat={id} choice={selectedModel} choose={choose} close={() => show('')} settingsOpen={openModelSettings} />}
-    {overlay === 'tools' && <AttachmentToolbarSheet close={() => show('')} photos={photos} images={() => {
-      try { if (readLibrary('image').length) show('image'); else void photos() }
-      catch { setNotice('无法读取本地图片。'); show('') }
-    }} files={() => show('file')} />}
-    {(overlay === 'image' || overlay === 'file') && <LibrarySheet kind={overlay} close={() => show('')} add={add}
+    {overlay === 'tools' && <AttachmentToolbarSheet close={() => show('')} camera={() => { void attach(() => pickPhotos(true)) }} photos={() => { void attach(pickPhotos) }} files={() => {
+      try { if (wholeLibrary().length) { show('file'); return } } catch { /* The phone's own files are still there. */ }
+      void attach(pickFiles)
+    }} />}
+    {overlay === 'file' && <LibrarySheet close={() => show('')} add={add}
       remove={ids => setAttachments(previous => previous.filter(item => !ids.includes(item.id)))} />}
   </LookContext.Provider>
 }
@@ -426,8 +431,8 @@ function FloatingLogo({ active, state, main, named, topic, onTopic }: { active: 
   </View>
 }
 
-type Pending = { id: string; session: string; text: string; files: LibraryEntry[]; replyTo?: MessageQuote }
-function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents, api, cache, kept, id, pending, active, sending, onUnavailable, onActivityChange, renderComposer, topInset, pinned, lead, onOpenApp, onShow, onNote, openConnections, say, fill, quote, calling, endCall }: {
+type Pending = Unsent & { session: string }
+function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents, api, cache, kept, id, pending, setPending, active, sending, onUnavailable, onActivityChange, renderComposer, topInset, pinned, lead, onOpenApp, onShow, onNote, openConnections, say, fill, quote, calling, endCall }: {
   reveal?: Reveal; revealTaken: () => void
   onNewcomer: () => void
   timings: ChatTimings
@@ -435,7 +440,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   quote: (message: MessageQuote) => void
   /** `about` is the message that the text answers. */
   say: (text: string, tapped?: number, fromCard?: boolean, about?: MessageQuote) => Promise<boolean>; calling: boolean; endCall: () => void
-  browserEvents: BrowserEvents; api: Controller; cache: TranscriptCache; kept: KeptChats; id: string; pending?: Pending; active: boolean; sending: boolean
+  browserEvents: BrowserEvents; api: Controller; cache: TranscriptCache; kept: KeptChats; id: string; pending?: Pending; setPending: Dispatch<SetStateAction<Pending | undefined>>; active: boolean; sending: boolean
   onUnavailable: (id: string) => void; topInset: number; pinned: AppRow[]; lead?: React.ReactNode
   /** Writes into the message box, after what is there. */
   fill: (text: string) => void
@@ -465,10 +470,13 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const touching = useRef(false)
   const turn = state.activeTurn
   const question = state.questions[0]
-  const unseen = pending && !state.messages.some(message => message.id === pending.id) ? pending : undefined
+  // It stands in the chat at once, or with the waiting messages while Kami still answers another one.
+  const unsent = useMemo(() => pending && settleUnsent(pending, state), [pending, state])
+  useEffect(() => { if (pending && unsent !== pending) setPending(current => current === pending ? unsent && { ...unsent, session: pending.session } : current) }, [pending, unsent, setPending])
+  const unseen = unsent?.queued ? undefined : unsent
   const messages = useMemo(() => {
     const messages = state.messages.slice()
-    if (unseen && !unseen.files.length) messages.push({ ...textMessage(unseen.id, unseen.text), replyTo: unseen.replyTo })
+    if (unseen) messages.push(unseen)
     const draft = state.draft ? attemptMessage(state.draft) : null
     if (draft) messages.push(draft)
     return messages
@@ -483,7 +491,9 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   }, [])
   const playback = useTextPlayback(api.profile.account + '/' + id, messages,
     active && foreground && !reduced && !loading && !connecting, state.streamEpoch)
-  const awaiting = useAwaited(state, unseen?.id, connecting)
+  // Kami has nothing to answer while files are on their way.
+  const uploading = sending && !!unseen?.blocks.some(block => block.type !== 'text')
+  const awaiting = useAwaited(state, uploading ? undefined : unseen?.id, connecting)
   const browserCards = useBrowserCards(browserEvents, active && foreground, browserAnchor(playback.messages.at(-1)), id)
   const { called } = useChief(), bell = useContext(BellContext)!
   const grouped = groupAssistantReplies(playback.messages)
@@ -509,7 +519,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const sendReply = useStable((text: string, tapped: number, quote?: MessageQuote) => say(text, tapped, true, quote))
   const showConnections = useStable(openConnections)
   const cardCalls = useMemo(() => mobileCardCalls(api, cache, id), [api, cache, id])
-  const answered = useMemo(() => cardReplies(unseen ? [...state.messages, textMessage(unseen.id, unseen.text)] : state.messages, state.queue, state.toolResults, t, language),
+  const answered = useMemo(() => cardReplies(unseen ? [...state.messages, unseen] : state.messages, state.queue, state.toolResults, t, language),
     [state.messages, state.queue, state.toolResults, unseen, t, language])
   const cardsActive = active && foreground
   const { waitingDrafts, openPosts } = state
@@ -526,7 +536,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   useEffect(() => { if (newcomer) onNewcomer() }, [newcomer, onNewcomer])
   const chiefState = useChiefState(id, state, awaiting || sending)
   useEffect(() => { onActivityChange(chiefState) }, [chiefState, onActivityChange])
-  const queue = visibleQueue(state, unseen ? [...state.messages, textMessage(unseen.id, unseen.text)] : state.messages)
+  const queue = visibleQueue(state, unseen ? [...state.messages, unseen] : state.messages)
   const places = useMemo(() => messagePlaces(state.messages), [state.messages])
   const offers = offeredReplies(replies, places, state.marks, idle && !generating && !awaiting && !question)
   const screenReader = useScreenReader()
@@ -577,7 +587,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     setHighlight(reveal)
     revealTaken()
   }, top => { end.jumped(top); lookAtEnd() })
-  useEffect(() => { if (pending) { requests.release(); following.current = true; dragged.current = false; setAway(false); setReadingBack(false); scroll.current?.scrollToEnd({ animated: false }) } }, [pending, requests])
+  useEffect(() => { if (pending) { requests.release(); following.current = true; dragged.current = false; setAway(false); setReadingBack(false); scroll.current?.scrollToEnd({ animated: false }) } }, [pending?.id, requests])
   // Cards of this chat that the reader has left behind. The line above the message box names them.
   const { items: allWaiting } = useSyncExternalStore(bell.list.subscribe, bell.list.get), view = useRef({ top: 0, height: 0 }), [under, setUnder] = useState('')
   const lookBelow = useStable(() => setUnder(following.current ? '' : requests.below(view.current.top + view.current.height - dock - 40, allWaiting.filter(item => item.chat === id && item.approval).map(item => item.request!)).join(' ')))
@@ -652,11 +662,6 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
       <Arrivals after={chatGap} items={[...work.last.map(task => ({ key: task, place: task, node: <TaskCard id={task} /> })),
         ...waitingDrafts?.map(item => ({ key: item.id, place: item.id, node: <DraftCard key={item.hash} draft={item} api={api} /> })) ?? [],
         ...openPosts?.map(item => ({ key: item.id, place: item.id, node: <PostCard post={item} api={api} /> })) ?? []]} /></RequestPlaces></WidgetContext.Provider></WidgetFieldContext.Provider>
-      <Arrivals after={chatGap} items={unseen?.files.length ? [{ key: 'unseen', node: <MessageLayout user>
-        {unseen.files.map(file => <OwnWords key={file.id} numberOfLines={1} style={s.caption}>{file.name}</OwnWords>)}
-        {unseen.replyTo && <Quote quote={unseen.replyTo} />}
-        {!!unseen.text && <OwnWords style={s.body}>{unseen.text}</OwnWords>}
-      </MessageLayout> }] : []} />
       {/* The dots have a place of their own, so that nothing moves when they come and go. Below it is the room of the message box. */}
       <Grow><View style={{ height: signRoom + dock }}><Fade on={signShown} style={styles.sign}><TypingBubble label={t('{name} is writing', { name: called })} emoji={sign?.emoji} active={active && foreground && signShown} /></Fade></View></Grow>
       </LiveContext>
@@ -667,12 +672,15 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     <View pointerEvents="box-none" style={styles.dock} onLayout={({ nativeEvent }) => { if (!loading) setDock(Math.ceil(nativeEvent.layout.height)) }}>
     {/* The chat goes under the box, and is gone below it. */}
     {!loading && !unavailable && !writing && !themed && <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', '#fff']} locations={[0, .7]} style={styles.dockFade} />}
-    {queue.length > 0 && <View style={styles.queue}>
-      {queue.map(item => <View key={item.id} style={s.row}>
+    {(queue.length > 0 || unsent?.queued) && <View style={styles.queue}>
+      {queue.map(item => <View key={item.id} style={s.row}><QueuedPictures message={item} />
         <Text numberOfLines={1} style={[s.caption, { flex: 1 }]}>{t(item.placement === 'steering' ? '引导中' : '排队中') + ' · '}{messageText(item) || t('附件')}</Text>
         <Pressable accessibilityRole="button" style={styles.steer} onPress={() => action(() => api.updateQueue(id, item.id, true))}><Text style={s.caption}>{t('引导')}</Text></Pressable>
         <IconButton label={t('删除排队消息')} onPress={() => action(() => api.updateQueue(id, item.id, false))}><X size={16} color={muted} /></IconButton>
       </View>)}
+      {unsent?.queued && <View style={[s.row, { minHeight: 44 }]}><QueuedPictures message={unsent} />
+        <Text numberOfLines={1} style={[s.caption, { flex: 1 }]}>{messageText(unsent) || t('附件')}</Text><ActivityIndicator size="small" color={muted} style={{ marginRight: 12 }} />
+      </View>}
     </View>}
     {old && !!error && <View style={[composerStyles.note, styles.dockNote, s.row]}><Hint>{t(error)}</Hint><TextAction label="Retry" onPress={reload} /></View>}
     {reconnecting && !(loading && !replies.length) && <View pointerEvents="none" style={[composerStyles.note, styles.dockNote]}><Hint>{t('正在重新连接…')}</Hint></View>}
@@ -694,6 +702,12 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     {preview && <ImageViewer preview={preview} close={() => setPreview(undefined)} />}
     {calling && active && !question && <VoiceCall api={api} main={id === api.mainSessionId} reply={spoken && { id: spoken.id, text: messageText(spoken) }} busy={awaiting || turn !== null || state.queue.length > 0} send={text => say(text)} close={endCall} />}
   </>
+}
+
+/** The pictures of a message that waits for its turn, as far as they were sent from this phone. */
+function QueuedPictures({ message }: { message: Pick<Message, 'id' | 'blocks'> }) {
+  return withOwnCopies(message).flatMap(block => block.type === 'image' && block.attachment.own ? [block.attachment.own] : []).slice(0, 3)
+    .map(uri => <Image key={uri} source={{ uri }} resizeMethod="resize" style={styles.queuePicture} />)
 }
 
 const signRoom = 34
@@ -728,5 +742,6 @@ const styles = StyleSheet.create({
   createError: { alignItems: 'center', gap: 7, maxWidth: 360 },
   composerQuote: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 17, backgroundColor: glass },
   queue: { marginHorizontal: 20, paddingHorizontal: 10, borderRadius: 13, marginBottom: 6, backgroundColor: glass, borderWidth: 1, borderColor: edge },
+  queuePicture: { width: 30, height: 30, borderRadius: 8 },
   steer: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
 })

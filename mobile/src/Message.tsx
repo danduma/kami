@@ -119,7 +119,7 @@ function MessageContent({ api, id, message, results, openImage, onOpenApp, inlin
         : undefined
       const file = { uri: api.fileURL(id, block.file, block.name, fileBase), headers: api.headers, name: block.name || t('附件') }
       if (block.file.source === 'presented' && block.file.document) return <DocumentCard key={block.id} document={{ id: block.file.document, name: file.name, path: block.file.path }} file={file} description={block.description} />
-      return <FileTile key={block.id} delivery={delivery} preview={{ uri: api.fileURL(id, block.file, block.name,fileBase), headers: api.headers, name: block.name || t('附件') }} />
+      return <FileTile key={block.id} delivery={delivery} preview={block.own ? { ...file, uri: block.own, headers: {} } : file} />
     }
     if (block.type === 'image-tools') return <ImageTools fileBase={fileBase} key={block.id} tools={block.tools} images={block.images} results={results} api={api} sessionId={id} openImage={openImage} />
     return <Images fileBase={fileBase} key={block.id} images={block.images} api={api} sessionId={id} openImage={openImage} />

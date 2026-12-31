@@ -13,7 +13,7 @@ import { Check, Plus, Settings, Share2, Trash2 } from 'lucide-react-native'
 import { Controller, problem, type ModelSelection, type ModelSettings } from './api'
 import type { Answer, PendingQuestion } from '../../frontend/src/chat/transcript'
 import { FileIcon } from './FileIcon'
-import { deleteLibrarySelection, formatSize, pickFiles, pickPhotos, readLibrary, shareLibrarySelection, subscribeLibrary, type Kind, type LibraryEntry } from './library'
+import { deleteLibrarySelection, formatSize, pickFiles, shareLibrarySelection, subscribeLibrary, wholeLibrary, type LibraryEntry } from './library'
 import { accent, Button, Field, edge, glass, Hint, IconButton, ink, muted, Panel, s, Sheet, SheetScroll, wash } from './ui'
 
 const sameSelection = (a?: ModelSelection | null, b?: ModelSelection | null) => a?.endpointId === b?.endpointId && a?.modelId === b?.modelId && (a?.reasoningEffort ?? '') === (b?.reasoningEffort ?? '')
@@ -102,17 +102,18 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8 },
 })
 
-export function LibrarySheet({ kind, close, add, remove }: {
-  kind: Kind; close: () => void; add: (items: LibraryEntry[]) => void; remove: (ids: string[]) => void
+/** What was added on this phone before. The plus fetches more from the phone. */
+export function LibrarySheet({ close, add, remove }: {
+  close: () => void; add: (items: LibraryEntry[]) => void; remove: (ids: string[]) => void
 }) {
   const { t, language } = useLocale()
-  const [items, setItems] = useState(() => readLibrary(kind))
+  const [items, setItems] = useState(wholeLibrary)
   useEffect(() => {
-    const refresh = () => setItems(readLibrary(kind))
-    const unsubscribe = subscribeLibrary(kind, refresh)
+    const refresh = () => setItems(wholeLibrary())
+    const unsubscribe = [subscribeLibrary('image', refresh), subscribeLibrary('file', refresh)]
     refresh()
-    return unsubscribe
-  }, [kind])
+    return () => unsubscribe.forEach(stop => stop())
+  }, [])
   const [selected, setSelected] = useState<string[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -120,14 +121,13 @@ export function LibrarySheet({ kind, close, add, remove }: {
     setBusy(true)
     setError('')
     try {
-      const imported = await (kind === 'image' ? pickPhotos() : pickFiles())
-      setItems(readLibrary(kind))
-      setSelected(previous => [...previous, ...imported.filter(item => item.kind === kind).map(item => item.id)])
-      if (imported.some(item => item.kind !== kind)) setError('图片已存入本地图片库。')
+      const imported = await pickFiles()
+      setItems(wholeLibrary())
+      setSelected(previous => [...previous, ...imported.map(item => item.id)])
     } catch { setError('导入失败，请重试。') } finally { setBusy(false) }
   }
   const selection = selected.flatMap(id => items.find(item => item.id === id) ?? [])
-  const title = t(kind === 'image' ? '本地图片' : '本地文件')
+  const title = t('本地文件')
 
   async function share() {
     setBusy(true)
@@ -150,28 +150,25 @@ export function LibrarySheet({ kind, close, add, remove }: {
   }
 
   return <Sheet title={title} onClose={close} headerAction={<IconButton style={{ backgroundColor: glass, borderWidth: 1, borderColor: '#fff' }}
-      label={t(kind === 'image' ? '从图库导入' : '从设备导入')} disabled={busy} onPress={importItems}><Plus size={22} color={ink} /></IconButton>
+      label={t('从设备导入')} disabled={busy} onPress={importItems}><Plus size={22} color={ink} /></IconButton>
   }><>
     <SheetScroll>
-      {!items.length && <Hint>{t(kind === 'image' ? '还没有导入图片。' : '还没有导入文件。')}</Hint>}
-      <View style={kind === 'image' ? { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } : { gap: 6 }}>
+      {!items.length && <Hint>{t('还没有导入文件。')}</Hint>}
+      <View style={{ gap: 6 }}>
         {items.map(item => {
           const active = selected.includes(item.id)
           return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={item.name} accessibilityState={{ selected: active }} disabled={busy}
             onPress={() => setSelected(previous => active ? previous.filter(id => id !== item.id) : [...previous, item.id])}
-            style={kind === 'image' ? { width: '31.6%', aspectRatio: 1, overflow: 'hidden', borderRadius: 12, borderWidth: 2, borderColor: active ? '#33363a' : '#fff' }
-              : [s.row, { minHeight: 66, borderRadius: 15, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: glass, borderWidth: 1, borderColor: active ? '#33363a' : edge }]}>
-            {kind === 'image'
-              ? <Image source={{ uri: item.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-              : <><FileIcon name={item.name} /><View style={{ flex: 1, gap: 2 }}>
-                <Text numberOfLines={1} style={s.body}>{item.name}</Text>
-                <Text style={s.meta}>{formatSize(item.size)}{item.savedAt > 0 && ' · ' + new Date(item.savedAt).toLocaleString(language)}</Text>
-              </View></>}
-            {(kind === 'file' || active) && <View style={[{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
-              borderColor: active ? '#33363a' : '#c8cbd0', backgroundColor: active ? '#33363a' : 'transparent', borderRadius: 5 },
-              kind === 'image' && { position: 'absolute', right: 4, top: 4, borderRadius: 10, borderColor: '#fff' }]}>
+            style={[s.row, { minHeight: 66, borderRadius: 15, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: glass, borderWidth: 1, borderColor: active ? '#33363a' : edge }]}>
+            {item.kind === 'image' ? <Image source={{ uri: item.uri }} resizeMethod="resize" style={{ width: 46, height: 46, borderRadius: 11 }} /> : <FileIcon name={item.name} />}
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text numberOfLines={1} style={s.body}>{item.name}</Text>
+              <Text style={s.meta}>{formatSize(item.size)}{item.savedAt > 0 && ' · ' + new Date(item.savedAt).toLocaleString(language)}</Text>
+            </View>
+            <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
+              borderColor: active ? '#33363a' : '#c8cbd0', backgroundColor: active ? '#33363a' : 'transparent', borderRadius: 5 }}>
               {active && <Check size={13} color="#fff" strokeWidth={2.5} />}
-            </View>}
+            </View>
           </Pressable>
         })}
       </View>

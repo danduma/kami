@@ -3,6 +3,7 @@ import { Animated, Image, Modal, Pressable, StyleSheet, Text, View } from 'react
 import { StatusBar } from 'expo-status-bar'
 import { Download } from 'lucide-react-native'
 import type { Preview } from './Message'
+import { isOwn } from './MessageMedia'
 import { useLocale } from './locale'
 import { saveRemote, saveToDevicePhotos } from './library'
 import { accent, Button, Hint, Sheet, SheetScroll, useReducedMotion } from './ui'
@@ -25,7 +26,7 @@ export function ImageViewer({ preview, close }: { preview: Preview; close: () =>
     setSaving(true)
     setFeedback('')
     try {
-      const item = await saveRemote(preview, 'image', preview.workspace)
+      const item = isOwn(preview) ? preview : await saveRemote(preview, 'image', preview.workspace)
       try {
         if (!await saveToDevicePhotos(item)) {
           setFeedback('已保存到本地图片。请在系统设置中允许添加到图库。')

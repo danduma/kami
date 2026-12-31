@@ -1,7 +1,7 @@
 import { effortName, keptEffort, routeEfforts } from '../../frontend/src/settings/effort'
 import { useState, type ComponentRef, type ReactNode, type Ref } from 'react'
 import { Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
-import { ChevronDown, FileText, ImagePlus, Images, X } from 'lucide-react-native'
+import { Camera, ChevronDown, FileText, Images, X } from 'lucide-react-native'
 import type { ChatQuestion, Route, RouteOption } from '../../frontend/src/api/routeCalls'
 import { chatRouteState, chosenModel, healthText, modelChoices, nativeRoute, optionFor, routeOf, waitingText } from '../../frontend/src/agents/routes'
 import { useRoutes } from '../../frontend/src/agents/useRoutes'
@@ -11,43 +11,42 @@ import { FileIcon } from './FileIcon'
 import type { LibraryEntry } from './library'
 import { useLocale } from './locale'
 import { dark } from './theme'
-import { accent, Button, edge, glass, Hint, IconButton, ink, muted, Panel, s, Sheet, SheetScroll, TintIcon } from './ui'
+import { Appear, Arrivals, LiveContext } from './motion'
+import { accent, Button, edge, Hint, IconButton, ink, muted, Panel, s, Sheet, SheetScroll, TintIcon } from './ui'
 import { SideScroll } from './WorkspaceGestures'
 
-type Props = TextInputProps & { inputRef?: Ref<ComponentRef<typeof TextInput>>; children: ReactNode; /** Stands before the text, and makes the box one row with everything in it. */ start?: ReactNode }
+type Props = TextInputProps & { inputRef?: Ref<ComponentRef<typeof TextInput>>; children: ReactNode; /** Stands before the text, and makes the box one row with everything in it. */ start?: ReactNode; /** Lies in the box over the text. */ above?: ReactNode }
 
-export function ChatComposer({ inputRef, start, children, style, ...input }: Props) {
-  if (start) return <View style={[composerStyles.composer, composerStyles.row]}>
+export function ChatComposer({ inputRef, start, above, children, style, ...input }: Props) {
+  if (start) return <View style={[composerStyles.composer, composerStyles.slim]}>{above}<View style={composerStyles.row}>
     {start}<TextInput ref={inputRef} multiline placeholderTextColor={muted} {...input} style={[composerStyles.input, composerStyles.words, style]} />{children}
-  </View>
-  return <View style={composerStyles.composer}>
+  </View></View>
+  return <View style={composerStyles.composer}>{above}
     <TextInput ref={inputRef} multiline placeholderTextColor={muted} {...input} style={[composerStyles.input, style]} />
     <View style={composerStyles.toolbar}>{children}</View>
   </View>
 }
 
+const always = () => true
+/** What goes along with the message, as part of the message box. The box opens for it and closes after it. */
 export function DraftAttachments({ items, remove }: { items: LibraryEntry[]; remove: (id: string) => void }) {
   const { t } = useLocale()
-  if (!items.length) return null
-  return <View style={composerStyles.draftRail}>
-    <Text style={s.caption}>{t('草稿')} ({items.length})</Text>
-    <SideScroll keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={{ alignItems: 'center', gap: 6 }}>
-      {items.map(item => <View key={item.id} style={composerStyles.chip}>
-        {item.kind === 'image' ? <Image source={{ uri: item.uri }} style={{ width: 29, height: 29, borderRadius: 7 }} /> : <FileIcon name={item.name} size={29} />}
-        <Text style={composerStyles.chipName} numberOfLines={1}>{item.name}</Text>
-        <IconButton label={t('移除') + ' ' + item.name} onPress={() => remove(item.id)}><X size={15} color={muted} /></IconButton>
-      </View>)}
-    </SideScroll>
-  </View>
+  return <LiveContext value={always}><Arrivals items={items.length ? [{ key: 'files', node: <SideScroll keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={composerStyles.files}>
+    {items.map(item => <Appear key={item.id} as="pop" style={[composerStyles.file, item.kind === 'file' && composerStyles.document]}>
+      {item.kind === 'image' ? <Image accessibilityLabel={item.name} source={{ uri: item.uri }} resizeMethod="resize" style={{ width: '100%', height: '100%' }} />
+        : <><FileIcon name={item.name} size={32} /><Text style={composerStyles.fileName} numberOfLines={2}>{item.name}</Text></>}
+      <Pressable accessibilityRole="button" accessibilityLabel={t('移除') + ' ' + item.name} hitSlop={10} onPress={() => remove(item.id)} style={composerStyles.remove}><X size={13} strokeWidth={2.6} color="#fff" /></Pressable>
+    </Appear>)}
+  </SideScroll> }] : []} /></LiveContext>
 }
 
-export function AttachmentToolbarSheet({ close, photos, images, files }: { close: () => void; photos: () => void; images: () => void; files: () => void }) {
+export function AttachmentToolbarSheet({ close, camera, photos, files }: { close: () => void; camera: () => void; photos: () => void; files: () => void }) {
   const { t } = useLocale()
   return <Sheet title={t('工具栏')} raised={122} onClose={close}>{afterClose => <SheetScroll>
     <Panel style={{ paddingHorizontal: 12, paddingVertical: 2, gap: 0 }}>
       {([
-        ['相册', ImagePlus, photos],
-        ['图片', Images, images],
+        ['拍照', Camera, camera],
+        ['相册', Images, photos],
         ['文件', FileText, files],
       ] as const).map(([label, Icon, action], index) => <Pressable key={label} accessibilityRole="button" onPress={() => afterClose(action)}
         style={[s.row, { minHeight: 52 }, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: edge }]}>
@@ -134,11 +133,13 @@ export const composerStyles = StyleSheet.create({
   answers: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   input: { minHeight: 42, maxHeight: 124, fontSize: 16, lineHeight: 22, color: ink, paddingHorizontal: 10, paddingVertical: 8 },
   // The controls stay at the last line while the text grows.
-  row: { flexDirection: 'row', alignItems: 'flex-end', padding: 4, gap: 2, borderRadius: 27 }, words: { flex: 1, minHeight: 44, paddingVertical: 11, paddingHorizontal: 6 },
+  slim: { padding: 4, gap: 0, borderRadius: 27 }, row: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 }, words: { flex: 1, minHeight: 44, paddingVertical: 11, paddingHorizontal: 6 },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   toolButton: { backgroundColor: 'transparent' },
   send: { backgroundColor: accent },
-  draftRail: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, borderRadius: 17, borderWidth: 1, borderColor: '#fff', backgroundColor: glass },
-  chip: { flexDirection: 'row', alignItems: 'center', maxWidth: 166, borderRadius: 13, paddingLeft: 8, gap: 5, backgroundColor: '#f1f2f3' },
-  chipName: { flexShrink: 1, color: ink, fontSize: 12 },
+  files: { flexDirection: 'row', gap: 8, padding: 6, paddingBottom: 4 },
+  file: { width: 72, height: 72, borderRadius: 17, overflow: 'hidden', backgroundColor: '#f1f2f3' },
+  document: { width: 176, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 10, paddingRight: 30 },
+  fileName: { flexShrink: 1, color: ink, fontSize: 13, lineHeight: 17 },
+  remove: { position: 'absolute', top: 5, right: 5, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(20,22,25,0.62)' },
 })

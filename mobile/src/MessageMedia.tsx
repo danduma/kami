@@ -43,7 +43,7 @@ export function Images({ images, api, sessionId, openImage, compact, pending = 0
         const preview: Preview = { uri: api.fileURL(sessionId, image.file, image.name, fileBase), headers: api.headers,
           name: image.name || t('图片'), mimeType: image.mediaType, width: image.width, height: image.height,
           workspace: image.file.source === 'presented' ? { account: api.profile.account, path: image.file.path } : undefined }
-        return <Thumb key={image.id} preview={preview} size={size} open={() => openImage(preview)} />
+        return <Thumb key={image.id} preview={preview} own={image.own} size={size} open={openImage} />
       })}
       {Array.from({ length: Math.min(3, pending) }, (_, index) => <View key={'pending/' + index} accessibilityLabel={t('正在加载图片')} style={[styles.thumb, { width: size, height: size }]}><ActivityIndicator color={muted} /></View>)}
     </SideScroll>
@@ -70,19 +70,23 @@ export function ImageTools({ tools, images, results, ...props }: Omit<ImagesProp
   </View>
 }
 
-function Thumb({ preview, size, open }: { preview: Preview; size: number; open: () => void }) {
+/** `own` is the copy on this phone. If it is gone, the server has another. */
+function Thumb({ preview: remote, own, size, open }: { preview: Preview; own?: string; size: number; open: (preview: Preview) => void }) {
   const { t } = useLocale()
+  const [lost, setLost] = useState(false), preview = own && !lost ? { ...remote, uri: own, headers: {} } : remote
   const [failed, setFailed] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [retry, setRetry] = useState(0)
   if (failed && preview.workspace) return <View style={{ width: 230 }}><FileTile preview={preview} delivery={preview.workspace} /></View>
-  return <Pressable accessibilityRole="imagebutton" accessibilityLabel={preview.name} onPress={failed ? () => { setFailed(false); setRetry(value => value + 1) } : open} style={[styles.thumb, { width: size, height: size }]}>
+  return <Pressable accessibilityRole="imagebutton" accessibilityLabel={preview.name} onPress={failed ? () => { setFailed(false); setRetry(value => value + 1) } : () => open(preview)} style={[styles.thumb, { width: size, height: size }]}>
     {failed ? <><ImageOff color={muted} size={20} /><Text style={styles.imageToolCount}>{t('图片暂不可用，重试')}</Text></>
-      : <><Image key={retry} source={preview} onLoad={() => setLoaded(true)} onError={() => setFailed(true)} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+      : <><Image key={retry} source={preview} resizeMethod={preview === remote ? 'auto' : 'resize'} onLoad={() => setLoaded(true)} onError={() => { if (preview === remote) setFailed(true); else setLost(true) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
         {!loaded && <ActivityIndicator style={{ position: 'absolute' }} size="small" color={muted} />}</>}
   </Pressable>
 }
 
+/** A file of this phone needs no download. */
+export const isOwn = (preview: Preview) => preview.uri.startsWith('file:')
 export function FileTile({ preview, delivery }: { preview: Preview; delivery?: WorkspaceFileSource }) {
   const { t } = useLocale()
   const [busy, setBusy] = useState(false)
@@ -91,7 +95,8 @@ export function FileTile({ preview, delivery }: { preview: Preview; delivery?: W
     <Pressable accessibilityRole="button" accessibilityLabel={t('下载') + ' ' + preview.name} disabled={busy} style={styles.tile} onPress={async () => {
       setBusy(true); setFailed(false)
       try {
-        if (delivery) { const saved = await saveRemote(preview, 'file', delivery); await shareLibraryItem(saved) }
+        if (isOwn(preview)) await shareLibraryItem(preview)
+        else if (delivery) { const saved = await saveRemote(preview, 'file', delivery); await shareLibraryItem(saved) }
         else await shareDownload(preview.uri, preview.headers, preview.name)
       } catch { setFailed(true) } finally { setBusy(false) }
     }}>

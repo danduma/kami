@@ -7,6 +7,7 @@ import Share from 'react-native-share'
 import { Asset, requestPermissionsAsync } from 'expo-media-library'
 import { sha256 } from 'js-sha256'
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
+import type { SentFile, SentStore } from '../../frontend/src/chat/sentFiles'
 
 export type Kind = 'image' | 'file'
 export type LibraryEntry = { id: string; name: string; uri: string; kind: Kind; size: number; savedAt: number }
@@ -31,6 +32,8 @@ function firstFile(folder: Directory) {
 function entry(file: File, id: string, kind: Kind): LibraryEntry {
   return { id, name: file.name, uri: file.uri, size: file.size, kind, savedAt: file.lastModified ?? 0 }
 }
+/** Everything that was added on this phone, the newest first. */
+export const wholeLibrary = () => [...readLibrary('image'), ...readLibrary('file')].sort((a, b) => b.savedAt - a.savedAt || b.id.localeCompare(a.id))
 export function readLibrary(kind: Kind) {
   const directory = root(kind)
   if (!directory.exists) return []
@@ -124,7 +127,7 @@ export function saveRemote(source: RemoteFile, kind: Kind, workspace?: Workspace
   return task
 }
 
-export function shareLibraryItem(item: LibraryEntry) {
+export function shareLibraryItem(item: { uri: string; name: string }) {
   return Sharing.shareAsync(item.uri, { dialogTitle: item.name })
 }
 
@@ -165,7 +168,7 @@ export async function shareLibrarySelection(items: LibraryEntry[]) {
   }
 }
 
-export async function saveToDevicePhotos(item: LibraryEntry): Promise<boolean> {
+export async function saveToDevicePhotos(item: { uri: string }): Promise<boolean> {
   // Android 11+ can add an app-owned asset without reading the user's library.
   if (Platform.OS === 'ios' || (Platform.OS === 'android' && Number(Platform.Version) < 30)) {
     const permission = await requestPermissionsAsync(true)
@@ -191,8 +194,11 @@ export function deleteLibrarySelection(items: LibraryEntry[]) {
   return { deleted, failed }
 }
 
-export async function pickPhotos() {
-  const result = await Photos.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, quality: 1 })
+/** Photos of the phone, or one that is taken now. */
+export async function pickPhotos(camera = false) {
+  if (camera) await allowCamera()
+  const result = camera ? await Photos.launchCameraAsync({ mediaTypes: ['images'], quality: .9 })
+    : await Photos.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, quality: 1 })
   if (result.canceled) return []
   return Promise.all(result.assets.map(photo => save({ uri: photo.uri, name: photo.fileName || new File(photo.uri).name || 'photo' }, 'image')))
 }
@@ -214,6 +220,18 @@ export function addAttachments(existing: LibraryEntry[], added: LibraryEntry[]) 
   return all
 }
 
+async function allowCamera() {
+  if (!(await Photos.requestCameraPermissionsAsync()).granted) throw new Error('请在系统设置中允许 Kami 访问相机。')
+}
+
+const sentList = new File(Paths.document, 'sent-files.json'), library = () => new Directory(Paths.document, 'library').uri.replace(/\/*$/, '/')
+/** Which files of the library belong to which message, so that a chat shows them also after the app was closed. An update of the
+ *  app can move its folder on an iPhone, so the list has no whole paths. */
+export const sentStore: SentStore = {
+  read: () => sentList.exists ? (JSON.parse(sentList.textSync()) as [string, SentFile[]][]).map(([id, files]) => [id, files.map(file => ({ ...file, uri: library() + file.uri }))]) : [],
+  write: messages => sentList.write(JSON.stringify(messages.map(([id, files]) => [id, files.map(file => ({ ...file, uri: file.uri.replace(library(), '') }))]))),
+}
+
 function avatarFolder(account: string) {
   return new Directory(Paths.document, 'avatars', account)
 }
@@ -225,10 +243,7 @@ export function getAvatar(account: string) {
 }
 
 export async function pickAvatar(account: string, camera: boolean) {
-  if (camera) {
-    const permission = await Photos.requestCameraPermissionsAsync()
-    if (!permission.granted) throw new Error('请在系统设置中允许 Kami 访问相机。')
-  }
+  if (camera) await allowCamera()
   const options: Photos.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.85 }
   const result = camera ? await Photos.launchCameraAsync(options) : await Photos.launchImageLibraryAsync(options)
   if (result.canceled) return undefined
