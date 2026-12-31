@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native'
 import type { RouteChoices, RouteCost, RouteOption, RouteSpeed, RoutesView } from '../../../frontend/src/api/routeCalls'
-import { billingText, capabilities, costNames, defaultModel, excludedId, featureNames, healthText, moveRoute, nativeRoute, noticeText, optionFor, rankedOptions, routeName, routeOf, speedNames, toggleExcluded, vendorText } from '../../../frontend/src/agents/routes'
+import { billingText, capabilities, costNames, chosenModel, modelChoices, excludedId, featureNames, healthText, moveRoute, nativeRoute, noticeText, optionFor, rankedOptions, routeName, routeOf, speedNames, toggleExcluded, vendorText } from '../../../frontend/src/agents/routes'
 import { resetTime, windowName } from '../../../frontend/src/agents/text'
 import { useRouteNotices, useRoutes, useRoutesManager } from '../../../frontend/src/agents/useRoutes'
 import { useChange } from '../connections/shared'
@@ -32,8 +32,8 @@ export function ChatHarness() {
         const option = view.options.find(item => item.id === value)
         save({ default: option ? routeOf(option) : nativeRoute })
       }} options={[{ value: 'native', label: 'Kami, with the chat’s model' }, ...view.options.map(option => ({ value: option.id, label: option.label }))]} />
-      {chosen && !!chosen.models?.length && <Choice label="Model" value={view.default.model ?? ''} disabled={busy} onChange={value => save({ default: routeOf(chosen, value, keptEffort(view.default.effort, chosen, value)) })}
-        options={[{ value: '', label: t('Default ({name})', { name: defaultModel(chosen)?.name || defaultModel(chosen)?.id || '' }) }, ...chosen.models.map(item => ({ value: item.id, label: item.name || item.id }))]} />}
+      {chosen && !!chosen.models?.length && <Choice label="Model" value={chosenModel(view.default)} disabled={busy} onChange={value => save({ default: routeOf(chosen, value, keptEffort(view.default.effort, chosen, value)) })}
+        options={modelChoices(chosen, t).map(item => ({ value: item.id, label: item.name }))} />}
       {chosen?.engine === 'cli' && <EffortSlider label="Effort" value={view.default.effort ?? ''} disabled={busy} onChange={value => save({ default: routeOf(chosen, view.default.model, value) })}
         options={[{ value: '', label: t('Default') }, ...routeEfforts(chosen, view.default.model).map(effort => ({ value: effort, label: effortName(effort, t) }))]} />}
       <Toggle label="Let Kami choose the best harness for each turn" checked={view.automatic} disabled={busy} onChange={automatic => save({ automatic })} />

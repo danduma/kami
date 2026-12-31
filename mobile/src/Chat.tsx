@@ -1,7 +1,7 @@
 import { modelName } from '../../frontend/src/settings/modelName'
 import { Appear, Arrivals, Fade, Grow, LiveContext, useFloat } from './motion'
 import { AccountsContext } from './Accounts'
-import { ChatComposer, ChatRouteState, DraftAttachments, AttachmentToolbarSheet, composerStyles, RouteQuestionCards } from './ChatComposer'
+import { AnswersWith, ChatComposer, ChatRouteState, DraftAttachments, AttachmentToolbarSheet, composerStyles, RouteQuestionCards } from './ChatComposer'
 import { chatHarness, routeName } from '../../frontend/src/agents/routes'
 import { useRoutes } from '../../frontend/src/agents/useRoutes'
 import { MentionList, useMentions } from './MentionList'
@@ -147,6 +147,10 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
   // A chat that a coding agent answers shows that agent in place of Kami's model.
   const routes = useRoutes(id ?? '', Boolean(id)).view, harness = id ? chatHarness(routes) : undefined
   const harnessName = harness && routes ? routeName(routes.options, harness, t) : ''
+  // Until the chat's own model is known, nothing is said that could be wrong.
+  const [modelOf, setModelOf] = useState('')
+  const kamiModel = (modelName(selectedModel?.modelId || defaultModel || '') || t('选择模型')) + (effort ? ' · ' + t(effortNames[effort]) : '')
+  const answersWith = !id || !routes ? '' : harnessName || (modelOf === id ? 'Kami · ' + kamiModel : '')
   const [permission, setPermission] = useState<{ id: string; mode: PermissionMode }>()
   const [overlay, show] = useState<Overlay>('')
   const [sendingTo, setSendingTo] = useState<ReadonlySet<string>>(new Set())
@@ -179,19 +183,19 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
   useEffect(() => {
     if (!active || !id) return
     let stale = false
-    setSelectedModel(null)
+    if (modelOf !== id) setSelectedModel(null)
     api.modelSettings().then(settings => {
       if (!stale) setModelSettings(settings)
     }).catch(() => {})
     api.sessionPermission(id).then(state => { if (!stale) setPermission({ id, mode: state.mode }) }).catch(() => {})
-    api.sessionModel(id).then(model => { if (!stale) setSelectedModel(model.selection) }).catch(() => {})
+    api.sessionModel(id).then(model => { if (!stale) { setSelectedModel(model.selection); setModelOf(id) } }).catch(() => {})
     return () => { stale = true }
   }, [api, active, id])
 
   async function choose(model: ModelSelection) {
     if (!id) return
     await api.selectModel(id, model)
-    if (scopedId.current === id) { setSelectedModel(model); if (cache.get(id)?.transcript.activeTurn != null) setNotice('将在下一轮使用此模型。') }
+    if (scopedId.current === id) { setSelectedModel(model); setModelOf(id); if (cache.get(id)?.transcript.activeTurn != null) setNotice('将在下一轮使用此模型。') }
   }
   function switchChat(next?: string) {
     Keyboard.dismiss()
@@ -323,6 +327,7 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
         {replyTo && <View style={styles.composerQuote}><Quote quote={replyTo} onRemove={() => setReplyTo(undefined)} /></View>}
         <MentionList mentions={mentions} />
         <DraftTags text={draft} />
+        {!!answersWith && <AnswersWith name={answersWith} onPress={() => { Keyboard.dismiss(); show('model') }} />}
         <View>{!!id && <AskedLine chat={id} onOpen={onShow} />}{review}
         {dictation.levels ? <DictationBar levels={dictation.levels} working={dictation.working} text={draft} sending={sending} stop={dictation.stop}
           cancel={() => { dictation.cancel(); setDraft(beforeDictation.current) }} send={() => { sendWhenHeard.current = true; dictation.stop() }} />
@@ -354,7 +359,7 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
           <ChatMenu onImprove={() => show('improve')} onTheme={() => show('theme')} onFiles={() => show('files')} onModel={() => show('model')} onPermission={() => {
             const mode = livePermission()
             if (mode) { setPermission({ id, mode }); show('permission') }
-          }} choices={id ? () => ({ model: harnessName || (modelName(selectedModel?.modelId || defaultModel || '') || t('选择模型')) + (effort ? ' · ' + t(effortNames[effort]) : ''),
+          }} choices={id ? () => ({ model: harnessName || kamiModel,
             permission: livePermission() ? t(permissionNames[livePermission()!]) : '', permissionDisabled: !isIdle() || sending || !livePermission() }) : undefined} />
         </View>
       </View>

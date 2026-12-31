@@ -12,7 +12,8 @@ export type RouteSupport = 'yes' | 'no' | 'unknown'
 export type RouteFeature = 'images' | 'files' | 'tools' | 'interaction' | 'resume' | 'effort'
 export type RouteFeatures = Partial<Record<RouteFeature, RouteSupport>>
 export type RouteHealth = 'ready' | 'used_up' | 'signed_out' | 'turned_off' | 'not_installed' | 'model_unavailable' | 'unconfigured'
-export type RouteModel = { id: string; name?: string; efforts?: string[]; default?: boolean }
+/** `resolved` is the exact model that an alias such as "default" or "opus" means now. */
+export type RouteModel = { id: string; name?: string; resolved?: string; efforts?: string[]; default?: boolean }
 export type RouteOption = {
   id: string; route: Route; engine: 'native' | 'cli'; label: string
   /** Who receives the chat's context when this route runs a turn. */

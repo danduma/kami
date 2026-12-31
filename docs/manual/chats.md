@@ -50,9 +50,9 @@ Some answers come as a card you can use: a choice between options, your days, a 
 
 Each chat can have its own background and colors: choose **Chat theme** in its menu. See [Chat themes](make-it-yours.md#chat-themes).
 
-The buttons under the message box hold the settings for that chat only. On the phone they are behind the cogwheel above the chat.
+The buttons under the message box hold the settings for that chat only. On the phone they are behind the ⋯ button above the chat.
 
-- **Harness, model and effort.** The harness is who answers: Kami itself, or one of your [coding agents](agents.md). Type to search the models. Drag the effort slider to the right for longer thinking; a coding agent also has **Default**, its own usual effort. Nothing changes until you tap **Apply**, so you can change the model and the effort together. **Cancel** leaves everything as it was.
+- **Harness, model and effort.** The harness is who answers: Kami itself, or one of your [coding agents](agents.md). Type to search the models. Drag the effort slider to the right for longer thinking; a coding agent also has **Default**, its own usual effort. You can change the model and the effort together: they are saved when you tap **Apply** or close the list. **Cancel** leaves everything as it was. The choice holds for this chat, from its next answer on. On the phone, the line above the message box always says who answers next; tap it to change that.
 - **Permissions**, for files and commands on Kami's own computer:
 
 | Setting | Kami may |

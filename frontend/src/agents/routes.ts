@@ -1,6 +1,6 @@
 import type { ChatQuestion, Route, RouteCost, RouteFeature, RouteOption, RoutePreferences, RouteSpeed, RoutesView, RouteSupport } from '../api/routeCalls.ts'
 import type { RouteNotice } from './RoutesManager.ts'
-import { modelName } from '../settings/modelName.ts'
+import { modelName, namedModels } from '../settings/modelName.ts'
 import { effortName } from '../settings/effort.ts'
 import { cliNames, resetTime } from './text.ts'
 
@@ -46,9 +46,9 @@ export function routeName(options: readonly RouteOption[], route: Route | string
   const option = optionFor(options, value)
   const name = option?.label ?? (isNative(value) ? value.endpoint ? 'Kami (' + value.endpoint + ')' : 'Kami' : cliNames[value.cli ?? ''] ?? value.cli ?? '')
   // A coding agent without a chosen model runs its usual one, which the owner wants to see.
-  const model = value.model ? option?.models?.find(item => item.id === value.model) : value.engine === 'cli' ? defaultModel(option) : undefined
-  const named = model?.name || model?.id || value.model
-  return [name, named && modelName(named), value.effort && effortName(value.effort, t)].filter(Boolean).join(' · ')
+  const picked = chosenModel(value), model = picked ? option?.models?.find(item => item.id === picked) : undefined
+  const named = picked ? modelName(model?.name || picked) : value.engine === 'cli' ? usualModel(option) : ''
+  return [name, named, value.effort && effortName(value.effort, t)].filter(Boolean).join(' · ')
 }
 
 /** The harness of a chat, when it is not Kami's own. */
@@ -124,6 +124,21 @@ export function toggleExcluded(preferences: RoutePreferences, id: string): Route
 
 /** The model that an option uses when none is chosen. */
 export const defaultModel = (option?: RouteOption) => option?.models?.find(model => model.default) ?? option?.models?.[0]
+
+// Claude Code lists "no choice" as a model of its own, called "Default (recommended)".
+const noChoice = 'default'
+/** The model that a route names. Empty for the usual one. */
+export const chosenModel = (route: Route) => !route.model || route.engine === 'cli' && route.model === noChoice ? '' : route.model
+/** What people call the usual model. Empty when the Host does not say which one it is. */
+export function usualModel(option?: RouteOption) {
+  const model = defaultModel(option)
+  return model?.resolved ? modelName(model.resolved) : !model || model.id === noChoice ? '' : modelName(model.name || model.id)
+}
+/** The models of an option to choose from, with the usual one first and only once as "Default". */
+export function modelChoices(option: RouteOption, t: T) {
+  const name = usualModel(option)
+  return [{ id: '', name: name ? t('Default ({name})', { name }) : t('Default') }, ...namedModels((option.models ?? []).filter(model => model.id !== noChoice))]
+}
 
 /** Applies a chat.question.* event to the questions that a chat shows. */
 export function questionsAfter(questions: readonly ChatQuestion[], type: string, question: ChatQuestion) {

@@ -4,6 +4,7 @@ import { Cpu, Ellipsis, Folder, MessageSquarePlus, Palette, Shield } from 'lucid
 import { selfText } from '../../frontend/src/self/words'
 import { themeText } from '../../frontend/src/themes/words'
 import { useLocale } from './locale'
+import { surfaces } from './theme'
 import { edge, IconButton, ink, s } from './ui'
 import { useBlockWorkspaceGestures } from './WorkspaceGestures'
 
@@ -41,7 +42,7 @@ export function ChatMenu({ onImprove, onTheme, onFiles, onModel, onPermission, c
  </View>
 }
 const menu = StyleSheet.create({
- surface: { position: 'absolute', width: 240, padding: 7, borderRadius: 19, borderWidth: 1, borderColor: edge, backgroundColor: '#fffdfdfa', boxShadow: '0 10px 36px rgba(33,42,66,0.13)' },
+ surface: { position: 'absolute', width: 240, padding: 7, borderRadius: 19, borderWidth: 1, borderColor: edge, backgroundColor: surfaces.sheet, boxShadow: '0 10px 36px rgba(33,42,66,0.13)' },
  row: { minHeight: 49, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 13, borderRadius: 12 },
  choice: { flex: 1, paddingVertical: 6 },
  label: { color: ink, fontSize: 15, fontWeight: '500' },

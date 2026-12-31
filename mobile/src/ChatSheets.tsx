@@ -42,9 +42,12 @@ export function ModelSheet({ api, chat, choice, close, choose, settingsOpen }: {
   const groups = endpoints.map(([endpointId, endpoint]) => ({ endpointId, name: endpoint.name,
     models: find(namedModels(endpoint.models.map(id => ({ id }))).map(model => ({ modelId: model.id, title: model.name, also: model.id })), search, Infinity) })).filter(group => group.models.length)
   const effort = activeEffort(data, selected.modelId ? { ...selected, modelId: selected.modelId } : undefined)
-  async function apply(dismiss: (action: () => void) => void) {
+  /** Saves what was changed, however the sheet is closed. Only Cancel drops it. */
+  async function apply(done: () => void) {
+    if (busy) return
     const routeChanged = Boolean(chat && draftRoute && saved && !sameRoute(draftRoute, saved))
     const modelChanged = Boolean(draftModel && !sameSelection(draftModel, choice))
+    if (!routeChanged && !modelChanged) return done()
     setBusy(true); setError('')
     try {
       if (modelChanged) {
@@ -55,11 +58,11 @@ export function ModelSheet({ api, chat, choice, close, choose, settingsOpen }: {
         try { await manager!.saveChat(chat!, draftRoute!) }
         catch { throw new Error('Could not switch the harness. Try again.') }
       }
-      dismiss(() => {})
+      done()
     } catch (e) { setError((e as Error).message) }
     finally { setBusy(false) }
   }
-  return <Sheet title={t('选择模型')} onClose={close}>{afterClose => <>
+  return <Sheet title={t('选择模型')} onClose={close} beforeDismiss={proceed => { void apply(proceed) }}>{afterClose => <>
     <SheetScroll>
       {!!chat && routes && route && <ChatRouteChoice options={routes.options} value={route} disabled={busy} onChange={setDraftRoute} />}
       {!harness && data && !Object.keys(data.endpoints).length && <Hint>{t('请先添加端点并设置默认模型。')}</Hint>}
@@ -84,9 +87,9 @@ export function ModelSheet({ api, chat, choice, close, choose, settingsOpen }: {
       onChange={value => setDraftModel({ ...selected, modelId: selected.modelId!, reasoningEffort: value as ReasoningEffort })} /></View>}
     <Hint error>{t(error)}</Hint>
     <View style={styles.actions}>
-      <IconButton label={t('打开模型设置')} disabled={busy} onPress={() => afterClose(settingsOpen)}><Settings color={muted} size={20} /></IconButton>
+      <IconButton label={t('打开模型设置')} disabled={busy} onPress={() => { void apply(() => afterClose(settingsOpen)) }}><Settings color={muted} size={20} /></IconButton>
       <View style={{ flex: 1 }}><Button label={t('Cancel')} disabled={busy} onPress={() => afterClose(() => {})} /></View>
-      <View style={{ flex: 1 }}><Button primary label={t('Apply')} busy={busy} onPress={() => { void apply(afterClose) }} /></View>
+      <View style={{ flex: 1 }}><Button primary label={t('Apply')} busy={busy} onPress={() => { void apply(() => afterClose(() => {})) }} /></View>
     </View>
   </>}</Sheet>
 }

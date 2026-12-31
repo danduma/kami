@@ -273,6 +273,12 @@ changes the earlier choice that only Kami's native runtime talks with the owner.
   missed. A new one gets a handoff from Kami's history: the latest summary, the recent turns as they
   were, running work and open questions. After something is forgotten, no harness resumes a
   session that saw it.
+- **Another model keeps it too.** A model or effort chosen within the same account takes effect from
+  the next turn: the session closes its CLI and opens it again on the same conversation
+  (`Engine.Choose`). Going back to the default names the CLI's usual model and effort, since a
+  resumed conversation would otherwise keep the ones before.
+- **Who answers next is in view.** The desktop shows it at the message box, and the phone in a line
+  above it. A changed choice is saved however the picker closes, and only Cancel (or Escape) drops it.
 - **Work goes on when an account fails.** A used-up, signed-out or broken route moves the turn to
   the next permitted one, and the chat says why. The preference stays, so the next turn tries it
   first again. If nothing can work, the request waits and goes on after a sign-in, a quota reset or

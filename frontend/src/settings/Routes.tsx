@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import type { RouteChoices, RouteCost, RouteOption, RouteSpeed, RoutesView } from '../api/routeCalls'
-import { billingText, capabilities, costNames, defaultModel, excludedId, featureNames, healthText, moveRoute, nativeRoute, optionFor, rankedOptions, routeName, routeOf, noticeText, speedNames, toggleExcluded, vendorText } from '../agents/routes'
+import { billingText, capabilities, costNames, chosenModel, modelChoices, excludedId, featureNames, healthText, moveRoute, nativeRoute, optionFor, rankedOptions, routeName, routeOf, noticeText, speedNames, toggleExcluded, vendorText } from '../agents/routes'
 import type { RouteNotice } from '../agents/RoutesManager'
 import { resetTime, windowName } from '../agents/text'
 import { useRouteNotices, useRoutes, useRoutesManager } from '../agents/useRoutes'
@@ -35,8 +35,8 @@ export function ChatHarness() {
         save({ default: option ? routeOf(option) : nativeRoute })
       }} />
       {chosen && !!chosen.models?.length && <div className="route-pair">
-        <Select label={t('Model')} value={view.default.model ?? ''} onChange={id => save({ default: routeOf(chosen, id, keptEffort(view.default.effort, chosen, id)) })}
-          options={[{ value: '', label: t('Default ({name})', { name: defaultModel(chosen)?.name || defaultModel(chosen)?.id || '' }) }, ...chosen.models.map(item => ({ value: item.id, label: item.name || item.id }))]} />
+        <Select label={t('Model')} value={chosenModel(view.default)} onChange={id => save({ default: routeOf(chosen, id, keptEffort(view.default.effort, chosen, id)) })}
+          options={modelChoices(chosen, t).map(item => ({ value: item.id, label: item.name }))} />
       </div>}
       {chosen?.engine === 'cli' && <EffortSlider label={t('Effort')} value={view.default.effort ?? ''} disabled={busy} onChange={effort => save({ default: routeOf(chosen, view.default.model, effort) })}
         options={[{ value: '', label: t('Default') }, ...routeEfforts(chosen, view.default.model).map(effort => ({ value: effort, label: effortName(effort, t) }))]} />}

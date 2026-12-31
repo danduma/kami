@@ -1,10 +1,9 @@
 import { effortName, keptEffort, routeEfforts } from '../../frontend/src/settings/effort'
-import { modelName, namedModels } from '../../frontend/src/settings/modelName'
 import { useState, type ComponentRef, type ReactNode, type Ref } from 'react'
 import { Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
-import { FileText, ImagePlus, Images, X } from 'lucide-react-native'
+import { ChevronDown, FileText, ImagePlus, Images, X } from 'lucide-react-native'
 import type { ChatQuestion, Route, RouteOption } from '../../frontend/src/api/routeCalls'
-import { chatRouteState, defaultModel, healthText, nativeRoute, optionFor, routeOf, waitingText } from '../../frontend/src/agents/routes'
+import { chatRouteState, chosenModel, healthText, modelChoices, nativeRoute, optionFor, routeOf, waitingText } from '../../frontend/src/agents/routes'
 import { useRoutes } from '../../frontend/src/agents/useRoutes'
 import { Choice } from './extensions/Choice'
 import { EffortSlider } from './EffortSlider'
@@ -66,18 +65,26 @@ export function ChatRouteChoice({ options, value, disabled, onChange }: { option
   const clis = options.filter(option => option.engine === 'cli')
   if (!clis.length) return null
   const chosen = optionFor(options, value), cli = chosen?.engine === 'cli' ? chosen : undefined
-  const usual = defaultModel(cli)
   return <View style={{ gap: 10 }}>
     <Choice label="Harness" value={value.engine === 'auto' ? 'auto' : cli ? cli.id : 'native'} disabled={disabled} onChange={next => {
       const option = clis.find(item => item.id === next)
       onChange(next === 'auto' ? { engine: 'auto' } : option ? routeOf(option) : nativeRoute)
     }} options={[{ value: 'native', label: 'Kami, with the chat’s model' }, { value: 'auto', label: 'Automatic' },
       ...clis.map(option => ({ value: option.id, label: option.label + (option.health === 'ready' ? '' : ' · ' + healthText(option, t, language)) }))]} />
-    {cli && !!cli.models?.length && <Choice label="Model" value={value.model ?? ''} disabled={disabled} onChange={model => onChange(routeOf(cli, model, keptEffort(value.effort, cli, model)))}
-      options={[{ value: '', label: t('Default ({name})', { name: modelName(usual?.name || usual?.id || '') }) }, ...namedModels(cli.models).map(item => ({ value: item.id, label: item.name }))]} />}
+    {cli && !!cli.models?.length && <Choice label="Model" value={chosenModel(value)} disabled={disabled} onChange={model => onChange(routeOf(cli, model, keptEffort(value.effort, cli, model)))}
+      options={modelChoices(cli, t).map(item => ({ value: item.id, label: item.name }))} />}
     {cli && <EffortSlider label="Effort" value={value.effort ?? ''} disabled={disabled} onChange={effort => onChange(routeOf(cli, value.model, effort))}
       options={[{ value: '', label: t('Default') }, ...routeEfforts(cli, value.model).map(effort => ({ value: effort, label: effortName(effort, t) }))]} />}
   </View>
+}
+
+/** Who writes the next answer, always in view above the message box. A tap changes it. */
+export function AnswersWith({ name, onPress }: { name: string; onPress: () => void }) {
+  const { t } = useLocale()
+  return <Pressable accessibilityRole="button" accessibilityLabel={t('选择模型') + ': ' + name} hitSlop={{ top: 8, bottom: 4, left: 8, right: 8 }} onPress={onPress}
+    style={({ pressed }) => [composerStyles.note, composerStyles.answers, pressed && s.pressed]}>
+    <Text numberOfLines={1} style={[s.meta, { flexShrink: 1 }]}>{name}</Text><ChevronDown size={14} color={muted} />
+  </Pressable>
 }
 
 /** What answered the chat if it moved, a switch that waits for the running turn, and a chat that no harness can answer. */
@@ -124,6 +131,7 @@ export const composerStyles = StyleSheet.create({
   composer: { backgroundColor: dark ? '#f1f1f2' : '#fff', borderRadius: 26, padding: 8, gap: 3, borderWidth: StyleSheet.hairlineWidth, borderColor: '#d1d4d8', boxShadow: '0 4px 20px rgba(23,25,28,0.1)' },
   // Words over the chat need a ground of their own.
   note: { alignSelf: 'flex-start', maxWidth: '100%', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 15, backgroundColor: '#fff', borderWidth: StyleSheet.hairlineWidth, borderColor: '#d1d4d8' },
+  answers: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   input: { minHeight: 42, maxHeight: 124, fontSize: 16, lineHeight: 22, color: ink, paddingHorizontal: 10, paddingVertical: 8 },
   // The controls stay at the last line while the text grows.
   row: { flexDirection: 'row', alignItems: 'flex-end', padding: 4, gap: 2, borderRadius: 27 }, words: { flex: 1, minHeight: 44, paddingVertical: 11, paddingHorizontal: 6 },

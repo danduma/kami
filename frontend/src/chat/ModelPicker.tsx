@@ -63,7 +63,7 @@ export function ModelPicker({ userId, id, settingsVersion, onSettings, onSaving,
   useEffect(() => {
     if (!open) return
     function outside(event: PointerEvent) {
-      if (!picker.current?.contains(event.target as Node)) close()
+      if (!picker.current?.contains(event.target as Node)) void leave.current()
     }
     document.addEventListener('pointerdown', outside)
     return () => document.removeEventListener('pointerdown', outside)
@@ -78,12 +78,16 @@ export function ModelPicker({ userId, id, settingsVersion, onSettings, onSaving,
     if (focus) requestAnimationFrame(() => trigger.current?.focus())
   }
 
-  async function apply() {
-    if (!id) return
+  /** Saves what was changed, however the menu is closed. Only Cancel and Escape drop it. */
+  const saving = useRef(false)
+  async function apply(focus = true) {
+    if (saving.current) return
+    if (!id) return close(focus)
     const saved = routes?.chat?.preferred
     const routeChanged = Boolean(draftRoute && saved && !sameRoute(draftRoute, saved))
     const modelChanged = Boolean(draftModel && !sameSelection(draftModel, active))
-    if (!routeChanged && !modelChanged) return close(true)
+    if (!routeChanged && !modelChanged) return close(focus)
+    saving.current = true
     setBusy(true)
     onSaving(true)
     setError('')
@@ -99,14 +103,18 @@ export function ModelPicker({ userId, id, settingsVersion, onSettings, onSaving,
         catch { throw new Error('Could not switch the harness. Try again.') }
       }
       setNotice(generating ? 'This model will be used from the next turn.' : '')
-      close(true)
+      close(focus)
     } catch (failure) {
       setError((failure as Error).message)
     } finally {
+      saving.current = false
       setBusy(false)
       onSaving(false)
     }
   }
+
+  const leave = useRef(() => apply(false))
+  leave.current = () => apply(false)
 
   const defaultId = catalog?.defaultEndpointId ?? ''
   const active = id ? route?.selection : defaultId && catalog?.endpoints[defaultId]?.models[0]
@@ -126,7 +134,7 @@ export function ModelPicker({ userId, id, settingsVersion, onSettings, onSaving,
   const label = harnessName ? harnessName : route?.status === 'unavailable' ? t('Model unavailable') : activeName && active
     ? (choices.length > 1 ? activeName + ' / ' : '') + modelName(active.modelId) : id ? t('Choose model') : t('Configure model')
   return <div className="model-picker" ref={picker} onBlur={event => {
-    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close()
+    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && open) void apply(false)
   }} onKeyDown={event => {
     if (event.key === 'Escape' && open) {
       event.preventDefault()
@@ -136,7 +144,7 @@ export function ModelPicker({ userId, id, settingsVersion, onSettings, onSaving,
     <button ref={trigger} type="button" className="model-picker-trigger" title={label} aria-expanded={id && (choices.length || canRoute) ? open : undefined}
       disabled={busy} onClick={() => {
         if (!id || !choices.length && !canRoute) onSettings()
-        else if (open) close()
+        else if (open) void apply()
         else show()
       }}>
       <Cpu size={15} aria-hidden="true" />

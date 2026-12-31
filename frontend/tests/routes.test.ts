@@ -4,7 +4,7 @@ import { routeCalls, type ChatQuestion, type RouteOption, type RoutesView } from
 import { RoutesManager } from '../src/agents/RoutesManager.ts'
 import { AgentsManager } from '../src/agents/AgentsManager.ts'
 import { agentCalls } from '../src/api/agentCalls.ts'
-import { billingText, capabilities, chatHarness, chatRouteState, healthText, moveRoute, noticeText, optionFor, rankedOptions, routeKey, routeName, routeOf, routeOfKey, toggleExcluded, vendorText, waitingText } from '../src/agents/routes.ts'
+import { billingText, capabilities, chatHarness, chatRouteState, chosenModel, healthText, modelChoices, moveRoute, noticeText, optionFor, rankedOptions, routeKey, routeName, routeOf, routeOfKey, toggleExcluded, vendorText, waitingText } from '../src/agents/routes.ts'
 import { translate } from '../src/i18n/translate.ts'
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 1))
@@ -120,6 +120,19 @@ test('a chat shows what answered it, why it moved and a switch that waits for th
   // Without a chosen model a coding agent names its usual one, and the effort reads as a word.
   assert.equal(routeName(view().options, { engine: 'cli', cli: 'codex', account: 'work', effort: 'xhigh' }, t), 'Codex (work) · GPT-5 · Extra high')
   assert.match(waitingText({ reasons: ['codex is used up'], resetsAt: '2026-12-27T15:00:00Z' }, t, 'en'), /^No harness can answer now\. codex is used up Kami tries again at /)
+})
+
+test('the usual model of a coding agent stands in the list once, with its real name', () => {
+  const claude = option('cli:home', { label: 'Claude Code', models: [{ id: 'default', name: 'Default (recommended)', default: true }, { id: 'opus', name: 'Opus' }, { id: 'sonnet', name: 'Sonnet' }] })
+  assert.deepEqual(modelChoices(claude, t), [{ id: '', name: 'Default' }, { id: 'opus', name: 'Opus' }, { id: 'sonnet', name: 'Sonnet' }])
+  assert.equal(routeName([claude], routeOf(claude, 'default', 'high'), t), 'Claude Code · High')
+  assert.equal(chosenModel(routeOf(claude, 'default')), '')
+  // A newer Host says which model an alias means.
+  const named = { ...claude, models: claude.models!.map(model => model.default ? { ...model, resolved: 'claude-opus-5-6' } : model) }
+  assert.equal(modelChoices(named, t)[0].name, 'Default (Opus 5.6)')
+  assert.equal(routeName([named], routeOf(named), t), 'Claude Code · Opus 5.6')
+  const codex = option('cli:work', { models: [{ id: 'gpt-6.1-sol', name: 'GPT-6.1-Sol', default: true }, { id: 'gpt-6.3-astra', name: 'GPT-6.3-Astra' }] })
+  assert.deepEqual(modelChoices(codex, t).map(model => model.name), ['Default (Sol 6.1)', 'Sol 6.1', 'Astra 6.3'])
 })
 
 test('a watched chat is read, follows route events and is read again on reconnect', async () => {

@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import type { ChatQuestion, Route, RouteOption } from '../api/routeCalls'
-import { chatRouteState, defaultModel, healthText, nativeRoute, optionFor, routeOf, waitingText } from '../agents/routes'
+import { chatRouteState, chosenModel, healthText, modelChoices, nativeRoute, optionFor, routeOf, waitingText } from '../agents/routes'
 import { useRoutes } from '../agents/useRoutes'
 import { Logo } from '../brands/Logo'
 import { HarnessAvatar } from '../HarnessAvatar'
 import { useLocale } from '../locale'
 import { effortName, keptEffort, routeEfforts } from '../settings/effort'
 import { EffortSlider } from '../layout/EffortSlider'
-import { modelName, namedModels } from '../settings/modelName'
 import { ModelList, PickerSelect } from './PickerList'
 import '../settings/routes.css'
 
@@ -17,7 +16,6 @@ export function ChatRouteChoice({ options, value, disabled, onChange }: { option
   const { t, language } = useLocale()
   const chosen = optionFor(options, value), cli = chosen?.engine === 'cli' ? chosen : undefined
   const clis = options.filter(option => option.engine === 'cli')
-  const usual = defaultModel(cli)
   const picked = value.engine === 'auto' ? 'auto' : cli ? cli.id : 'native'
   return <div className="chat-route">
     <PickerSelect label={t('Harness')} value={picked} disabled={disabled} onChange={next => {
@@ -31,10 +29,8 @@ export function ChatRouteChoice({ options, value, disabled, onChange }: { option
         note: option.health === 'ready' ? undefined : healthText(option, t, language), disabled: option.rank <= 0 && option.id !== picked,
       })),
     ]} />
-    {cli && !!cli.models?.length && <ModelList key={cli.id} selected={value.model ?? ''} disabled={disabled} onChoose={row => onChange(routeOf(cli, row.key, keptEffort(value.effort, cli, row.key)))} rows={[
-      { key: '', title: t('Default ({name})', { name: modelName(usual?.name || usual?.id || '') }) },
-      ...namedModels(cli.models).map(item => ({ key: item.id, title: item.name, also: item.id })),
-    ]} />}
+    {cli && !!cli.models?.length && <ModelList key={cli.id} selected={chosenModel(value)} disabled={disabled} onChoose={row => onChange(routeOf(cli, row.key, keptEffort(value.effort, cli, row.key)))} rows={
+      modelChoices(cli, t).map(item => ({ key: item.id, title: item.name, ...(item.id && { also: item.id }) }))} />}
     {cli && <EffortSlider label={t('Effort')} value={value.effort ?? ''} disabled={disabled} onChange={effort => onChange(routeOf(cli, value.model, effort))}
       options={[{ value: '', label: t('Default') }, ...routeEfforts(cli, value.model).map(effort => ({ value: effort, label: effortName(effort, t) }))]} />}
   </div>
