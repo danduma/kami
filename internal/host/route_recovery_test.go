@@ -43,6 +43,17 @@ func TestRouteRecoveryWarnsOnceEscalatesAndClears(t *testing.T) {
 	if err := recovery().check(ctx); err != nil || len(notices) != 1 {
 		t.Fatalf("a restart repeated the warning: %q %v", notices, err)
 	}
+	// Nor does one after which the limits are not read yet.
+	read := quota
+	restarted := recovery()
+	quota = driver.Quota{}
+	if err := restarted.check(ctx); err != nil {
+		t.Fatal(err)
+	}
+	quota = read
+	if err := restarted.check(ctx); err != nil || len(notices) != 1 {
+		t.Fatalf("a restart before the limits were read repeated the warning: %q %v", notices, err)
+	}
 	quota.Windows[0].UsedPercent = 100
 	if err := r.check(ctx); err != nil || len(notices) != 2 || !strings.Contains(notices[1], "used up") {
 		t.Fatalf("exhaustion was not escalated: %q %v", notices, err)
@@ -56,6 +67,36 @@ func TestRouteRecoveryWarnsOnceEscalatesAndClears(t *testing.T) {
 	quota = driver.Quota{Known: false, Blocked: true}
 	if err := r.check(ctx); err != nil || len(notices) != 3 || !strings.Contains(notices[2], "limit") {
 		t.Fatalf("opaque exhaustion %q %v", notices, err)
+	}
+}
+
+func TestRouteRecoveryIsQuietWhileAnotherAccountCanGoOn(t *testing.T) {
+	full := driver.Quota{Known: true, CheckedAt: routesNow, Windows: []driver.Window{{Name: "weekly", UsedPercent: 100, ResetsAt: routesNow.Add(time.Hour)}}}
+	other := driver.Quota{Known: true, CheckedAt: routesNow, Windows: []driver.Window{{Name: "weekly", UsedPercent: 20, ResetsAt: routesNow.Add(time.Hour)}}}
+	var notices, events []string
+	fixed := false
+	recovery := func() *routeRecovery {
+		return &routeRecovery{now: func() time.Time { return routesNow },
+			status: func() ([]cliagents.AccountStatus, error) {
+				return []cliagents.AccountStatus{routeAccount(cliagents.Claude, "home", full), routeAccount(cliagents.Codex, "work", other)}, nil
+			},
+			fixed:   func() bool { return fixed },
+			notice:  func(text string) error { notices = append(notices, text); return nil },
+			publish: func(name string, _ any) { events = append(events, name) }}
+	}
+	r := recovery()
+	if err := r.check(context.Background()); err != nil || len(notices) != 0 || len(events) != 1 {
+		t.Fatalf("notices %q, events %q, %v", notices, events, err)
+	}
+	// The last one that could go on is used up too: now the owner has to know.
+	other.Windows[0].UsedPercent = 100
+	if err := r.check(context.Background()); err != nil || len(notices) != 1 || !strings.Contains(notices[0], "used up") || strings.Contains(notices[0], "goes on") {
+		t.Fatalf("notices %q, %v", notices, err)
+	}
+	// Chats that stay on the owner's choice do not move to another account.
+	other.Windows[0].UsedPercent, fixed, notices = 20, true, nil
+	if err := recovery().check(context.Background()); err != nil || len(notices) != 1 {
+		t.Fatalf("fixed: notices %q, %v", notices, err)
 	}
 }
 

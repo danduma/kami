@@ -8,11 +8,13 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"kami/harness/clock"
 	"kami/internal/cliagents"
+	"kami/internal/cliagents/driver"
 	"kami/internal/localstate"
 )
 
@@ -21,8 +23,12 @@ import (
 type routeRecovery struct {
 	// status lists the CLI accounts. May be nil.
 	status func() ([]cliagents.AccountStatus, error)
-	// notice puts a warning on the owner's devices. May be nil.
+	// notice puts a warning on the owner's devices, only when no other account can take
+	// over. May be nil.
 	notice func(text string) error
+	// fixed says that chats stay on the owner's choice, so that no other account takes over.
+	// May be nil.
+	fixed func() bool
 	// publish tells clients. May be nil.
 	publish func(string, any)
 	// eligible tells whether a chat has a route that can work now.
@@ -195,6 +201,16 @@ func (r *routeRecovery) warn() error {
 		if !account.Enabled || account.ForChannels || !status.SignedIn {
 			continue
 		}
+		if status.Quota.CheckedAt.IsZero() && !status.Quota.Blocked {
+			// Not read yet, as after a start: what was warned about still holds.
+			for key := range r.warned {
+				if strings.HasPrefix(key, account.ID+"|") {
+					seen[key] = true
+				}
+			}
+			continue
+		}
+		alone := r.fixed != nil && r.fixed() || !othersCan(accounts, account.ID, now)
 		windows := []windowState{}
 		for _, w := range status.Quota.Windows {
 			windows = append(windows, windowState{w.Name, w.UsedPercent, w.ResetsAt})
@@ -223,14 +239,17 @@ func (r *routeRecovery) warn() error {
 					text += " It resets at " + ownerTime(w.ResetsAt) + "."
 				}
 				if was == "" {
-					r.tellLocked(text, key, state, w)
+					r.tellLocked(text, key, state, w, alone)
 				}
 			case "out":
-				text := fmt.Sprintf("%s has used up its %s limit; Kami uses another route meanwhile.", name, w.Name)
+				text := fmt.Sprintf("%s has used up its %s limit.", name, w.Name)
+				if !alone {
+					text += " Kami goes on with another account."
+				}
 				if !w.ResetsAt.IsZero() {
 					text += " It resets at " + ownerTime(w.ResetsAt) + "."
 				}
-				r.tellLocked(text, key, state, w)
+				r.tellLocked(text, key, state, w, alone)
 			default:
 				if r.publish != nil {
 					r.publish("route.warning.cleared", map[string]any{"key": key, "account": account.ID, "window": w.Name})
@@ -256,8 +275,20 @@ func (r *routeRecovery) warn() error {
 	return r.saveLocked()
 }
 
-func (r *routeRecovery) tellLocked(text, key, level string, w windowState) {
-	if r.notice != nil {
+// othersCan tells whether an account besides this one can take over. One that was not read
+// yet counts, since nothing speaks against it.
+func othersCan(accounts []cliagents.AccountStatus, id string, now time.Time) bool {
+	return slices.ContainsFunc(accounts, func(s cliagents.AccountStatus) bool {
+		return s.Account.ID != id && s.Account.Enabled && !s.Account.ForChannels && s.SignedIn && !s.Quota.Blocked &&
+			!slices.ContainsFunc(s.Quota.Windows, func(w driver.Window) bool {
+				return !w.Partial && level(windowState{w.Name, w.UsedPercent, w.ResetsAt}, now) == "out"
+			})
+	})
+}
+
+// tellLocked shows a warning in the settings, and on the owner's devices if it needs them.
+func (r *routeRecovery) tellLocked(text, key, level string, w windowState, alone bool) {
+	if r.notice != nil && alone {
 		if err := r.notice(text); err != nil {
 			slog.Warn("warn about an account", "error", err)
 		}

@@ -43,7 +43,7 @@ The first install can take a few minutes. You can close the page meanwhile: when
 
 ![Two agent accounts with how much of each is used](images/agent-accounts.png)
 
-You can add several accounts, also of the same kind. When nothing speaks for one, Kami takes them in the order of their numbers, and it goes on to the next when one is used up. The arrows change the order. Under **Details** you can note what an account is for, such as "Only for work", and Kami takes that into account.
+You can add several accounts, also of the same kind. When nothing speaks for one, Kami takes them in the order of their numbers, and it goes on to the next when one is used up. You only get a notification about it when no other account can take over. The arrows change the order. Under **Details** you can note what an account is for, such as "Only for work", and Kami takes that into account.
 
 If you saved an API key for [Kami's model](first-steps.md#give-it-an-ai), OpenCode uses it too.
 

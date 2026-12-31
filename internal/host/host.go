@@ -1210,6 +1210,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	recovery.path = filepath.Join(root, ".dsh", "storages", "route-warnings.json")
 	recovery.publish = native.PublishHostEvent
 	recovery.notice = func(text string) error { return pages.AddNotice(mainOrigin().Chat, text) }
+	recovery.fixed = func() bool { return account.Snapshot().Routes.Fixed }
 	recovery.eligible = conversations.ready
 	recovery.wake = func(ctx context.Context, chat string) error {
 		id := uuid.NewSHA1(uuid.NameSpaceOID, []byte("route-wake:"+chat+":"+clock.Now().Format(time.RFC3339Nano))).String()
