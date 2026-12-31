@@ -1,0 +1,7 @@
+{
+  "name": "kami-text-select",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Begins Android's own text selection at the place where a message was held",
+  "license": "AGPL-3.0-or-later"
+}

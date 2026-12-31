@@ -1,0 +1,9 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'com.kami.textselect'
+version = '1.0.0'
+android { namespace 'com.kami.textselect' }
+
+dependencies { implementation 'com.facebook.react:react-android' }

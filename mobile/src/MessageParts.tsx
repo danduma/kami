@@ -1,23 +1,21 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native'
-import * as Clipboard from 'expo-clipboard'
 import * as Haptics from 'expo-haptics'
-import { ArrowUpRight, Copy, Info, MessageSquareHeart, PencilLine, Reply, X } from 'lucide-react-native'
+import { ArrowUpRight, PencilLine, X } from 'lucide-react-native'
 import { TopicIcon } from './topics/TopicIcon'
 import Svg, { Path } from 'react-native-svg'
-import { copiedText, quickReactions, type ChatMark, type MessageLink as Link, type MessageQuote } from '../../frontend/src/chat/marks'
+import type { MessageLink as Link, MessageQuote } from '../../frontend/src/chat/marks'
 import { CardContext } from '../../frontend/src/chat/cards/useCards'
 import { sparks } from '../../frontend/src/chat/reaction'
 import { plainText } from '../../frontend/src/chat/plainText'
 import { changeText } from '../../frontend/src/apps/changeText'
-import type { Message } from '../../frontend/src/chat/transcript'
 import { useChief } from './Bit'
 import { chatCardSurface } from './chatAppearance'
 import { BubbleGlow, glowColour } from './motion'
 import { useKamiGround, useWordGround } from './themes/look'
 import { useLocale } from './locale'
 import { updatedText } from './topics/updatedText'
-import { Hint, IconButton, ink, muted, s, Sheet, SheetScroll, useReducedMotion, accentSoft } from './ui'
+import { IconButton, ink, muted, s, useReducedMotion } from './ui'
 import { dark, surfaces } from './theme'
 import { WordsContext } from './messageTheme'
 
@@ -99,24 +97,6 @@ export function KamiReaction({ emoji, lands }: { emoji: string; lands: boolean }
   </View>
 }
 
-/** What a long press on a message offers. */
-export function MessageActionsSheet({ message, mark, react, reply, why, rate, close }: { message: Message; mark?: ChatMark; react: (emoji: string) => void; reply: () => void; /** Shows the notes that entered this reply. */ why?: () => void; /** Asks what the owner thinks of the message. */ rate?: () => void; close: () => void }) {
-  const { t } = useLocale()
-  const [failed, setFailed] = useState(false)
-  const text = copiedText(message)
-  return <Sheet title={t('Message actions')} onClose={close}>{afterClose => <SheetScroll>
-    {message.role === 'assistant' && <View style={styles.picker}>{quickReactions.map(emoji => <Pressable key={emoji} accessibilityRole="button" accessibilityLabel={t('React') + ' ' + emoji}
-      accessibilityState={{ selected: mark?.user === emoji }} onPress={() => afterClose(() => react(emoji))} style={({ pressed }) => [styles.pick, mark?.user === emoji && styles.picked, pressed && s.pressed]}>
-      <Text style={{ fontSize: 26 }}>{emoji}</Text></Pressable>)}</View>}
-    <Pressable accessibilityRole="button" onPress={() => afterClose(reply)} style={({ pressed }) => [s.row, styles.action, pressed && s.pressed]}><Reply size={20} color={ink} /><Text style={s.body}>{t('Reply')}</Text></Pressable>
-    {!!text && <Pressable accessibilityRole="button" style={({ pressed }) => [s.row, styles.action, pressed && s.pressed]}
-      onPress={() => { Clipboard.setStringAsync(text).then(() => afterClose(() => {}), () => setFailed(true)) }}><Copy size={20} color={ink} /><Text style={s.body}>{t('Copy')}</Text></Pressable>}
-    {why && <Pressable accessibilityRole="button" onPress={() => afterClose(why)} style={({ pressed }) => [s.row, styles.action, pressed && s.pressed]}><Info size={20} color={ink} /><Text style={s.body}>{t('Why this?')}</Text></Pressable>}
-    {rate && <Pressable accessibilityRole="button" onPress={() => afterClose(rate)} style={({ pressed }) => [s.row, styles.action, pressed && s.pressed]}><MessageSquareHeart size={20} color={ink} /><Text style={s.body}>{t('Give feedback')}</Text></Pressable>}
-    {failed && <Hint error>{t('Copy failed. Try again.')}</Hint>}
-  </SheetScroll>}</Sheet>
-}
-
 /** A long press cannot be found with a screen reader, so messages then have a button for it. */
 export function useScreenReader() {
   const [on, setOn] = useState(false)
@@ -148,8 +128,4 @@ const styles = StyleSheet.create({
   emoji: { fontSize: 17, lineHeight: 22, textAlign: 'center', includeFontPadding: false },
   landing: { position: 'absolute', right: 10, bottom: -18, alignItems: 'center', justifyContent: 'center' },
   spark: { position: 'absolute', fontSize: 17 },
-  picker: { flexDirection: 'row', justifyContent: 'space-between' },
-  pick: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 25 },
-  picked: { backgroundColor: accentSoft },
-  action: { minHeight: 50 },
 })

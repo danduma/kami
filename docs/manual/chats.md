@@ -28,11 +28,14 @@ While Kami works, it shows what it is doing. When the answer is there, a [large 
 
 ## Under each answer
 
+On the phone, hold the message. The reactions appear above it and the rest below it.
+
 | Button | What it does |
 | --- | --- |
 | React | Adds an emoji. Kami sees it |
 | Reply | Quotes this message in yours. On the phone, you can also swipe the message to the left |
 | Copy | Copies the text |
+| Select | On an Android phone, selects the word you held, so that you can copy a part of the text |
 | Why this? | Shows which [notes](memory.md) the answer is based on |
 | Give feedback | Says whether you want more or fewer messages like this |
 

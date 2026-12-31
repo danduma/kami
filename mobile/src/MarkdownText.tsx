@@ -9,7 +9,7 @@ import type { Mention } from '../../frontend/src/chat/mentions'
 import { tagNodes } from './topics/mentionNodes'
 import { accent, ink, muted, WordsContext } from './messageTheme'
 import { LinedPiece, LinedText } from './textLines'
-import { PressInside, SideScroll } from './WorkspaceGestures'
+import { LongPressContext, PressInside, SideScroll } from './WorkspaceGestures'
 
 const mono = Platform.OS === 'ios' ? 'Menlo' : 'monospace'
 const border = '#e1e3e8', paper = '#f6f7f9'
@@ -33,11 +33,12 @@ function CopyButton({ raw, kind }: { raw: string; kind: 'table' | 'code' }) {
 }
 
 function CodePanel({ node, style }: { node: SourceNode; style?: StyleProp<ViewStyle> }) {
-  const { t } = useLocale()
+  // Holding it in a message opens the menu of the message, which can select in it.
+  const { t } = useLocale(), menu = useContext(LongPressContext)
   return <LinedPiece style={[styles.panel, style]}>
     <View style={styles.toolbar}><Text style={styles.caption}>{node.sourceInfo?.trim().split(/\s/)[0] || t('代码')}</Text><CopyButton raw={node.sourceMeta?.markdownSource ?? node.content} kind="code" /></View>
     <SideScroll nestedScrollEnabled directionalLockEnabled showsHorizontalScrollIndicator accessibilityLabel={t('代码，可左右滚动')} contentContainerStyle={styles.codeContent}>
-      <PressInside><Text selectable style={styles.code}>{node.content.replace(/\n$/, '')}</Text></PressInside>
+      <PressInside><Text selectable={!menu} style={styles.code}>{node.content.replace(/\n$/, '')}</Text></PressInside>
     </SideScroll>
   </LinedPiece>
 }

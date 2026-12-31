@@ -22,7 +22,7 @@ export function SideScroll({ onLayout, onContentSizeChange, ...props }: Omit<Scr
 }
 
 /** What a long press on the message around some content does. */
-export const LongPressContext = createContext<(() => void) | undefined>(undefined)
+export const LongPressContext = createContext<((event: GestureResponderEvent) => void) | undefined>(undefined)
 
 /** Around what a sideways scroller in a message holds. On Android the view that answers a press takes each later
  *  movement from all inside it. If that is the message, the scroller never moves, so the press is answered in here. */

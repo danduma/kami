@@ -32,7 +32,7 @@ import { useChiefState } from '../../frontend/src/bots/useChiefState'
 import { VideoViewport, notifyVideoViewport } from './VideoViewport'
 import { useLocale } from './locale'
 import { useContext, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { ActivityIndicator, Animated, AppState, Easing, Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent } from 'react-native'
+import { ActivityIndicator, Animated, AppState, BackHandler, Easing, Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent, type NativeScrollEvent } from 'react-native'
 import { ArrowUp, AudioLines, ChevronDown, MessageCircleQuestion, Mic, Plus, ShieldAlert, Square, X } from 'lucide-react-native'
 import { TopicIcon } from './topics/TopicIcon'
 import type { AppRow } from '../../frontend/src/apps/bridge'
@@ -60,7 +60,10 @@ import { ApprovalSheet, PermissionSheet, permissionNames } from './PermissionShe
 import type { PermissionMode } from '../../frontend/src/chat/permissions'
 import { useTranscript } from './useTranscript'
 import { FeedbackSheet } from './Feedback'
-import { MessageActionsSheet, Quote, useScreenReader, type MessageUpdate } from './MessageParts'
+import { MessageMenu, type Held } from './MessageMenu'
+import * as Haptics from 'expo-haptics'
+import { textSelect } from '../modules/text-select'
+import { Quote, useScreenReader, type MessageUpdate } from './MessageParts'
 import { messagePlaces, offeredReplies, quoteOf, toggleReaction, type MessageLink, type MessageQuote } from '../../frontend/src/chat/marks'
 import { answersOf } from '../../frontend/src/chat/answerSpeech'
 import { useOnCall } from '../../frontend/src/chat/voiceLine'
@@ -536,10 +539,29 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const places = useMemo(() => messagePlaces(state.messages), [state.messages])
   const offers = offeredReplies(replies, places, state.marks, idle && !generating && !awaiting && !question)
   const screenReader = useScreenReader()
-  const [acting, setActing] = useState<{ message: Message; place: string }>()
+  const [acting, setActing] = useState<{ message: Message; place: string; held: Held; selects: boolean }>()
   const [rating, setRating] = useState<string>()
   const [why, setWhy] = useState<{ turn: number; quote: MessageQuote }>()
-  const act = useStable((message: Message, place: string) => { Keyboard.dismiss(); setActing({ message, place }) })
+  const selecting = useRef(false), tap = useRef<{ x: number; y: number; at: number }>(undefined)
+  const act = useStable(async (message: Message, place: string, view: ComponentRef<typeof View>, { nativeEvent: { pageX, pageY } }: GestureResponderEvent) => {
+    const text = await textSelect?.mark(pageX, pageY).catch(() => 'none' as const) ?? 'none'
+    if (text === 'active') return // Android selects another word in it by itself.
+    void textSelect?.end()
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}) // Not every phone can.
+    // The message stands elsewhere once the keyboard is gone.
+    if (Keyboard.isVisible()) await new Promise<void>(resolve => {
+      const hidden = Keyboard.addListener('keyboardDidHide', () => setTimeout(resolve, 60))
+      setTimeout(() => { hidden.remove(); resolve() }, 600)
+      Keyboard.dismiss()
+    })
+    view.measureInWindow((x, y, width, height) => setActing({ message, place, held: { x, y, width, height }, selects: text === 'text' }))
+  })
+  const select = useStable(() => { selecting.current = true; void textSelect?.select().catch(() => {}).finally(() => { selecting.current = false }) })
+  useEffect(() => {
+    if (!active) { void textSelect?.end(); return }
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { if (!selecting.current) return false; void textSelect?.end(); return true })
+    return () => back.remove()
+  }, [active])
   const reply = useStable((message: Message, place: string) => quote(quoteOf(message, place)))
   const react = useStable((place: string, emoji: string) => {
     void toggleReaction(cache, id, place, emoji, next => api.react(id, place, next)).catch(() => setFailed('The reaction could not be saved. Try again.'))
@@ -624,7 +646,10 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     </Button> }), [renderComposer, fresh, turn, question, waiting, api, id, t])
 
   return <>
-    <View ref={panel} collapsable={false} style={{ flex: 1 }} onLayout={opened.check}><VideoViewport active={active}><ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={[styles.thread, { paddingTop: topInset + 12 + (pinned.length ? pinnedHeight : 0), paddingBottom: 0 }]} keyboardShouldPersistTaps="handled"
+    <View ref={panel} collapsable={false} style={{ flex: 1 }} onLayout={opened.check}
+      // A tap ends a selection. A drag scrolls, and leaves it.
+      onTouchStart={({ nativeEvent: { pageX: x, pageY: y } }) => { tap.current = selecting.current ? { x, y, at: Date.now() } : undefined }}
+      onTouchEnd={({ nativeEvent: { pageX, pageY } }) => { const from = tap.current; if (from && Date.now() - from.at < 350 && Math.hypot(pageX - from.x, pageY - from.y) < 10) void textSelect?.end() }}><VideoViewport active={active}><ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={[styles.thread, { paddingTop: topInset + 12 + (pinned.length ? pinnedHeight : 0), paddingBottom: 0 }]} keyboardShouldPersistTaps="handled"
       maintainVisibleContentPosition={{ minIndexForVisible: Number(Boolean(lead)) + Number(before !== null) }} scrollEventThrottle={120}
       onScroll={({ nativeEvent }) => { notifyVideoViewport(); opened.check(); look(nativeEvent) }}
       onScrollBeginDrag={() => { dragged.current = touching.current = true; requests.release() }}
@@ -686,7 +711,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
         decide={decision => api.answer(id, question.callId, [{ id: 'approval', selected: [decision] }])} />
       : <QuestionSheet key={question.callId} pending={question} close={() => hideQuestion(question.callId)}
         submit={answers => api.answer(id, question.callId, answers)} cancel={() => api.cancelQuestion(id, question.callId)} />)}
-    {acting && <MessageActionsSheet message={acting.message} mark={state.marks?.[acting.place]} react={emoji => react(acting.place, emoji)}
+    {acting && <MessageMenu message={acting.message} held={acting.held} top={topInset} select={acting.selects ? select : undefined} mark={state.marks?.[acting.place]} react={emoji => react(acting.place, emoji)}
       reply={() => reply(acting.message, acting.place)} why={acting.message.role === 'assistant' && acting.message.turn !== undefined ? () => setWhy({ turn: acting.message.turn!, quote: quoteOf(acting.message, acting.place) }) : undefined}
       rate={acting.message.role === 'assistant' ? () => setRating(acting.place) : undefined} close={() => setActing(undefined)} />}
     {rating && <FeedbackSheet api={api} chat={id} message={rating} close={() => setRating(undefined)} />}

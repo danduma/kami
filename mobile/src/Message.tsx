@@ -1,8 +1,8 @@
 import { AppCard } from './AppCard'
 import { CardView } from './cards/CardView'
 import { useLocale } from './locale'
-import { memo, useContext, useState, type ComponentRef, type ReactNode } from 'react'
-import { Pressable, StyleSheet, Text, View, type TextProps } from 'react-native'
+import { memo, useContext, useRef, type ComponentRef, type ReactNode } from 'react'
+import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type TextProps } from 'react-native'
 import { MarkdownText } from './MarkdownText'
 import { Arrivals, BubbleGlow, Fold, Grow, Nudge, Roll } from './motion'
 import type { Arrival } from '../../frontend/src/chat/arrivals'
@@ -49,7 +49,7 @@ type MessageViewProps = Omit<MessageContentProps, 'topic' | 'below'> & {
   tasks?: string
   highlighted?: boolean; place?: string; mark?: ChatMark & { updated?: MessageUpdate }; offer?: OfferedReplies; busy?: boolean; screenReader: boolean
   frame: (messageId: string, view: ComponentRef<typeof View> | null) => void
-  react: (messageId: string, emoji: string) => void; act: (message: Item, messageId: string) => void; reply: (message: Item, messageId: string) => void; choose: (text: string, tapped: number, quote?: MessageQuote) => void
+  react: (messageId: string, emoji: string) => void; /** Opens the menu of a message that is held. */ act: (message: Item, messageId: string, view: ComponentRef<typeof View>, event: GestureResponderEvent) => void; reply: (message: Item, messageId: string) => void; choose: (text: string, tapped: number, quote?: MessageQuote) => void
   /** Opens the chat that a message is about. */
   openLink: (link: Link) => void
   /** Shows the message that corrects this one. */
@@ -63,9 +63,10 @@ export const MessageView = memo(function MessageView({ tasks, highlighted, place
   if (!mark?.link && !mark?.updated && !offer && showsNothing(message, props.results, props.inlineAnchors)) return null
   const user = message.role === 'user'
   const emoji = user ? undefined : mark?.user
-  const open = place ? () => act(message, place) : undefined
+  const held = useRef<ComponentRef<typeof View>>(null)
+  const open = place ? (event: GestureResponderEvent) => { if (held.current) act(message, place, held.current, event) } : undefined
   // Not one element for a screen reader, which would hide the links and buttons inside.
-  const body = <LongPressContext value={open}><SwipeToReply onLayout={placed} reply={place ? () => reply(message, place) : undefined}><Pressable ref={!user && place ? view => frame(place, view) : undefined} accessible={false} onLongPress={open}>
+  const body = <LongPressContext value={open}><SwipeToReply onLayout={placed} reply={place ? () => reply(message, place) : undefined}><Pressable ref={view => { held.current = view; if (!user && place) frame(place, view) }} collapsable={false} accessible={false} onLongPress={open}>
     <Nudge on={!!highlighted} side={user ? 'right' : 'left'}>    <MessageLayout user={user} wide={user && message.blocks.some(block => block.type === 'text' && hasPanel(block.text))}>
       <MessageContent {...props} folds={mark?.user ? undefined : props.folds} topic={mark?.link && { link: mark.link, open: openLink }}
         below={offer && <Replies offer={offer} disabled={busy} choose={text => choose(text, performance.now(), offer.apart && place ? quoteOf(message, place) : undefined)} />} />
