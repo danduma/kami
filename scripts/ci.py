@@ -35,7 +35,7 @@ DAY = 86400
 
 # ---- the files that each check reads: folders end in "/", "!" takes something out again
 
-NOT_CODE = ["!docs/", "!reports/", "!research_notes/", "!test-results/"]
+NOT_CODE = ["!docs/", "!test-results/"]
 # Of the apps, Go tests use the texts, and the scripts that open an App in a browser.
 GO = ["", *NOT_CODE, "!sim/", "!assets/", "!frontend/", "!mobile/", "!desktop/", "frontend/embed_disabled.go", "frontend/embed_release.go", "frontend/src/i18n/", "frontend/tests/",
       "mobile/scripts/", "desktop/scripts/", "!*.test.ts", "!*.test.cjs", "!AGENTS.md", "!CONTRIBUTING.md", "!README.md", "!README.zh-CN.md"]

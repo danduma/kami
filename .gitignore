@@ -64,3 +64,8 @@ state.json
 /sim/runs/
 /sim/.cache/
 /.keeper-test-*
+
+# Plans and research are private: work/plans and work/research
+/docs/superpowers/
+/reports/
+/research_notes/

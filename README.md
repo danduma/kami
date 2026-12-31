@@ -10,7 +10,7 @@
   <a href="README.zh-CN.md"><b>简体中文</b></a>
 </p>
 
-Kami is an assistant that lives on your own computer. It remembers what matters to you, gets things ready, and asks before it does anything you can't take back.
+Kami is an open source assistant that lives on your own computer, an agent like Grok Bot, Muse, Dot and Duet. It remembers what matters to you, gets things ready, and asks before it does anything you can't take back.
 
 <a href="docs/manual/chats.md"><img src="docs/manual/images/chat.png" width="100%" alt="A chat in which Kami finds two overlapping meetings and offers to move one"></a>
 

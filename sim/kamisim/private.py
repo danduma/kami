@@ -32,13 +32,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zlib
-from dataclasses import asdict, dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from .checks import arrived, check, parts
-from .host import REPOSITORY, Call, Host, Inbox, ScriptedModel, build, plain_answer
+from .host import Call, Host, Inbox, ScriptedModel, build, plain_answer
 
 FOLDER = Path.home() / "kami-sim-private"
 CLIENT = Path(os.environ.get("KAMI_SIM_GOOGLE_CLIENT") or FOLDER / "client_secret.json")  # of the app that signed in

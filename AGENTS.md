@@ -29,7 +29,7 @@ does.
 
 Put everything that is not source into the ignored folder `work/`: temporary files into `work/tmp`,
 release exports and builds into `work/builds`, copies made before an update into `work/backups`, designs
-into `work/mockups`, swarm runs into `work/swarm` (instead of `.ultrapowers/swarm`). Do not write to
+into `work/mockups`, plans into `work/plans`, research into `work/research`, swarm runs into `work/swarm` (instead of `.ultrapowers/swarm`). Do not write to
 `/tmp`, `~/Library/Caches`, `.cache`, `.local` or another place, also when a skill or a habit says so. Delete your
 files in `work/tmp` and `work/builds` before you finish, and keep only the two newest backups of each kind. The
 [contribution guide](CONTRIBUTING.md#local-files) lists the folders.
@@ -67,6 +67,11 @@ ignored folders. Before a commit, run `./scripts/check-private.sh --if-due`. It 
 about once a week that `.gitignore` and `.dockerignore` still cover them. If it finds
 something, do not commit that file, and tell the owner. Test cases made from real
 events need invented people, places, amounts and dates.
+
+Plans, research and comparisons with other products do not go into this repository, not even into `docs/`:
+they belong in `work/plans` and `work/research`. Also leave out of code, texts and commit messages the names of
+the owner's computers, other projects and accounts, and of the products that something was compared with. Write
+all text in your own words, prompts too.
 
 ## Client versions and build numbers
 

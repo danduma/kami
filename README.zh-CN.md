@@ -10,7 +10,7 @@
   <a href="README.md"><b>English</b></a>
 </p>
 
-Kami 是住在你自己电脑上的助手。它记得对你重要的事，提前把事情准备好；凡是无法撤回的操作，都会先问你。
+Kami 是住在你自己电脑上的开源助手，与 Grok Bot、Muse、Dot 和 Duet 同属一类智能体。它记得对你重要的事，提前把事情准备好；凡是无法撤回的操作，都会先问你。
 
 <a href="docs/manual/chats.md"><img src="docs/manual/images/chat.png" width="100%" alt="聊天中，Kami 发现两个会议时间冲突，并提议调整其中一个"></a>
 

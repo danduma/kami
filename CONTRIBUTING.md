@@ -112,6 +112,7 @@ checkout. Git, Docker and Go leave it out. Do not make other folders for it: not
 | `work/builds/` | Exports and builds for a release | After the release is installed |
 | `work/ci/` | Logs and results of the checks | Yes, then every check runs again |
 | `work/backups/` | Copies of data and of apps, made before an update | All but the two newest of each |
+| `work/plans/`, `work/research/` | Plans for work to come, research, comparisons with other products | Ask their owner |
 | `work/mockups/`, `work/sim/`, `work/swarm/` | Designs, simulator results, notes of agents | Ask their owner |
 | `work/private/`, `work/server/` | Private references; the settings of a server that runs from here | No |
 

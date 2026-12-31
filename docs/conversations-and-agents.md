@@ -1,9 +1,6 @@
 # Conversations, topics, apps and agents
 
-Status: agreed direction, 24 December 2026, with the owner's corrections of 25 December and the split into personal and business of 27 December; not built yet. It sets one model for four plans:
-CLI agents,
-memory and topics,
-[Kami Apps](kami-apps-plan.md) and chat experience.
+Status: agreed direction, 24 December 2026, with the owner's corrections of 25 December and the split into personal and business of 27 December; not all of it is built. It sets one model for the CLI agents, memory and topics, the [Kami Apps](kami-apps-plan.md) and the chat.
 
 ## The model
 
@@ -68,8 +65,7 @@ memory; see below.
 ## Personal and business
 
 Agreed on 27 December 2026. The accounts and the memory in the team's chats are built; who may
-do what is not. The design is
-Personal and business.
+do what is not.
 
 - **Two accounts, not two modes.** Personal and business are separate Kami accounts, each with
   its own memory, chats and connections. The app stays signed in to both and switches with one
@@ -265,8 +261,7 @@ the task when Kami starts it.
 
 ### Who runs a chat
 
-Agreed on 27 December 2026 and built by the
-selectable orchestrators plan. It
+Agreed on 27 December 2026 and built. It
 changes the earlier choice that only Kami's native runtime talks with the owner.
 
 - **A chat has a harness, a task has a CLI.** The harness runs the chat's turns: Kami's native
@@ -480,8 +475,7 @@ its cards share one implementation with the task and sign-in cards.
 
 ## Order
 
-The build plan puts all tasks of the four plans in one
-order, and names who builds each shared part. All four are released together.
+All four plans are released together.
 
 ## Decided by the owner
 
