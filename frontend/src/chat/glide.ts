@@ -79,11 +79,11 @@ export const solid = (at: number) => Math.max(0, Math.min(1, at * 1.5 - .3))
 export type Line = { bottom: number; piece?: boolean }
 
 /** How far down a text of this `height` may show: always to the end of a line, never through one. The last line of a text that
- *  is still arriving can change, so it waits. */
-export function shownTo(lines: readonly Line[], height: number, whole: boolean, shown: number) {
+ *  is still arriving can change, so it waits. It never waits in a bubble that `stands`, which would be empty without it. */
+export function shownTo(lines: readonly Line[], height: number, whole: boolean, shown: number, stands = false) {
   if (whole) return Math.max(height, 0)
-  const last = lines.at(-1)
-  return Math.max(shown, (last?.piece ? last : lines.at(-2))?.bottom ?? 0)
+  const last = lines.at(-1), to = Math.max(Math.min(shown, height), (last?.piece ? last : lines.at(-2))?.bottom ?? 0)
+  return to || !stands ? to : lines[0]?.bottom ?? Math.max(height, 0)
 }
 
 /** The lines that are coming in. Each one waits until there is room for the whole of it, and is then there softly. */

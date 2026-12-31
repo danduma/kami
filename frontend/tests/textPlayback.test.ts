@@ -159,14 +159,72 @@ test('cancellation removes an uncommitted draft and retries do not concatenate a
   assert.deepEqual(texts(player), ['全新尝试'.repeat(40)])
 })
 
-test('non-prefix correction preserves only the already visible common prefix', () => {
-  const player = ready()
-  player.sync([assistant('相同前缀，然后是旧内容。'.repeat(10))], true, 0, 0)
-  tick(player, 0, 128)
-  player.sync([assistant('相同前缀，新的答案。'.repeat(10), 'replacement')], true, 0, 128)
-  assert.ok('相同前缀，'.startsWith(texts(player)[0] ?? ''))
-  tick(player, 128, 5000)
-  assert.deepEqual(texts(player), ['相同前缀，新的答案。'.repeat(10)])
+const blockOf = (player: TextPlayback) => player.view().messages[0]?.blocks[0] as { id: string; text: string; play?: string; take?: number }
+
+test('a bubble that stands is never empty when its text is replaced', () => {
+  const player = ready(), said = 'I will look at the timetable first.', answer = 'There are three trains tomorrow. The first one leaves at eight.\n\n```replies\nBook it\nLater\n```'
+  // The answer is the end of what came live: it stays as it is, and only what stood before it goes.
+  player.sync([{ ...assistant(said + answer), streaming: true }], true, 0, 0)
+  tick(player, 0, 4000)
+  const { id } = blockOf(player)
+  player.sync([assistant(answer, 'saved')], true, 0, 4000)
+  assert.deepEqual(blockOf(player), { id, type: 'text', text: answer, play: 'whole' })
+  // Only its beginning shows so far.
+  const early = ready()
+  early.sync([{ ...assistant(said + answer.slice(0, 20)), streaming: true }], true, 0, 0)
+  tick(early, 0, 100)
+  const seen = texts(early)[0].slice(said.length)
+  assert.ok(seen.length > 5)
+  early.sync([assistant(answer, 'saved')], true, 0, 100)
+  assert.equal(texts(early)[0], seen)
+  tick(early, 100, 3000)
+  assert.equal(texts(early)[0], answer)
+})
+
+test('other words take the place of the old ones in the same bubble', () => {
+  const player = ready(), live = (text: string) => ({ ...assistant(text), streaming: true })
+  player.sync([live('I will look first.')], true, 0, 0)
+  tick(player, 0, 2000)
+  const { id } = blockOf(player)
+  for (const [at, text] of [[2000, ''], [2010, 'The'], [2020, 'There are three']] as const) {
+    player.sync([live(text)], true, 0, at)
+    assert.equal(blockOf(player).id, id)
+    assert.equal(blockOf(player).text, at < 2020 ? 'I will look first.' : 'There are ', 'after ' + JSON.stringify(text))
+  }
+  assert.equal(blockOf(player).take, 1)
+  player.sync([assistant('There are three trains.', 'saved')], true, 0, 2100)
+  tick(player, 2100, 2000)
+  assert.deepEqual(blockOf(player), { id, type: 'text', text: 'There are three trains.', play: 'whole', take: 1 })
+  // An answer that nobody saw coming is there at once, and nothing of the old one stays.
+  player.sync([assistant('Something else.', 'corrected')], true, 0, 4200)
+  assert.deepEqual(blockOf(player), { id, type: 'text', text: 'Something else.', play: 'whole', take: 2 })
+  // One that ends without words goes.
+  player.sync([assistant('', 'nothing')], true, 0, 4300)
+  assert.deepEqual(player.view().messages, [])
+})
+
+test('a finished answer stays in the chat while the connection comes back', () => {
+  const player = ready(), full = 'All of the answer.'
+  let state = emptyTranscript(), epoch = 0
+  const hear = (kind: string, data: unknown) => { state = applyStreamEvent(state, kind, data); player.sync([...state.messages, ...state.draft ? [attemptMessage(state.draft)] : []], true, state.streamEpoch ?? 0, epoch += 32) }
+  const begin = () => {
+    hear('assistant-stream', { frame: { type: 'start', attemptId: 'attempt', turn: 1, step: 1, revision: 1, startedAfterSeq: 0 } })
+    hear('assistant-stream', { frame: { type: 'chunk', attemptId: 'attempt', index: 0, revision: 2, chunk: { type: 'text-delta', text: full } } })
+    tick(player, epoch, 3000); epoch += 3000
+  }
+  begin()
+  const before = blockOf(player)
+  hear('assistant-stream-baseline', { baseline: { revision: 3 } })
+  assert.equal(blockOf(player).text, full)
+  hear('session', { seq: 1, type: 'assistant/message', data: { turn: 1, step: 1, message: { id: 'saved', blocks: [{ id: 'saved/0', type: 'text', text: full }] } } })
+  hear('session.state', { activeTurn: 1, throughSeq: 1 })
+  assert.equal(blockOf(player).id, before.id)
+  assert.equal(blockOf(player).text, full)
+  assert.equal(player.pending, false)
+  // One that was dropped is not saved, and goes.
+  state = emptyTranscript(); player.sync([], true, 9, epoch); begin()
+  hear('assistant-stream-baseline', { baseline: { revision: 3 } }); hear('session.state', { activeTurn: 1, throughSeq: 1 })
+  assert.deepEqual(player.view().messages, [])
 })
 
 test('a phrase never ends inside an emoji', () => {

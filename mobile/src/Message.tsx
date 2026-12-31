@@ -84,10 +84,10 @@ export const MessageView = memo(function MessageView({ tasks, highlighted, place
 function MessageContent({ api, id, message, results, openImage, onOpenApp, inlineAnchors, renderInline, folds, fileBase, topic, below }: MessageContentProps) {
   const { t } = useLocale(), kamiGround = useContext(LookContext)?.paint.kami
   const parts: Arrival<ReactNode>[] = [], kami = message.role === 'assistant'
-  let said: ReactNode[] = [], first = '', play: Play | undefined, wide = false, folded = false, tabbed = false
+  let said: ReactNode[] = [], first = '', play: Play | undefined, take: number | undefined, wide = false, folded = false, tabbed = false
   const say = (key: string, node: ReactNode) => { if (!said.length) first = key; said.push(<View key={key}>{node}</View>) }
   const flush = () => { const tab = topic && !parts.length; if (said.length) { tabbed ||= !!tab; parts.push({ key: 'said-' + first, bare: true, node: <Fold key={'said-' + first} folded={folded} gap={parts.length ? 0 : between}>
-    <Roll play={play} before={parts.length ? between : 0} wide={wide} surface={[styles.assistantBubble, kamiGround && { backgroundColor: kamiGround }, tab && styles.tabbed]} ground={kamiGround ?? chatCardSurface.backgroundColor as string} inside={styles.words} below={wordsBelow} back={<BubbleGlow shape={tab ? { ...styles.assistantBubble, ...styles.tabbed } : styles.assistantBubble} />}>{tab && <LinkRoom link={topic.link} />}{said}</Roll></Fold> }) } said = []; play = undefined; wide = folded = false }
+    <Roll play={play} take={take} before={parts.length ? between : 0} wide={wide} surface={[styles.assistantBubble, kamiGround && { backgroundColor: kamiGround }, tab && styles.tabbed]} ground={kamiGround ?? chatCardSurface.backgroundColor as string} inside={styles.words} below={wordsBelow} back={<BubbleGlow shape={tab ? { ...styles.assistantBubble, ...styles.tabbed } : styles.assistantBubble} />}>{tab && <LinkRoom link={topic.link} />}{said}</Roll></Fold> }) } said = []; play = take = undefined; wide = folded = false }
   const quote = message.replyTo && <Quote key="quote" quote={message.replyTo} />
   if (quote && kami) say('quote', quote)
   else if (quote) parts.push({ key: 'quote', node: quote })
@@ -97,7 +97,7 @@ function MessageContent({ api, id, message, results, openImage, onOpenApp, inlin
       const { text } = splitReplies(block.text)
       if (!text.trim()) continue
       say(block.id, <MarkdownText text={text} />)
-      play = block.play
+      play = block.play; take = block.take
       wide ||= hasPanel(text)
       folded ||= !!folds?.get(block.id)
     }

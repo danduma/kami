@@ -24,17 +24,62 @@ const answer = `Here is what I found about **the three gardens** near the statio
 I would take the water garden on Saturday morning, because the forecast is dry and the bridge will be open. Shall I look up a train that arrives before ten?`
 
 /** Sends an answer the way a model writes it: in small pieces, at an uneven pace. */
-async function write(host, turn, text) {
+async function write(host, turn, text, saved = text, before) {
   let revision = 0, index = 0
-  const attemptId = 'attempt-' + turn, frame = data => host.tell('assistant-stream', { frame: { attemptId, revision: ++revision, turn, step: 1, ...data } }, main)
+  const attemptId = 'attempt-' + turn, frame = data => host.tell('assistant-stream', { frame: { attemptId, revision: ++revision, turn, step: 1, ...data.type === 'chunk' && { index: index++ }, ...data } }, main)
   host.add(main, 'turn/start', { turn })
   frame({ type: 'start', startedAfterSeq: 0 })
   for (const piece of text.match(/[\s\S]{1,5}/g)) {
-    frame({ type: 'chunk', index: index++, chunk: { type: 'text-delta', index: 0, text: piece } })
+    frame({ type: 'chunk', chunk: { type: 'text-delta', index: 0, text: piece } })
     await new Promise(resolve => setTimeout(resolve, index % 25 ? 14 : 160))
   }
-  host.add(main, 'assistant/message', { turn, step: 1, message: { id: 'rolled-' + turn, blocks: [{ id: 'rolled-text-' + turn, type: 'text', text }] } })
+  await before?.(frame)
+  host.add(main, 'assistant/message', { turn, step: 1, message: { id: 'rolled-' + turn, blocks: [{ id: 'rolled-text-' + turn, type: 'text', text: saved }] } })
   host.add(main, 'turn/end', { turn, reason: { kind: 'completed' } })
+}
+
+/** The live answer began with a remark that the saved one does not have, and it offers answers. */
+async function settles(page, host, shot) {
+  const says = 'I will look at the opening hours of all three first, and at the weather, because the bridge can be closed.\n\n', replies = '\n\n```replies\nBook the train\nMaybe later\n```'
+  await page.evaluate(() => {
+    const notes = window.kept = { box: undefined, gone: 0, others: 0, end: [], small: [] }
+    const tick = () => {
+      const box = [...document.querySelectorAll('.assistant-message')].at(-1)?.querySelector('.roll')
+      if (!notes.box && box?.offsetHeight && box.textContent.includes('I will')) notes.box = box
+      if (notes.box && !box?.offsetHeight) notes.gone++
+      if (notes.box && box && box !== notes.box) notes.others++
+      if (notes.watch) {
+        notes.small.push(box?.firstElementChild.style.transform ?? 'gone')
+        const walk = document.createTreeWalker(box ?? document.body, NodeFilter.SHOW_TEXT); let last
+        for (let node; (node = walk.nextNode());) if (node.data.includes('before ten?')) last = node
+        const range = document.createRange(); if (last) { range.selectNodeContents(last); notes.end.push(Math.round(box.getBoundingClientRect().bottom - range.getBoundingClientRect().bottom)) }
+      }
+      if (window.kept === notes) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
+  await write(host, 21, says + answer + replies, answer + replies, () => page.waitForTimeout(2500).then(async () => { await shot('settles-before'); await page.evaluate(() => { window.kept.watch = true }) }))
+  await page.getByRole('button', { name: 'Book the train' }).waitFor(); await page.waitForTimeout(700); await shot('settles')
+  const { gone, others, end, small } = await page.evaluate(() => ({ ...window.kept, box: undefined }))
+  console.log('settles: frames', small.length, 'gone', gone, 'others', others, 'end of the words above the end of the bubble', [...new Set(end)])
+  assert.deepEqual([gone, others], [0, 0], 'the finished answer stays, in the same bubble')
+  assert.deepEqual([...new Set(small)], [''], 'and does not come in again')
+  assert.ok(small.length > 10 && end.length === small.length && Math.max(...end) - Math.min(...end) <= 1, 'its end stays at the end of the bubble')
+  assert.equal(await page.getByText('I will look at the opening hours').count(), 0)
+  // An agent that says what it does first begins its text again with the answer.
+  await page.evaluate(() => { const { box } = window.kept; Object.assign(window.kept, { box: undefined, watch: false, before: box }) })
+  host.add(main, 'user/message', { id: 'more', blocks: [{ id: 'more-text', type: 'text', text: 'And on Sunday?' }] }); await page.waitForTimeout(500)
+  const saved = 'On Sunday all three are open, and the kitchen garden has a market from ten to two.'
+  await write(host, 22, 'I will look at the plan for Sunday.', saved, async frame => {
+    await page.waitForTimeout(1600); await shot('begins-0')
+    frame({ type: 'chunk', chunk: { type: 'block-end', index: 0, block: { type: 'text', text: 'On ' } } }); await page.waitForTimeout(60); await shot('begins-1')
+    for (const piece of saved.slice(3).match(/[\s\S]{1,5}/g)) { frame({ type: 'chunk', chunk: { type: 'text-delta', index: 0, text: piece } }); await page.waitForTimeout(14) }
+    await shot('begins-2')
+  })
+  await page.waitForTimeout(900); await shot('begins-3')
+  const again = await page.evaluate(() => ({ found: !!window.kept.box, gone: window.kept.gone, others: window.kept.others }))
+  assert.deepEqual(again, { found: true, gone: 0, others: 0 }, 'the answer takes the place of the remark in the same bubble')
+  await page.getByText(saved).waitFor(); assert.equal(await page.getByText('I will look at the plan').count(), 0)
 }
 
 /** Notes in each frame how tall the answer is, how far the chat is from its end, and where each word that shows is. */
@@ -77,7 +122,8 @@ async function run(browser, port, host, width, shots, part) {
     if (part === 'reading') host.say(answer) // So that there is something to read back.
     await page.goto(`http://127.0.0.1:${port}/`)
     await page.getByText('What shall we do?').waitFor(); await page.waitForTimeout(700)
-    if (part === 'answer') {
+    if (part === 'settles') await settles(page, host, shot)
+    else if (part === 'answer') {
     await page.evaluate(watch)
     const written = write(host, 11, answer)
     for (let index = 0; index < 5; index++) { await page.waitForTimeout(450); await shot('rolling-' + index) }
@@ -133,7 +179,7 @@ async function journey() {
     await build({ configFile: false, logLevel: 'error', root, build: { outDir: path.join(work, 'dist'), emptyOutDir: true, minify: false } })
     browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
     // Each part has a server and a page of its own, so they go side by side.
-    const runs = await Promise.allSettled([1280, 390].flatMap(width => ['answer', 'reading'].map(part => [width, part])).map(async ([width, part]) => {
+    const runs = await Promise.allSettled([1280, 390].flatMap(width => ['answer', 'reading', 'settles'].map(part => [width, part])).map(async ([width, part]) => {
       const host = fakeHost(), server = serve(host, path.join(work, 'dist'))
       servers.push(server)
       await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))

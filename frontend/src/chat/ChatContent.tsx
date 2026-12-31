@@ -64,7 +64,7 @@ export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInli
               if (!isAssistant) { const { about, text } = readAbout(block.text); return <div key={block.id}>{about && <AboutChip about={about} />}<MentionText text={text} /></div> }
               const { text } = splitReplies(block.text)
               // A text can start to fold later, so the elements are the same for each of them.
-              return text.trim() && <div key={block.id} className="message-fold" data-folded={folds?.get(block.id)} inert={folds?.get(block.id)}><div><Roll play={block.play}><MarkdownText text={text} /></Roll></div></div>
+              return text.trim() && <div key={block.id} className="message-fold" data-folded={folds?.get(block.id)} inert={folds?.get(block.id)}><div><Roll play={block.play} take={block.take}><MarkdownText text={text} /></Roll></div></div>
             }
             case 'image-tools':
               return <ImageToolGroup key={block.id} blocks={block.tools} images={block.images} tools={tools} {...address} />

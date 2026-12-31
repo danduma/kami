@@ -338,6 +338,39 @@ func TestLiveReplyContinuesFromABaseline(t *testing.T) {
 	}
 }
 
+// An agent that says something, works and then answers begins its text again with the answer.
+func TestLiveReplyThatBeginsAgain(t *testing.T) {
+	reply := liveReply{worker: liveReplyWorker("user")}
+	send := func(chunk agent.ModelStreamChunk) string {
+		t.Helper()
+		frame, _, err := reply.forward(agent.NativeAssistantStreamFrame{Type: "chunk", Chunk: chunk})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if block, ok := frame.Chunk["block"].(map[string]any); ok {
+			return block["text"].(string)
+		}
+		return frame.Chunk["text"].(string)
+	}
+	whole := func(text string) agent.ModelStreamChunk {
+		return agent.ModelStreamChunk{"type": "block-end", "index": 1, "block": map[string]any{"type": "text", "text": text}}
+	}
+	delta := func(text string) agent.ModelStreamChunk {
+		return agent.ModelStreamChunk{"type": "text-delta", "index": 1, "text": text}
+	}
+	for _, part := range []struct {
+		chunk agent.ModelStreamChunk
+		shown string
+	}{{delta("I will look."), "I will look."}, {whole("[[re"), ""}, {delta("act:🎉]]"), ""}, {delta("\nWell"), "Well"}, {delta(" done"), " done"}, {whole("[[react:🎉]]\nWell done"), "Well done"}} {
+		if shown := send(part.chunk); shown != part.shown {
+			t.Fatalf("%v became %q, want %q", part.chunk, shown, part.shown)
+		}
+	}
+	if reply.emoji != "🎉" {
+		t.Fatalf("emoji = %q", reply.emoji)
+	}
+}
+
 func TestLiveReactionToAScheduledTaskHasNoPlace(t *testing.T) {
 	reply := liveReply{worker: liveReplyWorker("schedule")}
 	frame, marks, err := reply.forward(agent.NativeAssistantStreamFrame{Type: "chunk", Chunk: agent.ModelStreamChunk{"type": "text-delta", "text": "[[react:⏰]] Go"}})

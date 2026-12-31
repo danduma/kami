@@ -1,7 +1,8 @@
 import type { Block, Message } from './transcript.ts'
 
-/** `shown` is a length. A text is `done` when no more of it can come, and `stalled` when nothing came for a while. */
-type Text = { target: string; shown: number; done: boolean; stalled: boolean; grewAt: number; played: boolean }
+/** `shown` is a length. A text is `done` when no more of it can come, and `stalled` when nothing came for a while. `take` counts how
+ *  often other words took its place. */
+type Text = { target: string; shown: number; done: boolean; stalled: boolean; grewAt: number; played: boolean; take: number }
 export type PlaybackView = { messages: Message[]; pending: boolean; pendingTurn?: number }
 
 // Text comes in phrases, on a calm beat, so that each movement of the chat can come to rest before the next one. After the last one the chat
@@ -46,6 +47,20 @@ function textKeys(message: Message) {
   return message.blocks.map(block => block.type === 'text' ? `${messageKey(message)}/text/${index++}` : '')
 }
 
+/** How much of `text` may show at once when it takes the place of another one. The bubble stands in the chat already,
+ *  so it is never empty: it would go away, and come again as if it were new. */
+function replaced({ target, shown }: Text, text: string, done: boolean): { shown: number; same: boolean } {
+  let common = 0
+  while (common < shown && target[common] === text[common]) common++
+  if (common && !target.slice(common, shown).trim()) return { shown: common, same: true }
+  // The end of what was said can be all of the answer. What stands there of it stays.
+  const head = text.slice(0, 12)
+  for (let start = head ? target.indexOf(head) : -1; start >= 0 && start < shown; start = target.indexOf(head, start + 1)) {
+    if (text.startsWith(target.slice(start).trimEnd())) return { shown: Math.min(shown - start, text.length), same: true }
+  }
+  return { shown: done ? text.length : settled(text), same: false }
+}
+
 /** Presentation only. Received messages and stream cursors are never modified. */
 export class TextPlayback {
   private source: Message[] = []
@@ -85,20 +100,19 @@ export class TextPlayback {
         if (block.type !== 'text') return
         const key = keys[index]
         const previous = this.texts.get(key)
-        const grew = previous && block.text.startsWith(previous.target)
-        let shown = previous?.shown ?? 0
+        const done = !message.streaming || index < message.blocks.length - 1 || messages.slice(position + 1).some(later => later.role === 'assistant')
+        let shown = previous?.shown ?? 0, take = previous?.take ?? 0
         const known = snap || !previous && position < lastKnown
         if (known) shown = block.text.length
-        else if (previous && !grew) {
-          // An abandoned attempt can be replaced by corrected text. Keep only
-          // the already visible common prefix; never append the old attempt.
-          let common = 0
-          while (common < previous.shown && previous.target[common] === block.text[common]) common++
-          shown = common
+        else if (previous?.shown && !block.text.startsWith(previous.target)) {
+          const now = replaced(previous, block.text, done)
+          // The old words stay until there is something to put in their place.
+          if (!now.shown && !done) { next.set(key, previous); ordered.push({ key, turn: message.turn }); return }
+          shown = now.shown
+          if (!now.same) take++
         }
         const same = previous?.target === block.text
-        next.set(key, { target: block.text, shown, stalled: same && previous.stalled, grewAt: same ? previous.grewAt : now, played: !known && !!previous?.played,
-          done: !message.streaming || index < message.blocks.length - 1 || messages.slice(position + 1).some(later => later.role === 'assistant') })
+        next.set(key, { target: block.text, shown, take, stalled: same && previous.stalled, grewAt: same ? previous.grewAt : now, played: !known && !!previous?.played, done })
         ordered.push({ key, turn: message.turn })
       })
     })
@@ -152,7 +166,7 @@ export class TextPlayback {
         if (block.type !== 'text') { blocks.push(block); continue }
         const text = this.texts.get(keys[index])!
         const value = text.target.slice(0, text.shown)
-        if (value) blocks.push({ ...block, id: keys[index], text: value, ...(text.played && { play: text.done || text.stalled ? 'whole' : 'part' }) })
+        if (value) blocks.push({ ...block, id: keys[index], text: value, ...(text.played && { play: text.done || text.stalled ? 'whole' : 'part' }), ...(text.take && { take: text.take }) })
         if (this.waits(keys[index])) { blocked = true; pendingTurn = message.turn; break }
       }
       if (!blocks.length) continue

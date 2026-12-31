@@ -14,7 +14,7 @@ export type FileRef = { source: 'attachment'; attachmentId: string } | { source:
 type ImageBlock = { id: string; type: 'image'; attachment: AttachmentRef }
 export type Play = 'part' | 'whole'
 export type Block =
-  | { id: string; type: 'text'; text: string; /** Comes in while the chat is open, and whether all of it is there. Only `TextPlayback` sets it. */ play?: Play }
+  | { id: string; type: 'text'; text: string; /** Comes in while the chat is open, and whether all of it is there. Only `TextPlayback` sets it. */ play?: Play; /** Changes when other words took the place of those that stood here. */ take?: number }
   | ImageBlock
   | { id: string; type: 'file'; name?: string; description?: string; file: FileRef; /** The copy on this device, if it was sent from here. */ own?: string }
   | { id: string; type: 'tool'; name: string; callId: string; /** What it was used on. Older Hosts do not say. */ uses?: { source?: string; url?: string; method?: string } }
@@ -111,6 +111,8 @@ type Attempt = {
   startedAfterSeq: number
   nextIndex: number
   texts: Record<number, string>
+  /** The server has no such answer any more. */
+  over?: boolean
 }
 
 // Execution errors are transient live feedback, not transcript messages.
@@ -344,7 +346,7 @@ export function applyStreamEvent(state: Transcript, kind: string, data: unknown)
   if (through !== undefined && through !== null && through < state.seenThrough) return state
   if (kind === 'session.state') {
     const { activeTurn } = data as { activeTurn: number | null }
-    return { ...state, activeTurn, draft: activeTurn === null ? null : state.draft }
+    return { ...state, activeTurn, draft: activeTurn === null || state.draft?.over ? null : state.draft }
   }
   if (kind === 'chat.idle') return { ...state, draft: null, activeTurn: null }
   if (kind === 'chat.sign') return { ...state, signs: addSign(state.signs, data as Sign) }
@@ -360,7 +362,9 @@ export function applyStreamEvent(state: Transcript, kind: string, data: unknown)
     state = { ...state, streamEpoch: (state.streamEpoch ?? 0) + 1 }
     const { baseline } = data as { baseline: { revision: number; activeAttempt?: AttemptSnapshot } }
     const current = baseline.activeAttempt
-    if (!current) return { ...state, draft: null }
+    // The answer was finished or dropped while the connection was away. A saved one is among the events that follow now, so
+    // what stands in the chat stays until they are all here.
+    if (!current) return { ...state, draft: state.draft && { ...state.draft, over: true } }
     const { stream, ...attempt } = current
     const texts: Record<number, string> = {}
     for (const record of stream) {

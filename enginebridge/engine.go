@@ -190,6 +190,8 @@ type LiveEvent struct {
 	Type  string `json:"type"`
 	Text  string `json:"text,omitempty"`
 	Label string `json:"label,omitempty"`
+	// Message is the message that a text belongs to, if the engine tells them apart.
+	Message string `json:"message,omitempty"`
 }
 type Subscription struct {
 	Events <-chan LiveEvent

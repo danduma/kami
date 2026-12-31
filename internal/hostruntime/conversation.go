@@ -301,6 +301,7 @@ type chunkBlocks struct {
 	reasoning *int
 	text      *int
 	next      int
+	message   string // that the text belongs to
 	thought   strings.Builder
 }
 
@@ -320,6 +321,13 @@ func (b *chunkBlocks) live(event enginebridge.LiveEvent) error {
 		if event.Text == "" {
 			return nil
 		}
+		if b.text != nil && event.Message != b.message {
+			// The answer is the last message of the run. One that begins takes the place of what the
+			// agent said before it, so that the answer is not replaced when it is finished.
+			b.message = event.Message
+			return b.sink(agent.ModelStreamChunk{"type": "block-end", "index": *b.text, "block": agent.ModelStreamChunk{"type": "text", "text": event.Text}})
+		}
+		b.message = event.Message
 		if err := b.open(&b.text, "text"); err != nil {
 			return err
 		}

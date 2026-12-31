@@ -412,3 +412,41 @@ func TestConversationHandsOverHistoryToAFreshSession(t *testing.T) {
 		t.Fatalf("an auxiliary call reached the CLI: %v", err)
 	}
 }
+
+// The answer of a run is the last message of the agent. The live text must be that message too when the run ends, or the
+// answer would be taken out of the chat and written again.
+func TestLiveTextIsTheAgentsLatestMessage(t *testing.T) {
+	shown := ""
+	blocks := &chunkBlocks{sink: func(chunk agent.ModelStreamChunk) error {
+		switch chunk["type"] {
+		case "text-delta":
+			shown += chunk["text"].(string)
+		case "block-end":
+			if block := chunk["block"].(agent.ModelStreamChunk); block["type"] == "text" {
+				shown = block["text"].(string)
+			}
+		}
+		return nil
+	}}
+	for _, part := range []struct {
+		event enginebridge.LiveEvent
+		want  string
+	}{
+		{enginebridge.LiveEvent{Type: "text.delta", Message: "one", Text: "I will "}, "I will "},
+		{enginebridge.LiveEvent{Type: "text.delta", Message: "one", Text: "look."}, "I will look."},
+		{enginebridge.LiveEvent{Type: "tool.started", Label: "Bash", Text: "ls"}, "I will look."},
+		{enginebridge.LiveEvent{Type: "text.delta", Message: "two", Text: "There are "}, "There are "},
+		{enginebridge.LiveEvent{Type: "reasoning.delta", Text: "Of a helper."}, "There are "},
+		{enginebridge.LiveEvent{Type: "text.delta", Message: "two", Text: "three trains."}, "There are three trains."},
+	} {
+		if err := blocks.live(part.event); err != nil {
+			t.Fatal(err)
+		}
+		if shown != part.want {
+			t.Fatalf("after %+v the text is %q, want %q", part.event, shown, part.want)
+		}
+	}
+	if err := blocks.finish("There are three trains."); err != nil || shown != "There are three trains." {
+		t.Fatalf("at the end the text is %q, %v", shown, err)
+	}
+}

@@ -6,7 +6,6 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -135,7 +134,7 @@ type liveReply struct {
 
 	held    string // the start of the reply, while it may be a reaction
 	decided bool
-	settled bool // the block that starts the reply has arrived whole
+	block   any // the index of the block that starts the reply
 	emoji   string
 
 	placed bool
@@ -161,6 +160,9 @@ func (l *liveReply) chunk(chunk agent.ModelStreamChunk) agent.ModelStreamChunk {
 	switch chunk["type"] {
 	case "text-delta":
 		text, _ := chunk["text"].(string)
+		if !l.decided {
+			l.block = chunk["index"]
+		}
 		if shown := l.text(text); shown != text {
 			// Every follower of the reply reads the same chunk.
 			chunk = maps.Clone(chunk)
@@ -175,12 +177,16 @@ func (l *liveReply) chunk(chunk agent.ModelStreamChunk) agent.ModelStreamChunk {
 			block = value
 		}
 		text, _ := block["text"].(string)
-		if l.settled || block["type"] != "text" || strings.TrimSpace(text) == "" {
+		if block["type"] != "text" || l.decided && l.block != chunk["index"] {
 			return chunk
 		}
-		l.settled, l.decided = true, true
-		if emoji, shown := sessionformat.SplitReaction(text); emoji != "" {
-			l.emoji = emoji
+		// This is all of the block so far. An agent that begins another message starts it again.
+		l.held, l.decided, l.block = "", false, chunk["index"]
+		shown := l.text(text)
+		if emoji, rest := sessionformat.SplitReaction(text); emoji != "" {
+			l.emoji, shown = emoji, rest
+		}
+		if shown != text {
 			block = maps.Clone(block)
 			block["text"] = shown
 			chunk = maps.Clone(chunk)
@@ -251,6 +257,9 @@ func (l *liveReply) baseline(baseline agent.NativeAssistantStreamBaseline) agent
 		switch record["type"] {
 		case "text-chunks":
 			if texts, ok := record["texts"].([]any); ok {
+				if !l.decided {
+					l.block = record["index"]
+				}
 				for index, value := range texts {
 					text, _ := value.(string)
 					texts[index] = l.text(text)

@@ -33,6 +33,8 @@ const answer = `Congratulations, that is **wonderful news**! Here is what I woul
 - **Post**: have it sent on from the first of the month.
 
 Shall I write the letter to your old landlord? You need to give notice before Friday, and I have the address from the last contract.`
+// The live answer begins with a remark that the saved one does not have, as when an agent says two things at once. The end of the bubble must stay where it is.
+const remark = 'I will look at the old contract first, because the notice period is in it, and at the date of the keys.\n\n', replies = '\n\n```replies\nWrite the letter\nNot yet\n```'
 
 async function run() {
   assert.ok(serial, 'Set ROLLING_ANDROID_SERIAL to the phone for tests.')
@@ -69,22 +71,31 @@ async function run() {
     await wait(2500)
     const record = (name, seconds) => { const camera = spawn(adbPath, ['-s', serial, 'shell', 'screenrecord', '--time-limit', String(seconds), film], { stdio: 'ignore' }); return new Promise(resolve => camera.once('exit', resolve)).then(() => { adb('pull', film, path.join(out, name)); adb('shell', 'rm', '-f', film) }) }
     const taps = () => adb('shell', 'dumpsys', 'vibrator_manager').split('\n').filter(line => line.includes(app)).at(-1), before = taps()
-    const filmed = record('rolling.mp4', 9)
+    const filmed = record('rolling.mp4', 16)
     await wait(1200)
     host.add(main, 'user/message', { id: 'news', blocks: [{ id: 'news-text', type: 'text', text: 'We got the flat! We move on the first.' }] })
     host.add(main, 'turn/start', { turn: 11 })
     await wait(900); host.tell('chat.marks', { marks: { news: { kami: '🥳' } } }, main); await wait(300)
-    let revision = 0, index = 0
-    const frame = data => host.tell('assistant-stream', { frame: { attemptId: 'a', revision: ++revision, turn: 11, step: 1, ...data } }, main)
+    let revision = 0, index = 0, attempt = 'a', turnNow = 11
+    const frame = data => host.tell('assistant-stream', { frame: { attemptId: attempt, revision: ++revision, turn: turnNow, step: 1, ...data } }, main)
     frame({ type: 'start', startedAfterSeq: 0 })
-    for (const piece of answer.match(/[\s\S]{1,5}/g)) { frame({ type: 'chunk', index: index++, chunk: { type: 'text-delta', index: 0, text: piece } }); await wait(index % 25 ? 18 : 160) }
-    host.add(main, 'assistant/message', { turn: 11, step: 1, message: { id: 'rolled', blocks: [{ id: 'rolled-text', type: 'text', text: answer }] } })
-    host.add(main, 'turn/end', { turn: 11, reason: { kind: 'completed' } })
+    const stream = async text => { for (const piece of text.match(/[\s\S]{1,5}/g)) { frame({ type: 'chunk', index: index++, chunk: { type: 'text-delta', index: 0, text: piece } }); await wait(index % 25 ? 18 : 160) } }
+    await stream(remark + answer + replies); await wait(1200)
+    host.add(main, 'assistant/message', { turn: 11, step: 1, message: { id: 'rolled', blocks: [{ id: 'rolled-text', type: 'text', text: answer + replies }] } })
+    host.add(main, 'turn/end', { turn: 11, reason: { kind: 'completed' } }); await wait(1500)
+    // An agent that says what it does first begins its text again with the answer, in the same bubble.
+    host.add(main, 'user/message', { id: 'letter', blocks: [{ id: 'letter-text', type: 'text', text: 'Write the letter' }] })
+    host.add(main, 'turn/start', { turn: 12 }); await wait(500); index = 0; attempt = 'b'; turnNow = 12
+    frame({ type: 'start', startedAfterSeq: 0 }); await stream('I will look up the address and the notice period in the contract.'); await wait(1500)
+    frame({ type: 'chunk', index: index++, chunk: { type: 'block-end', index: 0, block: { type: 'text', text: 'It is ' } } })
+    const letter = 'It is written, and you find it in your documents. Please check the date before you send it.'; await stream(letter.slice(6))
+    host.add(main, 'assistant/message', { turn: 12, step: 1, message: { id: 'written', blocks: [{ id: 'written-text', type: 'text', text: letter }] } })
+    host.add(main, 'turn/end', { turn: 12, reason: { kind: 'completed' } })
     await filmed
     fs.writeFileSync(path.join(out, 'end.png'), execFileSync(adbPath, ['-s', serial, 'exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }))
     const tap = taps()
     host.accounts.push({ account: { id: 'account-1', cli: 'codex', name: 'Codex', enabled: true, source: 'signed-in', createdAt: '2026-12-26T10:00:00Z' }, signedIn: true, quota: { known: false, blocked: false }, models: [] })
-    const arrivals = record('arrivals.mp4', 17), turn = 12
+    const arrivals = record('arrivals.mp4', 17), turn = 13
     let ids = 0
     const say = text => host.add(main, 'assistant/message', { turn, step: ++ids, message: { id: 'said-' + ids, blocks: [{ id: 'said-text-' + ids, type: 'text', text }] } })
     const call = async (id, ...task) => {

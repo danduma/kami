@@ -27,14 +27,15 @@ function linesOf(text: HTMLElement, shown: number): Line[] {
 /** Brings in the text of an answer. What there is of it grows from its corner while the chat opens for it, like a message in
  *  WhatsApp. While more is written it opens line by line, on a spring. It always ends below a whole line, so that a bubble around it
  *  is always a whole bubble. The text is laid out at once, so that no word moves while it is read. What was there before the
- *  chat was opened does not move. */
-export function Roll({ play, children }: { play?: Play; children: ReactNode }) {
+ *  chat was opened does not move. When other words take the place of those that stand there, `take` changes: they come in softly
+ *  while the bubble goes from its old size to the new one. */
+export function Roll({ play, take, children }: { play?: Play; take?: number; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null), begins = useRef(play !== undefined)
-  const roll = useRef<(play?: Play) => void>(undefined)
+  const roll = useRef<(play?: Play, take?: number) => void>(undefined)
   useLayoutEffect(() => {
     const room = box.current!, cover = room.firstElementChild as HTMLElement, text = cover.firstElementChild as HTMLElement
     const start = begins.current ? 0 : text.offsetHeight, tall = new Spring(start), words = new Unveiling(start)
-    let pop: Pop | undefined, state: Play | undefined, moves = false, here = !begins.current, frame = 0, last = 0, width = text.offsetWidth
+    let pop: Pop | undefined, state: Play | undefined, moves = false, here = !begins.current, frame = 0, last = 0, width = text.offsetWidth, taken = take
     const draw = () => {
       room.style.height = tall.at * (pop?.at ?? 1) + 'px'
       cover.style.transform = pop ? 'scale(' + pop.at + ')' : ''; cover.style.opacity = pop ? String(pop.seen) : ''
@@ -45,8 +46,11 @@ export function Roll({ play, children }: { play?: Play; children: ReactNode }) {
     const stop = () => { cancelAnimationFrame(frame); frame = 0; pop = undefined; room.classList.remove('rolling'); room.style.height = cover.style.height = cover.style.transform = cover.style.opacity = cover.style.maskImage = '' }
     /** Lets in the lines that are whole. The first ones come together with their bubble. */
     const look = () => {
-      const lines = linesOf(text, words.shown), to = shownTo(lines, text.offsetHeight, state !== 'part', words.shown)
-      if (here) words.open(to, lines)
+      const lines = linesOf(text, words.shown), to = shownTo(lines, text.offsetHeight, state !== 'part', words.shown, here)
+      if (here) {
+        if (to < words.shown) tall.jump(to) // What has gone stood above the rest, which stays where it is.
+        words.open(to, lines)
+      }
       else if (to) { here = true; words.jump(to); tall.jump(to); pop = new Pop() }
     }
     const tick = (now: number) => {
@@ -73,9 +77,9 @@ export function Roll({ play, children }: { play?: Play; children: ReactNode }) {
       else if (frame || Math.abs(text.offsetHeight - tall.at) >= .5) go()
     })
     growth.observe(text)
-    roll.current = play => { state = play; if (play) moves = true; if (moves) go() }
+    roll.current = (play, take) => { state = play; if (play) moves = true; if (take !== taken) { taken = take; if (here) words.jump(0) } if (moves) go() }
     return () => { growth.disconnect(); cancelAnimationFrame(frame) }
   }, [])
-  useLayoutEffect(() => roll.current?.(play), [play])
+  useLayoutEffect(() => roll.current?.(play, take), [play, take])
   return <div ref={box} className="roll"><div>{children}</div></div>
 }

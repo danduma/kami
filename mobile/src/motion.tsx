@@ -198,16 +198,18 @@ type Veil = Unveiling['lines'][number] & { hides: Animated.Value }
  *  opens line by line, on a spring. It always ends below a whole line, with its round corners and the room around its words, so
  *  that it is a whole bubble at any moment. Its words are laid out at once, so that no word moves while it is read. A bubble
  *  that was there before the chat was opened is as large as its words and does not move.
+ *  When other words take the place of those that stand there, `take` changes: they come in softly while the bubble goes from its old
+ *  size to the new one.
  *  `before` is the distance above it, which opens with it. `surface` is the look of the bubble, `ground` its colour, `inside`
  *  the look of the room around the words, and `below` how much of that is under them. */
-export function Roll({ play, before = 0, wide, surface, ground, inside, below, back, children }: { play?: Play; before?: number; wide: boolean; surface: StyleProp<ViewStyle>; ground: string; inside: StyleProp<ViewStyle>; below: number; /** Lies behind the words. */ back?: ReactNode; children: ReactNode }) {
+export function Roll({ play, take, before = 0, wide, surface, ground, inside, below, back, children }: { play?: Play; take?: number; before?: number; wide: boolean; surface: StyleProp<ViewStyle>; ground: string; inside: StyleProp<ViewStyle>; below: number; /** Lies behind the words. */ back?: ReactNode; children: ReactNode }) {
   const moves = useRef(false), [space, setSpace] = useState(0), [veils, setVeils] = useState<Veil[]>([])
   if (play) moves.current = true
   const value = (at: number) => useRef(new Animated.Value(at)).current
   const room = value(0), height = value(0), width = value(0), drawn = value(0), seen = value(play ? 0 : 1)
   // `tall` and `broad` are how large the bubble is once it is there.
-  const [roll] = useState(() => ({ tall: new Spring(0), broad: new Spring(0), words: new Unveiling(0), veils: [] as Veil[], pop: undefined as Pop | undefined, size: { width: 0, height: 0 }, here: !play, stale: false, play, frame: 0, last: 0, again: () => {} }))
-  const [lines] = useState(() => new TextLines(() => roll.again()))
+  const [roll] = useState(() => ({ tall: new Spring(0), broad: new Spring(0), words: new Unveiling(0), veils: [] as Veil[], pop: undefined as Pop | undefined, size: { width: 0, height: 0 }, here: !play, stale: false, play, /** Other words stand there, and it is not known yet where their lines end. */ swapped: false, frame: 0, last: 0, again: () => {} }))
+  const [lines] = useState(() => new TextLines(() => { roll.swapped = false; roll.again() }))
   roll.play = play
   const draw = () => {
     room.setValue(roll.here ? (before + roll.tall.at) * (roll.pop?.at ?? 1) : 0); seen.setValue(roll.here ? roll.pop?.at ?? 1 : 0); height.setValue(roll.tall.at); width.setValue(roll.broad.at)
@@ -216,20 +218,25 @@ export function Roll({ play, before = 0, wide, surface, ground, inside, below, b
   /** Lets in the lines that are whole. The first ones come together with their bubble. */
   const look = () => {
     roll.stale = false
-    const { words, size } = roll, found = lines.ends(), to = shownTo(found, size.height - below, roll.play !== 'part', words.shown), shown = words.shown
+    const { words, size } = roll, found = lines.ends(), to = shownTo(found, size.height - below, roll.play !== 'part', words.shown, roll.here), shown = words.shown
     if (!roll.here) { if (to <= 0) return; roll.here = true; words.jump(to); roll.tall.jump(to + below); roll.broad.jump(size.width); roll.pop = new Pop() }
-    else words.open(to, found)
+    else {
+      // What has gone stood above the rest, which stays where it is.
+      if (to < words.shown) { roll.tall.jump(to + below); if (size.width < roll.broad.at) roll.broad.jump(size.width) }
+      words.open(to, found)
+    }
     if (words.shown === shown) return
     roll.veils = words.lines.map(line => roll.veils.find(veil => veil.top === line.top && veil.bottom === line.bottom) ?? { ...line, hides: new Animated.Value(1) })
     setVeils(roll.veils)
   }
   const run = () => {
     roll.stale = true
-    if (roll.frame || !moves.current || !roll.size.height) return
+    if (roll.frame || !moves.current || !roll.size.height || roll.swapped) return
     roll.last = performance.now()
     const tick = (now: number) => {
       const seconds = Math.max(0, now - roll.last) / 1000
       roll.last = now
+      if (roll.swapped) { roll.frame = 0; return }
       if (roll.stale) look()
       // One movement at a time: it opens for more once it is there.
       const { words, tall, broad } = roll, comes = roll.pop?.step(before + tall.at, seconds), waiting = words.lines.filter(line => !line.seen)
@@ -245,6 +252,15 @@ export function Roll({ play, before = 0, wide, surface, ground, inside, below, b
     roll.frame = requestAnimationFrame(tick)
   }
   roll.again = run
+  const taken = useRef(take)
+  useLayoutEffect(() => {
+    if (taken.current === take) return
+    taken.current = take
+    if (!moves.current || !roll.here) return
+    roll.swapped = true; roll.words.jump(0); roll.veils = []; setVeils(roll.veils); draw()
+    const timer = setTimeout(() => { roll.swapped = false; roll.again() }, 120) // Should the lines not be told.
+    return () => clearTimeout(timer)
+  }, [take])
   useEffect(run, [play])
   useEffect(() => () => { cancelAnimationFrame(roll.frame); roll.frame = 0 }, [roll])
   /** All of it is simply there. */
@@ -265,7 +281,7 @@ export function Roll({ play, before = 0, wide, surface, ground, inside, below, b
         {/* What has not come yet is not drawn at all. Under a cover, its edges would show along the edge of the bubble. */}
         {(!rolling || space > 0) && <Animated.View style={rolling && { position: 'absolute', left: 0, top: 0, width: space, height: drawn, overflow: 'hidden' }}><View style={rolling && { position: 'absolute', left: 0, top: 0, width: space }}>
           <View ref={lines.box} collapsable={false} style={[inside, rolling && [{ alignSelf: 'flex-start' }, most]]} onLayout={({ nativeEvent: { layout } }) => {
-            const turned = roll.size.width > 0 && layout.width < roll.size.width && !roll.frame && roll.play !== 'part'
+            const turned = roll.size.width > 0 && layout.width < roll.size.width && !roll.frame && !roll.swapped && roll.play !== 'part'
             roll.size = { width: layout.width, height: layout.height }
             if (!rolling || turned) { settle(); if (rolling) draw() }
             else run()

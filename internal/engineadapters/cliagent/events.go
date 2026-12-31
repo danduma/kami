@@ -33,7 +33,7 @@ func (s *session) event(ev driver.Event) {
 		}
 		for _, r := range s.data.Runs {
 			if !r.State.Terminal() && r.Sent && (r.Turn == ev.TurnID || r.Turn == "") {
-				s.broadcast(r.ID, enginebridge.LiveEvent{Type: kind, Text: ev.Text})
+				s.broadcast(r.ID, enginebridge.LiveEvent{Type: kind, Text: ev.Text, Message: ev.MessageID})
 			}
 		}
 		return
