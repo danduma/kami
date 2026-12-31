@@ -18,13 +18,13 @@ Paste this into Terminal on a Mac, WSL on Windows, or a terminal on Linux:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/kamiagent/kami/main/scripts/install.sh | bash
-cd kami
+cd ~/kami
 docker compose up -d
 ```
 
 Then open [http://localhost:8080](http://localhost:8080) and [create your account](first-steps.md).
 
-The first line makes a folder called `kami` and downloads Kami. The last one starts it.
+The first line makes the folder `kami` in your home folder and downloads Kami. The last one starts it.
 
 After the computer restarts, Kami comes back with its tasks and bots as soon as Docker runs. A Mac can [start Docker without you](#let-the-mac-do-it).
 
@@ -56,10 +56,35 @@ Do this on the Mac that runs Kami, in the Mac account that you installed it with
 1. **Turn off FileVault:** **System Settings → Privacy & Security → FileVault**. Wait until it has finished.
 2. **Sign in automatically:** **System Settings → Users & Groups → Automatically log in as**, and choose your account. If you can't choose it, FileVault is still on, or the account uses your Apple Account password. [More from Apple](https://support.apple.com/en-us/102316)
 3. **Come back after a power cut:** in **System Settings → Energy**, let the Mac start up after a power failure, and turn on **Prevent automatic sleeping when the display is off**.
-4. **Start Docker:** in Docker Desktop, turn on **Settings → General → Start Docker Desktop when you sign in to your computer**.
-5. **Try it:** restart the Mac and don't touch it. After a few minutes, open Kami on your phone.
+4. **Start Docker:** in Docker Desktop, turn on **Settings → General → Start Docker Desktop when you sign in to your computer**. With Colima, run `brew services start colima` once.
+5. **Let Docker see only Kami's folder,** so that no question on the screen can hold it up: [how](#what-docker-can-see-of-your-mac).
+6. **Try it:** restart the Mac and don't touch it. After a few minutes, open Kami on your phone.
 
 A Kami that you stopped with **Stop Host** stays off after a restart. To lock the disk again, turn FileVault back on, which also ends the automatic sign-in.
+
+## What Docker can see of your Mac
+
+Docker runs in a small machine of its own on your Mac, and your Mac shares folders with it. Kami needs only its folder, `~/kami`, with its settings. Your chats and files are inside Docker.
+
+macOS guards some folders: Desktop, Documents, Downloads, iCloud Drive and other drives. The first time something in Docker looks into one, macOS asks **on the screen of that Mac**. Until somebody answers, everything that Docker shares with the Mac can stand still, and Kami then can't start or update. So on a Mac that nobody sits at:
+
+- **Leave Kami in `~/kami`**, where the installer puts it.
+- **Share only what is needed.** If you use Docker for Kami alone, let it see only that folder:
+
+| | How |
+| --- | --- |
+| Colima | It shares your whole home folder. In `~/.colima/default/colima.yaml`, replace `mounts: []` with the lines below, then run `colima stop` and `colima start`. Kami is off for less than a minute |
+| Docker Desktop | **Settings → Resources → File sharing**: take out what no project needs, and leave the folder with `kami` in it |
+
+```yaml
+mounts:
+  - location: ~/kami
+    writable: true
+```
+
+If other projects use the same Docker, add their folders too.
+
+**Kami doesn't start, or an update says that Docker can't read its folder?** Look at the screen of the Mac, or open it with Screen Sharing. If macOS asks something there, answer it and try again. An update checks this first, and leaves Kami running if there is no answer.
 
 ## Room on the disk
 

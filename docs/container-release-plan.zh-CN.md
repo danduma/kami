@@ -30,7 +30,7 @@ Docker 模式下 Controller 通过宿主机 Docker socket 管理平级 Host 容�
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/kamiagent/kami/main/scripts/install.sh | bash
-cd kami
+cd ~/kami
 docker compose up -d
 ```
 

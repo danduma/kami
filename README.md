@@ -20,7 +20,7 @@ Start [Docker](https://www.docker.com/products/docker-desktop/), then paste this
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/kamiagent/kami/main/scripts/install.sh | bash
-cd kami
+cd ~/kami
 docker compose up -d
 ```
 

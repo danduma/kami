@@ -20,7 +20,7 @@ Kami 是住在你自己电脑上的助手。它记得对你重要的事，提前
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/kamiagent/kami/main/scripts/install.sh | bash
-cd kami
+cd ~/kami
 docker compose up -d
 ```
 

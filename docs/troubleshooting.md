@@ -12,6 +12,7 @@
 | Browser frontend CORS blocked | Open the UI from the Controller URL, or add the page's origin to [`CONTROLLER_ALLOWED_ORIGINS`](configuration.md#browser-origins). Behind a gateway, preserve the original `Host` header. For Vite, check that the `/v1` proxy targets the Controller port |
 | POST failed after a disconnect | Read history/events before deciding to submit again; controller intentionally does not replay uncertain sends |
 | Stop Host could not confirm ECI release | Check the reported cloud error and retry Stop Host. ECI instance storage lasts until release |
+| Containers do not start or an update stops on a Mac: "Docker cannot read …" | macOS asks on that Mac's screen whether Docker may use a folder, and all shared folders hang until somebody answers. Answer it; then [share only Kami's folder](manual/install.md#what-docker-can-see-of-your-mac) |
 | Docker Host or Controller image missing | Rerun install.sh or explicitly `docker pull` the configured image. Neither Compose nor start.sh builds or pulls at startup |
 | Port 8081 is taken | Start with another one for the [recovery page](changing-kami.md#the-recovery-service): `KAMI_RECOVERY_PORT=8091 docker compose up -d` |
 | Kami says that it has no recovery service | It needs Docker 26 or newer and the current Compose file: [an installation from before](changing-kami.md#on-an-installation-from-before) |

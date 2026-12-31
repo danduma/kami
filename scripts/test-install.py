@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import urllib.request
@@ -45,8 +46,9 @@ def main():
         assert real_docker
         (wrapper / "docker").write_text(
             "#!/usr/bin/env python3\n"
-            "import os,sys\n"
+            "import os,sys,time\n"
             "a=sys.argv[1:]\n"
+            "if '--print-runtime' in a: time.sleep(int(os.environ.get('SLOW','0')))\n"
             "if a[:1]==['pull']:\n"
             "  with open(os.environ['PULL_LOG'],'a') as f: f.write(a[1]+'\\n')\n"
             "  a=['image','inspect',a[1]]\n"
@@ -83,6 +85,19 @@ def main():
             assert not (installed / "scripts/start.sh").exists()
             pulls = log.read_text().splitlines()
             assert len(pulls) == 4 and all(any(name in image for image in pulls) for name in ("kami-host:", "kami-keeper:"))
+            # Without --dir it goes into the home folder, wherever the terminal is. On a Mac it says
+            # what a guarded folder means, and what to do if Docker waits for an answer there.
+            home = stage / "home"
+            (home / "Documents").mkdir(parents=True)
+            at_home = {"HOME": str(home), "DOCKER_CONFIG": env.get("DOCKER_CONFIG", str(Path.home() / ".docker"))}
+            result = run(ROOT / "scripts/install.sh", overrides=at_home)
+            assert (home / "kami/compose.yaml").is_file() and not (stage / "kami").exists()
+            assert "macOS" not in result.stdout + result.stderr, result.stdout + result.stderr
+            result = run(ROOT / "scripts/install.sh", "--dir", str(home / "Documents/kami"), overrides=dict(at_home, SLOW="17"))
+            if sys.platform == "darwin":
+                assert "macOS guards" in result.stdout and "Look at the screen" in result.stderr, result.stdout + result.stderr
+            assert (home / "Documents/kami/.env").is_file()
+            log.write_text("\n".join(pulls) + "\n")
             # Preserve user tuning and literal credentials, including '$' and spaces.
             profile = installed / ".env"
             text = profile.read_text().replace("ALIBABA_CLOUD_ACCESS_KEY_SECRET=", "ALIBABA_CLOUD_ACCESS_KEY_SECRET=fixture$literal #value=1")

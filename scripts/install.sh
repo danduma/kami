@@ -2,14 +2,19 @@
 # Install the Docker deployment without cloning the source repository.
 set -euo pipefail
 
-directory=kami
+# One place for everybody, whatever folder the terminal is in. macOS guards Desktop, Documents and
+# Downloads, and an installation there would wait for an answer on the Mac's screen at each start.
+directory="$HOME/kami"
+if [[ -f kami/compose.yaml ]]; then directory=kami; fi
+chosen=false
 update=false
 while (($#)); do
   case "$1" in
-    --dir) directory="${2:?missing installation directory}"; shift 2 ;;
+    --dir) directory="${2:?missing installation directory}" chosen=true; shift 2 ;;
     --update) update=true; shift ;;
     -h|--help)
       echo 'Usage: install.sh [--dir PATH] [--update]'
+      echo '  --dir     where to put it; ~/kami if you say nothing'
       echo '  --update  bring new deployment files to an installation; keeps .env and your settings'
       echo 'Prepare local Docker images and deployment files; start with docker compose up -d.'
       exit 0 ;;
@@ -20,8 +25,9 @@ for command in curl docker; do
   command -v "$command" >/dev/null || { echo "Install $command first." >&2; exit 1; }
 done
 # In an installation, the script means that one.
-if $update && [[ "$directory" == kami && ! -d kami ]]; then
-  directory="$(dirname "${BASH_SOURCE[0]:-.}")"
+beside="$(dirname "${BASH_SOURCE[0]:-.}")"
+if $update && ! $chosen && [[ -f "$beside/compose.yaml" && -f "$beside/.env" ]]; then
+  directory="$beside"
 fi
 if $update && [[ ! -f "$directory/compose.yaml" || ! -f "$directory/.env" ]]; then
   echo "$directory has no installation to update." >&2
@@ -29,8 +35,33 @@ if $update && [[ ! -f "$directory/compose.yaml" || ! -f "$directory/.env" ]]; th
 fi
 docker compose version >/dev/null
 docker info >/dev/null
+# Runs a command that needs a folder of this computer in Docker, and says after a while why it may
+# hang. The command goes on by itself once somebody has answered.
+in_docker() {
+  local hint=''
+  if [[ "$(uname -s)" == Darwin ]]; then
+    (
+      for _ in {1..15}; do sleep 1; done
+      echo "Docker is waiting for $directory. Look at the screen of this Mac: macOS may be asking there" >&2
+      echo 'whether Docker may use a folder. After your answer this goes on by itself.' >&2
+    ) >/dev/null &
+    hint=$!
+  fi
+  local result=0
+  "$@" || result=$?
+  if [[ -n "$hint" ]]; then kill "$hint" 2>/dev/null || true; wait "$hint" 2>/dev/null || true; fi
+  return "$result"
+}
 mkdir -p "$directory"
 directory="$(cd "$directory" && pwd -P)"
+if [[ "$(uname -s)" == Darwin ]]; then
+  home="$(cd "$HOME" && pwd -P)"
+  case "$directory/" in
+    "$home"/Desktop/* | "$home"/Documents/* | "$home"/Downloads/* | "$home/Library/Mobile Documents"/* | "$home"/Library/CloudStorage/* | /Volumes/*)
+      echo "Note: macOS guards $directory and can ask on this Mac's screen whether Docker may use it."
+      echo 'Until somebody answers, Kami does not start, also after a restart. ~/kami has no such question.' ;;
+  esac
+fi
 temporary="$(mktemp -d "$directory/.install-XXXXXX")"
 trap 'rm -rf "$temporary"' EXIT
 # The override is useful for mirrors and testing a branch before it reaches main.
@@ -98,7 +129,7 @@ while IFS= read -r image; do
 done < <("${compose[@]}" config --images)
 mounts=(-v "$directory/.env:/profile.env:ro" -v "$directory/configs/default.yaml:/runtime.yaml:ro")
 config_args=(--env-file /profile.env --config /runtime.yaml)
-runtime_info="$(docker run --rm --pull=never "${mounts[@]}" "$controller_image" check --print-runtime "${config_args[@]}")"
+runtime_info="$(in_docker docker run --rm --pull=never "${mounts[@]}" "$controller_image" check --print-runtime "${config_args[@]}")"
 if [[ "${runtime_info%%$'\n'*}" != docker ]]; then
   echo 'install.sh prepares Docker only. Follow the separate ECI guide for cloud deployment.' >&2
   exit 1

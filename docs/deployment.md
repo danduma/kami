@@ -8,11 +8,13 @@ Install Docker with Compose v2, curl and Bash. No source checkout is required. D
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/kamiagent/kami/main/scripts/install.sh | bash
-cd kami
+cd ~/kami
 docker compose up -d
 ```
 
-Use `bash -s -- --dir /path/to/kami` after the pipe to select another directory.
+The installer uses `~/kami`, or a `kami` folder with an installation where the terminal is. Use
+`bash -s -- --dir /path/to/kami` after the pipe to select another directory. On a Mac, keep it out of
+Desktop, Documents, Downloads, iCloud and other drives: [what Docker may see](manual/install.md#what-docker-can-see-of-your-mac).
 The installer downloads the original repository Compose, `.env.example` and
 `configs/default.yaml`, creates only `.env`, and pulls the images of the
 Controller, the Host, the recovery service and Redis. It preserves existing configuration and does not start services.

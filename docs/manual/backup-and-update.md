@@ -39,6 +39,8 @@ On a new computer, [install Kami](install.md) but don't start it yet. Bring back
 
 The new version needs about 6 GB of [free room in Docker](install.md#room-on-the-disk) and a copy of your data, because the version before stays until you don't need it any more.
 
+Before it stops anything, Kami checks that Docker can still read its folder on your computer. If not, it goes on as it is and says [what to do](install.md#what-docker-can-see-of-your-mac).
+
 Your data stays. Programs that you installed on Kami's computer outside its data folder with something other than `apt` or `pip` have to be installed again.
 
 ### Update by hand
