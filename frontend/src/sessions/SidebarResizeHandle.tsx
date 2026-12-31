@@ -46,13 +46,14 @@ export function SidebarResizeHandle({ active, label, preferenceKey, rootSelector
       update.current(); if (!cancel) persist()
     }
     const blur = () => end.current(true)
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && drag.current) { event.preventDefault(); event.stopPropagation(); end.current(true) } }
     const observer = new MutationObserver(() => update.current())
     observer.observe(root, { attributes: true, attributeFilter: ['class'] })
     const resize = new ResizeObserver(() => update.current())
     resize.observe(root)
-    window.addEventListener('resize', update.current); window.addEventListener('blur', blur)
+    window.addEventListener('resize', update.current); window.addEventListener('blur', blur); window.addEventListener('keydown', escape, true)
     update.current()
-    return () => { end.current(true); observer.disconnect(); resize.disconnect(); window.removeEventListener('resize', update.current); window.removeEventListener('blur', blur); root.style.removeProperty(property) }
+    return () => { end.current(true); observer.disconnect(); resize.disconnect(); window.removeEventListener('resize', update.current); window.removeEventListener('blur', blur); window.removeEventListener('keydown', escape, true); root.style.removeProperty(property) }
   }, [rootSelector, property, maximumWidth, preferenceKey])
   useEffect(() => { if (!active) end.current(true) }, [active])
 
@@ -60,8 +61,7 @@ export function SidebarResizeHandle({ active, label, preferenceKey, rootSelector
     aria-valuemin={220} aria-valuemax={maximum} aria-valuenow={width} tabIndex={active ? 0 : -1}
     onPointerDown={event => {
       if (!active || event.button !== 0 || event.pointerType === 'touch' || window.innerWidth <= 760) return
-      event.preventDefault()
-      event.currentTarget.focus()
+      event.preventDefault() // What the owner was writing in keeps the focus.
       const root = event.currentTarget.closest<HTMLElement>(rootSelector)!
       drag.current = { id: event.pointerId, x: event.clientX, width, previous: preferred.current }
       event.currentTarget.setPointerCapture(event.pointerId)
@@ -75,7 +75,6 @@ export function SidebarResizeHandle({ active, label, preferenceKey, rootSelector
     onPointerUp={() => end.current()} onPointerCancel={() => end.current(true)} onLostPointerCapture={() => end.current()}
     onDoubleClick={() => { preferred.current = defaultSidebarWidth; update.current(); persist() }}
     onKeyDown={event => {
-      if (event.key === 'Escape' && drag.current) { event.preventDefault(); event.stopPropagation(); end.current(true); return }
       const next = event.key === 'ArrowLeft' ? width - 16 : event.key === 'ArrowRight' ? width + 16 : event.key === 'Home' ? 220 : event.key === 'End' ? maximum : undefined
       if (next === undefined) return
       event.preventDefault(); preferred.current = clampSidebarWidth(next, maximum); update.current(); persist()
