@@ -74,7 +74,7 @@ import { attemptMessage, chatMessages, emptyTranscript, groupAssistantReplies, m
 import { keepSent } from './sentFiles'
 import { isMessageImage } from './attachments'
 import { QueuedPictures } from './QueuedPictures'
-import { whenBack } from './whenBack'
+import { pagePatience, whenBack } from './whenBack'
 import type { KeptChats } from './keptChats'
 import { ChatSkeleton } from '../layout/Skeleton'
 import { prependTranscriptPage, type TranscriptCache } from './transcriptCache'
@@ -418,7 +418,9 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
     if (idle && !files.length) setAwaitingMessage(messageId) // Kami has nothing to answer while files are on their way.
     setPending(items => [...items, unsentMessage(messageId, text, replyTo, transcript.activeTurn)])
     try {
-      const { messageId: accepted } = await sendMessage(userId, id, text, files, messageId, fromCard, replyTo?.messageId)
+      // The Host takes a message only once, so one that finds no server can go out again. Files would start all over.
+      const send = (signal?: AbortSignal) => sendMessage(userId, id, text, files, messageId, fromCard, replyTo?.messageId, signal)
+      const { messageId: accepted } = await (files.length ? send() : whenBack(send, cache, { patience: pagePatience.patience }))
       onAccepted(id, text)
       if (accepted !== messageId) keepSent(accepted, own)
       if (idle && files.length && mounted.current) setAwaitingMessage(accepted)
@@ -666,7 +668,7 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
             {/* The start of the day shows the same requests. */}
             {id && waitingList && onReview && !(dayAfter && atBottom && dayAfter === replies.at(-1)?.id) && <ReviewLine list={waitingList} chat={id} panel={scroll} onOpen={onReview} />}
             <Composer handle={composerText} input={composer} draftKey={draftKey} submitting={submitting} blocked={modelSaving || permissionSaving || loading || Boolean(historyError)}
-              generating={activeTurn !== null} stopping={stopping} deliver={sendDraft} stop={stopReply} onProblem={setFailure} onResize={followEnd} tools={!quick && wide && id ? pickers : undefined} near={quick?.near} />
+              generating={activeTurn !== null} stopping={stopping} deliver={sendDraft} stop={stopReply} onProblem={setFailure} onResize={followEnd} tools={!quick && wide && id ? pickers : undefined} near={quick?.near} connection={cache} />
           </div>
         </div>
       )}

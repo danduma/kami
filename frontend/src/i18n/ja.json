@@ -1704,6 +1704,7 @@
   "The download was damaged. Try again.": "ダウンロードが壊れていました。もう一度お試しください。",
   "The download failed. Try again.": "ダウンロードに失敗しました。もう一度お試しください。",
   "Could not change the speech model. Try again.": "音声モデルを変更できませんでした。もう一度お試しください。",
+  "Waiting for the server. Your recording is kept.": "サーバーを待っています。録音は保存されています。",
   "The call could not be connected. Try again.": "通話を接続できませんでした。もう一度お試しください。",
   "Transcribing…": "文字起こし中…",
   "Call ended": "通話終了",

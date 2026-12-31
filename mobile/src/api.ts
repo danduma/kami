@@ -274,9 +274,9 @@ export class Controller {
     }
   }
 
-  send(id: string, content: string, attachments: LibraryEntry[], messageId: string, fromCard = false, replyTo?: string) {
+  send(id: string, content: string, attachments: LibraryEntry[], messageId: string, fromCard = false, replyTo?: string, signal?: AbortSignal) {
     const path = session(id) + '/messages' + sendQuery(messageId, fromCard, replyTo)
-    if (!attachments.length) return this.request<{ messageId: string }>(path, json('POST', { content }))
+    if (!attachments.length) return this.request<{ messageId: string }>(path, { ...json('POST', { content }), signal })
     const body = new FormData()
     body.append('content', content)
     for (const attachment of attachments) {

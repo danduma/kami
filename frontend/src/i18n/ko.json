@@ -1704,6 +1704,7 @@
   "The download was damaged. Try again.": "다운로드가 손상되었습니다. 다시 시도하세요.",
   "The download failed. Try again.": "다운로드에 실패했습니다. 다시 시도하세요.",
   "Could not change the speech model. Try again.": "음성 모델을 변경하지 못했습니다. 다시 시도하세요.",
+  "Waiting for the server. Your recording is kept.": "서버를 기다리는 중입니다. 녹음은 보관됩니다.",
   "The call could not be connected. Try again.": "통화를 연결하지 못했습니다. 다시 시도하세요.",
   "Transcribing…": "텍스트로 변환 중…",
   "Call ended": "통화 종료됨",

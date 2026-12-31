@@ -71,6 +71,7 @@ import { useListening } from './voice'
 import { occupiedWhile } from './self/phonePages'
 import { DictationBar } from './DictationBar'
 import { joinSpeech } from '../../frontend/src/chat/voiceStream'
+import { pagePatience, whenBack } from '../../frontend/src/chat/whenBack'
 import { cardReplies } from '../../frontend/src/chat/cards/replies'
 import { CardContext } from '../../frontend/src/chat/cards/useCards'
 import { mobileCardCalls } from './cards/calls'
@@ -246,7 +247,9 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
     keepSent(messageId, own)
     setPending({ ...unsentMessage(messageId, content, replyTo, cache.get(id)?.transcript.activeTurn), session: id })
     try {
-      const { messageId: accepted } = await api.send(id, content, files, messageId, fromCard, replyTo?.messageId)
+      // The Host takes a message only once, so one that finds no server can go out again. Files would start all over.
+      const send = (signal?: AbortSignal) => api.send(id, content, files, messageId, fromCard, replyTo?.messageId, signal)
+      const { messageId: accepted } = await (files.length ? send() : whenBack(send, cache, { patience: pagePatience.patience }))
       settle(true)
       // An older Host chooses its own IDs.
       if (accepted !== messageId) keepSent(accepted, own)
@@ -285,13 +288,13 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
   const beforeDictation = useRef('')
   const dictation = useListening(language, {
     onText: text => setDraft(joinSpeech(beforeDictation.current, text)),
-    onProblem: setNotice, onEnd: () => { if (sendWhenHeard.current) setHeard(true) },
-  }, { api, hints: [called] })
-  // Send, pressed while recording, waits for the words.
-  const sendWhenHeard = useRef(false), [heard, setHeard] = useState(false)
-  useEffect(() => { if (heard) { setHeard(false); if (written && !sending) void send(performance.now()) } }, [heard])
-  function dictate() { setNotice(''); sendWhenHeard.current = false; beforeDictation.current = draft.trim(); void dictation.start() }
-  useEffect(() => dictation.cancel, [id])
+    onProblem: setNotice, onEnd: send => { if (send) setHeard(draftKey) },
+    onResume: () => { beforeDictation.current = (drafts.get(draftKey)?.text ?? '').trim() },
+  }, { api, hints: [called], keep: { chat: draftKey, connection: cache } })
+  // Send, pressed while recording, waits for the words, and then until the message before is out. It names the chat that it was pressed in.
+  const [heard, setHeard] = useState('')
+  useEffect(() => { if (!heard || heard === draftKey && sending) return; setHeard(''); if (heard === draftKey && written) void send(performance.now()) }, [heard, sending, draftKey])
+  function dictate() { setNotice(''); beforeDictation.current = draft.trim(); void dictation.start() }
   useEffect(() => {
     if (!outgoing || outgoing.session !== id) return
     outgoingTaken()
@@ -331,13 +334,13 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
         <DraftTags text={draft} />
         {!!answersWith && <AnswersWith name={answersWith} onPress={() => { Keyboard.dismiss(); show('model') }} />}
         <View>{!!id && <AskedLine chat={id} onOpen={onShow} />}{review}
-        {dictation.levels ? <DictationBar above={draftFiles} levels={dictation.levels} working={dictation.working} text={draft} sending={sending} stop={dictation.stop}
-          cancel={() => { dictation.cancel(); setDraft(beforeDictation.current) }} send={() => { sendWhenHeard.current = true; dictation.stop() }} />
+        {dictation.levels ? <DictationBar above={draftFiles} levels={dictation.levels} working={dictation.working} waiting={dictation.waiting} failed={dictation.failed} sends={dictation.sends} text={draft} stop={() => { setNotice(''); dictation.stop() }}
+          cancel={() => { dictation.cancel(); setDraft(beforeDictation.current) }} send={() => { setNotice(''); dictation.stop(true) }} />
         : <ChatComposer above={draftFiles} {...mentions.field} accessibilityLabel={t('消息')} placeholder={t(dictation.working ? 'Transcribing…' : dictation.listening ? 'Listening…' : 'Message {name}', { name: called })} value={draft} onChangeText={setDraft}
           start={<IconButton label={t('工具栏')} disabled={picking} style={composerStyles.toolButton} onPress={() => { Keyboard.dismiss(); show('tools') }}><Plus size={23} color={ink} /></IconButton>}>
             {generation && <IconButton label={t('停止生成')} onPress={cancel} style={composerStyles.toolButton}><Square fill={accent} size={15} color={accent} /></IconButton>}
             {/* The send button takes the place of the microphone when there is something to send. */}
-            {(!written && !sending || dictation.listening || dictation.working) && <IconButton label={t(dictation.listening ? 'Stop dictation' : 'Dictate')} accessibilityState={{ selected: dictation.listening }} disabled={sending || dictation.working} style={[composerStyles.toolButton, dictation.listening && { backgroundColor: accentSoft }]}
+            {(!written || dictation.listening || dictation.working) && <IconButton label={t(dictation.listening ? 'Stop dictation' : 'Dictate')} accessibilityState={{ selected: dictation.listening }} disabled={dictation.working} style={[composerStyles.toolButton, dictation.listening && { backgroundColor: accentSoft }]}
               onPress={() => { if (dictation.listening) dictation.stop(); else dictate() }}>{dictation.working ? <ActivityIndicator color={ink} /> : <Mic size={21} color={ink} />}</IconButton>}
             {/* Sending while speech is not in the box yet would lose it. */}
             {(written || sending) && <Appear as="pop"><IconButton label={t('发送消息')} disabled={sending || !written || dictation.silent || dictation.working} style={composerStyles.send} onPress={() => { const tapped = performance.now(); Keyboard.dismiss(); void send(tapped) }}>
@@ -357,7 +360,7 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
         {headerStart}
         <View pointerEvents="none" style={{ flex: 1 }} />
         <View style={[floating, styles.headButtons]}>
-          {!!id && <IconButton label={t('Talk to {name}', { name: called })} onPress={() => { Keyboard.dismiss(); dictation.cancel(); setCalling(true) }}><Phone size={21} color={ink} strokeWidth={1.75} /></IconButton>}
+          {!!id && <IconButton label={t('Talk to {name}', { name: called })} onPress={() => { Keyboard.dismiss(); if (dictation.listening) dictation.cancel(); setCalling(true) }}><Phone size={21} color={ink} strokeWidth={1.75} /></IconButton>}
           <ChatMenu onImprove={() => show('improve')} onTheme={() => show('theme')} onFiles={() => show('files')} onModel={() => show('model')} onPermission={() => {
             const mode = livePermission()
             if (mode) { setPermission({ id, mode }); show('permission') }
@@ -611,7 +614,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   }
 
   // A streamed reply renders many times a second; the composer only when its own state changes.
-  const fresh = state.messages.length <= 1
+  const fresh = !loading && state.messages.length <= 1
   const composer = useMemo(() => renderComposer({ fresh, review: waiting.length > 0 && <ReviewLine waiting={waiting} />, generation: turn !== null, cancel: () => { if (turn !== null) void action(() => api.stopTurn(id, turn)) },
     questionButton: question && <Button label={t(question.approval ? '查看执行审批' : '回答助手的问题')}
       onPress={() => { Keyboard.dismiss(); hideQuestion('') }}>
@@ -659,7 +662,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     {pinned.length > 0 && <PinnedApps apps={pinned} top={topInset} folded={readingBack} onOpen={app => openApp(app)} />}
     {away && <Appear as="pop" style={[styles.latestButton, { bottom: dock + 8 }]}><IconButton label={t('回到最新消息')} style={styles.latestIcon}
       onPress={() => { requests.release(); following.current = true; dragged.current = false; setAway(false); setReadingBack(false); setAtEnd(true); scroll.current?.scrollToEnd({ animated: !reduced }) }}><ChevronDown size={20} color={ink} /></IconButton></Appear>}
-    <View pointerEvents="box-none" style={styles.dock} onLayout={({ nativeEvent }) => { if (!loading) setDock(Math.ceil(nativeEvent.layout.height)) }}>
+    <View pointerEvents="box-none" style={styles.dock} onLayout={({ nativeEvent }) => setDock(Math.ceil(nativeEvent.layout.height))}>
     {/* The chat goes under the box, and is gone below it. */}
     {!loading && !unavailable && !writing && !themed && <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', '#fff']} locations={[0, .7]} style={styles.dockFade} />}
     {queue.length > 0 && <View style={styles.queue}>
@@ -673,8 +676,8 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     {reconnecting && !(loading && !replies.length) && <View pointerEvents="none" style={[composerStyles.note, styles.dockNote]}><Hint>{t('正在重新连接…')}</Hint></View>}
     {!!failed && <View style={[composerStyles.note, styles.dockNote]}><Hint error>{t(failed)}</Hint></View>}
     <AppChatBar chat={id} onOpen={app => openApp(app)} />
-    {/* The message box gives its room to a widget that is written in. */}
-    {!loading && !unavailable && !writing && composer}
+    {/* The message box gives its room to a widget that is written in. It is there before the chat is: something can always be said. */}
+    {!unavailable && !writing && composer}
     </View></View>
     {question && active && !preview && question.callId !== closedQuestion && (question.approval
       ? <ApprovalSheet key={question.callId} item={question} close={() => hideQuestion(question.callId)}

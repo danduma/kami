@@ -1704,6 +1704,7 @@
   "The download was damaged. Try again.": "The download was damaged. Try again.",
   "The download failed. Try again.": "The download failed. Try again.",
   "Could not change the speech model. Try again.": "Could not change the speech model. Try again.",
+  "Waiting for the server. Your recording is kept.": "Waiting for the server. Your recording is kept.",
   "The call could not be connected. Try again.": "The call could not be connected. Try again.",
   "Transcribing…": "Transcribing…",
   "Call ended": "Call ended",

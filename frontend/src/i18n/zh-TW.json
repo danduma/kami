@@ -1704,6 +1704,7 @@
   "The download was damaged. Try again.": "下載的檔案已損毀。請再試一次。",
   "The download failed. Try again.": "下載失敗。請再試一次。",
   "Could not change the speech model. Try again.": "無法變更語音模型。請再試一次。",
+  "Waiting for the server. Your recording is kept.": "正在等待伺服器。你的錄音已保留。",
   "The call could not be connected. Try again.": "無法接通通話。請再試一次。",
   "Transcribing…": "正在轉寫…",
   "Call ended": "通話已結束",

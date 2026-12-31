@@ -20,17 +20,19 @@ function voice(seconds = 10, rate = 48000) {
   return data
 }
 
-const page = `import React,{useRef} from 'react';import {createRoot} from 'react-dom/client';import {LocaleProvider} from '${root}/frontend/src/locale.tsx';import {Composer} from '${root}/frontend/src/chat/Composer.tsx';import '${root}/frontend/src/styles/app.css';
+const page = `import React,{useRef,useState} from 'react';import {createRoot} from 'react-dom/client';import {LocaleProvider} from '${root}/frontend/src/locale.tsx';import {Composer} from '${root}/frontend/src/chat/Composer.tsx';import '${root}/frontend/src/styles/app.css';
 window.sent=[];window.problems=[];const deliver=async text=>{window.sent.push(text);return true},problem=text=>{if(text)window.problems.push(text)},nothing=()=>{};
-function Journey(){const box=useRef(null),handle=useRef(null);return <LocaleProvider><div style={{padding:16,maxWidth:760}}><Composer handle={handle} input={box} draftKey="qa/1" blocked={false} submitting={false} generating={false} stopping={false} deliver={deliver} stop={nothing} onProblem={problem} onResize={nothing}/></div></LocaleProvider>}
+const heard=new Set(),connection={connecting:false,subscribe:(_,listener)=>{heard.add(listener);return()=>heard.delete(listener)}};window.away=away=>{connection.connecting=away;for(const listener of [...heard])listener()};
+function Journey(){const box=useRef(null),handle=useRef(null),[chat,setChat]=useState('1'),[submitting,setSubmitting]=useState(false);window.open=setChat;window.submitting=setSubmitting;return <LocaleProvider><div style={{padding:16,maxWidth:760}}><Composer handle={handle} input={box} key={chat} draftKey={"qa/"+chat} connection={connection} blocked={false} submitting={submitting} generating={false} stopping={false} deliver={deliver} stop={nothing} onProblem={problem} onResize={nothing}/></div></LocaleProvider>}
 createRoot(document.getElementById('root')).render(<Journey/>)`
 
 async function journey(tab, address, shots) {
   const errors = [], heard = []
-  let source = 'chatgpt', words = 'Buy milk.', fails = false
+  let source = 'chatgpt', words = 'Buy milk.', fails = false, gone = false
   tab.on('pageerror', error => errors.push(error.message)); tab.setDefaultTimeout(10000)
   await tab.route('**/v1/speech/**', async route => {
     const url = route.request().url()
+    if (gone) return route.abort('connectionrefused')
     if (url.includes('/settings')) return route.fulfill({ json: { source, localUrl: '', hasApiKey: false, chatgpt: true, models: [] } })
     if (url.includes('/prepare')) return route.fulfill({ status: 202 })
     heard.push(route.request().postDataBuffer().length)
@@ -69,11 +71,36 @@ async function journey(tab, address, shots) {
   await record(500); await button('Cancel').click(); await over(); await tab.waitForTimeout(800)
   assert.equal(await box.inputValue(), ''); assert.equal(heard.length, before)
 
-  // A failure takes the bar away and says why. An earlier Send does not come back later.
-  fails = true; await record(300); await button('Send message').click(); await over()
+  // A failure says why and keeps the recording, which can be sent again. A thrown away one does not come back.
+  fails = true; await record(300); await button('Send message').click(); await button('Try again').waitFor({ timeout: 20000 }); await shot('failed')
   assert.deepEqual(await tab.evaluate(() => window.problems), ['Your Host could not reach the speech service. Check its connection and try again.'])
+  const sent = () => tab.evaluate(() => window.sent.length)
+  assert.equal(await sent(), 1)
+  fails = false; await button('Try again').click(); await over(); await tab.waitForFunction(() => window.sent.length === 2)
+  fails = true; await record(300); await button('Stop dictation').click(); await button('Try again').waitFor({ timeout: 20000 }); await button('Cancel').click(); await over()
   fails = false; await record(300); await button('Stop dictation').click(); await over(); await tab.waitForTimeout(300)
-  assert.equal(await tab.evaluate(() => window.sent.length), 1); await box.fill('')
+  assert.equal(await sent(), 2); await box.fill('')
+
+  // Without the server a recording begins at once and waits. It goes out by itself, once, when the server is back.
+  const away = async is => { gone = is; await tab.evaluate(is => window.away(is), is) }, line = tab.getByText('Waiting for the server. Your recording is kept.')
+  await away(true); const pressed = Date.now(); await record(0); assert.ok(Date.now() - pressed < 1500, 'the recording begins at once: ' + (Date.now() - pressed))
+  await tab.waitForTimeout(1200); await button('Send message').click(); await line.waitFor(); await shot('waiting'); await tab.waitForTimeout(2500)
+  assert.equal(await sent(), 2); assert.equal(await wave.isVisible(), true)
+  await away(false); await over(); await tab.waitForFunction(() => window.sent.length === 3); await tab.waitForTimeout(500); assert.equal(await sent(), 3)
+
+  // It also waits while the owner is in another chat, and there is none of it there.
+  await away(true); await record(600); await button('Send message').click(); await line.waitFor()
+  await tab.evaluate(() => window.open('2')); await over(); assert.equal(await button('Dictate').isEnabled(), true)
+  await tab.evaluate(() => window.open('1')); await line.waitFor(); await away(false); await over()
+  await tab.waitForFunction(() => window.sent.length === 4)
+
+  // Leaving in the middle keeps what was said, and does not send it.
+  await record(600); await tab.evaluate(() => window.open('2')); await over(); await tab.evaluate(() => window.open('1'))
+  await tab.waitForFunction(() => document.querySelector('#message').value === 'Buy milk.'); await over(); assert.equal(await sent(), 4); await box.fill('')
+
+  // While another message is on its way, one can be recorded. It goes out after that one.
+  await tab.evaluate(() => window.submitting(true)); await record(400); await button('Send message').click(); await over(); await tab.waitForTimeout(300)
+  assert.equal(await sent(), 4); await tab.evaluate(() => window.submitting(false)); await tab.waitForFunction(() => window.sent.length === 5)
 
   // Words that come during the recording show above the picture.
   source = 'local'; words = 'Piece.'
@@ -99,7 +126,7 @@ async function main() {
     // Chrome on Android does not use its own recogniser.
     const context = await browser.newContext({ permissions: ['microphone'], locale: 'en-US', viewport: { width: 412, height: 500 }, deviceScaleFactor: 2, userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36' })
     await journey(await context.newPage(), server.resolvedUrls.local[0], process.argv[2])
-    console.log('PASS dictation: the picture follows the voice; stop, send, cancel, failure and words in pieces')
+    console.log('PASS dictation: the picture follows the voice; stop, send, cancel, failure, words in pieces, and a server that is away')
   } finally {
     await browser?.close()
     if (server) { server.httpServer.closeAllConnections(); await new Promise(resolve => server.httpServer.close(resolve)) }

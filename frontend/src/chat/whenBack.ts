@@ -25,7 +25,7 @@ export const pagePatience = { patience: 180_000, tries: 2 }
 export const isRead = (options?: { method?: string }) => !options?.method || options.method === 'GET'
 
 /** Resolves when the server is back, when the time is over, or when nobody waits any more. */
-function back(connection: Connection, time: number, signal?: AbortSignal | null) {
+export function back(connection: Connection, time: number, signal?: AbortSignal | null) {
   return new Promise<void>(resolve => {
     const done = () => { stop(); clearTimeout(timer); signal?.removeEventListener('abort', done); resolve() }
     const stop = connection.subscribe('@connection', () => { if (!connection.connecting) done() })
@@ -33,7 +33,7 @@ function back(connection: Connection, time: number, signal?: AbortSignal | null)
     signal?.addEventListener('abort', done)
   })
 }
-function rest(time: number, signal?: AbortSignal | null) {
+export function rest(time: number, signal?: AbortSignal | null) {
   return new Promise<void>(resolve => {
     const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve() }
     const timer = setTimeout(done, time)

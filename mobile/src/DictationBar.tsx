@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
-import { ArrowUp, Square, X } from 'lucide-react-native'
+import { ArrowUp, RotateCw, Square, X } from 'lucide-react-native'
 import Svg, { Path } from 'react-native-svg'
 import { follow, type VoiceLevels } from '../../frontend/src/chat/voiceLevels'
 import { composerStyles } from './ChatComposer'
@@ -39,15 +39,16 @@ export function Waveform({ levels, still = false, style }: { levels: VoiceLevels
 }
 
 /** Takes the place of the message box while a recording is made and turned into text. */
-export function DictationBar({ levels, working, text, sending, above, cancel, stop, send }: { /** Lies in the box over the text. */ above?: ReactNode; levels: VoiceLevels; working: boolean; text: string; sending: boolean; cancel: () => void; stop: () => void; send: () => void }) {
+export function DictationBar({ levels, working, waiting, failed, sends, text, above, cancel, stop, send }: { /** Lies in the box over the text. */ above?: ReactNode; levels: VoiceLevels; working: boolean; /** The server is away. */ waiting: boolean; /** It could not become text; stop tries again. */ failed: boolean; /** It goes out once it is text. */ sends: boolean; text: string; cancel: () => void; stop: () => void; send: () => void }) {
   const { t } = useLocale()
   return <View style={composerStyles.composer}>{above}
     {!!text && <Text numberOfLines={5} ellipsizeMode="head" style={[s.body, { paddingHorizontal: 10, paddingVertical: 8 }]}>{text}</Text>}
+    {waiting && <Text accessibilityLiveRegion="polite" style={[s.meta, { paddingHorizontal: 10, paddingTop: 6 }]}>{t('Waiting for the server. Your recording is kept.')}</Text>}
     <View style={composerStyles.toolbar}>
       <IconButton label={t('Cancel')} style={composerStyles.toolButton} onPress={cancel}><X size={21} color={ink} /></IconButton>
-      <Waveform levels={levels} still={working} />
-      <IconButton label={t(working ? 'Transcribing…' : 'Stop dictation')} disabled={working} style={composerStyles.toolButton} onPress={stop}>{working ? <ActivityIndicator color={ink} /> : <Square fill={ink} size={14} color={ink} />}</IconButton>
-      <IconButton label={t('Send message')} disabled={working || sending} style={composerStyles.send} onPress={send}><ArrowUp size={21} color="#fff" strokeWidth={2.6} /></IconButton>
+      <Waveform levels={levels} still={working || failed} />
+      <IconButton label={t(failed ? 'Try again' : working ? 'Transcribing…' : 'Stop dictation')} disabled={working} style={composerStyles.toolButton} onPress={stop}>{working ? <ActivityIndicator color={ink} /> : failed ? <RotateCw size={19} color={ink} /> : <Square fill={ink} size={14} color={ink} />}</IconButton>
+      <IconButton label={t('Send message')} disabled={working && sends} style={composerStyles.send} onPress={send}><ArrowUp size={21} color="#fff" strokeWidth={2.6} /></IconButton>
     </View>
   </View>
 }

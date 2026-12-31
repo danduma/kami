@@ -4,6 +4,7 @@ description: Dictate a message or call Kami, and choose where your voice is turn
 ---
 
 - **The microphone** in the message field writes down what you say. It goes on through pauses until you press it again, and you can correct the text before you send it.
+  You can record at any time, also while your phone or computer has no connection to Kami. The recording then waits in the chat, and becomes text, or goes out if you pressed Send, as soon as Kami can be reached. The cross throws it away.
 - **The phone button** above a chat calls Kami. You talk, it answers aloud, and the answer is also in the chat.
 
 With a ChatGPT sign-in, calls use ChatGPT's live voice.

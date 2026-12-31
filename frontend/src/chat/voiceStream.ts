@@ -41,6 +41,7 @@ const problems: Record<string, string> = {
   limit: 'Your ChatGPT plan has reached its limit for voice. Try again later.',
   network: 'Your Host could not reach the speech service. Check its connection and try again.',
   no_answer: 'No answer came back for your recording. Check your connection and try again.',
+  no_source: voiceSetup,
   not_installed: 'The speech model is not downloaded. Open Settings, then Speech.',
   disk_full: 'The computer that runs your Host does not have enough free space.',
   corrupt: 'The download was damaged. Try again.',
@@ -104,7 +105,9 @@ export function joinSpeech(before: string, after: string) {
 }
 
 export class DictationStream {
-  private pending = Promise.resolve()
+  /** What is not text yet. A piece that failed stays the first one, so that it can be sent again. */
+  private queue: ArrayBuffer[] = []
+  private running?: Promise<void>
   private cancelled = false
   private finished = false
   private failure: unknown
@@ -114,20 +117,29 @@ export class DictationStream {
   constructor(send: (chunk: ArrayBuffer, emit: (update: SpeechUpdate) => void) => Promise<void>, onText: (text: string) => void) { this.send = send; this.onText = onText }
   push(chunk: ArrayBuffer) {
     if (this.finished || this.cancelled) return
-    this.pending = this.pending.then(async () => {
-      if (this.cancelled || this.failure) return
-      let current = ''
-      await this.send(chunk, update => {
-        if (this.cancelled) return
-        if (update.error) throw new Error(update.error)
-        current = update.text
-        this.onText(joinSpeech(this.text, current))
-      })
-      if (!this.cancelled) this.text = joinSpeech(this.text, current)
-    }).catch(error => { this.failure = error })
+    this.queue.push(chunk)
+    this.run()
   }
-  async check() { await this.pending; if (this.failure && !this.cancelled) throw this.failure }
-  async stop() { this.finished = true; await this.pending; if (this.failure && !this.cancelled) throw this.failure }
+  private run() { this.running ??= this.work().finally(() => { this.running = undefined }) }
+  private async work() {
+    while (this.queue.length && !this.cancelled && !this.failure) {
+      let current = ''
+      try {
+        await this.send(this.queue[0], update => {
+          if (this.cancelled) return
+          if (update.error) throw new Error(update.error)
+          current = update.text
+          this.onText(joinSpeech(this.text, current))
+        })
+        if (!this.cancelled) { this.text = joinSpeech(this.text, current); this.queue.shift() }
+      } catch (error) { this.failure = error }
+    }
+  }
+  get left() { return [...this.queue] }
+  async check() { await this.running; if (this.failure && !this.cancelled) throw this.failure }
+  async stop() { this.finished = true; await this.check() }
+  /** Sends what is left once more. */
+  async again() { await this.running; this.failure = undefined; this.run(); await this.stop() }
   cancel() { this.cancelled = true }
 }
 
@@ -180,7 +192,7 @@ export async function sendSpeech(chunk: ArrayBuffer, post: (signal: AbortSignal)
 
 /** Read updates as the Host flushes them, including the last line without a newline. */
 export async function readSpeech(response: Response, emit: (update: SpeechUpdate) => void, onTraffic?: () => void) {
-  if (!response.ok || !response.body) throw new Error(voiceProblem)
+  if (!response.ok || !response.body) throw Object.assign(new Error(voiceProblem), { status: response.ok ? undefined : response.status })
   const reader = response.body.getReader(), decoder = new TextDecoder()
   let buffered = '', final = false
   const line = (text: string) => {

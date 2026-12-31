@@ -55,6 +55,7 @@
 .composer .composer-tools { order: 1; flex: none; }
 .composer .composer-submit { order: 3; flex: none; }
 .composer.recording textarea { flex-basis: 100%; order: 0; }
+.recording-waits { order: 0; flex-basis: 100%; margin: 0; padding: 4px 10px 0; color: var(--muted); font-size: 13px; }
 .composer textarea:focus-visible { outline: none; }
 .composer textarea::placeholder { color: var(--quiet); }
 .composer-actions, .composer-tools, .composer-submit { display: flex; align-items: center; gap: 7px; }

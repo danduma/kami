@@ -1704,6 +1704,7 @@
   "The download was damaged. Try again.": "Le téléchargement était endommagé. Réessayez.",
   "The download failed. Try again.": "Le téléchargement a échoué. Réessayez.",
   "Could not change the speech model. Try again.": "Impossible de modifier le modèle vocal. Réessayez.",
+  "Waiting for the server. Your recording is kept.": "En attente du serveur. Votre enregistrement est conservé.",
   "The call could not be connected. Try again.": "L’appel n’a pas pu être établi. Réessayez.",
   "Transcribing…": "Transcription…",
   "Call ended": "Appel terminé",

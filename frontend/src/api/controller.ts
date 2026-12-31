@@ -272,8 +272,8 @@ export function archiveSession(userId: string, id: string, stopActivity = false)
   return request<void>(sessionPath(id) + (stopActivity ? '?stopActivity=true' : ''), { method: 'DELETE' }, userId)
 }
 
-export function sendMessage(userId: string, id: string, content: string, files: File[], messageId: string, fromCard = false, replyTo?: string) {
-  return request<{ messageId: string }>(sessionPath(id) + '/messages' + sendQuery(messageId, fromCard, replyTo), messageRequest(content, files), userId)
+export function sendMessage(userId: string, id: string, content: string, files: File[], messageId: string, fromCard = false, replyTo?: string, signal?: AbortSignal) {
+  return request<{ messageId: string }>(sessionPath(id) + '/messages' + sendQuery(messageId, fromCard, replyTo), { ...messageRequest(content, files), signal }, userId)
 }
 
 /** Sets the owner's reaction to one of Kami's messages. An empty one takes it back. */
