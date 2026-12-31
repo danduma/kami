@@ -72,10 +72,11 @@ export function DayStart({ greeting, userId, mainChat, waiting, activity, cache,
   const [whole, setWhole] = useState(listed && Boolean(copy))
   useEffect(() => { if (listed && told || late) setWhole(true) }, [listed, told, late])
   useEffect(() => { if (listed && told) kept<KeptDay>(userId, 'day').write({ day: dayOf(Date.now()), entries: entries!, documents: documents!.slice(0, 20), needs: counted!, waits: items.length }) }, [userId, listed, told, entries, documents, counted, items.length])
-  const waits = !read ? '' : items.length > 1 ? deskText(language, 'manyNeed', { count: items.length }) : deskText(language, items.length ? 'oneNeeds' : 'noneNeeds')
+  // When nothing waits and nothing runs, the greeting stands alone.
+  const news = [read && items.length ? deskText(language, items.length > 1 ? 'manyNeed' : 'oneNeeds', { count: items.length }) : '', told && running ? deskText(language, running > 1 ? 'manyRun' : 'oneRuns', { count: running }) : ''].filter(Boolean).join(' ')
   return <section className="day-start" aria-label={t('Today')}>
     <p className="day-date"><span>{new Date(now).toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'long' })}</span></p>
-    <header><HarnessAvatar className="day-face" size={56} /><div><h2>{greeting}</h2><p>{!whole || !told && !late ? <Bone w={210} /> : waits}{whole && told && running > 0 && ' ' + deskText(language, running > 1 ? 'manyRun' : 'oneRuns', { count: running })}</p></div></header>
+    <header><HarnessAvatar className="day-face" size={56} /><div><h2>{greeting}</h2>{!whole || !told && !late ? copy?.waits !== 0 && <p><Bone w={210} /></p> : news && <p>{news}</p>}</div></header>
     {!whole ? <DayBones /> : <>
     {!read && !late && (copy?.waits ?? 0) > 0 && <div className="day-rows day-bones" aria-hidden="true">{Array.from({ length: Math.min(3, copy!.waits) }, (_, row) => <p key={row}><Bone w={16} h={16} /><Bone w={[52, 41, 60][row] + '%'} /></p>)}</div>}
     <WaitingRows list={waiting} userId={userId} chatTitle={chatTitle} onSignIn={onSignIn} onChat={onChat} />
