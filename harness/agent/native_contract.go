@@ -29,6 +29,8 @@ type Message struct {
 	// SourceSeq is the durable event that holds the message; zero for context that is
 	// added to one request only, such as recalled notes.
 	SourceSeq uint64 `json:"-"`
+	// SourceID is the id of the durable message, if it has one.
+	SourceID string `json:"-"`
 	// SourceKind is the kind of the durable message's source: "user", "agent-instructions",
 	// "memory-recall", a task notice and so on. Empty when it has none.
 	SourceKind            string           `json:"-"`

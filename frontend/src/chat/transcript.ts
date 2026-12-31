@@ -88,7 +88,9 @@ export function messageBlocksForDisplay(message: Message): Block[] {
 
 type MessageData = { id: string; blocks: Block[]; replyTo?: MessageQuote; /** It put an emoji on the owner's message, which can be all of the answer. */ reacted?: boolean }
 export type Message = MessageData & { role: 'user' | 'assistant' | 'notice'; turn?: number; step?: number; streaming?: boolean }
-export type QueueItem = MessageData & { placement: 'queued' | 'steering' }
+/** What the Host holds for a later step. Kami reads what is `steering` at the next step of the turn that runs. It is `read` once that step
+ *  has begun, a moment before it is in the history. */
+export type QueueItem = MessageData & { placement: 'queued' | 'steering'; read?: boolean }
 export type Question = {
   id: string
   question: string
@@ -162,17 +164,41 @@ export function emptyTranscript(): Transcript {
   return { messages: [], seenThrough: -1, activeTurn: null, draft: null, queue: [], questions: [], toolResults: {} }
 }
 
-/** A message from this device that the server does not have yet, with the files that `keepSent` knows. It is `queued` while
- *  another turn runs, and then stands with the waiting messages. */
-export type Unsent = Message & { queued?: boolean }
-export function unsentMessage(id: string, text: string, replyTo?: MessageQuote, queued = false): Unsent {
-  return { id, role: 'user', blocks: [...sentBlocks(id), ...text ? textMessage(id + '/text', text).blocks : []], ...(replyTo && { replyTo }), ...(queued && { queued }) }
+/** A message from this device that the history does not have yet, with the files that `keepSent` knows. `during` is the turn that ran
+ *  when it was sent, as long as Kami has not read it there. */
+export type Unsent = Message & { during?: number }
+export function unsentMessage(id: string, text: string, replyTo?: MessageQuote, during?: number | null): Unsent {
+  return { id, role: 'user', blocks: [...sentBlocks(id), ...text ? textMessage(id + '/text', text).blocks : []], ...(replyTo && { replyTo }), ...(during != null && { during }) }
 }
 
-/** What becomes of an unsent message as the chat goes on: nothing once the server shows it, and a message in the chat once no turn runs. */
+/** What becomes of an unsent message as the chat goes on: nothing once the history or the queue shows it. */
 export function settleUnsent(message: Unsent, state: Transcript): Unsent | undefined {
-  if (state.messages.some(item => item.id === message.id) || message.queued && state.queue.some(item => item.id === message.id)) return
-  return message.queued && state.activeTurn === null ? { ...message, queued: false } : message
+  if (state.messages.some(item => item.id === message.id) || visibleQueue(state, [message]).some(item => item.id === message.id)) return
+  if (message.during !== undefined && state.queue.some(item => item.id === message.id && item.read)) { const { during: _, ...read } = message; return read }
+  return message
+}
+
+const joining = new WeakMap<QueueItem, Message>()
+function joiningMessage(item: QueueItem): Message {
+  const known = joining.get(item)
+  if (known) return known
+  const { placement: _, read: _read, ...data } = item, message: Message = { ...data, role: 'user' }
+  joining.set(item, message)
+  return message
+}
+
+/** The chat as it stands: the history, what was sent and is not in it yet, and the answer that is being written. What was sent while Kami
+ *  worked stands below that answer, until Kami has read it and goes on under it. */
+export function chatMessages(state: Transcript, unsent: Unsent[] = []): Message[] {
+  const known = new Set([...state.messages, ...visibleQueue(state, unsent)].map(item => item.id)), before: Message[] = [], after: Message[] = []
+  for (const item of state.queue) if (!known.has(item.id)) {
+    known.add(item.id)
+    const later = item.placement === 'steering' && !item.read
+    const sent = unsent.find(message => message.id === item.id)
+    ;(later ? after : before).push(sent ?? joiningMessage(item))
+  }
+  for (const message of unsent) if (!known.has(message.id)) (message.during !== undefined && (!state.draft || state.draft.turn === message.during) ? after : before).push(message)
+  return [...state.messages, ...before, ...(state.draft ? [attemptMessage(state.draft)] : []), ...after]
 }
 
 export function textMessage(id: string, text: string, role: Message['role'] = 'user'): Message {
@@ -183,10 +209,12 @@ export function messageText(message: MessageData) {
   return message.blocks.filter(block => block.type === 'text').map(block => block.text).join('\n')
 }
 
-export function visibleQueue(state: Transcript, displayedMessages: Message[]) {
+/** What waits for a turn of its own while another one runs. Everything else that was sent stands in the chat, also a message that found no
+ *  turn: the one that runs now is its own. */
+export function visibleQueue(state: Transcript, unsent: Unsent[] = []) {
   if (state.activeTurn === null) return []
-  const displayed = new Set(displayedMessages.map(message => message.id))
-  return state.queue.filter(item => !displayed.has(item.id))
+  return state.queue.filter(item => item.placement === 'queued' && !state.messages.some(message => message.id === item.id)
+    && !unsent.some(message => message.id === item.id && message.during === undefined))
 }
 
 const replyGroups = new WeakMap<Message, { parts: Message[]; reply: Message }>()
@@ -340,6 +368,12 @@ export function attemptMessage(attempt: Attempt): Message {
   return { id: attempt.attemptId, role: 'assistant', turn: attempt.turn, step: attempt.step, streaming: true, blocks }
 }
 
+/** A step begins with everything that waited for it. */
+function readBy({ queue, draft }: Transcript, next: { turn: number; step: number }): QueueItem[] {
+  if (draft && draft.turn === next.turn && draft.step === next.step || !queue.some(item => item.placement === 'steering' && !item.read)) return queue
+  return queue.map(item => item.placement === 'steering' ? { ...item, read: true } : item)
+}
+
 export function applyStreamEvent(state: Transcript, kind: string, data: unknown): Transcript {
   if (kind === 'session') return applySessionEvent(state, data as SessionEvent)
   const through = (data as { throughSeq?: number | null })?.throughSeq
@@ -351,7 +385,10 @@ export function applyStreamEvent(state: Transcript, kind: string, data: unknown)
   if (kind === 'chat.idle') return { ...state, draft: null, activeTurn: null }
   if (kind === 'chat.sign') return { ...state, signs: addSign(state.signs, data as Sign) }
   if (kind === 'chat.marks') return { ...state, marks: mergeMarks(state.marks, (data as { marks: ChatMarks }).marks) }
-  if (kind === 'queue.state') return { ...state, queue: (data as { queue: QueueItem[] }).queue }
+  if (kind === 'queue.state') {
+    const read = new Set(state.queue.filter(item => item.read).map(item => item.id))
+    return { ...state, queue: (data as { queue: QueueItem[] }).queue.map(item => read.has(item.id) ? { ...item, read: true } : item) }
+  }
   if (kind === 'permissions.state') return { ...state, permission: data as SessionPermission }
   if (kind === 'drafts.state') {
     const { drafts, posts } = data as { drafts?: SavedDraft[]; posts?: SavedPost[] }
@@ -374,14 +411,14 @@ export function applyStreamEvent(state: Transcript, kind: string, data: unknown)
         applyChunk(texts, record.chunk)
       }
     }
-    return { ...state, draft: { ...attempt, revision: baseline.revision, texts } }
+    return { ...state, queue: readBy(state, attempt), draft: { ...attempt, revision: baseline.revision, texts } }
   }
   if (kind !== 'assistant-stream') return state
   const { frame } = data as { frame: Frame }
   if (frame.type === 'start') {
     if (state.draft && frame.revision < state.draft.revision) return state
     if (state.draft?.attemptId === frame.attemptId) return state
-    return { ...state, draft: { ...frame, nextIndex: 0, texts: {} } }
+    return { ...state, queue: readBy(state, frame), draft: { ...frame, nextIndex: 0, texts: {} } }
   }
   const draft = state.draft
   if (!draft || frame.attemptId !== draft.attemptId || frame.revision < draft.revision) return state

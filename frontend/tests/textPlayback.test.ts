@@ -117,6 +117,14 @@ test('user messages stay immediate while an earlier assistant text is still play
   assert.ok(player.pending)
 })
 
+test('a next step that is early leaves the last one over what was sent under it', () => {
+  const asked = textMessage('ask', '查一下'), steer = textMessage('steer', '坐火车'), player = ready([asked])
+  const writing = (id: string, step: number) => ({ ...assistant('文字。'.repeat(4), id, step), streaming: true })
+  player.sync([asked, writing('a', 1), steer], true, 0, 0); tick(player, 0, 3000)
+  player.sync([asked, steer, writing('b', 2)], true, 0, 3000); tick(player, 3000, 6000)
+  assert.deepEqual(player.view().messages.map(message => message.step ?? message.id), ['ask', 1, 'steer', 2])
+})
+
 test('initial history and prepended older pages do not replay', () => {
   const history = assistant('已有历史', 'old', 2)
   const player = ready([history])

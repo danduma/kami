@@ -445,12 +445,17 @@ func (r *NativeRuntime) SubmitMessage(ctx context.Context, message []byte) (stri
 		return "", err
 	}
 	defer release()
-	id, err := live.Agent.AcceptMessage(ctx, message)
+	var source struct{ Source struct{ Kind string } }
+	owner := json.Unmarshal(message, &source) == nil && source.Source.Kind == "user"
+	accept := live.Agent.AcceptMessage
+	if owner { // What the owner writes while Kami works belongs to that work.
+		accept = live.Agent.JoinMessage
+	}
+	id, err := accept(ctx, message)
 	if err != nil {
 		return "", err
 	}
-	var source struct{ Source struct{ Kind string } }
-	if r.UserMessageAccepted != nil && json.Unmarshal(message, &source) == nil && source.Source.Kind == "user" {
+	if owner && r.UserMessageAccepted != nil {
 		r.UserMessageAccepted()
 	}
 	r.kick()

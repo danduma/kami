@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applySessionEvent, applyStreamEvent, attemptMessage, emptyTranscript, groupAssistantReplies, messageResults, groupDisplayBlocks, showsNothing, messageBlocksForDisplay, messageText, textMessage, visibleQueue, turnEndNotice } from '../src/chat/transcript.ts'
+import { applySessionEvent, applyStreamEvent, attemptMessage, chatMessages, emptyTranscript, groupAssistantReplies, messageResults, groupDisplayBlocks, showsNothing, messageBlocksForDisplay, messageText, textMessage, visibleQueue, settleUnsent, unsentMessage, turnEndNotice, type Transcript, type Unsent } from '../src/chat/transcript.ts'
 
 test('replays history and replaces the in-flight text once its durable event arrives', () => {
   let state = applySessionEvent(emptyTranscript(), {
@@ -43,14 +43,14 @@ test('the idle first message skips the queue, while later messages stay in the q
   const first = textMessage('first', 'A')
   const queued = { ...first, placement: 'queued' }
   let state = applyStreamEvent(emptyTranscript(), 'queue.state', { queue: [queued] })
-  assert.deepEqual(visibleQueue(state, []), [])
+  assert.deepEqual(visibleQueue(state), [])
   state = applySessionEvent(state, { seq: 1, type: 'turn/start', data: { turn: 1 } })
   assert.deepEqual(visibleQueue(state, [first]), [])
   const second = { ...textMessage('second', 'B'), placement: 'queued' }
   state = applyStreamEvent(state, 'queue.state', { queue: [second] })
-  assert.deepEqual(visibleQueue(state, [first]).map(item => item.id), ['second'])
+  assert.deepEqual(visibleQueue(state).map(item => item.id), ['second'])
   state = applySessionEvent(state, { seq: 2, type: 'user/message', data: second })
-  assert.deepEqual(visibleQueue(state, state.messages), [])
+  assert.deepEqual(visibleQueue(state), [])
 })
 
 test('keeps attachment-only messages, ordered text and tool blocks, and independent tool results', () => {
@@ -296,4 +296,37 @@ test('a tool that finishes changes only the results of its own message', () => {
   const finished = { ...running, b: { startedAt: 2, endedAt: 3 } }
   assert.equal(messageResults(one, finished), before[0])
   assert.deepEqual(messageResults(two, finished), { b: { startedAt: 2, endedAt: 3 } })
+})
+
+test('a message sent while Kami works stands under the answer that is written, and over the one that it gets', () => {
+  const ids = (state: Transcript, unsent: Unsent[] = []) => chatMessages(state, unsent).map(message => message.role === 'assistant' ? 'step' + message.step : message.id)
+  const start = (step: number) => ({ frame: { type: 'start', attemptId: 'a' + step, revision: 1, turn: 1, step, startedAfterSeq: 0 } })
+  let state = applySessionEvent(emptyTranscript(), { seq: 1, type: 'user/message', data: { ...textMessage('first', 'Plan it') }, turn: 1 } as never)
+  state = applyStreamEvent({ ...state, activeTurn: 1 }, 'assistant-stream', start(1))
+  const sent = unsentMessage('more', 'By train', undefined, state.activeTurn)
+  assert.deepEqual(ids(state, [sent]), ['first', 'step1', 'more'])
+  // The Host has it. It is still the same message, once.
+  const queue = { queue: [{ ...textMessage('more', 'By train'), placement: 'steering' }] }
+  state = applyStreamEvent(state, 'queue.state', queue)
+  assert.deepEqual(visibleQueue(state), [])
+  assert.deepEqual(ids(state, [settleUnsent(sent, state)!]), ['first', 'step1', 'more'])
+  assert.deepEqual(ids(state), ['first', 'step1', 'more'], 'on another device')
+  assert.equal(chatMessages(state)[2], chatMessages(state)[2], 'its bubble is not drawn again with each word')
+  // The next step has read it. Its answer comes before the history does.
+  state = applyStreamEvent(state, 'assistant-stream', start(2))
+  const read = settleUnsent(settleUnsent(sent, state)!, state)!
+  assert.deepEqual(ids(state, [read]), ['first', 'more', 'step2'])
+  assert.deepEqual(ids(applyStreamEvent(state, 'queue.state', queue)), ['first', 'more', 'step2'])
+  state = applyStreamEvent(state, 'queue.state', { queue: [] })
+  assert.deepEqual(ids(state, [settleUnsent(read, state)!]), ['first', 'more', 'step2'], 'it never goes away')
+  state = applySessionEvent(state, { seq: 2, type: 'user/message', data: { ...textMessage('more', 'By train') }, turn: 1 } as never)
+  assert.equal(settleUnsent(read, state), undefined)
+  assert.deepEqual(ids(state), ['first', 'more', 'step2'])
+})
+
+test('a message that came too late for a turn stays in the chat until the next one begins', () => {
+  const state = applyStreamEvent({ ...emptyTranscript(), activeTurn: null }, 'queue.state', { queue: [{ ...textMessage('late', 'Hi'), placement: 'steering' }] })
+  assert.deepEqual(chatMessages(state).map(message => message.id), ['late'])
+  const next = applyStreamEvent({ ...state, activeTurn: 2 }, 'assistant-stream', { frame: { type: 'start', attemptId: 'b', revision: 1, turn: 2, step: 1, startedAfterSeq: 0 } })
+  assert.deepEqual(chatMessages(next, [unsentMessage('late', 'Hi', undefined, 1)]).map(message => message.id), ['late', 'b'])
 })

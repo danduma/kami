@@ -36,7 +36,7 @@ import { ActivityIndicator, Animated, AppState, Easing, Image, Keyboard, Platfor
 import { ArrowUp, ChevronDown, MessageCircleQuestion, Mic, Phone, Plus, ShieldAlert, Square, X } from 'lucide-react-native'
 import { TopicIcon } from './topics/TopicIcon'
 import type { AppRow } from '../../frontend/src/apps/bridge'
-import { attemptMessage, emptyTranscript, groupAssistantReplies, messageResults, messageText, settleUnsent, unsentMessage, visibleQueue, type Message, type Unsent } from '../../frontend/src/chat/transcript'
+import { chatMessages, emptyTranscript, groupAssistantReplies, messageResults, messageText, settleUnsent, unsentMessage, visibleQueue, type Message, type Unsent } from '../../frontend/src/chat/transcript'
 import type { TranscriptCache } from '../../frontend/src/chat/transcriptCache'
 import { ApiError, Controller, problem, type ModelSelection, type ModelSettings } from './api'
 import { activeEffort, effortNames } from '../../frontend/src/settings/effort'
@@ -232,10 +232,7 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
     catch (e) { setNotice(e instanceof Error ? e.message : '无法添加图片。') }
     finally { setPicking(false) }
   }
-  function isIdle() {
-    const transcript = cache.get(id)?.transcript
-    return !transcript || transcript.activeTurn === null && !transcript.queue.length
-  }
+  const isIdle = () => (cache.get(id)?.transcript.activeTurn ?? null) === null
   const livePermission = () => cache.get(id)?.transcript.permission?.mode ?? (permission?.id === id ? permission.mode : undefined)
   /** `tapped` is when the person sent it by hand, if they did. */
   async function deliver(content: string, files: LibraryEntry[] = [], tapped?: number, fromCard = false, replyTo?: MessageQuote) {
@@ -247,7 +244,7 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
     if (tapped !== undefined) timings.tap(id, messageId, tapped, cache.get(id)?.transcript ?? emptyTranscript(), files.length > 0)
     const own = files.map(({ uri, name, kind }) => ({ uri, name, image: kind === 'image' }))
     keepSent(messageId, own)
-    setPending({ ...unsentMessage(messageId, content, replyTo, !isIdle()), session: id })
+    setPending({ ...unsentMessage(messageId, content, replyTo, cache.get(id)?.transcript.activeTurn), session: id })
     try {
       const { messageId: accepted } = await api.send(id, content, files, messageId, fromCard, replyTo?.messageId)
       settle(true)
@@ -470,17 +467,10 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const touching = useRef(false)
   const turn = state.activeTurn
   const question = state.questions[0]
-  // It stands in the chat at once, or with the waiting messages while Kami still answers another one.
-  const unsent = useMemo(() => pending && settleUnsent(pending, state), [pending, state])
-  useEffect(() => { if (pending && unsent !== pending) setPending(current => current === pending ? unsent && { ...unsent, session: pending.session } : current) }, [pending, unsent, setPending])
-  const unseen = unsent?.queued ? undefined : unsent
-  const messages = useMemo(() => {
-    const messages = state.messages.slice()
-    if (unseen) messages.push(unseen)
-    const draft = state.draft ? attemptMessage(state.draft) : null
-    if (draft) messages.push(draft)
-    return messages
-  }, [state.messages, state.draft, unseen])
+  // It stands in the chat at once. Kami reads it at once too, also while it works on another one.
+  const unseen = useMemo(() => pending && settleUnsent(pending, state), [pending, state])
+  useEffect(() => { if (pending && unseen !== pending) setPending(current => current === pending ? unseen && { ...unseen, session: pending.session } : current) }, [pending, unseen, setPending])
+  const messages = useMemo(() => chatMessages(state, unseen && [unseen]), [state.messages, state.queue, state.activeTurn, state.draft, unseen])
   const reduced = useReducedMotion()
   // The height of what floats over the end of the chat. The first guess is a box of one line.
   const [dock, setDock] = useState(54)
@@ -536,7 +526,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   useEffect(() => { if (newcomer) onNewcomer() }, [newcomer, onNewcomer])
   const chiefState = useChiefState(id, state, awaiting || sending)
   useEffect(() => { onActivityChange(chiefState) }, [chiefState, onActivityChange])
-  const queue = visibleQueue(state, unseen ? [...state.messages, unseen] : state.messages)
+  const queue = visibleQueue(state, unseen && [unseen])
   const places = useMemo(() => messagePlaces(state.messages), [state.messages])
   const offers = offeredReplies(replies, places, state.marks, idle && !generating && !awaiting && !question)
   const screenReader = useScreenReader()
@@ -672,15 +662,12 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     <View pointerEvents="box-none" style={styles.dock} onLayout={({ nativeEvent }) => { if (!loading) setDock(Math.ceil(nativeEvent.layout.height)) }}>
     {/* The chat goes under the box, and is gone below it. */}
     {!loading && !unavailable && !writing && !themed && <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', '#fff']} locations={[0, .7]} style={styles.dockFade} />}
-    {(queue.length > 0 || unsent?.queued) && <View style={styles.queue}>
+    {queue.length > 0 && <View style={styles.queue}>
       {queue.map(item => <View key={item.id} style={s.row}><QueuedPictures message={item} />
-        <Text numberOfLines={1} style={[s.caption, { flex: 1 }]}>{t(item.placement === 'steering' ? '引导中' : '排队中') + ' · '}{messageText(item) || t('附件')}</Text>
+        <Text numberOfLines={1} style={[s.caption, { flex: 1 }]}>{t('排队中') + ' · '}{messageText(item) || t('附件')}</Text>
         <Pressable accessibilityRole="button" style={styles.steer} onPress={() => action(() => api.updateQueue(id, item.id, true))}><Text style={s.caption}>{t('引导')}</Text></Pressable>
         <IconButton label={t('删除排队消息')} onPress={() => action(() => api.updateQueue(id, item.id, false))}><X size={16} color={muted} /></IconButton>
       </View>)}
-      {unsent?.queued && <View style={[s.row, { minHeight: 44 }]}><QueuedPictures message={unsent} />
-        <Text numberOfLines={1} style={[s.caption, { flex: 1 }]}>{messageText(unsent) || t('附件')}</Text><ActivityIndicator size="small" color={muted} style={{ marginRight: 12 }} />
-      </View>}
     </View>}
     {old && !!error && <View style={[composerStyles.note, styles.dockNote, s.row]}><Hint>{t(error)}</Hint><TextAction label="Retry" onPress={reload} /></View>}
     {reconnecting && !(loading && !replies.length) && <View pointerEvents="none" style={[composerStyles.note, styles.dockNote]}><Hint>{t('正在重新连接…')}</Hint></View>}

@@ -34,6 +34,7 @@ type NativeLoop struct {
 	// later message may be admitted while a model or tool call is running.
 	mu       sync.Mutex
 	turnOpen bool
+	steered  signal // something came for the next step
 	// streamMu guards process-local Assistant attempt frames. Slow observers
 	// are dropped instead of stalling provider reads or durable Session writes.
 	streamMu             sync.Mutex
@@ -415,14 +416,27 @@ func (a *NativeLoop) UpdateQueuedMessage(ctx context.Context, id string, steer b
 		if _, err := a.append("agent/inbox/spliced", splice, nil, nil); err != nil {
 			return err
 		}
-		return a.session.Flush(ctx)
+		if err := a.session.Flush(ctx); err != nil {
+			return err
+		}
+		if steer {
+			a.steered.wake()
+		}
+		return nil
 	}
 	return ErrQueuedMessageNotFound
 }
 
+// appendInboxMessage chooses the target itself if it is empty: the running turn, or else a new one.
 func (a *NativeLoop) appendInboxMessage(ctx context.Context, target string, message json.RawMessage) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if target == "" {
+		target = "next-turn"
+		if a.turnOpen {
+			target = "next-step"
+		}
+	}
 	var identity struct {
 		ID string `json:"id"`
 	}
@@ -453,6 +467,9 @@ func (a *NativeLoop) appendInboxMessage(ctx context.Context, target string, mess
 			err = errors.Join(err, undo)
 		}
 		return "", err
+	}
+	if target == "next-step" {
+		a.steered.wake()
 	}
 	return identity.ID, nil
 }
@@ -740,7 +757,7 @@ func (a *NativeLoop) runClaimed(ctx context.Context, releaseAdmission func()) (a
 		if projectionErr != nil {
 			return "", projectionErr
 		}
-		response, modelErr := a.completeNativeStep(ctx, turn, step, messages)
+		response, modelErr := a.completeNativeStep(a.withSteers(ctx, claimed), turn, step, messages)
 		if modelErr != nil {
 			return "", modelErr
 		}
@@ -782,7 +799,8 @@ func (a *NativeLoop) runClaimed(ctx context.Context, releaseAdmission func()) (a
 		}
 		// Kami may end its own work without a word, but not when it did nothing.
 		empty := !said && !concluded && len(response.ToolCalls) == 0 && !maxTokensSeen && (forUser || !worked)
-		again := empty && !askedAgain && step < a.maxSteps
+		// What the person wrote meanwhile gets the next step anyway.
+		again := empty && !askedAgain && step < a.maxSteps && len(a.session.Inbox().NextStep) == 0
 		if again {
 			askedAgain = true
 			a.repeatReminders = append(a.repeatReminders, emptyAnswerReminder())
@@ -1386,6 +1404,7 @@ func nativeSurfaceModelMessages(surface sessionformat.Surface, toolName func(str
 			continue
 		}
 		var value struct {
+			ID             string
 			ProviderReplay *modeldata.ProviderReplay `json:"providerReplay"`
 			IsError        bool                      `json:"isError"`
 			Role           string                    `json:"role"`
@@ -1414,7 +1433,7 @@ func nativeSurfaceModelMessages(surface sessionformat.Surface, toolName func(str
 		if err := json.Unmarshal(raw, &value); err != nil {
 			return nil, err
 		}
-		message := Message{Role: value.Role, ToolCallID: value.ToolCallID, IsError: value.IsError, ProviderReplay: value.ProviderReplay, SourceSeq: seq, SourceKind: value.Source.Kind}
+		message := Message{Role: value.Role, ToolCallID: value.ToolCallID, IsError: value.IsError, ProviderReplay: value.ProviderReplay, SourceSeq: seq, SourceID: value.ID, SourceKind: value.Source.Kind}
 		var textParts []string
 		var orderedBlocks []agentcontent.ContentBlock
 		var assistantOrder []modeldata.AssistantOutputBlock

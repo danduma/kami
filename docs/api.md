@@ -78,7 +78,7 @@ Serve a custom browser UI from the same origin as the Controller API, or use the
 | PUT /v1/sessions/{id}/title | Rename an ordinary chat with `{"title":"…"}`; returns the normalized title |
 | PUT /v1/sessions/{id}/read | Report reading up to an event with `{"seq":12}`. The highest of all devices counts; `chat.read` on the Host stream tells the others |
 | DELETE /v1/sessions/{id} | Archive a top-level session and retain its data on disk. A topic's main chat returns `409 topic_chat_fixed`; archive the topic instead |
-| POST /v1/sessions/{id}/messages?id= | JSON content or multipart content/files/images. The optional `id` is a lowercase UUID chosen by the client; repeating it does not add a second message |
+| POST /v1/sessions/{id}/messages?id= | JSON content or multipart content/files/images. The optional `id` is a lowercase UUID chosen by the client; repeating it does not add a second message. A message that comes while a turn runs joins that turn at its next step |
 | GET /v1/sessions/{id}/events?after=&limit= | Durable events and nextCursor for active or cold sessions |
 | GET /v1/sessions/{id}/transcript?before=&limit= | Web transcript, paged by whole turns for active and cold sessions |
 | GET /v1/host/stream?cursors= | One account Host SSE per client, multiplexing session chat events, task catalog changes and transient plugin UI streams |
@@ -623,6 +623,13 @@ synchronize controls. `session.cursor` advances over filtered private records
 without revealing them. `session.unavailable` invalidates an unavailable cached
 chat. Per-session durable sequences remain the recovery authority; no global
 journal, Redis event queue or client receipt acknowledgement is introduced.
+
+A message of the owner that comes while a turn runs belongs to that turn. It
+is in `queue.state` with the placement `steering` until the next step takes it
+into the history. A coding agent that runs a chat gets it into its running
+turn: what it had said until it read the message is saved first, then the
+message, and then its answer. If it does not read the message in that turn,
+the message is the next one. `queued` marks what waits for a turn of its own.
 
 A successful message POST returns 202 with a `messageId`. Queue operations
 use that ID and return 204 on success. A queue entry that is no longer

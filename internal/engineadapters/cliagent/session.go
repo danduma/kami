@@ -45,9 +45,10 @@ type session struct {
 	detached    chan struct{}
 	tools       map[string]bool // that run now
 	log         sessionLog
-	rewrites    int        // of the journal, under mu
-	atTool      bool       // the turn has come to a tool, so another request would follow
-	disposing   sync.Mutex // taken before mu
+	rewrites    int                    // of the journal, under mu
+	atTool      bool                   // the turn has come to a tool, so another request would follow
+	saying      enginebridge.LiveEvent // the text of the agent that has not ended yet
+	disposing   sync.Mutex             // taken before mu
 	nextDispose time.Time
 
 	// The bytes of the journal, and of it when it was last compacted; see prune.go.

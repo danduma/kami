@@ -30,9 +30,15 @@ func (s *session) event(ev driver.Event) {
 		kind := "text.delta"
 		if ev.Kind == driver.Reasoning {
 			kind = "reasoning.delta"
+		} else {
+			if s.saying.Message != ev.MessageID {
+				s.saying = enginebridge.LiveEvent{Type: kind, Message: ev.MessageID}
+			}
+			s.saying.Text += ev.Text
 		}
 		for _, r := range s.data.Runs {
-			if !r.State.Terminal() && r.Sent && (r.Turn == ev.TurnID || r.Turn == "") {
+			// Before a correction is read, what the agent says belongs to the work before it.
+			if !r.State.Terminal() && r.Sent && (r.Turn == ev.TurnID || r.Turn == "" && !r.Steer) {
 				s.broadcast(r.ID, enginebridge.LiveEvent{Type: kind, Text: ev.Text, Message: ev.MessageID})
 			}
 		}
@@ -55,6 +61,7 @@ func (s *session) event(ev driver.Event) {
 		}
 		s.turnLive = true
 		s.currentTurn = ev.TurnID
+		s.saying = enginebridge.LiveEvent{}
 		linked := false
 		// A stopped message can still begin its turn before the CLI reads the interrupt.
 		// That turn is not the turn of a message sent after it: Applied links that one.
@@ -120,6 +127,7 @@ func (s *session) event(ev driver.Event) {
 			if (r.Message.ID == ev.MessageID || source != "" && r.Follows == source) && !r.State.Terminal() {
 				if r.State.Context != "applied" {
 					s.relayed(r, "delivered")
+					s.tellJoined(r, ev.TurnID)
 				}
 				r.State.Context = "applied"
 				r.State.Execution = "running"
@@ -156,6 +164,7 @@ func (s *session) event(ev driver.Event) {
 			s.engine.poolState(s.ref.Handle, s.conn, true, s.data.Background)
 		}
 	case driver.Said:
+		s.saying = enginebridge.LiveEvent{}
 		for _, r := range s.data.Runs {
 			if !r.State.Terminal() && r.Sent && r.Turn == ev.TurnID {
 				r.Text = ev.Text
@@ -221,6 +230,25 @@ func (s *session) event(ev driver.Event) {
 		}
 	}
 	_ = s.record(string(ev.Kind), &ev, ev.Kind == driver.Applied || ev.Kind == driver.TurnEnded || ev.Kind == driver.Background || ev.Kind == driver.Said)
+}
+
+// tellJoined tells those who follow a turn that the agent has read another message in it, and
+// what it had said until then. It reads a message between two of its own, and some CLIs prove
+// it only a moment later: a text that has begun and not ended is the answer to the new message.
+func (s *session) tellJoined(r *run, turn string) {
+	if !r.Steer {
+		return
+	}
+	joined := false
+	for _, other := range s.data.Runs {
+		if other != r && !other.State.Terminal() && other.Turn == turn && other.State.Context == "applied" {
+			s.broadcast(other.ID, enginebridge.LiveEvent{Type: "joined", Message: r.ID, Text: other.Text})
+			joined = true
+		}
+	}
+	if joined && s.saying.Text != "" {
+		s.broadcast(r.ID, s.saying)
+	}
 }
 
 // noteTool adds a tool to a list. One that is told of again gets its text in the entry that

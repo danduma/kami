@@ -280,7 +280,6 @@ export const chinese: Readonly<Record<string, string>> = {
   "Back to latest": "回到最新消息",
   "Queued messages": "排队中的消息",
   "Attachment": "附件",
-  "Waiting to steer": "等待引导",
   "Steer": "引导",
   "Delete": "删除",
   "{name} is empty.": "{name} 是空文件。",

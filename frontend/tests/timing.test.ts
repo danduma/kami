@@ -47,7 +47,7 @@ function device() {
       const messages = [...state.messages, ...view.pending.filter(id => !state.messages.some(message => message.id === id)).map(id => textMessage(id, 'x'))]
       if (state.draft) messages.push(attemptMessage(state.draft))
       player.sync(messages, view.typing, 0, now)
-      const screen = (): Screen => ({ transcript: state, playback: player.view(), queue: visibleQueue(state, messages), sign: view.sign, emoji: view.emoji, following: () => view.following, connecting: view.connecting, opacity: view.opacity })
+      const screen = (): Screen => ({ transcript: state, playback: player.view(), queue: visibleQueue(state), sign: view.sign, emoji: view.emoji, following: () => view.following, connecting: view.connecting, opacity: view.opacity })
       timings.look(chat, screen)
       return it
     },

@@ -27,14 +27,12 @@ test('nothing is guessed when the server has another number of pictures, or the 
   assert.equal(withOwnCopies(other), other.blocks)
 })
 
-test('an unsent message waits beside a running turn, joins the chat when none runs, and gives way to the server', () => {
-  const chat = emptyTranscript(), waiting = unsentMessage('m3', 'Hi', undefined, true)
-  assert.equal(settleUnsent(waiting, { ...chat, activeTurn: 1 }), waiting)
-  assert.equal(settleUnsent(waiting, chat)?.queued, false)
-  const joined = settleUnsent(waiting, chat)!
-  assert.equal(settleUnsent(joined, { ...chat, activeTurn: 2 }), joined)
-  assert.equal(settleUnsent(waiting, { ...chat, activeTurn: 1, queue: [{ ...waiting, placement: 'queued' }] }), undefined)
-  assert.equal(settleUnsent(joined, { ...chat, messages: [textMessage('m3', 'Hi')] }), undefined)
+test('an unsent message stays in the chat until the server shows it', () => {
+  const chat = emptyTranscript(), sent = unsentMessage('m3', 'Hi', undefined, 1)
+  assert.equal(settleUnsent(sent, { ...chat, activeTurn: 1 }), sent)
+  assert.equal(settleUnsent(sent, { ...chat, activeTurn: 1, queue: [{ ...sent, placement: 'steering' }] }), sent)
+  assert.equal(settleUnsent(sent, { ...chat, activeTurn: 1, queue: [{ ...sent, placement: 'queued' }] }), undefined)
+  assert.equal(settleUnsent(sent, { ...chat, messages: [textMessage('m3', 'Hi')] }), undefined)
 })
 
 test('the list outlives the app and stays short', () => {

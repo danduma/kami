@@ -89,7 +89,8 @@ type CLIConversation struct {
 	// background work that has no native model.
 	OneOff bool
 
-	mu sync.Mutex // one turn at a time; the native loop asks one at a time anyway
+	mu            sync.Mutex // one turn at a time; the native loop asks one at a time anyway
+	subscriptions map[string]enginebridge.Subscription
 }
 
 var _ agent.StreamingModel = (*CLIConversation)(nil)
@@ -138,7 +139,15 @@ func (c *CLIConversation) StreamChunks(ctx context.Context, messages []agent.Mes
 		}()
 	}
 	var run enginebridge.RunRef
-	if state.Run != "" && state.Through == through {
+	steering := c.steering(ctx, session, &state)
+	runs := steering.claimed(ctx, messages, through)
+	if len(runs) > 0 {
+		// The CLI has read these messages while it worked on the one before.
+		state.Run, state.Through = runs[0].Handle, through
+		if err := c.State.Save(c.Chat, c.Route, state); err != nil {
+			return modeldata.AssistantMessage{}, err
+		}
+	} else if state.Run != "" && state.Through == through {
 		// The Host stopped while this turn ran: follow it instead of sending it twice.
 		run = enginebridge.RunRef{Session: session.Ref(), Handle: state.Run}
 		if _, err := session.Inspect(ctx, run); err != nil {
@@ -167,14 +176,21 @@ func (c *CLIConversation) StreamChunks(ctx context.Context, messages []agent.Mes
 			return modeldata.AssistantMessage{}, err
 		}
 	}
-	text, worked, err := c.follow(ctx, session, run, sink)
+	if len(runs) == 0 {
+		runs = []enginebridge.RunRef{run}
+	}
+	text, worked, err := c.follow(ctx, session, runs, steering, sink)
+	steering.settle(context.WithoutCancel(ctx), err != nil)
 	settled := state
 	settled.Run = ""
 	if err == nil {
 		settled.Answer = digest(text)
 	}
 	if err == nil || errors.Is(err, errTurnCancelled) || ctx.Err() != nil {
-		if inspected, inspectErr := session.Inspect(context.WithoutCancel(ctx), run); inspectErr == nil && (inspected.Context == "applied" || inspected.Execution == "completed") {
+		if !slices.ContainsFunc(runs, func(run enginebridge.RunRef) bool {
+			inspected, err := session.Inspect(context.WithoutCancel(ctx), run)
+			return err != nil || inspected.Context != "applied" && inspected.Execution != "completed"
+		}) {
 			settled.Synced = through
 		}
 	}
@@ -229,35 +245,72 @@ func (c *CLIConversation) session(ctx context.Context, state *sessionmeta.Engine
 
 var errTurnCancelled = errors.New("the turn was stopped")
 
-// follow streams the run until it ends. Text deltas are partial; the answer is the
-// run's result, which closes the text block. It also tells whether the agent used a tool.
-func (c *CLIConversation) follow(ctx context.Context, session enginebridge.Session, run enginebridge.RunRef, sink agent.ModelStreamSink) (answer string, worked bool, err error) {
-	sub, err := session.Subscribe(ctx, run)
+// follow streams the runs until they end, or until the CLI reads another message of the owner,
+// and returns what it said. It also tells whether the agent used a tool.
+func (c *CLIConversation) follow(ctx context.Context, session enginebridge.Session, runs []enginebridge.RunRef, steering *steering, sink agent.ModelStreamSink) (string, bool, error) {
+	blocks := &chunkBlocks{sink: sink}
+	var answers []string
+	last, worked := "", false
+	for _, run := range runs {
+		output, used, joined, err := c.followRun(ctx, session, run, steering, blocks)
+		worked = worked || used
+		if err != nil {
+			return "", worked, err
+		}
+		// Messages that were read in one turn have one answer.
+		if text := outputText(output); strings.TrimSpace(text) != "" && (output.ID == "" || output.ID != last) {
+			answers = append(answers, text)
+		}
+		if last = output.ID; joined {
+			break
+		}
+	}
+	answer := strings.Join(answers, "\n\n")
+	return answer, worked, blocks.finish(answer)
+}
+
+// followRun streams one run. Text deltas are partial; the answer is the run's result. If the
+// CLI reads another message on the way, what it said until then is the answer to this one.
+func (c *CLIConversation) followRun(ctx context.Context, session enginebridge.Session, run enginebridge.RunRef, steering *steering, blocks *chunkBlocks) (output enginebridge.FinalOutput, worked, joined bool, err error) {
+	sub, err := c.subscribe(ctx, session, run)
 	if err != nil {
-		return "", worked, err
+		return output, false, false, err
 	}
 	defer sub.Cancel()
-	blocks := &chunkBlocks{sink: sink}
+	if state, err := session.Inspect(ctx, run); err == nil && !state.Terminal() && steering.joins(ctx) {
+		return output, false, true, nil // Read while the Host was away.
+	}
+	more := steering.changed()
+	steering.arrived(ctx)
 	events := sub.Events
 	for events != nil {
 		select {
 		case <-ctx.Done():
 			_ = session.Cancel(context.WithoutCancel(ctx), run)
-			return "", worked, ctx.Err()
+			return output, worked, false, ctx.Err()
+		case <-more:
+			more = steering.changed()
+			steering.arrived(ctx)
 		case event, open := <-events:
 			if !open {
 				events = nil
 				break
 			}
+			if event.Type == "joined" {
+				if steering.joined(event.Message) {
+					return enginebridge.FinalOutput{Content: []enginebridge.ContentBlock{{Type: "text", Text: event.Text}}}, worked, true, nil
+				}
+				continue
+			}
 			worked = worked || event.Type == "tool.started"
 			if err := blocks.live(event); err != nil {
-				return "", worked, err
+				return output, worked, false, err
 			}
 		}
 	}
 	state, err := session.Inspect(ctx, run)
 	if err != nil {
-		return "", worked, err
+		return output, worked, false, err
 	}
 	if c.Ran != nil {
 		c.Ran(state)
@@ -265,20 +318,27 @@ func (c *CLIConversation) follow(ctx context.Context, session enginebridge.Sessi
 	switch state.Execution {
 	case "completed":
 	case "cancelled":
-		return "", worked, errTurnCancelled
+		return output, worked, false, errTurnCancelled
 	case "failed":
 		if state.Failure != nil {
-			return "", worked, state.Failure
+			return output, worked, false, state.Failure
 		}
-		return "", worked, enginebridge.NewError("engine_unavailable", "the agent failed")
+		return output, worked, false, enginebridge.NewError("engine_unavailable", "the agent failed")
 	default:
 		// The subscription ended without an end, as when the engine closes.
-		return "", worked, enginebridge.NewError("engine_unavailable", "the agent stopped before it answered")
+		return output, worked, false, enginebridge.NewError("engine_unavailable", "the agent stopped before it answered")
 	}
-	output, err := session.Result(ctx, run)
-	if err != nil {
-		return "", worked, err
+	if output, err = session.Result(ctx, run); err != nil {
+		return output, worked, false, err
 	}
+	if steering.answered(ctx, output) {
+		// It read the message while the Host was away. The answer comes after that message.
+		return enginebridge.FinalOutput{}, worked, true, nil
+	}
+	return output, worked, false, nil
+}
+
+func outputText(output enginebridge.FinalOutput) string {
 	var text strings.Builder
 	for _, block := range output.Content {
 		if block.Type == "text" || block.Text != "" {
@@ -288,10 +348,7 @@ func (c *CLIConversation) follow(ctx context.Context, session enginebridge.Sessi
 			text.WriteString(block.Text)
 		}
 	}
-	if answer = strings.TrimSpace(text.String()); answer != "" {
-		answer = text.String()
-	}
-	return answer, worked, blocks.finish(answer)
+	return text.String()
 }
 
 // chunkBlocks turns live events into the block vocabulary of the native stream. Tool use
@@ -425,24 +482,8 @@ func (c *CLIConversation) input(messages []agent.Message, state sessionmeta.Engi
 	if text.Len() > 0 && len(owner) > 0 {
 		text.WriteString("The owner's message:\n\n")
 	}
-	var blocks []enginebridge.ContentBlock
-	for i, m := range owner {
-		if i > 0 {
-			text.WriteString("\n\n")
-		}
-		if m.SourceKind != "" && m.SourceKind != "user" {
-			text.WriteString("[" + m.SourceKind + ", from Kami] ")
-		}
-		text.WriteString(messageText(m))
-		for _, block := range m.ContentBlocks {
-			if block.Type != "image" || c.Resource == nil {
-				continue
-			}
-			if ref, ok := c.Resource(block); ok {
-				blocks = append(blocks, enginebridge.ContentBlock{Type: "resource", Resource: &ref})
-			}
-		}
-	}
+	words, blocks := c.owned(owner)
+	text.WriteString(words)
 	if len(owner) == 0 && text.Len() == 0 {
 		text.WriteString("Continue.")
 	}

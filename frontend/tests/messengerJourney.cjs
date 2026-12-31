@@ -16,7 +16,7 @@ const offer = 'You won, **congratulations**! How do we celebrate?\n```replies\nD
 async function main() {
   const work = await fs.mkdtemp(path.join(os.homedir(), '.kami-messenger-journey-')), shots = process.argv[2]
   const calls = [], problems = [], events = [], streams = new Set()
-  let seq = 0, browser, server, refuse = false, feedback = [], take, running = false
+  let seq = 0, browser, server, refuse = false, feedback = [], take, running = false, joined
   const fetched = []
   const marks = { ask: { kami: '🎉' }, first: { link: { topic: 'sport', title: 'Sport', sessionId: chat, seq: 0 } } }
   const tell = (type, data) => streams.forEach(stream => stream.write('event: host\ndata: ' + JSON.stringify({ sessionId: chat, type, data }) + '\n\n'))
@@ -77,7 +77,8 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><div classNam
         if (refuse) { response.writeHead(503, { 'Content-Type': 'application/json' }).end('{"error":"busy"}'); return }
         const id = url.searchParams.get('id'), words = raw.match(/name="content"\r\n\r\n([^\r]*)/)[1]
         const message = { id, source: 'user', blocks: [...words ? [text(id + '/0', words)] : [], { id: id + '/1', type: 'image', attachment: { attachmentId: 'sha256:1', name: 'tent.png', mediaType: 'image/png', width: 40, height: 40 } }] }
-        if (running) tell('queue.state', { queue: [{ ...message, placement: 'queued' }], throughSeq: seq }); else add('user/message', message)
+        if (running) joined = message
+        if (running) tell('queue.state', { queue: [{ ...message, placement: 'steering' }], throughSeq: seq }); else add('user/message', message)
         response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ messageId: id })); return
       }
       const body = raw ? JSON.parse(raw) : undefined
@@ -179,14 +180,28 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><div classNam
     await page.locator('.composer .draft-picture').waitFor({ state: 'detached' }); await taken()
     await drawn('.composer .draft-picture img'); assert.equal(await page.locator('.user-message .chat-image').count(), 1); refuse = false
 
-    // While Kami answers something else it stands with the waiting messages, also at once.
-    running = true; add('turn/start', { turn: 9 }); await button('Stop generating').waitFor()
-    await button('Send message').click(); await drawn('.message-queue .queue-pictures img')
-    await taken(); await button('Steer').waitFor(); await drawn('.message-queue .queue-pictures img')
-    assert.equal(await page.locator('.message-queue li').count(), 1)
-    if (shots) await page.screenshot({ path: path.join(shots, 'picture-waits.png') })
-    running = false; tell('queue.state', { queue: [], throughSeq: seq }); add('turn/end', { turn: 9, reason: { kind: 'completed' } })
-    await page.locator('.message-queue').waitFor({ state: 'detached' })
+    // While Kami works on something else, it stands in the chat at once too: under what Kami says just then, and over the answer to it.
+    const step = (step, words) => {
+      const attemptId = 'step-' + step
+      tell('assistant-stream', { frame: { type: 'start', attemptId, revision: 1, turn: 9, step, startedAfterSeq: seq } })
+      tell('assistant-stream', { frame: { type: 'chunk', attemptId, revision: 1, turn: 9, step, startedAfterSeq: seq, index: 0, chunk: { type: 'block-end', index: 0, block: { type: 'text', text: words } } } })
+    }
+    const order = async () => (await page.locator('.transcript').innerText()).split('\n').filter(line => ['I look for a place.', 'Two tents', 'There is room for two.'].includes(line.trim()))
+    running = true; add('turn/start', { turn: 9 }); step(1, 'I look for a place.'); await button('Stop generating').waitFor(); await page.getByText('I look for a place.').waitFor()
+    const joins = page.locator('.user-message', { hasText: 'Two tents' })
+    await box.fill('Two tents'); await button('Send message').click(); await joins.waitFor(); await joins.evaluate(bubble => { bubble.dataset.first = 'yes' })
+    assert.deepEqual(await order(), ['I look for a place.', 'Two tents'])
+    await taken(); await page.waitForTimeout(100); assert.deepEqual(await order(), ['I look for a place.', 'Two tents'])
+    assert.equal(await page.locator('.message-queue').count(), 0)
+    if (shots) await page.screenshot({ path: path.join(shots, 'picture-joins.png') })
+    // The next answer can be there before the history knows of the message.
+    step(2, 'There is room for two.'); await page.getByText('There is room for two.').waitFor()
+    assert.deepEqual(await order(), ['I look for a place.', 'Two tents', 'There is room for two.'])
+    add('assistant/message', { turn: 9, step: 1, message: { id: 'one', blocks: [text('one/0', 'I look for a place.')] } }); add('user/message', joined)
+    running = false; tell('queue.state', { queue: [], throughSeq: seq }); add('assistant/message', { turn: 9, step: 2, message: { id: 'two', blocks: [text('two/0', 'There is room for two.')] } }); add('turn/end', { turn: 9, reason: { kind: 'completed' } })
+    await button('Stop generating').waitFor({ state: 'detached' })
+    assert.deepEqual(await order(), ['I look for a place.', 'Two tents', 'There is room for two.'])
+    assert.equal(await joins.count(), 1); assert.equal(await joins.getAttribute('data-first'), 'yes', 'the same bubble stays')
     assert.deepEqual(fetched, [])
 
     // All of it is there after a restart, and nowhere a marker.

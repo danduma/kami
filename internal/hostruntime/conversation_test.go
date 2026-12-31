@@ -62,6 +62,7 @@ type fakeRun struct {
 	input  string
 	state  enginebridge.RunState
 	output string
+	turn   string // shared by the runs of one turn
 	done   chan struct{}
 	events chan enginebridge.LiveEvent
 }
@@ -190,7 +191,7 @@ func (j *memoryJournal) Append(_ context.Context, events []sessionformat.Event) 
 func (*memoryJournal) Close() error { return nil }
 
 // conversationLoop is a chat whose only model is a CLI: no native credentials exist.
-func conversationLoop(t *testing.T, engine *fakeCLI, state ConversationState, chat string) (*agent.NativeLoop, *sessionformat.LiveSession) {
+func conversationLoop(t *testing.T, engine ConversationEngine, state ConversationState, chat string) (*agent.NativeLoop, *sessionformat.LiveSession) {
 	t.Helper()
 	live, err := sessionformat.NewLiveSession(sessionformat.Header{Type: "session", Version: 4, ID: chat, CreatedAt: 1}, &memoryJournal{})
 	if err != nil {

@@ -9,7 +9,7 @@ import { useChief } from '../bots/chief'
 import { FirstActions } from './FirstActions'
 import { greetedBy, isGreeting } from './welcome'
 import { useLocale } from '../locale'
-import { Hammer, LoaderCircle, Palette, Phone, X } from 'lucide-react'
+import { Hammer, Palette, Phone, X } from 'lucide-react'
 import { HarnessAvatar } from '../HarnessAvatar'
 import { useChiefState } from '../bots/useChiefState'
 import { APIError, logChatTiming, postCalls, readTranscript, saveReaction, sendMessage, stopTurn, updateQueue } from '../api/controller'
@@ -70,7 +70,7 @@ import { usePlaybackPreference } from './usePlaybackPreference'
 import { WorkspaceHeader } from '../layout/WorkspaceHeader'
 import { useWide } from '../layout/wide'
 import { useDayPlace } from '../day/useDayPlace'
-import { attemptMessage, emptyTranscript, groupAssistantReplies, messageResults, messageText, settleUnsent, unsentMessage, visibleQueue, type Message, type Unsent } from './transcript'
+import { attemptMessage, chatMessages, emptyTranscript, groupAssistantReplies, messageResults, messageText, settleUnsent, unsentMessage, visibleQueue, type Unsent } from './transcript'
 import { keepSent } from './sentFiles'
 import { isMessageImage } from './attachments'
 import { QueuedPictures } from './QueuedPictures'
@@ -263,14 +263,9 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
     return () => { abort.abort(); unsubscribe(); unsubscribeConnection(); cache.cancelLoad(sessionId) }
   }, [cache, id, loadAttempt, userId])
 
-  const unsent = pending.flatMap(item => settleUnsent(item, transcript) ?? []), pendingMessages = unsent.filter(item => !item.queued)
-  const displayedMessages = useMemo(() => {
-    const messages: Message[] = [...transcript.messages, ...pending.flatMap(item => settleUnsent(item, transcript) ?? []).filter(item => !item.queued)]
-    const draft = transcript.draft ? attemptMessage(transcript.draft) : null
-    if (draft) messages.push(draft)
-    return messages
-  }, [transcript.messages, transcript.queue, transcript.activeTurn, transcript.draft, pending])
-  const queue = visibleQueue(transcript, displayedMessages), sendingNext = unsent.filter(item => item.queued)
+  const unsent = useMemo(() => pending.flatMap(item => settleUnsent(item, transcript) ?? []), [pending, transcript.messages, transcript.queue, transcript.activeTurn])
+  const displayedMessages = useMemo(() => chatMessages(transcript, unsent), [transcript.messages, transcript.queue, transcript.activeTurn, transcript.draft, unsent])
+  const queue = visibleQueue(transcript, unsent)
   const draft = transcript.draft ? attemptMessage(transcript.draft) : null
   const playbackAllowed = usePlaybackPreference()
   const playback = useTextPlayback(userId + '/' + id, displayedMessages,
@@ -281,7 +276,7 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
   const { called } = useChief()
   const grouped = groupAssistantReplies(playback.messages)
   const activeTurn = transcript.activeTurn
-  const newcomer = isMain && Boolean(id) && !hidden && !loading && !historyError && before === null && transcript.messages.length <= 1 && activeTurn === null && pendingMessages.length === 0
+  const newcomer = isMain && Boolean(id) && !hidden && !loading && !historyError && before === null && transcript.messages.length <= 1 && activeTurn === null && unsent.length === 0
   const starters = newcomer && transcript.messages.length === 1 && isGreeting(transcript.messages[0])
   const reminded = useFirstReminder(userId, starters && pageVisible) && starters
   const welcome = t("Hi, I'm {name}, and it's lovely to meet you!", { name: called })
@@ -303,12 +298,12 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
   useEffect(() => { if (newcomer) onNewcomer?.(starters) }, [newcomer, starters, onNewcomer])
   const said = useRef<{ opening: number; before: Set<string> }>(undefined)
   if (quick && !loading && !historyError && said.current?.opening !== quick.opening && (replies.length > 0 || !transcript.messages.length)) said.current = { opening: quick.opening, before: new Set(replies.map(message => message.id)) }
-  const shown = !quick ? replies : said.current?.opening === quick.opening ? replies.filter(message => !said.current!.before.has(message.id)) : [], talks = shown.length > 0 || pendingMessages.length > 0
+  const shown = !quick ? replies : said.current?.opening === quick.opening ? replies.filter(message => !said.current!.before.has(message.id)) : [], talks = shown.length > 0 || unsent.length > 0
   /** The quick window is only a message box until something is said in it. What waits elsewhere stays in Kami. */
   const still = !!quick && !talks
   useEffect(() => { quick?.onTalk(talks) }, [talks, quick?.opening])
   useEffect(() => { if (quick) { composerText.current?.about(undefined); composer.current?.focus() } }, [quick?.opening, loading])
-  const showWelcome = !quick && browserCards.cards.length === 0 && !agentCards.last.length && !loading && !historyError && transcript.messages.length === 0 && pendingMessages.length === 0 &&
+  const showWelcome = !quick && browserCards.cards.length === 0 && !agentCards.last.length && !loading && !historyError && transcript.messages.length === 0 && unsent.length === 0 &&
     !draft && !waiting && activeTurn === null && transcript.questions.length === 0
   useEffect(() => {
     if (awaitingMessage && !awaiting) setAwaitingMessage('')
@@ -397,7 +392,7 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
   // What the person sees, for the timings only. The dots are the first sign that Kami is working.
   const signShown = !loading && !historyError && (waiting || generating)
   const signStays = useLingering(signShown, 300)
-  const sign = currentSign(transcript, pendingMessages.at(-1)?.id ?? awaitingMessage)
+  const sign = currentSign(transcript, unsent.at(-1)?.id ?? awaitingMessage)
   const inView = !hidden && !drawerOpen && !filesOverlay && !calling && pageVisible
   useLayoutEffect(() => {
     if (!id) return
@@ -416,19 +411,17 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
     setFailure('')
     const messageId = messageIds.next(draftKey, text, files, replyTo?.messageId)
     if (tapped !== undefined) timings.tap(id, messageId, tapped, transcript, files.length > 0)
-    const showImmediately = transcript.activeTurn === null && transcript.queue.length === 0 && pendingMessages.length === 0
+    const idle = transcript.activeTurn === null && transcript.queue.length === 0 && unsent.length === 0
     const own = files.map(file => ({ uri: URL.createObjectURL(file), name: file.name, image: isMessageImage(file) }))
     keepSent(messageId, own)
-    if (showImmediately) {
-      following.current = true
-      if (!files.length) setAwaitingMessage(messageId) // Kami has nothing to answer while files are on their way.
-    }
-    setPending(items => [...items, unsentMessage(messageId, text, replyTo, !showImmediately)])
+    following.current = true
+    if (idle && !files.length) setAwaitingMessage(messageId) // Kami has nothing to answer while files are on their way.
+    setPending(items => [...items, unsentMessage(messageId, text, replyTo, transcript.activeTurn)])
     try {
       const { messageId: accepted } = await sendMessage(userId, id, text, files, messageId, fromCard, replyTo?.messageId)
       onAccepted(id, text)
       if (accepted !== messageId) keepSent(accepted, own)
-      if (showImmediately && files.length && mounted.current) setAwaitingMessage(accepted)
+      if (idle && files.length && mounted.current) setAwaitingMessage(accepted)
       if (accepted !== messageId && mounted.current) { // An older Host chooses its own IDs.
         setAwaitingMessage(current => current === messageId ? accepted : current)
         setPending(items => items.map(item => item.id === messageId ? { ...item, id: accepted } : item))
@@ -654,17 +647,14 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
               const panel = scroll.current
               if (panel) panel.scrollTop = panel.scrollHeight
             }}>{t('Back to latest')}</button>}
-            {!still && queue.length + sendingNext.length > 0 && <ul className="message-queue" aria-label={t('Queued messages')}>
+            {!still && queue.length > 0 && <ul className="message-queue" aria-label={t('Queued messages')}>
               {queue.map(item => <li key={item.id}><QueuedPictures message={item} />
                 <span className="queue-summary">{readAbout(messageText(item)).text || t('Attachment')}</span>
-                {item.placement === 'steering' ? <small>{t('Waiting to steer')}</small> : <>
-                  <button type="button" className="text-button" disabled={actionId === item.id}
-                    onClick={() => { void queueAction(item.id, 'steer') }}>{t('Steer')}</button>
-                  <button type="button" className="text-button" disabled={actionId === item.id}
-                    onClick={() => { void queueAction(item.id, 'delete') }}>{t('Delete')}</button>
-                </>}
+                <button type="button" className="text-button" disabled={actionId === item.id}
+                  onClick={() => { void queueAction(item.id, 'steer') }}>{t('Steer')}</button>
+                <button type="button" className="text-button" disabled={actionId === item.id}
+                  onClick={() => { void queueAction(item.id, 'delete') }}>{t('Delete')}</button>
               </li>)}
-              {sendingNext.map(item => <li key={item.id}><QueuedPictures message={item} /><span className="queue-summary">{readAbout(messageText(item)).text || t('Attachment')}</span><LoaderCircle className="spinner" size={14} aria-label={t('Sending')} /></li>)}
             </ul>}
             {id && !still && <MotionContext.Provider value={motion}><Arrivals items={transcript.questions.length ? [{ key: 'questions', node: <div className="question-dock">
               {transcript.questions.map(item => item.approval

@@ -87,7 +87,12 @@ export class TextPlayback {
         if (!previous.streaming || received.has(messageKey(previous))) continue
         const later = messages.findIndex(message => message.streaming && message.turn === previous.turn &&
           message.step !== undefined && previous.step !== undefined && message.step > previous.step)
-        if (later >= 0) messages = [...messages.slice(0, later), previous, ...messages.slice(later)]
+        if (later < 0) continue
+        // It keeps its place: what was sent while it was written stays under it.
+        const above = this.source.slice(0, this.source.indexOf(previous)).map(messageKey).reverse()
+        const after = above.map(key => messages.findIndex(message => messageKey(message) === key)).find(index => index >= 0)
+        const place = Math.min(later, after === undefined ? later : after + 1)
+        messages = [...messages.slice(0, place), previous, ...messages.slice(place)]
       }
     }
     const lastKnown = messages.reduce((last, message, index) => this.known.has(messageKey(message)) ? index : last, -1)

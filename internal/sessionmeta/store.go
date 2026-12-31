@@ -60,6 +60,16 @@ type EngineState struct {
 	// Answer is a digest of the harness's last answer, which the chat commits after
 	// Synced was saved; it is not news to the harness on its next turn.
 	Answer string `json:"answer,omitempty"`
+	// Steers are messages that went into the running turn and have no place in the chat yet.
+	Steers []EngineSteer `json:"steers,omitempty"`
+}
+
+// EngineSteer is a message of the chat's inbox, and the run that carries it.
+type EngineSteer struct {
+	Message string `json:"message"`
+	Run     string `json:"run"`
+	// Through is set once the message has its place in the chat, like that of the engine.
+	Through uint64 `json:"through,omitempty"`
 }
 type Store struct {
 	Root string

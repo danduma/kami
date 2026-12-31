@@ -18,7 +18,7 @@ It is the same Kami with the same memory in all of them. Nothing disappears by i
 - **@** brings a topic or an app into the chat: "@Travel when do we land?"
 - The **microphone** writes what you say. The **phone** button starts a [call](voice.md).
 
-You can write again while Kami is still busy. The message waits its turn. Press **Steer** on it if Kami should read it right away, and the square button if it should stop.
+You can write again while Kami is still busy, for example to add something or to change the direction. Kami reads the message at the next step of its work and goes on with it in mind; it does not start over. The square button stops the work.
 
 Kami can also put an emoji on your message when it has something to celebrate, laugh about or thank you for.
 
