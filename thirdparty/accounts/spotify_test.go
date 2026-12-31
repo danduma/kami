@@ -34,7 +34,7 @@ func TestSpotifyPKCE(t *testing.T) {
 			t.Fatal(u)
 		}
 		scopes := strings.Fields(q.Get("scope"))
-		for _, scope := range []string{"user-library-read", "user-top-read", "playlist-read-private"} {
+		for _, scope := range []string{"user-library-read", "user-top-read", "user-read-recently-played", "playlist-read-private"} {
 			if !slices.Contains(scopes, scope) {
 				t.Fatal("missing read scope", scope)
 			}
@@ -118,6 +118,7 @@ func TestSpotifyPlaylistPolicy(t *testing.T) {
 	}{
 		{"GET", "/me/tracks", "", true, false},
 		{"GET", "/me/top/tracks", "", true, false},
+		{"GET", "/me/player/recently-played?limit=50", "", true, false},
 		{"GET", "/search?q=fixture&type=track&limit=10", "", true, false},
 		{"POST", "/me/playlists", `{"name":"Fixture","public":false}`, false, true},
 		{"POST", "/me/playlists", `{"name":"Fixture","public":false,"collaborative":false,"description":"Test"}`, false, true},
