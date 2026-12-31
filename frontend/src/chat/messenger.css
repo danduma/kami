@@ -31,6 +31,8 @@
 .feedback-about { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--muted); }
 .quick-replies { margin-top: 12px; }
 .quick-replies button { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+/* With room to spare they are as wide as the longest of them. The tick has a place of its own, so that a choice moves nothing. */
+@media (min-width: 761px) { .quick-replies { width: fit-content; max-width: min(100%,560px); } div.quick-replies button { position: relative; padding-right: 38px; } .quick-replies button > svg { position: absolute; right: 13px; } }
 .quick-replies button[aria-pressed='true'] { border: 1px solid var(--accent); background: var(--accent-soft); opacity: 1; }
 .chat-options { position: relative; }
 .chat-options-panel { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; display: grid; gap: 8px; min-width: 230px; padding: 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--floating); box-shadow: var(--shadow); }
