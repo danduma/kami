@@ -24,7 +24,7 @@ import type { Topic } from './topics/topic'
 import { ThemesStore } from './themes/store'
 import { ThemesContext } from './themes/useChatThemes'
 import { forgetThemes, webThemes } from './themes/webKept'
-import { useCallback, useMemo, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocale } from './locale'
 import { ArrowLeft, PanelRight, X } from 'lucide-react'
 import { request, requestNow, followServer, APIError, archiveSession, renameSession, createSession, openAccount, readWaiting, accountStartError, readHostStream, getProactiveSettings, stopHost, onSignedOut, signOut, type SessionRow } from './api/controller'
@@ -360,7 +360,8 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
     return () => { window.removeEventListener('desktop:resume', resume); window.removeEventListener('online', resume); document.removeEventListener('visibilitychange', visible); connection.stop(); stopAgents(); unsubscribeSummaries() }
   }, [hostReady, userId, transcriptCache, appCache, agents, notices])
 
-  useEffect(() => hostReady ? followServer(userId, transcriptCache) : undefined, [hostReady, userId, transcriptCache])
+  // Before the first reads of the pages inside, which wait for a server that is away.
+  useLayoutEffect(() => hostReady ? followServer(userId, transcriptCache) : undefined, [hostReady, userId, transcriptCache])
   useEffect(() => hostReady ? topics.start(transcriptCache) : undefined, [hostReady, topics, transcriptCache])
   useEffect(() => hostReady ? themes.start(transcriptCache) : undefined, [hostReady, themes, transcriptCache])
   useEffect(() => hostReady ? waiting.follow(transcriptCache) : undefined, [hostReady, waiting, transcriptCache])
