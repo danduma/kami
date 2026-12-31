@@ -299,8 +299,9 @@ opened again by itself: the view reports `closedKami` until `reload` is called, 
 anyway" and "Remove". Removing it with its data works right away. The same rule holds on iPhone.
 
 This is a help, not proof. Only an app that is on the screen and not paused, while Kami is in front, is
-remembered. If two such apps are open, both are asked about. A fault in Kami itself or an empty battery looks the same and costs one
-extra tap, so the text must not blame the app: "Kami closed while this app was open." An app that means harm can avoid the
+remembered. If two such apps are open, both are asked about. In a chat such an app waits for a tap on **Open**. On the full
+screen the owner has just opened it, so it starts. Android tells why Kami ended, and after an update or when the owner ended
+Kami no app is asked about. On iPhone, a fault in Kami itself or an empty battery looks the same and costs one extra tap. An app that means harm can avoid the
 question: it sends its requests when Kami goes to the background, where Kami being ended is normal.
 
 So the list of addresses in `kami.json` stops honest mistakes, not an author who means harm. What such an app can

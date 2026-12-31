@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.JsPromptResult
@@ -40,7 +41,7 @@ class AppPage(context: Context, val address: AppAddress, folder: File, startScri
   /** A new number for each page that loads. What was said to or by an earlier page can be told by it. */
   var start = ++starts
     private set
-  val webView = WebView(context)
+  val webView: WebView = PageView(context)
   private val files = AppFiles(folder)
   // Tells what the app's own page says from what its frames say, which have the same way to us. The page's own
   // code should not find it, but nothing rests on that: a frame with the key can only say what the page can say
@@ -244,6 +245,17 @@ class AppPage(context: Context, val address: AppAddress, folder: File, startScri
 
   private fun refusal(status: Int, reason: String, more: Map<String, String> = emptyMap()) =
     WebResourceResponse("text/plain", "utf-8", status, reason, mapOf("Content-Security-Policy" to address.policy) + more, "".byteInputStream())
+
+  /**
+   * In a chat one finger scrolls the chat, and two belong to the page, for example to move a map. Otherwise the chat
+   * takes them as soon as they move. This holds until the last finger is lifted.
+   */
+  private inner class PageView(context: Context) : WebView(context) {
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+      if (isEmbedded && event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
+      return super.onTouchEvent(event)
+    }
+  }
 
   private inner class Client : WebViewClient() {
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {

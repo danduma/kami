@@ -1,7 +1,10 @@
 package com.kami.appview
 
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import expo.modules.kotlin.AppContext
@@ -45,9 +48,29 @@ class AppViewModule : Module() {
 // One for all of Kami, made when first needed. The apps left open by the last run are read only once.
 private var openApps: OpenApps? = null
 
+/** False if the system or the person ended the last run of Kami. Android tells the reason from version 11 on. */
+private fun mayBlameApps(context: Context, marks: File): Boolean {
+  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return true
+  val ends = try { context.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 0) } catch (_: RuntimeException) { return true }
+  // Web views have processes of their own, which are in this list too.
+  val end = ends.firstOrNull { it.processName == context.packageName } ?: return true
+  // An older end says nothing about the run that left the marks.
+  if (marks.listFiles().orEmpty().any { it.lastModified() > end.timestamp }) return true
+  return when (end.reason) {
+    ApplicationExitInfo.REASON_USER_REQUESTED, ApplicationExitInfo.REASON_USER_STOPPED, ApplicationExitInfo.REASON_PERMISSION_CHANGE,
+    ApplicationExitInfo.REASON_DEPENDENCY_DIED, PACKAGE_STATE_CHANGE, PACKAGE_UPDATED -> false
+    else -> true
+  }
+}
+// Named from Android 14 on. Before that an update counts as REASON_USER_REQUESTED.
+private const val PACKAGE_STATE_CHANGE = 15
+private const val PACKAGE_UPDATED = 16
+
 private fun AppContext.openApps() = openApps ?: run {
   val isInFront = (currentActivity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true
-  val apps = OpenApps(File(requireNotNull(reactContext).noBackupFilesDir, "open-apps"), isInFront)
+  val context = requireNotNull(reactContext)
+  val marks = File(context.noBackupFilesDir, "open-apps")
+  val apps = OpenApps(marks, isInFront, mayBlameApps(context, marks))
   val next = Thread.getDefaultUncaughtExceptionHandler()
   Thread.setDefaultUncaughtExceptionHandler { thread, error ->
     // Nothing more than this: there may be no memory left.

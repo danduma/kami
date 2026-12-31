@@ -5,7 +5,8 @@ import { appPath } from '../../../frontend/src/apps/bridge'
 import { mobileAppStorage, mobileBuildDisk } from '../appStorage'
 import { MobileAppMedia } from '../appMedia'
 import type { Controller } from '../api'
-import { appDeadline } from '../deadline'
+import { noStream, pagePatience, whenBack } from '../../../frontend/src/chat/whenBack'
+import { appDeadline, downloadDeadline } from '../deadline'
 import { AppLibrary } from './library'
 import { MobileAppCache } from './cache'
 
@@ -29,15 +30,28 @@ function pendingDeletions(account: string) {
   }
 }
 
+const isPage = (path: string) => /^\/v1\/apps\/[^/]+\/(view|builds\/[^/]+)$/.test(path)
+
 export function mobileAppCache(api: Controller) {
   const account = api.profile.server + '/' + api.profile.account
   const pending = pendingDeletions(account), storage = mobileAppStorage(account)
-  const builds = new AppLibrary(mobileBuildDisk(account), async (id, build, path) => {
-    const response = await api.response(appPath(id) + '/builds/' + encodeURIComponent(build) + '/files/' + path.split('/').map(encodeURIComponent).join('/'))
-    return new Uint8Array(await response.arrayBuffer())
-  }, value => sha256(value))
+  const builds = new AppLibrary(mobileBuildDisk(account), (id, build, path, size, part) => whenBack(async signal => {
+    const stop = new AbortController(), leave = () => stop.abort()
+    signal.addEventListener('abort', leave)
+    const timer = setTimeout(leave, downloadDeadline(part?.size ?? size))
+    try {
+      const response = await api.response(appPath(id) + '/builds/' + encodeURIComponent(build) + '/files/' + path.split('/').map(encodeURIComponent).join('/'),
+        { signal: stop.signal, headers: part && { Range: `bytes=${part.from}-${part.from + part.size - 1}` } })
+      const data = new Uint8Array(await response.arrayBuffer())
+      const wanted = part && response.status !== 206 ? data.slice(part.from, part.from + part.size) : data
+      // A connection that breaks can look like the end of the file. Then it is asked for again.
+      if (wanted.length !== (part?.size ?? size)) throw Error('Part of a file is missing: ' + path)
+      return wanted
+    } finally { clearTimeout(timer); signal.removeEventListener('abort', leave) }
+  }, api.server ?? noStream, { ...pagePatience, tries: 5, grace: 30_000 }), value => sha256(value))
   void pending.retry().catch(() => {})
-  return new MobileAppCache((path, options) => api.requestNow(path, options, appDeadline(path)), {
+  // Without its page and its files an app shows nothing, so these wait for the server. All else has a copy to show.
+  return new MobileAppCache((path, options) => (isPage(path) ? api.request : api.requestNow).call(api, path, options, appDeadline(path)) as Promise<never>, {
     ...storage,
     async remove(id) { await storage.remove(id); await pending.run(id) },
   }, builds, new MobileAppMedia(api))

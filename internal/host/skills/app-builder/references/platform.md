@@ -163,7 +163,7 @@ await app.chat.send('Friday at 15:00, please')
 - `app.ui.saving(true)` while something typed is not saved yet, and `false` afterwards: Kami's buttons on the card around the page wait for it.
 - `app.ui.setTitle` and `setButtons` have no title bar in a chat. `message`, `alert`, `confirm`, `prompt` and `sheet` work, and Kami draws them over the chat. Use them instead of overlays of your own, which would be cut off at the edge of the widget.
 
-The page is as tall as its content, and the card follows. Kami measures that, so leave heights to the content: no `100vh`, no inner list that scrolls up and down, nothing `position: fixed`. A canvas or map needs a height in pixels. A widget taller than about 70% of the screen is cut off, with **Show all** below it, so put the main thing first and at most some five rows; `app.ui.expand()` leads to the rest. A row that scrolls sideways is fine.
+The page is as tall as its content, and the card follows. Kami measures that, so leave heights to the content: no `100vh`, no inner list that scrolls up and down, nothing `position: fixed`. A canvas or map needs a height in pixels. On a phone one finger scrolls the chat and two fingers belong to the page, so a map or drawing moves with two in a chat and with one on the full screen. A widget taller than about 70% of the screen is cut off, with **Show all** below it, so put the main thing first and at most some five rows; `app.ui.expand()` leads to the rest. A row that scrolls sideways is fine.
 
 One column, from 300 pixels wide. Kami draws the frame, the icon and the name, so leave out a page title, a logo and an outer card. Keep a gutter of 12 to 16 pixels.
 

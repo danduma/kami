@@ -230,3 +230,43 @@ test('a deferred download never blocks a stored build opening in airplane mode',
     assert.equal(restarted.get('app').deferred?.id, 'large')
   } finally { await f.cleanup() }
 })
+
+test('files come several at a time, a large one in parts, and the same content once', async () => {
+  const f = await fixture()
+  const large = Uint8Array.from({ length: 2.5 * 1024 * 1024 }, (_, at) => at * 31 >> 3), small = (n: number) => bytes('file ' + n)
+  const files = new Map<string, Uint8Array>([['index.html', bytes('page')], ['large.bin', large], ['copy/large.bin', large], ...Array.from({ length: 20 }, (_, n) => ['words/' + n + '.js', small(n)] as const)])
+  const build = { id: 'one', bytes: 0, files: [...files].map(([path, data]) => ({ path, size: data.length, sha256: sum(data) })) }
+  build.bytes = build.files.reduce((n, file) => n + file.size, 0)
+  let now = 0, most = 0; const asked: string[] = [], seen: number[] = []
+  const library = new AppLibrary(f.disk, async (_app, _build, path, size, part) => {
+    asked.push(path + (part ? ':' + part.from : '')); assert.equal(size, files.get(path)!.length)
+    most = Math.max(most, ++now)
+    await new Promise(resolve => setTimeout(resolve, 5))
+    now--
+    return part ? files.get(path)!.slice(part.from, part.from + part.size) : files.get(path)!
+  }, sum)
+  library.subscribe('app', () => { const { progress } = library.get('app'); if (progress) seen.push(progress.loaded) })
+  try {
+    await library.update('app', build, true)
+    assert.equal(most, 6)
+    assert.deepEqual(asked.filter(path => path.includes('large')), ['large.bin:0', 'large.bin:1048576', 'large.bin:2097152'])
+    assert.equal(asked.length, 24)
+    assert.deepEqual(seen, [...seen].sort((a, b) => a - b)); assert.equal(seen.at(-1), build.bytes)
+    for (const [path, data] of files) assert.equal(sum(new Uint8Array(await readFile(join(library.get('app').folder!, path)))), sum(data), path)
+  } finally { await f.cleanup() }
+})
+
+test('a download that failed writes nothing more, and the next one asks only for what is missing', async () => {
+  const f = await fixture()
+  try {
+    const build = f.build('one', Object.fromEntries(['index.html', ...Array.from({ length: 12 }, (_, n) => n + '.js')].map(name => [name, 'content of ' + name])))
+    f.stop('3.js')
+    await assert.rejects(f.library.update('app', build, true), /stopped/)
+    const before = f.calls.length
+    assert.ok(before < 13, 'the files that had not begun were left')
+    f.stop('')
+    await f.library.update('app', build, true)
+    assert.equal(f.library.get('app').error, false)
+    assert.ok(!f.calls.slice(before).includes('one/index.html'), 'a finished file is not fetched again')
+  } finally { await f.cleanup() }
+})

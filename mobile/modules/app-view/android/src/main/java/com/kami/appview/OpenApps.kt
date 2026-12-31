@@ -7,9 +7,10 @@ import java.io.IOException
  * Remembers which apps are in front of the person, in files, because an app can close all of Kami. One that
  * did is not opened again by itself, or Kami might never get past its start. An app that is hidden or paused
  * has no mark, and none has one while Kami is not in front: the system ends Kami there all the time.
- * Kept the same as in OpenApps.swift, except for [isEnding].
+ * Kept the same as in OpenApps.swift, except for [isEnding] and [mayBlame]: false if the last run ended for a
+ * reason that no app has a part in, such as an update of Kami.
  */
-class OpenApps(private val folder: File, isInFront: Boolean) {
+class OpenApps(private val folder: File, isInFront: Boolean, mayBlame: Boolean = true) {
   private val left: MutableSet<String>
   private val shown = mutableMapOf<Any, String>()
   private var marked = emptySet<String>()
@@ -26,6 +27,7 @@ class OpenApps(private val folder: File, isInFront: Boolean) {
 
   init {
     folder.mkdirs()
+    if (!mayBlame) folder.listFiles()?.forEach { it.delete() }
     left = folder.list().orEmpty().toMutableSet()
   }
 

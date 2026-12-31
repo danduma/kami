@@ -113,8 +113,9 @@ implemented steps **APP 0–6** on top of that foundation:
   with source and record snapshots for Undo.
 - **Web and Desktop:** Served by the Host through the Controller under
   `/v1/apps/...` and rendered inside a sandboxed `<iframe>`.
-- **Mobile (iOS and Android):** Downloads each build's files to local disk,
-  verifies file hashes, and renders them through `mobile/modules/app-view` using
+- **Mobile (iOS and Android):** Downloads each build's files to local disk, six
+  at a time and large ones in parts, waits while the server is away instead of
+  failing, verifies file hashes, and renders them through `mobile/modules/app-view` using
   a per-app origin (`kami-app://<id>` on iOS, `https://app-<id>.invalid` on
   Android). No local HTTP server runs on the phone; installed apps open
   immediately offline.

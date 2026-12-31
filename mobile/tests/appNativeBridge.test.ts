@@ -39,7 +39,7 @@ test('a page is told where it is shown and with what before its own code starts'
 
 test('build status text is present in all nine languages', () => {
   for (const language of ['en', 'zh-CN', 'zh-TW', 'es', 'ja', 'pt-BR', 'fr', 'de', 'ko'] as const) {
-    for (const key of ['downloading', 'closed', 'changePlaceholder', 'sendChange', 'changeSent', 'changeFailed'] as const) assert.ok(appBuildText(language, key).length)
+    for (const key of ['downloading', 'changePlaceholder', 'sendChange', 'changeSent', 'changeFailed'] as const) assert.ok(appBuildText(language, key).length)
     for (const key of ['ready', 'change', 'chat', 'fixRequest'] as const) {
       assert.ok(changeText(language, key).length)
       // changeText falls back to English, which would hide a missing language.

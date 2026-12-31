@@ -12,7 +12,6 @@ import { useLocale } from '../locale'
 import { usePhoneEnvironment } from './environment'
 import { ShellView, useShell } from './ShellView'
 import { nativeStartScript } from './nativeBridge'
-import { appBuildText } from './strings'
 import { useAppRecords } from './useAppRecords'
 
 export function NativeDocument({ id, title, build, folder, html, request, paused, look, shell, place = 'page', height, input, fresh, onStopped }: { /** Its widget is new in the chat. */ fresh?: boolean; place?: PageStart['place']; /** In a chat the page has no height of its own. */ height?: number; /** What the app was opened with. A new value reaches the page as it runs. */ input?: unknown; /** Why the page does not run, or nothing when it does again. */ onStopped?: (reason?: string) => void; id: string; title: string; build: string; folder: string; html: string; request: AppRequest; paused: boolean; look?: AppLook; shell: AppShell }) {
@@ -62,11 +61,11 @@ export function NativeDocument({ id, title, build, folder, html, request, paused
   useEffect(() => { if (!asleep && stopped === 'crashed' && lost.current) restart() }, [asleep, stopped])
   function restart() { lost.current = false; setStopped(''); shell.reset(); void view.current?.reload() }
   useEffect(() => () => { current.current = { appId: '', start: 0 }; replies.current = [] }, [])
-  return <View style={inChat ? undefined : { flex: 1, backgroundColor: bareCanvas }}>
+  return <View style={inChat ? undefined : { flex: 1, backgroundColor: stopped ? undefined : bareCanvas }}>
     {/* The view stays while it is stopped, because only it can start again. */}
     <AppView ref={view} appId={id} folder={folder} allowed={[]} lockdown={false} paused={asleep} embedded={inChat} startScript={startScript}
       onStartShouldSetResponder={() => inChat}
-      style={inChat ? { height: stopped ? 0 : height, backgroundColor: bareCanvas } : { flex: 1 }}
+      style={inChat ? { height: stopped ? 0 : height, backgroundColor: bareCanvas } : { flex: stopped ? 0 : 1 }}
       onReady={({ nativeEvent }) => {
         if (nativeEvent.appId !== id) return
         current.current = nativeEvent; replies.current = []; setStopped(''); shell.reset()
@@ -81,7 +80,12 @@ export function NativeDocument({ id, title, build, folder, html, request, paused
           if (reply) void tell(page, JSON.stringify(reply))
         })
       }}
-      onStopped={({ nativeEvent }) => { if (nativeEvent.appId === id) { lost.current = asleep; setStopped(nativeEvent.reason) } }}
+      onStopped={({ nativeEvent }) => {
+        if (nativeEvent.appId !== id) return
+        // Kami ended with this app in front. In a chat it waits for a tap. On the full screen the owner has just opened it.
+        if (nativeEvent.reason === 'closedKami' && !inChat) { restart(); return }
+        lost.current = asleep; setStopped(nativeEvent.reason)
+      }}
       onRefused={({ nativeEvent }) => {
         // Only an https address is offered to the owner. Other refusals need no answer.
         if (nativeEvent.what === 'navigation' && matches(nativeEvent)) try { void Promise.resolve(shell.open(nativeEvent.url)) } catch { /* Not a page Kami opens. */ }
@@ -91,7 +95,7 @@ export function NativeDocument({ id, title, build, folder, html, request, paused
     {stopped === 'closedKami' && inChat ? <View style={{ alignItems: 'flex-start', padding: 12 }}>
       <Button label={shellText(language, 'open')} onPress={restart} />
     </View> : !!stopped && <View style={{ padding: 16 }}>
-      <Hint error>{stopped === 'closedKami' ? appBuildText(language, 'closed') : t('Could not open app.')}</Hint>
+      <Hint error>{t('Could not open app.')}</Hint>
       <Button label={t('Retry')} onPress={restart} />
     </View>}
   </View>

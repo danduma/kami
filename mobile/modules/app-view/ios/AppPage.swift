@@ -1,6 +1,36 @@
 import WebKit
 #if os(iOS)
+import UIKit.UIGestureRecognizerSubclass
 typealias PlatformView = UIView
+
+/// In a chat one finger scrolls the chat, and two belong to the page, for example to move a map.
+/// It recognizes nothing. It only holds what scrolls around the page until the last finger is lifted.
+private final class TwoFingers: UIGestureRecognizer {
+  private var held: [UIPanGestureRecognizer] = []
+
+  init() {
+    super.init(target: nil, action: nil)
+    cancelsTouchesInView = false
+    delaysTouchesEnded = false
+  }
+  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+    guard numberOfTouches > 1, held.isEmpty else { return }
+    var around = view?.superview
+    while let here = around {
+      if let pan = (here as? UIScrollView)?.panGestureRecognizer, pan.isEnabled { pan.isEnabled = false; held.append(pan) }
+      around = here.superview
+    }
+  }
+  override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { if lifted(event) { state = .failed } }
+  override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { if lifted(event) { state = .failed } }
+  override func reset() {
+    held.forEach { $0.isEnabled = true }
+    held = []
+  }
+  private func lifted(_ event: UIEvent) -> Bool {
+    (event.touches(for: self) ?? []).allSatisfy { $0.phase == .ended || $0.phase == .cancelled }
+  }
+}
 #else
 typealias PlatformView = NSView
 #endif
@@ -165,12 +195,17 @@ final class AppPage: NSObject {
     }
   }
 
+  #if os(iOS)
+  private let twoFingers = TwoFingers()
+  #endif
+
   /// For a page as tall as its view, in something that scrolls.
   var isEmbedded = false {
     didSet {
       webView.allowsBackForwardNavigationGestures = !isEmbedded
       #if os(iOS)
       webView.scrollView.isScrollEnabled = !isEmbedded
+      if isEmbedded { webView.addGestureRecognizer(twoFingers) } else { webView.removeGestureRecognizer(twoFingers) }
       #endif
     }
   }

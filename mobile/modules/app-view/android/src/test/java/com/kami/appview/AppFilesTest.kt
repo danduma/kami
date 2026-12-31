@@ -165,6 +165,9 @@ class AppFilesTest {
     apps.isInFront = false
     apps.show(null, one)
     assertFalse(OpenApps(marks, isInFront = true).mayOpen("a"))
+    // An update of Kami ends it too, and then no app is asked about, now or later.
+    assertTrue(OpenApps(marks, isInFront = true, mayBlame = false).mayOpen("a"))
+    assertTrue(OpenApps(marks, isInFront = true).mayOpen("a"))
     // Hidden or paused.
     apps.isEnding = false
     apps.isInFront = true

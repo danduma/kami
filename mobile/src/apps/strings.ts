@@ -6,7 +6,6 @@ const messages = {
     changeSent: "Request sent",
     changeFailed: "Could not send. Try again.",
     downloading: 'Downloading app…',
-    closed: 'Kami closed while this app was open. Open it again?',
   },
   'zh-CN': {
     changePlaceholder: "你想修改什么？",
@@ -14,7 +13,6 @@ const messages = {
     changeSent: "请求已发送",
     changeFailed: "发送失败，请重试。",
     downloading: '正在下载应用…',
-    closed: '上次此应用打开时 Kami 关闭了。要重新打开吗？',
   },
   'zh-TW': {
     changePlaceholder: "你想修改什麼？",
@@ -22,7 +20,6 @@ const messages = {
     changeSent: "請求已傳送",
     changeFailed: "傳送失敗，請重試。",
     downloading: '正在下載應用程式…',
-    closed: '上次此應用程式開啟時 Kami 關閉了。要重新開啟嗎？',
   },
   es: {
     changePlaceholder: "¿Qué quieres cambiar?",
@@ -30,7 +27,6 @@ const messages = {
     changeSent: "Solicitud enviada",
     changeFailed: "No se pudo enviar. Inténtalo de nuevo.",
     downloading: 'Descargando app…',
-    closed: 'Kami se cerró mientras esta app estaba abierta. ¿Abrirla de nuevo?',
   },
   ja: {
     changePlaceholder: "何を変更しますか？",
@@ -38,7 +34,6 @@ const messages = {
     changeSent: "送信しました",
     changeFailed: "送信できませんでした。もう一度お試しください。",
     downloading: 'アプリをダウンロード中…',
-    closed: 'このアプリを開いている間に Kami が終了しました。もう一度開きますか？',
   },
   'pt-BR': {
     changePlaceholder: "O que você quer alterar?",
@@ -46,7 +41,6 @@ const messages = {
     changeSent: "Pedido enviado",
     changeFailed: "Não foi possível enviar. Tente novamente.",
     downloading: 'Baixando app…',
-    closed: 'O Kami fechou enquanto este app estava aberto. Abrir novamente?',
   },
   fr: {
     changePlaceholder: "Que voulez-vous modifier ?",
@@ -54,7 +48,6 @@ const messages = {
     changeSent: "Demande envoyée",
     changeFailed: "Envoi impossible. Réessayez.",
     downloading: 'Téléchargement de l’app…',
-    closed: 'Kami s’est fermé pendant que cette app était ouverte. La rouvrir ?',
   },
   de: {
     changePlaceholder: "Was möchtest du ändern?",
@@ -62,7 +55,6 @@ const messages = {
     changeSent: "Anfrage gesendet",
     changeFailed: "Senden fehlgeschlagen. Versuche es erneut.",
     downloading: 'App wird heruntergeladen…',
-    closed: 'Kami wurde geschlossen, während diese App geöffnet war. Erneut öffnen?',
   },
   ko: {
     changePlaceholder: "무엇을 변경할까요?",
@@ -70,7 +62,6 @@ const messages = {
     changeSent: "요청을 보냈어요",
     changeFailed: "보내지 못했어요. 다시 시도하세요.",
     downloading: '앱 다운로드 중…',
-    closed: '이 앱이 열려 있는 동안 Kami가 종료되었습니다. 다시 열까요?',
   },
 } satisfies Record<Language, Record<string, string>>
 export const appBuildText = (language: Language, key: keyof typeof messages.en) => messages[language][key]
