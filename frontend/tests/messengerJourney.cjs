@@ -16,7 +16,8 @@ const offer = 'You won, **congratulations**! How do we celebrate?\n```replies\nD
 async function main() {
   const work = await fs.mkdtemp(path.join(os.homedir(), '.kami-messenger-journey-')), shots = process.argv[2]
   const calls = [], problems = [], events = [], streams = new Set()
-  let seq = 0, browser, server, refuse = false, feedback = []
+  let seq = 0, browser, server, refuse = false, feedback = [], take, running = false
+  const fetched = []
   const marks = { ask: { kami: '🎉' }, first: { link: { topic: 'sport', title: 'Sport', sessionId: chat, seq: 0 } } }
   const tell = (type, data) => streams.forEach(stream => stream.write('event: host\ndata: ' + JSON.stringify({ sessionId: chat, type, data }) + '\n\n'))
   const add = (type, data) => { const event = { seq: ++seq, time: Date.now(), type, data }; events.push(event); tell('session', event) }
@@ -70,6 +71,15 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><div classNam
         tell('session.cursor', { cursor: seq }); return
       }
       let raw = ''; for await (const chunk of request) raw += chunk
+      if (/\/attachments\//.test(url.pathname)) fetched.push(url.pathname)
+      if (/^multipart/.test(request.headers['content-type'] ?? '')) {
+        await new Promise(resolve => { take = resolve })
+        if (refuse) { response.writeHead(503, { 'Content-Type': 'application/json' }).end('{"error":"busy"}'); return }
+        const id = url.searchParams.get('id'), words = raw.match(/name="content"\r\n\r\n([^\r]*)/)[1]
+        const message = { id, source: 'user', blocks: [...words ? [text(id + '/0', words)] : [], { id: id + '/1', type: 'image', attachment: { attachmentId: 'sha256:1', name: 'tent.png', mediaType: 'image/png', width: 40, height: 40 } }] }
+        if (running) tell('queue.state', { queue: [{ ...message, placement: 'queued' }], throughSeq: seq }); else add('user/message', message)
+        response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ messageId: id })); return
+      }
       const body = raw ? JSON.parse(raw) : undefined
       if (request.method !== 'GET') calls.push({ path: url.pathname, from: url.searchParams.get('from'), replyTo: url.searchParams.get('replyTo'), body })
       const result = answer(request.method, url, body), [status, value] = Array.isArray(result) ? result : [200, result]
@@ -77,7 +87,7 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><div classNam
     })
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
     browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) })
-    const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 800 } })
+    const page = await browser.newPage({ locale: 'en-US', viewport: { width: 740, height: 800 } })
     page.setDefaultTimeout(8000)
     page.on('pageerror', error => problems.push(String(error)))
     page.on('console', message => { if (message.type() === 'error' && !/503/.test(message.text())) problems.push(message.text()) })
@@ -148,6 +158,37 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><div classNam
     assert.equal(await box.inputValue(), '')
     assert.deepEqual([calls.at(-1).body.content, calls.at(-1).from, calls.at(-1).replyTo], ['Really?', null, 'first'])
 
+    // A picture lies in the box, is in the chat before the server has it, and is never fetched back.
+    const tent = { name: 'tent.png', mimeType: 'image/png', buffer: await page.screenshot({ clip: { x: 0, y: 0, width: 400, height: 300 } }) }
+    const taken = async () => { for (const end = Date.now() + 8000; !take && Date.now() < end;) await page.waitForTimeout(20); const go = take; take = undefined; go() }
+    const drawn = where => page.waitForFunction(query => { const picture = [...document.querySelectorAll(query)].at(-1); return picture?.complete && picture.naturalWidth > 0 }, where)
+    const attach = () => page.locator('.composer input[type=file]').setInputFiles(tent)
+    await attach(); await drawn('.composer .draft-picture img'); await box.fill('Our tent')
+    if (shots) await page.screenshot({ path: path.join(shots, 'picture-in-box.png') })
+    await button('Send message').click()
+    const sent = page.locator('.user-message', { hasText: 'Our tent' })
+    await sent.waitFor(); await drawn('.user-message .chat-image')
+    assert.equal(await page.locator('.composer .draft-picture').count(), 0); assert.equal(await box.inputValue(), '')
+    if (shots) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(shots, 'picture-on-its-way.png') }) }
+    await sent.locator('.chat-image').evaluate(picture => { picture.dataset.first = 'yes' })
+    await taken(); await page.locator('.user-message[data-place]', { hasText: 'Our tent' }).waitFor()
+    assert.equal(await sent.count(), 1); assert.equal(await sent.locator('.chat-image').getAttribute('data-first'), 'yes', 'the same picture stays')
+
+    // It comes back into the box if it could not be sent, and can go again.
+    refuse = true; await attach(); await drawn('.composer .draft-picture img'); await button('Send message').click()
+    await page.locator('.composer .draft-picture').waitFor({ state: 'detached' }); await taken()
+    await drawn('.composer .draft-picture img'); assert.equal(await page.locator('.user-message .chat-image').count(), 1); refuse = false
+
+    // While Kami answers something else it stands with the waiting messages, also at once.
+    running = true; add('turn/start', { turn: 9 }); await button('Stop generating').waitFor()
+    await button('Send message').click(); await drawn('.message-queue .queue-pictures img')
+    await taken(); await button('Steer').waitFor(); await drawn('.message-queue .queue-pictures img')
+    assert.equal(await page.locator('.message-queue li').count(), 1)
+    if (shots) await page.screenshot({ path: path.join(shots, 'picture-waits.png') })
+    running = false; tell('queue.state', { queue: [], throughSeq: seq }); add('turn/end', { turn: 9, reason: { kind: 'completed' } })
+    await page.locator('.message-queue').waitFor({ state: 'detached' })
+    assert.deepEqual(fetched, [])
+
     // All of it is there after a restart, and nowhere a marker.
     await open()
     await own.waitFor(); await page.locator('.user-message .message-quote').waitFor()
@@ -158,6 +199,17 @@ createRoot(document.getElementById('root')).render(<LocaleProvider><div classNam
       await page.waitForTimeout(350)
       assert.equal(await page.evaluate(() => { const list = document.querySelector('.transcript-scroll'); return list.scrollWidth > list.clientWidth }), false)
       if (shots) await page.screenshot({ path: path.join(shots, name + '.png') })
+      // Selected words stand out from the box and from the bubble that they are in.
+      await box.fill('Bring the red tent'); await box.selectText()
+      const marked = await page.evaluate(() => ['.composer textarea', '.user-message .message-blocks'].map(query => {
+        const element = document.querySelector(query), style = getComputedStyle(element, '::selection'), ground = getComputedStyle(element.closest('.composer') ?? element).backgroundColor
+        const light = colour => colour.match(/[\d.]+/g).slice(0, 3).map(part => part / 255).reduce((sum, x, at) => sum + [.2126, .7152, .0722][at] * (x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4), 0)
+        const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) }
+        return { ground: contrast(style.backgroundColor, ground), words: contrast(style.color, style.backgroundColor) }
+      }))
+      for (const { ground, words } of marked) assert.ok(ground >= 4 && words >= 4.5, name + ': ' + JSON.stringify(marked))
+      if (shots) await page.screenshot({ path: path.join(shots, 'selected-' + name + '.png') })
+      await box.fill('')
     }
     // The chat goes on under the message box, and still ends above it, also while the box grows.
     for (let i = 0; i < 9; i++) add('user/message', { id: 'more' + i, source: 'user', blocks: [text('more' + i + '/0', 'Bring the red tent, the small stove and enough water for the whole weekend. '.repeat(3))] })

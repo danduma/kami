@@ -71,7 +71,7 @@ export function MessageContent({message,tools,onOpenApp,inlineAnchors,renderInli
             case 'video':
               return block.file.source === 'presented' && <ChatVideo key={block.id} path={block.file.path} name={block.name} description={block.description} {...address} />
             case 'file':
-              return block.file.source === 'presented' && block.file.document ? <DocumentCard key={block.id} userId={address.userId} document={{ id: block.file.document, name: block.name || t('Attachment'), path: block.file.path, file: () => fetchChatFile(address.userId, address.sessionId!, block.file, block.name, undefined, address.fileBase) }} description={block.description} /> : <FileBlock key={block.id} name={block.name} description={block.description} file={block.file} {...address} />
+              return block.file.source === 'presented' && block.file.document ? <DocumentCard key={block.id} userId={address.userId} document={{ id: block.file.document, name: block.name || t('Attachment'), path: block.file.path, file: () => fetchChatFile(address.userId, address.sessionId!, block.file, block.name, undefined, address.fileBase) }} description={block.description} /> : <FileBlock key={block.id} name={block.name} description={block.description} file={block.file} own={block.own} {...address} />
             case 'image-row':
               return <ImageStrip key={block.id}>
                 {block.images.map(image => <ImageBlock key={image.id} image={image} {...address} />)}
@@ -90,7 +90,7 @@ export function AttachmentContent({file,kind,name,...address}:SessionAddress & {
  return kind==='image'?<ImageStrip><ImageBlock image={{id:name??'image',file,name}} {...address}/></ImageStrip>:<FileBlock name={name} file={file} {...address}/>
 }
 
-function FileBlock({ name, description, file, userId, sessionId, fileBase }: SessionAddress & { name?: string; description?: string; file: FileRef }) {
+function FileBlock({ name, description, file, own, userId, sessionId, fileBase }: SessionAddress & { name?: string; description?: string; file: FileRef; own?: string }) {
   const { t } = useLocale()
   const filename = name || t('Attachment')
   const [busy, setBusy] = useState(false)
@@ -100,7 +100,7 @@ function FileBlock({ name, description, file, userId, sessionId, fileBase }: Ses
     setBusy(true)
     setError('')
     try {
-      const blob = await fetchChatFile(userId, sessionId, file, name, undefined, fileBase)
+      const blob = own ? await (await fetch(own)).blob() : await fetchChatFile(userId, sessionId, file, name, undefined, fileBase)
       const href = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = href
@@ -182,8 +182,10 @@ function ImageToolGroup({ blocks, images, tools, ...address }: SessionAddress & 
 function ImageBlock({ image, userId, sessionId, fileBase }: SessionAddress & { image: ChatImage }) {
   const { t } = useLocale()
   const { file, name, width, height } = image
+  // What was sent from here is shown from here. If that copy is gone, the server has another.
+  const [lost, setLost] = useState(false), own = lost ? undefined : image.own
   const identity = file.source === 'attachment' ? file.attachmentId : file.path
-  const [href, setHref] = useState('')
+  const [href, setHref] = useState(own ?? '')
   const [failed, setFailed] = useState(false)
   const [retry, setRetry] = useState(0)
   const [preview, setPreview] = useState(false)
@@ -193,6 +195,7 @@ function ImageBlock({ image, userId, sessionId, fileBase }: SessionAddress & { i
     else dialog.current?.close()
   }, [preview])
   useEffect(() => {
+    if (own) { setHref(own); setFailed(false); return }
     if (!sessionId) return
     const abort = new AbortController()
     let objectURL = ''
@@ -204,13 +207,13 @@ function ImageBlock({ image, userId, sessionId, fileBase }: SessionAddress & { i
       setHref(objectURL)
     }).catch(() => { if (!abort.signal.aborted) setFailed(true) })
     return () => { abort.abort(); if (objectURL) URL.revokeObjectURL(objectURL) }
-  }, [userId, sessionId, file.source, identity, name, retry, fileBase])
+  }, [userId, sessionId, file.source, own || identity, name, retry, fileBase])
   if (failed) return file.source === 'presented'
     ? <FileBlock name={name} file={file} userId={userId} sessionId={sessionId} fileBase={fileBase} />
     : <button className="chat-image-retry" type="button" onClick={() => setRetry(value => value + 1)}><RotateCcw size={18} /><span>{t('Image unavailable. Retry')}</span></button>
   if (!href) return <div className="chat-image-placeholder" aria-label={t('Loading image')}><LoaderCircle size={18} className="spinner" /></div>
   return <><button type="button" className="chat-image-button" aria-label={name || t('Open image')} onClick={() => setPreview(true)}>
-    <img className="chat-image" src={href} alt={name || t('Attachment')} width={width} height={height} onError={() => setFailed(true)} />
+    <img className="chat-image" src={href} alt={name || t('Attachment')} width={width} height={height} onError={() => { if (own) setLost(true); else setFailed(true) }} />
   </button><dialog ref={dialog} className="image-preview" aria-label={t('Image preview')} onCancel={event => { event.preventDefault(); setPreview(false) }} onClick={event => { if (event.target === event.currentTarget) setPreview(false) }}>
     <div className="image-preview-actions"><a className="icon-button" href={href} download={name || 'image'} aria-label={t('Download image')}><Download size={21} /></a><button type="button" className="icon-button" aria-label={t('Close image')} onClick={() => setPreview(false)}><X size={23} /></button></div>
     <img src={href} alt={name || t('Attachment')} />

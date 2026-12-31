@@ -7,19 +7,20 @@ import type { SavedDraft } from './cards/draft.ts'
 import type { SavedPost } from './cards/post.ts'
 import { splitReplies } from './replies.ts'
 import { mergeMarks, type ChatMarks, type MessageQuote } from './marks.ts'
+import { sentBlocks, withOwnCopies } from './sentFiles.ts'
 
-export type AttachmentRef = { attachmentId: string; name?: string; mediaType?: string; width?: number; height?: number }
+export type AttachmentRef = { attachmentId: string; name?: string; mediaType?: string; width?: number; height?: number; /** The copy on this device, if it was sent from here. */ own?: string }
 export type FileRef = { source: 'attachment'; attachmentId: string } | { source: 'presented'; path: string; document?: string }
 type ImageBlock = { id: string; type: 'image'; attachment: AttachmentRef }
 export type Play = 'part' | 'whole'
 export type Block =
   | { id: string; type: 'text'; text: string; /** Comes in while the chat is open, and whether all of it is there. Only `TextPlayback` sets it. */ play?: Play }
   | ImageBlock
-  | { id: string; type: 'file'; name?: string; description?: string; file: FileRef }
+  | { id: string; type: 'file'; name?: string; description?: string; file: FileRef; /** The copy on this device, if it was sent from here. */ own?: string }
   | { id: string; type: 'tool'; name: string; callId: string; /** What it was used on. Older Hosts do not say. */ uses?: { source?: string; url?: string; method?: string } }
 
 export type ToolBlock = Extract<Block, { type: 'tool' }>
-export type ChatImage = { id: string; file: FileRef; name?: string; mediaType?: string; width?: number; height?: number }
+export type ChatImage = { id: string; file: FileRef; name?: string; mediaType?: string; width?: number; height?: number; own?: string }
 type ImageRow = { id: string; type: 'image-row'; images: ChatImage[] }
 type ImageTools = { id: string; type: 'image-tools'; name: string; tools: ToolBlock[]; images: ChatImage[] }
 type VideoBlock = Omit<Extract<Block, { type: 'file' }>, 'type'> & { type: 'video' }
@@ -80,8 +81,9 @@ export function groupDisplayBlocks(blocks: Block[], toolResults: Transcript['too
 // Assistant blocks always retain their original interleaving.
 export function messageBlocksForDisplay(message: Message): Block[] {
   if (message.role !== 'user') return message.blocks
-  return [...message.blocks.filter(block => block.type === 'image' || block.type === 'file'),
-    ...message.blocks.filter(block => block.type !== 'image' && block.type !== 'file')]
+  const blocks = withOwnCopies(message)
+  return [...blocks.filter(block => block.type === 'image' || block.type === 'file'),
+    ...blocks.filter(block => block.type !== 'image' && block.type !== 'file')]
 }
 
 type MessageData = { id: string; blocks: Block[]; replyTo?: MessageQuote; /** It put an emoji on the owner's message, which can be all of the answer. */ reacted?: boolean }
@@ -156,6 +158,19 @@ type Frame = Omit<Attempt, 'nextIndex' | 'texts'> & {
 
 export function emptyTranscript(): Transcript {
   return { messages: [], seenThrough: -1, activeTurn: null, draft: null, queue: [], questions: [], toolResults: {} }
+}
+
+/** A message from this device that the server does not have yet, with the files that `keepSent` knows. It is `queued` while
+ *  another turn runs, and then stands with the waiting messages. */
+export type Unsent = Message & { queued?: boolean }
+export function unsentMessage(id: string, text: string, replyTo?: MessageQuote, queued = false): Unsent {
+  return { id, role: 'user', blocks: [...sentBlocks(id), ...text ? textMessage(id + '/text', text).blocks : []], ...(replyTo && { replyTo }), ...(queued && { queued }) }
+}
+
+/** What becomes of an unsent message as the chat goes on: nothing once the server shows it, and a message in the chat once no turn runs. */
+export function settleUnsent(message: Unsent, state: Transcript): Unsent | undefined {
+  if (state.messages.some(item => item.id === message.id) || message.queued && state.queue.some(item => item.id === message.id)) return
+  return message.queued && state.activeTurn === null ? { ...message, queued: false } : message
 }
 
 export function textMessage(id: string, text: string, role: Message['role'] = 'user'): Message {

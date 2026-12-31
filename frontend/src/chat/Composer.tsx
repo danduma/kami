@@ -55,7 +55,7 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
   }), [draftKey])
 
   function addFiles(incoming: File[]) {
-    if (!incoming.length || submitting) return
+    if (!incoming.length) return
     const next = addMessageFiles(files, incoming)
     setFiles(next.files)
     setFileIssues(next.issues)
@@ -87,11 +87,7 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
   async function submit(tapped: number) {
     if ((!input.trim() && !files.length) || submitting || blocked || unheard) return
     dictation.cancel()
-    if (files.length) { // An upload can take a while; its files stay visible here.
-      if (await deliver(withAbout(input.trim(), about), files, tapped, replyTo)) drafts.sent(draftKey, input)
-      return
-    }
-    // Text leaves the box at once, and returns only if it cannot be sent.
+    // The message leaves the box at once, and returns only if it cannot be sent.
     drafts.sent(draftKey, input)
     if (!await deliver(withAbout(input.trim(), about), files, tapped, replyTo)) drafts.giveBack(draftKey, { text: input, files, ...(replyTo && { replyTo }), ...(about && { about }) })
   }
@@ -126,12 +122,12 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
       {replyTo && <Quote quote={replyTo} onRemove={() => { setReplyTo(undefined); box.current?.focus() }} />}
       {about && <AboutChip about={about} onRemove={() => { setAbout(undefined); box.current?.focus() }} />}
       {files.length > 0 && <ul className="draft-files" aria-label={t('Attachments to send')}>
-        {files.map((file, index) => <li key={file.name + ':' + file.lastModified + ':' + index}>
+        {files.map((file, index) => <li key={file.name + ':' + file.lastModified + ':' + index} className={isMessageImage(file) ? 'draft-picture' : undefined} title={file.name}>
           <DraftFilePreview file={file} />
-          <span className="draft-file-label"><strong title={file.name}>{file.name}</strong>
+          {!isMessageImage(file) && <span className="draft-file-label"><strong>{file.name}</strong>
             <small>{file.size >= 1048576 ? (file.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(file.size / 1024)) + ' KB'}</small>
-          </span>
-          <button type="button" disabled={submitting} aria-label={t('Remove {name}', { name: file.name })} onClick={() => {
+          </span>}
+          <button type="button" aria-label={t('Remove {name}', { name: file.name })} onClick={() => {
             setFiles(current => current.filter((_, i) => i !== index))
             setFileIssues([])
           }}><X size={15} /></button>
@@ -162,7 +158,7 @@ export const Composer = memo(function Composer({ handle, input: box, draftKey, b
       </div> : <div className="composer-actions">
         <div className="composer-tools">
           <button type="button" className="attachment-button" aria-label={t('Add attachments')} title={t('Add attachments')}
-            disabled={submitting} aria-expanded={near && adding} onClick={() => { if (near && !about) setAdding(!adding); else filePicker.current?.click() }}><Plus size={tools ? 18 : 21} /></button>
+            aria-expanded={near && adding} onClick={() => { if (near && !about) setAdding(!adding); else filePicker.current?.click() }}><Plus size={tools ? 18 : 21} /></button>
           {tools && <button type="button" className="attachment-button" aria-label={placeText(language, 'tag')} title={placeText(language, 'tag')} disabled={submitting} onClick={mentions.begin}><AtSign size={16} /></button>}
           {tools}
         </div>

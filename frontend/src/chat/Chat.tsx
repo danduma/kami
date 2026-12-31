@@ -9,7 +9,7 @@ import { useChief } from '../bots/chief'
 import { FirstActions } from './FirstActions'
 import { greetedBy, isGreeting } from './welcome'
 import { useLocale } from '../locale'
-import { Hammer, Palette, Phone, X } from 'lucide-react'
+import { Hammer, LoaderCircle, Palette, Phone, X } from 'lucide-react'
 import { HarnessAvatar } from '../HarnessAvatar'
 import { useChiefState } from '../bots/useChiefState'
 import { APIError, logChatTiming, postCalls, readTranscript, saveReaction, sendMessage, stopTurn, updateQueue } from '../api/controller'
@@ -70,7 +70,10 @@ import { usePlaybackPreference } from './usePlaybackPreference'
 import { WorkspaceHeader } from '../layout/WorkspaceHeader'
 import { useWide } from '../layout/wide'
 import { useDayPlace } from '../day/useDayPlace'
-import { attemptMessage, emptyTranscript, groupAssistantReplies, messageResults, messageText, textMessage, visibleQueue, type Message } from './transcript'
+import { attemptMessage, emptyTranscript, groupAssistantReplies, messageResults, messageText, settleUnsent, unsentMessage, visibleQueue, type Message, type Unsent } from './transcript'
+import { keepSent } from './sentFiles'
+import { isMessageImage } from './attachments'
+import { QueuedPictures } from './QueuedPictures'
 import { whenBack } from './whenBack'
 import type { KeptChats } from './keptChats'
 import { ChatSkeleton } from '../layout/Skeleton'
@@ -176,7 +179,7 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
   // What this device last showed stands there until the server has answered.
   const [copy] = useState(() => id && !cached && !quick ? kept?.read(id) : undefined), [old, setOld] = useState(Boolean(copy))
   const [transcript, setTranscript] = useState(() => cached?.transcript ?? copy ?? emptyTranscript())
-  const [pending, setPending] = useState<Message[]>([])
+  const [pending, setPending] = useState<Unsent[]>([])
   const [failure, setFailure] = useTransientFeedback(id)
   const [why, setWhy] = useState<{ turn: number; quote: MessageQuote }>()
   const [rating, setRating] = useState<string>()
@@ -260,14 +263,14 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
     return () => { abort.abort(); unsubscribe(); unsubscribeConnection(); cache.cancelLoad(sessionId) }
   }, [cache, id, loadAttempt, userId])
 
-  const pendingMessages = pending.filter(item => !transcript.messages.some(message => message.id === item.id))
+  const unsent = pending.flatMap(item => settleUnsent(item, transcript) ?? []), pendingMessages = unsent.filter(item => !item.queued)
   const displayedMessages = useMemo(() => {
-    const messages = [...transcript.messages, ...pending.filter(item => !transcript.messages.some(message => message.id === item.id))]
+    const messages: Message[] = [...transcript.messages, ...pending.flatMap(item => settleUnsent(item, transcript) ?? []).filter(item => !item.queued)]
     const draft = transcript.draft ? attemptMessage(transcript.draft) : null
     if (draft) messages.push(draft)
     return messages
-  }, [transcript.messages, transcript.draft, pending])
-  const queue = visibleQueue(transcript, displayedMessages)
+  }, [transcript.messages, transcript.queue, transcript.activeTurn, transcript.draft, pending])
+  const queue = visibleQueue(transcript, displayedMessages), sendingNext = unsent.filter(item => item.queued)
   const draft = transcript.draft ? attemptMessage(transcript.draft) : null
   const playbackAllowed = usePlaybackPreference()
   const playback = useTextPlayback(userId + '/' + id, displayedMessages,
@@ -312,10 +315,10 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
   }, [awaitingMessage, awaiting])
   useEffect(() => {
     setPending(items => {
-      const remaining = items.filter(item => !transcript.messages.some(message => message.id === item.id))
-      return remaining.length === items.length ? items : remaining
+      const settled = items.flatMap(item => settleUnsent(item, transcript) ?? [])
+      return settled.length === items.length && settled.every((item, index) => item === items[index]) ? items : settled
     })
-  }, [transcript.messages])
+  }, [transcript.messages, transcript.queue, transcript.activeTurn])
   useEffect(() => {
     if (!hidden && !drawerOpen && !filesOverlay && window.matchMedia('(min-width: 681px)').matches &&
         (document.activeElement === document.body || document.activeElement === composer.current)) {
@@ -414,18 +417,21 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
     const messageId = messageIds.next(draftKey, text, files, replyTo?.messageId)
     if (tapped !== undefined) timings.tap(id, messageId, tapped, transcript, files.length > 0)
     const showImmediately = transcript.activeTurn === null && transcript.queue.length === 0 && pendingMessages.length === 0
-    if (showImmediately && !files.length) {
+    const own = files.map(file => ({ uri: URL.createObjectURL(file), name: file.name, image: isMessageImage(file) }))
+    keepSent(messageId, own)
+    if (showImmediately) {
       following.current = true
-      setAwaitingMessage(messageId)
-      setPending(items => [...items, { ...textMessage(messageId, text), replyTo }])
+      if (!files.length) setAwaitingMessage(messageId) // Kami has nothing to answer while files are on their way.
     }
+    setPending(items => [...items, unsentMessage(messageId, text, replyTo, !showImmediately)])
     try {
       const { messageId: accepted } = await sendMessage(userId, id, text, files, messageId, fromCard, replyTo?.messageId)
       onAccepted(id, text)
+      if (accepted !== messageId) keepSent(accepted, own)
       if (showImmediately && files.length && mounted.current) setAwaitingMessage(accepted)
-      else if (accepted !== messageId && mounted.current) { // An older Host chooses its own IDs.
+      if (accepted !== messageId && mounted.current) { // An older Host chooses its own IDs.
         setAwaitingMessage(current => current === messageId ? accepted : current)
-        setPending(items => items.map(item => item.id === messageId ? { ...textMessage(accepted, text), replyTo } : item))
+        setPending(items => items.map(item => item.id === messageId ? { ...item, id: accepted } : item))
       }
       return true
     } catch (error) {
@@ -648,8 +654,8 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
               const panel = scroll.current
               if (panel) panel.scrollTop = panel.scrollHeight
             }}>{t('Back to latest')}</button>}
-            {!still && queue.length > 0 && <ul className="message-queue" aria-label={t('Queued messages')}>
-              {queue.map(item => <li key={item.id}>
+            {!still && queue.length + sendingNext.length > 0 && <ul className="message-queue" aria-label={t('Queued messages')}>
+              {queue.map(item => <li key={item.id}><QueuedPictures message={item} />
                 <span className="queue-summary">{readAbout(messageText(item)).text || t('Attachment')}</span>
                 {item.placement === 'steering' ? <small>{t('Waiting to steer')}</small> : <>
                   <button type="button" className="text-button" disabled={actionId === item.id}
@@ -658,6 +664,7 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
                     onClick={() => { void queueAction(item.id, 'delete') }}>{t('Delete')}</button>
                 </>}
               </li>)}
+              {sendingNext.map(item => <li key={item.id}><QueuedPictures message={item} /><span className="queue-summary">{readAbout(messageText(item)).text || t('Attachment')}</span><LoaderCircle className="spinner" size={14} aria-label={t('Sending')} /></li>)}
             </ul>}
             {id && !still && <MotionContext.Provider value={motion}><Arrivals items={transcript.questions.length ? [{ key: 'questions', node: <div className="question-dock">
               {transcript.questions.map(item => item.approval
