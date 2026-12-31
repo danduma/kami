@@ -56,6 +56,23 @@ test('an older load cannot replace a newer version, and read errors can be retri
   await list.refresh(); assert.equal(list.get().error, false)
 })
 
+test('a lost connection is asked again by itself and says nothing, and a server that keeps failing does', async () => {
+  const cache = new TranscriptCache(); cache.connection(false)
+  let answer: () => { approvals: SavedApproval[] } = () => { throw Object.assign(new Error('refused'), { status: 503 }) }
+  const said: boolean[] = [], list = new ChatApprovals('chat-1', async () => answer(), 20)
+  list.subscribe(() => { said.push(list.get().error) })
+  // Reads fail while the stream still looks alive, so no event asks again.
+  const stop = list.follow(cache), until = async (done: () => boolean) => { for (const end = Date.now() + 20_000; !done(); await new Promise(resolve => setTimeout(resolve, 20))) assert.ok(Date.now() < end) }
+  await new Promise(resolve => setTimeout(resolve, 3700))
+  assert.deepEqual(said, [], 'one round of failed reads is not told')
+  answer = () => ({ approvals: [request] })
+  await until(() => list.get().requests.length === 1); assert.ok(!said.includes(true))
+  // What the server refuses is told at once.
+  answer = () => { throw Object.assign(new Error('refused'), { status: 500 }) }
+  cache.receive({ type: 'waiting.changed', data: {} }); await until(() => list.get().error)
+  stop()
+})
+
 test('buttons answer the saved request ID and exact shown version; model cards never authorize', () => {
   assert.deepEqual(approvalAnswer(request, true), { path: '/v1/approvals/r%2F1', body: { allow: true, hash: 'version-1' } })
   assert.deepEqual(approvalAnswer(request, false).body, { allow: false, hash: 'version-1' })
@@ -64,7 +81,7 @@ test('buttons answer the saved request ID and exact shown version; model cards n
 
 test('approval controls and errors are translated on both clients in all nine languages', () => {
   for (const { id } of locale.languages) {
-    for (const key of ['Approval required', 'Allow once', 'Don’t allow', 'Allow once applies to this operation only.', 'Could not load approvals.', 'The decision could not be sent. Try again.', 'Retry']) {
+    for (const key of ['Approval required', 'Allow once', 'Don’t allow', 'Allow once applies to this operation only.', 'Could not check whether something waits for your approval.', 'The decision could not be sent. Try again.', 'Retry']) {
       assert.ok(translate(id, key))
       assert.equal(translateMobile(id, key), translate(id, key))
       if (id !== 'en') {

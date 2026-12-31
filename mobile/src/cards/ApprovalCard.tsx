@@ -24,7 +24,7 @@ export function WaitingApprovalCards({ chat, api, cache, drafts }: { chat: strin
   const state = useSyncExternalStore(list.subscribe, list.get)
   useEffect(() => list.follow(cache), [list, cache])
   return <>
-    {state.error && <Grow after={chatGap}><View style={[s.row, { justifyContent: 'space-between' }]}><Hint>{t('Could not load approvals.')}</Hint><TextAction label="Retry" onPress={() => void list.refresh()} /></View></Grow>}
+    {state.error && <Grow after={chatGap}><View style={[s.row, { justifyContent: 'space-between' }]}><View style={{ flex: 1 }}><Hint>{t('Could not check whether something waits for your approval.')}</Hint></View><TextAction label="Retry" onPress={() => void list.refresh()} /></View></Grow>}
     <Arrivals after={chatGap} items={visibleApprovals(state.requests, drafts).map(request =>
       ({ key: request.id, place: request.id, node: <ApprovalCard key={request.hash} request={request} api={api} refresh={list.refresh} /> }))} />
   </>

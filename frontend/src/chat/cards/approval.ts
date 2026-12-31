@@ -1,5 +1,5 @@
 import type { TranscriptCache } from '../transcriptCache.ts'
-import { whenBack } from '../whenBack.ts'
+import { passing, whenBack } from '../whenBack.ts'
 import type { SavedDraft } from './draft.ts'
 import type { SavedPost } from './post.ts'
 import type { SelfChange } from '../../self/changes.ts'
@@ -73,19 +73,28 @@ export class ChatApprovals {
   private load: () => Promise<WaitingApprovals>
   private cache?: TranscriptCache
   private reading?: AbortController
-  constructor(chat: string, load: () => Promise<WaitingApprovals>) { this.chat = chat; this.load = load }
+  private failed = 0
+  private timer?: ReturnType<typeof setTimeout>
+  private pause: number
+  constructor(chat: string, load: () => Promise<WaitingApprovals>, pause = 5000) { this.chat = chat; this.load = load; this.pause = pause }
   get = () => this.snapshot
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   refresh = async () => {
     const revision = ++this.revision
+    clearTimeout(this.timer)
     this.reading?.abort()
     const { signal } = this.reading = new AbortController()
     try {
       const page = await (this.cache ? whenBack(this.load, this.cache, { signal }) : this.load())
       if (revision !== this.revision) return
+      this.failed = 0
       this.snapshot = { requests: (page.approvals ?? []).filter(request => request.chat === this.chat && request.state === 'waiting'), error: false }
-    } catch {
+    } catch (error) {
       if (revision !== this.revision) return
+      // A bad connection is told elsewhere. The chat asks again by itself, and says something only when that does not help.
+      const again = Boolean(this.cache) && passing(error)
+      if (again) this.timer = setTimeout(() => { void this.refresh() }, Math.min(this.pause * 2 ** this.failed, this.pause * 6))
+      if (++this.failed < 4 && again) return
       this.snapshot = { ...this.snapshot, error: true }
     }
     this.listeners.forEach(listener => listener())
@@ -94,6 +103,6 @@ export class ChatApprovals {
     this.cache = cache
     const stop = cache.subscribe('@waiting', () => { void this.refresh() })
     void this.refresh()
-    return () => { stop(); this.revision++; this.reading?.abort() }
+    return () => { stop(); this.revision++; clearTimeout(this.timer); this.reading?.abort() }
   }
 }

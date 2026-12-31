@@ -380,7 +380,7 @@ export const chinese: Readonly<Record<string, string>> = {
   "Worked on scheduled tasks": "已处理定时任务",
   "Read files": "已阅读文件",
   "Don’t allow": "不允许",
-  "Could not load approvals.": "无法读取待批准的请求。",
+  "Could not check whether something waits for your approval.": "无法确认是否有等待你批准的请求。",
   "Topic": "话题",
   "When something new comes in": "有新消息时",
   "Last result": "上次结果",

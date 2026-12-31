@@ -21,7 +21,7 @@ export function WaitingApprovalCards({ chat, userId, cache, drafts, onChange }: 
   useEffect(() => list.follow(cache), [list, cache])
   useLayoutEffect(onChange, [onChange, state])
   return <>
-    {state.error && <div role="alert" className="feedback">{t('Could not load approvals.')} <button type="button" onClick={() => void list.refresh()}>{t('Retry')}</button></div>}
+    {state.error && <div role="alert" className="feedback">{t('Could not check whether something waits for your approval.')} <button type="button" onClick={() => void list.refresh()}>{t('Retry')}</button></div>}
     <Arrivals items={visibleApprovals(state.requests, drafts).map(request => ({ key: request.id, node: <ApprovalCard key={request.hash} request={request} userId={userId} refresh={list.refresh} /> }))} />
   </>
 }
