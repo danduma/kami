@@ -102,7 +102,7 @@ func TestAppReadsUseCommonThresholdAndRetainCompleteJSON(t *testing.T) {
 		return modeldata.AssistantMessage{ToolCalls: []modeldata.ToolRequest{{ID: callID, Name: "app", Arguments: string(args)}}}, nil
 	})
 	claims := &sessionformat.ProcessClaims{}
-	factory := assembly.NativeFactory{Presets: newHostPresetRegistry(), PresetToolProviders: map[string]assembly.NativePresetToolProvider{"app": newAppToolProvider(store)}, Storage: executor.NativeFileStorage{Store: sessionformat.FileStore{Root: filepath.Join(root, "journals"), ProjectCWD: cwd, Claim: claims.Acquire}, SessionID: "reader"}, Builder: backgroundTestBuilder{root: root}, Model: model, Provider: "test", ModelID: "test", SystemPrompt: assembly.DefaultCoreSystemPrompt, Limits: agent.Limits{MaxSteps: 4, MaxToolCalls: 4, MaxModelCalls: 4}}
+	factory := assembly.NativeFactory{Presets: newHostPresetRegistry(), PresetToolProviders: map[string]assembly.NativePresetToolProvider{"app": newAppToolProvider(store, nil)}, Storage: executor.NativeFileStorage{Store: sessionformat.FileStore{Root: filepath.Join(root, "journals"), ProjectCWD: cwd, Claim: claims.Acquire}, SessionID: "reader"}, Builder: backgroundTestBuilder{root: root}, Model: model, Provider: "test", ModelID: "test", SystemPrompt: assembly.DefaultCoreSystemPrompt, Limits: agent.Limits{MaxSteps: 4, MaxToolCalls: 4, MaxModelCalls: 4}}
 	live, err := factory.Activate(t.Context(), assembly.NativeRuntimeIdentity{UserID: "test", SessionID: "reader", Workspace: cwd, AgentPreset: agentpreset.Standard})
 	if err != nil {
 		t.Fatal(err)

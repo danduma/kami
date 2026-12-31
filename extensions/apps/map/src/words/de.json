@@ -1,0 +1,15 @@
+{
+  "Chosen": "Gewählt",
+  "Use two fingers to move the map": "Karte mit zwei Fingern bewegen",
+  "Use Ctrl and the wheel to zoom the map": "Zum Zoomen Strg halten und am Rad drehen",
+  "Use ⌘ and the wheel to zoom the map": "Zum Zoomen ⌘ halten und am Rad drehen",
+  "I choose number {number}, {name}.": "Ich nehme Nummer {number}, {name}.",
+  "Say it in the chat with Kami.": "Sag es Kami im Chat.",
+  "Zoom in": "Vergrößern",
+  "Zoom out": "Verkleinern",
+  "Show all places": "Alle Orte zeigen",
+  "The streets could not be loaded.": "Die Straßen konnten nicht geladen werden.",
+  "Ask Kami for places, such as hotels, restaurants or the stops of a trip. They come on a map, which you find here again.": "Frag Kami nach Orten, etwa Hotels, Restaurants oder den Stationen einer Reise. Sie kommen auf eine Karte, die du hier wiederfindest.",
+  "{count} places": "{count} Orte",
+  "Details": "Details"
+}

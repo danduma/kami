@@ -1,0 +1,15 @@
+{
+  "Chosen": "已选择",
+  "Use two fingers to move the map": "用两根手指移动地图",
+  "Use Ctrl and the wheel to zoom the map": "按住 Ctrl 并滚动滚轮来缩放地图",
+  "Use ⌘ and the wheel to zoom the map": "按住 ⌘ 并滚动滚轮来缩放地图",
+  "I choose number {number}, {name}.": "我选 {number} 号，{name}。",
+  "Say it in the chat with Kami.": "请在聊天中告诉 Kami。",
+  "Zoom in": "放大",
+  "Zoom out": "缩小",
+  "Show all places": "显示所有地点",
+  "The streets could not be loaded.": "无法加载街道。",
+  "Ask Kami for places, such as hotels, restaurants or the stops of a trip. They come on a map, which you find here again.": "向 Kami 询问地点，例如酒店、餐厅或旅行的各站。它们会显示在地图上，之后可以在这里再次找到。",
+  "{count} places": "{count} 个地点",
+  "Details": "详情"
+}

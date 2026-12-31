@@ -88,6 +88,8 @@ Open the page of every option that is worth naming, with the user's dates, and r
 their wishes: search them for "noise", "quiet", "wifi", "gym" or whatever counts. Note:
 
 - the exact name, the district, and how far it is from what the user wants to be near;
+- for a place, its position for the map: latitude and longitude where a page or its map link states them, and the full
+  address. Never estimate them. Also a photo's address, if the page shows one;
 - the total with taxes and fees for the whole time, in the user's currency, and what is not in it, such as
   electricity, cleaning or a deposit;
 - the room or model: size, bed, desk, or whatever else counts;
@@ -115,7 +117,7 @@ Write what you could not find out as unknown. Do not leave it away.
 above the budget and those that you left out. Kami joins your report with others and writes to the user,
 and it can only pass on what you give it. Put the sites that did not work in one line at the end.
 
-**If you answer the user yourself,** begin with the option that fits their wishes best, and give them what
+**If you answer the user yourself,** show places on a map with `show_map` where you have that tool. Begin with the option that fits their wishes best, and give them what
 they need to decide, with a plan and not only a list. Do not list which sites had errors: that helps
 nobody. If something that matters is missing, say what it is and what you do next about it.
 

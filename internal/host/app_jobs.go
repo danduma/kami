@@ -168,7 +168,7 @@ func (j *appJobs) kamiTools(ctx context.Context, job apps.JobProcess) ([]agent.T
 	})
 	available = slices.DeleteFunc(available, func(tool agent.Tool) bool {
 		name := tool.Spec().Name
-		return name == "app" || name == "show_app"
+		return name == "app" || name == "show_app" || name == "show_map"
 	})
 	return append(available, j.postTools(job, connectors.Scope{All: true})...), err
 }

@@ -1,0 +1,77 @@
+body { background: var(--kami-canvas); color: var(--kami-ink); font: 400 14px/1.35 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 2px solid var(--kami-accent); outline-offset: 2px; }
+svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+.map-page { position: relative; height: 420px; overflow: hidden; }
+html[data-kami-place='page'] .map-page { height: 100vh; height: 100dvh; }
+.map-page > .map { position: absolute; inset: 0; } /* MapLibre says relative, and comes later. */
+.map .maplibregl-canvas:focus-visible { outline-offset: -3px; }
+.maplibregl-cooperative-gesture-screen { font: 600 15px/1.35 system-ui, sans-serif; background: rgb(0 0 0 / .5); }
+
+/* A pin is a price with its number. Picked, it has the colour of the App and lies on top. */
+.pin { z-index: 2; } .mark { z-index: 1; pointer-events: none; }
+.pin-best { z-index: 3; } .pin:hover { z-index: 4; } .pin-picked { z-index: 5 !important; }
+.pin > span { display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px 0 3px; border-radius: 13px; background: var(--kami-canvas); color: var(--kami-ink); font-size: 13px; font-weight: 650; white-space: nowrap; box-shadow: 0 0 0 1px rgb(0 0 0 / .1), 0 2px 8px rgb(0 0 0 / .22); transition: transform .18s var(--kami-ease, ease-out); font-variant-numeric: tabular-nums; }
+.pin i { display: grid; place-items: center; min-width: 20px; height: 20px; border-radius: 10px; background: var(--kami-ink); color: var(--kami-canvas); font: 700 11.5px/1 system-ui, sans-serif; }
+.pin > span:not(:has(i + *)) { font-size: 13px; }
+.pin.small > span { font-size: 0; gap: 0; padding: 0; width: 24px; height: 24px; justify-content: center; }
+.pin::before { content: ''; position: absolute; inset: -9px; } /* Larger for a finger. */
+.pin-picked > span { background: #2f6fde; color: #fff; transform: scale(1.16); }
+.pin-picked i { background: #fff; color: #1d55b8; }
+.mark > span { display: flex; align-items: center; gap: 5px; color: var(--kami-ink); font-size: 12px; font-weight: 650; white-space: nowrap; text-shadow: 0 0 3px var(--kami-canvas), 0 0 3px var(--kami-canvas), 0 0 5px var(--kami-canvas); }
+.mark > span::before { content: ''; width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); background: #d9663b; box-shadow: 0 0 0 2px var(--kami-canvas); }
+.mark.small > span { font-size: 0; gap: 0; }
+
+.map-buttons { position: absolute; z-index: 6; top: 10px; right: 10px; display: grid; border-radius: 11px; overflow: hidden; background: var(--kami-canvas); box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 2px 8px rgb(0 0 0 / .16); }
+.map-buttons button { display: grid; place-items: center; width: 34px; height: 34px; font-size: 17px; }
+.map-buttons button + button { border-top: 1px solid var(--kami-line); }
+/* Two fingers zoom better than a button does. */
+@media (pointer: coarse) { .map-buttons button { width: 40px; height: 40px; border: 0 !important; } .map-buttons .zoom { display: none; } }
+.map-note { position: absolute; z-index: 6; top: 10px; left: 10px; right: 64px; margin: 0; width: fit-content; padding: 7px 11px; border-radius: 11px; background: var(--kami-canvas); font-size: 13px; box-shadow: 0 2px 8px rgb(0 0 0 / .16); }
+.map-note button { margin-left: 8px; font-weight: 650; color: var(--kami-accent); }
+.map-source { position: absolute; z-index: 1; left: 0; top: 0; margin: 0; padding: 3px 8px; border-bottom-right-radius: 7px; background: color-mix(in srgb, var(--kami-canvas) 70%, transparent); color: var(--kami-muted); font-size: 9.5px; }
+
+.cards { position: absolute; z-index: 7; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 8px; padding: 10px 14px 12px; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.cards::-webkit-scrollbar { display: none; }
+.card { flex: 0 0 min(300px, calc(100% - 44px)); min-width: 0; box-sizing: border-box; scroll-snap-align: center; border-radius: 16px; background: var(--kami-canvas); box-shadow: 0 0 0 1px rgb(0 0 0 / .07), 0 3px 14px rgb(0 0 0 / .2); }
+html[data-kami-theme='dark'] .card, html[data-kami-theme='dark'] .map-buttons { box-shadow: 0 0 0 1px var(--kami-line), 0 3px 14px rgb(0 0 0 / .45); }
+html[data-kami-theme] .card[aria-current] { box-shadow: 0 0 0 2px #2f6fde, 0 3px 14px rgb(0 0 0 / .2); }
+.card-about { display: flex; gap: 11px; width: 100%; padding: 11px 12px 8px; text-align: left; align-items: flex-start; border-radius: 16px; }
+.photo { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: var(--kami-raised); }
+.photo i { font: 700 16px/1 system-ui, sans-serif; }
+.photo-there { width: 64px; height: 64px; }
+.photo img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.photo-there i { position: absolute; left: 4px; top: 4px; display: grid; place-items: center; min-width: 19px; height: 19px; border-radius: 10px; background: #202024; color: #fff; font-size: 11px; }
+.card-words { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline; }
+.card-words em { grid-column: 1 / -1; font: 650 11.5px/1.3 system-ui, sans-serif; color: var(--kami-accent); }
+.card-words strong { font-size: 14.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-words b { font-size: 14.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.card-words small { grid-column: 1 / -1; margin-top: 2px; font-size: 12.5px; color: var(--kami-muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.card-do { display: flex; align-items: center; gap: 4px; padding: 0 8px 9px; }
+.card-do > * { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 9px; border-radius: 9px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.card-do svg { font-size: 13px; opacity: .7; }
+.card-do .main { background: var(--kami-button); color: var(--kami-button-text); padding: 0 14px; margin-right: 2px; }
+.card-do .done { background: var(--kami-accent-soft); color: var(--kami-accent); }
+.card-do .done svg { opacity: 1; }
+
+/* With room, the cards stand beside the map as a list. */
+@media (min-width: 820px) {
+  html[data-kami-place='page'] .cards { top: 0; right: auto; width: 372px; box-sizing: border-box; flex-direction: column; align-items: stretch; overflow: hidden auto; padding: 16px; scroll-snap-type: none; background: var(--kami-canvas); border-right: 1px solid var(--kami-line); }
+  html[data-kami-place='page'] .card { flex: none; box-shadow: 0 0 0 1px var(--kami-line); }
+  html[data-kami-theme][data-kami-place='page'] .card[aria-current] { box-shadow: 0 0 0 2px #2f6fde; }
+  html[data-kami-place='page'] .card-words small { -webkit-line-clamp: 4; }
+  html[data-kami-place='page'] .map-source, html[data-kami-place='page'] .map-note { left: 372px; }
+  html[data-kami-place='page'] .map-note { left: 384px; top: 26px; }
+}
+html[data-kami-place='page'] .cards { padding-bottom: calc(14px + var(--kami-safe-bottom, 0px)); }
+
+/* Without a map the places are a row of cards, with links to Google Maps. */
+.no-map { height: auto !important; min-height: 190px; padding-top: 50px; }
+.no-map .cards { position: static; } .no-map .map, .no-map .map-buttons, .no-map .map-source { display: none; }
+
+.earlier { max-width: 620px; margin: 0 auto; padding: 16px 16px calc(16px + var(--kami-safe-bottom, 0px)); display: grid; gap: 8px; }
+.earlier p { margin: 20vh auto 0; max-width: 34ch; text-align: center; color: var(--kami-muted); font-size: 15px; }
+.earlier button { display: grid; gap: 2px; padding: 13px 15px; border-radius: 14px; background: var(--kami-surface); text-align: left; }
+.earlier strong { font-size: 15px; font-weight: 650; } .earlier small { color: var(--kami-muted); font-size: 13px; }

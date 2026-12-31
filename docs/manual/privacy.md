@@ -14,6 +14,7 @@ Your chats, notes, files, apps and the copies of your mail are on the computer t
 | Your message, and the notes and files needed to answer it | The AI model you chose |
 | The task and what the agent reads for it | The provider of that agent, such as Anthropic or OpenAI |
 | What you search for | The search service you chose |
+| The names of places for a [map](chats.md#places-on-a-map), and the part of the map you look at | OpenStreetMap and OpenFreeMap |
 | Changes you allowed | The service in question, such as Google |
 | Your voice | Depends on [your choice](voice.md#who-listens) |
 

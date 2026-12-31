@@ -1,0 +1,15 @@
+{
+  "Chosen": "選択済み",
+  "Use two fingers to move the map": "地図は2本の指で動かせます",
+  "Use Ctrl and the wheel to zoom the map": "Ctrl を押しながらホイールで拡大・縮小",
+  "Use ⌘ and the wheel to zoom the map": "⌘ を押しながらホイールで拡大・縮小",
+  "I choose number {number}, {name}.": "{number}番の{name}にします。",
+  "Say it in the chat with Kami.": "チャットで Kami に伝えてください。",
+  "Zoom in": "拡大",
+  "Zoom out": "縮小",
+  "Show all places": "すべての場所を表示",
+  "The streets could not be loaded.": "道路を読み込めませんでした。",
+  "Ask Kami for places, such as hotels, restaurants or the stops of a trip. They come on a map, which you find here again.": "ホテルやレストラン、旅行の立ち寄り先などを Kami に聞いてください。地図に表示され、ここでまた見られます。",
+  "{count} places": "{count}か所",
+  "Details": "詳細"
+}

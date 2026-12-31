@@ -52,7 +52,7 @@ func (a *NativeLoop) executeNativeStepTools(ctx context.Context, turn uint64, st
 }
 
 // shownToUser are the tools that put something into the chat, which can be the whole answer.
-var shownToUser = []string{"show_card", "show_app", "present", "publish"}
+var shownToUser = []string{"show_card", "show_app", "show_map", "present", "publish"}
 
 // emptyAnswerReminder asks once more: without it, a model that ends its turn with
 // nothing leaves the user in front of a silent chat.

@@ -18,9 +18,9 @@ test('the Apps of a business and their kit typecheck', () => {
       compilerOptions: {
         noEmit: true, strict: true, noUnusedLocals: true, skipLibCheck: true, target: 'ES2023', lib: ['ES2023', 'DOM', 'DOM.Iterable'], module: 'ESNext', moduleResolution: 'bundler',
         jsx: 'react', allowImportingTsExtensions: true, resolveJsonModule: true, allowSyntheticDefaultImports: true, typeRoots: [deps + '/@types'], types: ['react', 'react-dom'],
-        paths: { react: [deps + '/@types/react/index.d.ts'], 'react-dom/client': [deps + '/@types/react-dom/client.d.ts'], '@kami/apps': [sdk + '/index.d.ts'], '@kami/apps/ui': [sdk + '/ui/index.d.ts'], '@kami/apps/company': [sdk + '/company/index.tsx'] },
+        paths: { 'maplibre-gl': [deps + '/maplibre-gl/dist/maplibre-gl.d.ts'], react: [deps + '/@types/react/index.d.ts'], 'react-dom/client': [deps + '/@types/react-dom/client.d.ts'], '@kami/apps': [sdk + '/index.d.ts'], '@kami/apps/ui': [sdk + '/ui/index.d.ts'], '@kami/apps/company': [sdk + '/company/index.tsx'] },
       },
-      include: ['css.d.ts', sdk + '/company/*', ...['company', 'customers', 'invoices', 'marketing', 'money', 'support'].map(name => resolve(root, 'extensions/apps', name, 'src/**/*'))],
+      include: ['css.d.ts', sdk + '/company/*', ...['company', 'customers', 'invoices', 'map', 'marketing', 'money', 'support'].map(name => resolve(root, 'extensions/apps', name, 'src/**/*'))],
     }))
     const done = spawnSync(deps + '/.bin/tsc', ['-p', work + '/tsconfig.json'], { encoding: 'utf8' })
     assert.equal(done.status, 0, done.stdout + done.stderr)

@@ -259,6 +259,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	native := &hostruntime.NativeHost{PluginStreams: pluginStreams, UserID: c.Host.AccountID, Mode: "host", StartedAt: time.Now().UTC(), ReserveScheduleModel: models.reserve}
 	announceApps(appStore, native)
 	firm := openCompany(dshHome, appStore, native)
+	maps := newMapDesk(appStore)
 	defer firm.Shared.Close()
 	looks := themes.New(filepath.Join(root, "workspaces", "themes"), filepath.Join(dshHome, "storages", "chat-themes.json"))
 	looks.Changed = func() { native.PublishHostEvent("themes.changed", struct{}{}) }
@@ -742,7 +743,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 				}, ResolveSelectedModel: models.selected,
 				PresetToolProviders: map[string]assembly.NativePresetToolProvider{
 					"app": func(ctx context.Context, identity assembly.NativeRuntimeIdentity, session *sessionformat.LiveSession, resources assembly.Resources) ([]agent.Tool, error) {
-						tools, err := newAppToolProvider(appStore, func() approvals.Origin { return scope(ctx).Origin })(ctx, identity, session, resources)
+						tools, err := newAppToolProvider(appStore, maps, func() approvals.Origin { return scope(ctx).Origin })(ctx, identity, session, resources)
 						if personal {
 							tools = append(tools, pluginTool{maker: pluginMaking, scope: scope}, companyTool{desk: firm, scope: scope, author: "Kami"}, programTool{programs: beside, scope: scope})
 						}
@@ -1141,7 +1142,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	}()
 	defer func() { cancel(); <-reminderDone }()
 	toolSource := &cliToolSource{root: root, channels: channelService, connectors: connectorService,
-		apps: appStore, firm: firm, programs: beside, making: pluginMaking, memory: accountMemory, forget: forget.ask, history: history, scheduled: planned, presets: presets,
+		apps: appStore, maps: maps, firm: firm, programs: beside, making: pluginMaking, memory: accountMemory, forget: forget.ask, history: history, scheduled: planned, presets: presets,
 		plugins: extensions.Tools, mcp: mcpManager, did: did, search: builder.WebSearcher, fetch: builder.WebFetcher,
 		background: background.owns, mainOrigin: mainOrigin, approvals: taskApproval, presented: presented,
 		chatTurn: func(chat string) uint64 {
@@ -1363,7 +1364,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	defer closeDesk() // Before the services that make the changes are closed.
 	if sim == nil {   // On the owner's computer there is no sandbox.
 		announceApps(appStore, native, jobs.Changed, jobHost.changed)
-		go shipApps(runCtx, appStore, connectorService, wakeShipping)
+		go shipApps(runCtx, appStore, connectorService, maps, wakeShipping)
 		go firm.start(runCtx)
 		changesDone := make(chan struct{})
 		go func() { defer close(changesDone); self.run(runCtx) }()

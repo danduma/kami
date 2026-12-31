@@ -46,6 +46,16 @@ Some answers come as a card you can use: a choice between options, your days, a 
 
 ![A message to Anna, ready to send](images/draft.png)
 
+## Places on a map
+
+When Kami finds places for you, such as hotels, restaurants or the stops of a trip, it puts them on a map in the chat. Each pin has its price and the number from the answer. Landmarks such as the station or the old town show how central a place is.
+
+- Tap a pin to see its card, or swipe through the cards below.
+- **Choose** tells Kami which one you take. **Details** opens the page of the offer, and **Google Maps** shows the place with its photos and reviews.
+- Move the map with two fingers. The button at the top right of the card opens it large.
+
+You find earlier maps again in the app **Map** under **Apps**.
+
 ## Chat options
 
 Each chat can have its own background and colors: choose **Chat theme** in its menu. See [Chat themes](make-it-yours.md#chat-themes).

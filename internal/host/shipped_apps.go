@@ -12,7 +12,10 @@ import (
 
 // shipApps installs the Apps that come with Kami when they are first of use, and keeps them
 // up to date. It looks again whenever something comes on wake.
-func shipApps(ctx context.Context, store *apps.Store, accounts *connectors.Service, wake <-chan struct{}) {
+func shipApps(ctx context.Context, store *apps.Store, accounts *connectors.Service, maps *mapDesk, wake <-chan struct{}) {
+	if err := maps.update(ctx); err != nil && ctx.Err() == nil {
+		slog.Error("update the Map App", "error", err)
+	}
 	for {
 		if can, err := accounts.CanPost(); err != nil {
 			slog.Error("read the accounts that can post", "error", err)

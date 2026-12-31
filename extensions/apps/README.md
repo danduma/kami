@@ -13,6 +13,7 @@ one that was deleted does not come back.
 | `money` | Bank lines, receipts, the end of a month, the cash ahead | When the area Money is set up |
 | `support` | Questions and complaints with their answers | When the area Support is set up |
 | `marketing` | Campaigns, the calendar, who gets news | When the area Marketing is set up |
+| `map` | Places on a real map in the chat, with prices, cards to swipe and links; and the maps from before | With the first map that Kami shows |
 | `company` | The map of the business and where it gets stuck | With the first area |
 
 ## The Apps of a business
@@ -22,7 +23,7 @@ They have no data of their own. All six work on the shared database `company`
 `build/apps/sdk/company`: lists, forms out of the definitions, amounts, dates, languages.
 
 Their source is TypeScript here, and `build/apps/ready.mjs` makes the finished pages while
-the image of the Host is built, into `/kami/apps/ready`. No built page is in Git. To see one:
+the image of the Host is built, into `/kami/apps/ready`. It builds `map` as well. No built page is in Git. To see one:
 
 ```sh
 node frontend/tests/businessApps.cjs work/tmp/pictures customers money
@@ -32,6 +33,18 @@ That opens them with the real commands over an invented print shop (`tests/busin
 text needs its translation in every file of `src/words`; `node build/apps/words.mjs` says
 what is missing. `./scripts/ci.sh changed --only business-apps` runs types, languages and a
 journey through each.
+
+## Map
+
+The tool `show_map` (`internal/host/show_map_tool.go`) looks up places without a position in OpenStreetMap, measures the
+distances to the landmarks, installs the App when it is first needed, also after it was deleted, and shows it with the
+places as its input. The page draws them with MapLibre GL. The streets come from OpenFreeMap through `app.fetch`, only
+those on the screen, and are kept on the device where the page may. In a chat, one finger scrolls the chat and two move
+the map. Without a network the pins stand on plain paper, and without WebGL the places are a row of cards.
+
+`maplibre-gl` is a development package of `build/apps`: the finished page holds it, and the image does not carry it a
+second time. `node --test frontend/tests/mapApp.cjs` checks the page in a browser with empty streets; with `LIVE=1` and
+`SHOTS=folder` it takes pictures with the real ones.
 
 ## Posts
 

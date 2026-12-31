@@ -119,7 +119,7 @@ func newBackgroundFixture(t *testing.T, root, main, endpoint string, prepareMain
 	build := func(id, cwd, preset string) (*hostruntime.NativeRuntime, error) {
 		return &hostruntime.NativeRuntime{
 			Factory: assembly.NativeFactory{Storage: executor.NativeFileStorage{Store: store(cwd), SessionID: id}, Builder: backgroundTestBuilder{root: root}, Model: models.base,
-				PresetToolProviders: map[string]assembly.NativePresetToolProvider{"app": newAppToolProvider(nil)},
+				PresetToolProviders: map[string]assembly.NativePresetToolProvider{"app": newAppToolProvider(nil, nil)},
 				Presets:             presets,
 				ResolveTurnModel:    func(context.Context) (agent.TurnModel, error) { return models.backgroundRoute(main) }, ResolveSelectedModel: models.selected,
 				Provider: "test", ModelID: "test-model", SystemPrompt: assembly.DefaultCoreSystemPrompt, Schedule: native.Schedule, Tasks: planned, TasksReadOnly: preset != "", SessionSearch: history, Limits: agent.Limits{MaxSteps: 8, MaxToolCalls: 16, MaxModelCalls: 16}},
@@ -500,7 +500,7 @@ func TestBackgroundMaintainsAppAndMergesConcurrentUserEdit(t *testing.T) {
 	f.b.build = func(id, cwd, preset string) (*hostruntime.NativeRuntime, error) {
 		runtime, err := build(id, cwd, preset)
 		if err == nil {
-			runtime.Factory.PresetToolProviders["app"] = newAppToolProvider(store)
+			runtime.Factory.PresetToolProviders["app"] = newAppToolProvider(store, nil)
 		}
 		return runtime, err
 	}

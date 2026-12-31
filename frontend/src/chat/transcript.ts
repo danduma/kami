@@ -51,7 +51,7 @@ export function groupDisplayBlocks(blocks: Block[], toolResults: Transcript['too
   }
   for (const block of blocks) {
     const previous = groups.at(-1)
-    if (block.type === 'tool' && (block.name === 'show_app' || block.name === 'app')) {
+    if (block.type === 'tool' && (block.name === 'show_app' || block.name === 'show_map' || block.name === 'app')) {
       // A new App has its card from the moment it is created.
       const result = toolResults[block.callId]
       if (result?.app) groups.push({ id: block.id + '/app', type: 'app', app: result.app })

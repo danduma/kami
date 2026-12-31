@@ -1,0 +1,15 @@
+{
+  "Chosen": "선택함",
+  "Use two fingers to move the map": "두 손가락으로 지도를 움직이세요",
+  "Use Ctrl and the wheel to zoom the map": "Ctrl 키를 누른 채 휠로 확대하거나 축소하세요",
+  "Use ⌘ and the wheel to zoom the map": "⌘ 키를 누른 채 휠로 확대하거나 축소하세요",
+  "I choose number {number}, {name}.": "{number}번 {name}(으)로 할게요.",
+  "Say it in the chat with Kami.": "채팅에서 Kami에게 말해 주세요.",
+  "Zoom in": "확대",
+  "Zoom out": "축소",
+  "Show all places": "모든 장소 보기",
+  "The streets could not be loaded.": "거리를 불러오지 못했습니다.",
+  "Ask Kami for places, such as hotels, restaurants or the stops of a trip. They come on a map, which you find here again.": "호텔, 식당, 여행 경유지 같은 장소를 Kami에게 물어보세요. 지도에 표시되고 여기에서 다시 볼 수 있습니다.",
+  "{count} places": "장소 {count}곳",
+  "Details": "자세히"
+}

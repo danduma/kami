@@ -196,6 +196,9 @@ picture that opens the app.
 - The same component, `AppWidget`, can stand in any card of Kami's own on web
   and phone. `onSaving` tells the card that the page has unsaved work, and
   `onProblem` that the page failed, so that the card can show its own form.
+- `show_map` puts places on a map with the App Map, which comes with Kami
+  ([Apps that come with Kami](../extensions/apps/README.md#map)). The card is an
+  ordinary widget of that App.
 - Before publishing, the build is also opened 340 pixels wide with `example`,
   and the picture is kept for the agent to look at.
 

@@ -159,7 +159,7 @@ func TestChannelSessionsKeepTheOwnersAccountOutOfGroups(t *testing.T) {
 		_ = os.WriteFile(filepath.Join(cwd, "AGENTS.md"), []byte("PRIVATE OWNER NOTE"), 0600)
 		return &hostruntime.NativeRuntime{Identity: assembly.NativeRuntimeIdentity{UserID: "test", SessionID: id, Workspace: cwd, AgentPreset: preset}, Factory: assembly.NativeFactory{
 			Presets: presets, Builder: backgroundTestBuilder{root: root}, Model: model, Provider: "test", ModelID: "test", SystemPrompt: assembly.DefaultCoreSystemPrompt,
-			PresetToolProviders: map[string]assembly.NativePresetToolProvider{"app": newAppToolProvider(nil)},
+			PresetToolProviders: map[string]assembly.NativePresetToolProvider{"app": newAppToolProvider(nil, nil)},
 			Memory:              accountMemory, Limits: agent.Limits{MaxSteps: 3, MaxToolCalls: 3},
 			ExtensionScope: func() assembly.NativeExtensionScope { return channelTestMCP{} },
 			ContextSource: func(_ context.Context, id string) ([]agent.RuntimeContextSection, error) {

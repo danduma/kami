@@ -15,10 +15,10 @@ const { build } = await import(pathToFileURL(createRequire(join(modules, 'x.js')
 const config = `// \`vite build\` writes the finished page to page/, which is what gets published.
 export default { base: './', build: { outDir: 'page', emptyOutDir: true, chunkSizeWarningLimit: 2000 } }
 `
-const notes = name => `# ${name}
+const notes = (name, shared) => `# ${name}
 
-This App came with Kami and belongs to the owner now. Its records are in the shared database \`company\`, so they are
-never kept here. \`@kami/apps/company\` has the lists, the forms, the amounts and the languages.
+This App came with Kami and belongs to the owner now. ${shared ? `Its records are in the shared database \`company\`, so they are
+never kept here. ` : ''}\`@kami/apps/company\` has the lists, the forms, the amounts and the languages.
 
 - Build with \`vite build\`, and publish the folder \`page\`.
 - A new text needs its translation in every file of \`src/words\`. The English text is the key.
@@ -26,16 +26,18 @@ never kept here. \`@kami/apps/company\` has the lists, the forms, the amounts an
 `
 const names = (await readdir(from, { withFileTypes: true })).filter(entry => entry.isDirectory() && existsSync(join(from, entry.name, 'src/main.tsx')) && (!only.length || only.includes(entry.name))).map(entry => entry.name)
 await Promise.all(names.map(async name => {
-  const project = resolve(to, name), { name: title } = JSON.parse(await readFile(join(from, name, 'kami.json'), 'utf8'))
+  const project = resolve(to, name), { name: title, shared } = JSON.parse(await readFile(join(from, name, 'kami.json'), 'utf8'))
   await rm(project, { recursive: true, force: true })
   await mkdir(project, { recursive: true })
   for (const part of ['kami.json', 'index.html', 'src']) await cp(join(from, name, part), join(project, part), { recursive: true })
-  await writeFile(join(project, 'package.json'), JSON.stringify({ name: 'kami-' + name, private: true, type: 'module', scripts: { build: 'vite build' } }, null, 2) + '\n')
+  // A package that only this App needs is installed there before it is built again.
+  const own = existsSync(join(from, name, 'package.json')) ? JSON.parse(await readFile(join(from, name, 'package.json'), 'utf8')) : {}
+  await writeFile(join(project, 'package.json'), JSON.stringify({ name: 'kami-' + name, private: true, type: 'module', scripts: { build: 'vite build' }, ...own }, null, 2) + '\n')
   await writeFile(join(project, 'vite.config.js'), config)
-  await writeFile(join(project, 'AGENTS.md'), notes(title))
+  await writeFile(join(project, 'AGENTS.md'), notes(title, shared))
   await build({
     root: project, configFile: false, base: './', logLevel: 'warn',
-    resolve: { alias: [{ find: /^@kami\/apps$/, replacement: join(here, 'sdk/index.jsx') }, { find: /^@kami\/apps\/ui$/, replacement: join(here, 'sdk/ui/index.jsx') }, { find: /^@kami\/apps\/company$/, replacement: join(here, 'sdk/company/index.tsx') }, { find: /^(react|react-dom)(\/.*)?$/, replacement: modules + '/$1$2' }] },
+    resolve: { alias: [{ find: /^@kami\/apps$/, replacement: join(here, 'sdk/index.jsx') }, { find: /^@kami\/apps\/ui$/, replacement: join(here, 'sdk/ui/index.jsx') }, { find: /^@kami\/apps\/company$/, replacement: join(here, 'sdk/company/index.tsx') }, { find: /^(react|react-dom|maplibre-gl)(\/.*)?$/, replacement: modules + '/$1$2' }] },
     build: { outDir: join(project, 'page'), emptyOutDir: true, chunkSizeWarningLimit: 2000 },
   })
 }))

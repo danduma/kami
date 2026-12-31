@@ -51,7 +51,7 @@ READS = {
     "app-view": ["mobile/modules/app-view/", "mobile/tests/iosAppView.test.cjs", "mobile/tests/appView/", "mobile/tests/native/AppViewTests.swift"],
     "desktop": CLIENT + ["desktop/", "scripts/"],
     "business-apps": ["build/apps/", "extensions/apps/", "internal/company/", "internal/shared/", "internal/apps/runtime.go", "tests/business/",
-                      "frontend/tests/businessApps.cjs", "frontend/tests/businessAppsTypes.cjs", "frontend/tests/businessAppsJourney.cjs"],
+                      "frontend/tests/businessApps.cjs", "frontend/tests/businessAppsTypes.cjs", "frontend/tests/businessAppsJourney.cjs", "frontend/tests/mapApp.cjs"],
     "go": GO,
     "race": GO,
     "sim-go": GO,
@@ -452,8 +452,8 @@ def clients(stages):
                    "node --experimental-strip-types --test $(ls tests/*.test.ts tests/*.test.cjs | grep -v iosAppView)"],
         "app-view": ["node --test mobile/tests/iosAppView.test.cjs"],
         "desktop": ["npm --prefix desktop run check"],
-        "business-apps": ["[[ -d build/apps/node_modules ]] || npm --prefix build/apps ci --prefer-offline --no-audit --no-fund",
-                          "node --test frontend/tests/businessAppsTypes.cjs frontend/tests/businessAppsJourney.cjs"],
+        "business-apps": ["[[ -d build/apps/node_modules/maplibre-gl ]] || npm --prefix build/apps ci --prefer-offline --no-audit --no-fund",
+                          "node --test frontend/tests/businessAppsTypes.cjs frontend/tests/businessAppsJourney.cjs frontend/tests/mapApp.cjs"],
     }
     return [Task(name, name, *commands) for name, commands in known.items() if name in stages]
 

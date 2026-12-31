@@ -32,6 +32,7 @@ type cliToolSource struct {
 	apps       *apps.Store
 	making     *pluginMaker
 	firm       *companyDesk
+	maps       *mapDesk
 	programs   *programs.Service
 	memory     *memory.Folder
 	// forget asks the owner before the memory tool forgets something.
@@ -194,6 +195,10 @@ func (s *cliToolSource) tools(ctx context.Context, task cliagent.ToolSession) ([
 	}
 	if s.apps != nil {
 		available = append(available, appTool{store: s.apps, fileRoot: workspace, origin: func() approvals.Origin { return scope.Origin }}, showAppTool{store: s.apps})
+		// A worker has no chat with the owner: it reports where the places are.
+		if s.maps != nil && task.Options.Chat != "" {
+			available = append(available, showMapTool{desk: s.maps})
+		}
 	}
 	if s.making != nil && scope.All {
 		available = append(available, pluginTool{maker: s.making, scope: func(context.Context) connectors.Scope { return scope }})

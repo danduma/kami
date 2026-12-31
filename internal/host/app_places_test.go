@@ -120,7 +120,7 @@ func TestATaggedAppIsGivenToKamiForSixMessages(t *testing.T) {
 	runtime = &hostruntime.NativeRuntime{
 		Identity: assembly.NativeRuntimeIdentity{UserID: "owner", SessionID: "00000000-0000-4000-8000-000000000091", Workspace: root},
 		Factory: assembly.NativeFactory{Presets: newHostPresetRegistry(), Storage: executor.NativeFileStorage{Store: sessionformat.FileStore{Root: filepath.Join(root, "journals"), ProjectCWD: root, Claim: claims.Acquire}, SessionID: "00000000-0000-4000-8000-000000000091"},
-			PresetToolProviders: map[string]assembly.NativePresetToolProvider{"app": newAppToolProvider(store)},
+			PresetToolProviders: map[string]assembly.NativePresetToolProvider{"app": newAppToolProvider(store, nil)},
 			Builder:             backgroundTestBuilder{root: root}, Model: model, Provider: "test", ModelID: "test", SystemPrompt: assembly.DefaultCoreSystemPrompt, Limits: agent.Limits{MaxSteps: 4, MaxToolCalls: 4, MaxModelCalls: 4},
 			ContextSource: func(ctx context.Context, _ string) ([]agent.RuntimeContextSection, error) {
 				return taggedApps(ctx, store, runtime), nil
@@ -174,7 +174,7 @@ func TestATurnFindsItsTaggedAppsWhileAReminderChanges(t *testing.T) {
 		runtime = &hostruntime.NativeRuntime{
 			Identity: assembly.NativeRuntimeIdentity{UserID: "owner", SessionID: id, Workspace: root},
 			Factory: assembly.NativeFactory{Presets: newHostPresetRegistry(), Storage: executor.NativeFileStorage{Store: sessionformat.FileStore{Root: filepath.Join(root, "journals"), ProjectCWD: root, Claim: claims.Acquire}, SessionID: id},
-				PresetToolProviders: map[string]assembly.NativePresetToolProvider{"app": newAppToolProvider(store)},
+				PresetToolProviders: map[string]assembly.NativePresetToolProvider{"app": newAppToolProvider(store, nil)},
 				Builder:             backgroundTestBuilder{root: root}, Model: model, Provider: "test", ModelID: "test", SystemPrompt: assembly.DefaultCoreSystemPrompt, Limits: agent.Limits{MaxSteps: 4, MaxToolCalls: 4, MaxModelCalls: 4},
 				ContextSource: func(ctx context.Context, _ string) (sections []agent.RuntimeContextSection, _ error) {
 					first := false

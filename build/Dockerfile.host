@@ -28,7 +28,7 @@ COPY extensions/cordis/src/ ./src/
 COPY build/apps/package.json build/apps/package-lock.json /opt/apps/
 COPY build/apps/sdk/ /opt/apps/sdk/
 RUN cpu="$(echo "$TARGETARCH" | sed 's/^amd64$/x64/')" \
-    && npm --cafile=/tmp/bootstrap-ca.crt --prefix /opt/apps ci --os=linux --cpu="$cpu" --libc=glibc --ignore-scripts --no-audit --no-fund \
+    && npm --cafile=/tmp/bootstrap-ca.crt --prefix /opt/apps ci --omit=dev --os=linux --cpu="$cpu" --libc=glibc --ignore-scripts --no-audit --no-fund \
     && npm --cafile=/tmp/bootstrap-ca.crt install --global --prefix /opt/node-tools --os=linux --cpu="$cpu" --libc=glibc --ignore-scripts --no-audit --no-fund pdf-lib@1.17.1 pdfjs-dist@4.10.38
 COPY build/speech/package.json build/speech/package-lock.json build/speech/recognize.mjs /opt/speech/
 RUN cpu="$(echo "$TARGETARCH" | sed 's/^amd64$/x64/')" \

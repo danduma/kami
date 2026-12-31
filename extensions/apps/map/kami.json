@@ -1,0 +1,19 @@
+{
+  "name": "Map",
+  "icon": "map",
+  "accent": "#2f6fde",
+  "widget": { "height": 420, "example": {
+    "title": "Stays in Lisbon, 3 to 9 May",
+    "near": "Lisbon, Portugal",
+    "choose": true,
+    "places": [
+      { "number": 1, "name": "Casa Azul", "lat": 38.7139, "lng": -9.1334, "price": "€612", "note": "Old town, terrace, free cancellation until 1 May", "label": "Best choice", "url": "https://example.com/casa-azul" },
+      { "number": 2, "name": "Hotel Miradouro", "lat": 38.7195, "lng": -9.1452, "price": "€705", "note": "Pool, breakfast, steep street", "url": "https://example.com/miradouro" },
+      { "number": 3, "name": "River Rooms", "lat": 38.7069, "lng": -9.1457, "price": "€540", "note": "By the ferry, loud at night, paid at once", "label": "Cheapest", "url": "https://example.com/river-rooms" }
+    ],
+    "landmarks": [
+      { "name": "Rossio station", "lat": 38.7143, "lng": -9.1412 },
+      { "name": "Castle", "lat": 38.7131, "lng": -9.1300 }
+    ]
+  } }
+}

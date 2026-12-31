@@ -286,6 +286,14 @@ The Host adds up invoices and writes them as European e-invoices with [GOBL](htt
 License 2.0. The payment code on an invoice is drawn with [rsc.io/qr](https://github.com/rsc/qr) 0.2.0 by Russ Cox,
 under the BSD 3-Clause License.
 
+## Maps
+
+The App Map draws streets with [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) 5.24.2 by the MapLibre
+contributors, under the BSD 3-Clause License. The map data is © OpenStreetMap contributors under the
+[Open Database License](https://www.openstreetmap.org/copyright), in the schema of © [OpenMapTiles](https://www.openmaptiles.org/),
+and comes from [OpenFreeMap](https://openfreemap.org/) while a map is open. Places are looked up with
+[Nominatim](https://nominatim.org/) of OpenStreetMap.
+
 ## Skill for running a business
 
 The skill `internal/host/skills/running-a-business` adapts parts of the plugin "small-business" of

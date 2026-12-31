@@ -11,7 +11,7 @@ export type Work = {
   /** Texts that only said what comes next. They stand in the line. */ folds: ReadonlyMap<string, boolean> }
 
 // What these made stands in the chat itself.
-const shown = /^(show_app|app|show_card|publish|generateimage|readimage|ask_user_question)$/
+const shown = /^(show_app|show_map|app|show_card|publish|generateimage|readimage|ask_user_question)$/
 const words = (block: Block) => block.type === 'text' ? splitReplies(block.text).text.trim() : ''
 /** "I'll look at your calendar" says nothing once the answer is there. A text with a number, a question, a link or
  *  anything marked may say more, and stays. */

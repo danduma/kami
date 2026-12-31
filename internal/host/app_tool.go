@@ -27,13 +27,17 @@ type appTool struct {
 	origin   func() approvals.Origin
 }
 
-func newAppToolProvider(store *apps.Store, origins ...func() approvals.Origin) assembly.NativePresetToolProvider {
+func newAppToolProvider(store *apps.Store, maps *mapDesk, origins ...func() approvals.Origin) assembly.NativePresetToolProvider {
 	return func(_ context.Context, identity assembly.NativeRuntimeIdentity, _ *sessionformat.LiveSession, _ assembly.Resources) ([]agent.Tool, error) {
 		origin := func() approvals.Origin { return approvals.Origin{Chat: identity.SessionID} }
 		if len(origins) > 0 {
 			origin = origins[0]
 		}
-		return []agent.Tool{appTool{store: store, origin: origin}, showAppTool{store: store}}, nil
+		available := []agent.Tool{appTool{store: store, origin: origin}, showAppTool{store: store}}
+		if maps != nil {
+			available = append(available, showMapTool{desk: maps})
+		}
+		return available, nil
 	}
 }
 

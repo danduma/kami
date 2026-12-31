@@ -225,7 +225,12 @@ func (d *companyDesk) ship(ctx context.Context, name string, again bool) error {
 	if name == "" {
 		return nil
 	}
-	raw, err := fs.ReadFile(d.ready, name+"/kami.json")
+	return shipReady(ctx, d.apps, d.ready, name, again)
+}
+
+// shipReady installs or updates one of the Apps that the image has ready.
+func shipReady(ctx context.Context, store *apps.Store, ready fs.FS, name string, again bool) error {
+	raw, err := fs.ReadFile(ready, name+"/kami.json")
 	if errors.Is(err, fs.ErrNotExist) {
 		slog.Warn("this Kami has no ready App", "name", name)
 		return nil
@@ -237,11 +242,11 @@ func (d *companyDesk) ship(ctx context.Context, name string, again bool) error {
 	if err := json.Unmarshal(raw, &about); err != nil {
 		return err
 	}
-	files, err := fs.Sub(d.ready, name)
+	files, err := fs.Sub(ready, name)
 	if err != nil {
 		return err
 	}
-	return d.apps.Ship(ctx, apps.Shipped{Name: name, Title: about.Name, Files: files, Page: "page", Again: again})
+	return store.Ship(ctx, apps.Shipped{Name: name, Title: about.Name, Files: files, Page: "page", Again: again})
 }
 
 func (d *companyDesk) serves(r *http.Request) bool {

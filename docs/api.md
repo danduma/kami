@@ -877,7 +877,7 @@ An app can belong to one topic. `POST /v1/apps` accepts its slug as `topic`; `PA
 
 A page calls Kami's tools through the client. `GET /v1/apps/{id}/tools?chat=` lists them as `{name,description,parameters}`, and `POST /v1/apps/{id}/tools/call` with `{name,arguments,chat}` answers `{text,isError}`: the tool's text, and whether it failed. They are the tools that a job of that app has, so an app from the market gets those of the accounts in `connections` only. `chat` is the session in which the owner uses the page. A change that needs approval is asked for there and the call answers at once that it waits. A chat that is missing or unknown counts as none. A call is stopped after 5 minutes.
 
-`show_app` takes `{id,input}`. `input` is any JSON of at most 16 KB for an app with a `widget`; the web transcript has it on the card as `app: {id,input}`.
+`show_app` takes `{id,input}`. `input` is any JSON of at most 16 KB for an app with a `widget`; the web transcript has it on the card as `app: {id,input}`. `show_map` takes places and landmarks, and its result has the same `app` with the App Map.
 
 `@` and an app's name in a message from the owner gives Kami that app, its ID, project and collections for that message and the next five. Tags are read by the Host: capitals do not matter, and the longest name of an app or topic wins.
 
