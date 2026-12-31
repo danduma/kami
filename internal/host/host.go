@@ -52,6 +52,7 @@ import (
 	"kami/internal/durablefs"
 	"kami/internal/engineadapters/nativehost"
 	"kami/internal/executor"
+	"kami/internal/hostload"
 	"kami/internal/hostruntime"
 	"kami/internal/httpapi"
 	"kami/internal/inputattachments"
@@ -1252,6 +1253,7 @@ func run(ctx context.Context, c config.Config, newSearchProvider web.Factory, fe
 	base := httpapi.NewNativeHostHTTP(native, httpapi.NativeWorkerHTTPOptions{
 		ExtraActivity:    withSpeech(speechService, cliAgents.Load().Activity(channelAgents.Activity)),
 		HostFilesRoot:    root,
+		Load:             &hostload.Reader{Cgroup: "/sys/fs/cgroup", Proc: "/proc", Data: root, Agents: filepath.Join(root, ".dsh/agents/installs")},
 		Topics:           topicService,
 		Scheduled:        planned,
 		ReadState:        reads,

@@ -140,7 +140,7 @@ func TestHostStreamValidatesSessionCursorsBeforeOpeningAudience(t *testing.T) {
 	for _, query := range []string{"cursors=broken", "cursors=%7B%22not-a-session%22%3A1%7D", "cursors=%7B%22b231fb9e-976a-42c6-b191-a4bf627c88bd%22%3A-1%7D"} {
 		host := &hostruntime.NativeHost{}
 		out := httptest.NewRecorder()
-		streamHostEvents(out, httptest.NewRequest(http.MethodGet, "/v1/host/stream?"+query, nil), host)
+		streamHostEvents(out, httptest.NewRequest(http.MethodGet, "/v1/host/stream?"+query, nil), host, &streamViews{})
 		if out.Code != http.StatusBadRequest {
 			t.Fatalf("%s: status %d", query, out.Code)
 		}

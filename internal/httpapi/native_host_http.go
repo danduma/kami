@@ -39,6 +39,7 @@ func NewNativeHostHTTP(host *hostruntime.NativeHost, options NativeWorkerHTTPOpt
 	var historyCache coldHistoryCache
 	publicHandlers := make(map[string]cached)
 	chatTimingLimit := newChatTimingLimit()
+	views := &streamViews{}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v1/topics" || strings.HasPrefix(r.URL.Path, "/v1/topics/") {
 			serveTopics(w, r, host, options)
@@ -53,7 +54,15 @@ func NewNativeHostHTTP(host *hostruntime.NativeHost, options NativeWorkerHTTPOpt
 			return
 		}
 		if r.Method == http.MethodGet && r.URL.Path == "/v1/host/stream" {
-			streamHostEvents(w, r, host, visible)
+			streamHostEvents(w, r, host, views, visible)
+			return
+		}
+		if r.Method == http.MethodPut && r.URL.Path == streamViewPath {
+			views.serve(w, r)
+			return
+		}
+		if r.Method == http.MethodGet && r.URL.Path == serverLoadPath {
+			serveLoad(w, options.Load)
 			return
 		}
 		if r.URL.Path == chatTimingsPath {

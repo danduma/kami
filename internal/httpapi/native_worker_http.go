@@ -22,6 +22,7 @@ import (
 	"kami/harness/permission"
 	"kami/harness/schedule"
 	"kami/harness/session"
+	"kami/internal/hostload"
 	"kami/internal/hostruntime"
 	"kami/internal/scheduled"
 	"kami/internal/topics"
@@ -64,9 +65,11 @@ type NativeWorkerHTTPOptions struct {
 	ReadState        ReadState
 	CanMoveTopicChat func(context.Context, string) error
 	// AppOfChat names the App whose own chat this is. May be nil.
-	AppOfChat         func(sessionID string) (app string, ok bool)
-	ExtraActivity     func() (sessionformat.ActivitySnapshot, error)
-	HostFilesRoot     string
+	AppOfChat     func(sessionID string) (app string, ok bool)
+	ExtraActivity func() (sessionformat.ActivitySnapshot, error)
+	HostFilesRoot string
+	// Load tells how busy the server is. May be nil.
+	Load              *hostload.Reader
 	ReadSchedules     func(context.Context) (schedule.Document, error)
 	Images            attachments.Store
 	Files             attachments.FileStore

@@ -143,6 +143,17 @@ page. It does not expose arbitrary CLI execution.
 open browsers of one chat: for each its `browserSession`, whether it is `held`, and the
 last `command`, `url`, `tabs` and `frame` event.
 
+## Pictures share the line
+
+A picture is about 35 KB and a browser makes four a second, so a few browsers would fill
+the connection of a client that is far from its server, and its chats would wait behind
+them. A client therefore opens its stream with `client` (a UUID of its own) and `chat`,
+and says with `PUT /v1/host/stream/view` when it shows another chat. It gets the pictures
+of that chat only. For all of them together the server sends about 100 KB a second, the
+newest picture of each browser first come, first served. A browser that the owner uses
+has no such limit. Commands, addresses and tabs always go out at once. `browserFrames`
+in `internal/httpapi/browser_frames.go` does this for each connection.
+
 ## Sign-ins
 
 `internal/cliagents/agent-browser.sh` stands in front of `agent-browser` in the owner's

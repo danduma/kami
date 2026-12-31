@@ -25,7 +25,7 @@ type hostStreamEvent struct {
 	Data      any    `json:"data"`
 }
 
-func streamHostEvents(w http.ResponseWriter, r *http.Request, host *hostruntime.NativeHost, filters ...func(string) bool) {
+func streamHostEvents(w http.ResponseWriter, r *http.Request, host *hostruntime.NativeHost, views *streamViews, filters ...func(string) bool) {
 	visible := func(string) bool { return true }
 	if len(filters) > 0 && filters[0] != nil {
 		visible = filters[0]
@@ -42,6 +42,16 @@ func streamHostEvents(w http.ResponseWriter, r *http.Request, host *hostruntime.
 				return
 			}
 		}
+	}
+	// A client that does not say what it shows gets the pictures of every browser.
+	client, frames := r.URL.Query().Get("client"), browserFrames{shows: func(string) bool { return true }}
+	if client != "" {
+		if uuid.Validate(client) != nil {
+			http.Error(w, "invalid stream client", http.StatusBadRequest)
+			return
+		}
+		defer views.open(client, r.URL.Query().Get("chat"))()
+		frames.shows = func(chat string) bool { return chat != "" && chat == views.chat(client) }
 	}
 	if _, closed := host.StreamSessions(); closed {
 		http.Error(w, "Host closed", http.StatusServiceUnavailable)
@@ -295,7 +305,12 @@ func streamHostEvents(w http.ResponseWriter, r *http.Request, host *hostruntime.
 	defer tick.Stop()
 	heartbeat := time.NewTicker(15 * time.Second)
 	defer heartbeat.Stop()
+	picture := time.NewTimer(time.Hour)
+	defer picture.Stop()
 	for {
+		if wait, ok := frames.wait(time.Now()); ok {
+			picture.Reset(wait)
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -330,7 +345,13 @@ func streamHostEvents(w http.ResponseWriter, r *http.Request, host *hostruntime.
 				return
 			}
 		case event := <-pluginEvents:
-			if send(hostStreamEvent{Type: "plugin.event", Data: event}) != nil {
+			for _, event := range frames.take(event) {
+				if send(hostStreamEvent{Type: "plugin.event", Data: event}) != nil {
+					return
+				}
+			}
+		case <-picture.C:
+			if event, ok := frames.give(time.Now()); ok && send(hostStreamEvent{Type: "plugin.event", Data: event}) != nil {
 				return
 			}
 		case event := <-events:

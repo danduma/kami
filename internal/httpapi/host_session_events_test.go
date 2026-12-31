@@ -16,7 +16,7 @@ import (
 func TestAnEventOfOneChatNamesItAndStaysOutOfHiddenChats(t *testing.T) {
 	host := &hostruntime.NativeHost{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		streamHostEvents(w, r, host, func(id string) bool { return id != "hidden" })
+		streamHostEvents(w, r, host, &streamViews{}, func(id string) bool { return id != "hidden" })
 	}))
 	defer server.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

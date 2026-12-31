@@ -14,7 +14,7 @@ import (
 
 func TestAgentChangesUseTheHostStream(t *testing.T) {
 	host := &hostruntime.NativeHost{}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { streamHostEvents(w, r, host) }))
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { streamHostEvents(w, r, host, &streamViews{}) }))
 	defer server.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
