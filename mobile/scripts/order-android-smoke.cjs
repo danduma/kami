@@ -79,6 +79,8 @@ async function run() {
     const steps = Array.from({ length: 6 }, (_, at) => `input motionevent MOVE ${x} ${Math.round(y + (end - y) * (at + 1) / 6)}`)
     input('motionevent', 'DOWN', x, y); await wait(500); adb('shell', steps.join('; ')); await wait(400); await during?.(); adb('shell', 'input', 'motionevent', 'UP', String(x), String(end)); await wait(500)
   }
+  /** Goes to the end of the list. Near its lower edge a held row would scroll it on, and land further down. */
+  const toEnd = async () => { input('swipe', 400, 1500, 400, 900, 250); await wait(900) }
   try {
     adb('reverse', port, port); adb('shell', 'pm', 'clear', app); adb('logcat', '-c')
     // Kami's picture moves all the time otherwise, and a screen that moves cannot be read.
@@ -110,9 +112,11 @@ async function run() {
     await drag('Travel', 'Work', -.3, () => shot('topic-with-chats')); await listed(['Travel', ...trips, 'Work', 'Garden', ...side])
     passed('its chats come along')
     await drag('Hotels by the sea', 'Night trains', -.3); await listed(['Travel', 'Travel chat', 'Hotels by the sea', 'Night trains', 'Packing list', 'Work', 'Garden', ...side])
+    await toEnd()
     await drag('Old roses', 'Bicycle repair', .3, () => shot('chat')); await listed(['Travel', 'Travel chat', 'Hotels by the sea', 'Night trains', 'Packing list', 'Work', 'Garden', 'A cake for Robin', 'Bicycle repair', 'Old roses', 'Chess openings'])
     passed('chats are dragged within a topic and among the side chats')
     await drag('Chess openings', 'Garden', .3, () => shot('into')); await listed(['Travel', 'Travel chat', 'Hotels by the sea', 'Night trains', 'Packing list', 'Work', 'Garden', 'Garden chat', 'Chess openings', 'A cake for Robin', 'Bicycle repair', 'Old roses'])
+    await toEnd()
     await drag('Night trains', 'A cake for Robin', .3); await listed(['Travel', 'Travel chat', 'Hotels by the sea', 'Packing list', 'Work', 'Garden', 'Garden chat', 'Chess openings', 'A cake for Robin', 'Night trains', 'Bicycle repair', 'Old roses'])
     const { topics, saved } = await test('saved'); assert.equal(topics['Chess openings'], 'garden'); assert.equal(topics['Night trains'], ''); shot('arranged')
     passed('a chat is dragged into a topic, and another one out of it')
