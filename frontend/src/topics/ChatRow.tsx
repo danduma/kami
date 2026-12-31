@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Ellipsis, LoaderCircle } from 'lucide-react'
+import { ChevronRight, Ellipsis, LoaderCircle } from 'lucide-react'
 import { useLocale } from '../locale'
 import { useWide } from '../layout/wide'
 import { rowTime } from './rowTime'
@@ -13,31 +13,35 @@ export function UnreadMark({ count }: { count: number }) {
   return count > 0 ? <span className="unread-mark"><span aria-hidden="true">{count > 99 ? '99+' : count}</span><span className="sr-only">{t('Unread messages: {count}', { count })}</span></span> : null
 }
 
-/** One line in the list of chats. With `menu` it has a menu, also on a right click and from the keyboard. */
-export function ChatRow({ id, line, title, icon, note, when, working, selected, asking, unread, before, action, menu, onChoose }: {
-  id: string; /** With it the row can be dragged. */ line?: { kind: 'topic' | 'chat'; id: string }; title: string; icon?: ReactNode; note?: string; selected: boolean; asking?: 'approval' | 'question' | null; unread: number
+/** A folder in the list: whether it is open, what it shows, and how many chats are in it. */
+export type Fold = { open: boolean; inside: string; count: number; /** The chat on screen is one of them. */ here: boolean }
+
+/** One line in the list of chats. It opens its chat, or with `fold` it only shows and hides the chats in it. With `menu` it has a menu, also on a right click and from the keyboard. */
+export function ChatRow({ id, line, title, icon, note, when, working, selected, asking, unread, fold, action, menu, onChoose }: {
+  id: string; /** Its place in the list. A topic and a chat can be dragged. */ line?: { kind: 'topic' | 'own' | 'chat'; id: string }; title: string; icon?: ReactNode; note?: string; selected: boolean; asking?: 'approval' | 'question' | null; unread: number
   /** The last thing that happened in it, shown where the row is one line high. */ when?: string; /** Kami is answering there. */ working?: boolean
-  /** Stands in the place of the icon. */ before?: ReactNode; /** A button beside the menu. */ action?: ReactNode; menu?: OpenMenu; onChoose: (id: string) => void
+  fold?: Fold; /** A button beside the menu. */ action?: ReactNode; menu?: OpenMenu; onChoose: (id: string) => void
 }) {
   const { t, language } = useLocale(), wide = useWide(), asks = asking && t(asking === 'approval' ? 'Approval needed' : 'Answer needed')
-  return <div className={'chat-row' + (selected ? ' selected' : '') + (unread ? ' is-unread' : '')} data-line={line?.kind} data-line-id={line?.id} onContextMenu={menu && (event => {
+  return <div className={'chat-row' + (selected ? ' selected' : '') + (fold && !fold.open && fold.here ? ' holds-selected' : '') + (unread ? ' is-unread' : '')} data-line={line?.kind} data-line-id={line?.id} onContextMenu={menu && (event => {
     event.preventDefault()
     menu(event.currentTarget.querySelector<HTMLElement>('.chat-link')!, event.clientX, event.clientY)
   })}>
-    {before}
-    <button type="button" className="chat-link" aria-current={selected ? 'page' : undefined} title={title} aria-keyshortcuts={line && 'Alt+ArrowUp Alt+ArrowDown'} onClick={() => onChoose(id)}
+    <button type="button" className="chat-link" aria-current={selected ? 'page' : undefined} aria-expanded={fold?.open} aria-controls={fold?.inside} title={title} aria-keyshortcuts={line && line.kind !== 'own' ? 'Alt+ArrowUp Alt+ArrowDown' : undefined} onClick={() => onChoose(id)}
       onKeyDown={menu && (event => {
         if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
         event.preventDefault()
         const box = event.currentTarget.getBoundingClientRect()
         menu(event.currentTarget, box.left + 12, box.bottom)
       })}>
+      {fold && <ChevronRight className="fold-arrow" size={14} strokeWidth={2} aria-hidden="true" />}
       {icon}
       <span className="chat-label">{title}
         {asks && !wide && <small className="session-attention"><span aria-hidden="true" />{asks}</small>}
         {note && !wide && <small>{note}</small>}
       </span>
-      {!wide ? <UnreadMark count={unread} /> : asks ? <i className="row-dot waiting" role="img" aria-label={asks} title={asks} />
+      {fold && !fold.open && !asks && !unread && !(wide && working) ? <span className="row-count"><span aria-hidden="true">{fold.count}</span><span className="sr-only">{t('Chats: {count}', { count: fold.count })}</span></span>
+        : !wide ? <UnreadMark count={unread} /> : asks ? <i className="row-dot waiting" role="img" aria-label={asks} title={asks} />
         : working ? <LoaderCircle className="row-working spinner" size={13} role="img" aria-label={t('Working')} />
         : unread ? <i className="row-dot" role="img" aria-label={t('Unread messages: {count}', { count: unread })} /> : when ? <time className="row-time" dateTime={when}>{rowTime(when, language)}</time> : null}
     </button>

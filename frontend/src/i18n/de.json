@@ -1562,6 +1562,8 @@
   "Bring back {name}": "{name} zurückholen",
   "Chats in {name}": "Chats in {name}",
   "New chat in {name}": "Neuer Chat in {name}",
+  "{name} chat": "{name}-Chat",
+  "Chats: {count}": "Chats: {count}",
   "Unread messages: {count}": "Ungelesene Nachrichten: {count}",
   "New messages": "Neue Nachrichten",
   "Topic actions": "Aktionen für das Thema",

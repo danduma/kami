@@ -372,8 +372,9 @@ groups: General, Assistant, AI, Accounts and Memory.
   icons with a short live line such as "€420 left" or "3 due". The row folds away
   while scrolling. A topic shows its own pinned apps the same way.
 - **Chat list:** the main chat under the name the owner gave the bot, then Topics, then
-  Side chats. Unread marks on each. A topic's chats are listed under it, with "+" on the
-  topic for one more.
+  Side chats. Unread marks on each. A topic that holds no other chat is a chat in the list. With
+  more it is a folder, which only opens and closes; its lasting chat is the first one in it. So a
+  row does one thing: a folder shows what is in it, a chat opens. "+" on the topic makes one more.
 - **Running work:** a bot in the chat that asked, and one "2 working" button in the
   header that opens the sheet about Kami, from any place. On the phone the bell takes its
   place while something waits, with the running work as its last row.

@@ -5,17 +5,14 @@
 .unread-mark { flex: none; align-self: center; min-width: 18px; height: 18px; margin-left: auto; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--canvas); font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; }
 .chat-row.is-unread .chat-label { font-weight: 600; }
 .chat-row.is-unread .chat-label small { font-weight: 400; }
-/* The folder of a topic stands where other rows have their icon, and its chats begin under the name of the topic. */
-.topic-fold { display: grid; place-items: start center; flex: none; align-self: stretch; width: 34px; padding: 14px 0 0; border-radius: 6px; color: var(--muted); }
-.topic-fold svg { grid-area: 1 / 1; }
-.topic-fold + .chat-link { padding-left: 0; }
-.fold-arrow { opacity: 0; transition: transform 160ms var(--ease); }
-.topic-fold[aria-expanded=true] .fold-arrow { transform: rotate(90deg); }
-@media (hover: hover) {
-  .chat-row:hover .topic-fold > svg, .topic-fold:focus-visible > svg { opacity: 0; }
-  .chat-row:hover .topic-fold > .fold-arrow, .topic-fold:focus-visible > .fold-arrow { opacity: 1; }
-}
-.topic-chats { margin-left: 17px; padding-left: 7px; border-left: 1px solid var(--line-strong); }
+/* A folder has its arrow before it, at all times. A topic that is only a chat keeps that room free, so that the names stand in line. */
+.sidebar-topic > .chat-row > .chat-link { position: relative; padding-left: 21px; }
+.chat-link > .fold-arrow { position: absolute; left: 4px; top: 14px; margin: 0; color: var(--muted); transition: transform 160ms var(--ease); }
+.chat-link[aria-expanded=true] > .fold-arrow { transform: rotate(90deg); }
+.row-count { flex: none; margin-left: auto; font-size: 11px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+/* The chat on screen is in this closed folder. */
+.chat-row.holds-selected { background: color-mix(in srgb, var(--accent-soft) 50%, transparent); }
+.topic-chats { margin-left: 29px; padding-left: 7px; border-left: 1px solid var(--line-strong); }
 .topic-chats .chat-link { padding: 8px 9px; }
 [data-line=topic], [data-line=chat] { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .is-dragging, .is-dragging * { cursor: grabbing !important; }

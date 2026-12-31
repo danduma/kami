@@ -47,7 +47,7 @@ class Dragging {
     for (const row of rows) {
       if (kind === 'chat') blocks.push([row])
       else if (row.kind === 'topic') blocks.push([row])
-      else if (row.kind === 'chat' && blocks.length && !rows.some(other => other.kind === 'side' && other.top < row.top)) blocks.at(-1)!.push(row)
+      else if ((row.kind === 'chat' || row.kind === 'own') && blocks.length && !rows.some(other => other.kind === 'side' && other.top < row.top)) blocks.at(-1)!.push(row)
     }
     const lines = blocks.map((block): Place => ({ kind: block[0].kind, id: block[0].id, top: block[0].top, height: block.at(-1)!.top + block.at(-1)!.height - block[0].top }))
     return { blocks, lines, from: lines.findIndex(line => line.kind === kind && line.id === id) }

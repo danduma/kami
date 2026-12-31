@@ -17,8 +17,8 @@ export function placedAfter(ids: string[], id: string, after?: string) {
   return rest
 }
 
-/** One thing in the list while something is dragged: a topic, a chat, the title of the side chats, or something else between them. */
-export type Line = { kind: 'topic' | 'chat' | 'side' | 'other'; /** The slug of a topic, or the ID of a chat. */ id: string; top: number; height: number }
+/** One thing in the list while something is dragged: a topic, the lasting chat at the top of an open one, a chat, the title of the side chats, or something else between them. */
+export type Line = { kind: 'topic' | 'own' | 'chat' | 'side' | 'other'; /** The slug of a topic, or the ID of a chat. */ id: string; top: number; height: number }
 
 /** Where the line `from` stands in the list once it was dragged `by`. It passes another one when it covers half of it.
  *  A chat that is pulled up onto a topic goes into that one, and passes it only near its upper edge. */
@@ -28,8 +28,10 @@ export function dragTo(lines: Line[], from: number, by: number) {
   const chat = lines[from].kind === 'chat', upTo = (line: Line) => chat && line.kind === 'topic' ? line.top + line.height / 4 - lines[from].height / 2 : middle(line)
   const above = lines.filter((line, at) => at < from && top < upTo(line)).length, below = lines.filter((line, at) => at > from && bottom > middle(line)).length
   const to = above ? from - above : from + below
-  // A chat always stands under a title.
-  return chat ? Math.max(1, to) : to
+  if (!chat) return to
+  // A chat always stands under a title, and below the lasting chat of a topic.
+  const next = lines[to < from ? Math.max(1, to) : to + 1]
+  return Math.max(1, to) + Number(next?.kind === 'own')
 }
 /** How far the line `at` makes way for the dragged one. */
 export const wayFor = (lines: Line[], from: number, to: number, at: number) =>

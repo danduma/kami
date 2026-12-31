@@ -412,6 +412,8 @@ export const chinese: Readonly<Record<string, string>> = {
   "Bring back {name}": "恢复{name}",
   "Chats in {name}": "{name}中的会话",
   "New chat in {name}": "在{name}中新建会话",
+  "{name} chat": "{name}会话",
+  "Chats: {count}": "会话：{count}",
   "Unread messages: {count}": "未读消息：{count}",
   "New messages": "有新消息",
   "Add account": "添加账号",

@@ -1562,6 +1562,8 @@
   "Bring back {name}": "Rétablir {name}",
   "Chats in {name}": "Discussions de {name}",
   "New chat in {name}": "Nouvelle discussion dans {name}",
+  "{name} chat": "Discussion {name}",
+  "Chats: {count}": "Discussions : {count}",
   "Unread messages: {count}": "Messages non lus : {count}",
   "New messages": "Nouveaux messages",
   "Topic actions": "Actions du sujet",

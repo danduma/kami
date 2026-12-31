@@ -1562,6 +1562,8 @@
   "Bring back {name}": "{name} 복원",
   "Chats in {name}": "{name}의 채팅",
   "New chat in {name}": "{name}에 새 채팅",
+  "{name} chat": "{name} 채팅",
+  "Chats: {count}": "채팅: {count}",
   "Unread messages: {count}": "읽지 않은 메시지: {count}",
   "New messages": "새 메시지",
   "Topic actions": "주제 작업",

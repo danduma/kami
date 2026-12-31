@@ -346,6 +346,10 @@ test('a dragged row passes another one at its half, and a chat always lands unde
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(at => wayFor(lines, 3, 1, at)), [0, 40, 40, 0, 0, 0])
   assert.deepEqual(landing(lines, 2, 1), { topic: 'home', after: undefined }); assert.deepEqual(landing(lines, 2, 3), { topic: 'travel', after: 'b' })
   assert.deepEqual(landing(lines, 2, 4), { topic: '', after: undefined }); assert.deepEqual(landing(lines, 2, 5), { topic: '', after: 's' })
+  // In an open topic it lands below the lasting chat, from above and from below.
+  const open: Line[] = (['topic home', 'chat h', 'topic travel', 'own travel', 'chat a', 'chat b'] as const).map((line, at) => { const [kind, id] = line.split(' '); return { kind: kind as Line['kind'], id, top: at * 40, height: 40 } })
+  assert.equal(dragTo(open, 1, 21), 3); assert.deepEqual(landing(open, 1, 3), { topic: 'travel', after: undefined }); assert.equal(dragTo(open, 1, 101), 4)
+  assert.equal(dragTo(open, 5, -70), 4); assert.equal(dragTo(open, 4, -60), 4); assert.equal(dragTo(open, 4, -95), 2); assert.deepEqual(landing(open, 4, 2), { topic: 'home', after: 'h' })
   assert.equal(restOf(lines, 2, 5), 120); assert.equal(restOf(lines, 3, 1), -80)
 })
 

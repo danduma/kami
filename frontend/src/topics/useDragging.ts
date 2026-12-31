@@ -85,7 +85,7 @@ export function useDragging(list: RefObject<HTMLElement | null>, drop: Drop) {
 
     const down = (event: PointerEvent) => {
       const target = event.target as HTMLElement, row = target.closest<HTMLElement>('[data-line=topic], [data-line=chat]')
-      if (pressed || !row || event.button || !event.isPrimary || target.closest('.icon-button, .topic-fold')) return
+      if (pressed || !row || event.button || !event.isPrimary || target.closest('.icon-button')) return
       const touch = event.pointerType === 'touch'
       pressed = { row, x: event.clientX, y: event.clientY, id: event.pointerId, touch, held: false }
       if (touch) timer = window.setTimeout(() => { pressed!.held = true; navigator.vibrate?.(10); lift(pressed!.y) }, hold)

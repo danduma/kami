@@ -98,8 +98,8 @@ async function main_() {
 
     await page.locator('.drawer-toggle').click()
     // A topic's chats show its pinned apps; other chats show none.
-    await button(page, 'Chats in Travel').click()
-    for (const [name, wanted] of [['Lisbon in May', ['Budget']], ['Something else', []], ['Travel', ['Budget']]]) {
+    await page.locator('.chat-link[title="Travel"]').click()
+    for (const [name, wanted] of [['Lisbon in May', ['Budget']], ['Something else', []], ['Travel chat', ['Budget']]]) {
       await page.locator('.chat-link', { hasText: name }).click()
       await page.locator('.chat-row.selected', { hasText: name }).waitFor()
       if (wanted.length) await pinned(page).first().waitFor()
@@ -109,7 +109,7 @@ async function main_() {
     if (shots) await page.screenshot({ path: shots + '/topic-1280-light.png' })
     // A chat moved from another device, while the main chat or a topic is open, has its new topic's apps when it is opened again.
     const visit = async name => { await page.locator('.chat-link', { hasText: name }).click(); await page.locator('.chat-row.selected', { hasText: name }).waitFor() }
-    for (const [elsewhere, topic, wanted] of [['main', 'travel', ['Budget']], ['Travel', '', []]]) {
+    for (const [elsewhere, topic, wanted] of [['main', 'travel', ['Budget']], ['Travel chat', '', []]]) {
       await visit('Something else'); await page.waitForTimeout(300)
       assert.deepEqual(await pinned(page).allInnerTexts(), wanted.length ? [] : ['Budget'])
       if (elsewhere === 'main') { await page.locator('.chat-row:has(.main-chat-avatar) .chat-link').click(); await pinned(page).filter({ hasText: 'Weather' }).waitFor() } else await visit(elsewhere)

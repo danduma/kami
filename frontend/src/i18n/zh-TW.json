@@ -1562,6 +1562,8 @@
   "Bring back {name}": "恢復{name}",
   "Chats in {name}": "{name}中的對話",
   "New chat in {name}": "在{name}中新增對話",
+  "{name} chat": "{name}對話",
+  "Chats: {count}": "對話：{count}",
   "Unread messages: {count}": "未讀訊息：{count}",
   "New messages": "有新訊息",
   "Topic actions": "話題操作",

@@ -1562,6 +1562,8 @@
   "Bring back {name}": "Bring back {name}",
   "Chats in {name}": "Chats in {name}",
   "New chat in {name}": "New chat in {name}",
+  "{name} chat": "{name} chat",
+  "Chats: {count}": "Chats: {count}",
   "Unread messages: {count}": "Unread messages: {count}",
   "New messages": "New messages",
   "Topic actions": "Topic actions",

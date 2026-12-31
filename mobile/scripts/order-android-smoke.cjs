@@ -42,10 +42,10 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 const shot = name => fs.writeFileSync(path.join(out, name + '.png'), execFileSync(adbPath, ['-s', serial, 'exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }))
 const write = (name, text) => execFileSync(adbPath, ['-s', serial, 'shell', 'run-as', app, 'sh', '-c', `'mkdir -p files && cat > files/${name}'`], { input: text, timeout: 20000 })
 const rect = node => node.bounds.match(/-?\d+/g).map(Number)
-/** What is on the screen. A row also says when its last message came, which is left out here. */
+/** What is on the screen. A row also says when its last message came, or how many chats are in it, which is left out here. */
 function nodes() {
   try { adb('shell', 'uiautomator', 'dump', dump) } catch (error) { if (!String(error.stdout).includes('dumped to:')) return [] }
-  return [...adb('shell', 'cat', dump).matchAll(/<node\b[^>]+>/g)].map(([tag]) => Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [name, value.replace(/, Dec 20$/, '')])))
+  return [...adb('shell', 'cat', dump).matchAll(/<node\b[^>]+>/g)].map(([tag]) => Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [name, value.replace(/(, Chats: \d+)?(, Dec 20)?$/, '')])))
 }
 const named = (list, what) => list.filter(node => [node.text, node['content-desc'], node['resource-id']].some(text => typeof what === 'string' ? text === what : what.test(text ?? '')))
 async function find(what, also = () => true) {
@@ -68,7 +68,7 @@ async function run() {
   const origin = await new Promise((resolve, reject) => { createInterface({ input: host.stdout }).once('line', resolve); host.once('exit', () => reject(Error('The test Host did not start.'))) })
   const port = 'tcp:' + new URL(origin).port, motion = 'transition_animation_scale', moving = adb('shell', 'settings', 'get', 'global', motion).trim(), passed = text => console.log('✓ ' + text)
   const test = async name => (await fetch(origin + '/test/' + name)).json()
-  const titles = /^(Garden|Travel|Work|Night trains|Packing list|Hotels by the sea|Old roses|A cake for Robin|Bicycle repair|Chess openings)$/
+  const titles = /^(Garden|Travel|Work|Garden chat|Travel chat|Night trains|Packing list|Hotels by the sea|Old roses|A cake for Robin|Bicycle repair|Chess openings)$/
   /** The rows as they stand on the screen. */
   const seen = () => nodes().filter(node => titles.test(node['content-desc'] ?? '')).sort((a, b) => rect(a)[1] - rect(b)[1]).map(node => node['content-desc'])
   const listed = async wanted => { let now; for (const end = Date.now() + 12_000; Date.now() < end; await wait(300)) { now = seen(); if (now.join() === wanted.join()) return; } assert.deepEqual(now, wanted) }
@@ -106,21 +106,21 @@ async function run() {
     await listed(['Garden', 'Travel', 'Work', ...side])
     await drag('Work', 'Garden', -.3, () => shot('topic')); await listed(['Work', 'Garden', 'Travel', ...side]); assert.deepEqual((await test('saved')).saved.at(-1), { topics: ['work', 'garden', 'travel'] })
     passed('a topic is held and dragged to another place')
-    press(await find('Chats in Travel')); const trips = ['Night trains', 'Packing list', 'Hotels by the sea']; await listed(['Work', 'Garden', 'Travel', ...trips, ...side])
+    press(await find('Travel')); const trips = ['Travel chat', 'Night trains', 'Packing list', 'Hotels by the sea']; await listed(['Work', 'Garden', 'Travel', ...trips, ...side])
     await drag('Travel', 'Work', -.3, () => shot('topic-with-chats')); await listed(['Travel', ...trips, 'Work', 'Garden', ...side])
     passed('its chats come along')
-    await drag('Hotels by the sea', 'Night trains', -.3); await listed(['Travel', 'Hotels by the sea', 'Night trains', 'Packing list', 'Work', 'Garden', ...side])
-    await drag('Old roses', 'Bicycle repair', .3, () => shot('chat')); await listed(['Travel', 'Hotels by the sea', 'Night trains', 'Packing list', 'Work', 'Garden', 'A cake for Robin', 'Bicycle repair', 'Old roses', 'Chess openings'])
+    await drag('Hotels by the sea', 'Night trains', -.3); await listed(['Travel', 'Travel chat', 'Hotels by the sea', 'Night trains', 'Packing list', 'Work', 'Garden', ...side])
+    await drag('Old roses', 'Bicycle repair', .3, () => shot('chat')); await listed(['Travel', 'Travel chat', 'Hotels by the sea', 'Night trains', 'Packing list', 'Work', 'Garden', 'A cake for Robin', 'Bicycle repair', 'Old roses', 'Chess openings'])
     passed('chats are dragged within a topic and among the side chats')
-    await drag('Chess openings', 'Garden', .3, () => shot('into')); await listed(['Travel', 'Hotels by the sea', 'Night trains', 'Packing list', 'Work', 'Garden', 'Chess openings', 'A cake for Robin', 'Bicycle repair', 'Old roses'])
-    await drag('Night trains', 'A cake for Robin', .3); await listed(['Travel', 'Hotels by the sea', 'Packing list', 'Work', 'Garden', 'Chess openings', 'A cake for Robin', 'Night trains', 'Bicycle repair', 'Old roses'])
+    await drag('Chess openings', 'Garden', .3, () => shot('into')); await listed(['Travel', 'Travel chat', 'Hotels by the sea', 'Night trains', 'Packing list', 'Work', 'Garden', 'Garden chat', 'Chess openings', 'A cake for Robin', 'Bicycle repair', 'Old roses'])
+    await drag('Night trains', 'A cake for Robin', .3); await listed(['Travel', 'Travel chat', 'Hotels by the sea', 'Packing list', 'Work', 'Garden', 'Garden chat', 'Chess openings', 'A cake for Robin', 'Night trains', 'Bicycle repair', 'Old roses'])
     const { topics, saved } = await test('saved'); assert.equal(topics['Chess openings'], 'garden'); assert.equal(topics['Night trains'], ''); shot('arranged')
     passed('a chat is dragged into a topic, and another one out of it')
 
-    const left = ['Travel', 'Hotels by the sea', 'Packing list', 'Work', 'Garden', 'Chess openings', 'A cake for Robin', 'Night trains', 'Bicycle repair', 'Old roses']
+    const left = ['Travel', 'Travel chat', 'Hotels by the sea', 'Packing list', 'Work', 'Garden', 'Garden chat', 'Chess openings', 'A cake for Robin', 'Night trains', 'Bicycle repair', 'Old roses']
     const again = async () => { press(await find('workspace-menu-button')); await find('Travel') }
     input('keyevent', 'KEYCODE_BACK'); await wait(700); await again(); await listed(left)
-    press(await find('Chats in Garden')); const folded = left.filter(name => name !== 'Chess openings'); await listed(folded)
+    press(await find('Garden')); const folded = left.filter(name => name !== 'Chess openings' && name !== 'Garden chat'); await listed(folded)
     await open('light'); const start = await find(/^(Password|workspace-menu-button)$/)
     if (named([start], 'Password').length) { press(await find('Password', node => node.class === 'android.widget.EditText')); input('text', 'synthetic'); input('keyevent', '66') }
     await again(); await listed(folded)

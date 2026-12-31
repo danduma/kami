@@ -1562,6 +1562,8 @@
   "Bring back {name}": "{name}を元に戻す",
   "Chats in {name}": "{name}のチャット",
   "New chat in {name}": "{name}に新しいチャット",
+  "{name} chat": "{name}のチャット",
+  "Chats: {count}": "チャット：{count}",
   "Unread messages: {count}": "未読メッセージ：{count}",
   "New messages": "新しいメッセージ",
   "Topic actions": "トピックの操作",
