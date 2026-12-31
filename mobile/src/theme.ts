@@ -38,6 +38,10 @@ export const accentChoice = chosen.accent
 export const ownBubble = (accent: Accent, strength: number) => accentBubble(accent, strength, dark ? 'dark' : 'light', { colour: COLOURS.sky[0], soft: ACCENTS.sky[dark ? 'dark' : 'light'].bubble })
 export const { bubble: userBubble, words: userWords } = ownBubble(chosen.accent, chosen.strength)
 export const accentPaint = accentChoice ? ACCENTS[accentChoice][dark ? 'dark' : 'light'] : undefined
+/** A switch. Its knob is light in both themes: turned around it would be black, and lost on a dark page. */
+export const switchPaint = dark
+  ? { on: accentChoice ? ACCENTS[accentChoice].light.accent : '#8d929b', off: '#3d4047', knobOn: '#ffffff', knobOff: '#aeb2ba' }
+  : { on: accentPaint?.accent ?? '#222427', off: '#d5d9e4', knobOn: '#ffffff', knobOff: '#ffffff' }
 /** Starts the JavaScript app again if another colour or strength is kept by now. */
 export function applyAccent() { const now = savedAccent(); if (now.accent !== chosen.accent || now.strength !== chosen.strength) void reloadAppAsync('Accent color changed') }
 

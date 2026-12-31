@@ -7,7 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { X } from 'lucide-react-native'
 import { useBlockWorkspaceGestures } from './WorkspaceGestures'
 import { ink, muted, quiet, accent, danger, glass, edge, fieldLook } from './palette'
-import { dark, surfaces } from './theme'
+import { dark, surfaces, switchPaint } from './theme'
 
 export * from './palette'
 export const logo = require('../assets/harness-whale.png')
@@ -54,7 +54,7 @@ export function Button({ label, accessibilityLabel, children, onPress, primary, 
 }
 
 /** On in the accent colour, everywhere alike. */
-export function Switch(props: SwitchProps) { return <NativeSwitch trackColor={{ false: '#d5d9e4', true: accent }} thumbColor="#fff" {...props} /> }
+export function Switch(props: SwitchProps) { return <NativeSwitch trackColor={{ false: switchPaint.off, true: switchPaint.on }} thumbColor={props.value ? switchPaint.knobOn : switchPaint.knobOff} {...props} /> }
 
 export function Field({ label, style, ...props }: TextInputProps & { label: string }) {
   return <View style={s.fieldWrap}>
