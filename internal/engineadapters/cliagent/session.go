@@ -695,11 +695,30 @@ func (s *session) open(r *run) error {
 			return err
 		}
 	}
+	if s.data.Chosen {
+		// The conversation stays with its account and only gets another model.
+		request := s.data.Choice
+		request.Account, request.Tried, request.Named = s.data.Picked.Account.ID, r.Tried, s.data.SessionID != ""
+		s.data.Chosen = false // Another choice may come while this one is looked up.
+		p, err := s.pick(request)
+		if err != nil {
+			s.data.Chosen = true
+			return err
+		}
+		s.data.Picked = &p
+		if err = s.save("chosen", true); err != nil {
+			return err
+		}
+	}
+	effort := s.data.Effort
+	if effort == "" {
+		effort = s.data.Picked.Effort
+	}
 	variables := []string{}
 	for name, value := range s.data.Options.Environment {
 		variables = append(variables, name+"="+value)
 	}
-	o := cliagents.OpenSession{ID: s.ref.Handle, Token: s.data.Token, SessionID: s.data.SessionID, Workspace: s.data.Options.Workspace, Context: s.data.Context, Effort: s.data.Effort, Picked: *s.data.Picked, AlsoWrite: s.data.AlsoWrite, Variables: variables, Channel: s.data.Channel, ReadOnly: s.data.ReadOnly, Change: s.data.Options.Change}
+	o := cliagents.OpenSession{ID: s.ref.Handle, Token: s.data.Token, SessionID: s.data.SessionID, Workspace: s.data.Options.Workspace, Context: s.data.Context, Effort: effort, Picked: *s.data.Picked, AlsoWrite: s.data.AlsoWrite, Variables: variables, Channel: s.data.Channel, ReadOnly: s.data.ReadOnly, Change: s.data.Options.Change}
 	if s.engine.Tools != nil {
 		o.Tools = s.engine.Tools(s.ref, s.data.Token)
 	}
@@ -762,13 +781,17 @@ func (s *session) failWaiting(f *enginebridge.Error) {
 func (s *session) evict() {
 	defer s.retiring.Store(false)
 	s.tools = nil
+	s.closeWith("Background commands stopped to make room for another CLI process.")
+}
+
+// closeWith closes the CLI and says why its background commands stopped, if it had any.
+func (s *session) closeWith(text string) {
 	background := s.data.Background
 	s.closeConnection()
 	if background == 0 {
 		return
 	}
 	s.data.Background = 0
-	text := "Background commands stopped to make room for another CLI process."
 	for _, r := range s.data.Runs {
 		if r.State.Execution == "waiting" && !s.pausedByTask() {
 			r.Note = text

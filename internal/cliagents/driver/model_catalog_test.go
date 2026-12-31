@@ -78,7 +78,7 @@ func TestModelCatalogProcess(t *testing.T) {
 				panic("model/list before initialized")
 			}
 			if request.Params.Cursor == "" {
-				result = map[string]any{"data": []any{map[string]any{"id": "first", "model": "first", "displayName": "First", "supportedReasoningEfforts": []any{map[string]string{"reasoningEffort": "high"}}}}, "nextCursor": "next"}
+				result = map[string]any{"data": []any{map[string]any{"id": "first", "model": "first", "displayName": "First", "defaultReasoningEffort": "high", "supportedReasoningEfforts": []any{map[string]string{"reasoningEffort": "high"}}}}, "nextCursor": "next"}
 			} else if request.Params.Cursor == "next" {
 				result = map[string]any{"data": []any{map[string]any{"id": "second", "model": "second", "displayName": "Second"}}}
 			} else {
@@ -125,6 +125,9 @@ func TestModelCatalogProtocols(t *testing.T) {
 			}
 			if !reflect.DeepEqual(models[0].Efforts, []string{"high"}) {
 				t.Fatalf("efforts: %v", models)
+			}
+			if cli == "codex" && models[0].DefaultEffort != "high" {
+				t.Fatalf("usual effort: %v", models)
 			}
 		})
 	}

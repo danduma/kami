@@ -7,6 +7,7 @@ import (
 
 	"kami/enginebridge"
 	"kami/harness/clock"
+	"kami/internal/cliagents/driver"
 )
 
 // TaskOver is the code of a message or helper that came after its task had ended.
@@ -124,7 +125,35 @@ func (e *Engine) Rest(ctx context.Context, ref enginebridge.SessionRef) error {
 	return nil
 }
 
-// resting closes the CLI if Rest asked for it. New messages wait while it is true, because
+// Choose gives a session another model or effort. A turn that runs ends as it began. The next
+// message opens the CLI again with the new choice, in the same conversation and on the same
+// account.
+func (e *Engine) Choose(ctx context.Context, ref enginebridge.SessionRef, c enginebridge.AgentChoice) error {
+	raw, err := e.Resume(ctx, ref)
+	if err != nil {
+		return err
+	}
+	s := raw.(*session)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.deleted {
+		return enginebridge.NewError(driver.SessionMissing, "CLI session was deleted")
+	}
+	if s.data.Choice.Model == c.Model && s.data.Effort == c.Effort {
+		return nil
+	}
+	s.data.Choice.Model, s.data.Effort = c.Model, c.Effort
+	s.data.Options.Agent.Model, s.data.Options.Agent.Effort = c.Model, c.Effort
+	s.data.Chosen = s.data.Picked != nil
+	if err := s.save("choice", true); err != nil {
+		return err
+	}
+	s.rest = true
+	s.nudge()
+	return nil
+}
+
+// resting closes the CLI if Rest or Choose asked for it. New messages wait while it is true, because
 // one that joined the stopped turn would end with it.
 func (s *session) resting() bool {
 	if !s.rest {
@@ -134,6 +163,10 @@ func (s *session) resting() bool {
 		return true
 	}
 	s.rest = false
+	if s.conn != nil && s.data.Chosen {
+		s.closeWith("Background commands stopped because another model was chosen.")
+		return false
+	}
 	if s.conn != nil {
 		s.data.Background = 0
 		s.closeConnection()

@@ -32,6 +32,7 @@ type projection struct {
 	ReadOnly       bool                                `json:"readOnly,omitempty"`
 	OneOff         bool                                `json:"oneOff,omitempty"`
 	Picked         *cliagents.Picked                   `json:"picked,omitempty"`
+	Chosen         bool                                `json:"chosen,omitempty"` // another model or effort than Picked has, for the next message
 	SessionID      string                              `json:"sessionId,omitempty"`
 	Token          string                              `json:"token"`
 	Context        string                              `json:"context"`

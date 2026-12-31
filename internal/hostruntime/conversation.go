@@ -30,6 +30,11 @@ type ConversationEngine interface {
 	Resume(context.Context, enginebridge.SessionRef) (enginebridge.Session, error)
 }
 
+// choosingEngine can give a session another model or effort without losing its conversation.
+type choosingEngine interface {
+	Choose(context.Context, enginebridge.SessionRef, enginebridge.AgentChoice) error
+}
+
 // ConversationState keeps the private resumable state of each harness of a chat.
 type ConversationState interface {
 	Load(chat, route string) (sessionmeta.EngineState, bool, error)
@@ -141,6 +146,16 @@ func (c *CLIConversation) StreamChunks(ctx context.Context, messages []agent.Mes
 		}
 	}
 	if state.Run == "" || state.Through != through {
+		if engine, can := c.Engine.(choosingEngine); can && !fresh {
+			// The owner may have chosen another model since the last turn.
+			options, err := c.Options(ctx)
+			if err != nil {
+				return modeldata.AssistantMessage{}, err
+			}
+			if err := engine.Choose(ctx, session.Ref(), options.Agent); err != nil {
+				return modeldata.AssistantMessage{}, err
+			}
+		}
 		input, digests := c.input(messages, state, fresh)
 		run, err = session.Submit(ctx, input)
 		if err != nil {

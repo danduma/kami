@@ -54,6 +54,8 @@ type hostConversations struct {
 
 	mu    sync.Mutex
 	chats map[string]*hostruntime.CLIConversation
+	// choices are the model and effort of the next turn of each, by the same key.
+	choices map[string]enginebridge.AgentChoice
 }
 
 // sessionTools are the chat tools of a CLI session that runs a chat.
@@ -73,7 +75,7 @@ func (c *hostConversations) sessionTools(ctx context.Context, session cliagent.T
 
 func newHostConversations(settings *accountsettings.Store, metadata *sessionmeta.Store, agents func() *hostCLIAgents, models *hostModels, publish func(string, any), workspace func(string) string) *hostConversations {
 	c := &hostConversations{settings: settings, metadata: metadata, agents: agents, models: models, publish: publish, workspace: workspace,
-		catalog: &routesCatalog{settings: settings, agents: agents, metadata: metadata}, chats: map[string]*hostruntime.CLIConversation{}}
+		catalog: &routesCatalog{settings: settings, agents: agents, metadata: metadata}, chats: map[string]*hostruntime.CLIConversation{}, choices: map[string]enginebridge.AgentChoice{}}
 	c.handoff = c.handoffContext
 	c.recovery = &routeRecovery{}
 	return c
@@ -155,12 +157,14 @@ func (c *hostConversations) cliConversation(chat string, option RouteOption, pre
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if conversation := c.chats[chat+"|"+key]; conversation != nil {
-		return conversation, nil
-	}
 	choice := enginebridge.AgentChoice{CLI: option.Route.CLI, Account: option.Route.Account}
 	if preferred.Engine == accountsettings.CLIEngine && (preferred.CLI == "" || preferred.CLI == option.Route.CLI) {
 		choice.Model, choice.Effort = preferred.Model, preferred.Effort
+	}
+	// The conversation is kept, but the owner can choose another model for each turn.
+	c.choices[chat+"|"+key] = choice
+	if conversation := c.chats[chat+"|"+key]; conversation != nil {
+		return conversation, nil
 	}
 	conversation := &hostruntime.CLIConversation{Chat: chat, Route: key, Engine: engine, State: hostruntime.MetadataState{Store: c.metadata},
 		Resource: inputattachments.ImageRef, Retire: c.retire,
@@ -169,6 +173,9 @@ func (c *hostConversations) cliConversation(chat string, option RouteOption, pre
 			if c.workspace != nil {
 				workspace = c.workspace(chat)
 			}
+			c.mu.Lock()
+			choice := c.choices[chat+"|"+key]
+			c.mu.Unlock()
 			return enginebridge.SessionOptions{Chat: chat, Scope: chatScope(chat), Workspace: workspace, Agent: choice, OneOff: oneOff}, nil
 		}, OneOff: oneOff}
 	if c.handoff != nil {
@@ -203,6 +210,7 @@ func (c *hostConversations) forget(chats ...string) {
 		for _, chat := range chats {
 			if strings.HasPrefix(key, chat+"|") {
 				delete(c.chats, key)
+				delete(c.choices, key)
 			}
 		}
 	}

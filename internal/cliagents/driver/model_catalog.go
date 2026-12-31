@@ -143,6 +143,7 @@ func codexModels(ctx context.Context, env Environment) (models []Model, err erro
 				Data []struct {
 					ID, Model, DisplayName, Description string
 					IsDefault                           bool
+					DefaultReasoningEffort              string
 					SupportedReasoningEfforts           []struct{ ReasoningEffort string }
 				}
 				NextCursor string
@@ -155,7 +156,7 @@ func codexModels(ctx context.Context, env Environment) (models []Model, err erro
 				return err
 			}
 			for _, row := range page.Data {
-				model := Model{ID: row.ID, Name: row.DisplayName, Description: row.Description, Default: row.IsDefault}
+				model := Model{ID: row.ID, Name: row.DisplayName, Description: row.Description, DefaultEffort: row.DefaultReasoningEffort, Default: row.IsDefault}
 				for _, effort := range row.SupportedReasoningEfforts {
 					model.Efforts = append(model.Efforts, effort.ReasoningEffort)
 				}

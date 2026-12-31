@@ -25,12 +25,14 @@ type Request struct {
 	Model   string   // limits the choice to accounts that offer it
 	Channel bool     // for work that other people can start, which has accounts of its own
 	Tried   []string // ids of accounts whose quota ran out during this run
+	Named   bool     // name also the usual model and effort, for a conversation that had others before
 }
 
 // Picked is who does it.
 type Picked struct {
 	Account Account
 	Model   string // as the CLI calls it; empty for its default
+	Effort  string `json:",omitempty"` // the usual one of the model, only if the request wants it named
 }
 
 // NoneUsable says why there is nobody. Its Failure is for people and has one of the codes
@@ -277,6 +279,9 @@ func (r Request) judge(s AccountStatus, now time.Time) (Picked, *refusal) {
 			why += " until " + until.UTC().Format("2006-01-02 15:04 MST")
 		}
 		return not(driver.QuotaUsedUp, why, until)
+	}
+	if r.Named {
+		return Picked{Account: s.Account, Model: model.ID, Effort: model.DefaultEffort}, nil
 	}
 	if r.Model == "" {
 		model.ID = ""

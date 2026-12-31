@@ -197,7 +197,9 @@ type Model struct {
 	Description string   `json:"description,omitempty"`
 	Resolved    string   `json:"resolved,omitempty"` // the exact model that an alias such as opus means now
 	Efforts     []string `json:"efforts,omitempty"`
-	Default     bool     `json:"default,omitempty"`
+	// DefaultEffort is the one it uses when nobody chose one. Only Codex tells.
+	DefaultEffort string `json:"defaultEffort,omitempty"`
+	Default       bool   `json:"default,omitempty"`
 }
 
 // Window is a limit on use, such as "5h", "weekly" or "weekly opus".

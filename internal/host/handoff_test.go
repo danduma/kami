@@ -45,6 +45,13 @@ func (e *scriptedCLIs) Resume(_ context.Context, ref enginebridge.SessionRef) (e
 	return nil, enginebridge.NewError(driver.SessionMissing, "gone")
 }
 
+func (e *scriptedCLIs) Choose(_ context.Context, ref enginebridge.SessionRef, c enginebridge.AgentChoice) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.sessions[ref.Handle].options.Agent = c
+	return nil
+}
+
 type scriptedCLI struct {
 	engine  *scriptedCLIs
 	ref     enginebridge.SessionRef
@@ -213,6 +220,26 @@ func TestHandoffClaudeCodexClaudeKeepsOneConversation(t *testing.T) {
 	record, _ := h.convs.metadata.Read(h.chat)
 	if record.Binding.Active != claudeHome.Key() {
 		t.Fatalf("active route %q", record.Binding.Active)
+	}
+}
+
+func TestAnotherModelOfTheSameAgentTakesEffectInTheSameChat(t *testing.T) {
+	h := newHandoffChat(t)
+	h.use(codexWork)
+	h.say("List three trains")
+	for _, want := range []accountsettings.Route{
+		{Engine: accountsettings.CLIEngine, CLI: "codex", Account: "work", Model: "default", Effort: "high"},
+		{Engine: accountsettings.CLIEngine, CLI: "codex", Account: "work", Model: "default", Effort: "low"},
+		codexWork,
+	} {
+		h.use(want)
+		h.say("And the next one?")
+		if got := h.session("codex").options.Agent; got.Model != want.Model || got.Effort != want.Effort || got.Account != "work" {
+			t.Fatalf("the turn ran with %+v, chosen was %+v", got, want)
+		}
+	}
+	if len(h.engine.created) != 1 {
+		t.Fatalf("the chat lost its conversation: %v", h.engine.created)
 	}
 }
 

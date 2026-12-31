@@ -49,10 +49,12 @@ type RouteOption struct {
 }
 
 type RouteModel struct {
-	ID      string   `json:"id"`
-	Name    string   `json:"name,omitempty"`
-	Efforts []string `json:"efforts,omitempty"`
-	Default bool     `json:"default,omitempty"`
+	ID   string `json:"id"`
+	Name string `json:"name,omitempty"`
+	// Resolved is the exact model that an alias such as "default" or "opus" means now.
+	Resolved string   `json:"resolved,omitempty"`
+	Efforts  []string `json:"efforts,omitempty"`
+	Default  bool     `json:"default,omitempty"`
 }
 
 // RoutesView is the answer of GET /v1/agents/routes and of the agents' list_routes tool.
@@ -159,7 +161,7 @@ func cliRouteOptions(choices []cliagents.Choice) []RouteOption {
 			Label: choice.Label, Vendor: choice.Vendor, Billing: choice.Billing, Plan: choice.Plan, Charges: choice.Charges, Health: choice.Health, Why: choice.Why,
 			ResetsAt: choice.ResetsAt, Quota: choice.Quota, QuotaKnown: choice.QuotaKnown, ObservedAt: choice.ObservedAt, Version: choice.Version, Capabilities: choice.Capabilities}
 		for _, m := range choice.Models {
-			option.Models = append(option.Models, RouteModel{ID: m.ID, Name: m.Name, Efforts: m.Efforts, Default: m.Default})
+			option.Models = append(option.Models, RouteModel{ID: m.ID, Name: m.Name, Resolved: m.Resolved, Efforts: m.Efforts, Default: m.Default})
 		}
 		out = append(out, option)
 	}

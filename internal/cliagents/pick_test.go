@@ -178,6 +178,21 @@ func TestWhyNothingWasPicked(t *testing.T) {
 	}
 }
 
+func TestPickNamesTheUsualModelIfAsked(t *testing.T) {
+	account := but(ready(Codex, "codex1"), func(s *AccountStatus) {
+		s.Models = []driver.Model{{ID: "small", DefaultEffort: "low"}, {ID: "large", DefaultEffort: "medium", Default: true}}
+	})
+	for asked, want := range map[string]Picked{"": {Model: "large", Effort: "medium"}, "small": {Model: "small", Effort: "low"}} {
+		got, err := pick([]AccountStatus{account}, Request{Model: asked, Named: true}, pickTime)
+		if err != nil || got.Model != want.Model || got.Effort != want.Effort {
+			t.Errorf("asked for %q: %+v %v", asked, got, err)
+		}
+	}
+	if got, err := pick([]AccountStatus{account}, Request{}, pickTime); err != nil || got.Model != "" || got.Effort != "" {
+		t.Errorf("not asked to name it: %+v %v", got, err)
+	}
+}
+
 func TestPickingAsksAgainBeforeItGivesUp(t *testing.T) {
 	p := newPeople(t, slowly)
 	id := p.known()
