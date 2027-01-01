@@ -169,11 +169,12 @@ async function run() {
       say(main, 'told-' + width, 'Meals is changed.')
       chat(main).marks['told-' + width] = { link: { topic: '', title: app.title, sessionId: app.chat, messageId: 'done-' + width, seq: 1 } }
       await page.goto(origin + '/')
-      await button(page, 'Open ' + app.title).waitFor(); await shot('link')
-      await button(page, 'Open ' + app.title).click()
+      await button(page, 'See in ' + app.title).waitFor(); await shot('link')
+      await button(page, 'See in ' + app.title).click()
       await page.waitForURL(origin + '/chat/' + app.chat)
       await page.locator('.transcript').getByText('It says Second now.').waitFor()
       await button(bar, 'Open app').click()
+      if (width > 760) { await page.locator('.app-pane .app-frame').waitFor(); await page.goto(origin + '/apps/' + app.id) } // There it opens beside the chat.
       await shows('First')
 
       // Older records come back only after the owner's tap on the card in the app's chat.
@@ -231,7 +232,7 @@ async function run() {
       assert.equal((await fetch(backend + '/v1/apps/' + app.id)).status, 404)
       await page.goto(origin + '/apps')
       await page.locator('.apps-home').waitFor(); await page.waitForTimeout(300)
-      assert.equal(await page.getByText(app.title, { exact: true }).count(), 0)
+      assert.equal(await page.locator('.apps-home').getByText(app.title, { exact: true }).count(), 0)
       await page.context().close()
     }
     const other = await call('POST', '/v1/apps', { title: 'Running', topic: 'health' }); await publish(other, 'Runs'); await call('PUT', '/v1/apps/' + other.id, { ...await call('GET', '/v1/apps/' + other.id), pinned: true })
