@@ -64,7 +64,7 @@ export function ImageViewer({ preview, close }: { preview: Preview; close: () =>
               accessibilityActions={[{ name: 'save', label: t('保存图片') }]} onAccessibilityAction={({ nativeEvent }) => {
                 if (nativeEvent.actionName === 'save') openActions()
               }} onLongPress={openActions}>
-              <FullPicture file={preview} light onSize={setImage} onFailed={setLoadFailed} />
+              <FullPicture file={preview} onSize={setImage} onFailed={setLoadFailed} />
             </Pressable>
           </Animated.View>}
         {saved && <Text pointerEvents="none" accessibilityLiveRegion="polite" style={[styles.feedback, styles.saved]}>{t('已保存到本地图片和手机图库。')}</Text>}
