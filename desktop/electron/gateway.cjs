@@ -86,7 +86,7 @@ async function changedFile(controller, name, fetchImpl) {
 /** A file of an app's page that is kept on this computer, or comes here now. Nothing if the Controller answers by itself. */
 async function keptFile(appFiles, origin, url, request) {
   const [, app, access, build, name] = /^\/v1\/apps\/([^/]+)\/app\/([^/]+)\/builds\/([^/]+)\/files\/(.+)$/.exec(url.pathname) ?? []
-  if (!appFiles || !name || !['GET', 'HEAD'].includes(request.method)) return undefined
+  if (!name || !['GET', 'HEAD'].includes(request.method)) return undefined
   const asked = { origin, app: decodeURIComponent(app), access: decodeURIComponent(access), build: decodeURIComponent(build), name: decodeURIComponent(name) }
   // A film starts while it arrives.
   if (request.headers.has('range') && !appFiles.has(asked)) return undefined
@@ -106,7 +106,8 @@ function gateway({ root, getController, usesChanged = () => false, appFiles, fet
         const target = getController()
         if (!target) return Response.json({ error: 'Configure a Controller first.' }, { status: 503 })
         const origin = controllerURL(target)
-        const kept = await keptFile(appFiles, origin, url, request)
+        // Nothing else waits here: a request that is cancelled at once must still reach the Controller's side.
+        const kept = appFiles && appResource(url) && await keptFile(appFiles, origin, url, request)
         if (kept) return kept
         const headers = new Headers()
         for (const key of requestHeaders) if (request.headers.has(key)) headers.set(key, request.headers.get(key))
