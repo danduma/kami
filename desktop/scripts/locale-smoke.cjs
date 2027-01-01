@@ -82,7 +82,7 @@ async function run() {
     await signIn(desktop, 'locale-fixture')
     await desktop.getByText('desktop-plan.txt', { exact: true }).waitFor()
     for (const [name, page] of [['web', web], ['desktop', desktop]]) {
-      await openSettings(page, 'sliders-horizontal')
+      await openSettings(page, 'settings')
       for (const { id } of languages) {
         await choose(page.locator('.language-settings .select-trigger'), id)
         await page.waitForFunction(language => document.documentElement.lang === language, id)

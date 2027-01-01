@@ -58,7 +58,7 @@ async function run() {
       await small.keyboard.press('Escape'); await app.evaluate(({ app }) => app.emit('activate'))
     }
 
-    await page.bringToFront(); await openSettings(page, 'sliders-horizontal')
+    await page.bringToFront(); await openSettings(page, 'settings')
     const section = page.locator('.settings-general section', { hasText: 'Quick window' }); await section.scrollIntoViewIfNeeded()
     await section.getByRole('button').first().click(); await page.keyboard.press('Control+Alt+F7')
     await until(async () => JSON.parse(await fs.readFile(path.join(profile, 'desktop.json'), 'utf8')).quick === 'Control+Alt+F7', 'other keys are kept')

@@ -70,7 +70,7 @@ async function run() {
     assert.equal(fixture.apps[1].pinned, true)
     checks.push('App actions remain functional in the compact overflow menu')
     const speak = async id => {
-      await openSettings(page, 'sliders-horizontal')
+      await openSettings(page, 'settings')
       await choose(page.locator('.language-settings .select-trigger'), id); await page.waitForFunction(id => document.documentElement.lang === id, id)
     }
     await speak('zh-CN'); await page.locator('.settings-back').click()

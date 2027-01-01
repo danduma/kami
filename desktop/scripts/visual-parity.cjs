@@ -61,7 +61,7 @@ async function run() {
       await page.getByText('Office tools', { exact: true }).waitFor(); await capture('plugins')
       await openSettings(page, 'cpu')
       await page.getByRole('heading', { name: 'Models', exact: true }).waitFor(); await capture('settings')
-      await openSettings(page, 'sliders-horizontal'); await page.getByRole('radio', { name: 'Dark', exact: true }).click(); await capture('dark')
+      await openSettings(page, 'settings'); await page.getByRole('radio', { name: 'Dark', exact: true }).click(); await capture('dark')
       // A narrower content viewport exercises the same right-panel overlay breakpoint.
       if (name === 'desktop') await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1024, 838))
       else await page.setViewportSize({ width: 1024, height: 800 })

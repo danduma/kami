@@ -20,6 +20,7 @@ async function run() {
   // Answers like the Host: a mailbox takes no access or shell, and a wrong password is refused.
   function connectors(method, at, input) {
     if (at.endsWith('/calendar')) return [200, { entries: [] }]
+    if (at.endsWith('/programs')) return [200, { programs: [], room: { free: 0, reserve: 0, memory: 0, freeMemory: 0 } }]
     if (method === 'GET') return [200, { services, redirect: 'http://localhost:47215/callback', connections }]
     changes.push(input)
     if (input.access || input.shell) return [400, { error: 'invalid_connection_request', message: 'read only' }]
