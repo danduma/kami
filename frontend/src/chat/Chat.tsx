@@ -1,4 +1,5 @@
 import { AppChatBar } from '../apps/AppChatBar'
+import { PanelResize } from '../panel/PanelResize'
 import { changeText } from '../apps/changeText'
 import { useTransientFeedback } from './useTransientFeedback'
 import { BrowserCard } from '../browser/BrowserCard'
@@ -582,6 +583,7 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
   const options = (!wide || improve) && <ChatOptions open={optionsOpen} setOpen={setOptionsOpen} more={wide}>{!wide && pickers}{themed}{improve}</ChatOptions>
   return (
     <main className="workspace" hidden={hidden} inert={drawerOpen || filesOverlay}>
+      {wide && onClosePanel && <PanelResize kind="talk" />}
       <WorkspaceHeader title="New chat" name={isMain ? called : app?.title ?? (topics.titleOf(id ?? '') || (loading && !topics.loaded ? '' : undefined))} onTitle={isMain ? onKami : undefined} face={wide && !onClosePanel && !quick && <KamiCircle state={chiefState} shifts={isMain} onOpen={onKami} />} plate={wide && !onClosePanel && lasting ? topicMenu : undefined} actions={!onClosePanel ? <>{headerActions}{wide && options}</> : wide && options} start={<>
         {onClosePanel && <button className="icon-button" type="button" onClick={onClosePanel} aria-label={changeText(language, 'close')} title={changeText(language, 'close')}><X size={18} /></button>}
         {!(wide && !onClosePanel && lasting) && topicMenu}

@@ -203,8 +203,8 @@ dialog::backdrop { background: #15151d45; backdrop-filter: blur(3px); }
 .sidebar-resize { position: absolute; top: 0; right: 0; bottom: 0; width: 7px; z-index: 3; cursor: col-resize; touch-action: none; }
 /* An edge that can be moved shows it on its own thin line, and draws nothing beside it. */
 .sidebar-resize, .panel-resize { outline: none; }
-.sidebar:has(> .sidebar-resize:is(:hover, :active)), .side-panel:has(> .panel-resize:is(:hover, :active)) { border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
-.sidebar:has(> .sidebar-resize:focus-visible), .side-panel:has(> .panel-resize:focus-visible) { border-color: var(--accent); }
+.sidebar:has(> .sidebar-resize:is(:hover, :active)), :is(.side-panel, .workspace):has(> .panel-resize:is(:hover, :active)) { border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
+.sidebar:has(> .sidebar-resize:focus-visible), :is(.side-panel, .workspace):has(> .panel-resize:focus-visible) { border-color: var(--accent); }
 .app.sidebar-resizing { transition: none; }
 body.sidebar-resizing, body.sidebar-resizing * { cursor: col-resize !important; user-select: none !important; }
 @media (max-width: 760px) { .sidebar-resize { display: none; } }

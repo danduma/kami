@@ -18,11 +18,11 @@ export function useKnownApps(): AppRow[] {
   const cache = useContext(AppCacheContext)
   return useSyncExternalStore(cache ? listener => cache.subscribe('@apps', listener) : nothing, () => cache?.list.rows ?? noRows, () => noRows)
 }
-/** Pinned apps for a chat: a topic's own in its chats, and those without a topic in the main chat. */
+/** Pinned apps for a chat: a topic's own in its chats, and those without a topic in the main chat. The chat of an app is about that app alone. */
 export function usePinnedApps(chat: string, main: boolean) {
   const places = usePlaces(), rows = useKnownApps()
   useEffect(() => { places.open(main ? '' : chat) }, [places, chat, main])
   const topic = main ? '' : places.topicOf(chat)
-  if (!main && !topic) return []
+  if (!main && (!topic || rows.some(row => row.chat === chat))) return []
   return rows.filter(row => row.pinned && row.published && (row.topic ?? '') === topic)
 }

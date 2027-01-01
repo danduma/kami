@@ -20,16 +20,18 @@
 
 
 /* The app's chat beside the running app, or over it where there is no room for both. */
-.app-talking > .workspace { justify-self: end; width: min(420px, 100%); border-left: 1px solid var(--line); z-index: 12; }
+.app-talking > .workspace { justify-self: end; width: min(var(--talk-width, 420px), 100%); border-left: 1px solid var(--line); z-index: 12; }
 .app-talking > .workspace .transcript { padding: 24px 18px calc(18px + var(--dock,96px)); }
 .app-talking > .workspace .chat-input { padding: 10px 14px 16px; }
 .app-talking > .workspace .workspace-header { padding: 0 14px; }
 .app-talking > .workspace .workspace-breadcrumb > :not(strong) { display: none; }
-@media (min-width: 1100px) { .app-talking > .model-settings { margin-right: 420px; } }
+@media (min-width: 1100px) { .app-talking > .model-settings { margin-right: var(--talk-width, 420px); } }
 @media (max-width: 760px) {
   .app-talking > .workspace { width: 100%; border: 0; }
   .app-chat-bar button { min-height: 44px; }
   .app-actions-menu .app-inline-action { min-height: 44px; }
 }
+/* The title above names the app already, so here the bar stands only for Undo. */
+.app-talking .app-chat-bar:not(:has(button, .app-change-note)) { display: none; }
 /* An app's empty chat names the app where other chats greet. */
 .conversation:has(.app-chat-bar) .welcome-copy { display: none; }

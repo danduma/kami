@@ -9,7 +9,7 @@ const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { chromium } = require('../../desktop/node_modules/playwright')
 const root = path.resolve(__dirname, '../..'), backend = process.env.APPS_BACKEND, shots = process.env.APP_CHANGE_SHOTS
-const main = '11111111-1111-4111-8111-111111111111'
+const main = '11111111-1111-4111-8111-111111111111', topic = '22222222-1111-4111-8111-111111111111'
 
 async function call(method, at, body) {
   const result = await fetch(backend + at, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })
@@ -39,8 +39,8 @@ async function run() {
   function answer(url, body) {
     const at = url.pathname, id = at.split('/')[3]
     if (at === '/v1/host/start') return { mainSessionId: main }
-    if (at === '/v1/topics') return { topics: [] }
-    if (at === '/v1/sessions') return { sessions: apps.map(app => ({ sessionId: app.chat, title: app.title, app: app.id, createdAt: new Date().toISOString() })) }
+    if (at === '/v1/topics') return { topics: [{ slug: 'health', title: 'Health', sessionId: topic, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }] }
+    if (at === '/v1/sessions') return { sessions: apps.map(app => ({ sessionId: app.chat, title: app.title, app: app.id, topic: 'health', createdAt: new Date().toISOString() })) }
     if (at.endsWith('/transcript')) return { events: chat(id).events, marks: chat(id).marks, before: null, throughSeq: seq, queue: [], questions: [], drafts: [] }
     if (at.endsWith('/messages')) {
       sent.push({ chat: id, text: body.content })
@@ -49,6 +49,8 @@ async function run() {
       return { messageId: message }
     }
     if (at.endsWith('/permissions')) return { mode: 'read-only', approval: 'ask' }
+    if (at === '/v1/agents/routes') return { default: { engine: 'native' }, automatic: false, fixed: false, alternatives: [], preferences: {}, options: [] }
+    if (at === '/v1/themes') return { themes: [], chats: {}, topics: {} }
     if (at === '/v1/settings/models') return { endpoints: {}, defaultEndpointId: '' }
     if (at === '/v1/board/settings') return { name: 'Bit', introduced: true }
     return {}
@@ -114,7 +116,18 @@ async function run() {
       // A change is asked for in the app's own chat. The open page follows it without another tap.
       await button(await menu(), 'Change this app').click()
       const bar = page.locator('.app-chat-bar')
-      await bar.waitFor(); await noGreeting(page)
+      await bar.waitFor({ state: 'attached' }); await noGreeting(page)
+      assert.equal(await bar.isVisible(), false, 'the title above names the app already')
+      if (width > 760) {
+        // The line between the two moves, also over the page of the app, and the place is kept.
+        const line = page.locator('.workspace > .panel-resize'), room = () => page.locator('.workspace').evaluate(item => Math.round(item.getBoundingClientRect().width))
+        assert.equal(await room(), 420)
+        const at = await line.boundingBox(); await page.mouse.move(at.x + 3, 400); await page.mouse.down(); await page.mouse.move(at.x - 77, 420, { steps: 5 }); await page.mouse.up()
+        assert.equal(await room(), 500)
+        const side = await page.locator('.model-settings').boundingBox(); assert.ok(Math.abs(side.x + side.width - (at.x - 80)) < 2, 'the app ends where the chat begins')
+        await page.mouse.dblclick(at.x - 77, 420); assert.equal(await room(), 420)
+        await line.focus(); await page.keyboard.press('ArrowLeft'); assert.equal(await room(), 444)
+      }
       assert.equal(await button(bar, 'Undo last change').count(), 0, 'a first build cannot be undone')
       await page.getByLabel('Message', { exact: true }).fill('Say Second instead')
       await button(page, 'Send message').click()
@@ -124,6 +137,7 @@ async function run() {
       say(app.chat, 'done-' + width, 'It says Second now.')
       await shows('Second')
       await button(bar, 'Undo last change').waitFor()
+      assert.equal(await page.locator('.pinned-app').count(), 0, 'the chat of an app is about that app alone')
       await shot('panel')
 
       // Undo there puts back the page and its source.
@@ -220,6 +234,7 @@ async function run() {
       assert.equal(await page.getByText(app.title, { exact: true }).count(), 0)
       await page.context().close()
     }
+    const other = await call('POST', '/v1/apps', { title: 'Running', topic: 'health' }); await publish(other, 'Runs'); await call('PUT', '/v1/apps/' + other.id, { ...await call('GET', '/v1/apps/' + other.id), pinned: true })
     await Promise.all([1280, 390].map(journey))
 
     // The longest words still fit a phone, and the dark theme has the same parts.

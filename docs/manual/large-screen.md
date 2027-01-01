@@ -23,7 +23,9 @@ Kami floats above the chat, with the name of the chat below. You can see there w
 
 ## The work beside the chat
 
-Documents and apps from a chat open on the right, in tabs, and the chat stays where it is. You can read, write and try things out there while you talk about them. The arrow in a tab opens it as a page of its own.
+Documents and apps from a chat open on the right, in tabs, and the chat stays where it is. You can read, write and try things out there while you talk about them. The arrow in a tab opens it as a page of its own. Drag the line between the two to give one of them more room, and press it twice to go back.
+
+When you change an app from its own page, its chat opens on the right, with the same line to drag.
 
 ## See what Kami is doing
 

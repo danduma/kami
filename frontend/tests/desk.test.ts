@@ -39,6 +39,7 @@ test('the panel is as the owner left it after the last document is closed', () =
 test('the chat keeps its room beside the panel', () => {
   assert.equal(panelWidth('work', 1200, 340), 340); assert.equal(panelWidth('work', 700, 480), 300); assert.equal(panelWidth('work', 500, 340), 280)
   assert.equal(panelWidth('part', 1400, .56), 784); assert.equal(panelWidth('part', 1000, .85), 600); assert.equal(panelWidth('part', 700, .56), 420)
+  assert.equal(panelWidth('talk', 1200, 420), 420); assert.equal(panelWidth('talk', 1000, 900), 600); assert.equal(panelWidth('talk', 600, 420), 320); assert.equal(savedWanted('talk', '700'), 700)
   assert.equal(wantedOf('part', 600, 1200), .5); assert.equal(savedWanted('part', '0.5'), .5); assert.equal(savedWanted('part', '600'), .56); assert.equal(savedWanted('work', null), 340)
 })
 test('a list shows when something happened as short as it can', () => {
