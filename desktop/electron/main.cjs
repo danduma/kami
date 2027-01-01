@@ -5,6 +5,7 @@ const { createQuick } = require('./quick.cjs')
 const { frontWindow } = require('./front-window.cjs')
 const path = require('node:path')
 const { APP_ORIGIN, changedInterface, controllerURL, externalURL, gateway, mayRequest } = require('./gateway.cjs')
+const { createAppFiles } = require('./app-files.cjs')
 const { isLanguage, resolveLanguage, nativeText } = require('./locale.cjs')
 
 // Installer lifecycle events must not create a window or launch an Agent.
@@ -13,6 +14,7 @@ if (process.env.KAMI_DESKTOP_USER_DATA) app.setPath('userData', path.resolve(pro
 protocol.registerSchemesAsPrivileged([{ scheme: 'kami', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }])
 
 const oauth = require('./oauth-loopback.cjs').createLoopbackReceiver({ openExternal: url => shell.openExternal(url) })
+let appFiles // The files of mini apps on this computer.
 let win, tray, quick, config = {}, quitting = false, tucked = false
 /** The windows of Kami itself. Requests can still arrive while the app quits, after they are gone. */
 const own = new Set()
@@ -108,6 +110,9 @@ function setupIPC() {
   handle('desktop:configuration', () => ({ controller, version: app.getVersion(), identity, language }), true)
   handle('desktop:pages', async () => { await lookForChanged(); return !changed ? 'none' : usesChanged() ? 'on' : 'off' })
   handle('desktop:pages-show', on => useChanged(!!on))
+  handle('desktop:apps-keep', value => { void appFiles.keep({ ...value, origin: controller }) })
+  handle('desktop:apps-forget', userId => appFiles.forget(userId))
+  handle('desktop:apps-arrival', (app, build) => appFiles.arrival(app, build), true)
   handle('desktop:quick-keys', () => quick.state())
   handle('desktop:quick-choose', value => quick.choose(value))
   handle('desktop:quick-fit', value => quick.fit(value), true)
@@ -125,6 +130,7 @@ function setupIPC() {
     const answer = await net.fetch(next + '/readyz', { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(8000) }).catch(() => undefined)
     if (answer?.status !== 200) return 'unreachable'
     void oauth.cancel()
+    appFiles.leave()
     controller = next
     changed = ''
     delete config.changedInterface
@@ -237,7 +243,11 @@ else {
       const shell = !!details.frame && (details.frame === win?.webContents.mainFrame || details.frame === quick?.contents?.mainFrame)
       callback({ cancel: remote || !mayRequest(details.url, shell) })
     })
-    protocol.handle('kami', gateway({ root: path.join(__dirname, '../dist'), getController: () => controller, usesChanged, fetchImpl: (...args) => net.fetch(...args) }))
+    appFiles = createAppFiles({
+      folder: path.join(app.getPath('userData'), 'app-files'), ready: path.join(__dirname, '../ready-apps'), fetchImpl: (...args) => net.fetch(...args),
+      tell: value => { for (const contents of [win?.webContents, quick?.contents]) if (contents && !contents.isDestroyed()) contents.send('desktop:apps-arrived', value) },
+    })
+    protocol.handle('kami', gateway({ root: path.join(__dirname, '../dist'), getController: () => controller, usesChanged, appFiles, fetchImpl: (...args) => net.fetch(...args) }))
     const looking = lookForChanged()
     if (config.changedInterface === controller) await looking // Or the app's own pages would show first.
     quick = createQuick({ config, persist, create: createQuickWindow, screen, globalShortcut, alone, front: frontWindow({ trusted: () => systemPreferences.isTrustedAccessibilityClient(false) }) })

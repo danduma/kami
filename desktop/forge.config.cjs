@@ -18,6 +18,8 @@ module.exports = {
     ...(macRelease.osxSign ? { osxSign: macRelease.osxSign } : {}),
     ignore: [/^\/renderer(?:\/|$)/, /^\/tests(?:\/|$)/, /^\/design(?:\/|$)/, /^\/scripts(?:\/|$)/, /^\/out(?:\/|$)/, /^\/\.local(?:\/|$)/, /\.(?:p8|p12|pfx)$/i, /(?:^|\/)\.env(?:\.|$)/],
   },
+  // The mini apps that come with Kami open without a download. electron/app-files.cjs reads them.
+  hooks: { prePackage: async () => { require('../build/apps/ready-files.cjs').addReadyFiles([require('node:path').join(__dirname, 'ready-apps')]) } },
   makers: [
     { name: '@electron-forge/maker-zip', platforms: ['darwin'] },
     { name: '@electron-forge/maker-squirrel', config: { name: 'kami' } },

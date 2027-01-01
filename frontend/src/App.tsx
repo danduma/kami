@@ -6,6 +6,7 @@ import { boardClient } from './board/client'
 import type { BoardPage } from './board/board'
 import { BrowserEvents } from './browser/store'
 import { BrowserAppMedia } from './apps/browserMedia'
+import { keepApps } from './apps/keepApps'
 import { DesignKami } from './bots/LookPicker'
 import { useChief, useChiefAccount } from './bots/chief'
 import { onPageShown } from './bots/ChiefContext'
@@ -148,7 +149,7 @@ export function App() {
   useEffect(() => onSignedOut(user => {
     // An account that is not on the screen asks for its password when it is opened.
     if (!userId || (user ?? userId) !== userId) return
-    forgetAccount(userId); forgetKept(userId); forgetThemes(userId); setLastName(userId); show()
+    forgetAccount(userId); forgetKept(userId); forgetThemes(userId); platform.apps?.forget(userId); setLastName(userId); show()
   }), [userId, show])
   useEffect(() => {
     const accounts = followed ? followed.split(',') : [], stop = elsewhere.follow(accounts)
@@ -184,7 +185,7 @@ export function App() {
     drafts.forget(name + '/')
     void signOut(name).catch(() => {})
     forgetAccount(name)
-    forgetKept(name); forgetThemes(name)
+    forgetKept(name); forgetThemes(name); platform.apps?.forget(name)
     forgetChief(name)
     setLastName(undefined)
     show(savedAccount())
@@ -207,6 +208,7 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
   const { t, language } = useLocale()
  const appRequest = useCallback(<T,>(path: string, options?: RequestInit) => request<T>(path, options, userId), [userId])
   const [appCache] = useState(() => new AppCache((path, options) => requestNow(path, options, userId), browserAppStorage(platform.origin() + '/' + userId), new BrowserAppMedia(platform.origin() + '/' + userId, userId, appAccess, appRequest), kept(userId, 'apps')))
+  useEffect(() => keepApps(appCache, { userId, appAccess }), [appCache, userId, appAccess])
   const [topics] = useState(() => new TopicsManager(appRequest, undefined, kept(userId, 'topics')))
   const [themes] = useState(() => new ThemesStore(appRequest, webThemes(userId)))
   const [memory] = useState(() => new MemoryManager(memoryApi(appRequest)))

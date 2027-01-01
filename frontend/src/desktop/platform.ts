@@ -3,7 +3,7 @@ import { clientIdentityHeader, encodeClientIdentity } from '../clients/identity'
 import type { LoopbackReceiver } from '../extensions/useLoopbackAuthorization'
 import type { Language } from '../i18n/languages.cjs'
 import type { NoticeAnswer } from './notices'
-import { setPlatform, type Pages, type ServerProblem } from '../platform'
+import { setPlatform, type AppArrival, type Pages, type Platform, type ServerProblem } from '../platform'
 
 export type DesktopCommand = { type: 'new-chat' | 'resume' | 'navigate' | 'quick' | 'quick-gone' | 'answer'; /** What was answered on a notification. */ answer?: NoticeAnswer; path?: string; account?: string; /** What was written in the quick window. */ text?: string
   /** The quick window was called for the `call`th time, over this app and window. */ call?: number; app?: string; title?: string }
@@ -30,6 +30,12 @@ declare global {
       }
       /** An app from before it could be asked for the changed pages has none of this. */
       pages?: { look(): Promise<Pages>; show(on: boolean): Promise<void> }
+      /** An app from before it kept mini apps has none of this. */
+      apps?: {
+        keep(value: { userId: string; access: string; apps: { app: string; build: string }[] }): Promise<void>; forget(userId: string): Promise<void>
+        arrival(app: string, build: string): Promise<AppArrival | undefined>
+        onArrival(listener: (value: { app: string; build: string; arrival?: AppArrival }) => void): () => void
+      }
       onCommand(listener: (command: DesktopCommand) => void): () => void
     }
   }
@@ -38,12 +44,24 @@ declare global {
 // The desktop app renders this same interface, its own copy or that of the Controller. What
 // differs there is set here, before the rest of the interface loads.
 const { desktop } = window
+const kept = desktop?.apps
+const apps: Platform['apps'] = kept && {
+  keep: value => { void kept.keep(value).catch(() => {}) },
+  forget: userId => { void kept.forget(userId).catch(() => {}) },
+  follow(app, build, listener) {
+    let heard = false, live = true
+    const stop = kept.onArrival(value => { if (value.app === app && value.build === build) { heard = true; listener(value.arrival) } })
+    void kept.arrival(app, build).then(value => { if (live && !heard) listener(value) }, () => {})
+    return () => { live = false; stop() }
+  },
+}
 if (desktop) setPlatform({
   desktop: true,
   storage: 'kami.desktop',
   origin: () => '',
   oauth: desktop.oauth,
   pages: desktop.pages,
+  apps,
   changeServer: address => desktop.setServer(address),
   onLanguage: language => { void desktop.setLanguage(language).catch(() => {}) },
   onNotice: ({ sessionId, text, replies, question, messageId, reply, signIn }, account, named, name) => {

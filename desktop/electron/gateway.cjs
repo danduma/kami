@@ -1,5 +1,6 @@
 const { readFile } = require('node:fs/promises')
 const path = require('node:path')
+const { answerWith } = require('./app-files.cjs')
 
 const APP_ORIGIN = 'kami://desktop'
 // App srcdoc frames inherit the shell policy before adding their own scoped
@@ -82,8 +83,19 @@ async function changedFile(controller, name, fetchImpl) {
   return Buffer.from(await response.arrayBuffer())
 }
 
+/** A file of an app's page that is kept on this computer, or comes here now. Nothing if the Controller answers by itself. */
+async function keptFile(appFiles, origin, url, request) {
+  const [, app, access, build, name] = /^\/v1\/apps\/([^/]+)\/app\/([^/]+)\/builds\/([^/]+)\/files\/(.+)$/.exec(url.pathname) ?? []
+  if (!appFiles || !name || !['GET', 'HEAD'].includes(request.method)) return undefined
+  const asked = { origin, app: decodeURIComponent(app), access: decodeURIComponent(access), build: decodeURIComponent(build), name: decodeURIComponent(name) }
+  // A film starts while it arrives.
+  if (request.headers.has('range') && !appFiles.has(asked)) return undefined
+  const file = await appFiles.file(asked, request.signal)
+  return file && answerWith(file, request).catch(error => { console.warn(error.message); appFiles.lost(file.sha) })
+}
+
 /** `usesChanged` says whether the pages come from the Controller. Otherwise they are the app's own copy. */
-function gateway({ root, getController, usesChanged = () => false, fetchImpl = fetch }) {
+function gateway({ root, getController, usesChanged = () => false, appFiles, fetchImpl = fetch }) {
   return async request => {
     try {
       const url = new URL(request.url)
@@ -94,6 +106,8 @@ function gateway({ root, getController, usesChanged = () => false, fetchImpl = f
         const target = getController()
         if (!target) return Response.json({ error: 'Configure a Controller first.' }, { status: 503 })
         const origin = controllerURL(target)
+        const kept = await keptFile(appFiles, origin, url, request)
+        if (kept) return kept
         const headers = new Headers()
         for (const key of requestHeaders) if (request.headers.has(key)) headers.set(key, request.headers.get(key))
         // The selected Controller, not the internal app origin, owns OAuth callbacks.

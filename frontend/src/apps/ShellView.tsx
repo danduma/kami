@@ -6,6 +6,7 @@ import type { AppStart } from './environment'
 import type { AppButtonIcon, AppDialog, AppShell } from './shell'
 import { shellText } from './shellText'
 import { changeText } from './changeText'
+import { AppLaunch } from './AppLaunch'
 import './shell.css'
 
 const icons: Record<AppButtonIcon, typeof Plus> = { add: Plus, calendar: CalendarDays, check: Check, edit: Pencil, filter: Filter, more: Ellipsis, refresh: RefreshCw, search: Search, settings: Settings, share: Share2 }
@@ -22,7 +23,7 @@ export function ShellButtons({ shell }: { shell: AppShell }) {
 }
 
 /** What Kami draws over an app's page, and only over it: Kami's title bar, chats and approvals stay in reach. */
-export function ShellView({ shell, title, frame, restart, place = 'page' }: { place?: AppStart['place']; shell: AppShell; title: string; frame: RefObject<HTMLIFrameElement | null>; restart: () => void }) {
+export function ShellView({ id, build, shell, title, frame, restart, place = 'page' }: { id: string; build: string; place?: AppStart['place']; shell: AppShell; title: string; frame: RefObject<HTMLIFrameElement | null>; restart: () => void }) {
   const state = useShell(shell), { language } = useLocale()
   const [details, setDetails] = useState(false)
   const { dialog, message, problem } = state
@@ -43,7 +44,7 @@ export function ShellView({ shell, title, frame, restart, place = 'page' }: { pl
   const chat = place === 'chat' && frame.current?.closest('.conversation')
   const box = dialog && <Dialog key={dialog.id} shell={shell} dialog={dialog} app={title} />
   return <>
-    {!state.ready && !problem && <div className="app-launch" role="status"><strong>{title}</strong><span>{shellText(language, 'starting')}</span></div>}
+    {!state.ready && !problem && <AppLaunch id={id} build={build} title={title} />}
     <div className="app-notices">
       {message && <div key={message.id} className="app-notice" role="status">{message.text}</div>}
       {state.waiting && <div className="app-notice" role="status"><span>{shellText(language, 'waiting')}</span><button type="button" onClick={() => shell.clear('waiting')}>{shellText(language, 'close')}</button></div>}

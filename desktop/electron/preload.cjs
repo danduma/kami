@@ -8,6 +8,16 @@ contextBridge.exposeInMainWorld('desktop', {
   configuration: () => ipcRenderer.invoke('desktop:configuration'),
   notify: value => ipcRenderer.invoke('desktop:notify', value),
   pages: { look: () => ipcRenderer.invoke('desktop:pages'), show: on => ipcRenderer.invoke('desktop:pages-show', on) },
+  apps: {
+    keep: value => ipcRenderer.invoke('desktop:apps-keep', value),
+    forget: userId => ipcRenderer.invoke('desktop:apps-forget', userId),
+    arrival: (app, build) => ipcRenderer.invoke('desktop:apps-arrival', app, build),
+    onArrival: listener => {
+      const handler = (_event, value) => listener(value)
+      ipcRenderer.on('desktop:apps-arrived', handler)
+      return () => ipcRenderer.removeListener('desktop:apps-arrived', handler)
+    },
+  },
   quick: {
     keys: () => ipcRenderer.invoke('desktop:quick-keys'),
     choose: value => ipcRenderer.invoke('desktop:quick-choose', value),

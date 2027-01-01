@@ -71,6 +71,7 @@ mobile/assets/prototypes
 mobile/design
 
 desktop/electron/locales
+desktop/ready-apps
 desktop/out
 desktop/dist
 .keeper-test-*

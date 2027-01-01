@@ -46,7 +46,11 @@ At the bottom of **At work**, **Server** shows how much memory, processor and st
 
 ## When the connection is slow
 
-Your chats open as they were the last time, and Kami brings them up to date as soon as the server answers. Where nothing is known yet, grey shapes show what is coming. Signing out removes these copies from the device.
+Your chats open as they were the last time, and Kami brings them up to date as soon as the server answers. Where nothing is known yet, grey shapes show what is coming.
+
+The app for your computer also brings your mini apps before you open them, so they start at once. If you open one that is still on its way, a bar shows how much has arrived. Without a connection it waits, and goes on by itself.
+
+Signing out removes these copies from the device.
 
 ## Kami from anywhere
 

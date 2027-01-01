@@ -80,7 +80,7 @@ export function AppDocument({ id, title, build = '', html, request, readOnly = f
   useEffect(() => cache.watchState(id, value => frame.current?.contentWindow?.postMessage({ channel: 'kami-app-changed', value }, '*')), [cache, id])
   return <>
     <iframe key={run} ref={frame} onLoad={() => { if (!readOnly) page.handle('ui.ready', {}) }} title={title} className="app-frame" scrolling={place === 'chat' ? 'no' : undefined} tabIndex={readOnly ? -1 : undefined} sandbox="allow-scripts allow-forms allow-downloads" allowFullScreen referrerPolicy="no-referrer" srcDoc={doc.document} />
-    {!readOnly && <ShellView place={place} shell={page} title={title} frame={frame} restart={() => setRun(value => value + 1)} />}
+    {!readOnly && <ShellView id={id} build={build} place={place} shell={page} title={title} frame={frame} restart={() => setRun(value => value + 1)} />}
     {!readOnly && (recordStatus.pending > 0 || recordStatus.error) && <div className="app-record-status" role={recordStatus.error ? 'alert' : 'status'}>
       {recordStatus.error ? copy[1] : recordStatus.approval ? copy[2] : copy[0]}
       {recordStatus.error && <span> ({recordStatus.error})</span>}

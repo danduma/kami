@@ -6,6 +6,9 @@ import type { Notice } from './desktop/notices.ts'
 export type Pages = 'none' | 'off' | 'on'
 export type ServerProblem = 'invalid' | 'unreachable'
 
+/** How much of a mini app has come to this computer. `waiting`: its server is out of reach, and it goes on by itself. */
+export type AppArrival = { loaded: number; total: number; waiting: boolean }
+
 /** What differs between the browser and the desktop app, which render the same interface. */
 export type Platform = {
   desktop: boolean
@@ -24,6 +27,14 @@ export type Platform = {
   oauth?: LoopbackReceiver
   /** The desktop app has a copy of the pages. A Kami that its owner changed has others, which it can show instead. */
   pages?: { look(): Promise<Pages>; show(on: boolean): Promise<void> }
+  /** The desktop app keeps the files of mini apps, and brings them before they are opened. */
+  apps?: {
+    keep(value: { userId: string; access: string; apps: { app: string; build: string }[] }): void
+    /** After signing out. */
+    forget(userId: string): void
+    /** Tells how much has arrived, and nothing if all is there. */
+    follow(app: string, build: string, listener: (arrival?: AppArrival) => void): () => void
+  }
 }
 
 export const platform: Platform = {
