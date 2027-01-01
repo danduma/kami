@@ -8,7 +8,7 @@ import { edge, Hint, IconButton, ink, muted, SheetScroll, type PageChrome, glass
 
 export function Devices({ api, active, ...chrome }: PageChrome & { api: Controller; active: boolean }) {
  const { t, language } = useLocale()
- const [devices, setDevices] = useState<ClientDevice[]>(), [ownKey, setOwnKey] = useState('')
+ const [devices, setDevices] = useState(() => api.last<{ clients: ClientDevice[] }>('/v1/clients')?.clients.filter(device => device.type !== 'web')), [ownKey, setOwnKey] = useState('')
  const [error, setError] = useState(''), [loading, setLoading] = useState(false), [revision, setRevision] = useState(0)
  useEffect(() => {
   if (!active) return

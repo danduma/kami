@@ -191,7 +191,7 @@ function Settings({ agentsFocus, api, cache, section, open, close, signOut, onSt
 
 function Models({ api, onDirtyChange }: { api: Controller; onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale()
-  const [settings, setSettings] = useState<ModelSettings>()
+  const [settings, setSettings] = useState(() => api.lastModels())
   const [editing, setEditing] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [baseUrl, setURL] = useState('')
@@ -257,10 +257,10 @@ function Models({ api, onDirtyChange }: { api: Controller; onDirtyChange: (dirty
 
 function Providers({ api, page }: { api: Controller; page: ProviderPage }) {
   const { t } = useLocale()
-  const [data, setData] = useState<ProviderSettings>()
-  const [selected, setSelected] = useState('')
+  const [data, setData] = useState(() => api.last<ProviderSettings>('/v1/settings/' + page))
+  const [selected, setSelected] = useState(data ? data.provider || data.defaultProvider || data.providers[0]?.id || '' : '')
   const [key, setKey] = useState('')
-  const [model, setModel] = useState('')
+  const [model, setModel] = useState(() => data?.entries[selected]?.model ?? data?.providers.find(p => p.id === selected)?.defaultModel ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   function select(id: string, settings: ProviderSettings) {

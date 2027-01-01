@@ -20,7 +20,9 @@ import { sendQuery } from '../../frontend/src/chat/marks'
 import type { Outcome } from '../../frontend/src/chat/opened'
 import type { Timing } from '../../frontend/src/chat/timing'
 import type { LibraryEntry } from './library'
-import type { Session } from './session'
+import { KeptState } from './keptState'
+import { mobileStateDisk } from './appStorage'
+import { accountId, type Session } from './session'
 import { certificateProblem, type Reply } from './signIn/address'
 import { SignInProblem } from './signIn/strings'
 import { loadPath, type ServerLoad } from '../../frontend/src/kami/load'
@@ -97,7 +99,11 @@ export class Controller {
   onSignedOut?: () => void
   /** Starts the Host. Set until a workspace that opened from a saved sign-in has reached it. */
   private waking?: () => Promise<void>
-  constructor(readonly profile: Profile, readonly session: Session) {}
+  /** What the pages showed last. */
+  readonly kept: KeptState
+  constructor(readonly profile: Profile, readonly session: Session) { this.kept = new KeptState(mobileStateDisk(accountId({ server: profile.server, userId: profile.account }))) }
+  /** What this address answered last, to begin with. Its next answers are kept too. */
+  last<T>(path: string) { return this.kept.last<T>(path) }
 
   static async signIn(profile: Profile, password: string): Promise<Session> {
     const signedOut = new Controller(profile, { userId: '', token: '', appAccess: '' })
@@ -181,7 +187,10 @@ export class Controller {
   /** Fails at once, for what has a stored copy to show. */
   async requestNow<T>(path: string, init?: RequestInit, timeout = requestDeadline()): Promise<T> {
     const response = await this.response(path, init, timeout)
-    return response.status === 204 ? undefined as T : await response.json() as T
+    if (response.status === 204) return undefined as T
+    const answer = await response.json() as T
+    if (!init?.method || init.method === 'GET') this.kept.answered(path, answer)
+    return answer
   }
 
   async connect(welcomeLocale: string = 'en') {
@@ -327,6 +336,9 @@ export class Controller {
   cancelQuestion(id: string, callId: string) {
     return this.request(session(id) + '/questions/' + part(callId) + '/cancel', { method: 'POST' })
   }
+  lastPermission(id: string) { return this.last<SessionPermission>(session(id) + '/permissions') }
+  lastModel(id: string) { return this.last<SessionModel>(session(id) + '/model') }
+  lastModels() { return this.last<ModelSettings>('/v1/settings/models') }
   sessionPermission(id: string) { return this.request<SessionPermission>(session(id) + '/permissions') }
   selectPermission(id: string, mode: PermissionMode) { return this.request<SessionPermission>(session(id) + '/permissions', json('POST', { mode })) }
   modelSettings() { return this.request<ModelSettings>('/v1/settings/models') }
@@ -349,6 +361,7 @@ export class Controller {
   hostFiles(path: string, offset = 0, signal?: AbortSignal) {
     return this.request<HostItems>('/v1/host/files?path=' + part(path) + '&offset=' + offset, { signal })
   }
+  lastSchedules() { return this.last<{ tasks: Schedule[] }>(schedulePath)?.tasks }
   schedules() { return this.request<{ tasks: Schedule[] }>(schedulePath) }
   createSchedule(input: ScheduleCreate) { return this.request<Schedule>(schedulePath, json('POST', input)) }
   editSchedule(id: string, expectedUpdatedAt: string | null, patch: SchedulePatch) {
@@ -360,6 +373,7 @@ export class Controller {
   deleteEndedSchedules() { return this.request<{ deleted: number }>(schedulePath + '/ended', { method: 'DELETE' }) }
   schedule(id: string, signal?: AbortSignal) { return this.request<Schedule>(scheduleURL(id), { signal }) }
   runSchedule(id: string) { return this.request<Schedule>(scheduleURL(id) + '/run', { method: 'POST' }) }
+  lastTopics() { return this.last<{ topics: Topic[] }>(topicsPath)?.topics }
   topics() { return this.request<{ topics: Topic[] }>(topicsPath) }
 
   fileURL(id: string, ref: FileRef, name?: string, fileBase?:string) {

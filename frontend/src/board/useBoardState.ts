@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import type { Kept } from '../kept'
+import type { Board } from './board'
 import { BoardState, type BoardCalls, type ProactiveSwitch } from './boardState'
 
 /** Keeps a page current while it is open. `awake` is false while the app is hidden. */
-export function useBoardState(calls: BoardCalls, proactive: ProactiveSwitch, awake: () => boolean, active = true) {
-  const state = useMemo(() => new BoardState(calls, proactive), [calls, proactive])
+export function useBoardState(calls: BoardCalls, proactive: ProactiveSwitch, awake: () => boolean, active = true, kept?: Kept<Board>) {
+  const state = useMemo(() => new BoardState(calls, proactive, kept), [calls, proactive, kept])
   const { board, loadError, saveError, off } = useSyncExternalStore(state.subscribe, state.snapshot)
   const running = board?.running ?? false
   useEffect(() => {

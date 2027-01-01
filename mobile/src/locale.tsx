@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useState, type ReactNode } from 'react'
 import { File, Paths } from 'expo-file-system'
 import { getLocales } from 'expo-localization'
 import locale from '../../frontend/src/i18n/languages.cjs'
@@ -16,20 +16,18 @@ function deviceLanguage(): Language {
 }
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguage] = useState(deviceLanguage)
-  const [ready, setReady] = useState(false)
-  useEffect(() => {
-    preference.text().then(value => {
-      if (isLanguage(value)) setLanguage(value)
-    }).catch(() => {}).finally(() => setReady(true))
-  }, [])
+  // Read at once: the first picture of the app waits for nothing.
+  const [language, setLanguage] = useState(() => {
+    try { const value = preference.textSync(); if (isLanguage(value)) return value } catch { /* Nothing was chosen. */ }
+    return deviceLanguage()
+  })
   async function changeLanguage(next: Language) {
     if (!preference.exists) preference.create()
     preference.write(next)
     setLanguage(next)
   }
   const t = (key: string, values?: Record<string, string | number>) => translate(language, key, values)
-  return <Locale.Provider value={{ language, changeLanguage, t }}>{ready && children}</Locale.Provider>
+  return <Locale.Provider value={{ language, changeLanguage, t }}>{children}</Locale.Provider>
 }
 
 export const useLocale = () => useContext(Locale)

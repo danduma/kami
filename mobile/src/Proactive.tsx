@@ -9,7 +9,7 @@ import { accent, Button, Hint, muted, Panel, s, SheetScroll, Switch } from './ui
 
 export function Proactive({ api, onModels }: { api: Controller; onModels: () => void }) {
   const { t, language } = useLocale()
-  const [status, setStatus] = useState<ProactiveStatus>()
+  const [status, setStatus] = useState(() => api.last<ProactiveStatus>('/v1/settings/proactive'))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [retry, setRetry] = useState(false)

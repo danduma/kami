@@ -96,7 +96,7 @@ import { askForNotifications, trackSend } from './turnNotifier'
 import { useTextPlayback } from '../../frontend/src/chat/useTextPlayback'
 import type { ChatTimings } from '../../frontend/src/chat/timing'
 import { AppChatBar } from './apps/AppHistory'
-import { chatTimingStore } from './appStorage'
+import { chatTimingStore, draftStore } from './appStorage'
 import { TextAction } from './extensions/shared'
 import { phoneTimings } from './timing'
 import type { KeptChats } from '../../frontend/src/chat/keptChats'
@@ -127,8 +127,8 @@ type Props = {
   bottomInset: number
   selectSession: (id: string) => void; onUnavailable: (id: string) => void; openModelSettings: () => void; openConnections: () => void
 }
-// Unsent text and attachments stay with their chat until the app closes.
-const drafts = new Drafts<{ text: string; files: LibraryEntry[]; replyTo?: MessageQuote }>()
+// Unsent text and attachments stay with their chat, also when the app was closed.
+const drafts = new Drafts<{ text: string; files: LibraryEntry[]; replyTo?: MessageQuote }>(draftStore)
 occupiedWhile(() => drafts.any())
 keepSentIn(sentStore)
 const messageIds = new MessageIds()
@@ -149,18 +149,18 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
   const [attachments, setAttachments] = useState<LibraryEntry[]>(() => drafts.get(draftKey)?.files ?? [])
   const [replyTo, setReplyTo] = useState(() => drafts.get(draftKey)?.replyTo)
   const draftOwner = useRef(draftKey)
-  const [selectedModel, setSelectedModel] = useState<ModelSelection | null>(null)
-  const [modelSettings, setModelSettings] = useState<ModelSettings>()
+  const [selectedModel, setSelectedModel] = useState<ModelSelection | null>(() => id && api.lastModel(id)?.selection || null)
+  const [modelSettings, setModelSettings] = useState(() => api.lastModels())
   const defaultModel = modelSettings?.endpoints[modelSettings.defaultEndpointId]?.models[0] ?? ''
   const effort = activeEffort(modelSettings, selectedModel ?? (defaultModel ? { endpointId: modelSettings!.defaultEndpointId, modelId: defaultModel } : undefined))
   // A chat that a coding agent answers shows that agent in place of Kami's model.
   const routes = useRoutes(id ?? '', Boolean(id)).view, harness = id ? chatHarness(routes) : undefined
   const harnessName = harness && routes ? routeName(routes.options, harness, t) : ''
   // Until the chat's own model is known, nothing is said that could be wrong.
-  const [modelOf, setModelOf] = useState('')
+  const [modelOf, setModelOf] = useState(() => id && api.lastModel(id) ? id : '')
   const kamiModel = (modelName(selectedModel?.modelId || defaultModel || '') || t('选择模型')) + (effort ? ' · ' + t(effortNames[effort]) : '')
   const answersWith = !id || !routes ? '' : harnessName || (modelOf === id ? 'Kami · ' + kamiModel : '')
-  const [permission, setPermission] = useState<{ id: string; mode: PermissionMode }>()
+  const [permission, setPermission] = useState<{ id: string; mode: PermissionMode } | undefined>(() => { const copy = id ? api.lastPermission(id) : undefined; return copy && { id, mode: copy.mode } })
   const [overlay, show] = useState<Overlay>('')
   const [sendingTo, setSendingTo] = useState<ReadonlySet<string>>(new Set())
   const sending = sendingTo.has(id)
@@ -192,7 +192,12 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
   useEffect(() => {
     if (!active || !id) return
     let stale = false
-    if (modelOf !== id) setSelectedModel(null)
+    if (modelOf !== id) {
+      const model = api.lastModel(id), before = api.lastPermission(id)
+      setSelectedModel(model?.selection ?? null)
+      if (model) setModelOf(id)
+      if (before) setPermission({ id, mode: before.mode })
+    }
     api.modelSettings().then(settings => {
       if (!stale) setModelSettings(settings)
     }).catch(() => {})
@@ -457,13 +462,16 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
   const { t, language } = useLocale()
   const themed = useContext(LookContext), ground = useWordGround()
   const { state, before, older, loadOlder, loading, old, connecting, error, unavailable, reload } = useTranscript(api, id, cache, kept)
-  const reconnecting = useDelayed(connecting && active && !error, reconnectNoticeDelay), slow = useDelayed(loading, 400)
+  // What was there last is on the screen, so at the start nobody waits for the server.
+  const reconnecting = useDelayed(connecting && active && !error, old ? 6000 : reconnectNoticeDelay), slow = useDelayed(loading, 400)
   useEffect(() => { if (unavailable) onUnavailable(id) }, [id, onUnavailable, unavailable])
   const [closedQuestion, hideQuestion] = useState('')
   const [preview, setPreview] = useState<Preview>()
   const [failed, setFailed] = useTransientFeedback(id)
   useEffect(() => cache.subscribeNotices(id, setFailed), [cache, id, setFailed])
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
+  // It opens at its end, however long it is, and not at the top first.
+  const [start] = useState({ x: 0, y: 1_000_000 })
   const panel = useRef<ComponentRef<typeof View>>(null)
   const following = useRef(true)
   const [away, setAway] = useState(false), [readingBack, setReadingBack] = useState(false)
@@ -649,7 +657,7 @@ function Conversation({ reveal, revealTaken, timings, onNewcomer, browserEvents,
     <View ref={panel} collapsable={false} style={{ flex: 1 }} onLayout={opened.check}
       // A tap ends a selection. A drag scrolls, and leaves it.
       onTouchStart={({ nativeEvent: { pageX: x, pageY: y } }) => { tap.current = selecting.current ? { x, y, at: Date.now() } : undefined }}
-      onTouchEnd={({ nativeEvent: { pageX, pageY } }) => { const from = tap.current; if (from && Date.now() - from.at < 350 && Math.hypot(pageX - from.x, pageY - from.y) < 10) void textSelect?.end() }}><VideoViewport active={active}><ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={[styles.thread, { paddingTop: topInset + 12 + (pinned.length ? pinnedHeight : 0), paddingBottom: 0 }]} keyboardShouldPersistTaps="handled"
+      onTouchEnd={({ nativeEvent: { pageX, pageY } }) => { const from = tap.current; if (from && Date.now() - from.at < 350 && Math.hypot(pageX - from.x, pageY - from.y) < 10) void textSelect?.end() }}><VideoViewport active={active}><ScrollView ref={scroll} contentOffset={start} style={{ flex: 1 }} contentContainerStyle={[styles.thread, { paddingTop: topInset + 12 + (pinned.length ? pinnedHeight : 0), paddingBottom: 0 }]} keyboardShouldPersistTaps="handled"
       maintainVisibleContentPosition={{ minIndexForVisible: Number(Boolean(lead)) + Number(before !== null) }} scrollEventThrottle={120}
       onScroll={({ nativeEvent }) => { notifyVideoViewport(); opened.check(); look(nativeEvent) }}
       onScrollBeginDrag={() => { dragged.current = touching.current = true; requests.release() }}

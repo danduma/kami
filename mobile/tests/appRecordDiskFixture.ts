@@ -41,8 +41,8 @@ export async function expoRecordDisk(root: string, checkpoint: (step: string) =>
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   const exports: { mobileRecordDisk?: (account: string) => RecordDisk } = {}
   const require = createRequire(import.meta.url)
-  runInNewContext(compiled, { exports, require(name: string) {
-    if (name === 'expo-file-system') return { Directory, File, Paths: { document: root } }
+  runInNewContext(compiled, { exports, process: { env: { EXPO_OS: 'ios' } }, require(name: string) {
+    if (name === 'expo-file-system') return { Directory, File, Paths: { document: root, cache: root } }
     if (name === './apps/records') return { mobileRecordStorage }
     return require(name)
   } })

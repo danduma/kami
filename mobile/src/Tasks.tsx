@@ -72,13 +72,13 @@ function taskIcon(kind: Schedule['record']['kind']) {
 export function Tasks({ api, cache, active, openChat, topic: wanted, onTopic, header, navigation, bottomInset = 0 }: PageChrome & { api: Controller; cache: TranscriptCache; active: boolean; openChat: (id: string) => void; topic?: string; onTopic: (slug?: string) => void }) {
   const { t, language } = useLocale()
 
-  const [allTasks, setTasks] = useState<Schedule[]>([])
+  const [allTasks, setTasks] = useState<Schedule[]>(() => api.lastSchedules() ?? [])
   const tasks = byTopic(allTasks, wanted)
-  const [topics, setTopics] = useState<Topic[]>([])
+  const [topics, setTopics] = useState<Topic[]>(() => api.lastTopics() ?? [])
   const [tab, setTab] = useState<TaskTab>('upcoming')
   const [screen, setScreen] = useState<Screen>()
   const [refreshing, setRefreshing] = useState(false)
-  const [loaded, setLoaded] = useState(false)
+  const [loaded, setLoaded] = useState(() => !!api.lastSchedules())
   const [error, setError] = useState('')
   const [actionError, setActionError] = useState('')
   const [feedback, setFeedback] = useState('')

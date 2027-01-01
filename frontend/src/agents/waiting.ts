@@ -1,4 +1,5 @@
 import { approvalTitle, type SavedApproval, type WaitingApprovals } from '../chat/cards/approval.ts'
+import type { Kept } from '../kept.ts'
 import { whenBack, type Connection } from '../chat/whenBack.ts'
 import type { PendingQuestion } from '../chat/transcript.ts'
 
@@ -37,7 +38,13 @@ export class WaitingList {
   private reading?: AbortController
   /** Older answers no longer count. */
   private since = 0
-  constructor(load: () => Promise<WaitingPage>) { this.load = load }
+  private readonly kept?: Kept<WaitingPage>
+  /** With `kept` it begins with what waited the last time. */
+  constructor(load: () => Promise<WaitingPage>, kept?: Kept<WaitingPage>) {
+    this.load = load; this.kept = kept
+    const page = kept?.read()
+    if (page) this.snapshot = { ...this.snapshot, items: itemsOf(page) }
+  }
   get = () => this.snapshot
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   asks(chat: string): 'approval' | 'question' | undefined {
@@ -50,10 +57,11 @@ export class WaitingList {
     // The first answer is shown also when more happened meanwhile. A slow line would keep the list empty.
     if (this.snapshot.read) this.reading?.abort()
     const { signal } = this.reading = new AbortController()
-    let failed = false
-    try { next = { items: itemsOf(await (this.server ? whenBack(this.load, this.server, { signal }) : this.load())), error: false, read } } catch { failed = true /* Keeps the list and says so. */ }
+    let failed = false, page: WaitingPage | undefined
+    try { page = await (this.server ? whenBack(this.load, this.server, { signal }) : this.load()); next = { items: itemsOf(page), error: false, read } } catch { failed = true /* Keeps the list and says so. */ }
     if (failed || signal.aborted ? read !== this.read : read <= Math.max(this.since, this.snapshot.read)) return
     this.snapshot = next
+    if (page) this.kept?.write(page)
     this.listeners.forEach(listener => listener())
   }
   /** Reads the list again, and gives the number of that read. */

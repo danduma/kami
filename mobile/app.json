@@ -40,6 +40,7 @@
     },
     "plugins": [
       "./plugins/with-look-icons",
+      "./plugins/with-last-view",
       "./plugins/with-shared-source-inputs",
       "./plugins/with-ready-apps",
       "./plugins/with-unsigned-android-release",

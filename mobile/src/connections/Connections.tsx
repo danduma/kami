@@ -28,7 +28,7 @@ const accessOptions = (Object.keys(accessLabels) as ConnectionAccess[]).map(valu
 /** The page Connectors: everything that connects Kami to something else, built in or a plugin. */
 export function Connections({ api, cache, onClose }: { api: Controller; cache: TranscriptCache; onClose: () => void }) {
   const { t, language } = useLocale(), calls = useMemo(() => connectionCalls(sender(api)), [api])
-  const { data, failed, reload } = usePolled(useCallback((signal: AbortSignal) => calls.list(signal), [calls]))
+  const { data, failed, reload } = usePolled(useCallback((signal: AbortSignal) => calls.list(signal), [calls]), useMemo(() => api.kept.kept<Data>('connections'), [api]))
   const authorization = useAuthorization(useMemo(() => authorizationAPI(api), [api]), cache)
   const [open, setOpen] = useState<string>(), signedIn = authorization.attempt?.status === 'authorized'
   useEffect(() => { if (signedIn) reload() }, [signedIn, reload])

@@ -37,7 +37,7 @@ import { MemorySheet } from './src/memory/Memory'
 import { memoryApi } from '../frontend/src/memory/memory'
 import { MemoryManager } from '../frontend/src/memory/MemoryManager'
 import { boardApi, type BoardPage } from '../frontend/src/board/board'
-import { dark } from './src/theme'
+import { dark, themeChoice } from './src/theme'
 import { AppMarket } from './src/AppMarket'
 import { Apps } from './src/Apps'
 import { OpenApps, type OpenedFrom } from './src/apps/OpenApps'
@@ -46,7 +46,8 @@ import { VoiceAway } from './src/VoiceStrip'
 import { WorkspaceSidebar } from './src/WorkspaceSidebar'
 import { forgetOpenTopics } from './src/topics/openTopics'
 import { SideSwipe } from './modules/side-swipe'
-import { forgetChats, mobileChatDisk, mobileThemes } from './src/appStorage'
+import { groundLastView, keepLastView, liftLastView } from './modules/last-view'
+import { flushDrafts, forgetChats, mobileChatDisk, mobileThemes } from './src/appStorage'
 import { ThemesStore } from '../frontend/src/themes/store'
 import { ThemesContext } from '../frontend/src/themes/useChatThemes'
 import { KeptChats } from '../frontend/src/chat/keptChats'
@@ -62,7 +63,7 @@ import { AgentsManager } from '../frontend/src/agents/AgentsManager'
 import { AgentsContext } from '../frontend/src/agents/useAgents'
 import { WaitingList, type WaitingItem } from '../frontend/src/agents/waiting'
 import { agentCalls } from '../frontend/src/api/agentCalls'
-import { routeCalls } from '../frontend/src/api/routeCalls'
+import { routeCalls, routesPath } from '../frontend/src/api/routeCalls'
 import { useStable } from '../frontend/src/useStable'
 import type { AgentsFocus } from './src/agents/Agents'
 import { Bell, BellContext } from './src/agents/Bell'
@@ -118,6 +119,8 @@ const tabs = [
   { id: 'apps', label: 'Apps', Icon: LayoutGrid },
 ] as const
 type Tab = 'chat' | 'me'
+/** Where the owner was when they left the app. It opens there again. */
+type Place = Pane & { chat?: string; me?: MePage }
 type Pane = { apps?: boolean; app?: string; market?: boolean; board?: BoardPage; /** The scheduled tasks of Plans. */ tasks?: boolean; documents?: boolean; /** Whose goals or tasks are shown. */ topic?: string }
 
 export default function App() {
@@ -156,6 +159,9 @@ function Main() {
   const [method, setMethod] = useState<SignInMethod>(() => profileFile.exists ? 'manual' : 'scan')
   const { look } = useChief()
   useFollowedPages(api?.profile.server ?? '')
+  useEffect(() => groundLastView('#ffffff', themeChoice), [])
+  // The sign-in form is nothing to open with.
+  useEffect(() => { keepLastView(!!api); if (!api) liftLastView() }, [api])
   const currentId = api && accountId(profileAccount(api.profile))
 
   function update(change: (accounts: Account[]) => Account[]) {
@@ -186,6 +192,7 @@ function Main() {
   }
   function signedOut(controller: Controller) {
     controller.onSignedOut = undefined
+    controller.kept.stop()
     forget(controller.profile)
     showForm(controller.profile)
     setError('You were signed out. Sign in again.')
@@ -307,6 +314,7 @@ function Main() {
   }
   function signOut(controller: Controller) {
     controller.onSignedOut = undefined
+    controller.kept.stop()
     forget(controller.profile)
     void controller.signOut().catch(() => {})
     const next = kept.current[0]
@@ -381,17 +389,17 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   const [transcriptCache] = useState(() => api.server = new TranscriptCache((id, sid, seq, replay, time) => { void appCache.shown(id, sid, seq, replay, time).catch(() => {}) }))
   const [keptChats] = useState(() => new KeptChats(mobileChatDisk(accountId(profileAccount(api.profile)))))
   useEffect(() => { keptChats.follow(transcriptCache); return () => keptChats.stop() }, [keptChats, transcriptCache])
-  const [topics] = useState(() => new TopicsManager((path, options) => api.request(path, options)))
-  const [memory] = useState(() => new MemoryManager(memoryApi((path, options) => api.request(path, options)))), [memoryOpen, setMemoryOpen] = useState(false)
-  const [activity] = useState(() => new ActivityManager(activityApi((path, options) => api.request(path, options))))
-  const [permissions] = useState(() => new PermissionsManager(permissionsApi((path, options) => api.request(path, options))))
+  const [topics] = useState(() => new TopicsManager((path, options) => api.request(path, options), undefined, api.kept.kept('topics')))
+  const [memory] = useState(() => new MemoryManager(memoryApi((path, options) => api.request(path, options)), undefined, api.kept.kept('notes'))), [memoryOpen, setMemoryOpen] = useState(false)
+  const [activity] = useState(() => new ActivityManager(activityApi((path, options) => api.request(path, options)), api.kept.kept('activity')))
+  const [permissions] = useState(() => new PermissionsManager(permissionsApi((path, options) => api.request(path, options)), api.last('/v1/permissions')))
   const [kamiOpen, setKamiOpen] = useState(false), [about, setAbout] = useState<'look' | 'personality'>()
   useEffect(() => topics.start(transcriptCache), [topics, transcriptCache])
   const [themes] = useState(() => new ThemesStore((path, options) => api.request(path, options), mobileThemes(accountId(profileAccount(api.profile)))))
   useEffect(() => themes.start(transcriptCache), [themes, transcriptCache])
   const anyUnread = useSyncExternalStore(topics.subscribe, topics.anyUnread)
-  const [agents] = useState(() => new AgentsManager(agentCalls(sender(api)), () => AppState.currentState === 'active', routeCalls(sender(api))))
-  const [waiting] = useState(() => new WaitingList(() => api.waiting()))
+  const [agents] = useState(() => new AgentsManager(agentCalls(sender(api)), () => AppState.currentState === 'active', routeCalls(sender(api)), chat => api.last(routesPath(chat))).begin(api.last('/v1/agents'), api.last('/v1/agents/tasks')))
+  const [waiting] = useState(() => new WaitingList(() => api.waiting(), api.kept.kept('waiting')))
   const [self] = useState(() => new SelfStore(selfCalls((path, init) => api.request(path, init && { ...init, headers: { 'Content-Type': 'application/json' } }))))
   useEffect(() => agents.start(), [agents])
   useEffect(() => waiting.follow(transcriptCache), [waiting, transcriptCache])
@@ -402,13 +410,15 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
   const inset = useBelowKeepBar(self, useSafeAreaInsets())
   const { width } = useWindowDimensions()
   const reduced = useReducedMotion()
-  const [tab, setTab] = useState<Tab>('chat')
-  const [appId, setAppId] = useState<string>()
+  // It opens where it was left. A tapped notification leads on from there.
+  const [place] = useState(() => api.kept.kept<Place>('place')), [was] = useState<Place>(() => place.read() ?? {})
+  const [tab, setTab] = useState<Tab>(was.me ? 'me' : 'chat')
+  const [appId, setAppId] = useState(was.app)
   useEffect(() => appCache.subscribe('@apps', () => setAppId(current => current && appCache.isDeleted(current) ? undefined : current)), [appCache])
-  const [appMarketOpen, setAppMarketOpen] = useState(false)
+  const [appMarketOpen, setAppMarketOpen] = useState(!!was.market)
   // The Apps list stays open under an app or the market opened from it.
-  const [appsOpen, setAppsOpen] = useState(false)
-  const [board, setBoard] = useState<BoardPage>(), [tasksOpen, setTasksOpen] = useState(false), [documentsOpen, setDocumentsOpen] = useState(false), [plansTopic, setPlansTopic] = useState<string>()
+  const [appsOpen, setAppsOpen] = useState(!!was.apps)
+  const [board, setBoard] = useState(was.board), [tasksOpen, setTasksOpen] = useState(!!was.tasks), [documentsOpen, setDocumentsOpen] = useState(!!was.documents), [plansTopic, setPlansTopic] = useState(was.topic)
   const [meeting, setMeeting] = useState<'first' | 'again'>()
   const chief = useChief(), called = useRef(chief.called)
   called.current = chief.called
@@ -459,7 +469,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     return () => listener.remove()
   }, [navigationVisible, reduced])
 
-  const [mePage, setMePage] = useState<MePage>('settings')
+  const [mePage, setMePage] = useState<MePage>(was.me ?? 'settings')
   const [returnToChat, setReturnToChat] = useState(false)
   const [keyboard, setKeyboard] = useState(false)
   useEffect(() => {
@@ -468,7 +478,12 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     return () => { shown.remove(); hidden.remove() }
   }, [])
   const [section, setSection] = useState<Section | null>(null), [agentsFocus, setAgentsFocus] = useState<AgentsFocus>()
-  const [session, setSession] = useState<string | undefined>(api.mainSessionId || undefined)
+  const [session, setSession] = useState<string | undefined>(was.chat || api.mainSessionId || undefined)
+  useEffect(() => place.write({ chat: session, me: tab === 'me' ? mePage : undefined, app: appId, market: appMarketOpen, apps: appsOpen, board, tasks: tasksOpen, documents: documentsOpen, topic: plansTopic }),
+    [place, session, tab, mePage, appId, appMarketOpen, appsOpen, board, tasksOpen, documentsOpen, plansTopic])
+  useEffect(() => () => { api.kept.flush(); flushDrafts() }, [api])
+  // The chat has found its end by then. Until then the picture of the last time stands over it.
+  useEffect(() => { const timer = setTimeout(liftLastView, 150); return () => clearTimeout(timer) }, [])
   const [lookupError, setLookupError] = useState(false)
   const [lookupAttempt, setLookupAttempt] = useState(0)
   const pagePosition = useRef(new Animated.Value(0)).current
@@ -532,7 +547,7 @@ function Workspace({ api, signOut, onStopped }: { api: Controller; signOut: () =
     if (AppState.currentState !== 'background') connection.start()
     openFromNotification()
     const listener = AppState.addEventListener('change', state => {
-      if (state === 'background') { keptChats.flush(); work.leave(); caughtUp() }
+      if (state === 'background') { keptChats.flush(); api.kept.flush(); flushDrafts(); work.leave(); caughtUp() }
       else if (state === 'active') { work.enter(); caughtUp(); openFromNotification() }
     })
     return () => { listener.remove(); trackBackgroundWork(); work.dispose() }

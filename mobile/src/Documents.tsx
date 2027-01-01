@@ -24,7 +24,7 @@ export function Documents({ api, active, topInset, bottomInset, chatTitle, onCha
   const { t, language } = useLocale(), { called } = useChief()
   const [place, setPlace] = useState('')
   const read = useCallback((path: string, init?: RequestInit) => api.request<DocumentsPage>(path, init), [api])
-  const { documents, locations, error, load, more, loadingMore } = useDocuments(read, place, awake, active)
+  const { documents, locations, error, load, more, loadingMore } = useDocuments(read, place, awake, active, useCallback((path: string) => api.last<DocumentsPage>(path), [api]))
   const [topic, setTopic] = useState<string>(), [pulling, setPulling] = useState(false)
   const [busy, setBusy] = useState(''), [failed, setFailed] = useState('')
   async function open(item: KamiDocument) {

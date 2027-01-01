@@ -15,6 +15,7 @@ import type { ActivityManager } from '../../../frontend/src/kami/ActivityManager
 import { reachText, type PermissionsManager } from '../../../frontend/src/kami/permissions'
 import type { MemoryManager } from '../../../frontend/src/memory/MemoryManager'
 import { mannerOf } from '../../../frontend/src/onboarding/steps'
+import type { ProactiveStatus } from '../../../frontend/src/settings/proactiveState'
 import type { Controller } from '../api'
 import { Running } from '../agents/Bell'
 import { Bit, ChiefBit, useChief } from '../Bit'
@@ -68,7 +69,7 @@ function Home(props: Inside & { turn: (page: Page) => void }) {
   const connecting = useSyncExternalStore(useCallback(changed => cache.subscribe('@connection', changed), [cache]), () => cache.connecting)
   const answering = useSyncExternalStore(useCallback(changed => cache.subscribe('@summaries', changed), [cache]), () => cache.running().length > 0)
   useSyncExternalStore(memory.list.subscribe, memory.list.snapshot)
-  const [check, setCheck] = useState<number>()
+  const [check, setCheck] = useState(() => { const before = api.last<ProactiveStatus>('/v1/settings/proactive'); return before?.enabled ? before.nextRunAt : undefined })
   useEffect(() => { let shown = true; api.proactiveSettings().then(status => { if (shown) setCheck(status.enabled ? status.nextRunAt : undefined) }, () => {}); return () => { shown = false } }, [api, running.length])
   const manner = mannerOf(chief.personality, t), changed = Math.max(0, ...memory.notes.map(note => note.changedAt ?? 0))
   const live = browser.shown, session = useSyncExternalStore(live?.subscribe ?? never, () => live?.latest())

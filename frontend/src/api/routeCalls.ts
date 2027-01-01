@@ -49,9 +49,11 @@ const body = (method: string, value?: unknown): RequestInit => ({ method, header
 const root = '/v1/agents/routes'
 const chatPath = (chat: string) => `${root}/chats/${encodeURIComponent(chat)}`
 
+export const routesPath = (chat = '') => root + (chat ? '?chat=' + encodeURIComponent(chat) : '')
+
 export const routeCalls = (send: Send) => ({
   /** The ranked options, and with `chat` that chat's route and questions. */
-  view: (chat = '', signal?: AbortSignal) => send<RoutesView>(root + (chat ? '?chat=' + encodeURIComponent(chat) : ''), { signal }),
+  view: (chat = '', signal?: AbortSignal) => send<RoutesView>(routesPath(chat), { signal }),
   /** Replaces the account-wide choices. The overrides of chats stay. */
   save: (choices: RouteChoices) => send<RoutesView>(root, body('PUT', choices)),
   /** Overrides one chat. `{ engine: 'native' }` returns it to Kami. A running turn finishes first. */

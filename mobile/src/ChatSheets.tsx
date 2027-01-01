@@ -24,7 +24,7 @@ export function ModelSheet({ api, chat, choice, close, choose, settingsOpen }: {
 }) {
   const { t } = useLocale()
   const { view: routes, manager } = useRoutes(chat, Boolean(chat))
-  const [data, setData] = useState<ModelSettings>()
+  const [data, setData] = useState(() => api.lastModels())
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [search, setSearch] = useState('')

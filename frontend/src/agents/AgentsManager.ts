@@ -125,9 +125,9 @@ export class AgentsManager {
   /** The harnesses of chats, when the client reads them. */
   readonly routes?: RoutesManager
 
-  constructor(calls: AgentCalls, visible: () => boolean, routes?: RouteCalls) {
+  constructor(calls: AgentCalls, visible: () => boolean, routes?: RouteCalls, lastRoutes?: ConstructorParameters<typeof RoutesManager>[2]) {
     this.calls = calls; this.visible = visible
-    if (routes) this.routes = new RoutesManager(routes, visible)
+    if (routes) this.routes = new RoutesManager(routes, visible, lastRoutes)
     const problem = (error: unknown) => (error as { message?: string } | null)?.message === 'agents_unavailable' ? 'unavailable' as const : 'failed' as const
     this.snapshots = new Reader(async signal => {
       const read = ++this.reads, answer = await calls.snapshot(signal)
@@ -204,6 +204,13 @@ export class AgentsManager {
     void this.snapshots.read()
   }
 
+  /** Begins with what the Host said the last time. Its next answer counts in any case. An old sign-in is not taken up again. */
+  begin(snapshot?: AgentsSnapshot, tasks?: AgentTaskList) {
+    if (Array.isArray(snapshot?.accounts)) this.takeSnapshot({ ...snapshot, accounts: snapshot.accounts.map(({ signIn: _, ...account }) => account) })
+    if (Array.isArray(tasks?.tasks)) this.takeTasks(tasks)
+    this.newestSnapshot = new Newest(); this.newestTasks = new Newest()
+    return this
+  }
   takeSnapshot(answer: AgentsSnapshot, read = this.reads) {
     // A change of the order is on its way, and this does not have it. It is read again after that.
     if (this.moving || !this.newestSnapshot.takes(answer)) return

@@ -28,12 +28,11 @@ function keep(text: string, account: string) {
   } catch { /* Keep the choice in memory if local storage is unavailable. */ }
 }
 export function ChiefProvider({ children }: { children: ReactNode }) {
-  const [store, setStore] = useState<ChiefStore>()
-  useEffect(() => { preference.text().then(text => text, () => null).then(saved => setStore(new ChiefStore(saved, keep, chiefCopy))) }, [])
-  useEffect(() => store && followLook(store), [store])
+  // Read at once: the first picture of the app waits for nothing.
+  const [store] = useState(() => { let saved: string | null = null; try { saved = preference.textSync() } catch { /* A new phone. */ } return new ChiefStore(saved, keep, chiefCopy) })
+  useEffect(() => followLook(store), [store])
   // The account that was opened may have another colour, chosen on another device.
   useEffect(() => {
-    if (!store) return
     let before = store.snapshot().account
     return store.subscribe(() => {
       const { account } = store.snapshot(), opened = before === 'loading' && account === 'ready'
@@ -42,7 +41,7 @@ export function ChiefProvider({ children }: { children: ReactNode }) {
       if (opened) setTimeout(applyAccent)
     })
   }, [store])
-  return store && <ChiefStoreContext.Provider value={store}>{children}</ChiefStoreContext.Provider>
+  return <ChiefStoreContext.Provider value={store}>{children}</ChiefStoreContext.Provider>
 }
 /** Reports each time the app comes back to the front. */
 export function onAppShown(listener: () => void) {

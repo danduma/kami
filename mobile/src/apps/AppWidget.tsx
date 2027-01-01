@@ -16,6 +16,7 @@ import { useVideoVisibility } from '../VideoViewport'
 import { KeepSwipeContext } from '../WorkspaceGestures'
 import { CachedDocument, useLocalBuild } from './CachedDocument'
 import { useShell } from './ShellView'
+import { holdLastView } from '../../modules/last-view'
 
 export const widgetHeights = new WidgetHeights(widgetHeightStore.read(), widgetHeightStore.write)
 
@@ -49,6 +50,9 @@ export function AppWidget({ app: id, input, chat, place, flush = false, onSaving
   const [arrived] = useState(useContext(LiveContext)), opened = useRef(false)
   useEffect(() => { if (state.ready) opened.current = true }, [state.ready])
   const live = useLiveWidget(shell, near || busy) && !deleted
+  // A widget in sight belongs to what the app opens with.
+  const drawn = state.ready || deleted || !near
+  useEffect(() => drawn ? undefined : holdLastView(), [drawn])
 
   const from = { chat: chat ?? host.chat, input }
   shell.chat = appChat({ ...host, chat: from.chat }, Boolean(view?.app.market))

@@ -1,3 +1,4 @@
+import type { Kept } from '../kept.ts'
 import type { MemoryCalls, Note, NoteHit, NoteRow } from './memory.ts'
 
 /** What the owner writes. `from` is the note it began with, and `newer` one that was saved elsewhere since. */
@@ -45,8 +46,13 @@ export class MemoryManager {
   private timer?: ReturnType<typeof setTimeout>
   private readonly calls: Calls
   private readonly pause: number
-  /** `pause` is how long it waits for more letters before it searches. */
-  constructor(calls: Calls, pause = 200) { this.calls = calls; this.pause = pause }
+  private readonly kept?: Kept<NoteRow[]>
+  /** `pause` is how long it waits for more letters before it searches. With `kept` it begins with the last list. */
+  constructor(calls: Calls, pause = 200, kept?: Kept<NoteRow[]>) {
+    this.calls = calls; this.pause = pause; this.kept = kept
+    const notes = kept?.read()
+    if (Array.isArray(notes)) { this.notes = notes; this.loaded = true }
+  }
 
   get draft() { return this.drafts.get(this.path) }
 
@@ -58,7 +64,7 @@ export class MemoryManager {
     try {
       const notes = await this.calls.list()
       if (run !== this.listing) return
-      this.notes = notes; this.loaded = true; this.failed = false
+      this.notes = notes; this.loaded = true; this.failed = false; this.kept?.write(notes)
       this.list.changed()
       if (this.path && !this.busy && this.note && notes.find(row => row.path === this.path)?.revision !== this.note.revision) void this.read()
     } catch {

@@ -6,13 +6,14 @@ export type ChatDisk = { read(id: string): string | null; write(id: string, text
 
 const lastMessages = 20, most = 1_000_000
 
-/** The end of a chat as text. What waits for an answer or goes on right now is left out: only the server knows whether it still does. */
+/** The end of a chat as text. Questions and what goes on right now are left out: only the server knows whether they still do. Drafts and posts
+ *  stay in sight, since the server refuses an answer to one that is settled. */
 export function keptText(transcript: Transcript, largest = most): string | undefined {
   for (let count = lastMessages; count; count >>= 1) {
     const messages = transcript.messages.slice(-count)
     const toolResults = Object.assign({}, ...messages.map(message => messageResults(message, transcript.toolResults))) as Transcript['toolResults']
-    const { marks = {}, ownerAt } = transcript, shown = new Set(messages.map(message => message.id))
-    const text = JSON.stringify({ version: 1, messages, toolResults, ownerAt, marks: Object.fromEntries(Object.entries(marks).filter(([id]) => shown.has(id))) })
+    const { marks = {}, ownerAt, waitingDrafts, openPosts } = transcript, shown = new Set(messages.map(message => message.id))
+    const text = JSON.stringify({ version: 1, messages, toolResults, ownerAt, waitingDrafts, openPosts, marks: Object.fromEntries(Object.entries(marks).filter(([id]) => shown.has(id))) })
     if (text.length <= largest) return messages.length ? text : undefined
   }
 }
@@ -21,14 +22,14 @@ export function keptTranscript(text: string | null): Transcript | undefined {
   try {
     const kept = JSON.parse(text ?? 'null')
     if (kept?.version !== 1 || !Array.isArray(kept.messages) || !kept.messages.length) return undefined
-    return { messages: kept.messages, toolResults: kept.toolResults ?? {}, marks: kept.marks ?? {}, ownerAt: kept.ownerAt, seenThrough: -1, activeTurn: null, draft: null, queue: [], questions: [] }
+    return { messages: kept.messages, toolResults: kept.toolResults ?? {}, marks: kept.marks ?? {}, ownerAt: kept.ownerAt, ...(Array.isArray(kept.waitingDrafts) && { waitingDrafts: kept.waitingDrafts }), ...(Array.isArray(kept.openPosts) && { openPosts: kept.openPosts }), seenThrough: -1, activeTurn: null, draft: null, queue: [], questions: [] }
   } catch { return undefined }
 }
 
 /** The last state of each chat on this device. It is shown until the server has answered, also while the server cannot be reached. */
 export class KeptChats {
   private readonly waiting = new Map<string, ReturnType<typeof setTimeout>>()
-  private readonly written = new Map<string, Transcript['messages']>()
+  private readonly written = new Map<string, Transcript>()
   private readonly disk: ChatDisk
   private readonly pause: number
   private cache?: TranscriptCache
@@ -39,7 +40,8 @@ export class KeptChats {
   follow(cache: TranscriptCache) {
     this.cache = cache
     cache.onChange = id => {
-      if (this.waiting.has(id) || cache.get(id)?.transcript.messages === this.written.get(id)) return
+      const now = cache.get(id)?.transcript, before = this.written.get(id)
+      if (this.waiting.has(id) || now && before && (['messages', 'waitingDrafts', 'openPosts'] as const).every(part => now[part] === before[part])) return
       this.waiting.set(id, setTimeout(() => this.save(id), this.pause))
     }
     cache.onDelete = id => { this.leave(id); this.written.delete(id); try { this.disk.remove(id) } catch { /* It goes with the account. */ } }
@@ -59,7 +61,7 @@ export class KeptChats {
     try {
       const text = keptText(transcript, this.largest)
       if (text) this.disk.write(id, text); else this.disk.remove(id)
-      this.written.set(id, transcript.messages)
+      this.written.set(id, transcript)
     } catch { /* The device is full. The chat then comes from the server. */ }
   }
 }

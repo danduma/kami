@@ -2,6 +2,7 @@ import { AppCache, type AppStorage, type AppsChanged, type AppView } from '../..
 import { appPath, type AppRequest, type AppRow } from '../../../frontend/src/apps/bridge.ts'
 import type { AppMediaTransport } from '../../../frontend/src/apps/media.ts'
 import type { AppLibrary } from './library.ts'
+import type { Kept } from '../../../frontend/src/kept.ts'
 import type { Build } from './download.ts'
 
 /** Keep the existing record bridge, but use complete native build folders for full opens. */
@@ -10,14 +11,14 @@ export class MobileAppCache extends AppCache {
   private remote: AppRequest
   private opened = new Set<string>()
   private downloads = new Map<string, Promise<void>>()
-  constructor(network: AppRequest, storage: AppStorage, builds: AppLibrary, media?: AppMediaTransport) {
+  constructor(network: AppRequest, storage: AppStorage, builds: AppLibrary, media?: AppMediaTransport, kept?: Kept<AppRow[]>) {
     super(network, {
       ...storage,
       async remove(id) {
         await storage.remove(id)
         await builds.remove(id)
       },
-    }, media)
+    }, media, kept)
     this.remote = network; this.builds = builds
   }
   private fetchBuild(id: string, opening: boolean, build?: string) {

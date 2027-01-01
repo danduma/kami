@@ -1,3 +1,4 @@
+import type { Kept } from '../../../frontend/src/kept'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alert, AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { ChevronDown, ExternalLink } from 'lucide-react-native'
@@ -12,14 +13,15 @@ import { accent, edge, muted, Panel, s } from '../ui'
 export const sender = (api: Controller) => <T,>(path: string, options?: RequestInit) => api.request<T>(path, options, 90_000)
 
 /** Reads a page now and every few seconds, because its state changes on the Host. */
-export function usePolled<T>(load: (signal: AbortSignal) => Promise<T>) {
-  const [data, setData] = useState<T>(), [failed, setFailed] = useState(false), [version, setVersion] = useState(0)
+/** `kept` is where its last state lies, to begin with. */
+export function usePolled<T>(load: (signal: AbortSignal) => Promise<T>, kept?: Kept<T>) {
+  const [data, setData] = useState<T | undefined>(() => kept?.read()), [failed, setFailed] = useState(false), [version, setVersion] = useState(0)
   useEffect(() => {
     const call = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
     const run = async () => {
       if (AppState.currentState === 'active') {
-        try { const next = await load(call.signal); if (!call.signal.aborted) { setData(next); setFailed(false) } }
+        try { const next = await load(call.signal); if (!call.signal.aborted) { setData(next); kept?.write(next); setFailed(false) } }
         catch { if (!call.signal.aborted) setFailed(true) }
       }
       if (!call.signal.aborted) timer = setTimeout(() => { void run() }, 4000)

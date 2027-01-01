@@ -31,7 +31,9 @@ export class RoutesManager {
   private connected = false
   private lost = false
 
-  constructor(calls: RouteCalls, visible: () => boolean = () => true) { this.calls = calls; this.visible = visible }
+  private last?: (chat: string) => RoutesView | undefined
+  /** `last` gives what a view was the last time, to begin with. */
+  constructor(calls: RouteCalls, visible: () => boolean = () => true, last?: (chat: string) => RoutesView | undefined) { this.calls = calls; this.visible = visible; this.last = last }
 
   subscribe(key: string, listener: () => void) {
     let listeners = this.listeners.get(key)
@@ -41,7 +43,12 @@ export class RoutesManager {
   }
   private notify(key: string) { this.listeners.get(key)?.forEach(listener => listener()) }
 
-  view(chat = '') { return this.views.get(chat) }
+  view(chat = '') {
+    const copy = this.views.has(chat) ? undefined : this.last?.(chat)
+    // Only the Host knows whether a question still waits.
+    if (copy?.options) this.views.set(chat, copy.chat?.questions?.length ? { ...copy, chat: { ...copy.chat, questions: [] } } : copy)
+    return this.views.get(chat)
+  }
   problem(chat = '') { return this.problems.get(chat) ?? '' }
   waiting(chat: string) { return this.waits.get(chat) }
 

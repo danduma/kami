@@ -14,12 +14,13 @@ const native = 'data:text/javascript,' + encodeURIComponent(`
   export class File {}
   export const Paths = {}, Platform = {}, deleteAppData = async () => {}
   export const mobileAppStorage = () => ({ read: async () => undefined, write: async () => {}, remove: async () => {} })
+  export const mobileStateDisk = () => ({ read: () => null, write() {} }), accountId = () => 'synthetic'
   export const mobileBuildDisk = () => ({}), mobileClientIdentity = async () => ({})
   export class MobileAppMedia {}
   export const fetch = (...args) => globalThis.fetch(...args)`)
 registerHooks({
   resolve(specifier, context, next) {
-    if (['react-native', 'expo/fetch', 'expo-file-system', '../../modules/app-view', '../appStorage', '../appMedia', './clientIdentity'].includes(specifier)) return { url: native, shortCircuit: true }
+    if (['react-native', 'expo/fetch', 'expo-file-system', '../../modules/app-view', '../appStorage', './appStorage', './session', '../appMedia', './clientIdentity'].includes(specifier)) return { url: native, shortCircuit: true }
     if (specifier.startsWith('.') && context.parentURL?.startsWith('file:')) {
       const url = new URL(specifier + '.ts', context.parentURL)
       if (existsSync(url)) return { url: url.href, shortCircuit: true }

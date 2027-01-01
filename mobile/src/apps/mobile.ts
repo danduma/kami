@@ -54,5 +54,5 @@ export function mobileAppCache(api: Controller) {
   return new MobileAppCache((path, options) => (isPage(path) ? api.request : api.requestNow).call(api, path, options, appDeadline(path)) as Promise<never>, {
     ...storage,
     async remove(id) { await storage.remove(id); await pending.run(id) },
-  }, builds, new MobileAppMedia(api))
+  }, builds, new MobileAppMedia(api), api.kept.kept('apps'))
 }

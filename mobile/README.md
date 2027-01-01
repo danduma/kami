@@ -147,6 +147,9 @@ measures in that film, with `ffmpeg` and Python's `numpy`, that the chat never j
 `SELF_ANDROID_SERIAL=<serial> node mobile/scripts/self-android-smoke.cjs` has Kami changed from a chat: the sheet, the
 line in the chat, both cards, the restart, the bar with Keep, and the page with changes and versions.
 
+`ANDROID_SERIAL=<serial> node mobile/scripts/cold-android-smoke.cjs` lets Android end the app, films how it opens again
+over a slow line, and checks that the last page stands there at once. It needs `ffmpeg`.
+
 `ANDROID_SERIAL=<serial> node mobile/scripts/away-android-smoke.cjs` takes the server away while the app opens, as
 an update does: the chat stands there as it was, no error shows, and it goes on by itself.
 

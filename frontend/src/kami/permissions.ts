@@ -71,7 +71,8 @@ export class PermissionsManager {
   private readonly places = new Map<string, Permission['reach']>()
   private reads = 0
   readonly calls: PermissionCalls
-  constructor(calls: PermissionCalls) { this.calls = calls }
+  /** `last` is what it was the last time. */
+  constructor(calls: PermissionCalls, last?: Permissions) { this.calls = calls; if (Array.isArray(last?.permissions)) this.view = { ...this.view, permissions: last.permissions, typedYes: last.typedYes } }
   get = () => this.view
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   private show(next: Partial<PermissionsView>) { this.view = { ...this.view, ...next }; this.listeners.forEach(listener => listener()) }

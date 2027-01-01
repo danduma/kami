@@ -1,3 +1,4 @@
+import type { Kept } from '../kept'
 import type { Board, boardApi } from './board'
 
 export type BoardCalls = ReturnType<typeof boardApi>
@@ -15,11 +16,17 @@ export class BoardState {
   private stale = false
   readonly calls: BoardCalls
   private readonly proactive: ProactiveSwitch
-  constructor(calls: BoardCalls, proactive: ProactiveSwitch) { this.calls = calls; this.proactive = proactive }
+  private readonly kept?: Kept<Board>
+  /** With `kept` the page begins with what was there last. */
+  constructor(calls: BoardCalls, proactive: ProactiveSwitch, kept?: Kept<Board>) {
+    this.calls = calls; this.proactive = proactive; this.kept = kept
+    const board = kept?.read()
+    if (board) this.view = { ...this.view, board: { ...board, running: false } }
+  }
 
   snapshot = () => this.view
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
-  private set(next: Partial<View>) { this.view = { ...this.view, ...next }; this.listeners.forEach(listener => listener()) }
+  private set(next: Partial<View>) { if (next.board) this.kept?.write(next.board); this.view = { ...this.view, ...next }; this.listeners.forEach(listener => listener()) }
   private edit(change: (board: Board) => Board) { if (this.view.board) this.set({ board: change(this.view.board) }) }
 
   load = async () => {

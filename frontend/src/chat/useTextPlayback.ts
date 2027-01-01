@@ -5,7 +5,8 @@ import { TextPlayback } from './textPlayback'
 // Both clients provide visibility/reduced-motion preferences. Keep messages
 // memoized at the caller: playback ticks must not recreate the source array.
 export function useTextPlayback(scope: string, messages: Message[], enabled: boolean, epoch = 0) {
-  const player = useMemo(() => new TextPlayback(), [scope])
+  // What is there already is in the first picture, so that a chat never begins as an empty one.
+  const player = useMemo(() => { const first = new TextPlayback(); first.sync(messages, enabled, epoch, performance.now()); return first }, [scope])
   const animation = useMemo(() => ({ frame: 0, lastRender: 0, running: false }), [player])
   const [, redraw] = useReducer(value => value + 1, 0)
   useLayoutEffect(() => {

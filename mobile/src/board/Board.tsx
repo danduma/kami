@@ -7,7 +7,7 @@ import { DateTimePickerAndroid } from '@react-native-community/datetimepicker'
 import { byTopic } from '../../../frontend/src/topics/filter'
 import { useTopics } from '../../../frontend/src/topics/useTopics'
 import { useKnownApps } from '../../../frontend/src/apps/placesContext'
-import { needText, needsTitle } from '../../../frontend/src/day/needs'
+import { knownNeeds, needText, needsTitle, type Need } from '../../../frontend/src/day/needs'
 import { useNeeds } from '../../../frontend/src/day/useNeeds'
 import { AppIcon } from '../appIcons'
 import { Bell } from '../agents/Bell'
@@ -72,7 +72,8 @@ export function BoardScreen({ api, page, active, topInset, bottomInset, ask, top
 
 /** What waits for the owner in their business. Nothing on a quiet day, and without a business. */
 function Business({ api, active, onApp }: Pick<Props, 'api' | 'active' | 'onApp'>) {
-  const { language } = useLocale(), needs = useNeeds((path, init) => api.request(path, init), useKnownApps(), active)
+  const { language } = useLocale(), [kept] = useState(() => api.kept.kept<Need[]>('needs'))
+  const needs = useNeeds(async (path, init) => { const answer = await api.request<Parameters<typeof knownNeeds>[0]>(path, init); kept.write(knownNeeds(answer)); return answer }, useKnownApps(), active, kept.read())
   return needs.length > 0 && <View style={{ gap: 4 }}>
     <Text accessibilityRole="header" style={styles.section}>{needsTitle(language)}</Text>
     {needs.map(({ need, app }) => <Pressable key={need.what} accessibilityRole="button" onPress={() => onApp(app.id)} style={({ pressed }) => [s.row, { minHeight: 48, gap: 12 }, pressed && s.pressed]}>

@@ -81,11 +81,11 @@ async function main() {
     await find('Written while you were away', 20); await wait(1500); await calm('the chat after the server came back')
     assert.equal(named(await nodes(), 'Reconnecting…').length, 0); await shot('back'); checks.push('It goes on by itself when the server is back')
 
-    await close(); await adb('shell', 'run-as', app, 'rm', '-r', 'cache/chats'); await gate.away(); up = false; await open()
+    await close(); await adb('shell', 'run-as', app, 'rm', '-r', 'files/kept/chats'); await gate.away(); up = false; await open()
     await find('Reconnecting…', 15); await calm('a chat that was never opened'); await shot('nothing-yet')
     await gate.back(); up = true; await find(said, 20); checks.push('With nothing to show yet, it says that it connects, and then shows the chat')
 
-    await close(); await adb('shell', 'run-as', app, 'rm', '-r', 'cache/chats').catch(() => {}); gate.state.refuse = true; await open()
+    await close(); await adb('shell', 'run-as', app, 'rm', '-r', 'files/kept/chats').catch(() => {}); gate.state.refuse = true; await open()
     await find('Chat history could not be loaded.', 20); await shot('refused'); gate.state.refuse = false
     await tap('Reload'); await find(said, 20); checks.push('Only what the server itself refuses is said, with a way to try again')
     console.log(checks.map(check => '✔ ' + check).join('\n'))

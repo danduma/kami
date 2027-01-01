@@ -19,7 +19,7 @@ const day = (at: string, language: string) => new Date(at).toLocaleString(langua
 export function Programs({ api, query, onConnect }: { api: Controller; query: string; onConnect: (service: string) => void }) {
   const { language, w } = useWords(), [open, setOpen] = useState<string>()
   const calls = useMemo(() => programCalls(sender(api)), [api])
-  const { data, reload } = usePolled(useCallback((signal: AbortSignal) => calls.list(signal), [calls]))
+  const { data, reload } = usePolled(useCallback((signal: AbortSignal) => calls.list(signal), [calls]), useMemo(() => api.kept.kept<Awaited<ReturnType<typeof calls.list>>>('programs'), [api]))
   const found = data?.programs.filter(one => { const about = aboutProgram(language, one); return matches(query, one.name, one.category, one.about, about.category, about.about) })
   if (!data || !found?.length) return null
   return <>
