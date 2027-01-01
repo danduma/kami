@@ -8,7 +8,9 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"mime"
 	"net/http"
+	"path"
 	"strings"
 	"time"
 
@@ -140,6 +142,13 @@ func serveWeb(w http.ResponseWriter, r *http.Request, files fs.FS) bool {
 		} else {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		}
+		if r.Header.Get("Range") == "" && info.Size() >= worthCompressing && acceptsGzip(r) {
+			w.Header().Add("Vary", "Accept-Encoding")
+			if kind, _, _ := mime.ParseMediaType(mime.TypeByExtension(path.Ext(name))); r.Method == http.MethodGet && compressed[kind] {
+				sendPacked(w, files, name)
+				return true
+			}
+		}
 		http.FileServerFS(files).ServeHTTP(w, r)
 		return true
 	}
@@ -169,4 +178,21 @@ func serveWeb(w http.ResponseWriter, r *http.Request, files fs.FS) bool {
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' data: blob:; style-src 'self' 'unsafe-inline'; frame-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob: data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 	http.ServeContent(w, r, page, time.Time{}, bytes.NewReader(data))
 	return true
+}
+
+// sendPacked sends a file of the pages about four times smaller. They are text, and the browser can be far away.
+func sendPacked(w http.ResponseWriter, files fs.FS, name string) {
+	content, err := files.Open(name)
+	if err != nil {
+		http.Error(w, "Web UI assets unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	defer content.Close()
+	if w.Header().Get("Content-Type") == "" {
+		w.Header().Set("Content-Type", mime.TypeByExtension(path.Ext(name)))
+	}
+	w.Header().Set("Content-Encoding", "gzip")
+	out := gzip.NewWriter(w)
+	_, _ = io.Copy(out, content)
+	_ = out.Close()
 }

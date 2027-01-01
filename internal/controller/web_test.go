@@ -243,3 +243,32 @@ func TestThePhoneGetsTheChangedPagesWithoutASignIn(t *testing.T) {
 		}
 	}
 }
+
+func TestTheFilesOfThePagesAreSentCompressed(t *testing.T) {
+	script, picture := strings.Repeat("const page = 'Kami'\n", 1000), strings.Repeat("png", 1000)
+	files := fstest.MapFS{"assets/main.js": {Data: []byte(script)}, "assets/face.png": {Data: []byte(picture)}}
+	get := func(name string, headers ...string) *httptest.ResponseRecorder {
+		r, w := httptest.NewRequest("GET", "/assets/"+name, nil), httptest.NewRecorder()
+		for i := 0; i < len(headers); i += 2 {
+			r.Header.Set(headers[i], headers[i+1])
+		}
+		serveWeb(w, r, files)
+		return w
+	}
+	w := get("main.js", "Accept-Encoding", "gzip, br")
+	if w.Header().Get("Content-Encoding") != "gzip" || w.Body.Len() > len(script)/4 || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/javascript") || !strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
+		t.Fatalf("%d bytes, %v", w.Body.Len(), w.Header())
+	}
+	in, err := gzip.NewReader(w.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := io.ReadAll(in); err != nil || string(got) != script {
+		t.Fatalf("another script: %v", err)
+	}
+	for _, plain := range []*httptest.ResponseRecorder{get("main.js"), get("main.js", "Accept-Encoding", "gzip", "Range", "bytes=0-9"), get("face.png", "Accept-Encoding", "gzip")} {
+		if plain.Header().Get("Content-Encoding") != "" {
+			t.Fatalf("compressed: %v", plain.Header())
+		}
+	}
+}
