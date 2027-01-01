@@ -132,20 +132,16 @@ async function journey(browser, program, work, width, shots) {
   const row = title => sidebar.locator('.chat-row').filter({ has: page.locator('.chat-link[title="' + title + '"]') })
   /** A number on a phone, and a dot with it as its name on a wide screen. */
   const marked = async title => { const mark = row(title).locator('.unread-mark > [aria-hidden], .row-dot:not(.waiting)'); return await mark.count() ? Number((await mark.getAttribute('aria-label') ?? await mark.textContent()).replace(/\D/g, '')) : 0 }
-  /** On a wide screen the list goes into a topic that has more chats than its own. This leads out of it, and into one. */
-  const out = async () => { const back = sidebar.locator('.level-back'); if (!phone && await back.count()) { await back.click(); await back.waitFor({ state: 'detached' }) } }
-  const into = async title => { if (!phone) { await out(); await row(title).locator('.chat-link').click(); await sidebar.getByRole('heading', { name: title, exact: true }).waitFor() } }
-  // On a phone such a topic is a folder, which only opens and closes. Open, its own chat says what is new there.
-  const unread = async title => { await out(); return await marked(title) + (await row(title + ' chat').count() ? await marked(title + ' chat') : 0) }
+  // With more chats in it a topic is a folder, which only opens and closes. Open, its own chat says what is new there.
+  const unread = async title => await marked(title) + (await row(title + ' chat').count() ? await marked(title + ' chat') : 0)
   const go = async title => {
-    await chats(); await out()
-    if (!phone) { await row(title).locator('.chat-link').click(); if (await row(title + ' chat').count()) await row(title + ' chat').locator('.chat-link').click(); await field.waitFor(); return }
+    await chats()
     const link = row(title).locator('.chat-link'), open = await link.getAttribute('aria-expanded'), before = page.url()
     if (open !== 'true') await link.click()
     if (open !== null) { if (open === 'false') assert.equal(page.url(), before, 'a folder opens no chat'); await row(title + ' chat').locator('.chat-link').click() }
     await field.waitFor()
   }
-  const act = async (title, action) => { await chats(); await out(); await row(title).hover(); await button('Actions for ' + title, row(title)).click(); await page.getByRole('menuitem', { name: action, exact: true }).click() }
+  const act = async (title, action) => { await chats(); await row(title).hover(); await button('Actions for ' + title, row(title)).click(); await page.getByRole('menuitem', { name: action, exact: true }).click() }
   const name = async value => { await dialog.locator('input').fill(value); await button('Save', dialog).click(); await dialog.waitFor({ state: 'detached' }) }
   const say = async text => { await field.fill(text); await button('Send message').click(); await page.getByText('You wrote: ' + text).waitFor() }
   const inView = async (item, what) => { await item.waitFor(); await settled(() => item.evaluate(node => { const box = node.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight }), what) }
@@ -265,22 +261,22 @@ async function journey(browser, program, work, width, shots) {
     await button('Work', filter).click(); await page.getByText('Nothing is planned in this topic.').waitFor()
 
     // A side chat goes into a topic, comes out again, and becomes a topic itself.
-    await chats(); await out(); await button('New chat', sidebar).first().click(); await settled(() => slugAt().startsWith('/chat/') && !slugAt().includes(travel.sessionId), 'a side chat is open')
+    await chats(); await button('New chat', sidebar).first().click(); await settled(() => slugAt().startsWith('/chat/') && !slugAt().includes(travel.sessionId), 'a side chat is open')
     await say('Which bike should I buy?'); const bike = slugAt().split('/').at(-1)
     await settled(async () => (await host.api('GET', '/v1/sessions')).sessions.find(item => item.sessionId === bike).unread === 0, 'a reply on the screen is read')
-    await chats(); await out(); const side = sidebar.locator('section[aria-labelledby="side-heading"]')
+    await chats(); const side = sidebar.locator('section[aria-labelledby="side-heading"]')
     await side.locator('.chat-link[title="Hotels near the river"]').waitFor()
     const chatMenu = async (where, action) => { await where.locator('.chat-link').hover(); await button('Actions for Hotels near the river', where).click(); await page.getByRole('menuitem', { name: action, exact: true }).click() }
     await chatMenu(side, 'Move to a topic'); await button('Travel', dialog).click(); await dialog.waitFor({ state: 'detached' })
-    await settled(async () => await side.locator('.chat-link').count() === 0, 'no side chat is left'); await into('Travel'); await settled(async () => await inside.locator('.chat-link').count() === 3, 'both chats are in the topic')
-    await chatMenu(inside.locator('.chat-row').nth(1), 'Move out of the topic'); await out(); await side.locator('.chat-link').waitFor()
+    await settled(async () => await side.locator('.chat-link').count() === 0, 'no side chat is left'); await settled(async () => await inside.locator('.chat-link').count() === 3, 'both chats are in the topic')
+    await chatMenu(inside.locator('.chat-row').nth(1), 'Move out of the topic'); await side.locator('.chat-link').waitFor()
     await chatMenu(side, 'Make this a topic'); await name('Cycling'); await row('Cycling').waitFor()
     assert.equal(await side.locator('.chat-link').count(), 0); assert.ok((await topic('Cycling')).sessionId)
 
     // Archiving the open topic leads to the main chat. It comes back with its chats.
     await go('Travel'); await act('Travel', 'Archive topic'); await settled(() => !slugAt().includes(travel.sessionId), 'the main chat makes up for it')
-    await chats(); await sidebar.getByText(/^Archived topics/).click(); await shot('archived'); await button('Bring back Travel', sidebar).click(); await row('Travel').waitFor(); await into('Travel')
-    await settled(async () => await inside.locator('.chat-link').count() === 2, 'its chat is back too'); await out()
+    await chats(); await sidebar.getByText(/^Archived topics/).click(); await shot('archived'); await button('Bring back Travel', sidebar).click(); await row('Travel').waitFor()
+    await settled(async () => await inside.locator('.chat-link').count() === 2, 'its chat is back too')
     // The keyboard opens the menu, and Escape gives the focus back.
     const link = row('Travel').locator('.chat-link')
     await link.focus(); await link.press('Shift+F10'); await page.getByRole('menuitem', { name: 'Rename topic' }).waitFor(); await page.keyboard.press('Escape')

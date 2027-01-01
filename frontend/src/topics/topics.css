@@ -14,6 +14,10 @@
 .chat-row.holds-selected { background: color-mix(in srgb, var(--accent-soft) 50%, transparent); }
 .topic-chats { margin-left: 29px; padding-left: 7px; border-left: 1px solid var(--line-strong); }
 .topic-chats .chat-link { padding: 8px 9px; }
+.topic-chats.unfolds { display: flow-root; height: auto; interpolate-size: allow-keywords; overflow-y: clip; transition: height 240ms var(--ease), opacity 200ms, display 240ms allow-discrete; }
+.topic-chats.unfolds[hidden] { display: none; height: 0; opacity: 0; }
+@starting-style { .topic-chats.unfolds:not([hidden]) { height: 0; opacity: 0; } }
+.is-dragging .topic-chats { overflow: visible; }
 /* The lasting chat of a topic is no chat among others: its mark is filled, its name stronger, and a line sets it apart from those below. */
 .chat-row[data-line=own] .chat-link > svg { color: var(--accent); }
 .chat-row[data-line=own] .chat-label { font-weight: 600; }
@@ -69,4 +73,4 @@
   .workspace-header .header-menu > .icon-button:has(.topic-menu-name) { max-width: 116px; }
   .workspace-header-start .header-menu-panel { left: 12px; right: 12px; }
 }
-@media (prefers-reduced-motion: reduce) { .fold-arrow, .is-dragging :is([data-line], .sidebar-topic):not(.dragged) { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .fold-arrow, .topic-chats.unfolds, .is-dragging :is([data-line], .sidebar-topic):not(.dragged) { transition: none; } }

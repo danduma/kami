@@ -43,7 +43,7 @@ async function run(browser, port, host, touch, shots) {
   const row = name => page.locator('#chat-sidebar .chat-link').and(page.locator('[title^="' + name + '"]')).first()
   /** The list as it is seen, with the chats of a topic behind it. */
   const seen = () => page.evaluate(() => [...document.querySelectorAll('#chat-sidebar [data-line=topic], #chat-sidebar [data-line=own], #chat-sidebar [data-line=chat], #chat-sidebar [data-line=side]')].filter(node => node.offsetParent)
-    .map(node => (node.dataset.line === 'side' ? '--' : (node.closest('.topic-chats') ? '· ' : '') + (node.querySelector('.chat-label') ?? node).firstChild.textContent)))
+    .map(node => (node.dataset.line === 'side' ? '--' : (node.closest('.topic-chats') ? '· ' : '') + node.querySelector('.chat-label').textContent)))
   const listed = async wanted => { let now; for (let left = 60; left; left--) { now = await seen(); if (JSON.stringify(now) === JSON.stringify(wanted)) return; await page.waitForTimeout(50) } assert.deepEqual(now, wanted) }
   const cdp = await context.newCDPSession(page)
   const finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
@@ -69,8 +69,7 @@ async function run(browser, port, host, touch, shots) {
     await drag('Work', 'Garden', false, () => shot('topic')); await listed(['Work', 'Garden', 'Travel', '--', ...side])
     assert.deepEqual(host.saved.at(-1), { topics: ['work', 'garden', 'travel'] })
     // A topic takes its chats along.
-    if (touch) assert.deepEqual([await row('Travel').getAttribute('aria-expanded'), await row('Travel').locator('.row-count [aria-hidden]').textContent(), await row('Garden').getAttribute('aria-expanded')], ['false', '4', null], 'only a topic with chats is a folder')
-    if (!touch) { await wide({ page, row, listed, drag, shot, host, side, address, list }); assert.deepEqual(problems, []); return }
+    assert.deepEqual([await row('Travel').getAttribute('aria-expanded'), await row('Travel').locator('.row-count [aria-hidden]').textContent(), await row('Garden').getAttribute('aria-expanded')], ['false', '4', null], 'only a topic with chats is a folder')
     await row('Travel').click(); assert.equal(page.url(), address, 'a folder opens no chat'); const trips = ['· Travel chat', '· Night trains', '· Packing list', '· Hotels by the sea']
     await listed(['Work', 'Garden', 'Travel', ...trips, '--', ...side])
     await drag('Travel', 'Work', false, () => shot('topic-with-chats')); await listed(['Travel', ...trips, 'Work', 'Garden', '--', ...side])
@@ -87,12 +86,21 @@ async function run(browser, port, host, touch, shots) {
     assert.equal(await page.locator('.context-menu').count(), 0)
 
     await page.waitForTimeout(400) // The list shows it at once, and the Host is told a moment later.
-    // Held without moving, a row opens its menu. A swipe scrolls and moves nothing.
-    await row('Old roses').scrollIntoViewIfNeeded(); const box = await row('Old roses').boundingBox(), before = host.saved.length
-    await finger('touchStart', box.x + 60, box.y + 20); await page.waitForTimeout(450); await finger('touchEnd')
-    await page.getByRole('menuitem', { name: 'Rename chat' }).waitFor(); await page.keyboard.press('Escape')
-    await finger('touchStart', box.x + 60, box.y + 20); for (let step = 1; step < 6; step++) await finger('touchMove', box.x + 60, box.y + 20 - step * 20); await finger('touchEnd')
-    await page.waitForTimeout(400); assert.equal(host.saved.length, before)
+    if (touch) {
+      // Held without moving, a row opens its menu. A swipe scrolls and moves nothing.
+      await row('Old roses').scrollIntoViewIfNeeded(); const box = await row('Old roses').boundingBox(), before = host.saved.length
+      await finger('touchStart', box.x + 60, box.y + 20); await page.waitForTimeout(450); await finger('touchEnd')
+      await page.getByRole('menuitem', { name: 'Rename chat' }).waitFor(); await page.keyboard.press('Escape')
+      await finger('touchStart', box.x + 60, box.y + 20); for (let step = 1; step < 6; step++) await finger('touchMove', box.x + 60, box.y + 20 - step * 20); await finger('touchEnd')
+      await page.waitForTimeout(400); assert.equal(host.saved.length, before)
+    } else {
+      await row('Work').focus(); await page.keyboard.press('Alt+ArrowUp'); await listed(['Work', 'Travel', '· Travel chat', '· Hotels by the sea', '· Packing list', 'Garden', '· Garden chat', '· Chess openings', '--', 'A cake for Robin', 'Night trains', 'Bicycle repair', 'Old roses'])
+      assert.ok(await row('Work').evaluate(node => node === document.activeElement)); await page.keyboard.press('Alt+ArrowDown')
+      // Escape puts it back.
+      await page.waitForTimeout(400); const before = host.saved.length
+      await drag('Old roses', 'A cake', false, () => page.keyboard.press('Escape')); await page.waitForTimeout(400); assert.equal(host.saved.length, before)
+      await row('Packing').click(); await page.waitForURL(url => url.href !== address)
+    }
     const last = ['Travel', '· Travel chat', '· Hotels by the sea', '· Packing list', 'Work', 'Garden', '· Garden chat', '· Chess openings', '--', 'A cake for Robin', 'Night trains', 'Bicycle repair', 'Old roses']
     await listed(last)
     // What the Host did not take goes back, and it says so.
@@ -101,37 +109,6 @@ async function run(browser, port, host, touch, shots) {
     await listed(last)
     assert.deepEqual(problems, [])
   } catch (error) { await shot('failed'); if (problems.length) console.error(problems); throw error } finally { await context.close() }
-}
-
-/** With room the list goes into a topic and comes back. So chats are arranged in there, and leave it by their menu. */
-async function wide({ page, row, listed, drag, shot, host, side, address, list }) {
-  const back = () => page.locator('.level-back').click(), focused = name => row(name).evaluate(node => node === document.activeElement)
-  assert.deepEqual([await row('Travel').getAttribute('aria-expanded'), await row('Travel').innerText()], [null, 'Travel\n, Chats: 4'])
-  await drag('Travel', 'Work', false, () => shot('topic-with-chats')); await listed(['Travel', 'Work', 'Garden', '--', ...side])
-  await drag('Old roses', 'Bicycle', true, () => shot('chat')); await listed(['Travel', 'Work', 'Garden', '--', 'A cake for Robin', 'Bicycle repair', 'Old roses', 'Chess openings'])
-  // Into a topic, which says so.
-  await drag('Chess', 'Garden', true, async () => { assert.equal(await page.locator('.drop-here').textContent(), 'Garden'); await shot('into') })
-  await listed(['Travel', 'Work', 'Garden', '--', 'A cake for Robin', 'Bicycle repair', 'Old roses'])
-  assert.equal(host.rows.find(row => row.title === 'Chess openings').topic, 'garden')
-  assert.equal(page.url(), address, 'a drag opens no chat')
-  // The list goes into the topic, with its own chat open, and the chats in there have their order too.
-  await row('Travel').click(); await listed(['Travel', '· Travel chat', '· Night trains', '· Packing list', '· Hotels by the sea']); await page.waitForURL(url => url.href !== address)
-  await drag('Hotels', 'Night trains', false); await listed(['Travel', '· Travel chat', '· Hotels by the sea', '· Night trains', '· Packing list']); await shot('inside')
-  await row('Night trains').hover(); await page.getByRole('button', { name: 'Actions for Night trains' }).click(); await page.getByRole('menuitem', { name: 'Move out of the topic' }).click()
-  await listed(['Travel', '· Travel chat', '· Hotels by the sea', '· Packing list'])
-  await back(); await row('Night trains').waitFor(); assert.ok(await focused('Travel'), 'the keyboard goes on from the topic')
-  assert.equal(host.rows.find(row => row.title === 'Night trains').topic, undefined)
-  await drag('Night trains', 'A cake', true); const last = ['Travel', 'Work', 'Garden', '--', 'A cake for Robin', 'Night trains', 'Bicycle repair', 'Old roses']; await listed(last)
-  await row('Work').focus(); await page.keyboard.press('Alt+ArrowUp'); await listed(['Work', 'Travel', ...last.slice(2)])
-  assert.ok(await focused('Work')); await page.keyboard.press('Alt+ArrowDown'); await listed(last)
-  // Escape puts it back.
-  await page.waitForTimeout(400); const before = host.saved.length
-  await drag('Old roses', 'A cake', false, () => page.keyboard.press('Escape')); await page.waitForTimeout(400); assert.equal(host.saved.length, before)
-  // What the Host did not take goes back, and it says so.
-  host.state.fail = true; await drag('Old roses', 'A cake', false); await page.getByText('Could not save the order. Try again.').waitFor(); await listed(last); host.state.fail = false
-  // After a reload the list is where the open chat is.
-  await row('Travel').click(); await row('Packing').click(); await page.reload(); await list()
-  await listed(['Travel', '· Travel chat', '· Hotels by the sea', '· Packing list']); await back(); await listed(last)
 }
 
 async function journey() {

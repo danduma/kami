@@ -42,6 +42,7 @@
   .account-row .account-popover { left: 0; top: calc(100% + 8px); bottom: auto; width: min(250px,calc(var(--sidebar-width) - 24px)); border-radius: 18px; background: var(--floating); }
   .account-popover button { padding: 8px 10px; border-radius: 12px; }
   .session-list { padding: 2px 12px 14px; scrollbar-color: transparent transparent; }
+  .session-list > .chat-row:first-of-type { margin-top: 1px; }
   .session-list:hover { scrollbar-color: var(--line-strong) transparent; }
   .sidebar .chat-row { position: relative; min-height: 40px; margin: 1px 0; border-radius: 20px; }
   .sidebar .chat-link { align-items: center; gap: 12px; height: 40px; padding: 0 14px; border-radius: 20px; font-size: 15.5px; line-height: 40px; letter-spacing: -.01em; }
@@ -63,28 +64,23 @@
   /* The button of a row takes the place of what the row says on the right, once the pointer or the keyboard is there. */
   .sidebar .row-actions { position: absolute; right: 5px; top: 5px; width: 30px !important; height: 30px !important; margin: 0; }
   .sidebar .chat-row:is(:hover, :focus-within):has(.row-actions) .chat-link { padding-right: 38px; }
-  .sidebar .chat-row:is(:hover, :focus-within):has(.row-actions) :is(.row-kind, .row-dot, .unread-mark) { display: none; }
+  .sidebar .chat-row:is(:hover, :focus-within):has(.row-actions) :is(.row-kind, .row-dot, .unread-mark, .row-count) { display: none; }
   .sidebar .row-actions:has(~ .row-actions) { right: 35px; } .sidebar .chat-row:is(:hover, :focus-within):has(.row-actions ~ .row-actions) .chat-link { padding-right: 68px; }
-  @media (hover: none) { .sidebar .topic-new-chat { display: none; } .sidebar .chat-row.selected .row-actions, .section-heading .icon-button, .topic-head .row-actions { opacity: 1; } .sidebar .chat-row:not(.selected, :hover, :focus-within) .row-actions { pointer-events: none; } .sidebar .chat-row.selected:has(.row-actions) .chat-link { padding-right: 38px; } .sidebar .chat-row.selected:has(.row-actions) .row-kind { display: none; } }
+  @media (hover: none) { .sidebar .topic-new-chat { display: none; } .sidebar .chat-row.selected .row-actions, .section-heading .icon-button { opacity: 1; } .sidebar .chat-row:not(.selected, :hover, :focus-within) .row-actions { pointer-events: none; } .sidebar .chat-row.selected:has(.row-actions) .chat-link { padding-right: 38px; } .sidebar .chat-row.selected:has(.row-actions) :is(.row-kind, .row-count) { display: none; } }
   .sidebar-feedback { margin: 0; padding: 6px 14px; font-size: 13px; }
   .sidebar .archived-topics { margin: 8px 14px 0; font-size: 13px; }
 
   .sidebar .dragged.chat-row { width: calc(100% - 28px); border-radius: 20px; }
 
-  /* Inside a topic. The list goes there and comes back from the side. */
-  .level-back, .level-new { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px 0 4px; border-radius: 20px; color: var(--muted); font-size: 15px; text-align: left; }
-  .level-back > span:nth-child(2) { flex: 1; } .level-back:hover, .level-new:hover { color: var(--ink); }
-  .level-round { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--surface-2); color: var(--ink); transition: background 150ms; }
-  :is(.level-back, .level-new):hover .level-round { background: var(--surface-hover); }
-  .level-new { margin-top: 8px; padding-left: 8px; }
-  .topic-head { position: relative; padding: 12px 40px 14px 14px; }
-  .topic-badge { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 12px; border-radius: 15px; background: var(--accent-soft); color: var(--accent); }
-  .topic-head h2 { margin: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 24px; font-weight: 650; line-height: 1.25; letter-spacing: -.025em; overflow-wrap: anywhere; }
-  .topic-head .row-actions { top: auto; bottom: 14px; opacity: 0; } .topic-head:hover .row-actions, .topic-head .row-actions:focus-visible { opacity: 1; }
-  .sidebar .topic-chats { margin: 0; padding: 0; border: 0; }
-  .sidebar .topic-chats > .chat-row[data-line=own] { margin-bottom: 8px; } .sidebar .chat-row[data-line=own]::after { display: none; }
-  .goes-in { animation: level-in 300ms var(--ease) both; } .goes-out { animation: level-out 300ms var(--ease) both; }
-  @keyframes level-in { from { opacity: 0; transform: translateX(36px); } } @keyframes level-out { from { opacity: 0; transform: translateX(-36px); } }
+  /* A topic with more chats opens in the list. Its arrow follows the name, and the names of its chats stand below its own. */
+  .sidebar .chat-link[aria-expanded] > .chat-label { flex: 0 1 auto; }
+  .sidebar .chat-link > .fold-arrow { position: static; order: 1; width: 15px !important; height: 15px !important; margin: 0 0 0 -7px; color: var(--quiet); }
+  .sidebar .chat-link[aria-expanded] > :is(.row-count, .row-dot, .row-working, .unread-mark) { order: 2; margin-left: auto; }
+  .row-count { font-size: 13px; }
+  .sidebar .chat-row.holds-selected { background: var(--surface-2); }
+  .sidebar .topic-chats { margin: 0 0 6px 31px; padding: 0; border: 0; }
+  .sidebar .chat-row[data-line=own] { margin-bottom: 1px; } .sidebar .chat-row[data-line=own]::after { display: none; }
+  .sidebar .chat-row[data-line=own] .row-kind { color: var(--accent); }
 
   /* The places, in a dock */
   .sidebar-foot { flex: none; container-type: inline-size; padding: 6px 12px 14px; }
