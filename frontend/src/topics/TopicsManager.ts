@@ -46,6 +46,7 @@ export class TopicsManager implements PlacesView {
   private tick = 0
   private countNews = new Map<string, number>()
   private rowNews: News<SessionRow> = new Map()
+  private making = new Set<string>()
   private topicNews: News<Topic> = new Map()
   private stale = false
   private wanted = 0
@@ -199,6 +200,7 @@ export class TopicsManager implements PlacesView {
     }
     if (chats.status === 'fulfilled') {
       this.cursor = chats.value.cursor
+      this.holdNew()
       this.rows = merged(chats.value.rows, this.rowNews, since, row => row.sessionId).sort(newestFirst)
       for (const row of chats.value.rows) this.count(row, since)
     }
@@ -264,7 +266,11 @@ export class TopicsManager implements PlacesView {
     this.changed()
   }
   added(row: SessionRow) { this.place(row.sessionId, row) }
-  removed(id: string) { this.place(id) }
+  /** A chat that the server is still making. It stays in the list, although no answer of the server has it yet. */
+  adding(row: SessionRow) { this.making.add(row.sessionId); this.place(row.sessionId, row) }
+  confirmed(id: string) { const row = this.rows.find(row => row.sessionId === id); this.making.delete(id); if (row) this.place(id, row) }
+  removed(id: string) { this.making.delete(id); this.place(id) }
+  private holdNew() { for (const id of this.making) { const news = this.rowNews.get(id); if (news) news.at = this.tick } }
   titled(id: string, title: string) { const row = this.rows.find(row => row.sessionId === id); if (row) this.place(id, { ...row, title }) }
 
   private keep(topic: Topic) {

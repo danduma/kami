@@ -60,7 +60,7 @@ Serve a custom browser UI from the same origin as the Controller API, or use the
 | GET /readyz | Application readiness |
 | GET /v1/clients | Clients reported by this account, with connection status and lastSeenAt |
 | GET /v1/capabilities | Current model protocol/search capabilities |
-| POST /v1/sessions | Create, returning sessionId |
+| POST /v1/sessions | Create, returning sessionId. With `id`, a lowercase UUID chosen by the client, it can open the chat before the answer; asking again with it gives the same chat |
 | GET /v1/sessions?limit=&cursor= | Page through unarchived top-level sessions, newest first by creation time, with an optional derived title. Chats of archived topics are left out. `unread` counts Kami's messages that no device has read |
 | GET /v1/sessions?latest=true | Return only the newest unarchived top-level session by creation time, or an empty list |
 | GET /v1/topics?archived=true | List topics with the `unread` count of their lasting chat; archived ones only with `archived=true` |

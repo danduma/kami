@@ -27,7 +27,7 @@ import { forgetThemes, webThemes } from './themes/webKept'
 import { useCallback, useMemo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocale } from './locale'
 import { ArrowLeft, PanelRight, X } from 'lucide-react'
-import { request, requestNow, followServer, APIError, archiveSession, renameSession, createSession, openAccount, readWaiting, accountStartError, readHostStream, getProactiveSettings, stopHost, onSignedOut, signOut, type SessionRow } from './api/controller'
+import { request, requestNow, followServer, APIError, archiveSession, renameSession, newChat as openChat, openAccount, readWaiting, accountStartError, readHostStream, getProactiveSettings, stopHost, onSignedOut, signOut, type SessionRow } from './api/controller'
 import { AccountEntry } from './AccountEntry'
 import { forgetAccount, onAccountsChanged, saveAccount, savedAccount, savedAccounts, type SavedAccount } from './savedAccount'
 import { OtherAccounts } from './accounts/others'
@@ -327,8 +327,6 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
   const [searching, setSearching] = useState(false), closeSearch = useCallback(() => setSearching(false), [])
   const filesOverlay = filesOpen && compact
   const [error, setError] = useState('')
-  const [creating, setCreating] = useState(false)
-  const createInFlight = useRef(false)
 
   async function exitHost() {
     setStoppingHost(true)
@@ -649,35 +647,23 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
     if (!topics.titleOf(id)) topics.titled(id, title)
   }
 
-  async function start(topic?: string) {
-    if (createInFlight.current || !hostReady) throw new Error('Host unavailable')
-    createInFlight.current = true
-    setCreating(true)
+  /** The chat is on the screen at once, and the server makes it meanwhile. */
+  function start(topic?: string) {
+    if (!hostReady) return
     setError('')
     setNeedsModel(false)
-    try {
-      const { sessionId } = await createSession(userId, topic)
-      topics.added({ sessionId, createdAt: new Date().toISOString(), topic })
-      choose(sessionId)
-      topics.refresh()
-    } catch (error) {
+    choose(openChat(userId, transcriptCache, topics, (error, id) => {
       if (error instanceof APIError && error.message === 'model_default_required') {
         setError('Set up an endpoint and a default model before creating a chat.')
         setNeedsModel(true)
         setModelRequired(true)
-      } else {
-        setError('Could not confirm a new chat. Check the list before trying again.')
-        topics.refresh()
-      }
-      throw error
-    } finally {
-      createInFlight.current = false
-      setCreating(false)
-    }
+      } else setError('Could not confirm a new chat. Check the list before trying again.')
+      if (window.location.pathname === '/chat/' + id) choose(mainSessionId)
+    }, topic))
   }
 
   useEffect(() => {
-    const create = () => { if (hostReady && !creating) void start().catch(() => {}) }
+    const create = () => start()
     window.addEventListener('desktop:new-chat', create)
     return () => window.removeEventListener('desktop:new-chat', create)
   })
@@ -727,7 +713,7 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
   const railPage: RailPage | undefined = section === 'chats' || section === 'apps' || section === 'documents' ? section : boardPage === 'goals' || section === 'tasks' ? 'plans' : boardPage === 'feed' ? 'today' : undefined
   const openPage = (page: RailPage) => page === 'chats' ? toggleChats() : page === 'apps' ? showApps() : page === 'documents' ? showDocuments() : showBoard(page === 'today' ? 'feed' : 'goals')
   const account: AccountProps = { userId, accounts, settingsOpen: settings !== undefined, ready: hostReady, stopping: stoppingHost, error: stopHostError, onFiles: toggleFiles, onKami: openKami, onSettings: () => openSettings('companion'), onSignOut, onStop: () => void exitHost() }
-  const unread = { chats: chatsUnread, apps: appsUnread }, newChat = () => { void start().catch(() => {}) }
+  const unread = { chats: chatsUnread, apps: appsUnread }, newChat = () => start()
   const plansTabs = (value: 'goals' | 'tasks', topic?: string) => <PlansTabs value={value} onChange={next => { if (next !== value) next === 'goals' ? showBoard('goals', topic) : showTasks(topic) }} />
   return (
     <AppCacheContext.Provider value={appCache}><TopicsContext.Provider value={topics}><ThemesContext.Provider value={themes}><PlacesContext.Provider value={topics}><AgentsContext.Provider value={agents}><SelfContext.Provider value={self}>
@@ -735,10 +721,10 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
     <div className={'app' + (filesOpen ? ' app-files-open' : '') + (chatsShown ? ' app-sidebar-open' : '') + (panelShown ? ' app-panel-open' : '') + (section === 'apps' ? ' app-apps' : '') + (talking ? ' app-talking' : '')}>
       {(small || !chatsShown) && <NavigationRail {...account} page={railPage} chatsOpen={drawerOpen} unread={unread} onOpen={openPage} onSidebar={wide ? () => keepSidebar(true) : undefined} />}
       <div className="sidebar-slot">
-      <Sidebar waiting={waiting} cache={transcriptCache} mainChat={mainSessionId} selected={wide && workspaceOpen && !talking ? undefined : selected} creating={creating || !hostReady}
+      <Sidebar waiting={waiting} cache={transcriptCache} mainChat={mainSessionId} selected={wide && workspaceOpen && !talking ? undefined : selected} creating={!hostReady}
         wide={wide ? { page: railPage, unread, ready: hostReady, account, onOpen: openPage, onSearch: () => setSearching(true), onClose: () => keepSidebar(false) } : undefined}
         filesOverlay={filesOverlay}
-        error={error} needsModel={needsModel} drawerOpen={chatsShown} onSettings={showSettings} onCreate={topic => { void start(topic).catch(() => {}) }} onChoose={id => choose(id)}
+        error={error} needsModel={needsModel} drawerOpen={chatsShown} onSettings={showSettings} onCreate={start} onChoose={id => choose(id)}
         onDelete={remove} onRename={async (row, title) => {
           const updated = await renameSession(userId, row.sessionId, title)
           topics.titled(row.sessionId, updated.title)

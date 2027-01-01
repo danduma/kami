@@ -4977,6 +4977,10 @@ paths:
             schema:
               type: object
               properties:
+                id:
+                  type: string
+                  format: uuid
+                  description: A lowercase UUID chosen by the client, so that it can open the chat before the answer. Asking again with it gives the same chat.
                 topic:
                   type: string
                   description: Topic slug for the new chat. Omit or use an empty string for a side chat.

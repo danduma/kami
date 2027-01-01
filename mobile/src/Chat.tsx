@@ -166,8 +166,6 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
   const sending = sendingTo.has(id)
   const [activity, setActivity] = useState<{ id: string; state: BotState }>({ id: '', state: 'idle' })
   const reportActivity = useCallback((state: BotState) => setActivity(previous => previous.id === id && previous.state === state ? previous : { id, state }), [id])
-  const [creating, setCreating] = useState(false)
-  const createInFlight = useRef(false)
   const [picking, setPicking] = useState(false)
   const [notice, setNotice] = useTransientFeedback(id)
   const [modelRequired, setModelRequired] = useState<'setup' | 'selection'>()
@@ -219,22 +217,13 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
     else onUnavailable(id)
     show('')
   }
-  async function createChat() {
-    if (createInFlight.current || sending) return
-    createInFlight.current = true
-    setCreating(true)
-    setNotice('')
-    try {
-      const { sessionId } = await api.createSession()
-      topics.added({ sessionId, createdAt: new Date().toISOString() })
-      switchChat(sessionId)
-    } catch (error) {
+  function createChat() {
+    if (sending) return
+    switchChat(api.newChat(cache, topics, (error, made) => {
+      if (scopedId.current === made) onUnavailable(made)
       setNotice(problem(error, '无法创建会话，请重试。'))
       if (error instanceof ApiError && error.code === 'model_default_required') { show(''); setModelRequired('setup') }
-    } finally {
-      createInFlight.current = false
-      setCreating(false)
-    }
+    }))
   }
   function add(items: LibraryEntry[]) { setAttachments(addAttachments(attachments, items)) }
   async function attach(pick: () => Promise<LibraryEntry[]>) {
@@ -325,7 +314,7 @@ export function Chat({ browserEvents, api, cache, kept, id, active, preparation,
     {!id ? <View style={[styles.emptyChat, { paddingTop: headerHeight }]}>
       <ChiefBit accessibilityLabel={called} state="idle" still={!active} size={160} />
       {resolving && !lookupError ? <ActivityIndicator color={accent} accessibilityLabel={t('正在读取会话…')} />
-        : <Button label={t('创建新会话')} primary busy={creating} onPress={createChat}><Plus size={18} color="white" /></Button>}
+        : <Button label={t('创建新会话')} primary onPress={createChat}><Plus size={18} color="white" /></Button>}
       {resolving && lookupError && <Button label={t('重新加载')} onPress={retryLookup} />}
       {!overlay && !!notice && <View style={styles.createError}><Hint error={notice !== '将在下一轮使用此模型。'}>{t(notice)}</Hint>
         {notice.includes('默认模型') && <Button label={t('打开模型设置')} onPress={openModelSettings} />}

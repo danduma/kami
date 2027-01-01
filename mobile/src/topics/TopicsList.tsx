@@ -12,9 +12,9 @@ import { useOpenTopics } from './openTopics'
 import { Chevron, Unfold } from './Unfold'
 
 /** The topics. One that holds more chats than its own is a folder: it only opens and closes, and every chat stands in it. Every row stands directly in the list, which scrolls to the open one. */
-export function TopicsList({ account, selected, open: openChat, landed, asks, disabled, chatRow, placed, onChoose, onMenu, onNewTopic, onNewChat, onBringBack }: {
+export function TopicsList({ account, selected, open: openChat, landed, asks, chatRow, placed, onChoose, onMenu, onNewTopic, onNewChat, onBringBack }: {
   account: string; /** The highlighted chat, and the one that is open under the list. */
-  selected?: string; open?: string; /** The topic that a chat was dragged into. */ landed?: { topic: string }; asks: (chat: string) => Asking; disabled: boolean
+  selected?: string; open?: string; /** The topic that a chat was dragged into. */ landed?: { topic: string }; asks: (chat: string) => Asking
   chatRow: (row: SessionRow, inside?: boolean) => ReactNode; placed: (chat: string) => (event: LayoutChangeEvent) => void
   onChoose: (chat: string) => void; onMenu: (topic: Topic) => void; onNewTopic: () => void; onNewChat: (topic: string) => void; onBringBack: (topic: Topic) => void
 }) {
@@ -33,17 +33,17 @@ export function TopicsList({ account, selected, open: openChat, landed, asks, di
     {topics.active().flatMap(topic => {
       const unfolded = open.topics.includes(topic.slug), chats = topics.inside(topic.slug), menu = { label: t('Topic actions'), open: () => onMenu(topic) }
       const own = { asking: asks(topic.sessionId), unread: topics.unread(topic.sessionId), when: topics.lastMessageAt(topic.sessionId), selected: topic.sessionId === selected, icon: MessageCircle, onPress: () => onChoose(topic.sessionId) }
-      const line = { kind: 'topic' as const, id: topic.slug }, after = unfolded && <Pressable accessibilityRole="button" accessibilityLabel={t('New chat in {name}', { name: topic.title })} disabled={disabled} onPress={() => onNewChat(topic.slug)}
+      const line = { kind: 'topic' as const, id: topic.slug }, after = unfolded && <Pressable accessibilityRole="button" accessibilityLabel={t('New chat in {name}', { name: topic.title })} onPress={() => onNewChat(topic.slug)}
         style={({ pressed }) => [listStyles.newChat, pressed && rowStyles.pressed]}><Plus size={19} color="#4b4b4b" strokeWidth={1.7} /></Pressable>
       // With no other chat a topic is a chat like any other. With some it is a folder, and its own chat is the first one in it.
-      if (!chats.length) return [<DragLine key={topic.slug} kind="topic" id={topic.slug} menu={menu.open} onLayout={placed(topic.sessionId)}><ChatRow topic line={line} title={topic.title} {...own} disabled={disabled} menu={menu} after={after} /></DragLine>]
+      if (!chats.length) return [<DragLine key={topic.slug} kind="topic" id={topic.slug} menu={menu.open} onLayout={placed(topic.sessionId)}><ChatRow topic line={line} title={topic.title} {...own} menu={menu} after={after} /></DragLine>]
       // A folded topic speaks for the chats that cannot be seen.
       const hidden = unfolded ? { unread: 0 } : { asking: own.asking ?? chats.map(row => asks(row.sessionId)).find(Boolean), unread: chats.reduce((sum, row) => sum + topics.unread(row.sessionId), own.unread) }
       return [
         <DragLine key={topic.slug} kind="topic" id={topic.slug} menu={menu.open} onLayout={placed(topic.sessionId)}><ChatRow topic line={line} title={topic.title} icon={unfolded ? OpenTopicIcon : TopicIcon} selected={false} {...hidden} menu={menu} after={after}
           fold={{ open: unfolded, count: chats.length + 1, here: current === topic.slug }} onPress={() => open.toggle(topic.slug)} /></DragLine>,
         <Unfold key={topic.slug + '/chats'} open={unfolded}>
-          <DragLine key="own" kind="own" id={topic.slug}><ChatRow inside title={t('{name} chat', { name: topic.title })} {...own} lasting disabled={disabled} /></DragLine>
+          <DragLine key="own" kind="own" id={topic.slug}><ChatRow inside title={t('{name} chat', { name: topic.title })} {...own} lasting /></DragLine>
           {chats.map(row => chatRow(row, true))}
         </Unfold>,
       ]

@@ -28,7 +28,7 @@ test('a topic whose answer was lost on the way is asked for again, and nothing e
 
     sent.length = 0
     answer = async () => { throw TypeError('Network request failed') }
-    await assert.rejects(request('/v1/sessions', { method: 'POST' }, 'dan'), error => topicProblem(error).startsWith('Could not save'))
+    await assert.rejects(request('/v1/topics', { method: 'POST' }, 'dan'), error => topicProblem(error).startsWith('Could not save'))
     assert.equal(sent.length, 1, 'a second chat would be made')
   } finally { globalThis.fetch = real; stop() }
 })

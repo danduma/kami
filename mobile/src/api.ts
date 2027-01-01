@@ -16,6 +16,9 @@ import { postPath, type PostCalls, type SavedPost } from '../../frontend/src/cha
 import { whenBack, type Connection } from '../../frontend/src/chat/whenBack'
 import { patienceFor, type Repeatable } from '../../frontend/src/api/repeatable'
 import { messageId } from '../../frontend/src/chat/drafts'
+import { NewChats, openNewChat } from '../../frontend/src/chat/newChats'
+import type { TranscriptCache } from '../../frontend/src/chat/transcriptCache'
+import type { TopicsManager } from '../../frontend/src/topics/TopicsManager'
 import { sendQuery } from '../../frontend/src/chat/marks'
 import type { Outcome } from '../../frontend/src/chat/opened'
 import type { Timing } from '../../frontend/src/chat/timing'
@@ -153,6 +156,8 @@ export class Controller {
 
   async response(path: string, init?: RequestInit, timeout?: number) {
     await this.waking?.()
+    const making = this.newChats.ready(path)
+    if (making) await making
     return this.reach(path, init, timeout)
   }
   private async reach(path: string, init?: RequestInit, timeout?: number) {
@@ -227,8 +232,15 @@ export class Controller {
       page = await this.request<Page>('/v1/sessions?limit=100&cursor=' + part(page.nextCursor), { signal })
     }
   }
-  /** With `topic` the chat belongs to it from the start. */
-  createSession(topic?: string) { return this.request<{ sessionId: string }>('/v1/sessions', topic ? json('POST', { topic }) : { method: 'POST' }) }
+  /** The chats that this phone opened and the server still makes. Whatever is asked about one of them waits for it. */
+  readonly newChats = new NewChats()
+  /** Opens a new chat at once; the server makes it meanwhile. With `topic` the chat belongs to it from the start. `refused` hears why there can be none. */
+  newChat(cache: TranscriptCache, topics: TopicsManager, refused: (error: unknown, id: string) => void, topic?: string) {
+    return openNewChat(this.newChats, cache, topics, {
+      create: (id, topic) => this.request('/v1/sessions', { ...json('POST', { id, topic }), again: true }),
+      read: (id, signal) => this.transcript(id, null, signal),
+    }, refused, topic)
+  }
   rename(id: string, title: string) { return this.request<{title: string}>(session(id) + '/title', json('PUT', {title})) }
   archive(id: string, stopActivity = false) { return this.request(session(id) + (stopActivity ? '?stopActivity=true' : ''), { method: 'DELETE' }) }
   transcript(id: string, before: number | null, signal?: AbortSignal) {

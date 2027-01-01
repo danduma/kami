@@ -4,7 +4,7 @@ import { HarnessAvatar } from '../HarnessAvatar'
 import { AgentsManager } from '../agents/AgentsManager'
 import { AgentsContext } from '../agents/useAgents'
 import { noStream, whenBack } from '../chat/whenBack'
-import { accountStartError, APIError, createSession, openAccount, followServer, lookAt, readHostStream, request, requestNow } from '../api/controller'
+import { accountStartError, APIError, newChat, newChats, openAccount, followServer, lookAt, readHostStream, request, requestNow } from '../api/controller'
 import { agentsAPI } from '../api/agents'
 import { routesAPI } from '../api/routes'
 import { BrowserAppMedia } from '../apps/browserMedia'
@@ -107,28 +107,31 @@ function QuickChat({ userId, appAccess, shell, call, shown, onTalk }: { userId: 
   }, [shown, call?.call, begin])
   const near = useMemo((): Quick['near'] => call?.app ? { kind: 'window', app: call.app, ...(call.title && { title: call.title }) } : undefined, [call?.call, call?.app, call?.title])
 
-  const [creating, setCreating] = useState(false), [talks, setTalks] = useState(false)
-  const create = useStable(async () => {
-    if (creating || !main) return
-    setCreating(true); setProblem('')
-    try {
-      const { sessionId } = await createSession(userId)
-      topics.added({ sessionId, createdAt: new Date().toISOString() })
-      // What was written goes along.
-      drafts.keep(userId + '/quick/' + sessionId, drafts.get(userId + '/quick/' + id)); drafts.keep(userId + '/quick/' + id, undefined)
-      begin(sessionId)
-    } catch (error) { setProblem(error instanceof APIError && error.message === 'model_default_required' ? 'Set up an endpoint and a default model before creating a chat.' : 'Could not confirm a new chat. Check the list before trying again.') } finally { setCreating(false) }
+  const [talks, setTalks] = useState(false)
+  const create = useStable(() => {
+    if (!main) return
+    setProblem('')
+    const made = newChat(userId, cache, topics, (error, refused) => {
+      setProblem(error instanceof APIError && error.message === 'model_default_required' ? 'Set up an endpoint and a default model before creating a chat.' : 'Could not confirm a new chat. Check the list before trying again.')
+      setChat(now => now === refused ? '' : now)
+    })
+    // What was written goes along.
+    drafts.keep(userId + '/quick/' + made, drafts.get(userId + '/quick/' + id)); drafts.keep(userId + '/quick/' + id, undefined)
+    begin(made)
   })
   const open = useStable((path: string = id && id !== main ? '/chat/' + id : '/') => {
     const key = userId + '/quick/' + id, text = drafts.get(key)?.text
     drafts.sent(key, text ?? '')
     seen.current.talked = false
-    void shell.open({ path, account: userId, ...(text && { text }) })
+    const show = () => void shell.open({ path, account: userId, ...(text && { text }) })
+    // Another window can only open a chat that the server has.
+    const made = newChats.ready(path)
+    made ? made.then(show, () => {}) : show()
   })
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return
-      if (event.code === 'KeyO') { event.preventDefault(); open() } else if (event.code === 'KeyN') { event.preventDefault(); void create() }
+      if (event.code === 'KeyO') { event.preventDefault(); open() } else if (event.code === 'KeyN') { event.preventDefault(); create() }
     }
     document.addEventListener('keydown', keys)
     return () => document.removeEventListener('keydown', keys)

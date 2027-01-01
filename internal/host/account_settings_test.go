@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -114,5 +115,39 @@ func TestNewAccountInitializationAndExistingVolumeGuard(t *testing.T) {
 	}
 	if _, _, err := openAccountSettings(t.Context(), home, "alice", secrets); err == nil {
 		t.Fatal("existing volume was silently reinitialized")
+	}
+}
+
+// A client shows a new chat under an ID of its own before the Host has answered.
+func TestAClientChoosesTheIDOfANewChat(t *testing.T) {
+	s, _ := hostTestAccount(t)
+	m := &hostModels{account: s}
+	m.refresh()
+	t.Cleanup(s.Subscribe(func() { m.refresh() }))
+	if err := s.ChangeModels(t.Context(), func(state *modelsettings.Snapshot) error {
+		state.Catalog = modelsettings.Catalog{DefaultEndpointID: "test", Endpoints: map[string]modelsettings.Endpoint{"test": {Name: "Fixture", BaseURL: "https://example.com/v1", APIKey: "fixture", Models: []string{"first"}}}}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var passed string
+	h := &hostAccountHTTP{store: s, native: &hostruntime.NativeHost{}, models: m, base: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		passed = r.URL.Path + " " + string(body)
+		w.WriteHeader(201)
+	})}
+	const id = "3f0c2a4e-7d55-4c0e-9a51-0f1f5f3d2b10"
+	for body, want := range map[string]int{
+		`{"id":"` + id + `","topic":"travel"}`: 201,
+		`{"id":"` + strings.ToUpper(id) + `"}`: 400,
+		`{"id":"../elsewhere"}`:                400,
+		`{"id":"{` + id + `}"}`:                400,
+	} {
+		passed = ""
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("POST", "/v1/sessions", strings.NewReader(body)))
+		if w.Code != want || (want == 201) != strings.Contains(passed, `/internal/host/sessions {"sessionId":"`+id+`","topic":"travel"`) {
+			t.Errorf("%s: %d, passed on %q", body, w.Code, passed)
+		}
 	}
 }

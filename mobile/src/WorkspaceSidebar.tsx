@@ -31,11 +31,10 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
   const { called } = useChief()
   useSyncExternalStore(waiting.subscribe, waiting.get)
   const asks = (id: string) => waiting.asks(id) ?? cache.summary(id)?.pending
-  const [creating, setCreating] = useState(false), [error, setError] = useState('')
+  const [error, setError] = useState('')
   const [doing, setDoing] = useState<Doing>(), [limit, setLimit] = useState(batch)
   const [choice, setChoice] = useState<string>()
-  const shown = useRef(active), busy = useRef(false), scroll = useRef<ComponentRef<typeof ScrollView>>(null)
-  shown.current = active
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const highlighted = choice ?? selectedChat
   const side = topics.side().filter(row => row.sessionId !== api.mainSessionId)
   const visibleSide = side.slice(0, Math.max(limit, side.findIndex(row => row.sessionId === selectedChat) + 1))
@@ -59,18 +58,18 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
 
   function choose(id: string) { setChoice(id); close(() => onChat(id)) }
   function more() { if (visibleSide.length < side.length) setLimit(visibleSide.length + batch); else topics.more() }
-  async function createChat(topic?: string) {
-    if (busy.current) return
-    busy.current = true; setCreating(true); setError('')
-    try {
-      const { sessionId } = await api.createSession(topic)
-      topics.added({ sessionId, createdAt: new Date().toISOString(), topic })
-      topics.refresh()
-      if (shown.current) close(() => onChat(sessionId))
-    } catch (error) {
+  const open = useRef(selectedChat)
+  open.current = selectedChat
+  /** The chat is on the screen at once, and the server makes it meanwhile. */
+  function createChat(topic?: string) {
+    setError('')
+    const made = api.newChat(cache, topics, (error, id) => {
       setError(problem(error, '无法创建会话，请重试。'))
-      if (shown.current && error instanceof ApiError && error.code === 'model_default_required') close(onModelSettings)
-    } finally { busy.current = false; setCreating(false) }
+      if (open.current !== id) return
+      onChat(api.mainSessionId)
+      if (error instanceof ApiError && error.code === 'model_default_required') onModelSettings()
+    }, topic)
+    close(() => onChat(made))
   }
   async function archive(row: SessionRow, stop = false) {
     setError('')
@@ -103,7 +102,7 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
   const others = (row: SessionRow) => topics.active().filter(topic => topic.slug !== row.topic)
   const chatRow = (row: SessionRow, inside?: boolean) => {
     const menu = !row.app || row.topic || others(row).length > 0 ? { label: t('Chat actions'), open: () => setDoing({ kind: 'chat', row }) } : undefined
-    return <DragLine key={row.sessionId} kind="chat" id={row.sessionId} menu={menu?.open} onLayout={placed(row.sessionId)}><ChatRow line={{ kind: 'chat', id: row.sessionId }} title={rowTitle(row)} icon={row.app ? LayoutGrid : MessageCircle} inside={inside} disabled={creating}
+    return <DragLine key={row.sessionId} kind="chat" id={row.sessionId} menu={menu?.open} onLayout={placed(row.sessionId)}><ChatRow line={{ kind: 'chat', id: row.sessionId }} title={rowTitle(row)} icon={row.app ? LayoutGrid : MessageCircle} inside={inside}
       when={topics.lastMessageAt(row.sessionId) ?? row.createdAt}
       selected={highlighted === row.sessionId} asking={asks(row.sessionId)} unread={topics.unread(row.sessionId)} menu={menu} onPress={() => choose(row.sessionId)} /></DragLine>
   }
@@ -120,15 +119,15 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
         showsVerticalScrollIndicator keyboardShouldPersistTaps="handled" directionalLockEnabled scrollEventThrottle={16} {...handlers}
         onScroll={event => { list.scrolled(event); const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent; if (contentSize.height - layoutMeasurement.height - contentOffset.y < 200) more() }}>
        <DragList list={list}>
-        <View onLayout={placed(api.mainSessionId)}><ChatRow title={called} face={<ChiefBit size={28} style={styles.face} />} selected={highlighted === api.mainSessionId} asking={asks(api.mainSessionId)} unread={topics.unread(api.mainSessionId)} when={topics.lastMessageAt(api.mainSessionId)} disabled={creating}
+        <View onLayout={placed(api.mainSessionId)}><ChatRow title={called} face={<ChiefBit size={28} style={styles.face} />} selected={highlighted === api.mainSessionId} asking={asks(api.mainSessionId)} unread={topics.unread(api.mainSessionId)} when={topics.lastMessageAt(api.mainSessionId)}
           onPress={() => choose(api.mainSessionId)} /></View>
         {!topics.loaded && !topics.failed && <Text style={styles.empty}>{t('Loading…')}</Text>}
-        {topics.loaded && <TopicsList account={api.profile.server + '/' + api.profile.account} selected={highlighted} open={selectedChat} landed={landed} asks={asks} disabled={creating} chatRow={chatRow} placed={placed} onChoose={choose}
-          onMenu={topic => setDoing({ kind: 'topic', topic })} onNewTopic={() => setDoing({ kind: 'new-topic' })} onNewChat={topic => void createChat(topic)}
+        {topics.loaded && <TopicsList account={api.profile.server + '/' + api.profile.account} selected={highlighted} open={selectedChat} landed={landed} asks={asks} chatRow={chatRow} placed={placed} onChoose={choose}
+          onMenu={topic => setDoing({ kind: 'topic', topic })} onNewTopic={() => setDoing({ kind: 'new-topic' })} onNewChat={topic => createChat(topic)}
           onBringBack={topic => void attempt(() => topics.archive(topic.slug, false), 'Could not save the topic. Try again.')} />}
         <DragLine kind="side"><View style={listStyles.head}>
           <Text accessibilityRole="header" style={listStyles.caption}>{t('Side chats')}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('新会话')} disabled={creating} onPress={() => void createChat()} hitSlop={8} style={({ pressed }) => [listStyles.add, pressed && styles.pressed]}><Plus size={19} color="#4b4b4b" strokeWidth={1.7} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('新会话')} onPress={() => createChat()} hitSlop={8} style={({ pressed }) => [listStyles.add, pressed && styles.pressed]}><Plus size={19} color="#4b4b4b" strokeWidth={1.7} /></Pressable>
         </View></DragLine>
         {topics.loaded && visibleSide.map(row => chatRow(row))}
         {topics.loaded && !side.length && !topics.hasMore && <DragLine kind="other" id="none"><Text style={styles.empty}>{t('No side chats yet')}</Text></DragLine>}
@@ -138,7 +137,7 @@ export function WorkspaceSidebar({ waiting, api, cache, active, selectedChat, to
     </View>
     {doing?.kind === 'chat' && <ChatSheet title={rowTitle(doing.row)} row={doing.row} movable={others(doing.row).length > 0} next={setDoing} close={done} archive={() => askArchive(doing.row)}
       moveOut={() => void attempt(() => topics.move(doing.row.sessionId, ''), 'Could not move the chat. Try again.')} />}
-    {doing?.kind === 'topic' && <TopicActionsSheet topic={doing.topic} next={setDoing} close={done} newChat={() => void createChat(doing.topic.slug)} archive={() => void attempt(() => archiveTopic(doing.topic), 'Could not save the topic. Try again.')} />}
+    {doing?.kind === 'topic' && <TopicActionsSheet topic={doing.topic} next={setDoing} close={done} newChat={() => createChat(doing.topic.slug)} archive={() => void attempt(() => archiveTopic(doing.topic), 'Could not save the topic. Try again.')} />}
     {doing?.kind === 'rename' && <NameSheet title="Rename chat" label="Chat title" initial={doing.row.title} problem="Could not rename chat. Try again." close={done}
       save={async title => { topics.titled(doing.row.sessionId, (await api.rename(doing.row.sessionId, title)).title) }} />}
     {doing?.kind === 'move' && <MoveSheet topics={others(doing.row)} move={slug => topics.move(doing.row.sessionId, slug)} close={done} />}

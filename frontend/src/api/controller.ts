@@ -16,6 +16,9 @@ import { draftAnswer, draftSave, type DraftText, type SavedDraft } from '../chat
 import { postPath, type PostCalls, type SavedPost } from '../chat/cards/post.ts'
 import { whenBack, type Connection } from '../chat/whenBack.ts'
 import { patienceFor, type Repeatable } from './repeatable.ts'
+import { NewChats, openNewChat } from '../chat/newChats.ts'
+import type { TranscriptCache } from '../chat/transcriptCache.ts'
+import type { TopicsManager } from '../topics/TopicsManager.ts'
 import { sendQuery, type ChatMarks } from '../chat/marks.ts'
 import type { Outcome } from '../chat/opened'
 import type { Timing } from '../chat/timing'
@@ -110,6 +113,8 @@ export function request<T>(path: string, options?: Repeatable, userId?: string):
 }
 /** Fails at once, for what has a stored copy to show. */
 export async function requestNow<T>(path: string, options?: RequestInit, userId?: string): Promise<T> {
+  const making = newChats.ready(path)
+  if (making) await making
   const headers = controllerHeaders(options?.headers, userId)
   const response = await requireSuccess(await fetch(path, { ...options, headers }), userId)
   if (response.status === 204) return undefined as T
@@ -264,9 +269,14 @@ function sessionPath(id: string) {
   return '/v1/sessions/' + encodeURIComponent(id)
 }
 
-/** With `topic` the chat belongs to it from the start. */
-export function createSession(userId: string, topic?: string) {
-  return request<{ sessionId: string }>('/v1/sessions', topic ? write('POST', { topic }) : { method: 'POST' }, userId)
+/** The chats that this page opened and the server still makes. Whatever is asked about one of them waits for it. */
+export const newChats = new NewChats()
+/** Opens a new chat at once; the server makes it meanwhile. With `topic` the chat belongs to it from the start. `refused` hears why there can be none. */
+export function newChat(userId: string, cache: TranscriptCache, topics: TopicsManager, refused: (error: unknown, id: string) => void, topic?: string) {
+  return openNewChat(newChats, cache, topics, {
+    create: (id, topic) => request('/v1/sessions', { ...write('POST', { id, topic }), again: true }, userId),
+    read: (id, signal) => readTranscript(userId, id, null, signal),
+  }, refused, topic)
 }
 
 export function archiveSession(userId: string, id: string, stopActivity = false) {

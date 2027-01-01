@@ -1,6 +1,7 @@
 package host
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -124,6 +125,9 @@ func (h *hostAccountHTTP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case path == "/v1/sessions" && r.Method == http.MethodPost:
 		var input struct {
+			// A client opens a new chat at once under an ID of its own, and can ask again
+			// with it when the answer was lost.
+			ID                 string `json:"id"`
 			WorkspaceSessionID string `json:"workspaceSessionId"`
 			Topic              string `json:"topic"`
 		}
@@ -144,7 +148,12 @@ func (h *hostAccountHTTP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			settingsError(w, 400, "invalid_workspace_session")
 			return
 		}
-		id := uuid.NewString()
+		id := cmp.Or(input.ID, uuid.NewString())
+		// The same form as the Host's own, because it is also the name of a folder.
+		if parsed, err := uuid.Parse(id); err != nil || parsed.String() != id {
+			settingsError(w, 400, "invalid_session_id")
+			return
+		}
 		if err := h.models.reserve(id); err != nil && (h.conversations == nil || !h.conversations.ready("")) {
 			settingsError(w, 409, "model_default_required")
 			return

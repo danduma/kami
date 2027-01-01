@@ -20,6 +20,7 @@ export class TranscriptCache {
   private readonly chats = new Map<string, CachedTranscript>()
   private readonly summaries = new Map<string, SessionSummary>()
   private readonly loading = new Map<string, BufferedEvent[]>()
+  private readonly fresh = new Set<string>()
   private readonly noticeListeners = new Map<string, Set<(message: string) => void>>()
   private readonly listeners = new Map<string, Set<() => void>>()
   private readonly unavailable = new Set<string>()
@@ -47,7 +48,8 @@ export class TranscriptCache {
   summary(id: string) { return this.summaries.get(id) }
   running() { return [...this.summaries].filter(([, summary]) => summary.generating).map(([id]) => id) }
   isUnavailable(id: string) { return this.unavailable.has(id) }
-  cursors() { return Object.fromEntries([...this.chats].map(([id, entry]) => [id, entry.cursor])) }
+  /** A chat that is still loading is not asked for: the server may not have made it yet. */
+  cursors() { return Object.fromEntries([...this.chats].filter(([id]) => !this.loading.has(id)).map(([id, entry]) => [id, entry.cursor])) }
   subscribe(key: string, listener: () => void) {
     let listeners = this.listeners.get(key)
     if (!listeners) this.listeners.set(key, listeners = new Set())
@@ -92,15 +94,19 @@ export class TranscriptCache {
     this.onDelete?.(id)
     this.chats.delete(id)
     this.summaries.delete(id)
-    this.loading.delete(id)
+    this.loading.delete(id); this.fresh.delete(id)
     this.asked.delete(id)
     this.notify('@summaries')
   }
   beginLoad(id: string) { this.loading.set(id, []) }
-  cancelLoad(id: string) { this.loading.delete(id) }
+  /** Shows a chat that this device has just made, empty, before the server knows it. `finishLoad` or `delete` follows. */
+  beginNew(id: string) { this.fresh.add(id); this.beginLoad(id); this.keep(id, { transcript: emptyTranscript(), before: null, cursor: null }) }
+  endNew(id: string) { this.fresh.delete(id); this.cancelLoad(id) }
+  /** Leaving a new chat does not end its loading, which began without a page. */
+  cancelLoad(id: string) { if (!this.fresh.has(id)) this.loading.delete(id) }
   finishLoad(id: string, page: TranscriptPage) {
     const buffered = this.loading.get(id) ?? []
-    this.loading.delete(id)
+    this.loading.delete(id); this.fresh.delete(id)
     const entry = cacheTranscript(page)
     if (page.permission) entry.transcript = { ...entry.transcript, permission: page.permission }
     if (page.baseline) updateCachedTranscript(entry, 'assistant-stream-baseline', { baseline: page.baseline })
