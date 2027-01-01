@@ -33,7 +33,7 @@ test('Invoices: an accepted quote becomes an invoice with a number, and is paid'
   await press('button', 'Accepted')
   await press('button', 'Make the invoice')
   await press('button', 'Finish')
-  await sees(/2026-01\d\d/)
+  await sees(new RegExp(new Date().getFullYear() + '-\\d{4}'))
 }))
 
 test('Money: a question is answered, and a what-if changes nothing in the books', () => use('money', {}, async ({ press, sees }) => {
