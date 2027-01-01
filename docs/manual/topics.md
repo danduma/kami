@@ -21,7 +21,7 @@ Press **+** beside **Topics** and give it a name, or tell Kami. A side chat can 
 
 ## Put them in your order
 
-Drag a topic to where you want it. Its chats come along. You can drag chats the same way, within a topic or among the side chats. A chat that you drag onto a topic goes into it, and uses its notes and rules from then on. To take one out, drag it to the side chats on the phone, or choose **Move out of the topic** in its menu.
+Drag a topic to where you want it. Its chats come along. You can drag chats the same way: within a topic, among the side chats, or from one to the other. A chat that you drag onto a topic goes into it, and uses its notes and rules from then on.
 
 On the phone, hold your finger on a topic or chat until it lifts, then move it. If you let go without moving it, its menu opens. With a keyboard, **Alt** and the up or down arrow move the topic or chat that is selected.
 
@@ -29,10 +29,9 @@ The order is the same on all of your devices. A new chat still comes on top.
 
 ## Topics with several chats
 
-A topic with no other chats is one line in the list, and pressing it opens the chat. Once it has more, it becomes a folder. Its lasting chat always comes first there, with a filled mark: **Travel chat** in Travel. It stays there as long as the topic does.
+A topic with no other chats is one line in the list, and pressing it opens the chat. Once it has more, it becomes a folder with an arrow. Pressing it shows its chats below it or hides them, and the list stays as you left it. While it is closed, it says how many chats are in it, or what is new there.
 
-- **On a large screen**, pressing the folder goes into the topic: its lasting chat opens, and the list shows only the chats of this topic. **All chats** leads back.
-- **On the phone**, the folder has an arrow and the number of chats in it. Pressing it only shows or hides them, and the list stays as you left it.
+Its lasting chat always comes first, with a filled mark: **Travel chat** in Travel. It stays there as long as the topic does.
 
 You don't have to sort things yourself. If you mention a flight in Work, Kami keeps it under Travel.
 

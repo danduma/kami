@@ -9,9 +9,9 @@ In the browser and in the app for Mac and Windows, Kami uses the room of a large
 
 Your chats are on the left: the main chat first, then your topics and your side chats. The five places are in the dock below them: **Chats**, **Today**, **Plans**, **Documents** and **Apps**. A number means something new, and an amber dot means that Kami waits for you there.
 
-![Inside a topic, with its chats on the left and what comes next in the chat](images/topic-list.png)
+![A topic with its chats below it in the list, and what comes next in the chat](images/topic-list.png)
 
-- **Press a topic with several chats** to go into it. The list then shows only that topic: its lasting chat, the others, and **New chat**. **All chats** at the top leads back, and shows if something is new or waits elsewhere. [More about topics](topics.md)
+- **Press a topic with several chats** to show or hide them below it. **+** beside it, which appears when you point at the row, starts another chat there. [More about topics](topics.md)
 - **Your name** at the top opens the account menu. The buttons beside it open the settings and start a side chat.
 - The magnifying glass finds chats, topics, documents, apps and pages. Press **⌘K**, or **Ctrl+K** on Windows. If nothing fits, your words go to Kami as a question.
 - **…** beside a chat or topic renames, moves or archives it. It appears when you point at the row.
