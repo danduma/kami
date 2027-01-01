@@ -13,6 +13,8 @@ export type LiveState = {
   /** The call was never up, so another way to talk can take its place. */
   neverUp?: boolean
 }
+/** The person's own words. What Kami says is in the chat, and does not belong where one writes. */
+export const liveCaption = (state: LiveState) => state.caption?.role === 'user' ? state.caption.text : undefined
 type Event = { seq: number; type: 'caption' | 'request' | 'ended'; role?: 'user' | 'assistant'; text?: string; final?: boolean; error?: string }
 type Request = <T>(path: string, options?: RequestInit) => Promise<T>
 export type About = { name: string; language: string; last: string }

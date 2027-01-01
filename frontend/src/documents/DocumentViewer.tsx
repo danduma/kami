@@ -98,7 +98,7 @@ function Shown({ userId, item, image, ask }: { userId: string; item: OpenedDocum
   useEffect(() => {
     const abort = new AbortController()
     let made = ''
-    void documentFile(userId, item, abort.signal).then(async blob => {
+    void documentFile(userId, item, abort.signal, image ? 1600 : undefined).then(async blob => {
       if (!image) { const content = await blob.text(); if (!abort.signal.aborted) setText(content); return }
       if (!abort.signal.aborted) setHref(made = URL.createObjectURL(blob))
     }).catch(() => { if (!abort.signal.aborted) setFailed(true) })

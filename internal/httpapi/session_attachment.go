@@ -16,6 +16,7 @@ import (
 	"kami/harness/content"
 	"kami/harness/session"
 	"kami/internal/hostruntime"
+	"kami/internal/pictures"
 )
 
 var attachmentDigest = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
@@ -150,6 +151,9 @@ func downloadSessionAttachment(w http.ResponseWriter, r *http.Request, host *hos
 	}
 	if err != nil {
 		http.NotFound(w, r)
+		return
+	}
+	if ref.Type == "image" && pictures.Serve(w, r, id, int64(len(data)), func() ([]byte, error) { return data, nil }) {
 		return
 	}
 	name := attachments.SafeFileName(ref.Attachment.Name)

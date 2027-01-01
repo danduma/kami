@@ -181,7 +181,8 @@
 .image-preview { position: fixed; inset: 0; margin: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; padding: 72px 30px 30px; background: #08080bf5; border: 0; color: #fff; }
 .image-preview[open] { display: grid; place-items: center; }
 .image-preview > img { display: block; max-width: 100%; max-height: calc(100dvh - 110px); object-fit: contain; border-radius: 4px; }
-.image-preview-actions { position: absolute; top: 20px; right: 23px; display: flex; gap: 12px; }
+.image-preview-actions { position: absolute; top: 20px; right: 23px; display: flex; align-items: center; gap: 12px; }
+.image-preview-actions .text-button { color: #fff; }
 .image-preview-actions .icon-button { color: #ddd; width: 38px; height: 38px; }
 .image-preview-actions .icon-button:hover { background: #fff2; }
 @keyframes typing-room { from { width: 0; opacity: 0; } }

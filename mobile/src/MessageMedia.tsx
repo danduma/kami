@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View
 import MaskedView from '@react-native-masked-view/masked-view'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Check, ChevronDown, CircleAlert, Download, Image as Picture, ImageOff } from 'lucide-react-native'
+import { smallPicture } from '../../frontend/src/chat/pictures'
 import type { ChatImage, ToolBlock, Transcript } from '../../frontend/src/chat/transcript'
 import type { Controller } from './api'
 import { useLocale } from './locale'
@@ -77,10 +78,11 @@ function Thumb({ preview: remote, own, size, open }: { preview: Preview; own?: s
   const [failed, setFailed] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [retry, setRetry] = useState(0)
+  const shown = preview === remote ? { uri: smallPicture(remote.uri, 640), headers: remote.headers } : preview
   if (failed && preview.workspace) return <View style={{ width: 230 }}><FileTile preview={preview} delivery={preview.workspace} /></View>
   return <Pressable accessibilityRole="imagebutton" accessibilityLabel={preview.name} onPress={failed ? () => { setFailed(false); setRetry(value => value + 1) } : () => open(preview)} style={[styles.thumb, { width: size, height: size }]}>
     {failed ? <><ImageOff color={muted} size={20} /><Text style={styles.imageToolCount}>{t('图片暂不可用，重试')}</Text></>
-      : <><Image key={retry} source={preview} resizeMethod={preview === remote ? 'auto' : 'resize'} onLoad={() => setLoaded(true)} onError={() => { if (preview === remote) setFailed(true); else setLost(true) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+      : <><Image key={retry} source={shown} resizeMethod={preview === remote ? 'auto' : 'resize'} onLoad={() => setLoaded(true)} onError={() => { if (preview === remote) setFailed(true); else setLost(true) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
         {!loaded && <ActivityIndicator style={{ position: 'absolute' }} size="small" color={muted} />}</>}
   </Pressable>
 }

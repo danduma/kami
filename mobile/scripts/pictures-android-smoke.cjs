@@ -1,5 +1,6 @@
 // Pictures on a real phone: the camera and the kept files behind the plus, the pictures inside the message box, and a
-// picture that stands in the chat while it is still on its way to the server, and is never fetched back.
+// picture that stands in the chat while it is still on its way to the server, and is never fetched back. First a picture that
+// Kami made, over a slow line: a small copy in the chat, and on the whole screen a sign that the sharper one is on its way.
 // It uses the test app of agents-native-qa.gradle only, whose data it clears. The app of the owner is never touched.
 //   PICTURES_ANDROID_SERIAL=<serial> node mobile/scripts/pictures-android-smoke.cjs PHOTO.jpg [folder for screenshots]
 const assert = require('node:assert/strict')
@@ -12,19 +13,21 @@ const { createInterface } = require('node:readline')
 /** A Host with one chat that takes a picture only when it is told to: /qa/take. */
 function serve() {
   const { fakeHost, main } = require('../../frontend/tests/agentsJourney.cjs'), host = fakeHost(), token = 'synthetic-phone'
-  let seq = 100, take
-  const events = [], fetched = [], streams = new Set()
+  let seq = 100, take, sharp
+  const events = [], fetched = [], made = [], streams = new Set()
   const add = (type, data) => {
     const event = { seq: ++seq, time: Date.now(), type, data }; events.push(event)
     streams.forEach(stream => stream.write('event: host\ndata: ' + JSON.stringify({ sessionId: main, type: 'session', data: event }) + '\n\n'))
   }
   add('user/message', { id: 'ask', blocks: [{ id: 'b-ask', type: 'text', text: 'What should I take along?' }] })
-  add('assistant/message', { turn: 1, step: 1, message: { id: 'list', blocks: [{ id: 'b-list', type: 'text', text: 'Show me the tent first.' }] } })
+  add('assistant/message', { turn: 1, step: 1, message: { id: 'list', blocks: [{ id: 'b-list', type: 'text', text: 'Show me the tent first.' }, { id: 'b-made', type: 'file', name: 'camp.jpg', file: { source: 'presented', path: '/work/camp.jpg', document: 'camp' } }] } })
   const server = http.createServer(async (request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1'), at = url.pathname, parts = []
     const reply = (status, value) => response.writeHead(status, { 'Content-Type': 'application/json' }).end(status === 204 ? undefined : JSON.stringify(value))
     if (at === '/qa/take') { const waited = !!take; take?.(); take = undefined; return reply(200, { waited }) }
     if (at === '/qa/fetched') return reply(200, fetched)
+    if (at === '/qa/made') return reply(200, made)
+    if (at === '/qa/sharp' || at === '/qa/broken') { const waited = !!sharp; sharp?.(at === '/qa/sharp'); sharp = undefined; return reply(200, { waited }) }
     for await (const chunk of request) parts.push(chunk)
     const text = Buffer.concat(parts).toString('latin1')
     if (at === '/v1/session') return request.method === 'DELETE' ? reply(204) : reply(200, { userId: 'marlo', token, appAccess: '' })
@@ -34,6 +37,11 @@ function serve() {
     if (at === '/v1/host') return reply(200, { status: 'running' })
     if (at === '/v1/board/notices') return reply(200, { latest: 0, notices: [] })
     if (at === '/v1/sessions/' + main + '/transcript') return reply(200, { events, before: null, throughSeq: seq, queue: [], questions: [], drafts: [], marks: {} })
+    if (at.endsWith('/files/content')) {
+      const side = url.searchParams.get('preview') ?? ''; made.push(side)
+      if (side === '1600' && !await new Promise(resolve => { sharp = resolve })) return reply(503, {})
+      return response.writeHead(200, { 'Content-Type': 'image/jpeg' }).end(fs.readFileSync(process.env.PICTURES_PHOTO))
+    }
     if (at.includes('/attachments/')) { fetched.push(at); return reply(404, {}) }
     if (at.endsWith('/messages') && /^multipart/.test(request.headers['content-type'])) {
       const id = url.searchParams.get('id'), count = text.split('name="images"').length - 1, words = text.match(/name="content"[^]*?\r\n\r\n([^\r]*)/)?.[1]
@@ -74,7 +82,7 @@ const start = () => { adb('shell', 'am', 'force-stop', app); adb('shell', 'am', 
 async function run() {
   assert.ok(serial && photo, 'Set PICTURES_ANDROID_SERIAL to the phone for tests, and name a photo.')
   fs.mkdirSync(out, { recursive: true })
-  const host = fork(__filename, [], { silent: true, env: { ...process.env, PICTURES_FIXTURE: '1' } }); host.stderr.pipe(process.stderr)
+  const host = fork(__filename, [], { silent: true, env: { ...process.env, PICTURES_FIXTURE: '1', PICTURES_PHOTO: path.resolve(photo) } }); host.stderr.pipe(process.stderr)
   const origin = await new Promise((resolve, reject) => { createInterface({ input: host.stdout }).once('line', resolve); host.once('exit', () => reject(Error('The test Host did not start.'))) })
   const qa = async what => (await fetch(origin + '/qa/' + what, { headers: { connection: 'close' } })).json(), port = 'tcp:' + new URL(origin).port, motion = 'transition_animation_scale', moving = adb('shell', 'settings', 'get', 'global', motion).trim()
   const passed = text => console.log('✓ ' + text)
@@ -89,6 +97,12 @@ async function run() {
     start()
     press(await find('Password', edit)); input('text', 'synthetic'); input('keyevent', '66')
     await find(/Show me the tent/); await wait(500)
+
+    press(await find('camp.jpg')); await find('Loading image'); await wait(500); shot('made-loading'); assert.equal((await qa('broken')).waited, true)
+    press(await find('Retry')); await find('Loading image'); assert.equal((await qa('sharp')).waited, true); await wait(800); shot('made-shown')
+    assert.equal(named(nodes(), 'Loading image').length, 0); assert.deepEqual(await qa('made').then(sides => [...new Set(sides)].sort()), ['1600', '640'])
+    input('keyevent', '4'); await wait(600)
+    passed("Kami's picture comes small, shows that it loads, can be asked for again, and never comes whole")
 
     press(await find('Toolbar')); await find('Take a photo')
     const choices = nodes(); shot('choices')

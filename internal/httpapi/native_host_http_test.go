@@ -1,10 +1,14 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -120,6 +124,33 @@ func TestHostFilesListsColdWorkspacesAndRejectsPathsOutsideRoot(t *testing.T) {
 	call(http.MethodGet, "?path=outside", http.StatusBadRequest)
 	call(http.MethodGet, "?path=missing", http.StatusNotFound)
 	call(http.MethodPost, "", http.StatusNotFound)
+}
+
+// A client far away gets a small copy of a picture, and the picture itself when it saves it.
+func TestPresentedPictureHasASmallCopy(t *testing.T) {
+	workspace, id := t.TempDir(), uuid.NewString()
+	picture := image.NewRGBA(image.Rect(0, 0, 1100, 1380))
+	_, _ = rand.Read(picture.Pix)
+	var original bytes.Buffer
+	if err := png.Encode(&original, picture); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(workspace, "meme.png"), original.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	handler := NewNativeHostHTTP(&hostruntime.NativeHost{WorkspaceForSession: func(string) string { return workspace }}, NativeWorkerHTTPOptions{})
+	get := func(more string) *httptest.ResponseRecorder {
+		out := httptest.NewRecorder()
+		handler.ServeHTTP(out, httptest.NewRequest(http.MethodGet, "/v1/sessions/"+id+"/files/content?path=meme.png"+more, nil))
+		return out
+	}
+	if out := get(""); out.Code != http.StatusOK || !bytes.Equal(out.Body.Bytes(), original.Bytes()) {
+		t.Fatalf("the picture itself: %d, %d bytes", out.Code, out.Body.Len())
+	}
+	out := get("&preview=640")
+	if config, format, err := image.DecodeConfig(out.Body); out.Code != http.StatusOK || err != nil || format != "jpeg" || config.Height != 640 {
+		t.Fatalf("the small copy: %d %s %+v %v", out.Code, format, config, err)
+	}
 }
 
 func TestPresentedFilePathDownloadsFromItsSessionWorkspace(t *testing.T) {

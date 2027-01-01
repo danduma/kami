@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Animated, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { Download } from 'lucide-react-native'
 import type { Preview } from './Message'
+import { FullPicture } from './FullPicture'
 import { isOwn } from './MessageMedia'
 import { useLocale } from './locale'
 import { saveRemote, saveToDevicePhotos } from './library'
@@ -58,15 +59,12 @@ export function ImageViewer({ preview, close }: { preview: Preview; close: () =>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: gesture.offset.interpolate({ inputRange: [0, Math.max(1, viewport.height * .5)], outputRange: [1, 0], extrapolate: 'clamp' }) }]} />
       <Animated.View {...gesture.panHandlers} style={[styles.screen, { transform: [{ translateY: gesture.offset }] }]}>
         <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={t('关闭图片预览')} onPress={close} />
-        {loadFailed ? <Text pointerEvents="none" style={styles.feedback}>{t('无法显示图片。')}</Text>
-          : viewport.width > 24 && viewport.height > 24 && <Animated.View style={[size, { transform: [{ translateX: gesture.pan.x }, { translateY: gesture.pan.y }, { scale: gesture.zoom }] }]}>
+        {viewport.width > 24 && viewport.height > 24 && <Animated.View style={[size, { transform: [{ translateX: gesture.pan.x }, { translateY: gesture.pan.y }, { scale: gesture.zoom }] }]}>
             <Pressable style={StyleSheet.absoluteFill} accessibilityRole="imagebutton" accessibilityLabel={preview.name}
               accessibilityActions={[{ name: 'save', label: t('保存图片') }]} onAccessibilityAction={({ nativeEvent }) => {
                 if (nativeEvent.actionName === 'save') openActions()
               }} onLongPress={openActions}>
-              <Image source={{ uri: preview.uri, headers: preview.headers }} style={styles.image} resizeMode="contain"
-                onLoad={({ nativeEvent: { source: { width, height } } }) => { if (width && height) setImage({ width, height }) }}
-                onError={() => setLoadFailed(true)} />
+              <FullPicture file={preview} light onSize={setImage} onFailed={setLoadFailed} />
             </Pressable>
           </Animated.View>}
         {saved && <Text pointerEvents="none" accessibilityLiveRegion="polite" style={[styles.feedback, styles.saved]}>{t('已保存到本地图片和手机图库。')}</Text>}
@@ -82,7 +80,6 @@ export function ImageViewer({ preview, close }: { preview: Preview; close: () =>
 }
 
 const styles = StyleSheet.create({
-  image: { width: '100%', height: '100%' },
   viewport: { flex: 1, overflow: 'hidden' },
   screen: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   feedback: { color: '#fff', fontSize: 14, textAlign: 'center', paddingHorizontal: 12, paddingVertical: 8 },

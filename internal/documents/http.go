@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"mime"
 	"net/http"
@@ -11,6 +12,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"kami/internal/pictures"
 )
 
 const Path = "/v1/documents"
@@ -55,6 +58,9 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer file.Close()
+	if pictures.Serve(w, r, "document\x00"+id+"\x00"+info.ModTime().String(), info.Size(), func() ([]byte, error) { return io.ReadAll(file) }) {
+		return
+	}
 	// Always a download: a page that Kami wrote must not run with the owner's sign-in.
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": info.Name()}))
 	w.Header().Set("Cache-Control", "private, no-store")

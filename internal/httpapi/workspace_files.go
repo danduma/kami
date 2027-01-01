@@ -12,6 +12,7 @@ import (
 	"syscall"
 
 	"kami/internal/agentfs"
+	"kami/internal/pictures"
 
 	"github.com/gin-gonic/gin"
 )
@@ -54,6 +55,9 @@ func serveWorkspaceFile(w http.ResponseWriter, r *http.Request, workspace string
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() {
 		writeSessionJSON(w, 400, gin.H{"error": "not_a_regular_file"})
+		return
+	}
+	if pictures.Serve(w, r, "file\x00"+workspace+"\x00"+rel+"\x00"+info.ModTime().String(), info.Size(), func() ([]byte, error) { return io.ReadAll(file) }) {
 		return
 	}
 	disposition := "attachment"

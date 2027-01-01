@@ -5,6 +5,7 @@ import { useChief } from '../bots/chief'
 import { useLocale } from '../locale'
 import type { Answer } from './answerSpeech'
 import { openPeer } from './peer'
+import { liveCaption } from './liveCall'
 import { liveLabel, livePose, useLiveCall } from './useLiveCall'
 import { hush, say, spokenText, useListening, voiceDenied } from './voice'
 import { useShownLine } from './voiceLine'
@@ -62,7 +63,7 @@ function Live({ userId, chat, answers, busy, question, send, close, fallBack }: 
     return () => clearTimeout(timer)
   }, [over, problem])
   useShownLine({
-    chat, label: liveLabel(state), pose: livePose(state), caption: problem ? t(problem) : state.caption?.text, problem: Boolean(problem),
+    chat, label: liveLabel(state), pose: livePose(state), caption: problem ? t(problem) : liveCaption(state), problem: Boolean(problem),
     mic: over ? 'talk' : state.phase === 'connecting' ? 'wait' : state.muted ? 'muted' : 'on',
     press: () => { if (over) { denied.current = false; start() } else mute(!state.muted) }, end: close,
   })
@@ -97,7 +98,7 @@ function Turns({ userId, chat, answers, busy, question, send, close, notice }: C
     if (!reply || reply.key === answered.current) { setPhase('idle'); return }
     answered.current = reply.key
     const text = spokenText(reply.text)
-    setCaption(text); setPhase('speaking')
+    setCaption(''); setPhase('speaking')
     say(text, language, () => { if (open.current) talk() })
   }, [busy, reply?.key])
   useEffect(() => { if (question && sent.current) say(t('Please look at the chat. I need your answer there.'), language, () => {}) }, [question])

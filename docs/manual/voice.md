@@ -9,7 +9,7 @@ description: Dictate a message or talk with Kami, and choose where your voice is
 
 ## A spoken conversation
 
-Kami, its microphone and the button to end the conversation appear in the message field, with the words as they are said. The chat stays in view, and you can still type.
+Kami, its microphone and the button to end the conversation appear in the message field, with your words as you say them. What Kami answers is in the chat, which stays in view, and you can still type.
 
 - What you ask for goes into the chat as a message. Kami works on it as usual and reads its answer aloud while it writes. Of a long answer you hear the beginning, and the rest is in the chat.
 - To interrupt Kami, just talk. You can also ask for something else while it still works.

@@ -236,7 +236,7 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
     return () => { window.removeEventListener('pagehide', leave); keptChats.stop() }
   }, [keptChats, transcriptCache])
   const [agents] = useState(() => new AgentsManager(agentsAPI(userId), () => !document.hidden, routesAPI(userId)))
-  const [waiting] = useState(() => new WaitingList(() => readWaiting(userId)))
+  const [waiting] = useState(() => new WaitingList(() => readWaiting(userId), kept(userId, 'waiting')))
   const [self] = useState(() => new SelfStore(selfCalls((path, init) => appRequest(path, init && { ...init, headers: { 'Content-Type': 'application/json' } }))))
   const [reveal, setReveal] = useState<Reveal>()
   const revealTaken = useCallback(() => setReveal(undefined), [])

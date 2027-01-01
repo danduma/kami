@@ -5,6 +5,7 @@ import { useChief } from './Bit'
 import { useLocale } from './locale'
 import { MicrophoneDenied, usePeer } from './VoicePeer'
 import type { Answer } from '../../frontend/src/chat/answerSpeech'
+import { liveCaption } from '../../frontend/src/chat/liveCall'
 import { liveLabel, livePose, useLiveCall } from '../../frontend/src/chat/useLiveCall'
 import { useShownLine } from '../../frontend/src/chat/voiceLine'
 import { callsLive, speechPath, type SpeechSettings } from '../../frontend/src/chat/voiceStream'
@@ -65,7 +66,7 @@ function Live({ api, chat, answers, busy, question, send, close, fallBack }: Cal
     return () => clearTimeout(timer)
   }, [over, problem])
   useShownLine({
-    chat, label: liveLabel(state), pose: livePose(state), caption: problem ? t(problem) : state.caption?.text, problem: Boolean(problem),
+    chat, label: liveLabel(state), pose: livePose(state), caption: problem ? t(problem) : liveCaption(state), problem: Boolean(problem),
     mic: over ? 'talk' : state.phase === 'connecting' ? 'wait' : state.muted ? 'muted' : 'on',
     press: () => { if (over) { denied.current = false; start() } else mute(!state.muted) }, end: close,
   })
@@ -100,7 +101,7 @@ function Turns({ api, chat, answers, busy, question, send, close, notice }: Call
     if (!reply || reply.key === answered.current) { setPhase('idle'); return }
     answered.current = reply.key
     const text = spokenText(reply.text)
-    setCaption(text); setPhase('speaking')
+    setCaption(''); setPhase('speaking')
     say(text, language, () => { if (open.current) talk() })
   }, [busy, reply?.key])
   useEffect(() => { if (question && sent.current) say(t('Please look at the chat. I need your answer there.'), language, () => {}) }, [question])

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ActivityIndicator, AppState, Image, Keyboard, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, AppState, Keyboard, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { MessageCircle, Share2, X } from 'lucide-react-native'
 import { StatusBar } from 'expo-status-bar'
 import { WebView } from 'react-native-webview'
@@ -12,6 +12,7 @@ import { documentTitle, savingLabel, type SavedText } from '../../frontend/src/d
 import { useDocumentText } from '../../frontend/src/documents/useDocumentText'
 import type { Controller } from './api'
 import { FileIcon } from './FileIcon'
+import { FullPicture } from './FullPicture'
 import { shareDownload, type RemoteFile } from './library'
 import { useLocale } from './locale'
 import { MarkdownText } from './MarkdownText'
@@ -141,7 +142,7 @@ function Shown({ api, item, image }: { api: Controller; item: OpenedDocument; im
     return () => call.abort()
   }, [api, uri, image])
   if (failed) return <View style={styles.note}><Hint error>{t('File unavailable.')}</Hint></View>
-  if (image) return <ScrollView maximumZoomScale={4} contentContainerStyle={{ flexGrow: 1 }}><Image accessibilityLabel={item.name} source={{ uri, headers: api.headers }} onError={() => setFailed(true)} resizeMode="contain" style={{ flex: 1, minHeight: 320 }} /></ScrollView>
+  if (image) return <ScrollView maximumZoomScale={4} contentContainerStyle={{ flexGrow: 1, minHeight: 320 }}><FullPicture file={{ uri, headers: api.headers, name: item.name }} /></ScrollView>
   return text === undefined ? <ActivityIndicator style={{ marginTop: 40 }} color={muted} /> : <ScrollView contentContainerStyle={{ padding: 20 }}><Text selectable style={{ color: ink, fontSize: 14, lineHeight: 21, fontFamily: 'monospace' }}>{text}</Text></ScrollView>
 }
 

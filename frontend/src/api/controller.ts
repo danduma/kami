@@ -9,6 +9,7 @@ import type { PermissionMode, SessionPermission } from '../chat/permissions'
 import { messageRequest } from '../chat/attachments.ts'
 import { EventSourceParserStream } from 'eventsource-parser/stream'
 import type { Answer, FileRef, PendingQuestion, QueueItem } from '../chat/transcript'
+import { smallPicture, type PictureSide } from '../chat/pictures.ts'
 import { approvalAnswer, type SavedApproval } from '../chat/cards/approval.ts'
 import type { WaitingPage } from '../agents/waiting.ts'
 import { draftAnswer, draftSave, type DraftText, type SavedDraft } from '../chat/cards/draft.ts'
@@ -355,11 +356,12 @@ export function stopTurn(userId: string, id: string, turn: number) {
   return request(sessionPath(id) + '/turns/' + turn + '/cancel', { method: 'POST' }, userId)
 }
 
-export async function fetchChatFile(userId: string, id: string, file: FileRef, name?: string, signal?: AbortSignal, fileBase?: string) {
+export async function fetchChatFile(userId: string, id: string, file: FileRef, name?: string, signal?: AbortSignal, fileBase?: string, side?: PictureSide) {
   const path = file.source === 'presented'
     ? '/files/content?path=' + encodeURIComponent(file.path)
     : '/attachments/' + encodeURIComponent(file.attachmentId) + (name ? '?' + new URLSearchParams({ name }) : '')
-  const response = await requireSuccess(await fetch((fileBase ?? sessionPath(id)) + path, {
+  const url = (fileBase ?? sessionPath(id)) + path
+  const response = await requireSuccess(await fetch(side ? smallPicture(url, side) : url, {
     headers: { 'X-User-ID': userId }, signal,
   }), userId)
   return response.blob()
@@ -369,8 +371,8 @@ export async function fetchThemePicture(userId: string, path: string) {
   return (await requireSuccess(await fetch(path, { headers: { 'X-User-ID': userId } }), userId)).blob()
 }
 
-export async function fetchDocument(userId: string, id: string, signal?: AbortSignal) {
-  return (await requireSuccess(await fetch(documentContent(id), { headers: { 'X-User-ID': userId }, signal }), userId)).blob()
+export async function fetchDocument(userId: string, id: string, signal?: AbortSignal, side?: PictureSide) {
+  return (await requireSuccess(await fetch(side ? smallPicture(documentContent(id), side) : documentContent(id), { headers: { 'X-User-ID': userId }, signal }), userId)).blob()
 }
 
 /** This window among those that are connected. A page without HTTPS cannot make a name, and gets the pictures of every browser. */

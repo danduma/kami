@@ -106,6 +106,7 @@ async function test() {
     step(2, 'new', 'Three things today. The dentist is at ten.'); add('turn/end', { turn: 2, reason: { kind: 'completed' } })
     await until('the answer is read', () => read.length); assert.deepEqual(read, ['Three things today. The dentist is at ten.'])
     call({ type: 'caption', role: 'assistant', text: 'Three things today. The dentist is at ten.', final: false }); await find('Speaking…'); await shot('speaking')
+    assert.equal(named(await nodes(), /Three things today/).length, 1, "Kami's words are in the chat, and not in the message box too")
     call({ type: 'caption', role: 'assistant', text: 'Three things today. The dentist is at ten.', final: true }); await find('Listening…')
     passed('the request goes into the chat, and only the new answer is read aloud')
 

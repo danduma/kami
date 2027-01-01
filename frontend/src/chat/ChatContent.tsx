@@ -21,6 +21,8 @@ import { useWide } from '../layout/wide'
 import { ChatVideo } from './ChatVideo'
 export { MarkdownText } from './MarkdownText'
 import { fetchChatFile } from '../api/controller'
+import { saveFile } from '../documents/download'
+import { inTurn } from './pictures'
 import { DocumentCard } from '../documents/DocumentCard'
 import { FileIcon } from '../files/FileIcon'
 import { groupDisplaySections, messageBlocksForDisplay, messageText, showsNothing, type ChatImage, type DisplayBlock, type FileRef, type Message, type ToolBlock, type Transcript } from './transcript'
@@ -201,13 +203,28 @@ function ImageBlock({ image, userId, sessionId, fileBase }: SessionAddress & { i
     let objectURL = ''
     setHref('')
     setFailed(false)
-    void fetchChatFile(userId, sessionId, file, name, abort.signal, fileBase).then(blob => {
+    void inTurn(() => fetchChatFile(userId, sessionId, file, name, abort.signal, fileBase, 640), abort.signal).then(blob => {
       if (abort.signal.aborted) return
       objectURL = URL.createObjectURL(blob)
       setHref(objectURL)
     }).catch(() => { if (!abort.signal.aborted) setFailed(true) })
     return () => { abort.abort(); if (objectURL) URL.revokeObjectURL(objectURL) }
   }, [userId, sessionId, file.source, own || identity, name, retry, fileBase])
+  // The whole screen gets a sharper copy. The one from the chat stands there until it has come.
+  const [full, setFull] = useState(''), [trouble, setTrouble] = useState(false), [again, setAgain] = useState(0), [saving, setSaving] = useState(false)
+  useEffect(() => {
+    if (!preview || own || !sessionId) return
+    const abort = new AbortController()
+    let made = ''
+    setTrouble(false)
+    void fetchChatFile(userId, sessionId, file, name, abort.signal, fileBase, 1600).then(blob => { if (!abort.signal.aborted) setFull(made = URL.createObjectURL(blob)) })
+      .catch(() => { if (!abort.signal.aborted) setTrouble(true) })
+    return () => { abort.abort(); setFull(''); if (made) URL.revokeObjectURL(made) }
+  }, [preview, again, userId, sessionId, file.source, own || identity, name, fileBase])
+  async function save() {
+    setSaving(true)
+    try { saveFile(own ? await (await fetch(own)).blob() : await fetchChatFile(userId, sessionId!, file, name, undefined, fileBase), name || 'image') } catch { setTrouble(true) } finally { setSaving(false) }
+  }
   if (failed) return file.source === 'presented'
     ? <FileBlock name={name} file={file} userId={userId} sessionId={sessionId} fileBase={fileBase} />
     : <button className="chat-image-retry" type="button" onClick={() => setRetry(value => value + 1)}><RotateCcw size={18} /><span>{t('Image unavailable. Retry')}</span></button>
@@ -215,7 +232,8 @@ function ImageBlock({ image, userId, sessionId, fileBase }: SessionAddress & { i
   return <><button type="button" className="chat-image-button" aria-label={name || t('Open image')} onClick={() => setPreview(true)}>
     <img className="chat-image" src={href} alt={name || t('Attachment')} width={width} height={height} onError={() => { if (own) setLost(true); else setFailed(true) }} />
   </button><dialog ref={dialog} className="image-preview" aria-label={t('Image preview')} onCancel={event => { event.preventDefault(); setPreview(false) }} onClick={event => { if (event.target === event.currentTarget) setPreview(false) }}>
-    <div className="image-preview-actions"><a className="icon-button" href={href} download={name || 'image'} aria-label={t('Download image')}><Download size={21} /></a><button type="button" className="icon-button" aria-label={t('Close image')} onClick={() => setPreview(false)}><X size={23} /></button></div>
-    <img src={href} alt={name || t('Attachment')} />
+    <div className="image-preview-actions">{!own && !full && !trouble && <LoaderCircle size={21} className="spinner" aria-label={t('Loading image')} />}{trouble && <button type="button" className="text-button" onClick={() => setAgain(value => value + 1)}>{t('Image unavailable. Retry')}</button>}
+      <button type="button" className="icon-button" disabled={saving} aria-label={t('Download image')} onClick={() => void save()}>{saving ? <LoaderCircle size={21} className="spinner" /> : <Download size={21} />}</button><button type="button" className="icon-button" aria-label={t('Close image')} onClick={() => setPreview(false)}><X size={23} /></button></div>
+    <img src={full || href} alt={name || t('Attachment')} />
   </dialog></>
 }

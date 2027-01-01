@@ -1,8 +1,9 @@
 import { APIError, fetchDocument } from '../api/controller'
+import type { PictureSide } from '../chat/pictures'
 import type { OpenedDocument } from './open'
 
-/** The file of a document. */
-export const documentFile = (userId: string, item: OpenedDocument, signal?: AbortSignal) => fetchDocument(userId, item.id, signal).catch(error => {
+/** The file of a document, or with `side` a small copy of a picture. */
+export const documentFile = (userId: string, item: OpenedDocument, signal?: AbortSignal, side?: PictureSide) => fetchDocument(userId, item.id, signal, side).catch(error => {
   if (item.file && error instanceof APIError && error.status === 404) return item.file()
   throw error
 })
