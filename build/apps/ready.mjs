@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url)), modules = join(here, 'node_modules')
 const [from, to, ...only] = process.argv.slice(2)
 if (!to) { console.error('usage: node ready.mjs <extensions/apps> <output> [name …]'); process.exit(2) }
+process.env.NODE_ENV = 'production' // Expo says development while it prepares the phone app, and the pages then hold React's slow build.
 const { build } = await import(pathToFileURL(createRequire(join(modules, 'x.js')).resolve('vite')).href.replace(/index\.cjs$/, 'dist/node/index.js'))
 
 const config = `// \`vite build\` writes the finished page to page/, which is what gets published.

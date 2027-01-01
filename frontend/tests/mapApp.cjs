@@ -70,7 +70,7 @@ describe('the Map App', { concurrency: 3 }, () => {
     const other = work + '-in/another/folder', list = async place => Object.fromEntries(await Promise.all((await fs.readdir(place, { recursive: true, withFileTypes: true })).filter(entry => entry.isFile())
       .map(async entry => [path.relative(place, path.join(entry.parentPath, entry.name)), (await fs.readFile(path.join(entry.parentPath, entry.name))).toString('base64')])))
     try {
-      execFileSync(process.execPath, [root + '/build/apps/ready.mjs', root + '/extensions/apps', other, 'map'], { stdio: ['ignore', 'ignore', 'inherit'] })
+      execFileSync(process.execPath, [root + '/build/apps/ready.mjs', root + '/extensions/apps', other, 'map'], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, NODE_ENV: 'development' } })
       const [here, there] = await Promise.all([list(folder), list(other + '/map/page')])
       assert.deepEqual(Object.keys(there).sort(), Object.keys(here).sort())
       assert.deepEqual(Object.keys(here).filter(name => here[name] !== there[name]), [])
