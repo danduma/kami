@@ -7,7 +7,7 @@ One person can have several accounts, for example one for private life and one f
 
 ## Add and switch
 
-Press your initial at the bottom left, or on the phone at the bottom right, and choose **Add account**. You can sign in to an account you have or create a new one. The same menu switches between them. All of them stay signed in and go on working.
+Press your name at the top left, or on the phone your initial at the bottom right, and choose **Add account**. You can sign in to an account you have or create a new one. The same menu switches between them. All of them stay signed in and go on working.
 
 ## For a family or team
 

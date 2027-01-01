@@ -7,11 +7,19 @@ In the browser and in the app for Mac and Windows, Kami uses the room of a large
 
 ## The sidebar
 
-Everything is in one column on the left: search, the five places, your topics and your side chats. A violet dot means something new, and an amber one means that Kami waits for you there.
+Your chats are on the left: the main chat first, then your topics and your side chats. The five places are in the dock below them: **Chats**, **Today**, **Plans**, **Documents** and **Apps**. A number means something new, and an amber dot means that Kami waits for you there.
 
-- **Search or jump to** finds chats, topics, documents, apps and pages. Press **⌘K**, or **Ctrl+K** on Windows. If nothing fits, your words go to Kami as a question.
+![Inside a topic, with its chats on the left and what comes next in the chat](images/topic-list.png)
+
+- **Press a topic with several chats** to go into it. The list then shows only that topic: its lasting chat, the others, and **New chat**. **All chats** at the top leads back, and shows if something is new or waits elsewhere. [More about topics](topics.md)
+- **Your name** at the top opens the account menu. The buttons beside it open the settings and start a side chat.
+- The magnifying glass finds chats, topics, documents, apps and pages. Press **⌘K**, or **Ctrl+K** on Windows. If nothing fits, your words go to Kami as a question.
 - **…** beside a chat or topic renames, moves or archives it. It appears when you point at the row.
-- The button at the top closes the sidebar. A narrow strip of icons is left, and the chat gets the room.
+- The button beside the magnifying glass closes the sidebar. Only the places are left, and the chat gets the room.
+
+## Kami at the top of the chat
+
+Kami floats above the chat, with the name of the chat below. You can see there whether it listens, thinks or works. Press Kami to see what it did and what it may do. In the chat of a topic, the name opens what belongs to the topic. Apps that you pinned are beside it.
 
 ## The work beside the chat
 

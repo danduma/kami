@@ -11,7 +11,7 @@ A topic holds:
 
 - **One lasting chat**, plus as many chats about specific things as you like. Press **+** beside the topic for a new one, or choose **New chat** in its menu.
 - **Notes and rules** that all of its chats share.
-- **Goals, scheduled tasks and apps** that belong to it. Press the topic's name above the chat to see them.
+- **Goals, scheduled tasks and apps** that belong to it. Press the topic's name above the chat to see them. On a large screen, the lasting chat also shows what was made in the topic and what comes up next.
 
 Kami checks for a matching topic once, when you send the first message or create an app. If the subject is unclear, the chat stays in Side chats until you move it.
 
@@ -21,13 +21,18 @@ Press **+** beside **Topics** and give it a name, or tell Kami. A side chat can 
 
 ## Put them in your order
 
-Drag a topic to where you want it. Its chats come along. You can drag chats the same way: within a topic, among the side chats, or from one to the other. A chat that you drag onto a topic goes into it, and uses its notes and rules from then on.
+Drag a topic to where you want it. Its chats come along. You can drag chats the same way, within a topic or among the side chats. A chat that you drag onto a topic goes into it, and uses its notes and rules from then on. To take one out, drag it to the side chats on the phone, or choose **Move out of the topic** in its menu.
 
 On the phone, hold your finger on a topic or chat until it lifts, then move it. If you let go without moving it, its menu opens. With a keyboard, **Alt** and the up or down arrow move the topic or chat that is selected.
 
 The order is the same on all of your devices. A new chat still comes on top.
 
-A topic with no other chats is one line in the list, and pressing it opens the chat. Once it has more, it becomes a folder with an arrow and the number of chats in it. Pressing a folder only shows or hides what is inside. Its lasting chat always comes first there, with a filled mark and a line below it: **Travel chat** in Travel. It stays there as long as the topic does. The list stays as you left it.
+## Topics with several chats
+
+A topic with no other chats is one line in the list, and pressing it opens the chat. Once it has more, it becomes a folder. Its lasting chat always comes first there, with a filled mark: **Travel chat** in Travel. It stays there as long as the topic does.
+
+- **On a large screen**, pressing the folder goes into the topic: its lasting chat opens, and the list shows only the chats of this topic. **All chats** leads back.
+- **On the phone**, the folder has an arrow and the number of chats in it. Pressing it only shows or hides them, and the list stays as you left it.
 
 You don't have to sort things yourself. If you mention a flight in Work, Kami keeps it under Travel.
 

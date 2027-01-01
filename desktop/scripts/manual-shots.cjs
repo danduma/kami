@@ -205,6 +205,7 @@ function answer(method, url) {
   if (at === '/v1/agents/tasks') return { bootId: 'b', revision: 1, tasks: running }
   if (at === '/v1/agents/tasks/t1') return { bootId: 'b', revision: 1, ...running[0], found: 24, steps: ['WebSearch: oat flour wholesale Lisbon', 'WebSearch: oat flour supplier reviews', 'WebFetch: https://www.google.com/maps/place/mill', 'WebFetch: https://www.grainhouse.example/oats', running[0].step] }
   if (at === '/v1/connectors') return connectors
+  if (at === '/v1/connectors/programs') return { programs: [], room: { free: 0, reserve: 0, memory: 0, freeMemory: 0 } }
   if (at === '/v1/connectors/calendar') return { entries: events }
   if (at === '/v1/channels') return channels
   if (at === '/v1/settings/plugins') return plugins
@@ -280,6 +281,7 @@ const whichAI = async page => { await button(page, /^My business/).click(); awai
 const inApp = page => page.locator('iframe').first().contentFrame()
 const shots = {
   day: { at: '/chat/' + main, wide: true, prepare: yesterday, before: page => page.locator('.day-start').waitFor() },
+  'topic-list': { at: '/chat/' + travel, wide: true, prepare: yesterday, before: page => page.locator('.topic-start').waitFor() },
   'at-work': { at: '/chat/' + main, wide: true, store: panelOpen }, passage: { at: '/chat/' + main, wide: true, before: passage },
   quick: { at: '/quick', wide: true, size: { width: 560, height: 48 }, shell: true, clear: true, before: async page => { await page.locator('textarea').fill('What does it cost?') } },
   chat: { at: '/chat/' + main },
