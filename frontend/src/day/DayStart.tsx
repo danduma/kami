@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { CalendarClock, CalendarDays, FileText, MessageSquare } from 'lucide-react'
 import { TopicIcon } from '../topics/TopicIcon'
-import { HarnessAvatar } from '../HarnessAvatar'
 import { useAgents, useTasks } from '../agents/useAgents'
 import type { WaitingItem, WaitingList } from '../agents/waiting'
 import { request } from '../api/controller'
@@ -76,7 +75,7 @@ export function DayStart({ greeting, userId, mainChat, waiting, activity, cache,
   const news = [read && items.length ? deskText(language, items.length > 1 ? 'manyNeed' : 'oneNeeds', { count: items.length }) : '', told && running ? deskText(language, running > 1 ? 'manyRun' : 'oneRuns', { count: running }) : ''].filter(Boolean).join(' ')
   return <section className="day-start" aria-label={t('Today')}>
     <p className="day-date"><span>{new Date(now).toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'long' })}</span></p>
-    <header><HarnessAvatar className="day-face" size={56} /><div><h2>{greeting}</h2>{!whole || !told && !late ? copy?.waits !== 0 && <p><Bone w={210} /></p> : news && <p>{news}</p>}</div></header>
+    <header><div><h2>{greeting}</h2>{!whole || !told && !late ? copy?.waits !== 0 && <p><Bone w={210} /></p> : news && <p>{news}</p>}</div></header>
     {!whole ? <DayBones /> : <>
     {!read && !late && (copy?.waits ?? 0) > 0 && <div className="day-rows day-bones" aria-hidden="true">{Array.from({ length: Math.min(3, copy!.waits) }, (_, row) => <p key={row}><Bone w={16} h={16} /><Bone w={[52, 41, 60][row] + '%'} /></p>)}</div>}
     <WaitingRows list={waiting} userId={userId} chatTitle={chatTitle} onSignIn={onSignIn} onChat={onChat} />

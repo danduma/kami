@@ -11,7 +11,7 @@ export type AccountProps = {
   onFiles: () => void; /** What Kami did and may do. */ onKami: () => void; onSettings: () => void; onStop: () => void; onSignOut: () => void
 }
 
-/** The account at the end of the navigation, with its menu. In the sidebar it is `named`, and the settings have a button. */
+/** The account at the end of the navigation, with its menu. At the top of the sidebar it is `named`, and the settings have a button. */
 export function AccountDock({ named, ...props }: AccountProps & { named?: boolean }) {
   const { t } = useLocale(), { called } = useChief(), kami = t('{name}: what it did and may do', { name: called })
   const [open, setOpen] = useState(false), dock = useRef<HTMLDivElement>(null)
@@ -26,7 +26,7 @@ export function AccountDock({ named, ...props }: AccountProps & { named?: boolea
   return <div className={named ? 'rail-account account-row' : 'rail-account'} ref={dock} onKeyDown={event => { if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); dock.current?.querySelector<HTMLButtonElement>('button')?.focus() } }}>
     <button id="account-menu-toggle" className="rail-avatar" type="button" aria-label={t('Account actions')} aria-describedby={elsewhere && 'rail-account-mark'} title={props.userId} aria-expanded={open} aria-current={props.settingsOpen ? 'page' : undefined} onClick={() => setOpen(value => !value)}><span aria-hidden="true">{initial(props.userId)}</span>{named && <strong>{props.userId}</strong>}</button>
     {elsewhere && <span id="rail-account-mark" className={'account-mark ' + marks[elsewhere]} role="img" aria-label={elsewhere + ': ' + t(marks[elsewhere] === 'waiting' ? 'Waiting for you' : 'New messages')} />}
-    {named && <button type="button" className="icon-button" aria-label={t('Settings')} title={t('Settings')} onClick={then(props.onSettings)}><Settings size={16} /></button>}
+    {named && <button type="button" className="icon-button" aria-label={t('Settings')} title={t('Settings')} onClick={then(props.onSettings)}><Settings size={18} /></button>}
     {open && <div className="account-popover" role="group" aria-label={t('Account actions')}>
       <div className="rail-account-heading"><strong>{props.userId}</strong>{!props.ready ? <span>{t('Host unavailable')}</span> : !others.length && <span>{t('Personal workspace')}</span>}</div>
       <AccountList {...props.accounts} onSwitch={name => then(() => props.accounts.onSwitch(name))()} onAdd={then(props.accounts.onAdd)} />

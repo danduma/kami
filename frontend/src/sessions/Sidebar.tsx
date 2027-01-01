@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { WaitingList } from '../agents/waiting'
 import { SidebarResize } from './SidebarResize'
 import { useChief } from '../bots/chief'
@@ -12,7 +12,9 @@ import { topicProblem, type Topic } from '../topics/topic'
 import { ChatRow, type Asks, type OpenMenu } from '../topics/ChatRow'
 import { MoveDialog, NameDialog } from '../topics/NameDialog'
 import { TopicsList } from '../topics/TopicsList'
+import { TopicLevel, LevelBack } from '../topics/TopicLevel'
 import { ChatListSkeleton } from '../layout/Skeleton'
+import { PlacesDock, SidebarName, SidebarTop, type Around } from '../layout/SidebarParts'
 import { useDragging } from '../topics/useDragging'
 import { useTopics } from '../topics/useTopics'
 import '../topics/topics.css'
@@ -36,8 +38,8 @@ type Props = {
   onArchive: (topic: Topic) => Promise<void>
   onRetry: () => void
   onClose: () => void
-  /** On a wide screen the sidebar is the whole navigation: these stand above and below its chats. */
-  wide?: { top: ReactNode; foot: ReactNode }
+  /** On a wide screen the sidebar is the whole navigation: these stand around its chats. */
+  wide?: Around
 }
 
 type Target = { row: SessionRow; topic?: undefined } | { topic: Topic; row?: undefined }
@@ -102,10 +104,36 @@ export function Sidebar(props: Props) {
 
   // A chat cannot be moved into the topic where it already is.
   const others = (row: SessionRow) => topics.active().filter(topic => topic.slug !== row.topic)
-  const chatRow = (row: SessionRow) => <ChatRow key={row.sessionId} id={row.sessionId} line={{ kind: 'chat', id: row.sessionId }} title={rowTitle(row)} icon={row.app ? <Layers2 size={16} strokeWidth={1.65} /> : <MessageSquare size={16} strokeWidth={1.65} />} selected={row.sessionId === props.selected}
+  const chatRow = (row: SessionRow) => <ChatRow key={row.sessionId} id={row.sessionId} line={{ kind: 'chat', id: row.sessionId }} title={rowTitle(row)} {...wide ? { mark: row.app && <Layers2 className="row-kind" size={15} strokeWidth={1.65} aria-hidden="true" /> } : { icon: row.app ? <Layers2 size={16} strokeWidth={1.65} /> : <MessageSquare size={16} strokeWidth={1.65} /> }} selected={row.sessionId === props.selected}
     note={row.title ? undefined : new Date(row.createdAt).toLocaleString(language, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-    asking={asks(row.sessionId)} unread={topics.unread(row.sessionId)} when={topics.lastMessageAt(row.sessionId) ?? row.createdAt} working={working(row.sessionId)} menu={!row.app || row.topic || others(row).length > 0 ? menuOf({ row }) : undefined} onChoose={props.onChoose} />
+    asking={asks(row.sessionId)} unread={topics.unread(row.sessionId)} working={working(row.sessionId)} menu={!row.app || row.topic || others(row).length > 0 ? menuOf({ row }) : undefined} onChoose={props.onChoose} />
   const side = topics.side().filter(row => row.sessionId !== props.mainChat)
+
+  // On a wide screen the list goes into a topic that has more chats than its own. It follows the chat on the screen, until the owner
+  // goes elsewhere in the list: that holds for as long as the same chat is open. A page beside it changes nothing.
+  const lastChat = useRef(props.selected), [went, setWent] = useState<{ chat?: string; topic: string }>()
+  if (props.selected) lastChat.current = props.selected
+  const chatNow = lastChat.current, wanted = went && went.chat === chatNow ? went.topic : chatNow && topics.topicOf(chatNow)
+  if (went && went.chat !== chatNow) setWent(undefined)
+  const within = wide && wanted && topics.inside(wanted).length ? topics.active().find(topic => topic.slug === wanted) : undefined, level = within?.slug ?? ''
+  const before = useRef({ level, loaded: topics.loaded }), moves = useRef('')
+  if (before.current.level !== level) moves.current = before.current.loaded ? level ? ' goes-in' : ' goes-out' : ''
+  before.current = { level, loaded: topics.loaded }
+  const outside = useRef(0)
+  const left = useRef('')
+  useLayoutEffect(() => {
+    if (wide && list.current) list.current.scrollTop = level ? 0 : outside.current
+    // The button that led out of the topic is gone. The keyboard goes on from the topic.
+    if (!level && left.current) list.current?.querySelector<HTMLElement>(`[data-line-id="${CSS.escape(left.current)}"] .chat-link`)?.focus({ preventScroll: true })
+    left.current = ''
+  }, [level])
+  function enter(topic: Topic) {
+    const there = props.selected && topics.topicOf(props.selected) === topic.slug
+    if (there) setWent({ chat: chatNow, topic: topic.slug })
+    else props.onChoose(topic.sessionId)
+  }
+  const leave = () => setWent({ chat: chatNow, topic: '' })
+  const back = () => { left.current = level; leave() }
   const error = props.error || (topics.failed ? 'Could not load chats.' : '')
 
   function menuItem(label: string, icon: ReactNode, action: () => void, danger = false) {
@@ -129,20 +157,23 @@ export function Sidebar(props: Props) {
       <aside id="chat-sidebar" className={props.drawerOpen ? 'sidebar drawer-open' : 'sidebar'} aria-label={t('Chats')}
         inert={!props.drawerOpen || props.filesOverlay} aria-hidden={!props.drawerOpen}
         onKeyDown={event => { if (event.key === 'Escape' && !wide && !menu && !doing && !event.defaultPrevented) props.onClose() }}>
-        {wide ? wide.top : <><div className="sidebar-header">
+        {wide ? <><SidebarTop {...wide} /><div key={level} className={'sidebar-first' + moves.current}>{within ? <LevelBack topic={level} mainChat={props.mainChat} asks={asks} onBack={back} />
+          : props.drawerOpen && <SidebarName account={wide.account} creating={props.creating} onCreate={() => props.onCreate()} />}</div></> : <><div className="sidebar-header">
           <h2>{t('Chats')}</h2>
           <button ref={drawerClose} type="button" className="icon-button drawer-close" onClick={props.onClose} aria-label={t('Close chats')}><X size={18} /></button>
         </div>
         <button type="button" className="new-chat" onClick={() => props.onCreate()} disabled={props.creating}>
           <Plus size={18} strokeWidth={1.7} /><span>{t('New chat')}</span>
         </button></>}
-        <div ref={list} className="session-list">
+        <div ref={list} className="session-list" onScroll={event => { if (!level) outside.current = event.currentTarget.scrollTop }}>
           {error && <p className="sidebar-feedback" role="alert">{t(error)} <button type="button" className="text-button" onClick={props.needsModel ? props.onSettings : () => { topics.refresh(); props.onRetry() }}>{props.needsModel ? t('Open model settings') : t('Retry')}</button></p>}
           {problem && <p className="sidebar-feedback" role="alert">{t(problem)}</p>}
-          {props.mainChat && <ChatRow id={props.mainChat} title={called} working={working(props.mainChat)} icon={<HarnessAvatar className="main-chat-avatar" size={20} />} selected={props.mainChat === props.selected} asking={asks(props.mainChat)} unread={topics.unread(props.mainChat)} when={topics.lastMessageAt(props.mainChat)} onChoose={props.onChoose} />}
+          <div key={level} className={'level' + moves.current}>
+          {within ? <TopicLevel topic={within} selected={props.selected} asks={asks} working={working} creating={props.creating} chatRow={chatRow} menu={menuOf({ topic: within })} onChoose={props.onChoose} onNewChat={props.onCreate} /> : <>
+          {props.mainChat && <ChatRow id={props.mainChat} title={called} working={working(props.mainChat)} icon={<HarnessAvatar className="main-chat-avatar" size={wide ? 28 : 20} />} selected={props.mainChat === props.selected} asking={asks(props.mainChat)} unread={topics.unread(props.mainChat)} onChoose={props.onChoose} />}
           {!topics.loaded && !error && <ChatListSkeleton main={Boolean(props.mainChat)} />}
           {topics.loaded && <>
-            <TopicsList selected={props.selected} landed={landed} asks={asks} working={working} creating={props.creating} chatRow={chatRow} topicMenu={topic => menuOf({ topic })} onChoose={props.onChoose}
+            <TopicsList selected={props.selected} landed={landed} asks={asks} working={working} creating={props.creating} chatRow={chatRow} topicMenu={topic => menuOf({ topic })} onEnter={wide && enter} onChoose={props.onChoose}
               onNewTopic={() => setDoing({ kind: 'new-topic', anchor: document.activeElement as HTMLElement })} onNewChat={props.onCreate}
               onBringBack={topic => void attempt(() => topics.archive(topic.slug, false), 'Could not save the topic. Try again.')} />
             <section aria-labelledby="side-heading">
@@ -151,9 +182,11 @@ export function Sidebar(props: Props) {
               {!side.length && !topics.hasMore && <p className="sidebar-feedback" data-line="other">{t('No side chats yet')}</p>}
             </section>
           </>}
+          </>}
+          </div>
           {topics.hasMore && <LoadMore key={topics.rows.length} more={topics.more} />}
         </div>
-        {wide?.foot}
+        {wide && <PlacesDock {...wide} onOpen={page => page === 'chats' && wide.page === 'chats' ? leave() : wide.onOpen(page)} />}
         <SidebarResize active={props.drawerOpen && !props.filesOverlay} />
       </aside>
       {menu && (

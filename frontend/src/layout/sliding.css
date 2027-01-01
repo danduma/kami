@@ -1,0 +1,6 @@
+/* The mark lies on the row and below its words. */
+.sliding { position: relative; isolation: isolate; }
+.sliding > button { transition: color 180ms; }
+.sliding-mark { position: absolute; z-index: -1; top: 0; left: 0; border-radius: var(--mark-radius, 6px); background: var(--mark, var(--canvas)); box-shadow: 0 1px 4px #1414200d; pointer-events: none; transition: transform 300ms cubic-bezier(.3, 1.25, .5, 1), width 300ms cubic-bezier(.3, 1.25, .5, 1), height 300ms cubic-bezier(.3, 1.25, .5, 1); }
+.sliding-mark[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .sliding-mark, .sliding > button { transition: none; } }

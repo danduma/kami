@@ -61,13 +61,13 @@ import { MemoryManager } from './memory/MemoryManager'
 import { fetchPagesWhenIdle, Page, separate } from './layout/Page'
 import { NavigationRail } from './layout/NavigationRail'
 import type { RailPage } from './layout/places'
-import { AccountDock, type AccountProps } from './layout/AccountDock'
-import { SidebarTop } from './layout/SidebarParts'
+import type { AccountProps } from './layout/AccountDock'
 import { remember, remembered, shortcutOf } from './layout/shortcuts'
 import { useAtLeast, useWide } from './layout/wide'
 import { shortcutLabel } from './layout/shortcuts'
 import { deskText } from './layout/deskText'
 import { DayStart } from './day/DayStart'
+import { TopicStart } from './topics/TopicStart'
 import { SidePanel } from './panel/SidePanel'
 import { PanelTabs } from './panel/tabs'
 import { openDocument, useOpenedDocument } from './documents/open'
@@ -736,7 +736,7 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
       {(small || !chatsShown) && <NavigationRail {...account} page={railPage} chatsOpen={drawerOpen} unread={unread} onOpen={openPage} onSidebar={wide ? () => keepSidebar(true) : undefined} />}
       <div className="sidebar-slot">
       <Sidebar waiting={waiting} cache={transcriptCache} mainChat={mainSessionId} selected={wide && workspaceOpen && !talking ? undefined : selected} creating={creating || !hostReady}
-        wide={wide ? { top: <SidebarTop page={railPage} unread={unread} ready={hostReady} creating={creating || !hostReady} onOpen={openPage} onSearch={() => setSearching(true)} onCreate={newChat} onClose={() => keepSidebar(false)} />, foot: chatsShown && <div className="sidebar-foot"><AccountDock {...account} named /></div> } : undefined}
+        wide={wide ? { page: railPage, unread, ready: hostReady, account, onOpen: openPage, onSearch: () => setSearching(true), onClose: () => keepSidebar(false) } : undefined}
         filesOverlay={filesOverlay}
         error={error} needsModel={needsModel} drawerOpen={chatsShown} onSettings={showSettings} onCreate={topic => { void start(topic).catch(() => {}) }} onChoose={id => choose(id)}
         onDelete={remove} onRename={async (row, title) => {
@@ -791,7 +791,7 @@ function AccountChat({ notices, userId, appAccess, accounts, onStopped, onSignOu
         onOpen={showRequest} onPlans={() => showTasks()} onLook={() => openTab('companion')} onPersonality={() => openTab('personality')} onMemory={() => showMemory()} /></Page>}
       {review && <ReviewDialog key={review} list={waiting} id={review} userId={userId} chatTitle={chatTitle} onChat={item => showRequest(item.chat, item.request)} close={closeReview} />}
       {!hostReady && !error && section === 'chats' && !settings && <Connecting />}
-      {hostReady && <Chat business={kind === 'business'} dayStart={wide ? greeting => <DayStart greeting={greeting} userId={userId} mainChat={mainSessionId} waiting={waiting} activity={activity} cache={transcriptCache} chatTitle={chatTitle} onChat={showRequest} onSignIn={openWaiting} onApp={openApp} onTasks={() => showTasks()} /> : undefined} onKami={openKami} waitingList={waiting} onReview={panelShown && panelState.active === 'work' ? undefined : openWaiting} reveal={reveal} revealTaken={revealTaken} onNewcomer={greet} kept={keptChats} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} browserEvents={browserEvents} onOpenApp={openApp} onGoals={topic => showBoard('goals', topic)} onTasks={showTasks} onNote={showMemory} onShow={showRequest} onClosePanel={talking ? () => { setAppTalk(undefined); requestAnimationFrame(() => document.querySelector<HTMLElement>('.app-actions > summary')?.focus()) } : undefined} hidden={workspaceOpen && !talking} userId={userId} cache={transcriptCache} settingsVersion={settingsVersion} onSettings={showSettings} onConnections={() => openSettings('connections')} onMail={() => openSettings('connections', true)} onApp={prompt => void askForApp(prompt)} isMain={(talking ?? selected) === mainSessionId} drawerOpen={drawerOpen && small} filesOverlay={filesOverlay} headerActions={headerActions} key={talking ?? selected ?? 'welcome'} id={talking ?? selected}
+      {hostReady && <Chat business={kind === 'business'} dayStart={wide ? greeting => <DayStart greeting={greeting} userId={userId} mainChat={mainSessionId} waiting={waiting} activity={activity} cache={transcriptCache} chatTitle={chatTitle} onChat={showRequest} onSignIn={openWaiting} onApp={openApp} onTasks={() => showTasks()} /> : undefined} topicStart={wide ? topic => <TopicStart key={topic.slug} topic={topic} userId={userId} onApp={openApp} onTasks={showTasks} onGoals={slug => showBoard('goals', slug)} /> : undefined} onKami={openKami} waitingList={waiting} onReview={panelShown && panelState.active === 'work' ? undefined : openWaiting} reveal={reveal} revealTaken={revealTaken} onNewcomer={greet} kept={keptChats} outgoing={outgoing} outgoingTaken={() => setOutgoing(undefined)} browserEvents={browserEvents} onOpenApp={openApp} onGoals={topic => showBoard('goals', topic)} onTasks={showTasks} onNote={showMemory} onShow={showRequest} onClosePanel={talking ? () => { setAppTalk(undefined); requestAnimationFrame(() => document.querySelector<HTMLElement>('.app-actions > summary')?.focus()) } : undefined} hidden={workspaceOpen && !talking} userId={userId} cache={transcriptCache} settingsVersion={settingsVersion} onSettings={showSettings} onConnections={() => openSettings('connections')} onMail={() => openSettings('connections', true)} onApp={prompt => void askForApp(prompt)} isMain={(talking ?? selected) === mainSessionId} drawerOpen={drawerOpen && small} filesOverlay={filesOverlay} headerActions={headerActions} key={talking ?? selected ?? 'welcome'} id={talking ?? selected}
         onAccepted={(id, text) => { markTitle(id, text); if (appId && id === talking) appCache.expectChange(appId)
           const app = appCache.list.rows?.find(row => row.chat === id); if (app && panelState.tabs.some(tab => tab.kind === 'app' && tab.app === app.id)) appCache.expectChange(app.id) }} onUnavailable={unavailable} onTitleRefresh={topics.refresh} />}
       {hostReady && !besides && <DocumentHost userId={userId} ask={askAbout} />}

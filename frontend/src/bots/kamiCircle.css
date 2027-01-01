@@ -1,0 +1,6 @@
+.kami-circle { position: relative; flex: none; display: block; padding: 0; overflow: visible; border-radius: 50%; background: var(--floating); box-shadow: 0 0 0 1px var(--line), var(--shadow); transition: transform 200ms cubic-bezier(.3,1.6,.5,1); }
+button.kami-circle:hover { transform: scale(1.05); } button.kami-circle:active:not(:disabled) { transform: scale(.97); }
+.kami-floats { position: absolute; inset: 0; animation: kami-floats 5s ease-in-out infinite; }
+.kami-floats > span { position: absolute; } .kami-floats svg { display: block; }
+@keyframes kami-floats { 0%, 100% { transform: translateY(1.5px); } 50% { transform: translateY(-1.5px); } }
+@media (prefers-reduced-motion: reduce) { .kami-circle { transition: none; } .kami-floats { animation: none; } }

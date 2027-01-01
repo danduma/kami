@@ -58,6 +58,7 @@ import { browserTimings } from './timing'
 import { platform } from '../platform'
 import { PinnedApps } from '../apps/PinnedApps'
 import { TopicMenu } from '../topics/TopicMenu'
+import type { Topic } from '../topics/topic'
 import { useReading } from '../topics/useReading'
 import { useTopics } from '../topics/useTopics'
 import { useKnownApps, usePinnedApps } from '../apps/placesContext'
@@ -68,6 +69,7 @@ import { useStable } from '../useStable'
 import { reconnectNoticeDelay, useDelayed, useLingering } from '../useDelayed'
 import { usePlaybackPreference } from './usePlaybackPreference'
 import { WorkspaceHeader } from '../layout/WorkspaceHeader'
+import { KamiCircle } from '../bots/KamiCircle'
 import { useWide } from '../layout/wide'
 import { useDayPlace } from '../day/useDayPlace'
 import { attemptMessage, chatMessages, emptyTranscript, groupAssistantReplies, messageResults, messageText, settleUnsent, unsentMessage, visibleQueue, type Unsent } from './transcript'
@@ -147,7 +149,7 @@ type ChatProps = {
   isMain: boolean
   /** The main chat has nothing in it but the greeting, with first actions below it if `starters`. */
   /** The small window that opens over other apps. It shows what is said there since it was opened, and has no more around it. */ quick?: Quick
-  /** How the day begins, in the main chat. */ dayStart?: (greeting: string) => ReactNode
+  /** How the day begins, in the main chat. */ dayStart?: (greeting: string) => ReactNode; /** And in the lasting chat of a topic. */ topicStart?: (topic: Topic) => ReactNode
   onNewcomer?: (starters: boolean) => void
   onAccepted: (id: string, text: string) => void
   onUnavailable: (id: string) => void
@@ -157,14 +159,14 @@ type ChatProps = {
 
 /** Stands in the place of the chat while the window waits for its server. */
 export function Connecting() {
-  const { t } = useLocale(), shown = useDelayed(true, reconnectNoticeDelay)
-  return <main className="workspace"><WorkspaceHeader title="New chat" name="" /><div className="conversation">
+  const { t } = useLocale(), shown = useDelayed(true, reconnectNoticeDelay), wide = useWide()
+  return <main className="workspace"><WorkspaceHeader title="New chat" name="" face={wide && <KamiCircle />} /><div className="conversation">
     <div className="transcript-scroll"><div className="transcript"><ChatSkeleton /></div></div>
     <div className="chat-input">{shown && <p className="chat-status reconnecting" role="status">{t('Reconnecting…')}</p>}<div className="composer connecting" aria-hidden="true"><textarea rows={1} disabled tabIndex={-1} /></div></div>
   </div></main>
 }
 
-export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpen, filesOverlay, settingsVersion, onSettings, onConnections, onMail, onApp, business = false, isMain, onKami, waitingList, onReview, quick, dayStart, onNewcomer, onAccepted, onUnavailable, onTitleRefresh, headerActions, onOpenApp, onGoals, onTasks, onNote, outgoing, outgoingTaken, reveal, revealTaken, onClosePanel, onShow }: ChatProps) {
+export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpen, filesOverlay, settingsVersion, onSettings, onConnections, onMail, onApp, business = false, isMain, onKami, waitingList, onReview, quick, dayStart, topicStart, onNewcomer, onAccepted, onUnavailable, onTitleRefresh, headerActions, onOpenApp, onGoals, onTasks, onNote, outgoing, outgoingTaken, reveal, revealTaken, onClosePanel, onShow }: ChatProps) {
   const { t, language } = useLocale(), wide = useWide()
   const openApp = useStable(onOpenApp)
   const pinned = usePinnedApps(id ?? '', isMain)
@@ -282,7 +284,8 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
   const welcome = t("Hi, I'm {name}, and it's lovely to meet you!", { name: called })
   const reminder = t("Whenever you're ready, just say hello. Tell me about a goal, or ask me to remember something or make you a small app.")
   const replies = isMain && before === null ? greetedBy(grouped, called, reminded ? reminder : welcome) : grouped
-  const dayAfter = useDayPlace(Boolean(dayStart) && isMain && !hidden && (!loading || old) && !historyError && !newcomer && transcript.messages.length > 1, transcript.ownerAt, replies.at(-1)?.id, !loading)
+  const lasting = topic?.sessionId === id ? topic : undefined, begins = isMain ? dayStart : lasting && topicStart
+  const dayAfter = useDayPlace(Boolean(begins) && !hidden && (!loading || old) && !historyError && !newcomer && transcript.messages.length > 1, transcript.ownerAt, replies.at(-1)?.id, !loading)
   const { cards, store: browsers, dismiss: dismissBrowser, anchors } = browserCards
   const renderBrowsers = useCallback((after: string | null) => cards.filter(card => card.after === after).map(card => ({ key: card.key, node: <BrowserCard store={browsers} browserKey={card.key} onClose={() => dismissBrowser(card.key)} t={t} /> })), [cards, browsers, dismissBrowser, t])
   const agentCards = useAgentCards(id ?? '', replies, transcript.toolResults, activeTurn, transcript.messages, playback.pending)
@@ -575,12 +578,13 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
   </>, [answering, userId, id, settingsVersion, openModels, permission, submitting])
   const improve = id && <button type="button" className="chat-improve" onClick={() => { setOptionsOpen(false); setImproving(true) }}><Hammer size={16} />{selfText(language, 'improve')}</button>
   const themed = id && !quick && <button type="button" className="chat-improve" onClick={() => { setOptionsOpen(false); setTheming(id) }}><Palette size={16} />{themeText(language, 'title')}</button>
+  const topicMenu = topic && id && <TopicMenu key={topic.slug} userId={userId} topic={topic} chat={id} go={{ chat: showChat, goals: onGoals, tasks: onTasks, app: openApp }} />
   const options = (!wide || improve) && <ChatOptions open={optionsOpen} setOpen={setOptionsOpen} more={wide}>{!wide && pickers}{themed}{improve}</ChatOptions>
   return (
     <main className="workspace" hidden={hidden} inert={drawerOpen || filesOverlay}>
-      <WorkspaceHeader title="New chat" name={isMain ? called : app?.title ?? (topics.titleOf(id ?? '') || (loading && !topics.loaded ? '' : undefined))} onTitle={isMain ? onKami : undefined} actions={!onClosePanel ? <>{headerActions}{wide && options}</> : wide && options} start={<>
+      <WorkspaceHeader title="New chat" name={isMain ? called : app?.title ?? (topics.titleOf(id ?? '') || (loading && !topics.loaded ? '' : undefined))} onTitle={isMain ? onKami : undefined} face={wide && !onClosePanel && !quick && <KamiCircle state={chiefState} shifts={isMain} onOpen={onKami} />} plate={wide && !onClosePanel && lasting ? topicMenu : undefined} actions={!onClosePanel ? <>{headerActions}{wide && options}</> : wide && options} start={<>
         {onClosePanel && <button className="icon-button" type="button" onClick={onClosePanel} aria-label={changeText(language, 'close')} title={changeText(language, 'close')}><X size={18} /></button>}
-        {topic && id && <TopicMenu key={topic.slug} userId={userId} topic={topic} chat={id} go={{ chat: showChat, goals: onGoals, tasks: onTasks, app: openApp }} />}
+        {!(wide && !onClosePanel && lasting) && topicMenu}
         {!wide && options}
       </>} />
       {modelRequired && <ModelRequiredDialog selection={modelRequired === 'selection'} onClose={() => setModelRequired(undefined)}
@@ -627,7 +631,7 @@ export function Chat({ browserEvents, hidden, kept, userId, cache, id, drawerOpe
               </div>}
               <MotionContext.Provider value={motion}>
               {!quick && <Arrivals items={renderBrowsers(null)} />}
-              <WidgetContext.Provider value={widgetHost}><CardContext.Provider value={cardHost}><PostContext.Provider value={posts}>{shown.map(message => <Fragment key={message.id}><MessageBubble inlineAnchors={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? inlineAnchors : anchors} renderInline={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? renderInline : renderBrowsers} folds={agentCards.inside(message.id) ? agentCards.folds : undefined} message={message} running={activeTurn !== null && message.turn === activeTurn} place={places.get(message.id)} mark={transcript.marks?.[places.get(message.id) ?? '']} offer={offers.get(message.id)} busy={offers.has(message.id) && submitting} calls={messageCalls} onOpenApp={openApp} tools={messageResults(message, transcript.toolResults)} userId={userId} sessionId={id} />{message.role !== 'assistant' && <Arrivals items={renderBrowsers(browserAnchor(message)!)} />}{agentCards.after(message.id)}{message.id === dayAfter && /* What opens in it opens downwards. */ <div onClickCapture={() => { following.current = false }}><Grow>{dayStart?.(t(greeting()))}</Grow></div>}</Fragment>)}
+              <WidgetContext.Provider value={widgetHost}><CardContext.Provider value={cardHost}><PostContext.Provider value={posts}>{shown.map(message => <Fragment key={message.id}><MessageBubble inlineAnchors={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? inlineAnchors : anchors} renderInline={message.role !== 'assistant' ? undefined : agentCards.inside(message.id) ? renderInline : renderBrowsers} folds={agentCards.inside(message.id) ? agentCards.folds : undefined} message={message} running={activeTurn !== null && message.turn === activeTurn} place={places.get(message.id)} mark={transcript.marks?.[places.get(message.id) ?? '']} offer={offers.get(message.id)} busy={offers.has(message.id) && submitting} calls={messageCalls} onOpenApp={openApp} tools={messageResults(message, transcript.toolResults)} userId={userId} sessionId={id} />{message.role !== 'assistant' && <Arrivals items={renderBrowsers(browserAnchor(message)!)} />}{agentCards.after(message.id)}{message.id === dayAfter && /* What opens in it opens downwards. */ <div onClickCapture={() => { following.current = false }}><Grow>{lasting ? topicStart?.(lasting) : dayStart?.(t(greeting()))}</Grow></div>}</Fragment>)}
               {starters && <FirstActions business={business} onMail={onMail} onApp={onApp} onDraft={(prompt, others) => { composerText.current?.suggest(prompt, others); composer.current?.focus() }} />}
               {id && (!quick || talks) && <WaitingApprovalCards chat={id} userId={userId} cache={cache} drafts={held} onChange={approvalsChanged} />}
               {(!quick || talks) && <><Arrivals items={agentCards.last} />
