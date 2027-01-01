@@ -10,6 +10,8 @@
 
 # Gradle output from local Expo modules (keep module sources tracked)
 /modules/*/android/build/
+/modules/app-view/android/.ready/
+/modules/app-view/ios/.ready/
 
 # Build and test output
 /out/

@@ -267,6 +267,6 @@ test('a download that failed writes nothing more, and the next one asks only for
     f.stop('')
     await f.library.update('app', build, true)
     assert.equal(f.library.get('app').error, false)
-    assert.ok(!f.calls.slice(before).includes('one/index.html'), 'a finished file is not fetched again')
+    assert.deepEqual(f.calls.slice(before).filter(call => f.calls.indexOf(call) < before), ['one/3.js'], 'what came is not fetched again')
   } finally { await f.cleanup() }
 })

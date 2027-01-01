@@ -13,4 +13,6 @@ Pod::Spec.new do |s|
   s.dependency 'ExpoModulesCore'
   s.frameworks = 'WebKit'
   s.source_files = '**/*.swift'
+  # The files of the mini apps that come with Kami, from mobile/scripts/ready-apps.cjs.
+  s.resource_bundles = { 'KamiReadyApps' => ['.ready/*'] }
 end

@@ -119,6 +119,10 @@ implemented steps **APP 0–6** on top of that foundation:
   a per-app origin (`kami-app://<id>` on iOS, `https://app-<id>.invalid` on
   Android). No local HTTP server runs on the phone; installed apps open
   immediately offline.
+  The mini apps that come with Kami are inside the phone app
+  (`mobile/scripts/ready-apps.cjs`), each file under its hash. A phone takes a
+  file from there where the Host asks for the same content, so the first map
+  opens without a download.
 - **Injected runtime:** Before app code runs, Kami injects `window.kami` /
   `@kami/apps`, live theme CSS variables, safe-area insets, `app.ui`,
   `app.tile`, and automatic error reporting.

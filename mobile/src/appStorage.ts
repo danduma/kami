@@ -69,13 +69,18 @@ export const widgetHeightStore = {
   write: (text: string) => { widgetHeightFile.write(text) },
 }
 
+// The app has the files of the mini apps that come with Kami inside. See scripts/ready-apps.cjs.
+const fromTheApp = (content: string) => process.env.EXPO_OS === 'android' ? new File('asset:///ready-apps/' + content) : new File(Paths.bundle, 'KamiReadyApps.bundle', content)
+
 /** Metadata and complete immutable builds live beside the existing page cache. */
 export function mobileBuildDisk(account: string): import('./apps/download').BuildDisk {
   const root = new Directory(Paths.document, 'app-builds', sha256(account))
   return {
     async read(path) {
       const file = new File(root, path)
-      return file.exists ? file.bytes() : undefined
+      if (file.exists) return file.bytes()
+      const [, content] = /\/blobs\/([a-f0-9]{64})$/.exec(path) ?? [], inside = content && fromTheApp(content)
+      return inside && inside.exists ? inside.bytes() : undefined
     },
     async write(path, value) {
       const file = new File(root, path)

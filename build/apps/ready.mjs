@@ -35,10 +35,13 @@ await Promise.all(names.map(async name => {
   await writeFile(join(project, 'package.json'), JSON.stringify({ name: 'kami-' + name, private: true, type: 'module', scripts: { build: 'vite build' }, ...own }, null, 2) + '\n')
   await writeFile(join(project, 'vite.config.js'), config)
   await writeFile(join(project, 'AGENTS.md'), notes(title, shared))
+  // Vite's own names hold a sum that depends on the folder. With these the same source gives the same files everywhere:
+  // the phone app has them inside, and a phone keeps the parts that an update leaves alone.
+  const output = { entryFileNames: 'assets/[name].js', chunkFileNames: 'assets/[name].js', assetFileNames: 'assets/[name][extname]' }
   await build({
     root: project, configFile: false, base: './', logLevel: 'warn',
     resolve: { alias: [{ find: /^@kami\/apps$/, replacement: join(here, 'sdk/index.jsx') }, { find: /^@kami\/apps\/ui$/, replacement: join(here, 'sdk/ui/index.jsx') }, { find: /^@kami\/apps\/company$/, replacement: join(here, 'sdk/company/index.tsx') }, { find: /^(react|react-dom|maplibre-gl)(\/.*)?$/, replacement: modules + '/$1$2' }] },
-    build: { outDir: join(project, 'page'), emptyOutDir: true, chunkSizeWarningLimit: 2000 },
+    build: { outDir: join(project, 'page'), emptyOutDir: true, chunkSizeWarningLimit: 2000, rolldownOptions: { output } },
   })
 }))
 console.log('Built ' + names.join(', '))

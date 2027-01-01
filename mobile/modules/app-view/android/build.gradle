@@ -7,6 +7,8 @@ version = '1.0.0'
 android {
   namespace 'com.kami.appview'
   defaultConfig { consumerProguardFiles 'consumer-rules.pro' }
+  // The files of the mini apps that come with Kami, from mobile/scripts/ready-apps.cjs.
+  sourceSets { main { assets.srcDirs += '.ready' } }
 }
 
 dependencies {
