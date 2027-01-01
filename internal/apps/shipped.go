@@ -18,6 +18,8 @@ type Shipped struct {
 	Files fs.FS  // The project.
 	Page  string // The folder in it with the finished page.
 	Again bool   // The owner wants it back after they deleted it.
+	// It has nothing to show by itself, so it does not stand above the chats unless the owner pins it.
+	Quiet bool
 }
 
 // Ship installs an App that comes with Kami as one of the owner's own, and brings a newer
@@ -29,7 +31,8 @@ func (s *Store) Ship(ctx context.Context, shipped Shipped) error {
 		return err
 	}
 	var id, build, known string
-	err = s.db.QueryRowContext(ctx, "SELECT app_id,build,files FROM shipped_apps WHERE name=?", shipped.Name).Scan(&id, &build, &known)
+	var quiet bool
+	err = s.db.QueryRowContext(ctx, "SELECT app_id,build,files,quiet FROM shipped_apps WHERE name=?", shipped.Name).Scan(&id, &build, &known, &quiet)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
@@ -37,6 +40,12 @@ func (s *Store) Ship(ctx context.Context, shipped Shipped) error {
 		if _, err := s.Get(ctx, id); errors.Is(err, ErrNotFound) {
 			id, build, known = "", "", ""
 		} else if err != nil {
+			return err
+		}
+	}
+	// Once, so that a pin of the owner's stays.
+	if id != "" && shipped.Quiet && !quiet {
+		if err := s.quiet(ctx, shipped.Name, id); err != nil {
 			return err
 		}
 	}
@@ -52,7 +61,10 @@ func (s *Store) Ship(ctx context.Context, shipped Shipped) error {
 		return err
 	}
 	save := func(app App) error {
-		_, err := s.db.ExecContext(ctx, "INSERT OR REPLACE INTO shipped_apps(name,app_id,build,files) VALUES(?,?,?,?)", shipped.Name, app.ID, app.Build, files)
+		_, err := s.db.ExecContext(ctx, "INSERT INTO shipped_apps(name,app_id,build,files) VALUES(?,?,?,?) ON CONFLICT(name) DO UPDATE SET app_id=excluded.app_id,build=excluded.build,files=excluded.files", shipped.Name, app.ID, app.Build, files)
+		if err == nil && id == "" && shipped.Quiet {
+			err = s.quiet(ctx, shipped.Name, app.ID)
+		}
 		return err
 	}
 	if id == "" {
@@ -82,6 +94,22 @@ func (s *Store) Ship(ctx context.Context, shipped Shipped) error {
 		return err
 	}
 	return save(app)
+}
+
+// quiet takes the pin off an App that comes with Kami.
+func (s *Store) quiet(ctx context.Context, name, id string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, "UPDATE apps SET pinned=0 WHERE id=?", id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "UPDATE shipped_apps SET quiet=1 WHERE name=?", name); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // replaceFiles makes folder hold exactly what is in from.

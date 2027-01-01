@@ -59,6 +59,7 @@ export class StreetMap {
         const number = inner.appendChild(document.createElement('i'))
         number.textContent = String(place.number)
         if (place.price) inner.append(place.price)
+        else node.classList.add('bare')
         node.setAttribute('aria-label', [place.number + '. ' + place.name, place.price].filter(Boolean).join(', '))
         node.classList.toggle('pin-best', Boolean(place.label))
         node.onclick = event => { event.stopPropagation(); this.options.onPick(place) }

@@ -8,16 +8,9 @@ import { languages } from './words.ts'
 import './map.css'
 
 const inChat = app.place === 'chat'
+/** The Host keeps every map that it shows. */
 type Kept = { at: number; input: MapInput }
 const kept = app.records.collection<Kept>('maps')
-
-/** Every map that was in a chat, so that the App can show it again later. */
-async function remember(input: MapInput) {
-  let one = 7, two = 11 // The same map has the same name. The browser's own digest is missing on a plain http address.
-  for (const letter of JSON.stringify(input)) { one = Math.imul(one ^ letter.codePointAt(0)!, 2654435761); two = Math.imul(two ^ letter.codePointAt(0)!, 1597334677) }
-  const id = 'map-' + (one >>> 0).toString(36) + (two >>> 0).toString(36)
-  if (!await kept.get(id)) await kept.put({ at: Date.now(), input }, id)
-}
 
 function Shapes({ name }: { name: 'out' | 'back' | 'plus' | 'minus' | 'check' }) {
   const paths = { out: 'M8 5h11v11M19 5 6 18', back: 'M4 5v5h5M4.600 10a8 8 0 1 1-.4 4', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', check: 'm5 12.500 4.500 4.500L19 7.500' }
@@ -124,7 +117,7 @@ function Places({ map }: { map: MapInput }) {
 /** Opened by itself: the maps from the chats, the newest first. */
 function Earlier({ onOpen }: { onOpen(map: MapInput): void }) {
   const [maps, setMaps] = useState<{ id: string; value: Kept }[]>()
-  useEffect(() => kept.watch({ orderBy: '-at', limit: 50 }, setMaps), [])
+  useEffect(() => kept.watch({ orderBy: '-at', limit: 50 }, setMaps, () => setMaps(known => known ?? [])), [])
   if (!maps) return null
   const day = new Intl.DateTimeFormat(language(), { day: 'numeric', month: 'long', year: 'numeric' })
   return <main className="earlier">
@@ -137,7 +130,6 @@ function MapApp() {
   const [input, setInput] = useState<unknown>(app.input), [open, setOpen] = useState<MapInput>()
   useEffect(() => app.watchInput(setInput), [])
   const text = JSON.stringify(input), given = useMemo(() => read(input), [text]), map = given ?? open
-  useEffect(() => { if (inChat && given) void remember(given).catch(() => {}) }, [given])
   useEffect(() => { if (!inChat) app.ui.setTitle(map?.title ?? t('Map')) }, [map])
   useEffect(() => { if (open && !given) return app.ui.onBack(() => { setOpen(undefined); return true }) }, [open, given])
   if (map) return <Places key={given ? text : JSON.stringify(open)} map={map} />

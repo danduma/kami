@@ -33,10 +33,10 @@ before(async () => {
 })
 after(async () => { await browser?.close(); server?.closeAllConnections(); server?.close(); await fs.rm(work, { recursive: true, force: true }) })
 
-async function open({ input = example, place = 'chat', width = 360, height = place === 'chat' ? 420 : 800, colors = light, language = 'en', touch = width < 600, offline = false, before: script = '' } = {}) {
+async function open({ input = example, place = 'chat', width = 360, height = place === 'chat' ? 420 : 800, colors = light, language = 'en', touch = width < 600, offline = false, before: script = '', records = [] } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: process.env.SHOTS ? 2 : 1 }), page = await context.newPage()
-  const errors = [], said = [], asked = [], records = []
-  page.setDefaultTimeout(6000)
+  const errors = [], said = [], asked = []
+  page.setDefaultTimeout(20000) // The map is drawn without a graphics card, beside whatever else runs.
   if (process.env.LOUD) { page.on('console', message => console.log(message.text())); page.on('requestfailed', request => console.log(request.url(), request.failure().errorText)) }
   page.on('pageerror', error => errors.push(String(error)))
   const reply = async ({ method, args }) => {
@@ -48,6 +48,7 @@ async function open({ input = example, place = 'chat', width = 360, height = pla
       return { status: body ? 200 : 204, headers: { 'Content-Type': ['application/json'] }, body: Buffer.from(body).toString('base64') }
     }
     if (method === 'records.list') return records.filter(record => record.collection === args.collection && (!args.id || record.id === args.id))
+    if (method === 'records.get') { const found = records.find(record => record.collection === args.collection && record.id === args.id); if (!found) throw Error('not_found'); return found }
     if (method === 'records.mutate') { const made = args.changes.map(change => ({ collection: change.collection, id: change.id, value: change.value ?? {} })); records.push(...made); return made }
     said.push([method, args])
     return method === 'chat.send' ? 'sent' : null
@@ -65,6 +66,17 @@ async function open({ input = example, place = 'chat', width = 360, height = pla
 const pin = (page, name) => page.getByRole('button', { name, exact: true })
 
 describe('the Map App', { concurrency: 3 }, () => {
+  test('the same source gives the same files in any folder, so that the phone app can have them inside', async () => {
+    const other = work + '-in/another/folder', list = async place => Object.fromEntries(await Promise.all((await fs.readdir(place, { recursive: true, withFileTypes: true })).filter(entry => entry.isFile())
+      .map(async entry => [path.relative(place, path.join(entry.parentPath, entry.name)), (await fs.readFile(path.join(entry.parentPath, entry.name))).toString('base64')])))
+    try {
+      execFileSync(process.execPath, [root + '/build/apps/ready.mjs', root + '/extensions/apps', other, 'map'], { stdio: ['ignore', 'ignore', 'inherit'] })
+      const [here, there] = await Promise.all([list(folder), list(other + '/map/page')])
+      assert.deepEqual(Object.keys(there).sort(), Object.keys(here).sort())
+      assert.deepEqual(Object.keys(here).filter(name => here[name] !== there[name]), [])
+    } finally { await fs.rm(work + '-in', { recursive: true, force: true }) }
+  })
+
   test('in a chat: a pin picks its card, a swipe picks its pin, and the choice is said in the chat', async () => {
     const { page, errors, said, asked, records, shot, close } = await open()
     const first = pin(page, '1. Casa Azul, €612'), third = pin(page, '3. River Rooms, €540'), card = name => page.getByRole('article').filter({ hasText: name })
@@ -83,7 +95,7 @@ describe('the Map App', { concurrency: 3 }, () => {
     await card('Casa Azul').getByRole('button', { name: 'Choose' }).click()
     await card('Casa Azul').getByRole('button', { name: 'Chosen' }).waitFor()
     assert.deepEqual(said.filter(([method]) => method === 'chat.send').map(([, args]) => args.text ?? args), ['I choose number 1, Casa Azul.'])
-    assert.equal(records.filter(record => record.collection === 'maps').length, 1)
+    assert.equal(records.length, 0, 'the Host keeps the map, so a phone has nothing to send')
     assert.ok(asked.length && asked.every(url => url.startsWith('https://tiles.openfreemap.org/')), asked.join('\n'))
     assert.deepEqual(errors, [])
     await close()
@@ -135,6 +147,18 @@ describe('the Map App', { concurrency: 3 }, () => {
     await close()
   })
 
+  test('a place without a price is a number in an even ring', async () => {
+    const { page, shot, close } = await open({ colors: dark, input: { places: [{ name: 'Casa Azul', lat: 38.7139, lng: -9.1334 }, { name: 'River Rooms', lat: 38.7069, lng: -9.1457 }, { name: 'Jardim', lat: 38.712, lng: -9.15, price: '€540' }] } })
+    await pin(page, '1. Casa Azul').waitFor()
+    for (const name of ['1. Casa Azul', '2. River Rooms']) {
+      const [ring, disc] = await pin(page, name).evaluate(node => [node.firstElementChild, node.querySelector('i')].map(part => { const { left, right, top, bottom } = part.getBoundingClientRect(); return [left, right, top, bottom] }))
+      const gaps = [disc[0] - ring[0], ring[1] - disc[1], disc[2] - ring[2], ring[3] - disc[3]]
+      assert.ok(Math.max(...gaps) - Math.min(...gaps) < 0.6, name + ' ' + gaps)
+    }
+    await shot('no-price')
+    await close()
+  })
+
   test('as a page: a list beside the map, and the maps of before', async () => {
     const wide = await open({ place: 'page', width: 1180, height: 760, language: 'de' })
     await pin(wide.page, '1. Casa Azul, €612').waitFor()
@@ -146,5 +170,9 @@ describe('the Map App', { concurrency: 3 }, () => {
     const alone = await open({ place: 'page', input: null })
     await alone.page.getByText('Ask Kami for places', { exact: false }).waitFor()
     await alone.close()
+    const later = await open({ place: 'page', input: null, records: [{ collection: 'maps', id: 'map-1', value: { at: Date.UTC(2027, 4, 3), input: example } }] })
+    await later.page.getByRole('button', { name: example.title }).click()
+    await pin(later.page, '1. Casa Azul, €612').waitFor()
+    await later.close()
   })
 })

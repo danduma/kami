@@ -36,5 +36,11 @@ func (s *Store) initialize() error {
 	if e != nil {
 		return e
 	}
+	if e = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM pragma_table_info('shipped_apps') WHERE name='quiet')").Scan(&there); e == nil && !there {
+		_, e = tx.Exec("ALTER TABLE shipped_apps ADD COLUMN quiet INTEGER NOT NULL DEFAULT 0")
+	}
+	if e != nil {
+		return e
+	}
 	return tx.Commit()
 }

@@ -42,6 +42,9 @@ places as its input. The page draws them with MapLibre GL. The streets come from
 those on the screen, and are kept on the device where the page may. In a chat, one finger scrolls the chat and two move
 the map. Without a network the pins stand on plain paper, and without WebGL the places are a row of cards.
 
+By itself the App only lists the maps from before, which the tool keeps in its collection `maps`. So it is `Quiet`
+(`internal/apps/shipped.go`): unlike other Apps it is not pinned above the chats, unless the owner pins it.
+
 `maplibre-gl` is a development package of `build/apps`: the finished page holds it, and the image does not carry it a
 second time. `node --test frontend/tests/mapApp.cjs` checks the page in a browser with empty streets; with `LIVE=1` and
 `SHOTS=folder` it takes pictures with the real ones.

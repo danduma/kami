@@ -15,7 +15,9 @@ html[data-kami-place='page'] .map-page { height: 100vh; height: 100dvh; }
 .pin-best { z-index: 3; } .pin:hover { z-index: 4; } .pin-picked { z-index: 5 !important; }
 .pin > span { display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px 0 3px; border-radius: 13px; background: var(--kami-canvas); color: var(--kami-ink); font-size: 13px; font-weight: 650; white-space: nowrap; box-shadow: 0 0 0 1px rgb(0 0 0 / .1), 0 2px 8px rgb(0 0 0 / .22); transition: transform .18s var(--kami-ease, ease-out); font-variant-numeric: tabular-nums; }
 .pin i { display: grid; place-items: center; min-width: 20px; height: 20px; border-radius: 10px; background: var(--kami-ink); color: var(--kami-canvas); font: 700 11.5px/1 system-ui, sans-serif; }
-.pin > span:not(:has(i + *)) { font-size: 13px; }
+/* Without a price it is its number in a ring that is even all around. */
+.pin.bare > span { padding: 0 3px; }
+.pin.bare i { box-sizing: border-box; width: 20px; padding: 0; }
 .pin.small > span { font-size: 0; gap: 0; padding: 0; width: 24px; height: 24px; justify-content: center; }
 .pin::before { content: ''; position: absolute; inset: -9px; } /* Larger for a finger. */
 .pin-picked > span { background: #2f6fde; color: #fff; transform: scale(1.16); }

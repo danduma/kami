@@ -70,3 +70,38 @@ func TestAShippedAppIsTheOwnersOwn(t *testing.T) {
 		t.Fatal("a deleted App came back", list, err)
 	}
 }
+
+func TestAnAppWithNothingToShowByItselfIsNotPinned(t *testing.T) {
+	s, _ := testStore(t)
+	ship := func(text string, quiet bool) App {
+		t.Helper()
+		files := fstest.MapFS{"kami.json": {Data: []byte(`{"name":"Map"}`)}, "page/index.html": {Data: []byte(text)}}
+		if err := s.Ship(t.Context(), Shipped{Name: "map", Title: "Map", Page: "page", Files: files, Again: true, Quiet: quiet}); err != nil {
+			t.Fatal(err)
+		}
+		list, err := s.List(t.Context())
+		if err != nil || len(list) != 1 {
+			t.Fatal(list, err)
+		}
+		return list[0]
+	}
+	// One from before loses its pin, also when nothing else is new.
+	if !ship("one", false).Pinned || ship("one", true).Pinned {
+		t.Fatal("the pin")
+	}
+	// The owner's own pin stays.
+	app := ship("one", true)
+	app.Pinned = true
+	if _, err := s.Update(t.Context(), app); err != nil {
+		t.Fatal(err)
+	}
+	if !ship("two", true).Pinned {
+		t.Fatal("the pin of the owner is gone")
+	}
+	if err := s.Delete(t.Context(), app.ID); err != nil {
+		t.Fatal(err)
+	}
+	if again := ship("two", true); again.Pinned || again.ID == app.ID {
+		t.Fatalf("%+v", again)
+	}
+}

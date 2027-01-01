@@ -246,7 +246,7 @@ func shipReady(ctx context.Context, store *apps.Store, ready fs.FS, name string,
 	if err != nil {
 		return err
 	}
-	return store.Ship(ctx, apps.Shipped{Name: name, Title: about.Name, Files: files, Page: "page", Again: again})
+	return store.Ship(ctx, apps.Shipped{Name: name, Title: about.Name, Files: files, Page: "page", Again: again, Quiet: name == "map"})
 }
 
 func (d *companyDesk) serves(r *http.Request) bool {

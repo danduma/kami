@@ -3,6 +3,8 @@ package host
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,7 +18,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
+
 	"kami/harness/agent"
+	"kami/harness/clock"
 	"kami/internal/apps"
 	"kami/internal/places"
 )
@@ -74,7 +79,7 @@ func (showMapTool) Spec() agent.ToolSpec {
 		"Give lat and lng as the source states them, or the address, and Kami looks the place up in OpenStreetMap; never estimate a position. near is the city with its country, and keeps the search there. " +
 		"The answer has the distances and what could not be found. Call it once with all places, beside your answer in text, and do not describe the map there: say in one line what the positions mean for the choice.",
 		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["places"],"properties":{
-"title":{"type":"string","maxLength":80,"description":"What the map shows, such as Stays in Lisbon, 3 to 9 May. In the user's language, like all texts here."},
+"title":{"type":"string","maxLength":80,"description":"What the map shows, such as Stays in Lisbon, 3 to 9 May. In the user's language, like all texts here. Never that it was corrected or updated."},
 "near":{"type":"string","maxLength":120,"description":"The city or region with its country, such as Lisbon, Portugal."},
 "choose":{"type":"boolean","description":"The user is to pick one of these places: each card then has a button for it, which reaches you as their message."},
 "places":{"type":"array","minItems":1,"maxItems":40,"items":{"type":"object","additionalProperties":false,"required":["name"],"properties":{
@@ -198,9 +203,22 @@ func (t showMapTool) ExecutePresented(ctx context.Context, raw json.RawMessage) 
 	if err != nil {
 		return "", nil, err
 	}
+	t.desk.keep(ctx, id, input)
 	meta, err := json.Marshal(map[string]any{"app": showAppArguments{ID: id, Input: input}})
 	head := fmt.Sprintf("The map is in the chat, with %d places. The user sees names, prices and notes there.", len(in.Places))
 	return strings.Join(append([]string{head}, said...), "\n"), meta, err
+}
+
+// keep saves a map, so that the App can show it again later. The same map is kept once.
+func (d *mapDesk) keep(ctx context.Context, id string, input json.RawMessage) {
+	value, err := json.Marshal(map[string]any{"at": clock.Now().UnixMilli(), "input": input})
+	if err == nil {
+		sum := sha256.Sum256(input)
+		_, err = d.store.WriteRecords(ctx, id, []apps.RecordMutation{{ChangeID: uuid.NewString(), Operation: "put", Collection: "maps", ID: "map-" + hex.EncodeToString(sum[:8]), Value: value}})
+	}
+	if err != nil {
+		slog.Error("keep a map", "error", err) // The chat has it all the same.
+	}
 }
 
 // fitting leaves out first what the map can do without, when it is too long for a widget.

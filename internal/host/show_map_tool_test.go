@@ -9,6 +9,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"kami/internal/apps"
 	"kami/internal/places"
 )
 
@@ -79,6 +80,13 @@ func TestPlacesComeOnAMapInTheChat(t *testing.T) {
 	app, err := c.store.Get(t.Context(), shown.App.ID)
 	if err != nil || !app.Published || app.Title != "Map" {
 		t.Fatal(app, err)
+	}
+	kept, err := c.store.ListRecords(t.Context(), app.ID, "maps", apps.RecordListOptions{})
+	if err != nil || len(kept) != 1 || !strings.Contains(string(kept[0].Value), `"title":"Stays"`) {
+		t.Fatal("the map is not kept", kept, err)
+	}
+	if app.Pinned {
+		t.Fatal("an empty Map stands above the chats")
 	}
 	// The next map uses the same App, and one that was deleted comes back when it is needed.
 	again := func() string {
